@@ -97,8 +97,7 @@ function literal(domain: string): boolean {
 function ipv4Literal(text: string): boolean {
     const parts = text.split('.');
     return (
-        parts.length === 4 &&
-        parts.every((part) => /^[0-9]{1,3}$/u.test(part) && Number(part) <= 255)
+        parts.length === 4 && parts.every((part) => /^\d{1,3}$/u.test(part) && Number(part) <= 255)
     );
 }
 

@@ -292,7 +292,7 @@ export function bidiDomain(labels: readonly (readonly number[])[]): boolean {
 }
 
 /** The classes a label written either way may hold besides its own: the neutral ones. */
-const NEUTRAL: readonly Bidi[] = ['ES', 'CS', 'ET', 'ON', 'BN', 'NSM'];
+const NEUTRAL: ReadonlySet<Bidi> = new Set(['ES', 'CS', 'ET', 'ON', 'BN', 'NSM']);
 
 /**
  * RFC 5893's Bidi rule (section 2): a label begins with a character written left to right or right
@@ -306,7 +306,7 @@ function bidiRule(tables: Tables, label: readonly number[]): boolean {
     // A label that begins with a class either way holds one that is no mark, so it has an end.
     const end = classes.findLast((class_) => class_ !== 'NSM') as Bidi;
     const all = (taken: readonly Bidi[]): boolean =>
-        classes.every((class_) => NEUTRAL.includes(class_) || taken.includes(class_));
+        classes.every((class_) => NEUTRAL.has(class_) || taken.includes(class_));
     const first = classes[0];
     if (first === 'R' || first === 'AL') {
         return (

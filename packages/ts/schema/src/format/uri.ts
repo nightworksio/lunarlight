@@ -67,27 +67,33 @@ function authorityOf(authority: string, international: boolean): boolean {
     if (user !== undefined && !characters(user, ':', international, false)) {
         return false;
     }
-    let host: string;
-    let port: string | undefined;
-    if (rest.startsWith('[')) {
-        const end = rest.indexOf(']');
-        if (end < 0 || !ipLiteral(rest.slice(1, end))) {
-            return false;
-        }
-        const after = rest.slice(end + 1);
-        if (after !== '' && !after.startsWith(':')) {
-            return false;
-        }
-        host = '';
-        port = after === '' ? undefined : after.slice(1);
-    } else {
-        const colon = rest.indexOf(':');
-        host = colon < 0 ? rest : rest.slice(0, colon);
-        port = colon < 0 ? undefined : rest.slice(colon + 1);
-    }
+    const split = hostAndPort(rest);
     return (
-        characters(host, '', international, false) && (port === undefined || /^[0-9]*$/u.test(port))
+        split !== undefined &&
+        characters(split[0], '', international, false) &&
+        (split[1] === undefined || /^\d*$/u.test(split[1]))
     );
+}
+
+/**
+ * The host of `rest` and its port where one is written, or `undefined` where a bracketed literal is
+ * none or is followed by something other than a port. A bracketed literal's host is read here, so
+ * the host it answers is empty.
+ */
+function hostAndPort(rest: string): readonly [string, string | undefined] | undefined {
+    if (!rest.startsWith('[')) {
+        const colon = rest.indexOf(':');
+        return colon < 0 ? [rest, undefined] : [rest.slice(0, colon), rest.slice(colon + 1)];
+    }
+    const end = rest.indexOf(']');
+    if (end < 0 || !ipLiteral(rest.slice(1, end))) {
+        return undefined;
+    }
+    const after = rest.slice(end + 1);
+    if (after === '') {
+        return ['', undefined];
+    }
+    return after.startsWith(':') ? ['', after.slice(1)] : undefined;
 }
 
 /** `IP-literal`: an IPv6 address, or `v`, a version in hexadecimal, `.` and what it writes. */
@@ -151,8 +157,8 @@ function isUcschar(character: string): boolean {
         (point >= 0xa0 && point <= 0xd7ff) ||
         (point >= 0xf900 && point <= 0xfdcf) ||
         (point >= 0xfdf0 && point <= 0xffef) ||
-        (point >= 0x1_0000 && point < 0xe_0000 && (point & 0xffff) < 0xfffe) ||
-        (point >= 0xe_1000 && point <= 0xe_fffd)
+        (point >= 0x1_00_00 && point < 0xe_00_00 && (point & 0xffff) < 0xfffe) ||
+        (point >= 0xe_10_00 && point <= 0xe_ff_fd)
     );
 }
 
@@ -161,8 +167,8 @@ function isPrivate(character: string): boolean {
     const point = Number(character.codePointAt(0));
     return (
         (point >= 0xe000 && point <= 0xf8ff) ||
-        (point >= 0xf_0000 && point <= 0xf_fffd) ||
-        (point >= 0x10_0000 && point <= 0x10_fffd)
+        (point >= 0xf_00_00 && point <= 0xf_ff_fd) ||
+        (point >= 0x10_00_00 && point <= 0x10_ff_fd)
     );
 }
 
@@ -216,7 +222,7 @@ function variable(spec: string): boolean {
     let name = spec;
     if (colon >= 0) {
         name = spec.slice(0, colon);
-        if (!/^[1-9][0-9]{0,3}$/u.test(spec.slice(colon + 1))) {
+        if (!/^[1-9]\d{0,3}$/u.test(spec.slice(colon + 1))) {
             return false;
         }
     } else if (spec.endsWith('*')) {
@@ -226,9 +232,6 @@ function variable(spec: string): boolean {
         name !== '' &&
         name
             .split('.')
-            .every(
-                (part) =>
-                    part !== '' && each(part, (character) => /^[A-Za-z0-9_]$/u.test(character)),
-            )
+            .every((part) => part !== '' && each(part, (character) => /^\w$/u.test(character)))
     );
 }

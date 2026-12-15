@@ -33,36 +33,60 @@ export function decode(text: string): number[] | undefined {
     let next = 0;
     while (next < encoded.length) {
         const old = i;
-        let weight = 1;
-        for (let k = BASE; ; k += BASE) {
-            const digit = digitOf(encoded.charCodeAt(next));
-            next += 1;
-            if (digit === undefined) {
-                return undefined;
-            }
-            i += digit * weight;
-            // A weight past 32 bits is refused here, before it is read again, as the crate
-            // refuses it when it is reached: the digit after it is read first, or is none.
-            if (i >= PAST || weight >= PAST) {
-                return undefined;
-            }
-            const t = threshold(k, bias);
-            if (digit < t) {
-                break;
-            }
-            weight *= BASE - t;
+        const read = variable(encoded, next, i, bias);
+        if (read === undefined) {
+            return undefined;
         }
+        [i, next] = read;
         const length = output.length + 1;
         bias = adapt(i - old, length, old === 0);
         n += Math.floor(i / length);
         i %= length;
-        if (n > 0x10_ffff || (n >= 0xd800 && n <= 0xdfff)) {
+        if (!scalar(n)) {
             return undefined;
         }
         output.splice(i, 0, n);
         i += 1;
     }
     return output;
+}
+
+/**
+ * The generalized variable-length integer `encoded` writes from `from` on, added to `i`, and where
+ * it ends; or `undefined` where a digit is no digit or a sum passes 32 bits.
+ */
+function variable(
+    encoded: string,
+    from: number,
+    i: number,
+    bias: number,
+): readonly [number, number] | undefined {
+    let value = i;
+    let next = from;
+    let weight = 1;
+    for (let k = BASE; ; k += BASE) {
+        const digit = digitOf(encoded.charCodeAt(next));
+        next += 1;
+        if (digit === undefined) {
+            return undefined;
+        }
+        value += digit * weight;
+        // A weight past 32 bits is refused here, before it is read again, as the crate refuses it
+        // when it is reached: the digit after it is read first, or is none.
+        if (value >= PAST || weight >= PAST) {
+            return undefined;
+        }
+        const t = threshold(k, bias);
+        if (digit < t) {
+            return [value, next];
+        }
+        weight *= BASE - t;
+    }
+}
+
+/** Whether `n` is a Unicode scalar value: a code point, and no surrogate. */
+function scalar(n: number): boolean {
+    return n <= 0x10_ff_ff && (n < 0xd800 || n > 0xdfff);
 }
 
 /**
@@ -83,12 +107,10 @@ export function encode(codes: readonly number[]): string | undefined {
     let bias = INITIAL_BIAS;
     let handled = basic;
     while (handled < codes.length) {
-        let least = Infinity;
-        for (const code of codes) {
-            if (code >= n && code < least) {
-                least = code;
-            }
-        }
+        const least = codes.reduce(
+            (low, code) => (code >= n && code < low ? code : low),
+            Number.POSITIVE_INFINITY,
+        );
         delta += (least - n) * (handled + 1);
         n = least;
         // Past this, a code point adds at most one, and no text holds 2^32 of them.
@@ -98,18 +120,8 @@ export function encode(codes: readonly number[]): string | undefined {
         for (const code of codes) {
             if (code < n) {
                 delta += 1;
-            }
-            if (code === n) {
-                let q = delta;
-                for (let k = BASE; ; k += BASE) {
-                    const t = threshold(k, bias);
-                    if (q < t) {
-                        break;
-                    }
-                    output += digitFor(t + ((q - t) % (BASE - t)));
-                    q = Math.floor((q - t) / (BASE - t));
-                }
-                output += digitFor(q);
+            } else if (code === n) {
+                output += written(delta, bias);
                 bias = adapt(delta, handled + 1, handled === basic);
                 delta = 0;
                 handled += 1;
@@ -119,6 +131,20 @@ export function encode(codes: readonly number[]): string | undefined {
         n += 1;
     }
     return output;
+}
+
+/** `delta` written as a generalized variable-length integer under `bias`. */
+function written(delta: number, bias: number): string {
+    let output = '';
+    let q = delta;
+    for (let k = BASE; ; k += BASE) {
+        const t = threshold(k, bias);
+        if (q < t) {
+            return output + digitFor(q);
+        }
+        output += digitFor(t + ((q - t) % (BASE - t)));
+        q = Math.floor((q - t) / (BASE - t));
+    }
 }
 
 /** The threshold of the digit at `k`, held between `T_MIN` and `T_MAX`. */

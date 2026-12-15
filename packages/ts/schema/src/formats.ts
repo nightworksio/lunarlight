@@ -140,7 +140,7 @@ class Cursor {
     /** The number the next `count` digits write, of ASCII's digits alone, or -1. */
     number(count: number): number {
         const digits = this.#text.slice(this.#at, this.#at + count);
-        if (!/^[0-9]+$/u.test(digits) || digits.length !== count) {
+        if (!/^\d+$/u.test(digits) || digits.length !== count) {
             return -1;
         }
         this.#at += count;
@@ -167,32 +167,49 @@ class Cursor {
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 60) {
             return false;
         }
-        if (this.eat('.')) {
-            if (this.number(1) < 0) {
-                return false;
-            }
-            while (this.number(1) >= 0) {
-                // Every digit of the fraction is read.
-            }
+        if (!this.fraction()) {
+            return false;
         }
-        let offset = 0;
-        if (!this.eat('Z')) {
-            const sign = this.#text[this.#at];
-            if (sign !== '+' && sign !== '-') {
-                return false;
-            }
-            this.#at += 1;
-            const hours = this.number(2);
-            const minutes = this.eat(':') ? this.number(2) : -1;
-            if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
-                return false;
-            }
-            offset = (sign === '+' ? 1 : -1) * (hours * 60 + minutes);
+        const offset = this.offset();
+        if (offset === undefined) {
+            return false;
         }
         const day = 24 * 60;
         return (
             second !== 60 || (((hour * 60 + minute - offset) % day) + day) % day === 23 * 60 + 59
         );
+    }
+
+    /** A second's fraction, where one is written: a `.` and at least one digit. */
+    fraction(): boolean {
+        if (!this.eat('.')) {
+            return true;
+        }
+        if (this.number(1) < 0) {
+            return false;
+        }
+        while (this.number(1) >= 0) {
+            // Every digit of the fraction is read.
+        }
+        return true;
+    }
+
+    /** The offset from UTC in minutes, `Z` or a sign, hours and minutes, or `undefined`. */
+    offset(): number | undefined {
+        if (this.eat('Z')) {
+            return 0;
+        }
+        const sign = this.#text[this.#at];
+        if (sign !== '+' && sign !== '-') {
+            return undefined;
+        }
+        this.#at += 1;
+        const hours = this.number(2);
+        const minutes = this.eat(':') ? this.number(2) : -1;
+        if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+            return undefined;
+        }
+        return (sign === '+' ? 1 : -1) * (hours * 60 + minutes);
     }
 }
 
@@ -255,10 +272,10 @@ function jsonPointer(text: string): boolean {
  * by `+` or `-` and a number where one is written, and then `#` or a JSON Pointer.
  */
 function relativeJsonPointer(text: string): boolean {
-    const read = /^(0|[1-9][0-9]*)(?:[+-][1-9][0-9]*)?(.*)$/su.exec(text);
+    const read = /^(?:0|[1-9]\d*)(?:[+-][1-9]\d*)?/u.exec(text);
     if (read === null) {
         return false;
     }
-    const rest = String(read[2]);
+    const rest = text.slice(read[0].length);
     return rest === '#' || jsonPointer(rest);
 }

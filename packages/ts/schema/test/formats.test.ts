@@ -220,9 +220,9 @@ test('the tables are read as the crate reads them', () => {
     expect(read.pvalid.has(0x61) && read.pvalid.has(0xe9)).toBe(true);
     expect(read.pvalid.has(0x41) || read.pvalid.has(0xb7)).toBe(false);
     expect(read.marks.has(0x301)).toBe(true);
-    expect(read.bidis.length).toBe(10);
-    expect(read.joinings.length).toBe(4);
-    expect(read.scripts.length).toBe(5);
+    expect(read.bidis).toHaveLength(10);
+    expect(read.joinings).toHaveLength(4);
+    expect(read.scripts).toHaveLength(5);
     expect(
         [0x61, 0x5d0, 0x628, 0x660, 0x31, 0x2d, 0x200c, 0x300, 0xb7].map((code) => read.bidi(code)),
     ).toEqual(['L', 'R', 'AL', 'AN', 'EN', 'ES', 'BN', 'NSM', 'ON']);

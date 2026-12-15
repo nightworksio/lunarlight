@@ -65,6 +65,9 @@ export type Joining = 'D' | 'L' | 'R' | 'T' | 'U';
 
 const JOINING: readonly Joining[] = ['D', 'L', 'R', 'T'];
 
+/** The tables once they are read, which `Tables.get` reads the first time it is asked. */
+const READ: { tables?: Tables } = {};
+
 /** What the file says. */
 export class Tables {
     /** The characters RFC 5892 derives as PVALID. */
@@ -80,12 +83,10 @@ export class Tables {
     /** The two code points each composite is written as. */
     readonly #decomposed = new Map<number, readonly [number, number]>();
 
-    static #read: Tables | undefined;
-
     /** The tables, read the first time they are asked for. */
     static get(): Tables {
-        Tables.#read ??= Tables.read(IDNA);
-        return Tables.#read;
+        READ.tables ??= Tables.read(IDNA);
+        return READ.tables;
     }
 
     /** The tables `written` holds. */
@@ -93,41 +94,63 @@ export class Tables {
         const tables = new Tables();
         for (const line of written.split('\n')) {
             const [name = '', ...words] = line.split(' ');
-            const [first = '', ...rest] = words;
-            if (name === 'pvalid') {
-                tables.pvalid = Runs.read(words);
-            } else if (name === 'mark') {
-                tables.marks = Runs.read(words);
-            } else if (name === 'bidi') {
-                const class_ = BIDI.find((each) => each === first);
-                if (class_ !== undefined) {
-                    tables.bidis.push([class_, Runs.read(rest)]);
-                }
-            } else if (name === 'joining') {
-                const kind = JOINING.find((each) => each === first);
-                if (kind !== undefined) {
-                    tables.joinings.push([kind, Runs.read(rest)]);
-                }
-            } else if (name === 'script') {
-                tables.scripts.push([first, Runs.read(rest)]);
-            } else if (name === 'ccc') {
-                if (/^[0-9]+$/u.test(first)) {
-                    tables.classes.push([Number(first), Runs.read(rest)]);
-                }
-            } else if (name === 'compose') {
-                for (const word of words) {
-                    const read = /^([0-9a-f]+)\+([0-9a-f]+)=([0-9a-f]+)$/iu.exec(word);
-                    if (read !== null) {
-                        const [one, two, composite] = read
-                            .slice(1)
-                            .map((each) => Number.parseInt(each, 16)) as [number, number, number];
-                        tables.#composed.set(`${one} ${two}`, composite);
-                        tables.#decomposed.set(composite, [one, two]);
-                    }
-                }
-            }
+            tables.#line(name, words);
         }
         return tables;
+    }
+
+    /** What the line named `name` says, its words after its name. */
+    #line(name: string, words: readonly string[]): void {
+        const [first = '', ...rest] = words;
+        switch (name) {
+            case 'pvalid':
+                this.pvalid = Runs.read(words);
+                break;
+            case 'mark':
+                this.marks = Runs.read(words);
+                break;
+            case 'bidi': {
+                const class_ = BIDI.find((each) => each === first);
+                if (class_ !== undefined) {
+                    this.bidis.push([class_, Runs.read(rest)]);
+                }
+                break;
+            }
+            case 'joining': {
+                const kind = JOINING.find((each) => each === first);
+                if (kind !== undefined) {
+                    this.joinings.push([kind, Runs.read(rest)]);
+                }
+                break;
+            }
+            case 'script':
+                this.scripts.push([first, Runs.read(rest)]);
+                break;
+            case 'ccc':
+                if (/^\d+$/u.test(first)) {
+                    this.classes.push([Number(first), Runs.read(rest)]);
+                }
+                break;
+            case 'compose':
+                this.#compose(words);
+                break;
+            default:
+            // A line this reader has no use for.
+        }
+    }
+
+    /** Each composition the words of a `compose` line write: `first+second=composite`. */
+    #compose(words: readonly string[]): void {
+        for (const word of words) {
+            const read = /^([0-9a-f]+)\+([0-9a-f]+)=([0-9a-f]+)$/iu.exec(word);
+            if (read !== null) {
+                const [one, two, composite] = read
+                    .slice(1)
+                    .map((each) => Number.parseInt(each, 16)) as [number, number, number];
+                this.#composed.set(`${one} ${two}`, composite);
+                this.#decomposed.set(composite, [one, two]);
+            }
+        }
     }
 
     /** The Bidi class of `code`. */
