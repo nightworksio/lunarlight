@@ -294,5 +294,6 @@ pub use runs::{CheckSuite, CommitStatus, Job, JobQuery, Run, RunQuery};
 pub use single::{Acting, Create, Get};
 pub use state::{State, Which};
 pub use tag::{Tag, Tagging};
+pub use team::{Membership, Team, Teaming};
 pub use tree::{Entry, EntryKind};
 pub use variable::Variable;
