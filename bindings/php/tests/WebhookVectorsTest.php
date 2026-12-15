@@ -155,10 +155,10 @@ final class WebhookVectorsTest extends VectorsTestCase
         $vendor = $input->maybe('vendor');
         $scheme = $vendor === null ? self::scheme($input->object('scheme')) : Scheme::vendor($vendor);
         if ($input->has('tolerance')) {
-            $scheme = $scheme->withTolerance($input->number('tolerance'));
+            $scheme = $scheme->withTolerance($input->real('tolerance'));
         }
         if ($input->has('most_signatures')) {
-            $scheme = $scheme->withMostSignatures($input->number('most_signatures'));
+            $scheme = $scheme->withMostSignatures($input->real('most_signatures'));
         }
 
         return new Verifier($scheme, ...$keys)->verify($headers, $body, $sent, $clock);

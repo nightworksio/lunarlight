@@ -68,23 +68,56 @@ impl Made {
 
 /// How far a signed time may be from now, in seconds, and how many
 /// signatures a delivery may carry, where the caller narrows them: the
-/// engine takes each within its bound.
+/// engine takes each whole, within its bound.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Bounds {
-    tolerance: Option<i64>,
-    most_signatures: Option<i64>,
+    tolerance: Option<Number>,
+    most_signatures: Option<Number>,
 }
 
 impl Bounds {
-    /// Writes the bounds the caller set into the bridge's `request`. A
-    /// bound on the signatures below none is none, which the engine takes
-    /// as one.
+    /// Writes the bounds the caller set into the bridge's `request`, each
+    /// as it was given, as the bridge takes one of any language.
     pub(super) fn written(self, request: &mut Map<String, Value>) {
         if let Some(seconds) = self.tolerance {
-            request.insert("tolerance".to_owned(), json!(seconds));
+            request.insert("tolerance".to_owned(), seconds.written());
         }
         if let Some(most) = self.most_signatures {
-            request.insert("most_signatures".to_owned(), json!(most.max(0)));
+            request.insert("most_signatures".to_owned(), most.written());
+        }
+    }
+}
+
+/// A number a caller bounds a scheme by: an `int`, or a `float` with a
+/// fraction, which the engine drops, or past every `int`, which it takes
+/// as the nearer end of the bound.
+#[derive(Clone, Copy)]
+enum Number {
+    Whole(i64),
+    Part(f64),
+}
+
+impl Number {
+    /// `given`, where it is an `int` or a finite `float`.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError`, saying `refused`, where it is neither.
+    fn of(given: &Zval, refused: &str) -> PhpResult<Self> {
+        if let Some(whole) = given.long() {
+            return Ok(Self::Whole(whole));
+        }
+        match given.double() {
+            Some(number) if number.is_finite() => Ok(Self::Part(number)),
+            _ => Err(failure::type_error(refused)),
+        }
+    }
+
+    /// The number as JSON writes it.
+    fn written(self) -> Value {
+        match self {
+            Self::Whole(whole) => json!(whole),
+            Self::Part(number) => json!(number),
         }
     }
 }
@@ -153,28 +186,43 @@ impl Scheme {
     }
 
     /// The same scheme, with a signed time accepted as far as `seconds`
-    /// from now to either side, in place of the vendor's own: from none to
-    /// `MOST_TOLERANCE`, one below none being none and one past the bound
-    /// the bound. A scheme that signs no time is the same with any.
-    pub fn with_tolerance(&self, seconds: i64) -> Self {
+    /// from now to either side, in place of the vendor's own: taken whole,
+    /// its fraction dropped, from none to `MOST_TOLERANCE`, one below none
+    /// being none and one past the bound the bound, however far. A scheme
+    /// that signs no time is the same with any.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where `seconds` is no `int` and no finite `float`.
+    pub fn with_tolerance(&self, seconds: &Zval) -> PhpResult<Self> {
+        let seconds = Number::of(
+            seconds,
+            "a tolerance is a number of seconds, and this is none",
+        )?;
         let bounds = Bounds {
             tolerance: Some(seconds),
             ..self.1
         };
-        Self(self.0.clone(), bounds)
+        Ok(Self(self.0.clone(), bounds))
     }
 
     /// The same scheme, refusing a delivery that carries more than `most`
-    /// signatures of its version as malformed, before any is checked: from
-    /// one to `MOST_SIGNATURES`, one below one being one and one past the
-    /// bound the bound. Without it, the first `MOST_SIGNATURES` are tried
-    /// and the rest passed over.
-    pub fn with_most_signatures(&self, most: i64) -> Self {
+    /// signatures of its version as malformed, before any is checked: taken
+    /// whole, its fraction dropped, from one to `MOST_SIGNATURES`, one
+    /// below one being one and one past the bound the bound, however far.
+    /// Without it, the first `MOST_SIGNATURES` are tried and the rest
+    /// passed over.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where `most` is no `int` and no finite `float`.
+    pub fn with_most_signatures(&self, most: &Zval) -> PhpResult<Self> {
+        let most = Number::of(most, "the most signatures is a number, and this is none")?;
         let bounds = Bounds {
             most_signatures: Some(most),
             ..self.1
         };
-        Self(self.0.clone(), bounds)
+        Ok(Self(self.0.clone(), bounds))
     }
 
     /// An HMAC of the body, keyed by a shared secret and written in `header`

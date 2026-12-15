@@ -75,6 +75,20 @@ final class Input
         return \is_int($value) ? $value : throw $this->wrong($name, 'a number');
     }
 
+    /**
+     * The number, whole or not: a float where it has a fraction, and where it is a whole number
+     * past every int, which {@see Vector::read} keeps as its digits.
+     */
+    public function real(string $name): int|float
+    {
+        $value = $this->any($name);
+        if (\is_string($value) && preg_match('/\A-?[0-9]+\z/', $value) === 1) {
+            return (float) $value;
+        }
+
+        return \is_int($value) || \is_float($value) ? $value : throw $this->wrong($name, 'a number');
+    }
+
     /** @return list<string> the texts, or none where the list was left out */
     public function texts(string $name): array
     {

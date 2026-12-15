@@ -216,16 +216,22 @@ namespace Lunarlight\Native\Webhook {
 
         /**
          * The same scheme, with a signed time accepted as far as `$seconds` from now to either side, in
-         * place of the vendor's own: from none to `MOST_TOLERANCE`, one outside taken as the nearer end.
+         * place of the vendor's own: taken whole, its fraction dropped, from none to `MOST_TOLERANCE`,
+         * one outside, however far, taken as the nearer end.
+         *
+         * @throws \TypeError where `$seconds` is not finite
          */
-        public function withTolerance(int $seconds): self {}
+        public function withTolerance(int|float $seconds): self {}
 
         /**
          * The same scheme, refusing a delivery that carries more than `$most` signatures of its version
-         * as `malformed`, before any is checked: from one to `MOST_SIGNATURES`, one outside taken as the
-         * nearer end. Without it, the first `MOST_SIGNATURES` are tried and the rest passed over.
+         * as `malformed`, before any is checked: taken whole, its fraction dropped, from one to
+         * `MOST_SIGNATURES`, one outside, however far, taken as the nearer end. Without it, the first
+         * `MOST_SIGNATURES` are tried and the rest passed over.
+         *
+         * @throws \TypeError where `$most` is not finite
          */
-        public function withMostSignatures(int $most): self {}
+        public function withMostSignatures(int|float $most): self {}
     }
 
     final class Verifier

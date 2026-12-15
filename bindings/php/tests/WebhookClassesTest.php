@@ -94,6 +94,25 @@ final class WebhookClassesTest extends TestCase
         $past = $stripe->withTolerance(PHP_INT_MAX)->withMostSignatures(PHP_INT_MAX);
         $most = new Stopped($at->modify('+' . Scheme::MOST_TOLERANCE . ' seconds'));
         self::assertSame(Proof::Signed, new Verifier($past, 'key')->verify($headers, 'a', null, $most)->proof);
+        // A number is taken whole, and one past every int as the nearer end too.
+        $far = $stripe->withTolerance(1e30)->withMostSignatures(1e30);
+        self::assertSame(Proof::Signed, new Verifier($far, 'key')->verify($headers, 'a', null, $most)->proof);
+        try {
+            new Verifier($stripe->withTolerance(599.9), 'key')->verify($headers, 'a', null, $later);
+            self::fail('a fraction of a second widened the tolerance');
+        } catch (Refused $refused) {
+            self::assertSame(Reason::OutsideTolerance, $refused->reason);
+        }
+        foreach ([NAN, INF, -INF] as $none) {
+            foreach ([$stripe->withTolerance(...), $stripe->withMostSignatures(...)] as $bound) {
+                try {
+                    $bound($none);
+                    self::fail('a bound took what is no number');
+                } catch (TypeError $refused) {
+                    self::assertStringContainsString('is a number', $refused->getMessage());
+                }
+            }
+        }
     }
 
     public function testADeliveryCarryingMoreSignaturesThanItsBoundIsMalformed(): void
@@ -108,8 +127,8 @@ final class WebhookClassesTest extends TestCase
         foreach ([$stripe, $stripe->withMostSignatures(2)] as $taking) {
             self::assertSame(Proof::Signed, new Verifier($taking, 'key')->verify($twice, 'a', null, $clock)->proof);
         }
-        // A bound below one is one.
-        foreach ([1, 0, PHP_INT_MIN] as $most) {
+        // A bound below one is one, however far, and one with a fraction is taken whole.
+        foreach ([1, 0, PHP_INT_MIN, -1.5, -1e30, 1.9] as $most) {
             try {
                 new Verifier($stripe->withMostSignatures($most), 'key')->verify($twice, 'a', null, $clock);
                 self::fail('a delivery carrying more signatures than its bound was taken');
