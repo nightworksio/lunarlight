@@ -11,10 +11,12 @@
     "answer": {
       "status": 200,
       "headers": [],
-      "body": null
+      "body": null,
+      "most_bytes": 32768
     }
   },
   "expect": {
-    "error": "too_long"
+    "error": "too_long",
+    "most_bytes": 32768
   }
 }

@@ -10,9 +10,11 @@
         "application/json"
       ]
     ],
-    "body": null
+    "body": null,
+    "most_bytes": 1048576
   },
   "expect": {
-    "error": "too_long"
+    "error": "too_long",
+    "most_bytes": 1048576
   }
 }
