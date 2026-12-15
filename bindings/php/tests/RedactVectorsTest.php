@@ -327,14 +327,21 @@ final class RedactVectorsTest extends VectorsTestCase
     {
         $keys = $rules->has('keys') ? self::keys($rules->object('keys')) : null;
         $marker = $rules->maybe('marker') ?? '[REDACTED]';
+        // Each value no name is given, and a list of the values of each name, in the order the
+        // rules give them: a name keeps the place of its first value, which its list fills.
         $known = [];
+        $named = [];
         foreach ($rules->objects('known') as $each) {
             $name = $each->maybe('name');
             if ($name === null) {
                 $known[] = $each->text('value');
             } else {
-                $known[$name][] = $each->text('value');
+                $known[$name] ??= [];
+                $named[$name][] = $each->text('value');
             }
+        }
+        foreach ($named as $name => $values) {
+            $known[$name] = $values;
         }
         $shapes = array_map(
             static fn(Input $shape): Shape => $shape->has('after')
