@@ -101,7 +101,9 @@ impl Grpc {
                 &"a secret leaves this machine only over TLS, and its URL says http",
             ));
         }
-        let mut send = self.connection(&origin, request.addresses.as_deref()).await
+        let mut send = self
+            .connection(&origin, request.addresses.as_deref())
+            .await
             .map_err(|reason| failed(UnansweredKind::Unconnected, &reason))?;
         let outgoing = outgoing(&request, uri)
             .map_err(|reason| failed(UnansweredKind::Unsendable, &reason))?;
@@ -167,10 +169,12 @@ impl Grpc {
             None => TcpStream::connect((origin.host.as_str(), origin.port)).await,
         }
         .map_err(|error| error.to_string())?;
-        stream.set_nodelay(true).map_err(|error| error.to_string())?;
+        stream
+            .set_nodelay(true)
+            .map_err(|error| error.to_string())?;
         if origin.secure {
-            let name = ServerName::try_from(origin.host.clone())
-                .map_err(|error| error.to_string())?;
+            let name =
+                ServerName::try_from(origin.host.clone()).map_err(|error| error.to_string())?;
             let secured = self
                 .0
                 .tls
@@ -225,8 +229,8 @@ fn outgoing(request: &Request, uri: Uri) -> Result<hyper::Request<Whole>, String
         .map_err(|error| error.to_string())?;
     for (name, value) in &request.headers {
         let name = HeaderName::from_bytes(name.as_bytes()).map_err(|error| error.to_string())?;
-        let mut value =
-            HeaderValue::from_str(&value.expose()).map_err(|_| "a header cannot be sent".to_owned())?;
+        let mut value = HeaderValue::from_str(&value.expose())
+            .map_err(|_| "a header cannot be sent".to_owned())?;
         value.set_sensitive(value_is_secret(request, &name));
         outgoing.headers_mut().append(name, value);
     }
@@ -244,7 +248,11 @@ fn value_is_secret(request: &Request, name: &HeaderName) -> bool {
 
 /// Whether `request`'s address or any of its headers holds a secret.
 fn holds_secret(request: &Request) -> bool {
-    request.url.holds_secret() || request.headers.iter().any(|(_, value)| value.holds_secret())
+    request.url.holds_secret()
+        || request
+            .headers
+            .iter()
+            .any(|(_, value)| value.holds_secret())
 }
 
 /// Where a request is sent: whether over TLS, its host and its port.
@@ -263,7 +271,11 @@ impl Origin {
             "http" => false,
             _ => return None,
         };
-        let host = uri.host()?.trim_start_matches('[').trim_end_matches(']').to_owned();
+        let host = uri
+            .host()?
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_owned();
         let port = uri.port_u16().unwrap_or(if secure { 443 } else { 80 });
         Some(Self { secure, host, port })
     }
@@ -286,10 +298,7 @@ impl Origin {
 }
 
 impl Http for Grpc {
-    fn send(
-        &self,
-        request: Request,
-    ) -> impl Future<Output = Result<Response, HttpError>> + Send {
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         self.sent(request)
     }
 }

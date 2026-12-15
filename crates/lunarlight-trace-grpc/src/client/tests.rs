@@ -46,7 +46,11 @@ impl hyper::body::Body for Answer {
         if let Some(message) = self.message.take() {
             return Poll::Ready(Some(Ok(Frame::data(message))));
         }
-        Poll::Ready(self.trailers.take().map(|trailers| Ok(Frame::trailers(trailers))))
+        Poll::Ready(
+            self.trailers
+                .take()
+                .map(|trailers| Ok(Frame::trailers(trailers))),
+        )
     }
 }
 
@@ -68,7 +72,9 @@ async fn collector(message: Vec<u8>, status: &'static str) -> (String, Seen) {
                     let path = request.uri().path().to_owned();
                     let (parts, incoming) = request.into_parts();
                     let read = body::read(incoming, 1 << 20).await.unwrap();
-                    seen.lock().unwrap().push((path, parts.headers, read.bytes.unwrap()));
+                    seen.lock()
+                        .unwrap()
+                        .push((path, parts.headers, read.bytes.unwrap()));
                     let mut trailers = hyper::HeaderMap::new();
                     trailers.insert("grpc-status", HeaderValue::from_static(status));
                     trailers.insert("grpc-message", HeaderValue::from_static("said"));
@@ -165,28 +171,52 @@ async fn a_secret_is_not_sent_in_cleartext_and_an_address_that_cannot_be_reached
     tracer.begin("job", Kind::Internal, None).unwrap().end();
     let refused = tracer.flush(&client()).await.unwrap_err();
     assert_eq!(refused.kind(), "unanswered");
-    let keyed = Request::new(Method::Post, SecretText::plain("http://collector.example:9/x"))
-        .header("authorization", SecretText::secret(Secret::new("key".to_owned())));
+    let keyed = Request::new(
+        Method::Post,
+        SecretText::plain("http://collector.example:9/x"),
+    )
+    .header(
+        "authorization",
+        SecretText::secret(Secret::new("key".to_owned())),
+    );
     let refused = client().send(keyed).await.unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     let unread = Request::new(Method::Post, SecretText::plain("ftp://host/x"));
-    assert_eq!(client().send(unread).await.unwrap_err().unanswered(), UnansweredKind::Unsendable);
+    assert_eq!(
+        client().send(unread).await.unwrap_err().unanswered(),
+        UnansweredKind::Unsendable
+    );
     let nowhere = Request::new(Method::Post, SecretText::plain("http://127.0.0.1:9/x"));
-    assert_eq!(client().send(nowhere).await.unwrap_err().unanswered(), UnansweredKind::Unconnected);
-    let held = Request::new(Method::Post, SecretText::plain("http://collector.invalid:9/x"));
+    assert_eq!(
+        client().send(nowhere).await.unwrap_err().unanswered(),
+        UnansweredKind::Unconnected
+    );
+    let held = Request::new(
+        Method::Post,
+        SecretText::plain("http://collector.invalid:9/x"),
+    );
     let mut held = held;
     held.addresses = Some(vec!["127.0.0.1".parse().unwrap()]);
-    assert_eq!(client().send(held).await.unwrap_err().unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(
+        client().send(held).await.unwrap_err().unanswered(),
+        UnansweredKind::Unconnected
+    );
 }
 
 #[tokio::test]
 async fn an_https_collector_that_does_not_answer_tls_is_not_reached() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let origin = format!("https://localhost:{}", listener.local_addr().unwrap().port());
+    let origin = format!(
+        "https://localhost:{}",
+        listener.local_addr().unwrap().port()
+    );
     tokio::spawn(async move {
         let (stream, _) = listener.accept().await.unwrap();
         drop(stream);
     });
     let request = Request::new(Method::Post, SecretText::plain(format!("{origin}/x")));
-    assert_eq!(client().send(request).await.unwrap_err().unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(
+        client().send(request).await.unwrap_err().unanswered(),
+        UnansweredKind::Unconnected
+    );
 }

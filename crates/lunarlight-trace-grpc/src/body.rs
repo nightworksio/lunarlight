@@ -7,8 +7,8 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use bytes::Bytes;
-use hyper::body::{Body, Frame, Incoming, SizeHint};
 use hyper::HeaderMap;
+use hyper::body::{Body, Frame, Incoming, SizeHint};
 
 /// A body held whole, sent as one frame of data.
 pub(crate) struct Whole(Option<Bytes>);
