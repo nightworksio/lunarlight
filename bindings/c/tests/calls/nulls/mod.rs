@@ -46,6 +46,8 @@ mod locale;
 mod messageformat;
 #[cfg(feature = "redact")]
 mod redact;
+#[cfg(feature = "trace")]
+mod trace;
 #[cfg(feature = "webhook")]
 mod webhook;
 

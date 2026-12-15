@@ -48,6 +48,9 @@ mod statement;
 ))]
 mod task;
 #[cfg(test)]
+#[cfg(feature = "trace")]
+mod trace;
+#[cfg(test)]
 #[cfg(feature = "webhook")]
 mod webhook;
 
@@ -101,7 +104,12 @@ fn declined<T>(result: Result<T, Failure>) -> Failure {
 const NOT_UTF8: &[u8] = b"\xff\xfe";
 
 /// What a call lent a text that is not UTF-8 is refused with.
-#[cfg(any(feature = "doctor", feature = "egress", feature = "problem"))]
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "problem",
+    feature = "trace"
+))]
 const UNREAD: (&str, &str) = ("request", "the text is not UTF-8");
 
 /// Asserts that `call`, whose answer has nowhere to go, is refused for
