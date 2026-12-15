@@ -26,8 +26,21 @@ pub struct Problem(lunarlight_problem::Problem);
 impl Problem {
     /// The problem `code`: `what` happened, in one plain sentence, what it
     /// `means` for the reader, and `todo`, phrased as something to do.
-    pub fn __construct(code: &Code, what: &str, means: &str, todo: &str) -> Self {
-        Self(lunarlight_problem::Problem::new(code.0, what, means, todo))
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `code` is retired: it stays in the index, and
+    /// nothing raises it, as the crate makes no constant of one.
+    pub fn __construct(code: &Code, what: &str, means: &str, todo: &str) -> PhpResult<Self> {
+        if let Some(when) = code.0.declaration().retired {
+            return Err(failure::value_error(format!(
+                "{} was retired in {when}, and nothing raises it; give the problem a code of its own",
+                code.0.as_str()
+            )));
+        }
+        Ok(Self(lunarlight_problem::Problem::new(
+            code.0, what, means, todo,
+        )))
     }
 
     /// The same problem with the technical `detail`, any credential in it
@@ -129,6 +142,14 @@ impl Problem {
     /// The code and what happened, on one line, for a log.
     pub fn __to_string(&self) -> String {
         self.0.to_string()
+    }
+}
+
+#[cfg(feature = "sse")]
+impl Problem {
+    /// The crate's problem, as PHP holds it.
+    pub(crate) const fn of(problem: lunarlight_problem::Problem) -> Self {
+        Self(problem)
     }
 }
 

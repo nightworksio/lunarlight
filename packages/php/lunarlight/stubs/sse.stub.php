@@ -8,6 +8,9 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Sse {
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use RuntimeException;
     use SensitiveParameter;
     use ValueError;
@@ -46,9 +49,10 @@ namespace Lunarlight\Sse {
     /**
      * Why a stream was not read on, or an event not written: the reason, and the limit a stream
      * passed. It holds nothing of the stream or the event, so it may be printed. Only the extension
-     * makes one.
+     * makes one. Where the extension carries `problem`, it explains itself as the problem its reader
+     * sees.
      */
-    final class SseError extends RuntimeException
+    final class SseError extends RuntimeException implements Explain
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -66,6 +70,12 @@ namespace Lunarlight\Sse {
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
         public function kind(): string {}
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with the refusal's message as its detail.
+         */
+        public function explain(Code $code): Problem {}
     }
 
     /**

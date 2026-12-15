@@ -126,8 +126,9 @@ messageformat = [
 named = ["dep:lunarlight-named"]
 # A problem under a code an application declares, written as the crate
 # writes its document, and how often to try again over `backoff`'s
-# `Backoff`.
-problem = ["dep:lunarlight-problem", "backoff"]
+# `Backoff`. A component's error its crate explains is explained in PHP
+# too, where the build carries both.
+problem = ["dep:lunarlight-problem", "backoff", "lunarlight-sse?/problem"]
 # What a redactor took out of a text is a `Secret`.
 redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
 # A secret's expiry, read and written as PHP's dates.

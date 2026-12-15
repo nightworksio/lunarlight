@@ -6,21 +6,30 @@ namespace Lunarlight\Native\Tests;
 
 use Closure;
 use Error;
+use LogicException;
 use Lunarlight\Backoff\Backoff;
 use Lunarlight\Problem\Code;
+use Lunarlight\Problem\Explain;
 use Lunarlight\Problem\Problem;
 use Lunarlight\Problem\Repeated;
 use Lunarlight\Problem\Retry;
 use Lunarlight\Problem\Severity;
+use Lunarlight\Sse\Frame;
+use Lunarlight\Sse\Limits;
+use Lunarlight\Sse\Parser;
+use Lunarlight\Sse\Reconnect;
+use Lunarlight\Sse\SseError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 use TypeError;
 use ValueError;
 
 /**
  * The classes of `Lunarlight\Problem\`, for what the vectors do not ask: what a code holds and is
  * refused for, that a code declared again is the one declared before, what a problem shows and
- * withholds, what a retry holds and refuses, and that only the extension makes a code or a count.
+ * withholds, what a retry holds and refuses, a code retired, an error that explains itself, and
+ * that only the extension makes a code or a count.
  */
 final class ProblemClassesTest extends TestCase
 {
@@ -47,6 +56,132 @@ final class ProblemClassesTest extends TestCase
         self::assertSame([Severity::Critical, 3], [$first->severity, $first->exit]);
         self::assertEquals($first, $again);
         self::assertSame(Severity::Warning, $other->severity);
+    }
+
+    public function testARetiredCodeSaysWhenAndIsKeptBesideTheOneRaised(): void
+    {
+        $raised = Code::declare('ACME_E0005', 503, 'Closed', 'Wait.', self::INDEX, Severity::Warning, 3);
+        $retired = $raised->retiredIn('2.0');
+
+        self::assertSame([null, '2.0'], [$raised->retired, $retired->retired]);
+        self::assertSame(
+            ['ACME_E0005', 503, Severity::Warning, 3, 'Closed', 'Wait.', self::INDEX],
+            [
+                $retired->code,
+                $retired->status,
+                $retired->severity,
+                $retired->exit,
+                $retired->title,
+                $retired->docs,
+                $retired->index,
+            ],
+        );
+        self::assertEquals($retired, $raised->retiredIn('2.0'));
+        self::assertSame('3.0', $retired->retiredIn('3.0')->retired);
+        $again = Code::declare('ACME_E0005', 503, 'Closed', 'Wait.', self::INDEX, Severity::Warning, 3);
+        self::assertNull($again->retired);
+    }
+
+    public function testACodeIsRetiredInAVersionOrADate(): void
+    {
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('a code is retired in a version or a date, and a blank says neither');
+        Code::declare('ACME_E0005', 503, 'Closed', 'Wait.', self::INDEX)->retiredIn(" \t");
+    }
+
+    public function testNothingRaisesARetiredCode(): void
+    {
+        $retired = Code::declare('ACME_E0006', 410, 'Gone', 'Use E0007.', self::INDEX)->retiredIn('2026-12-01');
+
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage(
+            'ACME_E0006 was retired in 2026-12-01, and nothing raises it; give the problem a code of its own',
+        );
+        new Problem($retired, 'w', 'm', 't');
+    }
+
+    public function testAnErrorOfAnApplicationExplainsItself(): void
+    {
+        $error = new class ('the ledger is locked') extends LogicException implements Explain {
+            public function explain(Code $code): Problem
+            {
+                return new Problem($code, 'The ledger is locked.', 'Nothing was booked.', 'Unlock it.')
+                    ->withDetail($this->getMessage());
+            }
+        };
+        $explained = self::explained($error, Code::declare('ACME_E0008', 423, 'Locked', 'Unlock.', self::INDEX));
+
+        self::assertSame(
+            ['ACME_E0008', 'The ledger is locked.', 'the ledger is locked'],
+            [$explained->code->code, $explained->what, $explained->detail()],
+        );
+    }
+
+    /** @return array<string, array{Closure(): mixed, string, string}> */
+    public static function sseRefusals(): array
+    {
+        $stopped = 'The events before that place were read, and nothing after it.';
+        $larger = 'The event stream is larger in one place than this application reads.';
+        $unsent = 'Nothing of the event was written.';
+        $unwritten = 'The event cannot be written.';
+
+        return [
+            'a line too long' => [
+                static fn(): array => new Parser(new Limits()->line(1))->feed("data: x\n"),
+                $larger,
+                $stopped,
+            ],
+            'an event too large' => [
+                static fn(): array => new Parser(new Limits()->event(1))->feed("data: xy\n\n"),
+                $larger,
+                $stopped,
+            ],
+            'too much held' => [
+                static fn(): array => new Parser(new Limits()->held(3))->feed("data: x\n"),
+                $larger,
+                $stopped,
+            ],
+            'an id with a line break' => [static fn(): Frame => new Frame()->id("a\nb"), $unwritten, $unsent],
+            'an id with NUL' => [static fn(): Frame => new Frame()->id("a\0b"), $unwritten, $unsent],
+            'an id no header carries' => [
+                static fn(): Reconnect => Reconnect::resuming(' a'),
+                'The stream cannot be resumed from the id kept.',
+                'Nothing was asked of the server.',
+            ],
+            'a name with a line break' => [static fn(): Frame => new Frame()->name("a\rb"), $unwritten, $unsent],
+            'a retry too long' => [
+                static fn(): Frame => new Frame()->retry(Reconnect::MOST_RETRY + 1),
+                $unwritten,
+                $unsent,
+            ],
+        ];
+    }
+
+    /** @param Closure(): mixed $refused */
+    #[DataProvider('sseRefusals')]
+    public function testAnSseRefusalExplainsItselfAsItsCrateDoes(Closure $refused, string $what, string $means): void
+    {
+        $code = Code::declare('ACME_E0009', 502, 'No stream', 'Try another address.', self::INDEX);
+        $error = null;
+        try {
+            $refused();
+        } catch (SseError $thrown) {
+            $error = $thrown;
+        }
+        self::assertInstanceOf(SseError::class, $error);
+        $explained = self::explained($error, $code);
+
+        self::assertSame(
+            ['ACME_E0009', $what, $means, $error->getMessage()],
+            [$explained->code->code, $explained->what, $explained->means, $explained->detail()],
+        );
+        self::assertNotSame('', $explained->todo);
+    }
+
+    /** `error`, explained as the problem `code`, through the interface alone. */
+    private static function explained(Throwable&Explain $error, Code $code): Problem
+    {
+        return $error->explain($code);
     }
 
     /** @return array<string, array{Closure(): mixed}> */

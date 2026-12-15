@@ -19,6 +19,24 @@ pub(crate) use code::Code;
 pub(crate) use raised::{Problem, Repeated};
 pub(crate) use retry::Retry;
 
+/// An error that turns into the problem its reader sees. The code is the
+/// caller's, because a component's error arises in many projects and each
+/// has its own codes: a caller that gives different failures different
+/// codes asks the error which one it is first. The errors of a component
+/// whose crate explains them implement it, and so may an application's.
+#[php_interface]
+#[php(name = "Lunarlight\\Problem\\Explain")]
+pub trait Explain {
+    /// This error, explained, as the problem `code`.
+    fn explain(&self, code: &Code) -> Problem;
+}
+
+/// How the extension asks an error to explain itself. A build that carries
+/// no other component whose crate explains its errors still declares the
+/// interface, for an application's own, and this is where the trait is
+/// named in every build.
+const _: fn(&dyn Explain, &Code) -> Problem = |error, code| error.explain(code);
+
 /// How much a problem matters, by the word every language spells it with.
 #[php_enum]
 #[php(name = "Lunarlight\\Problem\\Severity")]
@@ -58,6 +76,7 @@ impl Severity {
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
+        .interface::<PhpInterfaceExplain>()
         .enumeration::<Severity>()
         .class::<Code>()
         .class::<Problem>()

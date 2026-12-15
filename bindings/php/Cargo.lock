@@ -1424,6 +1424,7 @@ name = "lunarlight-sse"
 version = "0.0.0"
 dependencies = [
  "lunarlight-http",
+ "lunarlight-problem",
 ]
 
 [[package]]

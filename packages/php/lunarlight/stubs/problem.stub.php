@@ -32,6 +32,17 @@ namespace Lunarlight\Problem {
     }
 
     /**
+     * An error that turns into the problem its reader sees. The code is the caller's, because a
+     * component's error arises in many projects and each has its own codes: a caller that gives
+     * different failures different codes asks the error which one it is first.
+     */
+    interface Explain
+    {
+        /** This error, explained, as the problem `code`. */
+        public function explain(Code $code): Problem;
+    }
+
+    /**
      * A kind of problem, with everything published about it: its status, its severity, what a
      * process that ends on it exits with, its title, its docs and the index that explains it. Only
      * {@see Code::declare()} makes one, and the extension keeps each declaration once for the life of
@@ -63,6 +74,9 @@ namespace Lunarlight\Problem {
         /** The error index that explains it. */
         public readonly string $index;
 
+        /** When it stopped being raised, as a version or a date, or null while it is raised. */
+        public readonly ?string $retired;
+
         private function __construct() {}
 
         /**
@@ -88,6 +102,14 @@ namespace Lunarlight\Problem {
          * an error's, and neither its title nor its docs are blank.
          */
         public static function explained(string $code, int $status, string $title, string $docs): bool {}
+
+        /**
+         * The same code, saying it was retired in `when`, a version or a date: it stays in the
+         * index, and nothing raises it any more.
+         *
+         * @throws ValueError where `when` is blank
+         */
+        public function retiredIn(string $when): self {}
 
         /** Whether a process may exit with `exit` to say it ended on a problem: from 1 to 125. */
         public static function exitsWith(int $exit): bool {}
@@ -136,6 +158,8 @@ namespace Lunarlight\Problem {
         /**
          * The problem `code`: `what` happened, in one plain sentence, what it `means` for the reader,
          * and `todo`, phrased as something to do.
+         *
+         * @throws ValueError where `code` is retired, which nothing raises
          */
         public function __construct(Code $code, string $what, string $means, string $todo) {}
 

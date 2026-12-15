@@ -7,6 +7,8 @@ use lunarlight_sse::Error;
 use crate::entries::runtime_exception;
 use crate::failure;
 use crate::number::whole;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, made_by_factories};
 
 /// Why a stream was not read on, or an event not written, by the name each
@@ -107,5 +109,38 @@ impl SseError {
             Made::new(fields, error.to_string())
         });
         made.map_or(unknown, Made::thrown)
+    }
+}
+
+#[cfg(feature = "problem")]
+impl SseError {
+    /// The crate's refusal this is, made again from its reason and its
+    /// limit, which are all it holds.
+    const fn error(&self) -> Error {
+        let limit = match self.limit {
+            Some(limit) => limit,
+            None => 0,
+        };
+        match self.reason {
+            Reason::LineTooLong => Error::LineTooLong { limit },
+            Reason::EventTooLarge => Error::EventTooLarge { limit },
+            Reason::HeldTooMuch => Error::HeldTooMuch { limit },
+            Reason::IdBreaksLine => Error::IdBreaksLine,
+            Reason::IdHoldsNull => Error::IdHoldsNull,
+            Reason::IdUnsendable => Error::IdUnsendable,
+            Reason::NameBreaksLine => Error::NameBreaksLine,
+            Reason::RetryTooLong => Error::RetryTooLong,
+        }
+    }
+}
+
+/// A refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the crate explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for SseError {
+    fn explain(&self, code: &Code) -> Problem {
+        use lunarlight_problem::Explain as _;
+        Problem::of(self.error().explain(code.held()))
     }
 }

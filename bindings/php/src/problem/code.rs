@@ -90,6 +90,36 @@ impl Code {
             title,
             docs,
             index,
+            retired: None,
+        };
+        Ok(Self(lunarlight_problem::Code::declared(kept(&declared))))
+    }
+
+    /// The same code, saying it was retired in `when`, a version or a date:
+    /// it stays in the index, so a reader who searches for it still finds
+    /// it, and nothing raises it any more. A code is retired with
+    /// `Code::declare(…)->retiredIn('2.0')`, so that `declare()` keeps the
+    /// arguments every code has.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `when` is blank, which says nothing of when.
+    pub fn retired_in(&self, when: &str) -> PhpResult<Self> {
+        if when.trim_ascii().is_empty() {
+            return Err(failure::value_error(
+                "a code is retired in a version or a date, and a blank says neither",
+            ));
+        }
+        let was = self.0.declaration();
+        let declared = Declared {
+            code: was.code,
+            status: was.status,
+            severity: was.severity,
+            exit: was.exit,
+            title: was.title,
+            docs: was.docs,
+            index: was.index,
+            retired: Some(when),
         };
         Ok(Self(lunarlight_problem::Code::declared(kept(&declared))))
     }
@@ -150,6 +180,13 @@ impl Code {
         self.0.declaration().index
     }
 
+    /// When it stopped being raised, as a version or a date, or `null` while
+    /// it is raised.
+    #[php(getter)]
+    pub fn get_retired(&self) -> Option<&'static str> {
+        self.0.declaration().retired
+    }
+
     /// Its place in the error index, which a problem document's `type` is.
     pub fn uri(&self) -> String {
         self.0.declaration().uri()
@@ -158,6 +195,14 @@ impl Code {
     /// The code alone.
     pub fn __to_string(&self) -> &'static str {
         self.0.as_str()
+    }
+}
+
+#[cfg(feature = "sse")]
+impl Code {
+    /// The crate's code this is.
+    pub(crate) const fn held(&self) -> lunarlight_problem::Code {
+        self.0
     }
 }
 
@@ -170,6 +215,7 @@ struct Declared<'a> {
     title: &'a str,
     docs: &'a str,
     index: &'a str,
+    retired: Option<&'a str>,
 }
 
 impl Declared<'_> {
@@ -178,6 +224,7 @@ impl Declared<'_> {
         (self.code, self.status, self.severity, self.exit)
             == (kept.code, kept.status, kept.severity, kept.exit)
             && (self.title, self.docs, self.index) == (kept.title, kept.docs, kept.index)
+            && self.retired == kept.retired
     }
 }
 
@@ -196,7 +243,7 @@ fn kept(declared: &Declared<'_>) -> &'static Declaration {
         title: leaked(declared.title),
         docs: leaked(declared.docs),
         index: leaked(declared.index),
-        retired: None,
+        retired: declared.retired.map(leaked),
     }));
     kept.push(declaration);
     declaration
