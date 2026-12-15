@@ -47,6 +47,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::secret::register(module);
     #[cfg(feature = "statement")]
     let module = crate::statement::register(module);
+    #[cfg(feature = "trace")]
+    let module = crate::trace::register(module);
     #[cfg(feature = "webhook")]
     let module = crate::webhook::register(module);
     #[cfg(debug_assertions)]
@@ -75,7 +77,7 @@ extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
 fn started(kind: i32, module_number: i32) -> i32 {
     crate::fault::startup();
     let steps: &[fn() -> ext_php_rs::error::Result<()>] = &[
-        #[cfg(any(feature = "messageformat", feature = "statement"))]
+        #[cfg(any(feature = "messageformat", feature = "statement", feature = "trace"))]
         exceptions,
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
@@ -100,7 +102,7 @@ fn started(kind: i32, module_number: i32) -> i32 {
     })
 }
 
-#[cfg(any(feature = "messageformat", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "trace"))]
 /// Registers the exception classes of the extension's own.
 fn exceptions() -> ext_php_rs::error::Result<()> {
     [
@@ -110,6 +112,12 @@ fn exceptions() -> ext_php_rs::error::Result<()> {
         crate::messageformat::UNEVALUABLE,
         #[cfg(feature = "statement")]
         crate::statement::UNREADABLE,
+        #[cfg(feature = "trace")]
+        crate::trace::TRACEPARENT_ERROR,
+        #[cfg(feature = "trace")]
+        crate::trace::TRACESTATE_ERROR,
+        #[cfg(feature = "trace")]
+        crate::trace::EXPORT_ERROR,
     ]
     .iter()
     .try_for_each(crate::failure::Exception::register)

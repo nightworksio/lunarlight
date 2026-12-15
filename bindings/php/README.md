@@ -21,7 +21,7 @@ each question to the callable or the object it was handed.
 Each component is a Cargo feature of its own name, every one by default, and
 each layer is one that turns on the components of that layer it carries:
 `base` is `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`,
-`ip` and `units`, `values` is `json` and `locale`, and `engines` is
+`ip` and `units`, `values` is `json`, `locale` and `trace`, and `engines` is
 `redact`, `webhook`, `statement`, `messageformat`, `crawl` and `jsonld`. It
 registers each component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
 
@@ -51,6 +51,7 @@ a method.
 | `json` | `Json`, `Document` (`$duplicates`), `Node` (`$kind`, `$span`, `$shadowed`), `Key` (`$span`), `JsonNumber`, `JsonObject`, `Pointer`, `Limits`, `Layout` (`$indent`, `$lineEnd`), `NewValue`, `Edits`, `Replacement` (`$range`), `Session`, `JsonError` (`$reason`, `$at`, `$textLine`, `$limit`), `PointerError` (`$reason`, `$at`), `RpcCall`, `RpcFailure` (`$code`), `RpcReply`, `Rpc`, `RpcBatched` (`$isBatch`), `RpcRequest` (`$version`, `$method`, `$notification`), `RpcAnswer` (`$version`), `RpcFault`, `RpcInvalid` (`$reason`, `$at`, `$version`), the enums `Reason`, `PointerKind`, `LineEnd`, `Integers`, `RpcVersion` and `RpcFlaw` | |
 | `locale` | the enums `Fault` and `Spelling`, `TagError` (`$fault`, `$subtag`) | `Tag`, `Range`, `Languages`, `AcceptLanguage` |
 | `statement` | | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` (`$kind`) |
+| `trace` | | `TraceState`, `SpanContext` (`$traceId`, `$spanId`, `$sampled`, `$remote`), `Limits` (`$records`, `$batch`, `$attributes`, `$value`, `$waitMs`, `$series`), `Scope` (`$name`, `$version`), `Endpoint` (`$encoding`, `$host`), `Export` (`$signal`, `$records`, `$host`, `$method`, `$most`), `Answer`, `Tracer`, `Span`, `Meter` (`$temporality`), `Counter` (`$name`), `Histogram` (`$name`), `Logger`, `TraceparentError` (`$kind`), `TraceStateError` (`$kind`), `ExportError` (`$kind`, `$records`, `$mayPass`, `$status`) |
 | `messageformat` | | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable` (`$errors`), `Unevaluable` (`$kind`) |
 | `crawl` | `Robots` (`$availability`, `$sitemaps`, `$cut`, `$skipped`), `Agent` (`$named`, `$crawlDelay`), `Verdict` (`$allowed`, `$by`, `$rule`), `Rule` (`$allows`, `$pattern`, `$line`), `Limits`, `Sitemap` (`$isIndex`, `$entries`, `$skipped`), `Entry` (`$loc`, `$lastmod`, `$changefreq`, `$priority`, `$images`), `SitemapError` (`$reason`, `$at`, `$sitemapLine`, `$limit`), `WriteError` (`$reason`, `$entry`, `$limit`), the enums `Availability`, `Grouping`, `By`, `Reason` and `WriteReason` | |
 | `jsonld` | `Page` (`$blocks`, `$stop`), `Block` (`$start`, `$end`), `Skipped` (`$block`, `$reason`, `$at`, `$textLine`, `$limit`), `Stop` (`$at`, `$pageLine`), `Node` (`$block`, `$depth`, `$start`, `$end`), `Limits`, `Options`, `Duration` (`$seconds`, `$nanoseconds`), `Script`, `DurationError` (`$reason`), the enum `DurationReason`; a text that is not JSON is refused with `json`'s `JsonError` | |
@@ -59,6 +60,17 @@ An enum's methods are methods of its cases, as `Vendor::Stripe->scheme()`
 and `Spelling::Posix->read('pt_BR')`. A refusal has the same class, message
 and code whichever call made it, and an application makes one with the
 same constructor and factories the extension does, in the engine's words.
+
+The classes of `trace` follow the bridge's: a `Tracer`, a `Meter` and a
+`Logger` are each made with a `Redactor`, which every text they are told
+passes through, and hold what they are told until `take()` writes it as an
+`Export`, the request the application's client sends to the `Endpoint`;
+`settle()` counts what its `Answer` says came of it, and `flush()` does both
+through a callable. An endpoint's address and its headers are `Secret`s, and
+an endpoint and an export show the encoding and the host alone, in
+`var_dump()` as anywhere. Each method that reads the time takes a clock as
+webhook's do, PHP's own where it is left out, and `Tracer::begin()` draws a
+span's ids from a `Random\Randomizer`, or `random_bytes()`.
 
 The classes of `statement` and `messageformat` follow the crate's API in
 the style of the others. What the engine answers in a struct is an array

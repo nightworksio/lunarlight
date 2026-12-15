@@ -39,6 +39,8 @@ const COMPONENTS: &[&str] = &[
     "SHOWN",
     #[cfg(feature = "statement")]
     "STATEMENT",
+    #[cfg(feature = "trace")]
+    "TRACE",
     #[cfg(feature = "units")]
     "UNITS",
     #[cfg(feature = "webhook")]

@@ -78,7 +78,7 @@ doctest = false
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["json", "locale"]
+values = ["json", "locale", "trace"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -124,6 +124,9 @@ redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
 secret = ["dep:lunarlight-secret", "dep:jiff"]
 shown = ["dep:lunarlight-shown"]
 statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
+# Traces, metrics and logs over the bridge, each text through a redactor
+# of `redact`.
+trace = ["lunarlight-bridge/trace", "redact", "dep:jiff", "dep:serde", "dep:serde_json"]
 # Sizes in bytes, lengths of time and rates, read and written as the crate
 # reads and writes them.
 units = ["dep:lunarlight-units"]

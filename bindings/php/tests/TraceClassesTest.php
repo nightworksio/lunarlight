@@ -1,0 +1,297 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use Lunarlight\Native\Redact\Redactor;
+use Lunarlight\Native\Trace\Answer;
+use Lunarlight\Native\Trace\Endpoint;
+use Lunarlight\Native\Trace\Export;
+use Lunarlight\Native\Trace\ExportError;
+use Lunarlight\Native\Trace\Limits;
+use Lunarlight\Native\Trace\Logger;
+use Lunarlight\Native\Trace\Meter;
+use Lunarlight\Native\Trace\Scope;
+use Lunarlight\Native\Trace\SpanContext;
+use Lunarlight\Native\Trace\Tracer;
+use Lunarlight\Native\Trace\TraceState;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Stopped;
+use Lunarlight\Tests\Support\Tables;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use stdClass;
+use TypeError;
+use ValueError;
+
+/**
+ * The extension's trace classes beyond what the vectors ask: the constants the crate's tables
+ * hold, an endpoint and an export that show the collector's host alone however its address
+ * carries a token, and a tracer, a meter and a logger that send through a callable.
+ */
+final class TraceClassesTest extends TestCase
+{
+    private const string TOKEN = 'hunter2-' . 'token';
+    private const string URL = 'https://user:pass@collector.example:4318/v1/traces?token=' . self::TOKEN;
+    private const string PARENT = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
+
+    public function testTheConstantsAreTheCrates(): void
+    {
+        $tables = Tables::of('trace');
+        self::assertSame($tables['TRACEPARENT'], SpanContext::TRACEPARENT);
+        self::assertSame($tables['TRACESTATE'], SpanContext::TRACESTATE);
+        self::assertSame($tables['MOST_MEMBERS'], TraceState::MOST_MEMBERS);
+        self::assertSame($tables['MOST_ANSWER'], Export::MOST_ANSWER);
+        self::assertSame($tables['OVERFLOW'], Meter::OVERFLOW);
+        self::assertSame($tables['SERVICE'], Tracer::SERVICE);
+        self::assertSame($tables['SCOPE'], Tracer::SCOPE);
+        self::assertEquals($tables['DEFAULT_BOUNDS'], Meter::defaultBounds());
+        self::assertEquals($tables['SECONDS_BOUNDS'], Meter::secondsBounds());
+        $limits = new Limits();
+        $read = [
+            'attributes' => $limits->attributes,
+            'batch' => $limits->batch,
+            'records' => $limits->records,
+            'series' => $limits->series,
+            'value' => $limits->value,
+            'wait_ms' => $limits->waitMs,
+        ];
+        self::assertSame($tables['LIMITS'], $read);
+    }
+
+    public function testATokenInTheAddressAppearsNowhereAnEndpointOrAnExportIsShown(): void
+    {
+        $endpoint = Endpoint::json(new Secret(self::URL))
+            ->withHeader('authorization', new Secret('Bearer ' . self::TOKEN));
+        self::assertSame('collector.example', $endpoint->host);
+        self::assertSame('json', $endpoint->encoding);
+        $tracer = new Tracer('notes', $endpoint, new Redactor());
+        $span = $tracer->begin('work');
+        self::assertNotNull($span);
+        $span->end();
+        $export = $tracer->take();
+        self::assertNotNull($export);
+        $held = [$endpoint, $export, $tracer, $span, $export->url(), ...array_merge(...$export->headers())];
+        foreach ($held as $value) {
+            foreach (self::shown($value) as $text) {
+                foreach ([self::TOKEN, 'user', 'pass', '4318', '/v1/traces'] as $hidden) {
+                    self::assertStringNotContainsString($hidden, $text);
+                }
+            }
+        }
+        self::assertStringContainsString('collector.example', print_r($endpoint, true));
+        self::assertStringContainsString('collector.example', print_r($export, true));
+        // The client alone reads the whole address and the headers.
+        self::assertSame(self::URL, $export->url()->expose());
+        $headers = array_map(
+            static fn(array $header): array => [
+                $header[0],
+                $header[1] instanceof Secret ? $header[1]->expose() : $header[1],
+            ],
+            $export->headers(),
+        );
+        self::assertSame([['content-type', 'application/json'], ['authorization', 'Bearer ' . self::TOKEN]], $headers);
+        self::assertSame('POST', $export->method);
+        self::assertSame(65536, $export->most);
+        self::assertSame(['traces', 1, 'collector.example'], [$export->signal, $export->records, $export->host]);
+        self::assertSame(1, $tracer->settle($export, Answer::of(200, ['content-type' => 'application/json'], '{}')));
+    }
+
+    public function testAHeaderIsReadOrRefusedAndCarriedOn(): void
+    {
+        $received = SpanContext::received([['TraceParent', self::PARENT], 'tracestate' => ['a=1', 'b=2']]);
+        self::assertNotNull($received);
+        self::assertSame([['traceparent', self::PARENT], ['tracestate', 'a=1,b=2']], $received->carried());
+        self::assertSame('a=1,b=2', (string) $received->state());
+        self::assertTrue($received->remote);
+        self::assertNull(SpanContext::received([]));
+        $this->expectException(TypeError::class);
+        SpanContext::received([['traceparent']]);
+    }
+
+    public function testASpanSaysWhatItIsUntilItEnds(): void
+    {
+        $clock = Stopped::at('2027-01-15T08:00:00Z');
+        $tracer = new Tracer(
+            'notes',
+            Endpoint::protobuf(new Secret('https://collector.example/v1/traces')),
+            new Redactor(),
+            ['version' => '1'],
+            new Limits(batch: 1),
+            new Scope('mine', '1.0'),
+            restarting: true,
+        );
+        self::assertNull($tracer->carriedOn(['traceparent' => self::PARENT]));
+        $span = $tracer->begin('work', 'server', SpanContext::read(self::PARENT), clock: $clock);
+        self::assertNotNull($span);
+        self::assertTrue($span->isRecording());
+        $span->name('renamed');
+        $span->setAll(['int' => 1, 'bool' => true, 'double' => 0.5, 'nan' => NAN, 'up' => INF, 'down' => -INF]);
+        $span->status('ok');
+        self::assertSame('0af7651916cd43dd8448eb211c80319c', $span->context()->traceId);
+        $span->end($clock);
+        self::assertFalse($span->isRecording());
+        self::assertTrue($tracer->due($clock));
+        self::assertSame(1, $tracer->pending());
+        $refusals = [
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            static fn() => $span->set('x', [1]),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            static fn() => $span->setAll(['x' => null]),
+        ];
+        foreach ($refusals as $refused) {
+            try {
+                $refused();
+                self::fail('a value of no attribute is refused');
+            } catch (TypeError) {
+            }
+        }
+        $this->expectException(ValueError::class);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $span->status('broken');
+    }
+
+    public function testAFlushSendsABatchAtATimeAndStopsAtTheFirstThatFailed(): void
+    {
+        $tracer = new Tracer(
+            'notes',
+            Endpoint::json(new Secret('https://collector.example/v1/traces')),
+            new Redactor(),
+            limits: new Limits(batch: 2),
+        );
+        $end = static function () use ($tracer): void {
+            foreach (['one', 'two', 'three'] as $name) {
+                $tracer->begin($name)?->end();
+            }
+        };
+        $end();
+        $seen = [];
+        self::assertSame(3, $tracer->flush(static function (Export $export) use (&$seen): Answer {
+            $seen[] = $export->records;
+
+            return Answer::of(200);
+        }));
+        self::assertSame([2, 1], $seen);
+        $end();
+        try {
+            $tracer->flush(static fn(Export $export): Answer => Answer::unanswered('timed_out'));
+            self::fail('what went unanswered is refused');
+        } catch (ExportError $failed) {
+            self::assertSame(
+                ['unanswered', 2, true, null],
+                [$failed->kind, $failed->records, $failed->mayPass, $failed->status],
+            );
+        }
+        try {
+            $tracer->flush(static fn(Export $export): never => throw new RuntimeException('given up'));
+            self::fail('what the sender throws is thrown');
+        } catch (RuntimeException $thrown) {
+            self::assertSame('given up', $thrown->getMessage());
+        }
+        self::assertSame(3, $tracer->counts()['failed']);
+        $logger = new Logger('notes', Endpoint::json(new Secret('https://collector.example/v1/logs')), new Redactor());
+        $logger->emit('info', 'x');
+        try {
+            $logger->flush(static fn(Export $export): Answer => Answer::of(503));
+            self::fail('a collector that refused is refused');
+        } catch (ExportError $refused) {
+            self::assertSame(['refused', 503, true], [$refused->kind, $refused->status, $refused->mayPass]);
+        }
+        $this->expectException(TypeError::class);
+        $logger->emit('info', 'y');
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $logger->flush(static fn(Export $export): string => 'sent');
+    }
+
+    public function testAMeterCountsMeasuresAndIsReadAsPrometheusDoes(): void
+    {
+        $clock = Stopped::at('2027-01-15T08:00:00Z');
+        $meter = new Meter('notes', new Redactor(), 'cumulative', clock: $clock);
+        self::assertSame('cumulative', $meter->temporality);
+        $counter = $meter->counter('requests');
+        $counter->add(2, ['route' => '/']);
+        $meter->histogram('sizes', bounds: [2.0, NAN, 1.0])->record(1.5);
+        self::assertSame(['requests', 'sizes'], [$counter->name, $meter->histogram('sizes')->name]);
+        self::assertStringStartsWith(
+            "# TYPE requests_total counter\nrequests_total{route=\"/\"} 2\n",
+            $meter->prometheus($clock),
+        );
+        $endpoint = Endpoint::grpc(new Secret('https://collector.example:4317'), 'metrics');
+        $sent = static fn(Export $export): Answer => Answer::of(200, ['grpc-status' => '0']);
+        self::assertSame(2, $meter->flush($endpoint, $sent, $clock));
+        self::assertSame(2, $meter->counts()['sent']);
+        $this->expectException(ValueError::class);
+        $counter->add(-1);
+    }
+
+    public function testWhatIsHandedWrongIsRefused(): void
+    {
+        foreach ([[5], ['traceparent' => 5]] as $headers) {
+            try {
+                SpanContext::received($headers);
+                self::fail('a header that is no name and string is refused');
+            } catch (TypeError) {
+            }
+        }
+        try {
+            new Limits(batch: 0);
+            self::fail('a batch of none is refused');
+        } catch (ValueError) {
+        }
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/traces'));
+        $tracer = new Tracer('notes', $endpoint, new Redactor());
+        $this->expectException(TypeError::class);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $tracer->begin('x', random: new stdClass());
+    }
+
+    public function testALoggerHoldsWhatItIsToldUntilItIsSettled(): void
+    {
+        $clock = Stopped::at('2027-01-15T08:00:00Z');
+        $scope = new Scope('mine', '1.0');
+        self::assertSame(['mine', '1.0'], [$scope->name, $scope->version]);
+        $logger = new Logger(
+            'notes',
+            Endpoint::json(new Secret('https://collector.example/v1/logs')),
+            new Redactor(),
+            scope: $scope,
+        );
+        $logger->emit('warn', 'password=hunter2', ['a' => 1], SpanContext::read(self::PARENT), $clock);
+        self::assertSame(1, $logger->pending());
+        self::assertFalse($logger->due($clock));
+        $export = $logger->take();
+        self::assertNotNull($export);
+        self::assertStringNotContainsString('hunter2', $export->body());
+        self::assertSame(1, $logger->settle($export, Answer::of(200)));
+        self::assertSame(1, $logger->counts()['sent']);
+        $meter = new Meter('notes', new Redactor(), 'delta');
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/metrics'));
+        self::assertSame(0, $meter->flush($endpoint, static fn(Export $export): Answer => Answer::of(200)));
+        $meter->counter('requests')->add(1);
+        $taken = $meter->take($endpoint);
+        self::assertNotNull($taken);
+        self::assertSame(1, $meter->settle($taken, Answer::of(200)));
+    }
+
+    /**
+     * `value` as each way of printing it shows it.
+     *
+     * @return list<string>
+     */
+    private static function shown(mixed $value): array
+    {
+        ob_start();
+        var_dump($value);
+        $dumped = (string) ob_get_clean();
+
+        return [
+            $dumped,
+            print_r($value, true),
+            var_export($value, true),
+            (string) json_encode($value),
+            print_r((array) $value, true),
+            \is_string($value) ? $value : '',
+        ];
+    }
+}

@@ -32,6 +32,12 @@ pub struct Redactor {
 }
 
 impl Redactor {
+    /// The bridge's redactor, which a trace's texts pass through.
+    #[cfg(feature = "trace")]
+    pub(crate) const fn bridge(&self) -> &bridge::Redactor {
+        &self.engine
+    }
+
     /// `text` without what the rules match.
     ///
     /// # Errors

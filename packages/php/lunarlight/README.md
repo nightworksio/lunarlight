@@ -16,12 +16,13 @@ composer require nightworksio/lunarlight
 `stubs/` holds a file for each component the extension carries: `secret`,
 `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`, `ip`, `units`,
 `redact`, `webhook`, `statement`, `locale`, `messageformat`, `json`,
-`crawl` and `jsonld`.
+`crawl`, `jsonld` and `trace`.
 Each declares the classes the extension registers for that component under
 their final names,
 `Lunarlight\<Component>\`, but for those of `redact`, `webhook`,
 `statement`, `locale` and `messageformat` that are no enum, exception or
-interface, which are under `Lunarlight\Native\<Component>\`. A plain value
+interface, and every class of `trace`, which are under
+`Lunarlight\Native\<Component>\`. A plain value
 an object holds is a `readonly` property, which the extension serves by a
 getter; what may hold a credential is behind a method, and every parameter
 that may carry one is a `SensitiveParameter`. The extension's README lists

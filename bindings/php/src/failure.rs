@@ -6,7 +6,7 @@
 //! it makes every exception; those of the other components are in
 //! `thrown`.
 
-#[cfg(any(feature = "messageformat", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "trace"))]
 use ext_php_rs::builders::{ClassBuilder, ClassProperty};
 #[cfg(any(
     feature = "backoff",
@@ -30,7 +30,7 @@ use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::exception::PhpException;
 #[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
 use ext_php_rs::exception::PhpResult;
-#[cfg(any(feature = "messageformat", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "trace"))]
 use ext_php_rs::flags::{ClassFlags, PropertyFlags};
 #[cfg(any(
     feature = "backoff",
@@ -49,7 +49,7 @@ use ext_php_rs::types::ZendCallable;
     feature = "webhook"
 ))]
 use ext_php_rs::types::ZendObject;
-#[cfg(any(feature = "messageformat", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "trace"))]
 use ext_php_rs::types::ZendStr;
 #[cfg(any(
     feature = "backoff",
@@ -128,13 +128,13 @@ pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval,
     object.into_zval(false).map_err(PhpException::from)
 }
 
-#[cfg(any(feature = "messageformat", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "trace"))]
 /// `object`, which is an exception, to be thrown as it is.
 fn throw(object: Zval) -> PhpException {
     PhpException::new(String::new(), 0, ce::exception()).with_object(object)
 }
 
-#[cfg(any(feature = "messageformat", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "trace"))]
 /// The exception `made` holds, to be thrown as it is, or what failed as it
 /// was being made: an exception PHP constructs can itself throw, and then
 /// what it threw is the answer.
@@ -323,13 +323,13 @@ pub(crate) fn case<C>(failure: &Failure, why: &str, case: Option<C>) -> PhpResul
     case.ok_or(unknown)
 }
 
-#[cfg(any(feature = "messageformat", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "trace"))]
 /// What ext-php-rs is told once a class is registered. The class is found by
 /// its name where it is thrown, and has no methods whose argument tables
 /// would have to be kept.
 fn registered(_: &'static mut ClassEntry, _: ext_php_rs::args::ArgInfoTables) {}
 
-#[cfg(any(feature = "messageformat", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "trace"))]
 /// An exception class of the extension's own, for a component whose
 /// exceptions are under `Native\`: its name and the public properties it
 /// says what went wrong with.
@@ -338,7 +338,7 @@ pub(crate) struct Exception {
     pub(crate) fields: &'static [&'static str],
 }
 
-#[cfg(any(feature = "messageformat", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "trace"))]
 impl Exception {
     /// Registers the class, which extends `Exception` and holds nothing of
     /// Rust's: PHP makes its objects as it makes every exception, with the

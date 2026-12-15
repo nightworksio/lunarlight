@@ -34,10 +34,12 @@
 //! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would;
 //! - `statement`: detecting and reading a bank's export, and its self-check;
 //! - `locale`: language tags, ranges, `Accept-Language` and spellings;
-//! - `messageformat`: reading, checking and writing translated messages.
+//! - `messageformat`: reading, checking and writing translated messages;
+//! - `trace`: traces, metrics and logs as OpenTelemetry carries them, each
+//!   text through a redactor, written as the request that sends them.
 //!
-//! The classes of `redact`, `webhook`, `statement`, `locale` and
-//! `messageformat` are glue over `lunarlight-bridge`, the surface of JSON
+//! The classes of `redact`, `webhook`, `statement`, `locale`,
+//! `messageformat` and `trace` are glue over `lunarlight-bridge`, the surface of JSON
 //! and bytes every binding is a layer over: each turns PHP's values into
 //! what the bridge reads and what the bridge answers into PHP's, and names
 //! no engine. A port only PHP can answer, an application's functions or the
@@ -48,8 +50,8 @@
 //! `shown` or `units`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
-//! The classes of `redact`, `webhook`, `statement`, `locale` and
-//! `messageformat` are under `Lunarlight\Native\<Component>\`, and every
+//! The classes of `redact`, `webhook`, `statement`, `locale`,
+//! `messageformat` and `trace` are under `Lunarlight\Native\<Component>\`, and every
 //! other component's under `Lunarlight\<Component>\`; each takes and gives
 //! what the crate's API does, in PHP's values. Each component
 //! registers its version as `LUNARLIGHT_<COMPONENT>_VERSION`, and a part of
@@ -210,6 +212,8 @@ mod thrown;
     feature = "webhook"
 ))]
 mod time;
+#[cfg(feature = "trace")]
+mod trace;
 #[cfg(feature = "units")]
 mod units;
 mod version;
