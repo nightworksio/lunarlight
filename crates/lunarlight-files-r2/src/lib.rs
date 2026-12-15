@@ -1,8 +1,8 @@
 //! Layer 3, edges, runtime adapter: the files port over a Cloudflare R2
 //! bucket.
 //!
-//! [`R2Objects`] is `lunarlight-files`' `Objects` over the binding a Worker
-//! has to its bucket, and [`R2Files`] the files port kept in it, each
+//! `R2Objects` is `lunarlight-files`' `Objects` over the binding a Worker
+//! has to its bucket, and `R2Files` the files port kept in it, each
 //! directory a marker, as `ObjectFiles` keeps them. It exists on
 //! `wasm32-unknown-unknown`, beside the JavaScript host that has the
 //! binding: anywhere else this crate is empty. A program that reaches R2
