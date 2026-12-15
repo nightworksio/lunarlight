@@ -2,8 +2,9 @@
 //! inside workerd: its routes over D1 and a Durable Object's database, the
 //! suite of the files port over an R2 bucket, a job a cron trigger fires, a
 //! queue whose messages are done, tried again and set aside, a workflow
-//! whose steps Cloudflare's Workflows record, and a room of sockets and
-//! streams held in a Durable Object.
+//! whose steps Cloudflare's Workflows record, a stream of events and a
+//! WebSocket held in the isolate, and a room of sockets and streams held
+//! in a Durable Object.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -15,8 +16,11 @@ mod worker {
     use http::request::Parts;
     use http::{HeaderMap, HeaderValue, StatusCode};
     use jiff::tz::TimeZone;
+    use lunarlight_http::Listening;
     use lunarlight_json::{New, Node, Step};
-    use lunarlight_moth::{App, Fired, Limits, Path, Refusal, Text};
+    use lunarlight_moth::{
+        App, EventStream, Events, Fired, Held, Limits, Path, Refusal, Text, Upgrade, Upgraded,
+    };
     use lunarlight_moth_queue::{
         AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Tries, Unfit,
     };
@@ -33,6 +37,9 @@ mod worker {
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_schedule::{Cron, Schedule};
+    use lunarlight_secret::SecretText;
+    use lunarlight_socket::{Received as Heard, WebSocket as _};
+    use lunarlight_sse::Frame;
     use lunarlight_store::{Answer, Sql, Statement, StoreError, Value};
     use lunarlight_testkit::conformance::files_conformance;
     use lunarlight_testkit::hosted::said;
@@ -264,6 +271,37 @@ mod worker {
             .map(drop)
     }
 
+    /// Three ticks, each an event whose id is its number, after the last
+    /// one a reconnecting client read.
+    async fn ticks(stream: EventStream) -> Events {
+        let after = stream
+            .last_event_id()
+            .and_then(|id| id.parse::<u32>().ok())
+            .unwrap_or(0);
+        stream.produced(2, move |publisher| async move {
+            for tick in after.saturating_add(1)..=after.saturating_add(3) {
+                let event = Frame::message(&format!("tick {tick}")).id(&tick.to_string());
+                let Ok(event) = event else {
+                    return;
+                };
+                if publisher.send(&event).await.is_err() {
+                    return;
+                }
+            }
+        })
+    }
+
+    /// A socket that echoes each text it is sent, until it is closed.
+    async fn echo(upgrade: Upgrade) -> Upgraded {
+        upgrade.on(|mut socket| async move {
+            while let Ok(Heard::Text(text)) = socket.receive().await {
+                if socket.send(SecretText::plain(text)).await.is_err() {
+                    return;
+                }
+            }
+        })
+    }
+
     /// The room a request names, `/rooms/{room}/…`, whose object holds it.
     fn room_of(head: &Parts) -> Option<String> {
         let mut segments = head.uri.path().split('/').skip(1);
@@ -318,7 +356,7 @@ mod worker {
         }
     }
 
-    fn build(env: &Env) -> Result<Worker<Notes>, Box<dyn Error>> {
+    fn build(env: &Env) -> Result<Worker<Notes, Held>, Box<dyn Error>> {
         let db = Arc::new(env.d1("DB")?);
         let queue = QueueName::new("work")?;
         let dead = QueueName::new("dead")?;
@@ -384,6 +422,7 @@ mod worker {
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
         let app = App::new(context)
             .log(Console)
+            .listening(Listening::here(env.var("PORT")?.parse()?))
             .limits(Limits::new().body(16))
             .starting("tables", made)
             .get("/hello", hello)?
@@ -399,6 +438,8 @@ mod worker {
             .post("/flows/{id}", order)?
             .get("/flows/{id}", ordered)?
             .get("/flowed", flowed)?
+            .events("/ticks", ticks)?
+            .socket("/echo", echo)?
             .keep_workflows(orders(orders_flow, Arc::clone(&db))?)
             .schedule("tick", every_five, tick)?
             .queue(Consumer::new(

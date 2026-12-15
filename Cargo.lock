@@ -2876,6 +2876,8 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-sse",
  "lunarlight-store",
  "lunarlight-store-d1",
  "lunarlight-store-durable-object",

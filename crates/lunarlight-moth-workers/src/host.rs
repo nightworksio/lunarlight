@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use http::request::Parts;
 use lunarlight_clock::Clock;
-use lunarlight_moth::{App, StartError};
+use lunarlight_moth::{App, Hold, StartError, Unheld};
 use lunarlight_moth_queue::Once;
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::Kv;
@@ -28,8 +28,8 @@ use crate::settle::Marked;
 ///
 /// The function a Worker's crate hands `serve!` builds one, with the
 /// Worker's `Env`.
-pub struct Worker<C> {
-    app: App<C>,
+pub struct Worker<C, K: Hold = Unheld> {
+    app: App<C, K>,
     every: Duration,
     once: Option<Box<dyn Marked>>,
     dead_letters: Option<String>,
@@ -37,7 +37,7 @@ pub struct Worker<C> {
     connections: Option<Box<dyn Connections>>,
 }
 
-impl<C> fmt::Debug for Worker<C> {
+impl<C, K: Hold> fmt::Debug for Worker<C, K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Worker")
             .field("every", &self.every)
@@ -46,13 +46,13 @@ impl<C> fmt::Debug for Worker<C> {
     }
 }
 
-impl<C: Send + Sync + 'static> Worker<C> {
+impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
     /// `app`, served with each request's id drawn from the runtime's random
     /// bytes, its jobs fired by a cron trigger of every minute, its
     /// messages set aside retried for want of a dead-letter queue, and no
     /// Durable Object.
     #[must_use]
-    pub fn new(app: App<C>) -> Self {
+    pub fn new(app: App<C, K>) -> Self {
         Self {
             app: app.random(SystemRandom),
             every: MINUTE,
@@ -74,9 +74,9 @@ impl<C: Send + Sync + 'static> Worker<C> {
     /// The same, each message of its queues done once by the marks `once`
     /// keeps, as Workers Queues may deliver a message twice.
     #[must_use]
-    pub fn once<K, T>(mut self, once: Once<K, T>) -> Self
+    pub fn once<S, T>(mut self, once: Once<S, T>) -> Self
     where
-        K: Kv + Send + 'static,
+        S: Kv + Send + 'static,
         T: Clock + Send + 'static,
     {
         self.once = Some(Box::new(once));
@@ -162,10 +162,11 @@ type Starting = Pin<Box<dyn Future<Output = Result<Host, StartError>>>>;
 pub(crate) type Build = dyn Fn(&Env) -> Option<Starting>;
 
 /// `build`, its context's type forgotten.
-pub(crate) fn erased<C, E, F>(build: F) -> Rc<Build>
+pub(crate) fn erased<C, K, E, F>(build: F) -> Rc<Build>
 where
     C: Send + Sync + 'static,
-    F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+    K: Hold,
+    F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
 {
     Rc::new(move |env: &Env| {
         let worker = build(env).ok()?;

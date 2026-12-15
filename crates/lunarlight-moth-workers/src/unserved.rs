@@ -28,6 +28,9 @@ pub(crate) enum Unserved {
     /// A connection was asked to be opened as a WebSocket by a request
     /// that asks for no upgrade to one.
     Unupgraded,
+    /// The application answered with a connection the runtime would not
+    /// let the Worker hold.
+    Unheld,
 }
 
 impl Unserved {
@@ -38,7 +41,7 @@ impl Unserved {
         match self {
             Self::Unstarted => Some(lunarlight_moth::Unserved::Unstarted),
             Self::Head(_) | Self::Body => Some(lunarlight_moth::Unserved::Unread),
-            Self::Unbound(_) | Self::Unforwarded | Self::Unupgraded => None,
+            Self::Unbound(_) | Self::Unforwarded | Self::Unupgraded | Self::Unheld => None,
         }
     }
 
@@ -81,6 +84,9 @@ impl fmt::Display for Unserved {
             }
             Self::Unupgraded => {
                 f.write_str("a WebSocket was opened for a request that asks for no upgrade")
+            }
+            Self::Unheld => {
+                f.write_str("the connection the application answered with was not held")
             }
         }
     }

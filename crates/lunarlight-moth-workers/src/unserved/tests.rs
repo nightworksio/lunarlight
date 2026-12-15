@@ -9,6 +9,7 @@ fn each_is_answered_with_its_status_and_no_body() {
         (Unserved::Unbound("ROOMS".to_owned()), 500),
         (Unserved::Unforwarded, 500),
         (Unserved::Unupgraded, 426),
+        (Unserved::Unheld, 500),
     ] {
         let outgoing = unserved.outgoing();
         assert_eq!(outgoing.status, status, "{unserved}");
@@ -54,6 +55,10 @@ fn each_says_why_and_names_no_value_of_the_request() {
         (
             Unserved::Unforwarded,
             "the Durable Object the request was sent on to did not answer it",
+        ),
+        (
+            Unserved::Unheld,
+            "the connection the application answered with was not held",
         ),
         (
             Unserved::Unupgraded,

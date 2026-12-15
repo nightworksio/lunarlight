@@ -2,8 +2,9 @@
 // its main module, runs it inside workerd, and prints what failed of it, or
 // that it conforms: its requests, the files port over R2, its job fired by a
 // cron trigger, its queue's messages done, tried again and set aside, a
-// workflow whose steps Cloudflare's Workflows record, the SQL of its Durable
-// Object, and a room of sockets and streams the object holds.
+// workflow whose steps Cloudflare's Workflows record, a stream of events and a
+// WebSocket held in the isolate, the SQL of its Durable Object, and a room of
+// sockets and streams the object holds, each guarded as any request.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
@@ -11,6 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -45,7 +47,19 @@ try {
         .filter((path) => path.endsWith(".js"))
         .map((path) => join("snippets", path))
     : [];
+  // The port the Worker is served at, which the application listens at,
+  // so that a request's Host names where it was sent: one the machine
+  // hands out, taken back before Miniflare listens on it.
+  const port = await new Promise((resolve) => {
+    const server = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
   const worker = new Miniflare({
+    host: "127.0.0.1",
+    port,
+    bindings: { PORT: String(port) },
     modules: [
       { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
       { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
@@ -71,7 +85,7 @@ try {
       process.stderr.write(`${level} ${message}\n`);
     },
   });
-  const ask = (path, init) => worker.dispatchFetch(`http://localhost${path}`, init);
+  const ask = (path, init) => worker.dispatchFetch(`http://127.0.0.1:${port}${path}`, init);
   try {
     // A request, answered by the application, which the first event started.
     let answer = await ask("/hello");
@@ -145,6 +159,38 @@ try {
     check("an order never started is not found", answer.status === 404);
     await answer.arrayBuffer();
 
+    // Connections held in the isolate: a stream of events, which goes on
+    // after the last event its client read, and a socket that echoes.
+    answer = await ask("/ticks", { headers: { "Last-Event-ID": "4" } });
+    check("a stream of events is answered as one", answer.headers.get("content-type") === "text/event-stream");
+    const ticks = await within(answer.text());
+    check(
+      `a stream writes its events after the last one read, not ${JSON.stringify(ticks)}`,
+      ticks === "id: 5\ndata: tick 5\n\nid: 6\ndata: tick 6\n\nid: 7\ndata: tick 7\n\n",
+    );
+    const handshake = {
+      Upgrade: "websocket",
+      Connection: "Upgrade",
+      "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+      "Sec-WebSocket-Version": "13",
+    };
+    const upgraded = await ask("/echo", { headers: handshake });
+    check(`a socket is upgraded to in the isolate, not ${upgraded.status}`, upgraded.status === 101 && upgraded.webSocket);
+    if (upgraded.webSocket) {
+      const echo = upgraded.webSocket;
+      echo.accept();
+      const echoed = new Promise((resolve) => echo.addEventListener("message", (event) => resolve(event.data), { once: true }));
+      echo.send("hello");
+      check("a socket in the isolate echoes what it is sent", (await within(echoed)) === "hello");
+      echo.close(1000, "done");
+    }
+    answer = await ask("/echo", { headers: { ...handshake, Origin: "https://evil.example" } });
+    check(`a socket opened from a page of another site is refused 403, not ${answer.status}`, answer.status === 403);
+    await answer.arrayBuffer();
+    answer = await ask("/echo");
+    check(`a socket asked for with no handshake is refused 426, not ${answer.status}`, answer.status === 426);
+    await answer.arrayBuffer();
+
     // The SQL of a Durable Object, from the Worker.
     answer = await ask("/kept/plum", { method: "POST" });
     check("a word is written to the Durable Object's database", answer.status === 201);
@@ -158,6 +204,9 @@ try {
     check("a request sent on to the object is answered by the application", (await answer.text()) === "hello from lobby");
     answer = await ask("/rooms/lobby/socket");
     check("a socket asked for without its upgrade is refused 426", answer.status === 426);
+    await answer.arrayBuffer();
+    answer = await ask("/rooms/lobby/socket", { headers: { Upgrade: "websocket", Origin: "https://evil.example" } });
+    check(`a socket the object holds, opened from a page of another site, is refused 403, not ${answer.status}`, answer.status === 403);
     await answer.arrayBuffer();
     const stream = await ask("/rooms/lobby/stream");
     check("a stream is opened as its headers say", stream.headers.get("content-type") === "text/event-stream");

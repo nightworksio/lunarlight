@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, UNIX_EPOCH};
 
 use jiff::tz::TimeZone;
+use lunarlight_http::Listening;
 use lunarlight_json::{New, Node};
 use lunarlight_moth::{After, Fired, Limits};
 use lunarlight_moth_queue::{Consumer, Failure, Message, Queue, QueueName, Received, Unfit};
@@ -46,6 +47,27 @@ fn it_reads_the_limit_and_answers_as_the_application_does() {
     let response = answered(app.answer(request)).unwrap();
     assert_eq!(response.status(), 200);
     assert_eq!(response.body(), b"hello");
+}
+
+#[test]
+fn a_request_handed_past_the_router_is_held_to_the_application_s_guards() {
+    let app: Box<dyn Application> = Box::new(App::new(()).listening(Listening::here(80)));
+    let head = |origin: &str| {
+        let request = Request::get("/rooms/lobby/socket")
+            .header("host", "localhost")
+            .header("origin", origin)
+            .body(())
+            .unwrap();
+        request.into_parts().0
+    };
+    let carried = answered(app.admit(&head("http://localhost")))
+        .unwrap()
+        .unwrap();
+    assert!(carried.contains_key("x-request-id"));
+    let refused = answered(app.admit(&head("https://evil.example")))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(refused.status(), 403);
 }
 
 #[test]

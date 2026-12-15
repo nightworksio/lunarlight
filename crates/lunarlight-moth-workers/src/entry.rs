@@ -6,12 +6,14 @@
 
 use std::rc::Rc;
 
+use http::header::{CONNECTION, SEC_WEBSOCKET_ACCEPT, UPGRADE};
 use http::request::Parts;
 use js_sys::{Array, ArrayBuffer, JSON, Object as Dictionary, Promise, Reflect, Uint8Array};
-use lunarlight_http::isomorphic_bytes;
-use lunarlight_moth::{Taken, Then};
+use lunarlight_http::{isomorphic, isomorphic_bytes};
+use lunarlight_moth::{Accepted, Connection, Events, Hold, Response as Answer, Taken, Then};
 use lunarlight_moth_workflow::{InstanceId, WorkflowName};
 use lunarlight_rand::SystemRandom;
+use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_js::{member, message as thrown_message};
 use wasm_bindgen::prelude::*;
@@ -36,6 +38,7 @@ use crate::jobs::fire;
 use crate::outgoing::Outgoing;
 use crate::sender::sent;
 use crate::settle::{Consuming, First, Settled, letters, thrown_by};
+use crate::timer::WorkersTimer;
 use crate::unserved::Unserved;
 use crate::workflows::Platform;
 
@@ -52,10 +55,11 @@ type Answered = Result<Response, JsValue>;
 /// # Errors
 ///
 /// What the runtime threw as the response was made.
-pub async fn fetch<C, E, F>(build: F, request: &Request, env: JsValue, ctx: &Context) -> Answered
+pub async fn fetch<C, K, E, F>(build: F, request: &Request, env: JsValue, ctx: &Context) -> Answered
 where
     C: Send + Sync + 'static,
-    F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+    K: Hold,
+    F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
 {
     let env = Env::new(env);
     let Some(host) = started(&env, &*erased(build)).await else {
@@ -84,7 +88,7 @@ where
 ///
 /// An error naming the jobs that failed, so that the platform counts the
 /// firing as failed, or saying that the application did not start.
-pub async fn scheduled<C, E, F>(
+pub async fn scheduled<C, K, E, F>(
     build: F,
     event: &ScheduledEvent,
     env: JsValue,
@@ -92,7 +96,8 @@ pub async fn scheduled<C, E, F>(
 ) -> Result<(), JsValue>
 where
     C: Send + Sync + 'static,
-    F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+    K: Hold,
+    F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
 {
     let env = Env::new(env);
     let host = started(&env, &*erased(build))
@@ -117,7 +122,7 @@ where
 ///
 /// An error saying that the application did not start, so that the
 /// platform delivers the batch again; or the first that the runtime threw.
-pub async fn queue<C, E, F>(
+pub async fn queue<C, K, E, F>(
     build: F,
     batch: &MessageBatch,
     env: JsValue,
@@ -125,7 +130,8 @@ pub async fn queue<C, E, F>(
 ) -> Result<(), JsValue>
 where
     C: Send + Sync + 'static,
-    F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+    K: Hold,
+    F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
 {
     let env = Env::new(env);
     let host = started(&env, &*erased(build))
@@ -190,7 +196,7 @@ where
 /// input is none this host wrote, or the workflow stopped it. Where the
 /// run stopped because a step of the platform's threw, it throws what that
 /// step threw, which the platform deals with as its own.
-pub async fn workflow<C, E, F>(
+pub async fn workflow<C, K, E, F>(
     build: F,
     event: JsValue,
     step: JsValue,
@@ -198,7 +204,8 @@ pub async fn workflow<C, E, F>(
 ) -> Result<JsValue, JsValue>
 where
     C: Send + Sync + 'static,
-    F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+    K: Hold,
+    F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
 {
     let env = Env::new(env);
     let host = started(&env, &*erased(build))
@@ -384,10 +391,91 @@ async fn answered(app: &dyn Application, head: Parts, request: &Request) -> Answ
     {
         return unserved(Some(app), &Unserved::Body);
     }
-    let response = app
+    let place = SecretText::plain(head.uri.path());
+    let mut response = app
         .answer(http::Request::from_parts(head, taken.into_body()))
         .await;
-    respond(&Outgoing::from(response))
+    match Connection::taken(&mut response) {
+        Some(Connection::Events(events)) => evented(events, response),
+        Some(Connection::Socket(accepted)) => upgraded(app, accepted, &response, place),
+        Some(connection) => {
+            said(
+                Some(app),
+                format_args!(
+                    "an answer holds a connection this host does not carry: {connection:?}"
+                ),
+            );
+            respond(&Unserved::Unheld.outgoing())
+        }
+        None => respond(&Outgoing::from(response)),
+    }
+}
+
+/// The answer `response` begins, whose body is the stream `events`,
+/// written as it is published, paced by the runtime's timer, until it ends
+/// or its client goes.
+///
+/// The stream is written into one end of a pipe whose other end is the
+/// response's body: a write waits until the client took what was written
+/// before, so a client that reads slowly holds its publishers back.
+fn evented(events: Events, response: Answer) -> Answered {
+    let pipe = TransformStream::new()?;
+    let writer = pipe.writable().get_writer()?;
+    let init = init(&Outgoing::from(response))?;
+    let mut writing = events.writing(WorkersTimer);
+    spawn_local(async move {
+        while let Some(piece) = writing.piece().await {
+            let written = writer.write_with_chunk(&Uint8Array::from(piece.as_slice()));
+            if JsFuture::from(written).await.is_err() {
+                // The client went: the stream is dropped, which tells its
+                // publishers so.
+                return;
+            }
+        }
+        let _closed = JsFuture::from(writer.close()).await;
+    });
+    Response::new_with_opt_readable_stream_and_init(Some(&pipe.readable()), &init)
+}
+
+/// The `101` `response` upgrades the request with, handing the client its
+/// end of a `WebSocketPair` whose other end the socket's work is run
+/// over, beside the answer.
+///
+/// The runtime writes the handshake's own headers, so the application's
+/// `Upgrade`, `Connection` and `Sec-WebSocket-Accept` are left to it; its
+/// sub-protocol, and every header else, is answered.
+fn upgraded(
+    app: &dyn Application,
+    accepted: Accepted,
+    response: &Answer,
+    place: SecretText,
+) -> Answered {
+    let mut pair = WebSocketPair::new()?;
+    let client = pair.client()?;
+    let server = pair.server()?;
+    let socket = match lunarlight_egress_workers::accepted(server.into(), accepted.most(), place) {
+        Ok(socket) => socket,
+        Err(refused) => {
+            said(
+                Some(app),
+                format_args!("a WebSocket could not be taken: {refused}"),
+            );
+            return respond(&Unserved::Unheld.outgoing());
+        }
+    };
+    spawn_local(accepted.run(socket));
+    let headers = Headers::new()?;
+    for (name, value) in response.headers() {
+        if [UPGRADE, CONNECTION, SEC_WEBSOCKET_ACCEPT].contains(name) {
+            continue;
+        }
+        headers.append(name.as_str(), &isomorphic(value.as_bytes()))?;
+    }
+    let mut init = ResponseInit::new();
+    init.set_status(101);
+    init.set_headers(&headers);
+    init.websocket(&client)?;
+    Response::new_with_opt_str_and_init(None, &init)
 }
 
 /// Reads `body` into `taken`, chunk by chunk, until it ends or `taken`
@@ -500,10 +588,11 @@ pub struct Held {
 impl Held {
     /// The object of `state`, in the Worker of `env`, serving the
     /// application that `build` makes.
-    pub fn new<C, E, F>(state: DurableObjectState, env: JsValue, build: F) -> Self
+    pub fn new<C, K, E, F>(state: DurableObjectState, env: JsValue, build: F) -> Self
     where
         C: Send + Sync + 'static,
-        F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+        K: Hold,
+        F: Fn(&Env) -> Result<Worker<C, K>, E> + 'static,
     {
         Self {
             env: Env::new(env),
@@ -608,10 +697,24 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
         .connections
         .as_ref()
         .map_or(Opened::Answer, |connections| connections.opening(&head));
+    // A connection the object holds is opened past the application's
+    // router, so the application's guards hold its request first, as they
+    // hold any: one sent elsewhere, or a socket opened from a page of
+    // another site, is refused, and the rate limits are asked.
+    let carried = match opened {
+        Opened::Answer => http::HeaderMap::new(),
+        _ => match app.admit(&head).await {
+            Ok(carried) => carried,
+            Err(refused) => return respond(&Outgoing::from(refused)),
+        },
+    };
     match opened {
-        Opened::Socket { tags } if upgrades(&head) => accepted(object, tags),
+        Opened::Socket { tags } if upgrades(&head) => accepted(object, tags, &carried),
         Opened::Socket { .. } => unserved(Some(app), &Unserved::Unupgraded),
-        Opened::Stream { tags, headers } => streamed(object, tags, headers),
+        Opened::Stream { tags, mut headers } => {
+            headers.extend(carried);
+            streamed(object, tags, headers)
+        }
         Opened::Answer => {
             let answer = answered(app, head, request).await;
             // An object runs until the work it began is done, so the work
@@ -625,15 +728,20 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
 }
 
 /// A WebSocket the object accepts with `tags`, and the `101` that hands its
-/// other end to the client.
-fn accepted(object: &Object, tags: Vec<String>) -> Answered {
+/// other end to the client, with the headers its guards `carried`.
+fn accepted(object: &Object, tags: Vec<String>, carried: &http::HeaderMap) -> Answered {
     let mut pair = WebSocketPair::new()?;
     let client = pair.client()?;
     let server = pair.server()?;
     let tags = tags.into_iter().map(JsValue::from).collect();
     object.state().accept_websocket_with_tags(&server, tags)?;
+    let headers = Headers::new()?;
+    for (name, value) in carried {
+        headers.append(name.as_str(), &isomorphic(value.as_bytes()))?;
+    }
     let mut init = ResponseInit::new();
     init.set_status(101);
+    init.set_headers(&headers);
     init.websocket(&client)?;
     Response::new_with_opt_str_and_init(None, &init)
 }

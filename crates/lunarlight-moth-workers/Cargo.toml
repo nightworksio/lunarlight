@@ -25,8 +25,9 @@ lunarlight-http.workspace = true
 # id is drawn from as well; on a Worker each reaches the JavaScript host.
 lunarlight-clock.workspace = true
 lunarlight-rand = { workspace = true, features = ["system"] }
-# The application, whose scheduled jobs a cron trigger fires.
-lunarlight-moth = { workspace = true, features = ["schedule"] }
+# The application, whose scheduled jobs a cron trigger fires, and the
+# streams of events and WebSockets it holds open.
+lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 # The consumers of the application's queues, the marks that have a message
 # done once, and the sender of Workers Queues.
 lunarlight-moth-queue.workspace = true
@@ -43,7 +44,8 @@ lunarlight-store.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 # The kit's adapters for a Worker: egress through `fetch` and through
-# `cloudflare:sockets`, and SQL in D1 and in a Durable Object.
+# `cloudflare:sockets`, the server's end of a WebSocket a request is
+# upgraded to, and SQL in D1 and in a Durable Object.
 lunarlight-clock = { workspace = true, features = ["js"] }
 lunarlight-egress.workspace = true
 lunarlight-egress-fetch.workspace = true
@@ -77,6 +79,9 @@ jiff.workspace = true
 # The tests' messages, written as JSON and read back.
 lunarlight-json.workspace = true
 lunarlight-schedule.workspace = true
+# The example's WebSocket, and the events its stream is handed.
+lunarlight-socket.workspace = true
+lunarlight-sse.workspace = true
 lunarlight-testkit = { workspace = true, features = ["clock", "files", "schedule", "store"] }
 
 [lints]

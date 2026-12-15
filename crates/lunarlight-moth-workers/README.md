@@ -3,7 +3,8 @@
 Moth on Cloudflare Workers: each request a Worker receives answered by
 an application, its scheduled jobs fired by a cron trigger, its queues
 consumed from Workers Queues, its workflows run on Cloudflare's
-Workflows, and connections held in a Durable Object.
+Workflows, and connections held in the isolate and in a Durable
+Object.
 
 A Worker is a module the runtime calls by name: `fetch` for a request,
 `scheduled` for a cron trigger, `queue` for a batch of messages, and a
@@ -197,10 +198,25 @@ A step's work is done at least once, as on every host: an isolate that
 stops after the work and before the platform recorded it leaves the
 work to the next run.
 
+## Connections held in the isolate
+
+A route of `App::events` or `App::socket` is held by the isolate that
+answered it, for as long as the runtime keeps the request, so a
+`Worker` takes an `App<C, Held>` as it takes an `App<C>`. A stream of
+events is the readable end of a `TransformStream` whose writer is fed
+each piece the stream writes, paced by `WorkersTimer`, and a write
+waits until the client took the one before, so a client that reads
+slowly holds its publishers back. A socket is answered `101` with the
+client's end of a `WebSocketPair`, and its work is run on the server's
+end, held as `lunarlight-egress-workers` holds a socket it opened: its
+messages in an inbox of the route's most bytes in all, which closes
+the socket `1009` where more than that waits for the work. The runtime writes the handshake's own headers, and
+every other header of the application's `101` is answered.
+
 ## Connections held in a Durable Object
 
-A WebSocket, or a stream a response is written to over time, is held in
-a Durable Object: a request that `Worker::forward` names an object
+A WebSocket, or a stream a response is written to over time, that
+outlives one request is held in a Durable Object: a request that `Worker::forward` names an object
 for is sent on to that object of the Worker's class `Held`, and there
 the application's `Connections` say what it opens: a WebSocket the
 object holds through the runtime's hibernation API, with tags it is
@@ -208,6 +224,13 @@ found by again, a stream, or the application's answer, as any request
 has. A message a socket sends, and its close, are handed to the
 connections with the `Object` that holds them, which finds the
 sockets and the streams of a tag.
+
+Such a request is opened past the application's router, so the object
+holds it to the application's guards first, through `App::admit`: one
+sent elsewhere, or a socket opened from a page of another site, is
+answered with its refusal, and the rate limits are asked. The `101` and
+the stream carry the headers the guards answer with, its id and what
+its CORS says.
 
 The class's `transaction` answers the SQL of `Env::object_sql`, so a
 Worker reaches the object's database through it.
