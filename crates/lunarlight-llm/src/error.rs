@@ -319,10 +319,7 @@ impl Error {
     /// where an egress policy reads less.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        match self.long {
-            Some(long) => long.most(),
-            None => None,
-        }
+        TooLong::most_of(self.long)
     }
 
     /// How long the provider asked to be left alone, by its `Retry-After`,
