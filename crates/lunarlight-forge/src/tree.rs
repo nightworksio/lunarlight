@@ -1,9 +1,10 @@
 //! What lies below a path of a repository at a branch, a tag or a commit:
-//! every file, link, directory and submodule, however deep.
+//! every file, link, directory and submodule, however deep, or those of one
+//! directory alone.
 
 use serde::Deserialize;
 
-use crate::answer::json;
+use crate::answer::{Counted, json};
 use crate::api::Forge;
 use crate::error::Error;
 use crate::file::{checked_path, path_segments};
@@ -74,6 +75,7 @@ pub struct Entry {
     path: String,
     sha: String,
     kind: EntryKind,
+    size: Option<u64>,
 }
 
 impl Entry {
@@ -94,6 +96,15 @@ impl Entry {
     pub const fn kind(&self) -> EntryKind {
         self.kind
     }
+
+    /// How many bytes its blob holds, where the forge says: GitHub and
+    /// Forgejo say it of a file and a link, and GitLab of none, so a
+    /// caller that weighs what it reads before it reads it knows where it
+    /// cannot.
+    #[must_use]
+    pub const fn size(&self) -> Option<u64> {
+        self.size
+    }
 }
 
 /// An entry, as GitHub's and Forgejo's Git trees API answer it, its path
@@ -105,6 +116,7 @@ struct HubEntry {
     #[serde(rename = "type")]
     kind: String,
     sha: String,
+    size: Option<Counted>,
 }
 
 /// A tree, as GitHub's and Forgejo's Git trees API answer it.
@@ -126,6 +138,11 @@ struct LabEntry {
     kind: String,
 }
 
+/// An entry as an answer names it: its path from the root, its object's
+/// sha, git's type and mode of it, and its blob's size where the answer
+/// says.
+type Read = (String, String, String, String, Option<u64>);
+
 /// The entries one page of `forge`'s lists of the tree at `below`.
 ///
 /// GitHub answers a tree in one page, and cuts it short past its own limit,
@@ -137,12 +154,12 @@ fn page(forge: Forge, below: &str, body: &[u8]) -> Result<Page<Entry>, Error> {
         "" => path.to_owned(),
         below => format!("{below}/{path}"),
     };
-    let (read, end): (Vec<(String, String, String, String)>, End) = match forge {
+    let (read, end): (Vec<Read>, End) = match forge {
         Forge::GitLab => {
             let entries: Vec<LabEntry> = json(body)?;
             let read = entries
                 .into_iter()
-                .map(|entry| (entry.path, entry.id, entry.kind, entry.mode))
+                .map(|entry| (entry.path, entry.id, entry.kind, entry.mode, None))
                 .collect();
             (read, End::Paged)
         }
@@ -157,7 +174,10 @@ fn page(forge: Forge, below: &str, body: &[u8]) -> Result<Page<Entry>, Error> {
                 .tree
                 .unwrap_or_default()
                 .into_iter()
-                .map(|entry| (from(&entry.path), entry.sha, entry.kind, entry.mode))
+                .map(|entry| {
+                    let size = entry.size.map(|Counted(size)| size);
+                    (from(&entry.path), entry.sha, entry.kind, entry.mode, size)
+                })
                 .collect();
             (read, end)
         }
@@ -165,9 +185,20 @@ fn page(forge: Forge, below: &str, body: &[u8]) -> Result<Page<Entry>, Error> {
     let listed = read.len();
     let items = read
         .into_iter()
-        .filter_map(|(path, sha, kind, mode)| {
+        .filter_map(|(path, sha, kind, mode, size)| {
             let kind = EntryKind::of(&kind, &mode)?;
-            Some(Entry { path, sha, kind })
+            let size = size.filter(|_| {
+                matches!(
+                    kind,
+                    EntryKind::File | EntryKind::Executable | EntryKind::Link
+                )
+            });
+            Some(Entry {
+                path,
+                sha,
+                kind,
+                size,
+            })
         })
         .collect();
     Ok(Page { items, listed, end })
@@ -190,6 +221,30 @@ impl Repository {
     /// `.` or `..`, or longer than is read, and
     /// [`Kind::BadPath`](crate::Kind::BadPath) where `path` is not a path.
     pub fn tree(&self, reference: &str, path: Option<&str>) -> Result<List<Entry>, Error> {
+        self.entries(reference, path, true)
+    }
+
+    /// The flow that lists the entries of the directory at `path`, or of
+    /// the root where it names none, at `reference`, a branch, a tag or a
+    /// commit: those of that directory alone, as [`tree`](Self::tree)
+    /// lists them, which a caller that walks a repository a directory at a
+    /// time reads without the forge listing all of it.
+    ///
+    /// # Errors
+    ///
+    /// As [`tree`](Self::tree).
+    pub fn directory(&self, reference: &str, path: Option<&str>) -> Result<List<Entry>, Error> {
+        self.entries(reference, path, false)
+    }
+
+    /// The listing of the entries below `path` at `reference`: however
+    /// deep where `deep` says, and of that directory alone where not.
+    fn entries(
+        &self,
+        reference: &str,
+        path: Option<&str>,
+        deep: bool,
+    ) -> Result<List<Entry>, Error> {
         let path = path.map(checked_path).transpose()?;
         let forge = self.forge();
         let size = self.api().read_within().page_on(forge);
@@ -201,8 +256,9 @@ impl Repository {
                         url::form_urlencoded::byte_serialize(path.as_bytes()).collect::<String>()
                     )
                 });
+                let recursive = if deep { "recursive=true&" } else { "" };
                 format!(
-                    "/repository/tree?{below}ref={}&recursive=true&per_page={size}",
+                    "/repository/tree?{below}ref={}&{recursive}per_page={size}",
                     queried(reference)?
                 )
             }
@@ -211,11 +267,13 @@ impl Repository {
                     Some(path) => format!("{}:{}", segment(reference)?, path_segments(path)),
                     None => segment(reference)?,
                 };
-                let query = match forge {
-                    Forge::GitHub => "recursive=1".to_owned(),
-                    _ => format!("recursive=true&per_page={size}"),
+                let query = match (forge, deep) {
+                    (Forge::GitHub, true) => "?recursive=1".to_owned(),
+                    (Forge::GitHub, false) => String::new(),
+                    (_, true) => format!("?recursive=true&per_page={size}"),
+                    (_, false) => format!("?per_page={size}"),
                 };
-                format!("/git/trees/{tree}?{query}")
+                format!("/git/trees/{tree}{query}")
             }
         };
         Ok(List::below(self, &tail, page, path.unwrap_or_default()))

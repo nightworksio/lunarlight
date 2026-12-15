@@ -151,3 +151,59 @@ fn each_kind_of_entry_has_its_name() {
         ["file", "executable", "link", "directory", "submodule"]
     );
 }
+
+#[test]
+fn a_directory_is_asked_for_alone_each_forge_its_own_way() {
+    let github = Api::github().repository("a/b").unwrap();
+    assert_eq!(
+        url(github.directory("main", Some("dir/a b")).unwrap()),
+        "https://api.github.com/repos/a/b/git/trees/main:dir/a%20b"
+    );
+    assert_eq!(
+        url(github.directory("main", None).unwrap()),
+        "https://api.github.com/repos/a/b/git/trees/main"
+    );
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    assert_eq!(
+        url(forgejo.directory("main", Some("d")).unwrap()),
+        "https://codeberg.org/api/v1/repos/a/b/git/trees/main:d?per_page=50"
+    );
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    assert_eq!(
+        url(gitlab.directory("main", Some("d")).unwrap()),
+        "https://gitlab.com/api/v4/projects/a%2Fb/repository/tree?path=d&ref=main&per_page=100"
+    );
+    assert_eq!(
+        github.directory("", None).unwrap_err().reason(),
+        Kind::BadName
+    );
+    let refused = gitlab.directory("main", Some("../d")).unwrap_err();
+    assert_eq!(refused.reason(), Kind::BadPath);
+}
+
+#[test]
+fn a_blob_s_size_is_read_where_the_forge_says_it() {
+    let answered_tree = r#"{"sha":"t","truncated":false,"tree":[
+      {"path":"a","mode":"100644","type":"blob","sha":"1","size":12},
+      {"path":"run","mode":"100755","type":"blob","sha":"2","size":3},
+      {"path":"to","mode":"120000","type":"blob","sha":"3","size":5},
+      {"path":"sub","mode":"040000","type":"tree","sha":"4","size":0},
+      {"path":"mod","mode":"160000","type":"commit","sha":"5"}
+    ]}"#;
+    let github = Api::github().repository("a/b").unwrap();
+    let listed = answered(github.directory("main", None).unwrap(), 200, answered_tree)
+        .unwrap()
+        .unwrap();
+    let sizes: Vec<Option<u64>> = listed.items().iter().map(Entry::size).collect();
+    let expected = [Some(12), Some(3), Some(5), None, None];
+    assert_eq!(sizes, expected);
+    let read = page(Forge::Forgejo, "", answered_tree.as_bytes()).unwrap();
+    let sizes: Vec<Option<u64>> = read.items.iter().map(Entry::size).collect();
+    assert_eq!(sizes, expected);
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    let body = r#"[{"id":"1","name":"x","type":"blob","path":"x","mode":"100644"}]"#;
+    let listed = answered(gitlab.directory("main", None).unwrap(), 200, body)
+        .unwrap()
+        .unwrap();
+    assert_eq!(listed.items()[0].size(), None);
+}
