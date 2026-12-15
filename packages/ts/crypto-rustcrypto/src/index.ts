@@ -28,11 +28,21 @@
  *   a server needs no key from anywhere else: an Ed25519 key from 32 bytes, its seed, and a key on
  *   P-256 or P-384 from the curve's length of bytes, read big-endian and drawn again where they are
  *   zero or not below the curve's order, at most {@link MOST_SCALAR_DRAWS} times, each written as
- *   PKCS#8 byte for byte as the crate writes it from the same drawn bytes.
+ *   PKCS#8 byte for byte as the crate writes it from the same drawn bytes. {@link drawnRsa} draws
+ *   an RSA key of one of {@link RSA_DRAWN_BITS} bits with WebCrypto, which searches for its primes
+ *   with the host's source, so such a key is the same as the crate's in its shape alone.
  */
 
 export { agreed, agreementPublic } from './agreement.ts';
-export { DrawError, type DrawReason, MOST_SCALAR_DRAWS, drawn } from './drawing.ts';
+export {
+    DrawError,
+    type DrawReason,
+    MOST_SCALAR_DRAWS,
+    RSA_DRAWN_BITS,
+    RSA_DRAWN_EXPONENT,
+    drawn,
+    drawnRsa,
+} from './drawing.ts';
 export { ed25519Signed, ed25519Verifies } from './ed25519.ts';
 export { openCoded, openPush, sealCoded, sealPush } from './push.ts';
 export type { Random } from '@nightworksio/lunarlight-bytes';

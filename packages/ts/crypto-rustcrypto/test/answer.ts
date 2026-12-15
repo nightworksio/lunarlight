@@ -5,7 +5,8 @@
 // VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random; the
 // chains of `x509/chain/` and the tokens of `x5c/`, whose signatures are checked here; the
 // certificates of `x509/make/`, signed here; the bundles of `pkcs12/`, written here; and the keys of
-// `drawn/`, drawn here, each of which signs what its public half then checks.
+// `drawn/`, drawn here, each of which signs what its public half then checks, an RSA key held to
+// its shape.
 
 import { type Bytes, base64, fromBase64, hex, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
@@ -45,6 +46,7 @@ import {
     agreementPublic,
     bundled,
     drawn,
+    drawnRsa,
     open,
     openCoded,
     openPush,
@@ -138,6 +140,9 @@ export async function answer(input: Fields): Promise<unknown> {
         );
     }
     if (path.startsWith('drawn/')) {
+        if ('bits' in input) {
+            return drawnRsaKey(fields(input, ['case', 'kind', 'bits']));
+        }
         return drawnKey(fields(input, ['case', 'kind', 'drawn']));
     }
     if (path.startsWith('vapid/token/')) {
@@ -372,6 +377,35 @@ async function drawnKey(input: Fields): Promise<unknown> {
         throw new TypeError('a key drawn signs what its public half checks, and no other message');
     }
     return { pkcs8: hex(key.exposePkcs8()), spki: hex(half.toSpki()) };
+}
+
+/**
+ * What `drawn/` answers for an RSA key drawn by its size: its size and its exponent, once it is read
+ * back as itself and has signed a message its public half checks, and no other.
+ */
+async function drawnRsaKey(input: Fields): Promise<unknown> {
+    const key = await drawnRsa(Number(input['bits']));
+    const again = PrivateKey.fromPkcs8(SecretBytes.of(key.exposePkcs8()));
+    const half = await publicOf(key);
+    const message = utf8('a message a key drawn signs');
+    for (const algorithm of ['RsaPkcs1Sha256', 'RsaPssSha256'] as const) {
+        const signature = await sign(algorithm, key, message);
+        const holds = (message: Bytes): Promise<boolean> =>
+            verify(algorithm, half, message, signature);
+        if (!(await holds(message)) || (await holds(utf8('another message')))) {
+            throw new TypeError(
+                'a key drawn signs what its public half checks, and no other message',
+            );
+        }
+    }
+    if (key.kind() !== 'rsa' || hex(again.exposePkcs8()) !== hex(key.exposePkcs8())) {
+        throw new TypeError('a key drawn is read back from its PKCS#8 as itself');
+    }
+    const material = half.material();
+    if (material.kind !== 'rsa') {
+        throw new TypeError('a key drawn as RSA has an RSA public half');
+    }
+    return { bits: half.bits(), exponent: hex(material.exponent) };
 }
 
 /** The certificates `value` lists, each in base64. */

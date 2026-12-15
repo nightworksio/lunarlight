@@ -1,13 +1,23 @@
 import { type Bytes, fromHex } from '@nightworksio/lunarlight-bytes';
-import { type Algorithm, type KeyKind, Jwk } from '@nightworksio/lunarlight-crypto';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { type Algorithm, type KeyKind, Jwk, PrivateKey } from '@nightworksio/lunarlight-crypto';
+import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { drawing } from '../../tools/vectors.ts';
 import { isScalar } from '../src/curves.ts';
 import { drawnUntil } from '../src/drawing.ts';
-import { DrawError, MOST_SCALAR_DRAWS, drawn, publicOf, sign, verify } from '../src/index.ts';
+import {
+    DrawError,
+    MOST_SCALAR_DRAWS,
+    RSA_DRAWN_BITS,
+    RSA_DRAWN_EXPONENT,
+    drawn,
+    drawnRsa,
+    publicOf,
+    sign,
+    verify,
+} from '../src/index.ts';
 
 /** RFC 6979's private key on P-256, of appendix A.2.5, and its point. */
 const P256_KEY = 'c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721';
@@ -145,7 +155,11 @@ test('a key is drawn from the host where no source is given', async () => {
 });
 
 test("the draws a scalar takes are the Rust crate's, and each refused is wiped", () => {
-    expect(tables('crypto-rustcrypto')['DRAWN']).toEqual({ most_scalar_draws: MOST_SCALAR_DRAWS });
+    expect(tables('crypto-rustcrypto')['DRAWN']).toEqual({
+        most_scalar_draws: MOST_SCALAR_DRAWS,
+        rsa_bits: RSA_DRAWN_BITS,
+        rsa_exponent: RSA_DRAWN_EXPONENT,
+    });
     const handed: Uint8Array[] = [];
     const random = (into: Uint8Array): void => {
         into.fill(0xff);
@@ -155,5 +169,33 @@ test("the draws a scalar takes are the Rust crate's, and each refused is wiped",
     expect(handed).toHaveLength(MOST_SCALAR_DRAWS);
     for (const draw of handed) {
         expect(draw).toEqual(new Uint8Array(32));
+    }
+});
+
+test('an RSA key drawn is of its size and exponent, reads back as itself and signs', async () => {
+    const key = await drawnRsa(2048);
+    expect(key.kind()).toBe('rsa');
+    expect(key.name()).toBeUndefined();
+    const half = await publicOf(key);
+    expect(half.bits()).toBe(2048);
+    expect(half.material()).toMatchObject({ kind: 'rsa', exponent: Uint8Array.of(1, 0, 1) });
+    expect(half.takes()).toBe(true);
+    const again = PrivateKey.fromPkcs8(SecretBytes.of(key.exposePkcs8()));
+    expect(again.exposePkcs8()).toEqual(key.exposePkcs8());
+    const message = new TextEncoder().encode('a message');
+    const signature = await sign('RsaPssSha256', key, message);
+    expect(await verify('RsaPssSha256', half, message, signature)).toBe(true);
+    // Two keys drawn are two keys.
+    expect((await drawnRsa(2048)).exposePkcs8()).not.toEqual(key.exposePkcs8());
+});
+
+test('an RSA key of a size that is not drawn is refused', async () => {
+    for (const bits of [0, 1024, 2047, 2049, 6144, 16384, 2048.5]) {
+        await expect(drawnRsa(bits)).rejects.toMatchObject({
+            name: 'DrawError',
+            kind: 'unsupported_bits',
+            message:
+                'an RSA key of that size is not drawn: one of 2048, 3072, 4096 or 8192 bits is',
+        });
     }
 });

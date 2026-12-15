@@ -7,8 +7,12 @@
 // big-endian. A scalar is zero or not below the curve's order only once in four billion draws on
 // P-256, and far more rarely on P-384; such a draw is drawn again, rather than reduced, which would
 // make some scalars likelier than others.
+//
+// An RSA key is drawn by its size, as its primes are searched for: WebCrypto searches with the
+// host's source and takes none from outside, so such a key is held to its shape, not its bytes.
 
 import { type Bytes, HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
+import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import {
     ED25519_SEED_LENGTH,
     type KeyKind,
@@ -27,18 +31,31 @@ import { withBytes } from './wiping.ts';
  */
 export const MOST_SCALAR_DRAWS = 4;
 
+/**
+ * The sizes of an RSA key that is drawn, in bits: those every library that draws one draws,
+ * AWS-LC's four, each a size a signature is made and checked with. A size between them would be one
+ * only some implementations draw.
+ */
+export const RSA_DRAWN_BITS: readonly number[] = [2048, 3072, 4096, 8192];
+
+/** The public exponent of an RSA key that is drawn: 65537, which every verifier takes. */
+export const RSA_DRAWN_EXPONENT = 65537;
+
 /** Why no key was drawn, by its name in every language. */
-export type DrawReason = 'unsupported' | 'unavailable' | 'out_of_range';
+export type DrawReason = 'unsupported' | 'unavailable' | 'out_of_range' | 'unsupported_bits';
 
 const DRAW_SAYS: Readonly<Record<DrawReason, string>> = {
     unsupported: 'no key of the kind is drawn here',
     unavailable: 'no key was drawn: the host gave no random bytes',
     out_of_range: `no key was drawn: none of ${MOST_SCALAR_DRAWS} draws was a scalar of the curve`,
+    unsupported_bits:
+        'an RSA key of that size is not drawn: one of 2048, 3072, 4096 or 8192 bits is',
 };
 
 /**
  * Why no key was drawn: `unsupported` for a key of a kind that is not drawn, `unavailable` where
- * the source gives no bytes, and `out_of_range` where no draw is a scalar of the curve.
+ * the source gives no bytes, `out_of_range` where no draw is a scalar of the curve, and
+ * `unsupported_bits` for an RSA key of a size not among {@link RSA_DRAWN_BITS}.
  */
 export class DrawError extends Error {
     override readonly name = 'DrawError';
@@ -103,4 +120,29 @@ export async function drawn(kind: KeyKind, random: Random = HOST_RANDOM): Promis
         );
         return PrivateKey.ec(curve, bytes, await pointOf(key), undefined);
     });
+}
+
+/**
+ * An RSA key of `bits` bits, one of {@link RSA_DRAWN_BITS}, with the public exponent
+ * {@link RSA_DRAWN_EXPONENT}, drawn by WebCrypto and written as PKCS#8 with its two primes and what
+ * is worked out from them. WebCrypto searches for the primes with the host's source, so no source
+ * is handed in. The key is named after no secret. It throws the {@link DrawError}
+ * `unsupported_bits` for any other size, before anything is drawn.
+ */
+export async function drawnRsa(bits: number): Promise<PrivateKey> {
+    if (!RSA_DRAWN_BITS.includes(bits)) {
+        throw new DrawError('unsupported_bits');
+    }
+    const pair = await crypto.subtle.generateKey(
+        {
+            name: 'RSASSA-PKCS1-v1_5',
+            modulusLength: bits,
+            publicExponent: Uint8Array.of(1, 0, 1),
+            hash: 'SHA-256',
+        },
+        true,
+        ['sign', 'verify'],
+    );
+    const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+    return withBytes(pkcs8, (bytes) => PrivateKey.fromPkcs8(SecretBytes.of(bytes)));
 }
