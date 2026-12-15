@@ -1,0 +1,29 @@
+{
+  "component": "feed",
+  "case": "poll/a-page-cut-short-names-the-limit-that-held",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": []
+    },
+    "most_pages": 4,
+    "limits": {
+      "bytes": 64,
+      "depth": 8
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": null,
+        "most_bytes": 32
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_large",
+    "most_bytes": 32
+  }
+}

@@ -9,6 +9,7 @@
     }
   },
   "expect": {
-    "error": "too_large"
+    "error": "too_large",
+    "most_bytes": 20
   }
 }

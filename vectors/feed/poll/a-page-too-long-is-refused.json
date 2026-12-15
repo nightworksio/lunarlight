@@ -17,11 +17,13 @@
     "answers": [
       {
         "status": 200,
-        "body": null
+        "body": null,
+        "most_bytes": 64
       }
     ]
   },
   "expect": {
-    "error": "too_large"
+    "error": "too_large",
+    "most_bytes": 64
   }
 }
