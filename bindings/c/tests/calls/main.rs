@@ -101,7 +101,7 @@ fn declined<T>(result: Result<T, Failure>) -> Failure {
 const NOT_UTF8: &[u8] = b"\xff\xfe";
 
 /// What a call lent a text that is not UTF-8 is refused with.
-#[cfg(test)]
+#[cfg(any(feature = "doctor", feature = "egress", feature = "problem"))]
 const UNREAD: (&str, &str) = ("request", "the text is not UTF-8");
 
 /// Asserts that `call`, whose answer has nowhere to go, is refused for
@@ -113,7 +113,14 @@ fn unplaced(call: impl FnOnce(Option<&mut Out<LunarlightFailure>>) -> Lunarlight
 
 /// Asserts that `call`, lent a null where the handle named `what` is
 /// wanted, is refused for that, and names it.
-#[cfg(test)]
+#[cfg(any(
+    feature = "cassette",
+    feature = "doctor",
+    feature = "egress",
+    feature = "locale",
+    feature = "messageformat",
+    feature = "secret"
+))]
 fn unheld<T>(
     what: &str,
     call: impl FnOnce(Option<&mut Out<T>>, Option<&mut Out<LunarlightFailure>>) -> LunarlightStatus,
