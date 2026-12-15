@@ -10,7 +10,9 @@ JSON; the value leaves only through a method whose name starts with
 for a time carries when it expires, which is no secret, and
 :meth:`Secret.expired_at` says whether it has passed at an instant the
 caller's clock told. :func:`redaction` writes what a secret of a name
-shows, and :data:`REDACTED_PREFIX` is what every redaction opens with. A
+shows, and :data:`REDACTED_PREFIX` is what every redaction opens with.
+:func:`instant` is the one check that a moment is an instant, an offset
+from UTC named, which every package that is handed a moment asks. A
 class that is made from a secret, such as a key read from one, extends
 :class:`HoldsSecret` and is shown the same way, as is the :class:`Login`
 that :func:`login` finds in a URL.
@@ -39,6 +41,7 @@ from ._secret import (
     Secret,
     SecretText,
     Segment,
+    instant,
     redaction,
     without_secrets,
 )
@@ -75,6 +78,7 @@ __all__ = [
     "Segment",
     "Withholder",
     "excerpt",
+    "instant",
     "is_secret",
     "login",
     "plain_name",

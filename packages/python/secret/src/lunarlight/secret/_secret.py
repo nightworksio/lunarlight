@@ -36,10 +36,12 @@ def redaction(name: str | None) -> str:
     return REDACTED if name is None else f"{NAMED}{name}]"
 
 
-def _instant(moment: datetime) -> datetime:
-    """``moment``, refused where it has no offset from UTC: which instant it
-    is cannot be told. A zone that names no offset for it leaves it as
-    naive as no zone does."""
+def instant(moment: datetime) -> datetime:
+    """``moment``, refused with a ``ValueError`` where it has no offset from
+    UTC, as every package reads an instant: which instant it is cannot be
+    told. A zone that names no offset for it leaves it as naive as no zone
+    does, so the offset is what is asked, not the zone. What is no
+    ``datetime`` is refused with a ``TypeError``."""
     if not isinstance(moment, datetime):
         raise TypeError("an instant is a datetime")
     if moment.utcoffset() is None:
@@ -158,7 +160,7 @@ class Secret(_Redacted):
         secret is shown by its name alone, as every secret is. ``at`` has a
         time zone: one without is refused with a ``ValueError``."""
         held = Secret(self._value(), self._name)
-        object.__setattr__(held, "_expires", _instant(at))
+        object.__setattr__(held, "_expires", instant(at))
         return held
 
     @property
@@ -171,7 +173,7 @@ class Secret(_Redacted):
         expires on, that instant included, as a token valid until a time is
         refused at it. A secret issued for no time never expires. ``now``
         has a time zone: one without is refused with a ``ValueError``."""
-        at = _instant(now)
+        at = instant(now)
         return self._expires is not None and at >= self._expires
 
     def expose(self) -> str:

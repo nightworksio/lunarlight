@@ -9,7 +9,7 @@ import json
 import logging
 import pickle
 import pprint
-from datetime import UTC, datetime, timedelta, timezone, tzinfo
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -22,9 +22,11 @@ from lunarlight.secret import (
     Login,
     Secret,
     SecretText,
+    instant,
     redaction,
     without_secrets,
 )
+from lunarlight_testing import Offsetless
 
 VALUE = "hunter2-sk-live-0123456789"
 
@@ -203,21 +205,18 @@ def test_secrets_are_the_same_by_their_expiry_too() -> None:
     assert not minted.same_as(Secret.named("TOKEN", VALUE).with_expires(UNTIL + timedelta(seconds=1)))
 
 
-class _Offsetless(tzinfo):
-    """A zone that names no offset from UTC, which leaves a moment naive."""
-
-    def utcoffset(self, dt: datetime | None) -> timedelta | None:
-        return None
-
-    def dst(self, dt: datetime | None) -> timedelta | None:
-        return None
-
-    def tzname(self, dt: datetime | None) -> str | None:
-        return None
+def test_a_moment_with_an_offset_is_an_instant_and_one_without_is_none() -> None:
+    for moment in (UNTIL, datetime(2026, 12, 14, 13, tzinfo=timezone(timedelta(hours=-5)))):
+        assert instant(moment) is moment
+    for naive in (datetime(2026, 12, 14, 13), datetime(2026, 12, 14, 13, tzinfo=Offsetless())):
+        with pytest.raises(ValueError, match="no instant"):
+            instant(naive)
+    with pytest.raises(TypeError):
+        instant("2026-12-14T13:00:00Z")  # type: ignore[arg-type]
 
 
 def test_a_moment_without_a_time_zone_is_no_instant() -> None:
-    for naive in (datetime(2026, 12, 14, 13), datetime(2026, 12, 14, 13, tzinfo=_Offsetless())):
+    for naive in (datetime(2026, 12, 14, 13), datetime(2026, 12, 14, 13, tzinfo=Offsetless())):
         with pytest.raises(ValueError, match="no instant"):
             Secret(VALUE).with_expires(naive)
         with pytest.raises(ValueError, match="no instant"):
