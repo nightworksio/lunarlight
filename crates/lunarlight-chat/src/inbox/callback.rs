@@ -9,7 +9,7 @@
 //! interaction's callback, as [`Target::callback`] writes it.
 
 use lunarlight_http::{Method, Request};
-use lunarlight_json::New;
+use lunarlight_json::{New, Node, Value};
 use lunarlight_secret::{Secret, SecretText};
 
 use super::discord::TOKEN;
@@ -29,6 +29,60 @@ pub const MOST_CHOICE_CHARS: usize = 100;
 
 /// Discord's answer that offers the choices of what a member typed.
 const DISCORD_CHOICES: &str = "8";
+/// Discord's type of an option that takes an integer
+/// (<https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-option-type>).
+const DISCORD_INTEGER: &str = "4";
+/// Discord's type of an option that takes a number, integer or not.
+const DISCORD_NUMBER: &str = "10";
+/// The most an integer option's value is, either way of zero: Discord
+/// takes no larger, as a double holds none larger exactly.
+const MOST_INTEGER: i64 = 1 << 53;
+/// The most a number option's value is, either way of zero, as Discord
+/// takes it: 2^53.
+const MOST_NUMBER: f64 = 9_007_199_254_740_992.0;
+
+/// What a value of an option that completes is, as Discord types it: a
+/// choice's value is written as one, or Discord refuses the answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Valued {
+    /// Text, written as a JSON string.
+    Text,
+    /// An integer, written as a JSON number.
+    Integer,
+    /// A number, written as a JSON number.
+    Number,
+}
+
+impl Valued {
+    /// What an option whose `type` is `kind` takes; text where it names
+    /// neither of the numbers.
+    pub(crate) fn of(kind: Option<&Node<'_>>) -> Self {
+        match kind.map(Node::value) {
+            Some(Value::Number(DISCORD_INTEGER)) => Self::Integer,
+            Some(Value::Number(DISCORD_NUMBER)) => Self::Number,
+            _ => Self::Text,
+        }
+    }
+
+    /// `value` written as JSON as Discord takes it for an option of this
+    /// type: text as a string, and a number as a number, where it is one
+    /// Discord takes; nothing where it is not.
+    fn written(self, value: &str) -> Option<String> {
+        match self {
+            Self::Text => Some(New::String(value).compact()),
+            Self::Integer => value
+                .parse::<i64>()
+                .ok()
+                .filter(|integer| (-MOST_INTEGER..=MOST_INTEGER).contains(integer))
+                .map(|integer| integer.to_string()),
+            Self::Number => value
+                .parse::<f64>()
+                .ok()
+                .filter(|number| number.abs() <= MOST_NUMBER)
+                .map(|number| format!("{number:?}")),
+        }
+    }
+}
 
 /// A member typing into an option of a Discord command that completes:
 /// what has been typed so far, to be answered at once with the choices it
@@ -38,6 +92,7 @@ pub struct Completing {
     pub(crate) name: String,
     pub(crate) focused: String,
     pub(crate) typed: String,
+    pub(crate) takes: Valued,
     pub(crate) place: String,
     pub(crate) user: String,
     pub(crate) reply: Reply,
@@ -85,15 +140,16 @@ impl Completing {
 }
 
 /// An answer through a Discord interaction's callback.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
 pub enum Callback<'a> {
     /// The word that the app is working, seen as `Seen` says, which
     /// [`Target::answer`] then takes the place of.
     Defer(Seen),
-    /// The choices a member's typing completes to, each its name, shown,
-    /// and its value, given to the command once chosen.
-    Choices(&'a [(&'a str, &'a str)]),
+    /// The choices the member's typing completes to, each its name, shown,
+    /// and its value, given to the command once chosen, written with the
+    /// type of the option typed into.
+    Choices(&'a Completing, &'a [(&'a str, &'a str)]),
 }
 
 impl Target {
@@ -122,7 +178,7 @@ impl Target {
         }
         let body = match callback {
             Callback::Defer(seen) => deferred(seen),
-            Callback::Choices(choices) => offered(choices)?,
+            Callback::Choices(typing, choices) => offered(choices, typing.takes)?,
         };
         let base = match &self.way {
             Way::Api { base, .. } => base.as_str(),
@@ -136,19 +192,27 @@ impl Target {
 }
 
 impl Inbox {
-    /// The body a Discord member's typing, a [`Completing`], is answered
-    /// with at once, with `200 OK`: `choices`, each its name and its value,
-    /// in the order given.
+    /// The body a Discord member's `typing` is answered with at once, with
+    /// `200 OK`: `choices`, each its name and its value, in the order
+    /// given, each value written with the type of the option typed into,
+    /// a number for an option that takes an integer or a number, since
+    /// Discord refuses a value of another type.
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] for every service but Discord;
     /// [`Kind::TooManyChoices`] where there are more than
     /// [`MOST_CHOICES`]; [`Kind::BadName`] where a choice's name or value
-    /// is empty or longer than [`MOST_CHOICE_CHARS`].
-    pub fn completed(&self, choices: &[(&str, &str)]) -> Result<String, Error> {
+    /// is empty or longer than [`MOST_CHOICE_CHARS`], or a value is not a
+    /// number of the kind its option takes, an integer or a number, of at
+    /// most 2^53 either way of zero.
+    pub fn completed(
+        &self,
+        typing: &Completing,
+        choices: &[(&str, &str)],
+    ) -> Result<String, Error> {
         match self.taking {
-            Taking::Discord { .. } => offered(choices),
+            Taking::Discord { .. } => offered(choices, typing.takes),
             _ => Err(Error::of(Kind::Unsupported, self.vendor())),
         }
     }
@@ -167,8 +231,8 @@ pub(super) fn deferred(seen: Seen) -> String {
 }
 
 /// Discord's answer that offers `choices`, each held to what Discord
-/// shows.
-fn offered(choices: &[(&str, &str)]) -> Result<String, Error> {
+/// shows, each value written as the option, which `takes` one, types it.
+fn offered(choices: &[(&str, &str)], takes: Valued) -> Result<String, Error> {
     if choices.len() > MOST_CHOICES {
         return Err(
             Error::of(Kind::TooManyChoices, Vendor::Discord).sized(choices.len(), MOST_CHOICES)
@@ -181,12 +245,18 @@ fn offered(choices: &[(&str, &str)]) -> Result<String, Error> {
     {
         return Err(Error::of(Kind::BadName, Vendor::Discord));
     }
+    let values = choices
+        .iter()
+        .map(|(_, value)| takes.written(value))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| Error::of(Kind::BadName, Vendor::Discord))?;
     let offered = choices
         .iter()
-        .map(|(name, value)| {
+        .zip(&values)
+        .map(|((name, _), value)| {
             New::Object(vec![
                 ("name", New::String(name)),
-                ("value", New::String(value)),
+                ("value", New::Raw(value)),
             ])
         })
         .collect();

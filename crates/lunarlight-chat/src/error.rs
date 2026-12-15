@@ -108,7 +108,7 @@ pub enum Kind {
     /// option's or a role's, empty, longer than the vendor takes, or not
     /// written as the vendor writes one; or a command's or an option's
     /// description is not, or one name is given twice where each is one's
-    /// own.
+    /// own; or a choice's value is not of the type its option takes.
     BadName,
     /// An answer offers more choices than its vendor shows, or a command
     /// takes more options, or an application more commands, than Discord

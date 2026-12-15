@@ -24,7 +24,8 @@
 //!   "choices": [[name, value], …] }`, and `expect` is `{ "ok": <request>
 //!   }`, the request that answers its first interaction through its
 //!   callback, written as a `post/` case writes each.
-//! - `completed`: `input` is `{ "inbox", "choices" }`, and `expect` is `{
+//! - `completed`: `input` is a delivery of a member typing, as
+//!   `interaction/` has it, with `choices`, and `expect` is `{
 //!   "ok": <body> }`, the body a member's typing is answered with at once.
 //! - `refusal`: `input` is a delivery with `code` and `message`, and
 //!   `expect` is `{ "ok": <body> }`, the body that refuses it at once, or
@@ -40,7 +41,9 @@
 use jiff::Timestamp;
 use std::time::Duration;
 
-use lunarlight_chat::{Callback, Cloud, Cursor, Error, Inbox, Interaction, Reply, Seen, Vouched};
+use lunarlight_chat::{
+    Callback, Cloud, Completing, Cursor, Error, Inbox, Interaction, Reply, Seen, Vouched,
+};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
@@ -283,13 +286,12 @@ fn choices(written: &Json) -> Vec<(String, String)> {
     serde_json::from_value(written.clone()).unwrap()
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Completed {
-    #[serde(rename = "call")]
-    _call: String,
-    inbox: Taking,
-    choices: Vec<(String, String)>,
+/// The member typing that `read` begins with.
+fn typing(read: &[Interaction]) -> &Completing {
+    match read.first() {
+        Some(Interaction::Completing(typed)) => typed,
+        other => panic!("{other:?} is no member typing"),
+    }
 }
 
 /// A `call/` case of `callback`.
@@ -311,7 +313,7 @@ fn calling_back(input: &Json) -> Json {
         .collect();
     let callback = match asked.get("defer") {
         Some(seen_as) => Callback::Defer(seen(seen_as.as_str())),
-        None => Callback::Choices(&offered),
+        None => Callback::Choices(typing(&read), &offered),
     };
     outcome(
         target
@@ -322,15 +324,19 @@ fn calling_back(input: &Json) -> Json {
 
 /// A `call/` case of `completed`.
 fn completing(input: &Json) -> Json {
-    let asked = Completed::deserialize(input).unwrap();
-    let offered: Vec<(&str, &str)> = asked
-        .choices
+    let (delivered, taken) = delivered_with(input, &["choices"]);
+    let (inbox, read) = match received(&delivered) {
+        Ok(received) => received,
+        Err(expected) => return expected,
+    };
+    let offered = choices(&taken["choices"]);
+    let offered: Vec<(&str, &str)> = offered
         .iter()
         .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect();
     outcome(
-        inbox(&asked.inbox)
-            .and_then(|inbox| inbox.completed(&offered))
+        inbox
+            .completed(typing(&read), &offered)
             .map(|body| json!(body)),
     )
 }

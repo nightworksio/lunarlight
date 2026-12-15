@@ -6,8 +6,8 @@ use lunarlight_json::{Node, Step, Value};
 use lunarlight_secret::Secret;
 
 use super::{
-    Command, Completing, Context, Interaction, MOST_DELIVERY_BYTES, Press, Reply, To, document,
-    given, number,
+    Command, Completing, Context, Interaction, MOST_DELIVERY_BYTES, Press, Reply, To, Valued,
+    document, given, number,
 };
 use crate::answer::shaped;
 use crate::history::{at, text_at};
@@ -90,10 +90,11 @@ pub(super) fn read(application: &str, body: &[u8]) -> Option<Interaction> {
         let focus = options.iter().find(|option| {
             at(option, "focused").is_some_and(|focus| matches!(focus.value(), Value::Bool(true)))
         });
-        let Some((focused, typed)) = focus.and_then(|option| {
+        let Some((focused, typed, takes)) = focus.and_then(|option| {
             Some((
                 text_at(option, "name")?,
                 scalar(&option.get(Step::Key("value"))?)?,
+                Valued::of(option.get(Step::Key("type")).as_ref()),
             ))
         }) else {
             return Some(Interaction::Other);
@@ -102,6 +103,7 @@ pub(super) fn read(application: &str, body: &[u8]) -> Option<Interaction> {
             name,
             focused: focused.to_owned(),
             typed,
+            takes,
             place,
             user,
             reply,

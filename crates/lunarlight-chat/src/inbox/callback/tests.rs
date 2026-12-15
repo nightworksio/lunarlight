@@ -72,38 +72,50 @@ fn a_member_typing_into_an_option_is_read_with_what_was_typed() {
     );
 }
 
+/// The member's typing `body` says.
+fn typed(body: &Json) -> Completing {
+    match completing(body) {
+        Some(Interaction::Completing(typed)) => typed,
+        other => panic!("typing is read as completing: {other:?}"),
+    }
+}
+
 #[test]
 fn choices_are_offered_as_discord_shows_them() {
     let inbox = Inbox::discord(APPLICATION).unwrap();
+    let typing = typed(&typing());
     assert_eq!(
         inbox
-            .completed(&[("lunar", "lunar"), ("Lunar Light", "lunarlight")])
+            .completed(
+                &typing,
+                &[("lunar", "lunar"), ("Lunar Light", "lunarlight")]
+            )
             .unwrap(),
         r#"{"type":8,"data":{"choices":[{"name":"lunar","value":"lunar"},{"name":"Lunar Light","value":"lunarlight"}]}}"#
     );
     assert_eq!(
-        inbox.completed(&[]).unwrap(),
+        inbox.completed(&typing, &[]).unwrap(),
         r#"{"type":8,"data":{"choices":[]}}"#
     );
     let many: Vec<(&str, &str)> = vec![("a", "a"); MOST_CHOICES + 1];
-    let error = inbox.completed(&many).unwrap_err();
+    let error = inbox.completed(&typing, &many).unwrap_err();
     assert_eq!(error.reason(), Kind::TooManyChoices);
     assert_eq!(error.sizes(), Some((MOST_CHOICES + 1, MOST_CHOICES)));
-    assert!(inbox.completed(&many[..MOST_CHOICES]).is_ok());
+    assert!(inbox.completed(&typing, &many[..MOST_CHOICES]).is_ok());
     let long = "é".repeat(MOST_CHOICE_CHARS + 1);
     let held = "é".repeat(MOST_CHOICE_CHARS);
-    assert!(inbox.completed(&[(&held, &held)]).is_ok());
+    assert!(inbox.completed(&typing, &[(&held, &held)]).is_ok());
     for (name, value) in [
         ("", "a"),
         ("a", ""),
         (long.as_str(), "a"),
         ("a", long.as_str()),
     ] {
-        let error = inbox.completed(&[(name, value)]).unwrap_err();
+        let error = inbox.completed(&typing, &[(name, value)]).unwrap_err();
         assert_eq!(error.reason(), Kind::BadName, "{name:?} {value:?}");
     }
     assert_eq!(
-        Inbox::slack().completed(&[]).unwrap_err().reason(),
+        Inbox::slack().completed(&typing, &[]).unwrap_err().reason(),
         Kind::Unsupported
     );
 }
@@ -115,7 +127,10 @@ fn a_callback_carries_the_interaction_s_token_in_its_url_alone() {
     };
     let target = Target::discord(secret("bot-token"), "222").unwrap();
     let request = target
-        .callback(typed.reply(), Callback::Choices(&[("lunar", "lunar")]))
+        .callback(
+            typed.reply(),
+            Callback::Choices(&typed, &[("lunar", "lunar")]),
+        )
         .unwrap();
     assert_eq!(request.method, Method::Post);
     assert_eq!(
@@ -152,7 +167,7 @@ fn a_callback_carries_the_interaction_s_token_in_its_url_alone() {
     let many: Vec<(&str, &str)> = vec![("a", "a"); MOST_CHOICES + 1];
     assert_eq!(
         target
-            .callback(typed.reply(), Callback::Choices(&many))
+            .callback(typed.reply(), Callback::Choices(&typed, &many))
             .unwrap_err()
             .reason(),
         Kind::TooManyChoices
@@ -191,3 +206,40 @@ fn an_interaction_a_gateway_session_received_is_read_from_its_dispatch_alone() {
     }
 }
 
+#[test]
+fn a_choice_of_an_option_that_takes_a_number_is_one() {
+    let inbox = Inbox::discord(APPLICATION).unwrap();
+    for (kind, value, written) in [
+        (4, "12", "12"),
+        (4, "-7", "-7"),
+        (10, "2.5", "2.5"),
+        (10, "3", "3.0"),
+    ] {
+        let mut body = typing();
+        body["data"]["options"][0]["options"][1] =
+            json!({ "name": "count", "type": kind, "value": 1, "focused": true });
+        assert_eq!(
+            inbox
+                .completed(&typed(&body), &[("twelve", value)])
+                .unwrap(),
+            format!(r#"{{"type":8,"data":{{"choices":[{{"name":"twelve","value":{written}}}]}}}}"#)
+        );
+    }
+    for (kind, value) in [
+        (4, "twelve"),
+        (4, "1.5"),
+        (4, "9007199254740993"),
+        (10, "NaN"),
+        (10, "inf"),
+        (10, "1e300"),
+        (10, "x"),
+    ] {
+        let mut body = typing();
+        body["data"]["options"][0]["options"][1] =
+            json!({ "name": "count", "type": kind, "value": 1, "focused": true });
+        let error = inbox
+            .completed(&typed(&body), &[("twelve", value)])
+            .unwrap_err();
+        assert_eq!(error.reason(), Kind::BadName, "{kind} {value}");
+    }
+}

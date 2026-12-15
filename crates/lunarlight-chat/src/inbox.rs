@@ -34,6 +34,7 @@ mod slack;
 mod sync;
 mod teams;
 
+use callback::Valued;
 pub use callback::{Callback, Completing, MOST_CHOICE_CHARS, MOST_CHOICES};
 pub use reply::MOST_ANSWER_PARTS;
 pub use sync::{MOST_SYNC_BYTES, MOST_SYNC_WAIT_MS, SYNC_MESSAGES, Synced};
