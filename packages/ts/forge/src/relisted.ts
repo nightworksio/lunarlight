@@ -137,17 +137,25 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
         if (!goesOn) {
             return this.#done(end !== 'cut');
         }
-        const items = this.#read.reduce((sum, page) => sum + (page?.items.length ?? 0), 0);
+        const items = this.#pages().reduce((sum, page) => sum + page.items.length, 0);
         if (items >= limits.mostItems() || this.#asking >= limits.mostPages()) {
             return this.#done(false);
         }
         return { act: 'send', request: this.#ask(this.#asking + 1) };
     }
 
+    /**
+     * The pages read: each once the first that changed is read, as every page before it is asked
+     * again for its items before the read goes on.
+     */
+    #pages(): Paged<T>[] {
+        return this.#read.filter((page): page is Paged<T> => page !== undefined);
+    }
+
     /** Every page read, its items in order, whole where they are every item the listing lists. */
     #done(whole: boolean): Step<Relisted<T> | undefined> {
         const most = this.#listing.limits().mostItems();
-        const pages = this.#read.flatMap((page) => (page === undefined ? [] : [page]));
+        const pages = this.#pages();
         this.#read = [];
         const items = pages.flatMap((page) => page.items);
         const listed = new Listed(

@@ -378,8 +378,12 @@ function answered(forge: Forge, response: HttpResponse): Answered {
     throw declined(response.status, said);
 }
 
-/** `body` read whole, refused as `malformed` where it is no JSON or an object has a key twice. */
-function unique(body: string): Document {
+/**
+ * `body` read whole, refused as `malformed` where it is no JSON or an object has a key twice.
+ *
+ * @internal
+ */
+export function unique(body: string): Document {
     try {
         return parseUnique(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(DEPTH));
     } catch {

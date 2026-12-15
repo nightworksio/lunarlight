@@ -44,8 +44,9 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_repository: "the repository's path is not the names its forge takes, joined by `/`",
     bad_name: 'the tag, branch, commit, marker or number names nothing a forge is asked for',
     bad_path: "the file's path is not names joined by `/`, none of them empty",
-    empty: "the title, the comment, the message, the branch, the change or the app's issuer is empty",
-    too_many: 'the change names more files than one commit takes, or one twice',
+    empty: "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty",
+    too_many:
+        'the change names more files than one commit takes, or one twice, or the batch asks more than one query takes',
     unsupported: "the forge's API cannot do what was asked",
     malformed: "the forge's answer is not the JSON it should be",
     too_long: "the forge's answer is longer than is read",

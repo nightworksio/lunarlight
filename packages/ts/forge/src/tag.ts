@@ -116,8 +116,12 @@ export class Tag {
     }
 }
 
-/** `message`, where it holds more than white space. */
-function worded(message: string | undefined): string | undefined {
+/**
+ * `message`, where it holds more than white space.
+ *
+ * @internal
+ */
+export function worded(message: string | undefined): string | undefined {
     return message === undefined || blank(message) ? undefined : message;
 }
 

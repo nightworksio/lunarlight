@@ -85,7 +85,7 @@ export function data<T>(
     response: HttpResponse,
     read: (node: Node) => T,
 ): T | undefined {
-    return answered(forge, response, read, false);
+    return answered(forge, response, read, 'refused');
 }
 
 /**
@@ -103,18 +103,42 @@ export function found<T>(
     response: HttpResponse,
     read: (node: Node) => T,
 ): T | undefined {
-    return answered(forge, response, read, true);
+    return answered(forge, response, read, 'one');
 }
 
 /**
- * The data `forge` answered, as {@link data} reads it; and none where `one` says the query asks of
- * one thing, and every error says it is not there.
+ * The data a query of several things, each under an alias, answered, as {@link data} reads it:
+ * where GitHub says one of them is not there, with `null` at its alias and an error of the type
+ * `NOT_FOUND` at it, the others are read all the same, and that one is the `null` at its alias.
+ *
+ * @internal
+ * @throws {ForgeError} as {@link data} says, where any error it lists is another, or is at a field
+ *   below an alias
+ */
+export function aliased<T>(
+    forge: Forge,
+    response: HttpResponse,
+    read: (node: Node) => T,
+): T | undefined {
+    return answered(forge, response, read, 'aliased');
+}
+
+/**
+ * What an error that says a field the query asks of is not there is taken for: an error as any
+ * other, the query's one thing not there, or one of several things under aliases not there, beside
+ * the others.
+ */
+type Gone = 'refused' | 'one' | 'aliased';
+
+/**
+ * The data `forge` answered, as {@link data} reads it, and an error that says a field the query asks
+ * of is not there taken as `gone` says.
  */
 function answered<T>(
     forge: Forge,
     response: HttpResponse,
     read: (node: Node) => T,
-    one: boolean,
+    gone: Gone,
 ): T | undefined {
     const envelope = members(root(checked(forge, response)));
     const given = maybe(envelope, 'data');
@@ -123,8 +147,8 @@ function answered<T>(
     if (errors.length === 0) {
         return answer;
     }
-    if (one && errors.every(notThere)) {
-        return undefined;
+    if (gone !== 'refused' && errors.every(notThere)) {
+        return gone === 'one' ? undefined : answer;
     }
     const said = errors.flatMap((error) => {
         // Each error is read as any JSON is, its `message` the last it writes.
@@ -257,6 +281,13 @@ export function graphedOf<W, T>(
     const after = connection.next ? connection.cursor : undefined;
     return { weighed, after, total: connection.total };
 }
+
+/**
+ * What a GitLab project's global id is written after, its number following.
+ *
+ * @internal
+ */
+export const GITLAB_PROJECT = 'gid://gitlab/Project/';
 
 /**
  * The number GitLab's global id `id` of a thing of the kind `prefix` names, such as

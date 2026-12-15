@@ -33,6 +33,7 @@ import {
     type Token,
     publicApi,
 } from './forge.ts';
+import { type Batch, type Member, batch } from './batch.ts';
 import type { Create } from './flow.ts';
 import type { Listing } from './listing.ts';
 import { MOST_GITLAB_NAMES, MOST_NUMBER, MOST_PATH, escaped } from './names.ts';
@@ -240,6 +241,23 @@ export class Api {
      */
     connection(query: string, variables: Variables, at: readonly string[]): Listing<Json> {
         return connection(this, query, variables, at);
+    }
+
+    /**
+     * The batch that asks `members` for their newest releases and tags, which asks neither until
+     * `Batch.releases` and `Batch.tags` say how many, each in `light` fields until `Batch.fields`
+     * says otherwise.
+     *
+     * @throws {ForgeError} `unsupported` on Forgejo, which has no GraphQL API, and where a member is
+     *   not named as the forge's batch names one: by its path on GitHub and by its project id on
+     *   GitLab; `bad_repository` where a path is not a repository's; `bad_name` where a project id
+     *   is no whole number of one or more, or is larger than {@link MOST_NUMBER}; `empty` where
+     *   there are no members; and `too_many` where there are more than GitLab lists of one
+     *   connection, `GRAPHQL_MOST_FIRST`, or more than GitHub answers nodes in one query,
+     *   `GRAPHQL_MOST_NODES`
+     */
+    batch(members: readonly Member[]): Batch {
+        return batch(this, members);
     }
 
     /** The limits it is read within. */

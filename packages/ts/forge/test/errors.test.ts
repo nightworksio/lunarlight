@@ -48,10 +48,14 @@ const SAID: readonly (readonly [Kind, string, readonly [string, string, string]]
     ['bad_path', "the file's path is not names joined by `/`, none of them empty", WRITTEN],
     [
         'empty',
-        "the title, the comment, the message, the branch, the change or the app's issuer is empty",
+        "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty",
         WRITTEN,
     ],
-    ['too_many', 'the change names more files than one commit takes, or one twice', WRITTEN],
+    [
+        'too_many',
+        'the change names more files than one commit takes, or one twice, or the batch asks more than one query takes',
+        WRITTEN,
+    ],
     [
         'unsupported',
         "the forge's API cannot do what was asked",

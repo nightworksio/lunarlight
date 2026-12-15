@@ -10,7 +10,10 @@ import { type Json, JsonNumber, JsonObject } from '@nightworksio/lunarlight-json
 import { type Fields, fields, list, number, text } from '../../../tools/vectors.ts';
 import {
     type Answered,
+    type Batch,
     type Commit,
+    type Member,
+    type Watched,
     type Dated,
     type Dating,
     type Flow,
@@ -36,6 +39,7 @@ import {
 } from '../../src/index.ts';
 import type { Calls } from '../calls.ts';
 import { time } from '../item.ts';
+import { restWritten } from '../rest.ts';
 
 /** What a relisting found, with how each of its items is written. */
 class Written<T> {
@@ -250,9 +254,58 @@ function connect(asked: Repository, value: unknown): Flow<unknown> {
     );
 }
 
+/** A release a batch found, as `answer/…` writes one. */
+function release(found: Release): unknown {
+    return {
+        tag: found.tag(),
+        name: found.name() ?? null,
+        body: found.body() ?? null,
+        draft: found.draft(),
+        prerelease: found.prerelease() ?? null,
+        upcoming: found.upcoming() ?? null,
+        url: found.url(),
+        created: time(found.created()),
+        published: time(found.published()),
+    };
+}
+
+/** The batch `value` names, each member it finds written with its releases and tags. */
+function batched(asked: Repository, value: unknown): Flow<unknown> {
+    const read = fields(value, ['members', 'releases', 'tags', 'fields']);
+    const members = list(read['members']).map((named): Member => {
+        const member = fields(named, ['path', 'project']);
+        return member['path'] === undefined
+            ? { project: number(member['project']) }
+            : { path: text(member['path']) };
+    });
+    const asking = read['fields'] === undefined ? 'light' : text(read['fields']);
+    if (asking !== 'light' && asking !== 'full') {
+        throw new TypeError('no batch asks those fields');
+    }
+    let batch: Batch = asked.api().batch(members).fields(asking);
+    if (read['releases'] !== undefined && number(read['releases']) > 0) {
+        batch = batch.releases(number(read['releases']));
+    }
+    if (read['tags'] !== undefined && number(read['tags']) > 0) {
+        batch = batch.tags(number(read['tags']));
+    }
+    return writing(batch, (found: (Watched | undefined)[]) =>
+        found.map((watched) =>
+            watched === undefined
+                ? null
+                : {
+                      id: watched.id(),
+                      url: watched.url() ?? null,
+                      releases: watched.releases().map(release),
+                      tags: watched.tags().map(restWritten),
+                  },
+        ),
+    );
+}
+
 /** The calls of the core past those `answer.ts` names, the flow each makes, and what it finds. */
 export const core: Calls = {
-    calls: ['relisted', 'dated', 'counted', 'graphql', 'connection'],
+    calls: ['relisted', 'dated', 'counted', 'graphql', 'connection', 'batch'],
     flow: (asked, name, value) => {
         switch (name) {
             case 'relisted':
@@ -265,6 +318,8 @@ export const core: Calls = {
                 return query(asked, value);
             case 'connection':
                 return connect(asked, value);
+            case 'batch':
+                return batched(asked, value);
             default:
                 throw new TypeError('the core names no such call');
         }
