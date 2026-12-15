@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "call/matrix/read-sync-quiet",
+  "input": {
+    "call": "read_sync",
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:matrix.example"
+    },
+    "room": "!abcdefg:matrix.example",
+    "since": "s72596_4484_1935",
+    "body": "{\"next_batch\":\"s72597_4485_1936\"}"
+  },
+  "expect": {
+    "ok": {
+      "interactions": [],
+      "next": "s72597_4485_1936"
+    }
+  }
+}

@@ -25,9 +25,18 @@
 //! - `refusal`: `input` is a delivery with `code` and `message`, and
 //!   `expect` is `{ "ok": <body> }`, the body that refuses it at once, or
 //!   `null` where its service takes none.
+//! - `sync`: `input` is `{ "target", "since", "wait_ms" }`, `since` the
+//!   cursor or `null` for the first sync, and `expect` is `{ "ok":
+//!   <request> }`, the sync of the target's room.
+//! - `read_sync`: `input` is `{ "inbox", "room", "since", "body" }`, and
+//!   `expect` is `{ "ok": { "interactions": [<interaction>, …], "next" }
+//!   }`, the commands the sync's answer `body` gives and the cursor of the
+//!   next sync.
 
 use jiff::Timestamp;
-use lunarlight_chat::{Callback, Cloud, Error, Inbox, Interaction, Reply, Seen, Vouched};
+use std::time::Duration;
+
+use lunarlight_chat::{Callback, Cloud, Cursor, Error, Inbox, Interaction, Reply, Seen, Vouched};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
@@ -321,6 +330,53 @@ fn refusing(input: &Json) -> Json {
     json!({ "ok": inbox.refusal(&read, &text("code"), &text("message")) })
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sync {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    since: Option<String>,
+    wait_ms: u64,
+}
+
+/// A `call/` case of `sync`.
+fn syncing(input: &Json) -> Json {
+    let asked = Sync::deserialize(input).unwrap();
+    let since = asked.since.as_deref().map(Cursor::new);
+    let wait = Duration::from_millis(asked.wait_ms);
+    outcome(
+        target(asked.target)
+            .and_then(|target| target.sync(since.as_ref(), wait))
+            .map(|request| written(&request)),
+    )
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SyncRead {
+    #[serde(rename = "call")]
+    _call: String,
+    inbox: Taking,
+    room: String,
+    since: Option<String>,
+    body: String,
+}
+
+/// A `call/` case of `read_sync`.
+fn reading_sync(input: &Json) -> Json {
+    let asked = SyncRead::deserialize(input).unwrap();
+    let since = asked.since.as_deref().map(Cursor::new);
+    outcome(
+        inbox(&asked.inbox)
+            .and_then(|inbox| inbox.read_sync(&asked.room, since.as_ref(), asked.body.as_bytes()))
+            .map(|synced| {
+                let read: Vec<Json> = synced.interactions().iter().map(shown).collect();
+                json!({ "interactions": read, "next": synced.next().as_str() })
+            }),
+    )
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
@@ -328,6 +384,8 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "callback" => Some(calling_back(input)),
         "completed" => Some(completing(input)),
         "refusal" => Some(refusing(input)),
+        "sync" => Some(syncing(input)),
+        "read_sync" => Some(reading_sync(input)),
         _ => None,
     }
 }

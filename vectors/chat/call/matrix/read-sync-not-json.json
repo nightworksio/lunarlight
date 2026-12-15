@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "call/matrix/read-sync-not-json",
+  "input": {
+    "call": "read_sync",
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:matrix.example"
+    },
+    "room": "!abcdefg:matrix.example",
+    "since": "s1",
+    "body": "<html>Bad gateway</html>"
+  },
+  "expect": {
+    "error": "unread"
+  }
+}

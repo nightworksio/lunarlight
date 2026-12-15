@@ -14,6 +14,10 @@
 //! as another service's is refused as `unvouched`, whatever it says, and so
 //! is one vouched for by a Gateway session, but Discord's.
 //!
+//! A Matrix inbox reads the body as a sync's answer too, as the first
+//! sync's and as a later one's: the first gives no command, and both name
+//! the same next sync.
+//!
 //! Each signature is checked through the pure implementation of the ports,
 //! which answers at once, so each answer is ready the first time it is
 //! polled.
@@ -25,7 +29,7 @@ use std::sync::OnceLock;
 
 use jiff::Timestamp;
 use libfuzzer_sys::fuzz_target;
-use lunarlight_chat::{Cloud, Inbox, Kind, Seen, TEAMS_CHANNEL, Vendor, Vouched};
+use lunarlight_chat::{Cloud, Cursor, Inbox, Kind, Seen, TEAMS_CHANNEL, Vendor, Vouched};
 use lunarlight_crypto::PrivateKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
@@ -151,6 +155,31 @@ fn vouchers() -> &'static Vouchers {
     })
 }
 
+/// The room a Matrix inbox syncs.
+const ROOM: &str = "!room:example.org";
+
+/// The sync's answer `body` read as the first sync's and as a later
+/// one's.
+fn synced(inbox: &Inbox, body: &[u8]) {
+    let since = Cursor::new("s1");
+    let later = inbox.read_sync(ROOM, Some(&since), body);
+    let first = inbox.read_sync(ROOM, None, body);
+    if let Ok(first) = &first {
+        assert!(first.interactions().is_empty(), "a first sync gives none");
+    }
+    if let Ok(later) = &later {
+        for interaction in later.interactions() {
+            drop(format!("{interaction:?}"));
+        }
+    }
+    let next = |synced: Result<lunarlight_chat::Synced, _>| {
+        synced
+            .map(|synced| synced.next().clone())
+            .map_err(|error: lunarlight_chat::Error| error.reason())
+    };
+    assert_eq!(next(first), next(later), "both name one next sync");
+}
+
 /// The inbox of each service, Teams' for the bot `app`.
 fn inboxes(app: &str) -> [Inbox; 4] {
     [
@@ -176,6 +205,7 @@ fuzz_target!(|body: &[u8]| {
                 for seen in [Seen::Asker, Seen::Everyone] {
                     drop(inbox.acknowledgement(&read, seen, "On it"));
                 }
+                drop(inbox.refusal(&read, "BadRequest", "Not now"));
                 for interaction in &read {
                     drop(format!("{interaction:?}"));
                 }
@@ -201,6 +231,9 @@ fuzz_target!(|body: &[u8]| {
         } else {
             let refused = gateway.map(|_| ()).map_err(|error| error.reason());
             assert_eq!(refused, Err(Kind::Unvouched), "{inbox:?}");
+        }
+        if inbox.vendor() == Vendor::Matrix {
+            synced(inbox, body);
         }
     }
 });

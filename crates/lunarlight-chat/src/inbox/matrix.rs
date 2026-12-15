@@ -37,7 +37,12 @@ pub(super) fn read(prefix: &str, own: &str, body: &[u8]) -> Option<Vec<Interacti
 
 /// The command the event `event` in the room `room` gives, where it is
 /// one.
-fn command(prefix: &str, own: &str, room: &str, event: &Node<'_>) -> Option<Interaction> {
+pub(super) fn command(
+    prefix: &str,
+    own: &str,
+    room: &str,
+    event: &Node<'_>,
+) -> Option<Interaction> {
     if text_at(event, "type") != Some(MATRIX_MESSAGE) {
         return None;
     }
