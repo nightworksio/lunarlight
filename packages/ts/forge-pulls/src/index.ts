@@ -10,3 +10,4 @@ export * from './comment.ts';
 export * from './detail.ts';
 export * from './gesture.ts';
 export * from './pull.ts';
+export * from './review.ts';

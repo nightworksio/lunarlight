@@ -10,7 +10,15 @@ import {
     On,
 } from '@nightworksio/lunarlight-forge';
 
-import { Detailed, labelEvents, pullDetailed, pullsInto, pushes } from '../src/index.ts';
+import {
+    Approval,
+    Detailed,
+    approve,
+    labelEvents,
+    pullDetailed,
+    pullsInto,
+    pushes,
+} from '../src/index.ts';
 
 /** An answer of `status` whose body is `body` written as JSON. */
 function answered(body: unknown, status = 200): HttpResponse {
@@ -114,5 +122,15 @@ describe('what was done to a pull request', () => {
         );
         expect(refused).toBeInstanceOf(ForgeError);
         expect((refused as ForgeError).kind).toBe('malformed');
+    });
+});
+
+describe('an approval', () => {
+    test('names no approver where GitHub names no reviewer', () => {
+        const head = 'a'.repeat(40);
+        const review = { id: 1, user: null, state: 'APPROVED', commit_id: head };
+        const made = found(approve(Api.github().repository('acme/app'), 5, head), answered(review));
+        expect(made).toBeInstanceOf(Approval);
+        expect((made as Approval).approvedBy()).toEqual([]);
     });
 });

@@ -122,7 +122,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'forge-admin': 3_200,
     'forge-ci': 100,
     'forge-contents': 100,
-    'forge-pulls': 3_400,
+    'forge-pulls': 4_200,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 7_200,
     // The reader of a glob into its steps, the matcher that walks a path once, the sweep that

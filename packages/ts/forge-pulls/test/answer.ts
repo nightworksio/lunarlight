@@ -8,16 +8,20 @@ import { answerWith } from '../../forge/test/answer.ts';
 import { time, whichOf } from '../../forge/test/item.ts';
 import { type Answer, fields, number, text } from '../../tools/vectors.ts';
 import {
+    Approval,
     Detailed,
     type Identified,
     LabelEvent,
     Note,
     PushRecord,
+    Review,
+    approve,
     comments,
     labelEvents,
     pullDetailed,
     pullsInto,
     pushes,
+    reviews,
 } from '../src/index.ts';
 import { pulls } from './family.ts';
 
@@ -105,6 +109,12 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             const { pull } = fields(value, ['pull']);
             return pushes(asked, Detailed.one(asked.forge(), text(pull)));
         }
+        case 'reviews':
+            return reviews(asked, number(value));
+        case 'approve': {
+            const { number: pull, head } = fields(value, ['number', 'head']);
+            return approve(asked, number(pull), text(head));
+        }
         default:
             throw new TypeError('the family names no such call');
     }
@@ -134,6 +144,22 @@ function written(found: unknown): unknown {
             label: found.label(),
             added: found.added(),
         };
+    }
+    if (found instanceof Review) {
+        return {
+            id: found.id() ?? null,
+            author: account(found.author()),
+            state: found.state(),
+            said: found.said(),
+            commit: found.commit() ?? null,
+            association: found.association() ?? null,
+            official: found.official() ?? null,
+            dismissed: found.dismissed(),
+            submitted: time(found.submitted()),
+        };
+    }
+    if (found instanceof Approval) {
+        return { approved_by: found.approvedBy().map(account) };
     }
     if (found instanceof PushRecord) {
         return {
