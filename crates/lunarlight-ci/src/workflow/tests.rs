@@ -199,6 +199,121 @@ fn a_scalar_a_runner_reads_as_text_is_read_as_text() {
 }
 
 #[test]
+fn a_number_is_read_as_the_text_the_runner_writes() {
+    let workflow =
+        read("name: 3.10\non:\n  push:\n    branches: [1.0, 1e15, 0.00001, .inf, -.inf, .nan]\n");
+    assert_eq!(workflow.name(), Some("3.1"));
+    let branches = workflow.triggers()[0].filter("branches").unwrap();
+    assert_eq!(
+        branches,
+        ["1", "1E+15", "1E-05", "Infinity", "-Infinity", "NaN"]
+    );
+    let big = read("name: 12345678901234567\n");
+    assert_eq!(big.name(), Some("1.23456789012346E+16"));
+}
+
+const INPUTS: &str = "\
+env:
+  CI: true
+  LEVEL: 3.10
+jobs:
+  build:
+    env: ${{ fromJSON(needs.setup.outputs.env) }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache:
+          check-latest: false
+          registry-url: 'https://npm.example'
+        env:
+          TOKEN: ${{ secrets.TOKEN }}
+      - name: Test
+        shell: bash
+        working-directory: ./app
+        run: |
+          npm ci
+
+          npm test
+      - run: >
+          echo one
+          two
+      - run: \"a\\nb\"
+      - run: make
+      - uses: ./x
+";
+
+#[test]
+fn a_step_s_inputs_and_each_env_are_read_as_text() {
+    let workflow = read(INPUTS);
+    let env = workflow.env().unwrap();
+    assert_eq!(env.line(), 2);
+    assert_eq!(env.expression(), None);
+    let entries: Vec<_> = env
+        .entries()
+        .iter()
+        .map(|entry| (entry.name(), entry.value(), entry.line()))
+        .collect();
+    assert_eq!(entries, [("CI", "true", 2), ("LEVEL", "3.1", 3)]);
+
+    let job = &workflow.jobs()[0];
+    let env = job.env().unwrap();
+    assert_eq!(
+        (env.expression(), env.entries(), env.line()),
+        (
+            Some("${{ fromJSON(needs.setup.outputs.env) }}"),
+            [].as_slice(),
+            6
+        )
+    );
+
+    let setup = &job.steps()[0];
+    let with = setup.with().unwrap();
+    assert_eq!(with.line(), 10);
+    assert_eq!(with.get("node-version"), Some("20"));
+    assert_eq!(with.get("cache"), Some(""));
+    assert_eq!(with.get("check-latest"), Some("false"));
+    assert_eq!(with.get("registry-url"), Some("https://npm.example"));
+    assert_eq!(
+        setup.env().unwrap().get("TOKEN"),
+        Some("${{ secrets.TOKEN }}")
+    );
+    assert_eq!((setup.shell(), setup.working_directory()), (None, None));
+    assert_eq!(setup.run_lines().count(), 0);
+
+    let test = &job.steps()[1];
+    assert_eq!((test.with(), test.env()), (None, None));
+    assert_eq!(
+        (test.shell(), test.working_directory()),
+        (Some("bash"), Some("./app"))
+    );
+    let lines: Vec<_> = test.run_lines().collect();
+    assert_eq!(lines, [(20, "npm ci"), (21, ""), (22, "npm test")]);
+}
+
+#[test]
+fn a_run_not_written_as_a_literal_block_is_on_the_line_it_starts_on() {
+    let workflow = read(INPUTS);
+    let steps = workflow.jobs()[0].steps();
+    let folded: Vec<_> = steps[2].run_lines().collect();
+    assert_eq!(folded, [(23, "echo one two")]);
+    let quoted: Vec<_> = steps[3].run_lines().collect();
+    assert_eq!(quoted, [(26, "a"), (26, "b")]);
+    let plain: Vec<_> = steps[4].run_lines().collect();
+    assert_eq!(plain, [(27, "make")]);
+}
+
+#[test]
+fn a_composite_step_s_inputs_are_read_as_a_job_s() {
+    let text = "runs:\n  using: composite\n  steps:\n    - uses: a/b@v1\n      with:\n        x: 1.50\n    - run: |\n        make\n      shell: bash\n";
+    let action = ActionFile::read(text, &Options::new()).unwrap();
+    assert_eq!(action.steps()[0].with().unwrap().get("x"), Some("1.5"));
+    let run = &action.steps()[1];
+    assert_eq!(run.shell(), Some("bash"));
+    assert_eq!(run.run_lines().collect::<Vec<_>>(), [(8, "make")]);
+}
+
+#[test]
 fn what_is_not_in_a_runner_s_shape_is_refused_at_its_line() {
     for (text, line) in [
         ("- not a mapping\n", 1),
@@ -207,7 +322,31 @@ fn what_is_not_in_a_runner_s_shape_is_refused_at_its_line() {
         ("jobs:\n  a:\n    steps: {}\n", 3),
         ("jobs:\n  a:\n    steps:\n      - run\n", 4),
         ("jobs:\n  a:\n    steps:\n      - uses: [a]\n", 4),
-        ("jobs:\n  a:\n    steps:\n      - run: 1.5\n", 4),
+        ("jobs:\n  a:\n    steps:\n      - run: [a]\n", 4),
+        ("jobs:\n  a:\n    steps:\n      - run: ~\n", 4),
+        ("env: [a]\n", 1),
+        ("env: a\n", 1),
+        ("env:\n", 1),
+        ("env:\n  A: [a]\n", 2),
+        ("env:\n  A: {b: c}\n", 2),
+        ("env:\n  A: 1\n  '': 2\n", 3),
+        ("jobs:\n  a:\n    env: 3\n", 3),
+        (
+            "jobs:\n  a:\n    steps:\n      - with:\n          a: [b]\n",
+            5,
+        ),
+        (
+            "jobs:\n  a:\n    steps:\n      - run: a\n        shell: ''\n",
+            5,
+        ),
+        (
+            "jobs:\n  a:\n    steps:\n      - run: a\n        shell: [bash]\n",
+            5,
+        ),
+        (
+            "jobs:\n  a:\n    steps:\n      - working-directory: {}\n",
+            4,
+        ),
         ("jobs:\n  a:\n    needs: {b: c}\n", 3),
         ("permissions: read\n", 1),
         ("permissions:\n  contents: admin\n", 2),
@@ -224,11 +363,14 @@ fn what_is_not_in_a_runner_s_shape_is_refused_at_its_line() {
 
 #[test]
 fn a_merge_key_is_the_key_it_is_written_as_whatever_the_options_say() {
-    let text = "on: push\nenv: &env\n  <<: here\njobs:\n  build:\n    env:\n      <<: *env\n    steps:\n      - run: make\n";
+    let text = "on: push\nenv: &env\n  <<: here\njobs:\n  build:\n    env: *env\n    steps:\n      - run: make\n";
     let refusing = Options::new().merge_keys(MergeKeys::Refused);
     for options in [Options::new(), refusing] {
         let workflow = Workflow::read(text, &options).unwrap();
         assert_eq!(workflow.jobs()[0].steps()[0].run(), Some("make"));
+        let env = workflow.jobs()[0].env().unwrap();
+        // An alias is where the anchor it names is.
+        assert_eq!((env.get("<<"), env.line()), (Some("here"), 2));
         let action = ActionFile::read("runs:\n  using: node20\n  <<: x\n", &options).unwrap();
         assert_eq!(action.using(), Some("node20"));
     }

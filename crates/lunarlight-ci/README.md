@@ -47,7 +47,9 @@ set an output or stop every command after it. Here both are values:
 - `workflow`, a GitHub Actions workflow read through `lunarlight-yaml`
   within its bounds: its triggers, its permissions, its jobs, and each
   `uses:` with what it names by the runner's grammar, whether it is
-  pinned to a full commit, and the line it is on, for a check to name.
+  pinned to a full commit, and the line it is on, for a check to name;
+  each `env` and step's `with` as the text the runner reads, and each
+  line of a `run` with the line it is on, its shell and its directory.
   An expression is kept as text and never evaluated. A composite
   action's `action.yml` runs steps as a job does, and is read the same
   way.

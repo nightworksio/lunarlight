@@ -66,14 +66,18 @@
 //!   `expression`, `no_reference` or `malformed`.
 //! - `workflow/…`: `input` is `{ "text", "values" }`, `values` the most
 //!   values the text is read with, left out for `yaml`'s own. `expect` is
-//!   `{ "ok": { "name", "triggers", "permissions", "jobs" } }`: each
-//!   trigger `{ "event", "filters" }`, the filters `[key, [values]]` in
-//!   order; permissions `null`, `read-all`, `write-all` or `[scope,
+//!   `{ "ok": { "name", "triggers", "permissions", "env", "jobs" } }`:
+//!   each trigger `{ "event", "filters" }`, the filters `[key, [values]]`
+//!   in order; permissions `null`, `read-all`, `write-all` or `[scope,
 //!   access]` pairs in order; each job `{ "id", "line", "name", "if",
-//!   "needs", "permissions", "uses", "steps" }` and each step `{ "line",
-//!   "id", "name", "if", "run", "uses" }`, a `uses` `null` or `{ "text",
-//!   "line", "pinned", "form", "error" }`. An error is `{ "error", "line"
-//!   }`: `shape`, or the kind `yaml` names.
+//!   "needs", "permissions", "env", "uses", "steps" }` and each step `{
+//!   "line", "id", "name", "if", "run", "run_lines", "shell",
+//!   "working_directory", "uses", "with", "env" }`, a `uses` `null` or `{
+//!   "text", "line", "pinned", "form", "error" }`, `run_lines` each line of
+//!   `run` as `[line, text]`, `[]` where there is none, and an `env` or a
+//!   `with` `null` or `{ "line", "expression", "entries" }`, each entry `{
+//!   "name", "value", "line" }`. An error is `{ "error", "line" }`:
+//!   `shape`, or the kind `yaml` names.
 //! - `action/…`: `input` is `{ "text", "values" }`, an action's
 //!   `action.yml`, as in `workflow/…`. `expect` is `{ "ok": { "name",
 //!   "using", "steps" } }`, each step as in `workflow/…`, or an error as
@@ -102,7 +106,7 @@
 mod runner {
     use lunarlight_ci::results::{self, Reservation, Results, ResultsError, Signed};
     use lunarlight_ci::workflow::{
-        ActionFile, Options, Permissions, Step, Used, Uses, UsesError, Workflow,
+        ActionFile, Options, Permissions, Step, Used, Uses, UsesError, Values, Workflow,
     };
     use lunarlight_ci::{
         Annotation, Ask, Asking, Found, IdTokenError, Inline, Job, Level, LogLine, PullRequest,
@@ -363,13 +367,37 @@ mod runner {
         }
     }
 
+    fn values(values: Option<&Values>) -> Value {
+        values.map_or(Value::Null, |values| {
+            let entries: Vec<Value> = values
+                .entries()
+                .iter()
+                .map(|entry| {
+                    json!({ "name": entry.name(), "value": entry.value(), "line": entry.line() })
+                })
+                .collect();
+            json!({
+                "line": values.line(),
+                "expression": values.expression(),
+                "entries": entries,
+            })
+        })
+    }
+
     fn steps(steps: &[Step]) -> Vec<Value> {
         steps
             .iter()
             .map(|step| {
+                let lines: Vec<Value> = step
+                    .run_lines()
+                    .map(|(line, text)| json!([line, text]))
+                    .collect();
                 json!({
                     "line": step.line(), "id": step.id(), "name": step.name(),
-                    "if": step.condition(), "run": step.run(), "uses": used(step.uses()),
+                    "if": step.condition(), "run": step.run(), "run_lines": lines,
+                    "shell": step.shell(), "working_directory": step.working_directory(),
+                    "uses": used(step.uses()), "with": values(step.with()),
+                    "env": values(step.env()),
                 })
             })
             .collect()
@@ -408,7 +436,7 @@ mod runner {
                     "id": job.id(), "line": job.line(), "name": job.name(),
                     "if": job.condition(), "needs": job.needs(),
                     "permissions": permissions(job.permissions()),
-                    "uses": used(job.uses()), "steps": steps,
+                    "env": values(job.env()), "uses": used(job.uses()), "steps": steps,
                 })
             })
             .collect();
@@ -416,6 +444,7 @@ mod runner {
             "name": workflow.name(),
             "triggers": triggers,
             "permissions": permissions(workflow.permissions()),
+            "env": values(workflow.env()),
             "jobs": jobs,
         }))
     }

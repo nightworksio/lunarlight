@@ -1,5 +1,6 @@
 //! A GitHub Actions workflow file, read through `lunarlight-yaml`: its
-//! triggers, its permissions, and its jobs with each step's `uses:`.
+//! triggers, its permissions, its `env`, and its jobs with each step's
+//! `uses:`, `with`, `env` and `run`.
 //!
 //! A workflow is a stranger's YAML, so it is read within the bounds the
 //! caller hands `yaml`, which refuses an alias that multiplies a few lines
@@ -8,6 +9,9 @@
 //! the runner's own reader has no merge keys and reads it so.
 //! An expression, `${{ … }}`, is kept as the text it is written as and
 //! never evaluated: what it comes to is the runner's to say, at run time.
+//! A value the runner reads as text is read as the text it writes: a
+//! boolean as `true` or `false`, a number as .NET's `G15` writes it, so
+//! `3.10` is `3.1`, and in an `env` or a `with` a null as nothing.
 //! Forgejo's and Gitea's workflows are written the same way, and read the
 //! same.
 //!
@@ -18,15 +22,17 @@
 //! does, and [`ActionFile`] reads it the same way.
 
 mod uses;
+mod values;
 
 use std::fmt;
 
 use lunarlight_lines::{Ends, Lines};
-use lunarlight_yaml::{Mapping, MergeKeys, Node, Value};
+use lunarlight_yaml::{Key, Mapping, MergeKeys, Node, Style, Value};
 
 /// The bounds a workflow is read within, which `yaml` holds it to.
 pub use lunarlight_yaml::Options;
 pub use uses::{Action, Docker, Local, Uses, UsesError, UsesKind};
+pub use values::{Entry, Values};
 
 /// A workflow, as read.
 ///
@@ -45,6 +51,7 @@ pub struct Workflow {
     name: Option<String>,
     triggers: Vec<Trigger>,
     permissions: Option<Permissions>,
+    env: Option<Values>,
     jobs: Vec<Job>,
 }
 
@@ -81,6 +88,7 @@ impl Workflow {
                 .get("on")
                 .map_or(Ok(Vec::new()), |on| reading.triggers(on))?,
             permissions: reading.permissions(top.get("permissions"))?,
+            env: reading.values(top.get("env"))?,
             jobs,
         })
     }
@@ -101,6 +109,12 @@ impl Workflow {
     #[must_use]
     pub const fn permissions(&self) -> Option<&Permissions> {
         self.permissions.as_ref()
+    }
+
+    /// Its `env`, which every step of every job runs with.
+    #[must_use]
+    pub const fn env(&self) -> Option<&Values> {
+        self.env.as_ref()
     }
 
     /// Its jobs, in the order they are written.
@@ -220,6 +234,7 @@ pub struct Job {
     condition: Option<String>,
     needs: Vec<String>,
     permissions: Option<Permissions>,
+    env: Option<Values>,
     uses: Option<Used>,
     steps: Vec<Step>,
 }
@@ -261,6 +276,12 @@ impl Job {
         self.permissions.as_ref()
     }
 
+    /// Its `env`, which each of its steps runs with, over the workflow's.
+    #[must_use]
+    pub const fn env(&self) -> Option<&Values> {
+        self.env.as_ref()
+    }
+
     /// The reusable workflow it calls, where it calls one.
     #[must_use]
     pub const fn uses(&self) -> Option<&Used> {
@@ -282,7 +303,13 @@ pub struct Step {
     name: Option<String>,
     condition: Option<String>,
     uses: Option<Used>,
+    with: Option<Values>,
+    env: Option<Values>,
     run: Option<String>,
+    run_line: usize,
+    run_block: bool,
+    shell: Option<String>,
+    working_directory: Option<String>,
 }
 
 impl Step {
@@ -316,10 +343,58 @@ impl Step {
         self.uses.as_ref()
     }
 
+    /// Its `with`: the inputs of the action it runs.
+    #[must_use]
+    pub const fn with(&self) -> Option<&Values> {
+        self.with.as_ref()
+    }
+
+    /// Its `env`, which it runs with, over its job's and its workflow's.
+    #[must_use]
+    pub const fn env(&self) -> Option<&Values> {
+        self.env.as_ref()
+    }
+
     /// The commands it runs, where it runs some, as written.
     #[must_use]
     pub fn run(&self) -> Option<&str> {
         self.run.as_deref()
+    }
+
+    /// Each line of its `run`, with the line of the file it is on, from
+    /// one, for a finding to name.
+    ///
+    /// A literal block, `run: |`, writes each line on a line of its own,
+    /// from the one after the `|`. Every other style folds its lines into
+    /// one or writes them as escapes, so each is on the line the value
+    /// starts on. A value an alias names is where its anchor is.
+    pub fn run_lines(&self) -> impl Iterator<Item = (usize, &str)> {
+        let step = usize::from(self.run_block);
+        self.run
+            .as_deref()
+            .unwrap_or_default()
+            .lines()
+            .enumerate()
+            .map(move |(index, line)| {
+                (
+                    self.run_line.saturating_add(index.saturating_mul(step)),
+                    line,
+                )
+            })
+    }
+
+    /// The shell its `run` runs in, as written. A step without one runs in
+    /// its job's or its workflow's `defaults.run`, or else in the runner's
+    /// own default, which this reader does not read.
+    #[must_use]
+    pub fn shell(&self) -> Option<&str> {
+        self.shell.as_deref()
+    }
+
+    /// The directory its `run` runs in, as written.
+    #[must_use]
+    pub fn working_directory(&self) -> Option<&str> {
+        self.working_directory.as_deref()
     }
 }
 
@@ -447,13 +522,17 @@ fn document(text: &str, options: &Options) -> Result<lunarlight_yaml::Document, 
 }
 
 /// The document, read into the workflow's parts, each refusal at its line.
+/// It keeps the text, which the document does not, to find where a value's
+/// own text starts.
 struct Reading<'t> {
+    text: &'t str,
     lines: Lines<'t>,
 }
 
 impl Reading<'_> {
     fn of(text: &str) -> Reading<'_> {
         Reading {
+            text,
             lines: Lines::with_ends(text, Ends::All),
         }
     }
@@ -462,11 +541,14 @@ impl Reading<'_> {
         self.lines.line_of(node.at())
     }
 
+    /// The line the value's own text starts on, past its anchor and its
+    /// tag: a block scalar's `|`, or the first key of a block mapping.
+    fn text_line(&self, node: Node<'_>) -> usize {
+        self.lines.line_of(node.text_at(self.text))
+    }
+
     fn shape(&self, node: Node<'_>) -> WorkflowError {
-        WorkflowError {
-            kind: WorkflowKind::Shape,
-            line: self.line(node),
-        }
+        WorkflowError::shape(self.line(node))
     }
 
     fn mapping<'d>(&self, node: Node<'d>) -> Result<Mapping<'d>, WorkflowError> {
@@ -476,15 +558,64 @@ impl Reading<'_> {
         }
     }
 
-    /// A scalar a runner reads as text: text as it is, a boolean and an
-    /// integer as the core schema writes them. Anything else is refused.
+    /// A scalar a runner reads as text: text as it is, and a boolean and
+    /// a number as the runner writes them, which takes a value that is no
+    /// text where it reads text (`TemplateReader`'s "not a string,
+    /// convert"). A null, a sequence and a mapping are refused.
     fn scalar(&self, node: Node<'_>) -> Result<String, WorkflowError> {
         match node.value() {
             Value::String(text) => Ok(text.to_owned()),
             Value::Bool(value) => Ok(value.to_string()),
-            Value::Integer(value) => Ok(value.to_string()),
+            Value::Integer(value) => Ok(values::integer(value)),
+            Value::Float(value) => Ok(values::number(value)),
             _ => Err(self.shape(node)),
         }
+    }
+
+    /// Text that may not be empty: a `shell`, which the runner refuses
+    /// written as nothing.
+    fn named(&self, node: Option<Node<'_>>) -> Result<Option<String>, WorkflowError> {
+        let Some(node) = node else {
+            return Ok(None);
+        };
+        let text = self.scalar(node)?;
+        if text.is_empty() {
+            return Err(self.shape(node));
+        }
+        Ok(Some(text))
+    }
+
+    /// An `env` or a `with`: a mapping of names, none empty, to scalars,
+    /// each read as text and a null as nothing; or, in its place, text
+    /// that holds an expression, which the runner evaluates to one.
+    fn values(&self, node: Option<Node<'_>>) -> Result<Option<Values>, WorkflowError> {
+        let Some(node) = node else {
+            return Ok(None);
+        };
+        let line = self.text_line(node);
+        let entries = match node.value() {
+            Value::String(text) if text.contains("${{") => {
+                return Ok(Some(Values::of(line, Vec::new(), Some(text.to_owned()))));
+            }
+            Value::Mapping(mapping) => mapping
+                .members()
+                .map(|(key, value)| self.entry(key, value))
+                .collect::<Result<_, _>>()?,
+            _ => return Err(self.shape(node)),
+        };
+        Ok(Some(Values::of(line, entries, None)))
+    }
+
+    fn entry(&self, key: Key<'_>, value: Node<'_>) -> Result<Entry, WorkflowError> {
+        let line = self.lines.line_of(key.at());
+        if key.name().is_empty() {
+            return Err(WorkflowError::shape(line));
+        }
+        let text = match value.value() {
+            Value::Null => String::new(),
+            _ => self.scalar(value)?,
+        };
+        Ok(Entry::of(key.name().to_owned(), text, line))
     }
 
     fn text(&self, node: Option<Node<'_>>) -> Result<Option<String>, WorkflowError> {
@@ -598,6 +729,7 @@ impl Reading<'_> {
                 .get("needs")
                 .map_or(Ok(Vec::new()), |needs| self.texts(needs))?,
             permissions: self.permissions(job.get("permissions"))?,
+            env: self.values(job.get("env"))?,
             uses: self.used(job.get("uses"))?,
             steps,
         })
@@ -616,13 +748,30 @@ impl Reading<'_> {
 
     fn step(&self, node: Node<'_>) -> Result<Step, WorkflowError> {
         let step = self.mapping(node)?;
+        let run = step.get("run");
+        // A literal block's first line is the one after its `|`; any other
+        // style's lines are all where the value starts.
+        let (run_line, run_block) = run.map_or((0, false), |run| {
+            let line = self.text_line(run);
+            if run.style() == Some(Style::Literal) {
+                (line.saturating_add(1), true)
+            } else {
+                (line, false)
+            }
+        });
         Ok(Step {
             line: self.line(node),
             id: self.text(step.get("id"))?,
             name: self.text(step.get("name"))?,
             condition: self.text(step.get("if"))?,
             uses: self.used(step.get("uses"))?,
-            run: self.text(step.get("run"))?,
+            with: self.values(step.get("with"))?,
+            env: self.values(step.get("env"))?,
+            run: self.text(run)?,
+            run_line,
+            run_block,
+            shell: self.named(step.get("shell"))?,
+            working_directory: self.text(step.get("working-directory"))?,
         })
     }
 }
@@ -636,7 +785,8 @@ pub enum WorkflowKind {
     /// The workflow, a job or a step is not a mapping, or a value it reads
     /// is not in the shape a runner takes: `steps` that are no list,
     /// a `uses` that is no text, a permission that is not `read`, `write`
-    /// or `none`.
+    /// or `none`, an `env` or a `with` that is neither a mapping of
+    /// scalars nor an expression, a `shell` written as nothing.
     Shape,
 }
 
@@ -661,6 +811,13 @@ pub struct WorkflowError {
 }
 
 impl WorkflowError {
+    const fn shape(line: usize) -> Self {
+        Self {
+            kind: WorkflowKind::Shape,
+            line,
+        }
+    }
+
     /// Why.
     #[must_use]
     pub const fn reason(&self) -> WorkflowKind {
