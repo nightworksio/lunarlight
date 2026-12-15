@@ -65,10 +65,17 @@ import { core, host, within } from './extra/core.ts';
 import { REST_CALLS, restFlow, restWritten } from './rest.ts';
 
 /**
- * The places a refusal names beside its kind: http's, of a header, and the most bytes of an answer
- * too long that were read, where the limit is named.
+ * The places a refusal names beside its kind: http's, of a header; the most bytes of an answer too
+ * long that were read, where the limit is named; and what the forge said, where it said why.
  */
-export const places: Places = (error) => ({ ...headerPlaces(error), ...mostBytesPlaces(error) });
+export const places: Places = (error) => {
+    const { said } = error as { readonly said?: string };
+    return {
+        ...headerPlaces(error),
+        ...mostBytesPlaces(error),
+        ...(said === undefined ? {} : { said }),
+    };
+};
 
 /** What this package answers for `input`, by what it does. */
 export const answer: Answer = answerWith();
