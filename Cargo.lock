@@ -2724,6 +2724,8 @@ dependencies = [
  "lunarlight-aws",
  "lunarlight-aws-lambda",
  "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
  "lunarlight-egress",
  "lunarlight-egress-reqwest",
  "lunarlight-files",
@@ -2731,6 +2733,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-moth",
+ "lunarlight-moth-auth",
  "lunarlight-moth-queue",
  "lunarlight-port",
  "lunarlight-rand",
@@ -2739,6 +2742,7 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-store-dynamodb",
  "lunarlight-testkit",
+ "lunarlight-token",
  "tokio",
 ]
 

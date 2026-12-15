@@ -58,6 +58,13 @@ tokio = { workspace = true, features = ["rt"] }
 # the stream of events whose application does not build for Lambda, and
 # the health routes answered as payload 2.0.
 lunarlight-moth = { workspace = true, features = ["health", "limit", "sse"] }
+# Doctor's report behind an operator's bearer token, admitted as the
+# application admits any: the token made and checked in HMAC under a key
+# of the test's.
+lunarlight-crypto.workspace = true
+lunarlight-crypto-rustcrypto.workspace = true
+lunarlight-moth-auth.workspace = true
+lunarlight-token.workspace = true
 # The schedules of the tests' jobs.
 lunarlight-schedule.workspace = true
 # The rate limits' buckets, kept in the store in memory.

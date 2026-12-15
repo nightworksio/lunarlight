@@ -5,13 +5,19 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use http::HeaderMap;
 use jiff::tz::TimeZone;
 use lunarlight_aws_lambda::{RequestId, Stopped, step};
+use lunarlight_clock::SystemClock;
+use lunarlight_crypto::SharedKey;
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_http::Method::{Get, Post};
 use lunarlight_moth::{Fired, Text};
+use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
 use lunarlight_moth_queue::{Consumer, Failure as Failed, Queue, Queues, Received};
-use lunarlight_rand::Undrawn;
+use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_schedule::{Cron, Schedule};
+use lunarlight_secret::Secret;
 use lunarlight_testkit::{ScriptedHttp, answered};
+use lunarlight_token::{Keys, Mint, Signing};
 
 use super::*;
 use crate::testing::{Chore, RUNTIME, SQS, answer, handed, mail, runtime, sqs, taken};
@@ -183,19 +189,18 @@ impl lunarlight_moth::doctor::Check for Table {
     }
 }
 
-/// The tests' operator: a request whose bearer token is the one
-/// `request` sends, and `401` for any other.
-struct Operator;
+/// The key the operator's bearer tokens are signed with.
+fn operator_key() -> SharedKey {
+    SharedKey::new(Secret::named("OPERATOR_KEY", vec![7; 32])).unwrap()
+}
 
-impl<C> lunarlight_moth::Extract<C> for Operator {
-    type Refused = http::StatusCode;
-
-    fn extract(incoming: &lunarlight_moth::Incoming, _: &Arc<C>) -> Result<Self, http::StatusCode> {
-        match incoming.headers().get("authorization") {
-            Some(sent) if sent == "Bearer t0ken" => Ok(Self),
-            _ => Err(http::StatusCode::UNAUTHORIZED),
-        }
-    }
+/// A bearer token of the operator's for doctor's report, lasting an hour.
+fn operator_token() -> String {
+    let signing = Signing::hmac("ops-1", operator_key()).unwrap();
+    let mint = Mint::new("doctor", Duration::from_secs(3600)).subject("operator");
+    let crypto = RustCrypto::new(SystemRandom);
+    let minted = answered(signing.mint(&crypto, &SystemRandom, &SystemClock, &mint));
+    minted.unwrap().unwrap().token().expose().to_owned()
 }
 
 #[test]
@@ -206,7 +211,12 @@ fn health_is_answered_as_payload_2_0() {
         .unwrap()
         .readiness("/readyz", &health)
         .unwrap()
-        .doctor::<Operator>("/doctor", &health)
+        .bearers(
+            Bearers::new(Keys::new().hmac("ops-1", operator_key()).unwrap(), "doctor"),
+            RustCrypto::new(Undrawn),
+            SystemClock,
+        )
+        .doctor::<Bearer>("/doctor", &health)
         .unwrap();
     let function = Lambda::new(app).unwrap().function();
     let live = invoked(&function, &request("GET", "/livez", "")).unwrap();
@@ -226,7 +236,15 @@ fn health_is_answered_as_payload_2_0() {
         assert!(answer.contains(r#""cache-control":"no-store""#), "{answer}");
         assert!(answer.contains(&format!(r#""body":"{body}""#)), "{answer}");
     }
-    let report = invoked(&function, &request("GET", "/doctor", "")).unwrap();
+    let refused = invoked(&function, &request("GET", "/doctor", "")).unwrap();
+    assert!(refused.starts_with(r#"{"statusCode":401,"#), "{refused}");
+    assert!(
+        refused.contains(r#""www-authenticate":"Bearer error=\"invalid_token\"""#),
+        "{refused}"
+    );
+    let operator = format!("Bearer {}", operator_token());
+    let asked = request("GET", "/doctor", "").replace("Bearer t0ken", &operator);
+    let report = invoked(&function, &asked).unwrap();
     assert!(report.starts_with(r#"{"statusCode":503,"#), "{report}");
     assert!(
         report.contains(r#""content-type":"application/json""#),
