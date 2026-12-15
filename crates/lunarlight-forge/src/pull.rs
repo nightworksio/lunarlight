@@ -341,7 +341,7 @@ impl HubPull {
 
 /// A merge request, as GitLab's API describes it.
 #[derive(Deserialize)]
-struct LabPull {
+pub(crate) struct LabPull {
     #[serde(deserialize_with = "number")]
     iid: u64,
     title: String,
@@ -377,7 +377,7 @@ struct LabPull {
 }
 
 impl LabPull {
-    fn read(self) -> Result<PullRequest, Error> {
+    pub(crate) fn read(self) -> Result<PullRequest, Error> {
         let source = self.source_project_id.map(|id| id.0);
         let target = self.target_project_id.map(|id| id.0);
         let detail = Detail {

@@ -282,6 +282,7 @@ pub use image::{Image, ImageTag};
 pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
+pub use located::Located;
 pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators, run};
 pub use merging::{Merge, MergeMethod, Merged, Merging, Update, Updating};
 pub use milestone::Milestone;
