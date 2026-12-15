@@ -38,7 +38,7 @@ rsa = ["dep:rsa"]
 sha1 = ["dep:sha1", "rsa"]
 # Bodies sealed in RFC 8188's aes128gcm content coding, and Web Push's
 # messages in it (RFC 8291), and opened again.
-push = ["dep:aes-gcm", "dep:hkdf", "dep:lunarlight-bytes", "ecdh"]
+push = ["dep:aes-gcm", "dep:hkdf", "ecdh"]
 # Sealing and opening values, with AES-256-GCM or ChaCha20-Poly1305.
 seal = ["dep:aes-gcm", "dep:chacha20poly1305", "dep:hkdf", "dep:lunarlight-secret", "dep:zeroize"]
 # Sealing values in libsodium's sealed box, and opening them.
@@ -69,8 +69,7 @@ curve25519-dalek = { workspace = true, optional = true }
 ed25519-dalek = { workspace = true, optional = true }
 hkdf = { workspace = true, optional = true }
 hmac.workspace = true
-# A coded body's header and a sealed box's key and tag, read from the front,
-# big-endian.
+# A sealed box's key and tag, read from the front, big-endian.
 lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-crypto.workspace = true
 # Its keys decoded and its signatures checked, with no random bytes drawn.
