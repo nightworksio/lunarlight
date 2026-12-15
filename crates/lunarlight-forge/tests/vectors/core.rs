@@ -39,9 +39,9 @@
 //!   it, or `null` where the query did not ask it.
 
 use lunarlight_forge::{
-    Answered, Commit, Dated, Dating, Error, Forge, GraphError, Issue, Listed, Milestone, PathPart,
-    PullRequest, Release, Relisted, Relisting, Repository, Tag, Validators, Which, api_of,
-    forge_of, is_server,
+    Answered, Commit, Dated, Dating, Error, Forge, Issue, Listed, Milestone, PathPart, PullRequest,
+    Release, Relisted, Relisting, Repository, Tag, Unresolved, Validators, Which, api_of, forge_of,
+    is_server,
 };
 use lunarlight_secret::withheld::Quoted;
 use serde::Deserialize;
@@ -237,7 +237,7 @@ fn query(repository: &Repository, asked: &Asked) -> Result<Made, Error> {
         api.graphql(&asked.query, &asked.variables)
     };
     Ok(made(querying, |answered: &Answered| {
-        let errors: Vec<Json> = answered.errors().iter().map(graph_error).collect();
+        let errors: Vec<Json> = answered.errors().iter().map(unresolved).collect();
         let rate_limit = answered.rate_limit().map(|limit| {
             json!({
                 "limit": limit.limit(),
@@ -252,7 +252,7 @@ fn query(repository: &Repository, asked: &Asked) -> Result<Made, Error> {
 }
 
 /// An error a GraphQL answer lists, as a `graphql` call writes it.
-fn graph_error(error: &GraphError) -> Json {
+fn unresolved(error: &Unresolved) -> Json {
     let path: Vec<Json> = error
         .path()
         .iter()

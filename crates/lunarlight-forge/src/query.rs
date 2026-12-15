@@ -10,7 +10,7 @@
 //! GitHub counts a query by the nodes it may answer, not as one request:
 //! a query asks for at most [`GRAPHQL_MOST_FIRST`] items of a connection
 //! and [`GRAPHQL_MOST_NODES`] nodes in all, and one that asks
-//! [`GRAPHQL_RATE_LIMIT`] beside its fields is told what it cost and what
+//! [`GRAPHQL_RATE_LIMIT_FIELD`] beside its fields is told what it cost and what
 //! is left.
 
 use jiff::Timestamp;
@@ -27,7 +27,7 @@ use crate::repository::MOST_NUMBER;
 
 /// The field a GitHub query asks beside its own to be told its rate
 /// limit, which [`Answered::rate_limit`] reads.
-pub const GRAPHQL_RATE_LIMIT: &str = "rateLimit { limit remaining used resetAt cost }";
+pub const GRAPHQL_RATE_LIMIT_FIELD: &str = "rateLimit { limit remaining used resetAt cost }";
 
 /// The most items GitHub answers of one connection in one query: it
 /// refuses a `first` or `last` past it.
@@ -109,7 +109,7 @@ impl Flow for Querying {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Answered {
     data: Option<Value>,
-    errors: Vec<GraphError>,
+    errors: Vec<Unresolved>,
     rate_limit: Option<RateLimit>,
 }
 
@@ -131,19 +131,19 @@ impl Answered {
     /// The errors the forge listed beside the data, each of a part of the
     /// query it could not answer, in the order it listed them.
     #[must_use]
-    pub fn errors(&self) -> &[GraphError] {
+    pub fn errors(&self) -> &[Unresolved] {
         &self.errors
     }
 
     /// The rate limit the query was counted against, where it asked
-    /// [`GRAPHQL_RATE_LIMIT`] at its root, as GitHub answers it.
+    /// [`GRAPHQL_RATE_LIMIT_FIELD`] at its root, as GitHub answers it.
     #[must_use]
     pub const fn rate_limit(&self) -> Option<RateLimit> {
         self.rate_limit
     }
 }
 
-/// GitHub's GraphQL rate limit, as a query that asks [`GRAPHQL_RATE_LIMIT`]
+/// GitHub's GraphQL rate limit, as a query that asks [`GRAPHQL_RATE_LIMIT_FIELD`]
 /// is told it: the points an hour allows, those left, those used, when
 /// they are given back, and what the query cost.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -223,16 +223,18 @@ fn rate_limit(data: &Value) -> Result<Option<RateLimit>, Error> {
     }))
 }
 
-/// An error a GraphQL answer lists: what it says, the kind it names itself
-/// by, and the path to the field it is of.
+/// A part of a query the forge could not resolve, as a GraphQL answer lists
+/// it among its `errors`: what it says, the kind it names itself by, and the
+/// path to the field it is of. It is no error of the call, which answered:
+/// the rest of the data stands beside it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GraphError {
+pub struct Unresolved {
     message: Option<Quoted>,
     kind: Option<String>,
     path: Vec<PathPart>,
 }
 
-impl GraphError {
+impl Unresolved {
     /// What it says, as its text, or as its JSON where it is not one, at
     /// most [`MOST_SAID`](crate::MOST_SAID) characters of it, with anything that reads as a
     /// credential withheld; none where it says nothing.
@@ -287,7 +289,7 @@ fn answered(forge: Forge, response: &Response) -> Result<Answered, Error> {
     let errors = envelope
         .errors
         .iter()
-        .map(graph_error)
+        .map(unresolved)
         .collect::<Result<Vec<_>, _>>()?;
     let said = || {
         errors
@@ -341,7 +343,7 @@ fn once(body: &[u8]) -> Result<(), Error> {
 ///
 /// [`Kind::Malformed`] where it is no object, or its path is no list of
 /// names and indexes.
-fn graph_error(error: &Value) -> Result<GraphError, Error> {
+fn unresolved(error: &Value) -> Result<Unresolved, Error> {
     if !error.is_object() {
         return Err(Error::new(Kind::Malformed));
     }
@@ -366,7 +368,7 @@ fn graph_error(error: &Value) -> Result<GraphError, Error> {
             .collect::<Result<_, _>>()?,
         Some(_) => return Err(Error::new(Kind::Malformed)),
     };
-    Ok(GraphError {
+    Ok(Unresolved {
         message,
         kind: kind(error).map(ToOwned::to_owned),
         path,

@@ -294,8 +294,8 @@ pub use permission::{AccessLevel, GITLAB_ACCESS_LEVELS, Permission, TokenInfo};
 pub use poll::{Every, Judged, Poll, Pollable};
 pub use pull::{NewPull, PullRequest};
 pub use query::{
-    Answered, GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, GRAPHQL_RATE_LIMIT, GraphError, PathPart,
-    Querying, RateLimit, graphql_first,
+    Answered, GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, GRAPHQL_RATE_LIMIT_FIELD, PathPart, Querying,
+    RateLimit, Unresolved, graphql_first,
 };
 pub use queue::{Asking, QueueEntry, QueueState, Queueing};
 pub use raw::{Raw, RawRead, ReadRaw};
