@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "host/self-hosted-host-is-of-no-known-forge",
+  "input": {
+    "host": "git.example"
+  },
+  "expect": {
+    "ok": {
+      "forge": null,
+      "api": null,
+      "server": null
+    }
+  }
+}
