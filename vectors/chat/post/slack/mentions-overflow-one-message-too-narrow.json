@@ -1,0 +1,30 @@
+{
+  "component": "chat",
+  "case": "post/slack/mentions-overflow-one-message-too-narrow",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123ABC",
+      "single": true,
+      "limits": {
+        "rest": 20
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "mentions": [
+        {
+          "user": "U0123ABC1"
+        },
+        {
+          "user": "U0123ABC2"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

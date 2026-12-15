@@ -128,11 +128,13 @@ impl Post {
         }
     }
 
-    /// The same post, mentioning `mention` in its first message: pinging
-    /// the person or the group it names, as its vendor writes a mention.
-    /// Nobody is mentioned that the post does not name here, whatever its
-    /// title and its text say. Each is held to the vendor's shape when the
-    /// post is cut, and named once however often it is given.
+    /// The same post, mentioning `mention`: pinging the person or the group
+    /// it names, as its vendor writes a mention, in its first message where
+    /// that message's room holds it, and in a message of mentions alone
+    /// after the text where not. Nobody is mentioned that the post does not
+    /// name here, whatever its title and its text say. Each is held to the
+    /// vendor's shape when the post is cut, and named once however often it
+    /// is given.
     #[must_use]
     pub fn mention(mut self, mention: Mention) -> Self {
         self.mentions.push(mention);

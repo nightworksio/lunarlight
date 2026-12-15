@@ -1,0 +1,78 @@
+{
+  "component": "chat",
+  "case": "post/discord/mentions-overflow-content",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz",
+      "limits": {
+        "rest": 50
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "mentions": [
+        {
+          "user": "1566190000000000099"
+        },
+        {
+          "role": "1566190000000000001"
+        },
+        {
+          "user": "1566190000000000098"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": [],
+              "roles": [
+                "1566190000000000001"
+              ],
+              "users": [
+                "1566190000000000099"
+              ]
+            },
+            "content": "<@1566190000000000099> <@&1566190000000000001>",
+            "embeds": [
+              {
+                "description": "x",
+                "title": "t"
+              }
+            ]
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true"
+        },
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": [],
+              "users": [
+                "1566190000000000098"
+              ]
+            },
+            "content": "<@1566190000000000098>"
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true"
+        }
+      ],
+      "title": "t"
+    }
+  }
+}

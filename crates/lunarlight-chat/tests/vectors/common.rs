@@ -12,6 +12,9 @@
 //! - `replacing_fragments`: whether a post's marker takes the place of its
 //!   link's own fragment.
 //!
+//! Its `limits` may also have:
+//! - `mentions`: the most mentions a post names.
+//!
 //! A `post` may also have:
 //! - `route`: written beside its marker;
 //! - `buttons`: each `{ "label", "url" }`, a link, or `{ "label", "id" }`,
@@ -79,6 +82,7 @@ pub(crate) struct Bounds {
     rest: Option<usize>,
     message: Option<usize>,
     parts: Option<usize>,
+    mentions: Option<usize>,
     markdown_bytes: Option<usize>,
 }
 
@@ -182,6 +186,7 @@ fn limits(bounds: Option<Bounds>) -> Limits {
         (bounds.rest, Limits::rest),
         (bounds.message, Limits::message),
         (bounds.parts, Limits::parts),
+        (bounds.mentions, Limits::mentions),
     ];
     for (bound, setter) in set {
         if let Some(bound) = bound {

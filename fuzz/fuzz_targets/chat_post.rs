@@ -11,14 +11,14 @@
 //! alone where the target says so, and no more than its limits allow, or
 //! refused for a piece that is never cut, for its count, for its Markdown,
 //! for a mention, or for buttons its target does not show. Its first
-//! message carries every button it was given. Discord's and Matrix's first
-//! message pings exactly whom the post names, and every later one no one.
-//! Every message's
-//! request is written, its body JSON within the vendor's bound of a whole
-//! message, and each section of Slack, each embed and content of Discord,
-//! within theirs; a Teams bot's counted as UTF-16, as it is bounded. An
-//! answer is a message posted only for a `2xx`, with an id of the vendor's
-//! shape, and a refusal with a wait only where it is one to send again.
+//! message carries every button it was given. Discord's and Matrix's
+//! messages, taken in order, ping exactly whom the post names, each once.
+//! Every message's request is written, its body JSON within the vendor's
+//! bound of a whole message, and each section of Slack, each embed and
+//! content of Discord, within theirs; a Teams bot's counted as UTF-16, as
+//! it is bounded. An answer is a message posted only for a `2xx`, with an
+//! id of the vendor's shape, and a refusal with a wait only where it is
+//! one to send again.
 
 #![no_main]
 
@@ -146,17 +146,6 @@ fuzz_target!(|data: &[u8]| {
             Some(link) if choice & 0x40 != 0 => post.clone().link(link).unwrap_or(post),
             _ => post,
         };
-        let buttons: Vec<Button> = label
-            .into_iter()
-            .flat_map(|label| {
-                [
-                    Button::link(label, "https://example.org/b"),
-                    Button::action(label, "go", Style::Primary),
-                ]
-            })
-            .filter_map(Result::ok)
-            .collect();
-        let post = buttons.iter().cloned().fold(post, Post::button);
         let post = if choice & 0x80 != 0 {
             post.key(&IdempotencyKey::new("fuzz-key").expect("a key"))
         } else {
@@ -171,6 +160,17 @@ fuzz_target!(|data: &[u8]| {
             Some(link) if choice & 0x04 != 0 => post.mention(Mention::role(link)),
             _ => post,
         };
+        let buttons: Vec<Button> = label
+            .into_iter()
+            .flat_map(|label| {
+                [
+                    Button::link(label, "https://example.org/b"),
+                    Button::action(label, "go", Style::Primary),
+                ]
+            })
+            .filter_map(Result::ok)
+            .collect();
+        let post = buttons.iter().cloned().fold(post, Post::button);
         // Each is named once, however often the post names it.
         let named = |whom: fn(&Mention) -> bool| -> Vec<Value> {
             let mut named: Vec<Value> = Vec::new();
@@ -191,6 +191,8 @@ fuzz_target!(|data: &[u8]| {
                 assert!(!target.is_single() || thread.len() == 1);
                 let answers: Vec<Posted> =
                     (0..thread.len()).filter_map(|_| posted(vendor)).collect();
+                let (mut pinged_users, mut pinged_roles) = (Vec::new(), Vec::new());
+                let mut every = true;
                 for index in 0..thread.len() {
                     let request = match target.request(&thread, index, &answers) {
                         Ok(request) => request,
@@ -199,6 +201,7 @@ fuzz_target!(|data: &[u8]| {
                                 vendor == Vendor::Matrix && error.reason() == Kind::NoKey,
                                 "{error:?}"
                             );
+                            every = false;
                             continue;
                         }
                     };
@@ -269,31 +272,39 @@ fuzz_target!(|data: &[u8]| {
                             let pinged = |field: &str| {
                                 allowed[field].as_array().cloned().unwrap_or_default()
                             };
-                            assert_eq!(pinged("users"), users);
-                            assert_eq!(pinged("roles"), roles);
+                            pinged_users.extend(pinged("users"));
+                            pinged_roles.extend(pinged("roles"));
                         }
                         Vendor::Matrix => {
-                            let pinged = sent["m.mentions"]["user_ids"]
-                                .as_array()
-                                .cloned()
-                                .unwrap_or_default();
-                            let expected = if index == 0 {
-                                users.clone()
-                            } else {
-                                Vec::new()
-                            };
-                            assert_eq!(pinged, expected);
+                            pinged_users.extend(
+                                sent["m.mentions"]["user_ids"]
+                                    .as_array()
+                                    .cloned()
+                                    .unwrap_or_default(),
+                            );
                         }
                         Vendor::Discord => {
                             let most = limits.most_rest().unwrap_or(MOST_DISCORD_CONTENT_CHARS);
                             assert!(chars(&sent["content"]) <= most);
-                            assert_eq!(sent["allowed_mentions"]["parse"], Value::Array(Vec::new()));
+                            let allowed = &sent["allowed_mentions"];
+                            assert_eq!(allowed["parse"], Value::Array(Vec::new()));
+                            let pinged = |field: &str| {
+                                allowed[field].as_array().cloned().unwrap_or_default()
+                            };
+                            pinged_users.extend(pinged("users"));
+                            pinged_roles.extend(pinged("roles"));
                         }
                         _ => {}
                     }
                     // A webhook's URL is shown by its origin alone.
                     let shown = format!("{request:?}{request}");
                     assert!(!target.is_webhook() || !shown.contains("/x"), "{shown}");
+                }
+                if every && matches!(vendor, Vendor::Discord | Vendor::Matrix) {
+                    assert_eq!(pinged_users, users);
+                    if vendor == Vendor::Discord {
+                        assert_eq!(pinged_roles, roles);
+                    }
                 }
             }
             Err(error) => {

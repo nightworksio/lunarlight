@@ -30,11 +30,13 @@ pub struct Limits {
     rest: Option<usize>,
     message: Option<usize>,
     parts: usize,
+    mentions: usize,
     markdown: lunarlight_markdown::Limits,
 }
 
 impl Limits {
-    /// The vendor's own bounds, [`MOST_PARTS`] messages at most, and the
+    /// The vendor's own bounds, [`MOST_PARTS`] messages at most,
+    /// [`MOST_MENTIONS`](crate::MOST_MENTIONS) mentions at most, and the
     /// Markdown read within `lunarlight_markdown`'s own limits.
     #[must_use]
     pub fn new() -> Self {
@@ -44,6 +46,7 @@ impl Limits {
             rest: None,
             message: None,
             parts: MOST_PARTS,
+            mentions: crate::mention::MOST_MENTIONS,
             markdown: lunarlight_markdown::Limits::default(),
         }
     }
@@ -101,6 +104,18 @@ impl Limits {
         }
     }
 
+    /// With a post naming at most `most` mentions. The first message pings
+    /// as many as its room holds beside its text, and the rest are pinged
+    /// in messages of their own after it, each counted among the
+    /// [`parts`](Self::parts).
+    #[must_use]
+    pub const fn mentions(self, most: usize) -> Self {
+        Self {
+            mentions: most,
+            ..self
+        }
+    }
+
     /// With the Markdown read within `limits`, its bytes and its depth.
     #[must_use]
     pub const fn markdown(self, limits: lunarlight_markdown::Limits) -> Self {
@@ -138,6 +153,13 @@ impl Limits {
     #[must_use]
     pub const fn most_parts(self) -> usize {
         self.parts
+    }
+
+    /// The most mentions a post names:
+    /// [`MOST_MENTIONS`](crate::MOST_MENTIONS) unless it is set.
+    #[must_use]
+    pub const fn most_mentions(self) -> usize {
+        self.mentions
     }
 
     /// The limits the Markdown is read within.

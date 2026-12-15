@@ -203,12 +203,24 @@ fn a_mention_its_vendor_does_not_write_is_refused() {
 }
 
 #[test]
-fn mentions_too_many_for_their_section_are_too_narrow() {
+fn mentions_too_many_for_their_section_are_pinged_in_messages_of_their_own() {
     let target = slack().limits(Limits::new().rest(20));
-    let post = post("t", "")
-        .mention(crate::Mention::user("U0123ABCD"))
-        .mention(crate::Mention::user("U0123ABCE"));
-    assert_eq!(target.cut(&post).unwrap_err().reason(), Kind::TooNarrow);
+    let (ann, bob) = (
+        crate::Mention::user("U0123ABCD"),
+        crate::Mention::user("U0123ABCE"),
+    );
+    let post = post("t", "").mention(ann.clone()).mention(bob.clone());
+    let thread = target.cut(&post).unwrap();
+    assert_eq!(thread.len(), 2);
+    assert_eq!(thread.mentioned(0), [ann]);
+    assert_eq!(thread.mentioned(1), [bob]);
+    assert_eq!(thread.text(1), Some(""));
+    assert_eq!(thread.mentioned(2), []);
+    let single = target.clone().single().cut(&post).unwrap_err();
+    assert_eq!(single.reason(), Kind::TooNarrow);
+    let parts = target.limits(Limits::new().rest(20).parts(1));
+    assert_eq!(parts.cut(&post).unwrap_err().reason(), Kind::TooManyParts);
+    // A mention wider than its section, even alone, pings no one.
     let discord = Target::discord_webhook(Secret::new(
         "https://discord.com/api/webhooks/1/x".to_owned(),
     ))
@@ -243,28 +255,28 @@ fn a_single_target_cuts_a_post_to_one_message_ended_with_an_ellipsis() {
 
 #[test]
 fn an_ellipsis_never_follows_a_code_block_s_fence_on_its_line() {
-    let fenced = Text(Message::from_parts("```\ncode\n```".to_owned(), None));
+    let fenced = Text::of(&Message::from_parts("```\ncode\n```".to_owned(), None));
     assert_eq!(fenced.ended().body(), "```\ncode\n```\n\u{2026}");
-    let empty = Text(Message::from_parts(String::new(), Some(String::new())));
+    let empty = Text::of(&Message::from_parts(String::new(), Some(String::new())));
     assert_eq!(
         empty.ended(),
-        Text(Message::from_parts(
+        Text::of(&Message::from_parts(
             "\u{2026}".to_owned(),
             Some("<p>\u{2026}</p>".to_owned()),
         ))
     );
-    let paragraph = Text(Message::from_parts(
+    let paragraph = Text::of(&Message::from_parts(
         "a".to_owned(),
         Some("<p>a</p>\n".to_owned()),
     ));
     assert_eq!(paragraph.ended().html(), Some("<p>a\u{2026}</p>"));
-    let list = Text(Message::from_parts(
+    let list = Text::of(&Message::from_parts(
         "- a".to_owned(),
         Some("<ul>\n<li>a</li>\n</ul>".to_owned()),
     ));
     assert_eq!(
         list.ended(),
-        Text(Message::from_parts(
+        Text::of(&Message::from_parts(
             "- a\u{2026}".to_owned(),
             Some("<ul>\n<li>a</li>\n</ul><p>\u{2026}</p>".to_owned()),
         ))
@@ -318,4 +330,31 @@ fn a_route_is_carried_beside_a_marker_alone() {
     let marked = post("t", "x").marker("m").unwrap();
     let thread = crate::testing::slack().cut(&marked).unwrap();
     assert!(thread.marked() && !thread.routed());
+}
+
+#[test]
+fn a_discord_message_pings_at_most_a_hundred_users_and_a_hundred_roles() {
+    use crate::{MOST_DISCORD_ALLOWED_MENTIONS, Mention};
+    let target = crate::testing::discord().limits(Limits::new().mentions(250));
+    let users =
+        (0..=MOST_DISCORD_ALLOWED_MENTIONS).map(|at| Mention::user(&(1_000 + at).to_string()));
+    let roles =
+        (0..=MOST_DISCORD_ALLOWED_MENTIONS).map(|at| Mention::role(&(5_000 + at).to_string()));
+    let post = users.chain(roles).fold(post("t", "x"), Post::mention);
+    let thread = target.cut(&post).unwrap();
+    let pinged: usize = (0..thread.len()).map(|at| thread.mentioned(at).len()).sum();
+    assert_eq!(pinged, 2 * (MOST_DISCORD_ALLOWED_MENTIONS + 1));
+    for at in 0..thread.len() {
+        let count = |whom| {
+            thread
+                .mentioned(at)
+                .iter()
+                .filter(|mention| mention.whom() == whom)
+                .count()
+        };
+        assert!(count(Whom::User) <= MOST_DISCORD_ALLOWED_MENTIONS);
+        assert!(count(Whom::Role) <= MOST_DISCORD_ALLOWED_MENTIONS);
+    }
+    let error = crate::testing::discord().cut(&post).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooManyMentions);
 }

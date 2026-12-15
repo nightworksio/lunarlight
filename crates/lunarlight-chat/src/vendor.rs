@@ -28,6 +28,11 @@ pub const MOST_DISCORD_EMBED_CHARS: usize = 6_000;
 /// after the first is written
 /// (<https://discord.com/developers/docs/resources/message#create-message>).
 pub const MOST_DISCORD_CONTENT_CHARS: usize = 2_000;
+/// The most users, and the most roles, one Discord message pings: the
+/// most ids its `allowed_mentions` names of each
+/// (<https://discord.com/developers/docs/resources/message#allowed-mentions-object>).
+/// A post that mentions more pings the rest in messages of their own.
+pub const MOST_DISCORD_ALLOWED_MENTIONS: usize = 100;
 /// The most characters of a Discord message's `nonce`, by which a bot's
 /// message sent twice is taken once (same page).
 pub const MOST_DISCORD_NONCE_CHARS: usize = 25;

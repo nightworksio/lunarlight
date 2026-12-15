@@ -9,7 +9,7 @@ use lunarlight_json::New;
 use lunarlight_markdown::chat::{Measure, Message};
 
 use crate::button::{self, Button};
-use crate::mention::Whom;
+use crate::mention::{Mention, Whom};
 
 use crate::answer::MOST_ID_BYTES;
 use crate::target::{Target, Way};
@@ -23,7 +23,7 @@ const CARD_SCHEMA: &str = "http://adaptivecards.io/schemas/adaptive-card.json";
 /// The Adaptive Card version a card names: the lowest that holds a
 /// `TextBlock` with `size`, `weight` and `wrap`, none of them newer than
 /// 1.0 (<https://adaptivecards.io/explorer/TextBlock.html>).
-pub(crate) const CARD_VERSION: &str = "1.0";
+const CARD_VERSION: &str = "1.0";
 /// The format of a Matrix message's HTML.
 pub(crate) const MATRIX_HTML: &str = "org.matrix.custom.html";
 /// The relation of a Matrix message in a thread to the message it started
@@ -124,7 +124,7 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
     match target.vendor {
         Vendor::Slack => {
             let fallback = joined(first, title, text, link.map(Message::body), BREAK);
-            let fallback = with_mentions(fallback, head, first, BREAK);
+            let fallback = with_mentions(&fallback, head.vendor, part, BREAK);
             let event = target.marking.replace('.', "_");
             let marker = head
                 .marker
@@ -133,18 +133,18 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
                 .map(|marker| (event.as_str(), marker, head.route.as_deref()));
             slack(
                 head,
-                (text, link),
+                (text, link, part.mentions()),
                 place.map(|channel| (channel, target.team.as_deref())),
                 writing,
                 (&fallback, marker),
                 first,
             )
         }
-        Vendor::Discord => discord(target, head, text, writing, first),
-        Vendor::Teams => teams(head, text, link, first),
+        Vendor::Discord => discord(target, head, part, writing, first),
+        Vendor::Teams => teams(head, part, link, first),
         Vendor::Matrix => {
             let body = joined(first, title, text, link.map(Message::body), BREAK);
-            let body = with_mentions(body, head, first, BREAK);
+            let body = with_mentions(&body, head.vendor, part, BREAK);
             let heading = format!(
                 "<h4>{}</h4>",
                 head.title.html().unwrap_or_default().trim_end()
@@ -156,11 +156,11 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
                 link.and_then(Message::html).map(str::trim_end),
                 "\n",
             );
-            let pills: Vec<String> = head.mentions.iter().map(crate::Mention::pill).collect();
-            let formatted = if first && !pills.is_empty() {
-                format!("{formatted}\n<p>{}</p>", pills.join(" "))
-            } else {
+            let pills: Vec<String> = part.mentions().iter().map(Mention::pill).collect();
+            let formatted = if pills.is_empty() {
                 formatted
+            } else {
+                parted(&[&formatted, &format!("<p>{}</p>", pills.join(" "))], "\n")
             };
             let member = format!("{}.marker", target.marking);
             let routed = format!("{}.route", target.marking);
@@ -175,14 +175,14 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
             .filter(|_| first)
             .collect();
             match writing {
-                Writing::Post(ids) => matrix(head, (&body, &formatted), &marked, first, ids),
+                Writing::Post(ids) => matrix(part, (&body, &formatted), &marked, ids),
                 Writing::Edit(id) => {
                     let most = target
                         .limits
                         .most_message()
                         .or_else(|| target.most_message())
                         .unwrap_or(usize::MAX);
-                    matrix_edit(head, (&body, &formatted), &marked, (first, id), most)
+                    matrix_edit(part, (&body, &formatted), &marked, id, most)
                 }
             }
         }
@@ -215,35 +215,38 @@ pub(crate) fn notice(head: &Head, part: &Text, first: bool) -> String {
     }
 }
 
-/// The mentions of a thread headed by `head`, each as its vendor's text
-/// writes it, parted by spaces; nothing where it mentions no one.
-pub(crate) fn mentioned(head: &Head) -> String {
-    head.mentions
+/// `mentions`, each as `vendor`'s text writes it, parted by spaces;
+/// nothing where they are none.
+pub(crate) fn mentioned(vendor: Vendor, mentions: &[Mention]) -> String {
+    mentions
         .iter()
-        .map(|mention| mention.written(head.vendor))
+        .map(|mention| mention.written(vendor))
         .collect::<Vec<_>>()
         .join(" ")
 }
 
-/// `text` with the mentions of the thread headed by `head` after it,
-/// parted by `between`, where it is the first message and mentions anyone.
-/// The first message opens with its title, which is never empty, so there
-/// is text to part them from.
-fn with_mentions(text: String, head: &Head, first: bool, between: &str) -> String {
-    let mentioned = mentioned(head);
-    if first && !mentioned.is_empty() {
-        format!("{text}{between}{mentioned}")
-    } else {
-        text
-    }
+/// `text` with the mentions `part` pings after it, parted by `between`
+/// where both are written.
+fn with_mentions(text: &str, vendor: Vendor, part: &Text, between: &str) -> String {
+    parted(&[text, &mentioned(vendor, part.mentions())], between)
 }
 
-/// The ids of the mentions of `head` that name `whom`.
-fn ids_of(head: &Head, whom: Whom) -> Vec<&str> {
-    head.mentions
+/// Each of `pieces` that is not empty, parted by `between`.
+fn parted(pieces: &[&str], between: &str) -> String {
+    pieces
+        .iter()
+        .filter(|piece| !piece.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join(between)
+}
+
+/// The ids of `mentions` that name `whom`.
+fn ids_of(mentions: &[Mention], whom: Whom) -> Vec<&str> {
+    mentions
         .iter()
         .filter(|mention| mention.whom() == whom)
-        .map(crate::Mention::id)
+        .map(Mention::id)
         .collect()
 }
 
@@ -280,10 +283,10 @@ fn section(text: &str) -> New<'_> {
 type Metadata<'a> = (&'a str, &'a str, Option<&'a str>);
 
 /// A Slack message: a header of the title, a section of the text, one of
-/// the link, one of the mentions and an `actions` block of the buttons for
-/// the first, a section of the text for a later one, and the
-/// text the notification shows beside them. The links it holds are not
-/// unfurled, so that it shows nothing it does not say
+/// the link and an `actions` block of the buttons for the first, a section
+/// of the text for a later one, one of the mentions where it pings anyone,
+/// and the text the notification shows beside them. The links it holds are
+/// not unfurled, so that it shows nothing it does not say
 /// (<https://docs.slack.dev/reference/methods/chat.postMessage/>).
 ///
 /// A message of an app installed across an organization names the
@@ -299,7 +302,7 @@ type Metadata<'a> = (&'a str, &'a str, Option<&'a str>);
 /// (<https://docs.slack.dev/messaging/message-metadata/>).
 fn slack(
     head: &Head,
-    (text, link): (&str, Option<&Message>),
+    (text, link, mentions): (&str, Option<&Message>, &[Mention]),
     channel: Option<(&str, Option<&str>)>,
     writing: Writing<'_>,
     (fallback, marker): (&str, Option<Metadata<'_>>),
@@ -325,8 +328,8 @@ fn slack(
     if first && let Some(link) = link {
         blocks.push(section(link.body()));
     }
-    let mentioned = mentioned(head);
-    if first && !mentioned.is_empty() {
+    let mentioned = mentioned(head.vendor, mentions);
+    if !mentioned.is_empty() {
         blocks.push(section(&mentioned));
     }
     if let Some(actions) = button::slack(&head.buttons).filter(|_| first) {
@@ -373,10 +376,10 @@ fn slack(
 }
 
 /// A Discord message: an embed of the title, the text, the link, the colour
-/// and the time for the first, with the post's mentions as its content and
-/// its buttons as its `components`, the text as content for a later one.
-/// Each may ping the users and the roles the first mentions and no one
-/// else, whatever its text holds
+/// and the time for the first, with its mentions as its content and the
+/// post's buttons as its `components`, the text and its mentions as content
+/// for a later one. Each may ping the users and the roles it mentions
+/// itself and no one else, whatever its text holds
 /// (<https://discord.com/developers/docs/resources/message#allowed-mentions-object>).
 /// A bot's message carries a nonce, so that one sent twice is taken once.
 ///
@@ -391,11 +394,14 @@ fn slack(
 /// An edit carries no nonce, and the first message's content even where it
 /// mentions no one, since what an edit leaves out Discord keeps
 /// (<https://discord.com/developers/docs/resources/message#edit-message>).
-fn discord(target: &Target, head: &Head, text: &str, writing: Writing<'_>, first: bool) -> String {
+fn discord(target: &Target, head: &Head, part: &Text, writing: Writing<'_>, first: bool) -> String {
     let bot = matches!(target.way, Way::Api { .. });
+    let text = part.body();
     let color = head.color.map(|color| color.to_string());
     let time = head.time.map(|at| at.to_string());
-    let mentioned = mentioned(head);
+    let mentions = part.mentions();
+    let mentioned = mentioned(Vendor::Discord, mentions);
+    let content = parted(&[text, &mentioned], BREAK);
     let edit = matches!(writing, Writing::Edit(_));
     let mut members = Vec::new();
     if first && (edit || !mentioned.is_empty()) {
@@ -417,14 +423,14 @@ fn discord(target: &Target, head: &Head, text: &str, writing: Writing<'_>, first
         }
         members.push(("embeds", New::Array(vec![New::Object(embed)])));
     } else {
-        members.push(("content", New::String(text)));
+        members.push(("content", New::String(&content)));
     }
     let mut allowed = vec![("parse", New::Array(Vec::new()))];
-    let (users, roles) = (ids_of(head, Whom::User), ids_of(head, Whom::Role));
-    if first && !users.is_empty() {
+    let (users, roles) = (ids_of(mentions, Whom::User), ids_of(mentions, Whom::Role));
+    if !users.is_empty() {
         allowed.push(("users", New::strings(&users)));
     }
-    if first && !roles.is_empty() {
+    if !roles.is_empty() {
         allowed.push(("roles", New::strings(&roles)));
     }
     members.push(("allowed_mentions", New::Object(allowed)));
@@ -459,7 +465,7 @@ fn discord(target: &Target, head: &Head, text: &str, writing: Writing<'_>, first
 }
 
 /// A text block of an Adaptive Card that wraps.
-pub(crate) fn block(text: &str) -> New<'_> {
+fn block(text: &str) -> New<'_> {
     New::Object(vec![
         ("type", New::String("TextBlock")),
         ("text", New::String(text)),
@@ -468,11 +474,12 @@ pub(crate) fn block(text: &str) -> New<'_> {
 }
 
 /// A Teams message: one Adaptive Card of the title, large and bold, the
-/// text, the link and the mentions, with the buttons as its actions, for
-/// the first, of the text for a later one, in the message activity a
-/// Workflows webhook takes. A mention is `<at>` and its name in the card's
-/// text, and an entity naming whom it pings (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format#mention-support-within-adaptive-cards>).
-fn teams(head: &Head, text: &str, link: Option<&Message>, first: bool) -> String {
+/// text and the link, with the buttons as its actions, for the first, of
+/// the text for a later one, and the mentions where it pings anyone, in the
+/// message activity a Workflows webhook takes. A mention is `<at>` and its
+/// name in the card's text, and an entity naming whom it pings (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format#mention-support-within-adaptive-cards>).
+fn teams(head: &Head, part: &Text, link: Option<&Message>, first: bool) -> String {
+    let text = part.body();
     let mut body = Vec::new();
     if first {
         body.push(New::Object(vec![
@@ -489,14 +496,14 @@ fn teams(head: &Head, text: &str, link: Option<&Message>, first: bool) -> String
     if first && let Some(link) = link {
         body.push(block(link.body()));
     }
-    let mentioned = mentioned(head);
-    let written: Vec<String> = head
-        .mentions
+    let mentioned = mentioned(Vendor::Teams, part.mentions());
+    let written: Vec<String> = part
+        .mentions()
         .iter()
         .map(|mention| mention.written(Vendor::Teams))
         .collect();
-    let entities: Vec<New<'_>> = head
-        .mentions
+    let entities: Vec<New<'_>> = part
+        .mentions()
         .iter()
         .zip(&written)
         .map(|(mention, text)| {
@@ -513,11 +520,9 @@ fn teams(head: &Head, text: &str, link: Option<&Message>, first: bool) -> String
             ])
         })
         .collect();
-    let mentions = first && !entities.is_empty();
-    if mentions {
+    if !entities.is_empty() {
         body.push(block(&mentioned));
     }
-    let entities = if mentions { entities } else { Vec::new() };
     let none: &[Button] = &[];
     let buttons = if first { head.buttons.as_slice() } else { none };
     let (actions, version) = button::teams(buttons, CARD_VERSION);
@@ -564,8 +569,8 @@ pub(crate) fn card<'a>(
     ])
 }
 
-/// A Matrix message: its plain body and its HTML, mentioning the users the
-/// first names, as pills and in its `m.mentions`, and no one else
+/// A Matrix message: its plain body and its HTML, mentioning the users it
+/// names itself, as pills and in its `m.mentions`, and no one else
 /// (<https://spec.matrix.org/latest/client-server-api/#user-and-room-mentions>),
 /// and for a later one its place in the thread the first opened, a reply
 /// to the one before it for a client that shows no threads.
@@ -573,17 +578,16 @@ pub(crate) fn card<'a>(
 /// A first message that carries the post's marker holds it in its content,
 /// as the member the marker's pair names, and its route beside it.
 fn matrix(
-    head: &Head,
+    part: &Text,
     (body, formatted): (&str, &str),
     marked: &[(&str, &str)],
-    first: bool,
     ids: &Ids,
 ) -> String {
-    let users = ids_of(head, Whom::User);
-    let mentions = if first && !users.is_empty() {
-        New::Object(vec![("user_ids", New::strings(&users))])
-    } else {
+    let users = ids_of(part.mentions(), Whom::User);
+    let mentions = if users.is_empty() {
         New::Object(Vec::new())
+    } else {
+        New::Object(vec![("user_ids", New::strings(&users))])
     };
     let mut members = vec![
         ("msgtype", New::String("m.text")),
@@ -622,7 +626,7 @@ pub(crate) const MATRIX_REPLACE: &str = "m.replace";
 const EDIT_FALLBACK: &str = "* ";
 
 /// A Matrix edit of the event `id`: the message's new content, mentioning
-/// whom the first mentions, and beside it a fallback marked `* ` for a
+/// whom it mentions, and beside it a fallback marked `* ` for a
 /// client that shows no edits, which pings no one again
 /// (<https://spec.matrix.org/latest/client-server-api/#mentions-and-edits>).
 /// The new content holds no relation: the event keeps the thread it is in.
@@ -631,13 +635,13 @@ const EDIT_FALLBACK: &str = "* ";
 /// fallback is its plain text alone, shortened between graphemes and
 /// ended with `…` until the edit fits.
 fn matrix_edit(
-    head: &Head,
+    part: &Text,
     (body, formatted): (&str, &str),
     marked: &[(&str, &str)],
-    (first, id): (bool, &str),
+    id: &str,
     most: usize,
 ) -> String {
-    let content = matrix(head, (body, formatted), marked, first, &Ids::default());
+    let content = matrix(part, (body, formatted), marked, &Ids::default());
     let edit = |fallback: &str, formatted: Option<&str>| {
         let mut members = vec![
             ("msgtype", New::String("m.text")),

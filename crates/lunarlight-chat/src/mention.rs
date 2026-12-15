@@ -12,10 +12,10 @@ use lunarlight_http::idempotency::is_uuid;
 use crate::error::{Error, Kind};
 use crate::vendor::{MATRIX_TO, Vendor};
 
-/// The most mentions a post names: Discord lets a message ping at most 100
-/// users and 100 roles
-/// (<https://discord.com/developers/docs/resources/message#allowed-mentions-object>),
-/// and no vendor reads more in one message to any use.
+/// The most mentions a post names where its target's
+/// [`Limits`](crate::Limits) set no other: as many as one Discord message
+/// pings of users, or of roles, so that a post that names them all is a
+/// burst of a message or two, not a flood.
 pub const MOST_MENTIONS: usize = 100;
 
 /// The most characters of the name a Teams mention shows.
@@ -146,14 +146,19 @@ impl Mention {
     }
 }
 
-/// `mentions` held to `vendor`, each named once, in the order first named.
+/// `mentions` held to `vendor`, each named once, in the order first named,
+/// at most `most` of them.
 ///
 /// # Errors
 ///
-/// [`Kind::TooManyMentions`] where more than [`MOST_MENTIONS`] are named;
+/// [`Kind::TooManyMentions`] where more than `most` are named;
 /// [`Kind::BadMention`] where one is not written as `vendor` writes a
 /// mention, or names what `vendor` mentions none of.
-pub(crate) fn held(mentions: &[Mention], vendor: Vendor) -> Result<Vec<Mention>, Error> {
+pub(crate) fn held(
+    mentions: &[Mention],
+    vendor: Vendor,
+    most: usize,
+) -> Result<Vec<Mention>, Error> {
     let mut named: Vec<Mention> = Vec::new();
     for mention in mentions {
         if !mention.written_on(vendor) {
@@ -166,8 +171,8 @@ pub(crate) fn held(mentions: &[Mention], vendor: Vendor) -> Result<Vec<Mention>,
             named.push(mention.clone());
         }
     }
-    if named.len() > MOST_MENTIONS {
-        return Err(Error::of(Kind::TooManyMentions, vendor).sized(named.len(), MOST_MENTIONS));
+    if named.len() > most {
+        return Err(Error::of(Kind::TooManyMentions, vendor).sized(named.len(), most));
     }
     Ok(named)
 }
