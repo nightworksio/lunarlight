@@ -4,6 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_crypto::CryptoError;
+use lunarlight_http::TooLong;
 use lunarlight_rand::RandomError;
 
 /// Why a request cannot be written, or an answer gives nothing to use.
@@ -96,7 +97,7 @@ pub struct Error {
     code: Option<String>,
     number: Option<u64>,
     wait: Option<Duration>,
-    most: Option<usize>,
+    long: Option<TooLong>,
     crypto: Option<CryptoError>,
 }
 
@@ -109,17 +110,8 @@ impl Error {
             code: None,
             number: None,
             wait: None,
-            most: None,
+            long: None,
             crypto: None,
-        }
-    }
-
-    /// An answer longer than is read: [`Reason::TooLarge`], naming `most`,
-    /// the most bytes of it that were read, the limit that held.
-    pub(crate) fn too_large(most: usize) -> Self {
-        Self {
-            most: Some(most),
-            ..Self::new(Reason::TooLarge)
         }
     }
 
@@ -194,7 +186,10 @@ impl Error {
     /// it and the most this crate reads of an answer.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        self.most
+        match self.long {
+            Some(long) => long.most(),
+            None => None,
+        }
     }
 
     /// Why the signer did not sign, where it did not.
@@ -216,11 +211,21 @@ impl From<RandomError> for Error {
     }
 }
 
+/// An answer longer than is read, named by the limit that held.
+impl From<TooLong> for Error {
+    fn from(long: TooLong) -> Self {
+        Self {
+            long: Some(long),
+            ..Self::new(Reason::TooLarge)
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.reason.says())?;
-        if let Some(most) = self.most {
-            write!(f, ", which is {most} bytes")?;
+        if let Some(long) = self.long {
+            write!(f, "{}", long.clause())?;
         }
         match (&self.code, self.number) {
             (Some(code), Some(number)) => write!(f, ": {code} ({number})")?,

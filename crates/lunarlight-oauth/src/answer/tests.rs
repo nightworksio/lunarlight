@@ -1,4 +1,4 @@
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, TooLong};
 
 use super::*;
 
@@ -104,13 +104,17 @@ fn a_success_is_read_up_to_its_bound() {
     let over = " ".repeat(MOST_ANSWER_BYTES + 1);
     assert_eq!(
         body(&answer(200, &over)),
-        Err(Error::too_large(MOST_ANSWER_BYTES))
+        Err(Error::from(TooLong::new(MOST_ANSWER_BYTES)))
     );
     let dropped = Response {
         body: None,
         ..answer(200, "")
     };
-    assert_eq!(body(&dropped), Err(Error::too_large(MOST_ANSWER_BYTES)));
+    // One read within no limit of its own names this crate's.
+    assert_eq!(
+        body(&dropped),
+        Err(Error::from(TooLong::new(MOST_ANSWER_BYTES)))
+    );
     // A body dropped below this crate's own limit names the one that held.
     let cut = answer(200, "{}").within(1);
     let refused = body(&cut).unwrap_err();
@@ -120,7 +124,7 @@ fn a_success_is_read_up_to_its_bound() {
     );
     assert_eq!(
         refused.to_string(),
-        "the answer is longer than is read, which is 1 bytes"
+        "the answer is longer than is read, which is 1 byte"
     );
     assert_eq!(Error::new(Reason::TooLarge).most(), None);
 }

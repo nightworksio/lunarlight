@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use lunarlight_http::Response;
+use lunarlight_http::{Response, TooLong};
 use lunarlight_json::{Document, Limits, Node, Options, Value, parse_object};
 use zeroize::Zeroize as _;
 
@@ -32,7 +32,7 @@ pub(crate) fn body(response: &Response) -> Result<&[u8], Error> {
     if let Some(failure) = failure(response) {
         return Err(failure);
     }
-    within(response).ok_or_else(|| Error::too_large(response.most.min(MOST_ANSWER_BYTES)))
+    within(response).ok_or_else(|| TooLong::new(response.most.min(MOST_ANSWER_BYTES)).into())
 }
 
 /// Why `response` is no success, where it is none: [`Reason::Busy`] for
