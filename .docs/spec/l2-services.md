@@ -438,7 +438,11 @@ whose work is another service's requests and answers; the others are in
   word kept; Forgejo has none. It lists, reads, makes, sets and removes
   its CI variables, GitHub's and Forgejo's Actions variables and GitLab's
   project variables, a value shown by its length alone and sent as a
-  sealed body. It starts a run again (GitHub, Forgejo), its failed jobs
+  sealed body; one is made and set with the `VariableOptions` GitLab keeps
+  it by (masked, raw, protected), which GitHub and Forgejo refuse as
+  `unsupported`, and one made where its key is there is `conflict`:
+  GitHub's and Forgejo's `409`, and GitLab's `400` that says the key has
+  already been taken. It starts a run again (GitHub, Forgejo), its failed jobs
   (GitHub, and GitLab's retry of a pipeline) or one job (each; a Gitea
   names a job below its run and answers this as not there), each an
   `Acting` that reads only whether the forge did it.
@@ -522,7 +526,22 @@ whose work is another service's requests and answers; the others are in
   `whole` with no validators at every poll, so one detected long ago and
   resolved since is found. An activity GitHub lists late, up to hours
   after it happened, is found where it is listed on a page the read
-  reaches.
+  reaches. A poll weighs a tag by its name: GitLab, asked by when each
+  last changed, and Forgejo are read back to a name seen, and GitHub's
+  listing, which says nothing of when a tag was made, is read whole, the
+  cursor remembering as many names as its pages list. An owner's
+  packages, a project's packages and a package's versions are weighed by
+  their id and when each was published: GitHub says nothing of the order
+  it lists them in, so a poll reads its listings whole every time and
+  with no validators, and GitLab, asked so, and Forgejo list them newest
+  first, so a poll reads back only to the one it read before. A run is
+  weighed by its id and when it last changed, or was made: GitLab is
+  asked by when each last changed, so a poll stops at a pipeline already
+  read, and GitHub and Forgejo list runs newest made first, so a run made
+  before a poll and changed since is found only on the pages the poll
+  reads. GitHub's check suites are read whole at every poll; a commit's
+  statuses are read by when each last changed on Forgejo, whole on
+  GitLab, and as listed on GitHub.
   It finds http's `Polled`: the items the poll before had not read, each once,
   the next cursor, which remembers a page of ids, and whether the read was
   cut. An issue or a pull request is weighed by its number and when it
@@ -544,7 +563,9 @@ whose work is another service's requests and answers; the others are in
   neither keeps an issue confidential, so it holds none, and a caller
   that polls several forges asks the same of each. `vectors/forge/pages/`.
 - A listing follows each page's `Link` only below the API it was asked of,
-  where its token may go; a link anywhere else is refused as `Elsewhere`.
+  where its token may go; a link anywhere else is refused as `Elsewhere`,
+  or, where `Limits::stop_outside` asks, ends the listing there as one not
+  whole, nothing asked of that page.
   A rate limit reached is told from a token refused, as `http`'s
   `Response::rate_limited` tells them, and says when it resets. A refusal
   keeps what the forge said with anything that reads as a credential
@@ -583,12 +604,76 @@ whose work is another service's requests and answers; the others are in
   and
   `Api::revoke_installation_token` revokes a token with itself. GitLab and
   Forgejo refuse each as `unsupported`.
+- A pull request is read in detail with its node id, head repository and
+  fork, reviewers, milestone, merge state, auto-merge, GitLab's head
+  pipeline and diverged commits. A pull request is merged by a named
+  `MergeMethod`, its branch brought up to date, and approved, each only
+  at the head the caller saw; a moved head is `conflict`, an unmergeable
+  pull request `declined`. A pull request's reviews, label events,
+  comments (GitLab's system notes kept and marked) and pushes are listed.
+  GitLab's merge trains are listed whole and one car read; whether a pull
+  request waits in GitHub's merge queue and whether a GraphQL API takes a
+  mutation are asked; a queue's listing says how many wait. An owner's
+  open pull requests are listed across its repositories, each with its
+  repository, every item a search lists read as a pull request is.
+- A repository's CI runs are listed (GitHub's workflow runs, GitLab's
+  pipelines, Forgejo's runs and tasks), a run's jobs, GitHub's check suites
+  and every forge's commit statuses, each read into one `CheckState`
+  beside the forge's own word. A GitLab pipeline's own checks are asked
+  apart from the other pipelines' checks on the same commit. A commit's
+  checks are asked again by the validators of each of their two listings.
+  Two references are compared by the commits each holds past the other;
+  a pull request's changed files are read into one `FileStatus`. What a
+  branch requires names its head, whether it is protected, and its merge
+  queue and the queue's merge method; a `required_status_checks` rule with
+  no parameters requires no check.
+- A repository is read whole: who may see it, its topics and custom
+  properties, its default branch, and how it may be merged (merge,
+  squash, rebase, fast-forward; GitLab's squash option, merge trains and
+  pipeline rule). A milestone is read by its instance id, and a GitLab
+  group's own milestones are listed, read and relisted. GitLab counts a
+  milestone's issues, of a project or a group. Issues are listed in one
+  milestone and across a GitLab group, each naming its project. Security
+  alerts are listed for a GitHub organization or a GitLab group, each
+  naming its repository, and GitHub is asked to keep a secret's value out
+  of its answer. A GitLab project's container images and their tags are
+  listed and read. One directory is listed with each blob's size. A file
+  is read at any reference with its ETag, or as its bytes alone, asked
+  again only where they changed.
+- Administration of repositories and owners: an app's installations and
+  an app by slug, a GitLab namespace's kind, an account's access as one
+  `AccessLevel`, a GitLab token's scopes, GitHub's workflow and Actions
+  settings, teams and members (a GitLab group's subgroups as its teams),
+  ordered owner repositories and custom properties, webhooks and
+  integrations, and CI secrets; every hook URL, hook secret and secret
+  value is a `Secret`, sent in a sealed body.
+- A tag says when its commit was committed (GitLab's
+  `commit.committed_date`, Forgejo's `commit.created`, GitHub's by a
+  second read of a lightweight tag's commit) and names its first tag
+  object. A caller's own GraphQL query is asked and read with its rate
+  limit, a connection paged by its cursor, and `Api::batch` asks several
+  repositories' newest releases and tags in one GraphQL query (GitHub by
+  path under aliases, GitLab by project id, releases only), within
+  `GRAPHQL_MOST_FIRST`, `GRAPHQL_MOST_NODES` and 100 GitLab members; a
+  member the forge does not show is `None`, and a tag that points at no
+  commit within one tag object is left out.
+- A refusal's error says what the forge said of it, where it said why,
+  and an answer too long names the most bytes that were read of it; the
+  vectors expect both, as `said` and `most_bytes`.
 - Every answer and delivery is read through `json`'s strict reader, so a
   struct is read from an object alone, as the TypeScript package reads
   one, and an array where an object is read is `malformed`.
 - The TypeScript package is pure, and asks and reads as the crate does,
-  a GitHub App's token among it, on the `http` and `json` packages.
-  Vectors under `vectors/forge/`, where a token or a JWT has a seam.
+  a GitHub App's token among it, on the `http` and `json` packages. Its
+  families are packages of their own, each a set of free functions over
+  the core's `Repository`, `Owner` or `Api`, built on the core's
+  `./family` entry: `forge-pulls` (pull requests and the merge queue),
+  `forge-ci` (runs, jobs, statuses, compares and checks asked again),
+  `forge-contents` (a repository's contents and how it is kept),
+  `forge-admin` (administration and owners), `forge-graphql` (a caller's
+  own GraphQL queries and batches) and `forge-events` (webhook
+  deliveries). Vectors under `vectors/forge/`, where a token or a JWT has
+  a seam; each case is answered by the package its call is of.
 
 ## L2 `lunarlight-llm` (Rust only)
 
