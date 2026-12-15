@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/url-with-a-user",
+  "input": {
+    "text": "https://user@code.forgejo.org/actions/checkout@v4"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

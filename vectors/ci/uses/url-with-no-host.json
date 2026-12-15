@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/url-with-no-host",
+  "input": {
+    "text": "https:///actions/checkout@v4"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

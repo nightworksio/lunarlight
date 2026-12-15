@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/url-with-no-ref",
+  "input": {
+    "text": "https://code.forgejo.org/actions/checkout"
+  },
+  "expect": {
+    "error": "no_reference"
+  }
+}
