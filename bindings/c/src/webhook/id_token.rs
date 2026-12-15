@@ -148,6 +148,28 @@ pub unsafe extern "C" fn lunarlight_webhook_bot_framework_endorsement(
     })
 }
 
+/// Checks that the Bot Framework has a cloud named at `name`, `public` or
+/// `us_government`: `DONE` where it has, for a host that refuses a bot of
+/// another as it is made, and a failure of kind `request` where it has
+/// not, in the words a delivery naming it is refused in.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_webhook_bot_framework_cloud(
+    name: *const u8,
+    name_len: usize,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `name_len` bytes at `name`.
+        let name = unsafe { text(name, name_len) }?;
+        webhook::bot_framework_cloud(name)?;
+        Ok(LunarlightStatus::Done)
+    })
+}
+
 /// What it says, as JSON: `{ "issuer", "subject", "proven" }`.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_id_token_said(

@@ -10,8 +10,8 @@ use lunarlight_c::secret::LunarlightSecrets;
 #[cfg(feature = "webhook-id-token")]
 use lunarlight_c::webhook::id_token::{
     lunarlight_id_token_claim, lunarlight_id_token_said, lunarlight_id_token_verified,
-    lunarlight_webhook_bot_framework_endorsement, lunarlight_webhook_check_bot_framework,
-    lunarlight_webhook_is_token_algorithm,
+    lunarlight_webhook_bot_framework_cloud, lunarlight_webhook_bot_framework_endorsement,
+    lunarlight_webhook_check_bot_framework, lunarlight_webhook_is_token_algorithm,
 };
 #[cfg(feature = "webhook-sign")]
 use lunarlight_c::webhook::sign::lunarlight_webhook_refused_to_sign;
@@ -401,4 +401,26 @@ fn the_bot_framework_s_endorsements_are_the_bridge_s() {
         }
     });
     assert_eq!(said(&declined(lost)), ("request", "the text is not UTF-8"));
+}
+
+#[cfg(feature = "webhook-id-token")]
+#[test]
+fn the_bot_framework_s_clouds_are_the_bridge_s() {
+    let cloud = |name: &[u8]| {
+        checked(|failure| {
+            // SAFETY: the name is lent for the call.
+            unsafe { lunarlight_webhook_bot_framework_cloud(name.as_ptr(), name.len(), failure) }
+        })
+    };
+    for name in ["public", "us_government", "china", "", "Public"] {
+        assert_eq!(
+            cloud(name.as_bytes()),
+            bridge::bot_framework_cloud(name),
+            "{name}"
+        );
+    }
+    assert_eq!(
+        said(&cloud(NOT_UTF8).unwrap_err()),
+        ("request", "the text is not UTF-8")
+    );
 }

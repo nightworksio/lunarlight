@@ -1558,6 +1558,18 @@ enum LunarlightStatus lunarlight_webhook_bot_framework_endorsement(const uint8_t
                                                                    struct LunarlightBuffer *out,
                                                                    struct LunarlightFailure *failure);
 
+// Checks that the Bot Framework has a cloud named at `name`, `public` or
+// `us_government`: `DONE` where it has, for a host that refuses a bot of
+// another as it is made, and a failure of kind `request` where it has
+// not, in the words a delivery naming it is refused in.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_bot_framework_cloud(const uint8_t *name,
+                                                             size_t name_len,
+                                                             struct LunarlightFailure *failure);
+
 // What it says, as JSON: `{ "issuer", "subject", "proven" }`.
 enum LunarlightStatus lunarlight_id_token_said(const struct LunarlightIdToken *token,
                                                struct LunarlightBuffer *out,
