@@ -409,3 +409,69 @@ fn issues_filtered_out_still_count_toward_a_full_page() {
     let found: &[Issue] = found.items();
     assert_eq!(found, []);
 }
+
+/// A page of a listing GitHub counts, as its search answers one: the
+/// numbers it lists, and its `total_count`.
+fn counted_page(_: Forge, body: &[u8]) -> Result<(Vec<u64>, usize, Option<u64>), Error> {
+    let page: serde_json::Value =
+        serde_json::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
+    let items: Vec<u64> = page["items"]
+        .as_array()
+        .map(|items| items.iter().filter_map(serde_json::Value::as_u64).collect())
+        .unwrap_or_default();
+    let listed = items.len();
+    Ok((items, listed, page["total_count"].as_u64()))
+}
+
+#[test]
+fn a_listing_says_how_many_it_holds_where_its_first_page_says() {
+    let repository = github(Limits::default().page(2));
+    let mut list = List::counted(&repository, "/search?q=x", counted_page);
+    let first = list.start();
+    assert_eq!(url(&first), "https://api.github.com/repos/a/b/search?q=x");
+    let page = |body: &str| response(200, &[], body);
+    let Ok(Step::Send(_)) = list.answer(page(r#"{"total_count": 3, "items": [3, 2]}"#)) else {
+        panic!("a full page is followed");
+    };
+    let Ok(Step::Done(Some(found))) = list.answer(page(r#"{"total_count": 9, "items": [1]}"#))
+    else {
+        panic!("a short page ends the listing");
+    };
+    assert_eq!((found.items(), found.total()), (&[3, 2, 1][..], Some(3)));
+    let api = Api::github().limits(Limits::default());
+    let mut owned = List::of_counted(
+        &api,
+        "https://api.github.com/x?a=1".to_owned(),
+        counted_page,
+    );
+    owned.start();
+    let Ok(Step::Done(Some(found))) = owned.answer(page(r#"{"items": []}"#)) else {
+        panic!("an empty page ends the listing");
+    };
+    assert_eq!(found.total(), None);
+}
+
+#[test]
+fn gitlab_says_how_many_a_listing_holds_by_its_x_total() {
+    let releases = |total: &str| {
+        let mut list = Api::gitlab().repository("a/b").unwrap().releases();
+        list.start();
+        let answer = response(200, &[("X-Total", total)], "[]");
+        match list.answer(answer) {
+            Ok(Step::Done(Some(found))) => found.total(),
+            _ => panic!("an empty page ends the listing"),
+        }
+    };
+    assert_eq!(releases("42"), Some(42));
+    assert_eq!(releases("9007199254740991"), Some(crate::MOST_NUMBER));
+    for unread in ["", "+1", "1e3", " 4", "9007199254740992"] {
+        assert_eq!(releases(unread), None, "{unread:?}");
+    }
+    // GitHub writes no `X-Total`, and one it wrote would say nothing.
+    let mut list = github(Limits::default()).releases();
+    list.start();
+    let Ok(Step::Done(Some(found))) = list.answer(response(200, &[("X-Total", "4")], "[]")) else {
+        panic!("an empty page ends the listing");
+    };
+    assert_eq!(found.total(), None);
+}

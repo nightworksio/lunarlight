@@ -177,12 +177,22 @@ fn text<'a>(error: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 /// One page of a GraphQL connection, as GitHub and GitLab write one: its
-/// nodes, and where the next page begins.
+/// nodes, where the next page begins, and how many the connection holds,
+/// where the query asks for its `totalCount`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Connection<N> {
     nodes: Vec<N>,
     page_info: PageInfo,
+    #[serde(default, deserialize_with = "counted")]
+    total_count: Option<u64>,
+}
+
+/// A connection's `totalCount`, read as `answer::number` reads one, where
+/// it is there and not `null`.
+fn counted<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<u64>, D::Error> {
+    Option::<crate::answer::Counted>::deserialize(deserializer)
+        .map(|counted| counted.map(|crate::answer::Counted(total)| total))
 }
 
 /// Whether there is a next page, and the cursor it follows.
@@ -194,9 +204,9 @@ struct PageInfo {
 }
 
 impl<N> Connection<N> {
-    /// The page as a listing reads it, each node read by `read`, and the
+    /// The page as a listing reads it, each node read by `read`, the
     /// cursor the next page begins after, where the connection says there
-    /// is one.
+    /// is one, and how many it holds, where it says.
     ///
     /// # Errors
     ///
@@ -213,7 +223,11 @@ impl<N> Connection<N> {
         } else {
             None
         };
-        Ok(Graphed { weighed, after })
+        Ok(Graphed {
+            weighed,
+            after,
+            total: self.total_count,
+        })
     }
 }
 
@@ -484,6 +498,11 @@ mod tests {
         let last = read(json!({"nodes": [], "pageInfo": {"hasNextPage": false, "endCursor": "x"}}))
             .unwrap();
         assert_eq!((last.after, last.weighed.len()), (None, 0));
+        assert_eq!((next.total, last.total), (None, None));
+        let counted = json!({"nodes": [], "pageInfo": {"hasNextPage": false}, "totalCount": 7});
+        assert_eq!(read(counted).unwrap().total, Some(7));
+        let unknown = json!({"nodes": [], "pageInfo": {"hasNextPage": false}, "totalCount": null});
+        assert_eq!(read(unknown).unwrap().total, None);
         let uncursored =
             read(json!({"nodes": [1], "pageInfo": {"hasNextPage": true, "endCursor": null}}));
         assert_eq!(

@@ -148,7 +148,7 @@ impl<T> Relisting<T> {
         let whole = whole && items.len() <= most;
         items.truncate(most);
         Step::Done(Some(Relisted::Listed {
-            listed: Listed::new(items, whole),
+            listed: Listed::counted(items, whole, self.list.total()),
             validators,
         }))
     }

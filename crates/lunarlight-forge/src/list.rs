@@ -13,7 +13,7 @@ use crate::answer::checked;
 use crate::api::{Api, Forge, Limits};
 use crate::error::{Error, Kind};
 use crate::graphql;
-use crate::repository::Repository;
+use crate::repository::{MOST_NUMBER, Repository};
 
 /// What reads one page: the items it lists that are asked for, and how many
 /// it lists in all, which tells a full page from the last.
@@ -36,6 +36,12 @@ pub(crate) type ReadStamped<T> = fn(Forge, &[u8]) -> Result<Vec<Weighed<T>>, Err
 /// package's versions, which name neither the package nor its kind.
 pub(crate) type ReadStampedBelow<T> = fn(Forge, &str, &[u8]) -> Result<Vec<Weighed<T>>, Error>;
 
+/// What reads one page of a listing whose answer counts what it lists:
+/// the items it lists that are asked for, how many it lists in all, and
+/// how many the whole listing holds, where the page says, as GitHub's
+/// `total_count` does.
+pub(crate) type ReadCounted<T> = fn(Forge, &[u8]) -> Result<(Vec<T>, usize, Option<u64>), Error>;
+
 /// One item a page lists, as a poll weighs it, and the item where it is
 /// asked for.
 pub(crate) type Weighed<T> = (Stamped, Option<T>);
@@ -52,6 +58,9 @@ pub(crate) struct Graphed<T> {
     /// The cursor the next page begins after, where the connection says
     /// there is a next page.
     pub(crate) after: Option<String>,
+    /// How many the whole connection holds, where the page says, as its
+    /// `totalCount` does where the query asks for it.
+    pub(crate) total: Option<u64>,
 }
 
 /// One page as a listing reads it: the page, and every item it lists
@@ -89,6 +98,8 @@ pub(crate) enum End {
 enum Reader<T> {
     /// By a reader of items alone.
     Items(ReadPage<T>),
+    /// By a reader of items and of how many the whole listing holds.
+    Counted(ReadCounted<T>),
     /// By a reader of what lies below the path it holds.
     Below(ReadBelow<T>, String),
     /// By a reader that weighs every item as a poll does.
@@ -115,18 +126,30 @@ pub(crate) enum Next {
     After(String),
 }
 
-/// What a listing found: its items in the order the forge listed them, and
-/// whether they are all it lists.
+/// What a listing found: its items in the order the forge listed them,
+/// whether they are all it lists, and how many it lists, where the forge
+/// said.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listed<T> {
     items: Vec<T>,
     whole: bool,
+    total: Option<u64>,
 }
 
 impl<T> Listed<T> {
     /// What was found: `items`, all the forge lists where `whole`.
     pub(crate) const fn new(items: Vec<T>, whole: bool) -> Self {
-        Self { items, whole }
+        Self::counted(items, whole, None)
+    }
+
+    /// What was found: `items`, all the forge lists where `whole`, of
+    /// `total` where the forge said how many it lists.
+    pub(crate) const fn counted(items: Vec<T>, whole: bool, total: Option<u64>) -> Self {
+        Self {
+            items,
+            whole,
+            total,
+        }
     }
 
     /// The items.
@@ -146,6 +169,20 @@ impl<T> Listed<T> {
     #[must_use]
     pub const fn whole(&self) -> bool {
         self.whole
+    }
+
+    /// How many items the forge said the listing holds, as its first page
+    /// said: GitHub's `total_count` of a listing that counts them, such as
+    /// a search, GitLab's `X-Total` of any listing it pages by number, and
+    /// a GraphQL connection's `totalCount` where its query asks for it.
+    /// None where the forge did not say, as GitLab does not of a listing
+    /// past ten thousand items. It may differ from the items read: they
+    /// may stop at the most items or pages read, and a forge counts what
+    /// it lists, which a listing may leave some of out, as GitHub's issues
+    /// leave out its pull requests.
+    #[must_use]
+    pub const fn total(&self) -> Option<u64> {
+        self.total
     }
 }
 
@@ -181,6 +218,8 @@ pub struct List<T> {
     url: SecretText,
     pages: usize,
     found: Vec<T>,
+    /// How many the listing holds, as its first page said.
+    total: Option<u64>,
 }
 
 impl<T> List<T> {
@@ -205,6 +244,18 @@ impl<T> List<T> {
         below: &str,
     ) -> Self {
         Self::reading(repository, tail, Reader::Below(read, below.to_owned()))
+    }
+
+    /// The listing of `tail` below `repository`, each page read by `read`,
+    /// which counts how many the whole listing holds.
+    pub(crate) fn counted(repository: &Repository, tail: &str, read: ReadCounted<T>) -> Self {
+        Self::reading(repository, tail, Reader::Counted(read))
+    }
+
+    /// The listing whose first page is at `first`, below `api`, each page
+    /// read by `read`, which counts how many the whole listing holds.
+    pub(crate) fn of_counted(api: &Api, first: String, read: ReadCounted<T>) -> Self {
+        Self::at(api, first, Reader::Counted(read))
     }
 
     /// The listing whose first page is at `first`, below `api`, each page
@@ -270,6 +321,7 @@ impl<T> List<T> {
             first,
             pages: 0,
             found: Vec::new(),
+            total: None,
         }
     }
 
@@ -343,7 +395,8 @@ impl<T> List<T> {
     }
 
     /// The page `response` answered, as its reader reads it, and every item
-    /// it lists weighed as a poll does, where its reader weighs them; or
+    /// it lists weighed as a poll does, where its reader weighs them, how
+    /// many the listing holds kept where the first page says; or
     /// nothing where the forge has no such listing, or shows none to the
     /// token: a first page not there, or a first GraphQL answer that names
     /// no such project or connection, or says what it asks of is not there.
@@ -355,16 +408,18 @@ impl<T> List<T> {
     /// [`Kind::Missing`] where a later GraphQL answer names no such project
     /// or connection, or says what it asks of is not there, so that the pages read before it are not taken for
     /// the whole listing, nor thrown away as if there were none.
-    pub(crate) fn read(&self, response: &Response) -> Result<Option<Read<T>>, Error> {
+    pub(crate) fn read(&mut self, response: &Response) -> Result<Option<Read<T>>, Error> {
         let forge = self.api.forge();
         let paged = |items, listed| Page {
             items,
             listed,
             end: End::Paged,
         };
-        Ok(match &self.read {
+        let mut total = None;
+        let read = match &self.read {
             Reader::Graph { read, .. } => match read(forge, response)? {
                 Some(graphed) => {
+                    total = graphed.total;
                     let page = Page {
                         items: Vec::new(),
                         listed: graphed.weighed.len(),
@@ -380,6 +435,11 @@ impl<T> List<T> {
                 let (items, listed) = read(forge, checked(forge, response)?)?;
                 Some((paged(items, listed), Vec::new()))
             }
+            Reader::Counted(read) => {
+                let (items, listed, counted) = read(forge, checked(forge, response)?)?;
+                total = counted;
+                Some((paged(items, listed), Vec::new()))
+            }
             Reader::Below(read, below) => {
                 Some((read(forge, below, checked(forge, response)?)?, Vec::new()))
             }
@@ -391,7 +451,17 @@ impl<T> List<T> {
                 let weighed = read(forge, below, checked(forge, response)?)?;
                 Some((paged(Vec::new(), weighed.len()), weighed))
             }
-        })
+        };
+        if self.on_first() {
+            let paged_by_number = forge == Forge::GitLab && !self.of_graph();
+            self.total = total.or_else(|| paged_by_number.then(|| x_total(response)).flatten());
+        }
+        Ok(read)
+    }
+
+    /// How many the listing holds, as its first page said.
+    pub(crate) const fn total(&self) -> Option<u64> {
+        self.total
     }
 
     /// Where the listing goes after the page `response` answered, which its
@@ -503,7 +573,7 @@ impl<T> List<T> {
         let whole = whole && self.found.len() <= most;
         let mut items = std::mem::take(&mut self.found);
         items.truncate(most);
-        Step::Done(Some(Listed { items, whole }))
+        Step::Done(Some(Listed::counted(items, whole, self.total)))
     }
 }
 
@@ -515,6 +585,7 @@ impl<T> Flow for List<T> {
         self.pages = 1;
         self.url = SecretText::plain(self.first.clone());
         self.found.clear();
+        self.total = None;
         self.page(self.url.clone(), None)
     }
 
@@ -543,6 +614,19 @@ impl<T> Flow for List<T> {
         }
         Ok(Step::Send(self.follow(next)))
     }
+}
+
+/// How many items a GitLab listing paged by number holds, as its
+/// `X-Total` says: a whole number of none or more, no larger than
+/// [`MOST_NUMBER`], written in decimal digits alone. GitLab leaves it out,
+/// or empty, of a listing past ten thousand items, which it does not count.
+fn x_total(response: &Response) -> Option<u64> {
+    let written = response.headers.get("x-total")?.expose();
+    let digits = written.as_str();
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse().ok().filter(|total| *total <= MOST_NUMBER)
 }
 
 #[cfg(test)]
