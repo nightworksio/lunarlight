@@ -1,7 +1,7 @@
-use serde_json::{Value as Json, json};
+use serde_json::json;
 
 use super::*;
-use crate::testing::{discord, mastodon, matrix, secret, slack};
+use crate::testing::{discord, mastodon, matrix, secret, sent, slack};
 
 const MESSAGE: &str = "1566200000000000020";
 const THREAD: &str = "1566200000000000030";
@@ -10,15 +10,6 @@ const EVENT: &str = "$event:m.example";
 
 fn key(text: &str) -> IdempotencyKey {
     IdempotencyKey::new(text).unwrap()
-}
-
-/// The method, the URL and the body of `request`.
-fn sent(request: &Request) -> (Method, String, Json) {
-    (
-        request.method,
-        request.url.expose().to_string(),
-        serde_json::from_slice(&request.body).unwrap(),
-    )
 }
 
 fn teams() -> Target {

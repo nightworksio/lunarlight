@@ -2,7 +2,7 @@ use lunarlight_testkit::exchange::response as answer;
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::testing::{discord, secret, slack};
+use crate::testing::{discord, secret, sent, slack};
 use crate::{ArchiveAfter, Post};
 
 const MESSAGE: &str = "1566200000000000020";
@@ -22,16 +22,6 @@ fn forum() -> Target {
 
 fn hook(url: &str) -> Target {
     Target::discord_webhook(secret(url)).unwrap()
-}
-
-/// The method, the URL and the body of `request`, `null` where it has none.
-fn sent(request: &Request) -> (Method, String, Json) {
-    let body = if request.body.is_empty() {
-        Json::Null
-    } else {
-        serde_json::from_slice(&request.body).unwrap()
-    };
-    (request.method, request.url.expose().to_string(), body)
 }
 
 #[test]

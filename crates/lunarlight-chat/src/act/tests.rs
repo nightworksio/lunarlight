@@ -3,7 +3,7 @@ use lunarlight_testkit::exchange::{header, response as answer};
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::testing::{discord, mastodon, matrix, secret, slack};
+use crate::testing::{discord, mastodon, matrix, secret, sent, slack};
 use crate::{Limits, Mention, Post, Statuses};
 
 fn discord_hook(url: &str) -> Target {
@@ -31,16 +31,6 @@ fn post() -> Post {
 
 fn body(request: &Request) -> Json {
     serde_json::from_slice(&request.body).unwrap()
-}
-
-/// The method, the URL and the body of `request`, `null` where it has none.
-fn sent(request: &Request) -> (Method, String, Json) {
-    let body = if request.body.is_empty() {
-        Json::Null
-    } else {
-        body(request)
-    };
-    (request.method, request.url.expose().to_string(), body)
 }
 
 #[test]

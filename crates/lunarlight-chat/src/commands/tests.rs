@@ -2,17 +2,7 @@ use lunarlight_testkit::exchange::response as answer;
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::testing::{discord, secret, slack};
-
-/// The method, the URL and the body of `request`, `null` where it has none.
-fn sent(request: &Request) -> (Method, String, Json) {
-    let body = if request.body.is_empty() {
-        Json::Null
-    } else {
-        serde_json::from_slice(&request.body).unwrap()
-    };
-    (request.method, request.url.expose().to_string(), body)
-}
+use crate::testing::{discord, secret, sent, slack};
 
 fn status() -> Registered {
     Registered::new("status", "What is running")
