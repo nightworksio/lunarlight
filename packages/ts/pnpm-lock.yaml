@@ -473,6 +473,18 @@ importers:
         specifier: workspace:^
         version: link:../forge
 
+  forge-events:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-forge':
+        specifier: workspace:^
+        version: link:../forge
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+
   forge-graphql:
     dependencies:
       '@nightworksio/lunarlight-bytes':

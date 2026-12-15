@@ -1,0 +1,38 @@
+/**
+ * GitHub's, GitLab's and Forgejo's webhook deliveries, read as the Rust crate `lunarlight-forge`
+ * reads them, answering the shared vectors of `vectors/forge/event/` alike.
+ *
+ * {@link Delivery} is a webhook delivery as its headers name it, the forge that sent it and its
+ * event: by `X-Forgejo-Event`, `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` in that order,
+ * as Forgejo and Gitea send GitHub's header too, each event one of {@link EVENT_KINDS}. Its body is
+ * read into one model, a {@link Push} with its {@link PushedCommit}s, the paths they changed and
+ * whether the forge cut them short, as GitHub, which lists at most {@link GITHUB_PUSHED}, may; a
+ * {@link ReleaseEvent}, a {@link PullEvent}, a {@link WorkflowRun} or an {@link IssueEvent}, each
+ * action read into one of {@link RELEASE_ACTIONS}, {@link PULL_ACTIONS} or {@link ISSUE_ACTIONS}
+ * with the forge's own word kept beside it; all within {@link EventLimits}, at most
+ * {@link MOST_EVENT_BYTES} and {@link MOST_PUSHED} commits unless it says otherwise. Each item it
+ * holds is the core's `Commit`, `Release`, `PullRequest` or `Issue`, and a refusal its
+ * `ForgeError`. Whether the delivery came from the forge is the `webhook` package's to verify, by
+ * the scheme of the forge the headers name, before its body is read.
+ */
+
+export {
+    EVENT_KINDS,
+    GITHUB_PUSHED,
+    MOST_EVENT_BYTES,
+    MOST_PUSHED,
+    PULL_ACTIONS,
+    RELEASE_ACTIONS,
+    Delivery,
+    type Event,
+    type EventKind,
+    EventLimits,
+    type PullAction,
+    PullEvent,
+    Push,
+    PushedCommit,
+    type ReleaseAction,
+    ReleaseEvent,
+} from './event.ts';
+export { ISSUE_ACTIONS, type IssueAction, IssueEvent } from './issue-event.ts';
+export { WorkflowRun } from './run.ts';

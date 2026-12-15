@@ -34,6 +34,7 @@ const FAMILIES: Readonly<Record<string, string>> = {
     'forge-admin': 'forge',
     'forge-ci': 'forge',
     'forge-contents': 'forge',
+    'forge-events': 'forge',
     'forge-graphql': 'forge',
     'forge-pulls': 'forge',
 };

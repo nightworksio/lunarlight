@@ -122,6 +122,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'forge-admin': 6_000,
     'forge-ci': 3_700,
     'forge-contents': 3_700,
+    // A webhook delivery named by its headers and its push, release, pull request, run or issue read
+    // from its body; the items it holds and their readers are `forge`'s.
+    'forge-events': 4_200,
     // A caller's own GraphQL queries, mutations and connections, and the batch of several
     // repositories' releases and tags in one query; the GraphQL request and its readers are
     // `forge`'s.

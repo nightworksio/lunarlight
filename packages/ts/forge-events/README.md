@@ -1,0 +1,17 @@
+# @nightworksio/lunarlight-forge-events
+
+GitHub's, GitLab's and Forgejo's webhook deliveries, read as
+`@nightworksio/lunarlight-forge` reads the forges' answers: a `Delivery` is
+named by its headers, `X-Forgejo-Event`, `X-Gitea-Event`, `X-Gitlab-Event`
+and `X-GitHub-Event` in that order, as Forgejo and Gitea send GitHub's header
+too, and its body is read within `EventLimits` into one model: a `Push` with
+its commits, the paths they changed and whether the forge cut them short, a
+`ReleaseEvent`, a `PullEvent`, a `WorkflowRun` or an `IssueEvent`, each
+action read into one with the forge's own word kept beside it, and each item
+the core's `Commit`, `Release`, `PullRequest` or `Issue`. Whether a delivery
+came from its forge is `@nightworksio/lunarlight-webhook`'s to verify, by the
+scheme of the forge the headers name, before its body is read. It reads every
+delivery as the Rust crate `lunarlight-forge` does, and the shared vectors in
+`vectors/forge/event` hold both to that. It needs
+`@nightworksio/lunarlight-forge`, `-json` and `-bytes`, and nothing of
+Node's: it runs in a Worker as it does in Node.
