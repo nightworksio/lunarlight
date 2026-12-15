@@ -70,6 +70,15 @@ wrod = "wrod"
 # Unicode's general category of a decimal digit, as its data files name it.
 Nd = "Nd"
 minimun = "minimun"
+# A name a test misspells on purpose, which forge reads as the nearest it
+# knows.
+onn = "onn"
+# A text a test cuts in two, `Hel` and `lo`, to show a message is read across
+# its frames.
+Hel = "Hel"
+# The function `:test:locale` of messageformat's vectors, which selects by
+# the locale it is given, as each language's runner names it.
+localed = "localed"
 # A vendor whose webhooks `lunarlight-webhook` verifies.
 leat = "leat"
 # WebAuthn's key form: CBOR Object Signing and Encryption (RFC 9052).
