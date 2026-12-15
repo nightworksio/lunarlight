@@ -384,6 +384,14 @@ fn a_basic_challenge_is_answered_with_the_credentials() {
 }
 
 #[test]
+fn a_body_longer_than_was_read_names_the_limit_that_held() {
+    let cut = response(200, &[], "{}").within(1);
+    let refused = crate::read::read_body(&cut).unwrap_err();
+    assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, Some(1)));
+    assert_eq!(Error::new(Kind::TooLong).most(), None);
+}
+
+#[test]
 fn a_token_service_that_issues_no_token_is_refused() {
     let mut session = Session::pull(&registry(), "acme/app").unwrap();
     let long = Response {
