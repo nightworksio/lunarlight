@@ -3,6 +3,7 @@
 use std::error::Error;
 use std::fmt;
 use std::future::Future;
+use std::marker::PhantomData;
 use std::sync::{Arc, Mutex, PoisonError};
 #[cfg(feature = "schedule")]
 use std::time::SystemTime;
@@ -24,6 +25,7 @@ use crate::cors::Cors;
 use crate::extensions::Extensions;
 use crate::guard::Guards;
 use crate::handler::{Answering, Handler};
+use crate::held::{Hold, Unheld};
 use crate::ids::{RequestId, RequestIds};
 use crate::incoming::Incoming;
 #[cfg(feature = "schedule")]
@@ -41,7 +43,7 @@ use crate::watch::{self, Ended, Watch};
 use crate::webhook::{Hooked, Webhook};
 
 /// A handler with its arguments' types forgotten, as the table holds it.
-type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + Sync>;
+pub(crate) type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + Sync>;
 
 /// An application: its context `C`, the ports and the config its handlers
 /// use, and its routes.
@@ -53,9 +55,15 @@ type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + Sync>;
 ///
 /// Every request passes through its pipeline, each [`Stage`] of which is
 /// on until the application takes it out with [`App::without`].
-pub struct App<C> {
+///
+/// `K` says whether it holds a connection open past its answer: [`Unheld`]
+/// unless a route of [`App::events`] or [`App::socket`] does, which makes
+/// it [`Held`](crate::Held). A host that can hold no connection serves an
+/// `App<C>`, which is `App<C, Unheld>`, so an application that holds one
+/// does not build for it.
+pub struct App<C, K: Hold = Unheld> {
     context: Arc<C>,
-    router: Router<Erased<C>>,
+    pub(crate) router: Router<Erased<C>>,
     pipeline: Pipeline,
     /// What holds each request before any route sees it.
     guards: Guards,
@@ -72,6 +80,9 @@ pub struct App<C> {
     jobs: Vec<Job<C>>,
     /// What it does once it has answered, in the order it was handed it.
     afters: Afters,
+    /// Whether it holds a connection: a type alone, which a host's `serve`
+    /// is held to.
+    holding: PhantomData<fn() -> K>,
 }
 
 impl<C: Send + Sync + 'static> App<C> {
@@ -93,6 +104,27 @@ impl<C: Send + Sync + 'static> App<C> {
             #[cfg(feature = "schedule")]
             jobs: Vec::new(),
             afters: Afters::default(),
+            holding: PhantomData,
+        }
+    }
+}
+
+impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
+    /// The same application, holding what `G` says: the type a route that
+    /// holds a connection makes of it, everything else as it was.
+    #[cfg(any(feature = "sse", feature = "socket"))]
+    pub(crate) fn holding<G: Hold>(self) -> App<C, G> {
+        App {
+            context: self.context,
+            router: self.router,
+            pipeline: self.pipeline,
+            guards: self.guards,
+            steps: self.steps,
+            extensions: self.extensions,
+            #[cfg(feature = "schedule")]
+            jobs: self.jobs,
+            afters: self.afters,
+            holding: PhantomData,
         }
     }
 
@@ -599,7 +631,7 @@ impl<C: Send + Sync + 'static> App<C> {
         &self,
         name: &str,
         due: SystemTime,
-    ) -> impl Future<Output = Result<(), JobError>> + Send + use<C> {
+    ) -> impl Future<Output = Result<(), JobError>> + Send + use<C, K> {
         let logs = Arc::clone(&self.pipeline.logs);
         let running = self
             .jobs
@@ -672,7 +704,9 @@ impl<C: Send + Sync + 'static> App<C> {
         let method = parts.method.clone();
         let path = parts.uri.path().to_owned();
         let mut crossing = self.guards.crossing(&parts);
-        let preflight = crossing.as_mut().and_then(|crossing| crossing.preflight.take());
+        let preflight = crossing
+            .as_mut()
+            .and_then(|crossing| crossing.preflight.take());
         let stopped = self.stopped(&parts, body.len(), preflight);
         #[cfg(feature = "limit")]
         let asked = self.guards.asked(&parts);
@@ -715,6 +749,72 @@ impl<C: Send + Sync + 'static> App<C> {
             };
             watch::ended(watching, &ended);
             response
+        }
+    }
+
+    /// What the guards the application declared make of `request`, which
+    /// its host hands to something other than a route: a connection it
+    /// holds by means of its own, which the application opens for it.
+    ///
+    /// It is held as [`App::answer`] holds every request, before any route
+    /// would see it: one sent elsewhere or from a page of another site is
+    /// refused, a browser's preflight is answered, and the rate limits are
+    /// asked, so that a connection opened past the router is guarded as
+    /// any request is. Where it passes, the answer is the headers that
+    /// whatever answers it carries, its id and what its CORS says of it;
+    /// where it does not, the response that answers it in its place, its
+    /// line written to the log.
+    ///
+    /// # Errors
+    ///
+    /// The response a guard answers the request with in place of whatever
+    /// the host would hand it to.
+    pub fn admit(
+        &self,
+        request: &Parts,
+    ) -> impl Future<Output = Result<http::HeaderMap, Response>> + Send + '_ {
+        let pipeline = &self.pipeline;
+        let id = pipeline.id(&request.headers);
+        let method = request.method.clone();
+        let path = request.uri.path().to_owned();
+        let mut crossing = self.guards.crossing(request);
+        let preflight = crossing
+            .as_mut()
+            .and_then(|crossing| crossing.preflight.take());
+        let stopped = self.stopped(request, 0, preflight);
+        #[cfg(feature = "limit")]
+        let asked = self.guards.asked(request);
+        async move {
+            #[cfg(feature = "limit")]
+            let stopped = match stopped {
+                Some(answered) => Some(answered),
+                None => self
+                    .guards
+                    .limit(&asked, &pipeline.logs, id.as_ref())
+                    .await
+                    .err()
+                    .map(Answer::answer),
+            };
+            let mut headers = match stopped {
+                Some(answered) => {
+                    let said = Said {
+                        method: &method,
+                        routed: &path,
+                        id: id.as_ref(),
+                    };
+                    let mut response = pipeline.finish(answered, &said);
+                    if let Some(crossing) = crossing {
+                        crossing.carry(response.headers_mut());
+                    }
+                    return Err(response);
+                }
+                None => http::HeaderMap::new(),
+            };
+            pipeline.identify(&mut headers, id.as_ref());
+            if let Some(crossing) = crossing {
+                crossing.carry(&mut headers);
+            }
+            Ok(headers)
         }
     }
 
@@ -777,7 +877,7 @@ impl<C: Send + Sync + 'static> App<C> {
 }
 
 /// How many routes it has; its context is the application's to show.
-impl<C> fmt::Debug for App<C> {
+impl<C, K: Hold> fmt::Debug for App<C, K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("App")
             .field("routes", &self.router.routes().count())

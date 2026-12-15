@@ -109,6 +109,19 @@ pub enum Refusal {
     /// verifies none: the application's fault. `500`.
     #[cfg(feature = "webhook")]
     Unhooked,
+    /// The handler asks for a connection, a stream of events or a
+    /// WebSocket, and its route was not declared to hold one with
+    /// `App::events` or `App::socket`: the application's fault, which would
+    /// otherwise reach a host that cannot hold it. `500`.
+    Unheld,
+    /// The request to a WebSocket's route asks for no WebSocket, or for one
+    /// of a version other than RFC 6455's `13`: it is answered with the
+    /// `Upgrade` and the `Sec-WebSocket-Version` it is to ask with. `426`.
+    Unupgraded,
+    /// The request asks for a WebSocket with a handshake RFC 6455 does not
+    /// write: no `Connection` that names the upgrade, or a
+    /// `Sec-WebSocket-Key` that is not one sixteen-byte key in base64. `400`.
+    Handshake,
     /// The request's `Host` names no host the application answers as,
     /// is missing or is sent twice: a name rebound to the application's
     /// address, or a request meant for another. `421`.
@@ -178,6 +191,9 @@ impl Refusal {
             Self::Unverified { .. } => "unverified",
             #[cfg(feature = "webhook")]
             Self::Unhooked => "unhooked",
+            Self::Unheld => "unheld",
+            Self::Unupgraded => "unupgraded",
+            Self::Handshake => "handshake",
             Self::Misdirected => "misdirected",
             Self::CrossOrigin => "cross_origin",
             Self::Preflight { .. } => "preflight",
@@ -219,6 +235,9 @@ impl Refusal {
             },
             #[cfg(feature = "webhook")]
             Self::Unhooked => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Unheld => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Unupgraded => StatusCode::UPGRADE_REQUIRED,
+            Self::Handshake => StatusCode::BAD_REQUEST,
             Self::Misdirected => StatusCode::MISDIRECTED_REQUEST,
             Self::CrossOrigin | Self::Preflight { .. } => StatusCode::FORBIDDEN,
             #[cfg(feature = "limit")]
@@ -284,6 +303,17 @@ impl Refusal {
             _ => None,
         }
     }
+
+    /// The headers of its answer that say how the request is to be sent
+    /// again, each a name and a value a header holds as it is: the upgrade a
+    /// WebSocket's route asks for, and the version it speaks (RFC 9110
+    /// §15.5.22, RFC 6455 §4.4).
+    pub(crate) const fn asks(&self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Self::Unupgraded => &[("upgrade", "websocket"), ("sec-websocket-version", "13")],
+            _ => &[],
+        }
+    }
 }
 
 impl fmt::Display for Refusal {
@@ -338,6 +368,15 @@ impl fmt::Display for Refusal {
             #[cfg(feature = "webhook")]
             Self::Unhooked => f.write_str(
                 "the handler asks for a webhook's delivery, and its route verifies none",
+            ),
+            Self::Unheld => f.write_str(
+                "the handler asks for a connection, and its route was not declared to hold one",
+            ),
+            Self::Unupgraded => f.write_str(
+                "the request asks for no WebSocket of the version the route speaks, 13",
+            ),
+            Self::Handshake => f.write_str(
+                "the request's WebSocket handshake lacks a Connection that names the upgrade or one Sec-WebSocket-Key of sixteen bytes",
             ),
             Self::Misdirected => {
                 f.write_str("the request's Host names no host the application answers as")
@@ -597,9 +636,15 @@ mod tests {
                 "the request came with so many others at once that the rate limits could not count it",
             ),
         ]);
-        assert_eq!(limited(Some(Duration::from_millis(300))).retry_after(), Some(1));
+        assert_eq!(
+            limited(Some(Duration::from_millis(300))).retry_after(),
+            Some(1)
+        );
         assert_eq!(limited(Some(Duration::from_secs(2))).retry_after(), Some(2));
-        assert_eq!(limited(Some(Duration::from_millis(2001))).retry_after(), Some(3));
+        assert_eq!(
+            limited(Some(Duration::from_millis(2001))).retry_after(),
+            Some(3)
+        );
         assert_eq!(limited(None).retry_after(), None);
         let unkept = Refusal::LimitUnkept {
             fault: lunarlight_store::StoreError::unavailable("down").into(),
@@ -610,8 +655,41 @@ mod tests {
             unkept.to_string(),
             "a rate limit that holds the request could not be kept"
         );
-        assert!(unkept.detailed().starts_with(&format!("{unkept} (")), "{}", unkept.detailed());
+        assert!(
+            unkept.detailed().starts_with(&format!("{unkept} (")),
+            "{}",
+            unkept.detailed()
+        );
         assert_eq!(unkept.retry_after(), None);
+    }
+
+    #[test]
+    fn each_refusal_of_a_connection_has_its_own_kind_status_and_sentence() {
+        each_says([
+            (
+                Refusal::Unheld,
+                "unheld",
+                500,
+                "the handler asks for a connection, and its route was not declared to hold one",
+            ),
+            (
+                Refusal::Unupgraded,
+                "unupgraded",
+                426,
+                "the request asks for no WebSocket of the version the route speaks, 13",
+            ),
+            (
+                Refusal::Handshake,
+                "handshake",
+                400,
+                "the request's WebSocket handshake lacks a Connection that names the upgrade or one Sec-WebSocket-Key of sixteen bytes",
+            ),
+        ]);
+        assert_eq!(
+            Refusal::Unupgraded.asks(),
+            [("upgrade", "websocket"), ("sec-websocket-version", "13")]
+        );
+        assert_eq!(Refusal::Handshake.asks(), []);
     }
 
     #[test]

@@ -10,7 +10,7 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["limit", "problem", "schedule", "webhook"]
+default = ["limit", "problem", "schedule", "socket", "sse", "webhook"]
 # A refusal, a route that cannot be added, a start that failed and a job
 # that failed convert into a `lunarlight_problem::Problem`, and a handler
 # answers with one. On by default, as an application answers each error as
@@ -31,14 +31,24 @@ webhook = ["dep:lunarlight-clock", "dep:lunarlight-crypto", "dep:lunarlight-webh
 # default, as every part of an application is; an application that limits
 # nothing leaves out the store and its buckets.
 limit = ["dep:lunarlight-clock", "dep:lunarlight-store"]
+# Server-sent events: a route answered with a stream of
+# `lunarlight-sse`'s events, which a host that holds a connection writes,
+# paced by its timer. On by default, as every part of an application is.
+sse = ["dep:lunarlight-clock", "dep:lunarlight-sse"]
+# WebSockets: a route whose request is upgraded to a socket of
+# `lunarlight-socket`'s port, which a host that holds a connection runs.
+# On by default, as every part of an application is.
+socket = ["dep:lunarlight-crypto", "dep:lunarlight-socket"]
 
 [dependencies]
 # The method, the target, the headers and the response a host hands over.
 http.workspace = true
 # The clock a webhook's signed time is judged by, a delivery remembered
-# until, and a rate limit's buckets judged by.
+# until, and a rate limit's buckets judged by; and the timer a stream of
+# events is kept open by.
 lunarlight-clock = { workspace = true, optional = true }
-# The port a webhook's signature is checked through.
+# The port a webhook's signature is checked through, and the digest and
+# base64 a WebSocket's handshake is answered with.
 lunarlight-crypto = { workspace = true, optional = true }
 # The path templates routes are written as, the strict decoder of a path's
 # values and a query's, the headers received a verifier reads, and the
@@ -62,6 +72,11 @@ lunarlight-rand.workspace = true
 lunarlight-redact.workspace = true
 # The reason a piece of work failed, kept with every credential withheld.
 lunarlight-secret.workspace = true
+# The port a WebSocket's work is handed its socket through.
+lunarlight-socket = { workspace = true, optional = true }
+# The events of a stream written so that none starts a field of its own,
+# and the last event a reconnecting client read.
+lunarlight-sse = { workspace = true, optional = true }
 # The token buckets of the rate limits, kept in a store every instance of
 # the application shares.
 lunarlight-store = { workspace = true, optional = true, features = ["limit"] }

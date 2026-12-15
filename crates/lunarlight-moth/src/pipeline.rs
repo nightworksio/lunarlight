@@ -13,6 +13,7 @@ use lunarlight_json::Limits as JsonLimits;
 
 use crate::answer::{Answered, Outcome, Response, allow, empty};
 use crate::document;
+use crate::held;
 use crate::ids::{Ids, RequestId};
 use crate::log::{Level, Logs};
 use crate::refusal::Refusal;
@@ -222,13 +223,7 @@ impl Pipeline {
     /// line in the log, and no body where the request was a `HEAD`.
     pub(crate) fn finish(&self, answered: Answered, said: &Said<'_>) -> Response {
         let (mut response, told) = self.written(answered.0);
-        if let Some(id) = said.id
-            && let Ok(value) = HeaderValue::from_str(id.as_str())
-        {
-            response
-                .headers_mut()
-                .insert(self.ids.header().clone(), value);
-        }
+        self.identify(response.headers_mut(), said.id);
         let status = response.status();
         let line = format!(
             "{} {} answered {}",
@@ -242,8 +237,21 @@ impl Pipeline {
         }
         if *said.method == Method::HEAD {
             response.body_mut().clear();
+            // A `HEAD` is answered by its `GET`, and holds no connection
+            // the `GET` would have.
+            held::let_go(&mut response);
         }
         response
+    }
+
+    /// `headers` with the header that names a request's id, of `id` where
+    /// it has one.
+    pub(crate) fn identify(&self, headers: &mut HeaderMap, id: Option<&RequestId>) {
+        if let Some(id) = id
+            && let Ok(value) = HeaderValue::from_str(id.as_str())
+        {
+            headers.insert(self.ids.header().clone(), value);
+        }
     }
 
     /// The response `outcome` is written as, and what of it is logged
@@ -311,6 +319,12 @@ fn headed(response: &mut Response, refusal: &Refusal) {
         for (name, value) in headers {
             response.headers_mut().append(name.clone(), value.clone());
         }
+    }
+    for (name, value) in refusal.asks() {
+        response.headers_mut().insert(
+            http::HeaderName::from_static(name),
+            HeaderValue::from_static(value),
+        );
     }
 }
 

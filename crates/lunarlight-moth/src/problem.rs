@@ -1,11 +1,14 @@
 //! A refusal, a route that cannot be added, a start that failed, a job
-//! that was not added or did not run, and work that failed, explained.
+//! that was not added or did not run, an event a stream did not take, and
+//! work that failed, explained.
 
 use std::time::Duration;
 
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::cors::CorsError;
+#[cfg(feature = "sse")]
+use crate::events::Unsent;
 use crate::failure::Failure;
 use crate::feature::FeatureRefusal;
 #[cfg(feature = "schedule")]
@@ -112,9 +115,8 @@ impl Explain for Refusal {
                 FAULTED,
                 "Report it to whoever runs the application: a handler asks for a verified delivery on a route that is no webhook's.",
             ),
-            Self::Misdirected
-            | Self::CrossOrigin
-            | Self::Preflight { .. } => self.guarded(),
+            Self::Unheld | Self::Unupgraded | Self::Handshake => self.held(),
+            Self::Misdirected | Self::CrossOrigin | Self::Preflight { .. } => self.guarded(),
             #[cfg(feature = "limit")]
             Self::RateLimited { .. } | Self::LimitUnkept { .. } => self.guarded(),
             Self::Feature { refused } => {
@@ -131,6 +133,28 @@ impl Explain for Refusal {
 }
 
 impl Refusal {
+    /// What a refusal of a connection says happened, what it means and what
+    /// to do.
+    fn held(&self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            Self::Unheld => (
+                "The application asked for a connection on a route that holds none.",
+                FAULTED,
+                "Report it to whoever runs the application: a handler asks for a stream of events or a WebSocket on a route not declared to hold one.",
+            ),
+            Self::Unupgraded => (
+                "The request asks for no WebSocket the route speaks.",
+                UNDONE,
+                "Open it as a WebSocket of version 13, as the answer's Upgrade and Sec-WebSocket-Version say.",
+            ),
+            _ => (
+                "The request's WebSocket handshake is not one RFC 6455 writes.",
+                UNDONE,
+                "Open it with a Connection that names the upgrade and one Sec-WebSocket-Key of sixteen random bytes in base64, as a WebSocket client does.",
+            ),
+        }
+    }
+
     /// What a guard's refusal says happened, what it means and what to do.
     fn guarded(&self) -> (&'static str, &'static str, &'static str) {
         match self {
@@ -271,6 +295,36 @@ impl Explain for JobError {
     }
 }
 
+/// An event a stream did not take: one too long is the publisher's to
+/// write shorter, and one sent to a stream that is full or whose client
+/// went, its to send later or not at all.
+#[cfg(feature = "sse")]
+impl Explain for Unsent {
+    fn explain(&self, code: Code) -> Problem {
+        let (means, todo) = match self {
+            Self::Full => (
+                "Nothing was published; the stream's client has yet to read the events before it.",
+                "Wait for room with `Publisher::send`, or send the event again later.",
+            ),
+            Self::Gone => (
+                "Nothing was published, and nothing more will be: the stream ended.",
+                "Stop publishing to the stream; its client reads what it missed once it connects again, after its Last-Event-ID.",
+            ),
+            Self::TooLong { .. } => (
+                "Nothing was published.",
+                "Write the event in fewer bytes, or send it in pieces.",
+            ),
+        };
+        Problem::new(
+            code,
+            "An event was not published to its stream.",
+            means,
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 /// A piece of work that failed, by whether trying again may do it; its
 /// reason is the detail.
 impl Explain for Failure {
@@ -323,10 +377,18 @@ mod tests {
     #[test]
     fn a_guards_refusal_explains_itself_and_a_rate_limits_names_its_wait() {
         let misdirected = Refusal::Misdirected.explain(REFUSED);
-        assert!(misdirected.what().starts_with("The request was sent to a host"));
+        assert!(
+            misdirected
+                .what()
+                .starts_with("The request was sent to a host")
+        );
         assert_eq!(misdirected.retry_after(), None);
         let crossed = Refusal::CrossOrigin.explain(REFUSED);
-        assert!(crossed.what().starts_with("The request was sent from a page"));
+        assert!(
+            crossed
+                .what()
+                .starts_with("The request was sent from a page")
+        );
         let preflight = Refusal::Preflight {
             refused: crate::CorsRefused::Origin,
         }
@@ -334,7 +396,9 @@ mod tests {
         assert!(preflight.what().starts_with("A browser asked"));
         assert_eq!(
             preflight.detail(),
-            Some("the request's preflight asks for what the application does not let in (origin: its origin is not one the application lets in)")
+            Some(
+                "the request's preflight asks for what the application does not let in (origin: its origin is not one the application lets in)"
+            )
         );
         assert_eq!(Refusal::NotFound.guarded().0, "The request was refused.");
     }
@@ -347,7 +411,11 @@ mod tests {
             wait: Some(Duration::from_millis(1500)),
         }
         .explain(REFUSED);
-        assert!(limited.what().starts_with("The request is past a rate limit"));
+        assert!(
+            limited
+                .what()
+                .starts_with("The request is past a rate limit")
+        );
         assert_eq!(limited.retry_after(), Some(Duration::from_secs(2)));
         let unkept = Refusal::LimitUnkept {
             fault: lunarlight_store::StoreError::unavailable("down").into(),
@@ -355,6 +423,21 @@ mod tests {
         .explain(REFUSED);
         assert!(unkept.what().starts_with("The application could not count"));
         assert_eq!(unkept.retry_after(), None);
+    }
+
+    #[cfg(feature = "sse")]
+    #[test]
+    fn an_event_not_published_says_what_its_publisher_does_next() {
+        for (unsent, todo) in [
+            (Unsent::Full, "Wait for room"),
+            (Unsent::Gone, "Stop publishing"),
+            (Unsent::TooLong { most: 8 }, "Write the event"),
+        ] {
+            let problem = unsent.explain(REFUSED);
+            assert_eq!(problem.what(), "An event was not published to its stream.");
+            assert!(problem.todo().starts_with(todo), "{}", problem.todo());
+            assert_eq!(problem.detail(), Some(unsent.to_string().as_str()));
+        }
     }
 
     #[test]
@@ -433,6 +516,21 @@ mod tests {
                 FAULTED,
             ),
             (Refusal::Unwritten, "The application's answer", FAULTED),
+            (
+                Refusal::Unheld,
+                "The application asked for a connection",
+                FAULTED,
+            ),
+            (
+                Refusal::Unupgraded,
+                "The request asks for no WebSocket",
+                UNDONE,
+            ),
+            (
+                Refusal::Handshake,
+                "The request's WebSocket handshake",
+                UNDONE,
+            ),
         ] {
             let explained = refusal.explain(REFUSED);
             assert_eq!(explained.code(), REFUSED);

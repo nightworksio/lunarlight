@@ -2638,6 +2638,8 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-sse",
  "lunarlight-store",
  "lunarlight-testkit",
  "lunarlight-webhook",

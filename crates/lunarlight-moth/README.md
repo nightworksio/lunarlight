@@ -93,6 +93,9 @@ assert_eq!(response.body(), b"Buy milk");
 - The pipeline every request passes through, each `Stage` on until
   the application takes it out by name: problems, request ids, logs and
   a body limit, set with `Limits`, `RequestIds` and a `Log`.
+- `App::events` and `App::socket`: a route that holds its connection
+  open past its answer, a stream of server-sent events or a WebSocket,
+  which its host carries on, as Connections says.
 - `App::starting`: the steps an application runs once before it
   serves, and `StartError`, why it did not start.
 - `App::webhook`: a route whose request a `Webhook` verifies by
@@ -130,8 +133,9 @@ With the `problem` feature, on by default, a `Refusal`, a
 `RouteError`, a `CorsError`, a `StartError`, a `JobError` and a
 `Failure` each explain themselves as a `lunarlight_problem::Problem`,
 and a handler answers with one of the application's own. Inbound
-webhooks are the `webhook` feature, jobs the `schedule` feature and
-rate limits the `limit` feature, each on by default, for an application
+webhooks are the `webhook` feature, jobs the `schedule` feature, rate
+limits the `limit` feature, streams of events the `sse` feature and
+sockets the `socket` feature, each on by default, for an application
 that takes none to leave out.
 
 ## The pipeline
@@ -181,6 +185,41 @@ sees it:
 A limit holds a client by what the application makes of its request,
 its `Peer` among it: the address it came from, which its host puts
 beside it.
+
+A host that hands a request to a connection it holds by means of its
+own, past the router, holds it to the same guards first, with
+`App::admit`.
+
+## Connections
+
+A route of `App::events` answers with a stream of server-sent events,
+and one of `App::socket` upgrades its request to a WebSocket: each
+holds its connection open past its answer, which its host carries on
+once it has sent the answer's head, taking it out of the response with
+`Connection::taken`. Every guard holds the request first, as it holds
+any other: a socket opened from a page of another site is refused by
+the `Origin` guard before its handler runs.
+
+- A handler of `App::events` takes an `EventStream`, with the
+  `Last-Event-ID` a reconnecting client names, and answers with
+  `Events`: a `Publisher` hands them `lunarlight-sse`'s frames,
+  waiting while its client has `MOST_WAITING` unread, and its host
+  writes them, paced by its timer through `Events::writing`, with a
+  comment line each `HEARTBEAT` it is quiet.
+- A handler of `App::socket` takes an `Upgrade`, the handshake read
+  as RFC 6455 has a server read it, and answers with `Upgraded`: the
+  `101`, and the work its host runs over the socket, which is
+  `lunarlight-socket`'s `WebSocket` port, reading no message past
+  `MOST_MESSAGE`, pinged after `PING` of silence where its host
+  sends pings, and closed with the `close` codes.
+
+An application with such a route is an `App<C, Held>`; every other is an
+`App<C>`, which is `App<C, Unheld>`. A host that can hold no connection
+serves an `App<C>` alone, so an application that holds one does not
+build for it: it fails as the application is compiled, before it is
+deployed, and not at its first request. A handler of any other route
+that asks for an `EventStream` or an `Upgrade` is refused
+`Refusal::Unheld`, so that no `App<C>` answers with a connection.
 
 ```rust
 use std::sync::mpsc;

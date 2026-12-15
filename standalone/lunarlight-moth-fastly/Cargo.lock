@@ -676,6 +676,8 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-sse",
  "lunarlight-store",
  "lunarlight-webhook",
  "serde",
@@ -786,6 +788,13 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-secret",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-sse"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-http",
 ]
 
 [[package]]

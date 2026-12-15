@@ -1,0 +1,207 @@
+//! Connections a route holds open past its answer: a stream of server-sent
+//! events, and a WebSocket. A host that can hold one carries it on after
+//! the answer's head; a host that cannot is handed no application that
+//! holds one, which the compiler checks.
+
+use std::fmt;
+use std::sync::{Arc, Mutex, PoisonError};
+
+#[cfg(any(feature = "sse", feature = "socket"))]
+use http::Method;
+
+use crate::answer::Response;
+#[cfg(any(feature = "sse", feature = "socket"))]
+use crate::app::{App, Erased};
+#[cfg(feature = "sse")]
+use crate::events::Events;
+#[cfg(any(feature = "sse", feature = "socket"))]
+use crate::handler::Handler;
+#[cfg(any(feature = "sse", feature = "socket"))]
+use crate::router::RouteError;
+#[cfg(feature = "socket")]
+use crate::upgrade::Accepted;
+
+/// What keeps a type outside this crate from saying it is a [`Hold`]: an
+/// application holds a connection or it does not, and nothing else.
+mod sealed {
+    /// The one trait [`Hold`](super::Hold) is made of.
+    pub trait Sealed {}
+}
+
+/// Whether an application holds a connection open past its answer, as its
+/// type says: [`Unheld`] or [`Held`].
+///
+/// It is a type, and not a value, so that a host that holds no connection,
+/// one that answers each request in a run of its own and lets go, says so
+/// in its `serve`'s signature by taking an `App<C>`, which is an
+/// `App<C, Unheld>`: an application that declared a stream or a socket is
+/// an `App<C, Held>`, and does not build for it.
+///
+/// ```compile_fail
+/// use lunarlight_moth::{App, EventStream, Events};
+///
+/// /// What a host that holds no connection serves.
+/// fn serve<C: Send + Sync + 'static>(_: App<C>) {}
+///
+/// async fn feed(stream: EventStream) -> Events {
+///     stream.channel(4).1
+/// }
+///
+/// let app = App::new(()).events("/feed", feed).unwrap();
+/// serve(app);
+/// ```
+pub trait Hold: sealed::Sealed + Send + Sync + 'static {}
+
+/// An application whose every route answers its request and lets go: what
+/// every host serves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unheld {}
+
+/// An application one of whose routes holds a connection open past its
+/// answer: what only a host that holds a connection serves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {}
+
+impl sealed::Sealed for Unheld {}
+impl Hold for Unheld {}
+impl sealed::Sealed for Held {}
+impl Hold for Held {}
+
+/// A connection an answer holds open, which its host carries on once it has
+/// sent the answer's head.
+#[non_exhaustive]
+pub enum Connection {
+    /// A stream of server-sent events, written as its host's timer paces
+    /// it.
+    #[cfg(feature = "sse")]
+    Events(Events),
+    /// A WebSocket, which its host runs once it has sent the `101`.
+    #[cfg(feature = "socket")]
+    Socket(Accepted),
+}
+
+/// Its kind alone: what it carries is its client's.
+impl fmt::Debug for Connection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.kind())
+    }
+}
+
+impl Connection {
+    /// Its kind's name: `Events` or `Socket`.
+    const fn kind(&self) -> &'static str {
+        match *self {
+            #[cfg(feature = "sse")]
+            Self::Events(_) => "Events",
+            #[cfg(feature = "socket")]
+            Self::Socket(_) => "Socket",
+        }
+    }
+
+    /// The connection `response` holds, taken out of it, where it holds one:
+    /// what a host that holds connections asks of each answer before it
+    /// sends it.
+    #[must_use]
+    pub fn taken(response: &mut Response) -> Option<Self> {
+        let slot = response.extensions_mut().remove::<Slot>()?;
+        slot.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+/// Where an answer keeps the connection it holds, beside its response: the
+/// `http` crate keeps a value there only where it can be cloned, so a clone
+/// of a slot is the one connection, which one host takes once.
+#[derive(Clone)]
+pub(crate) struct Slot(Arc<Mutex<Option<Connection>>>);
+
+/// `response`, holding `connection` for its host to carry on.
+#[cfg(any(feature = "sse", feature = "socket"))]
+pub(crate) fn hold(response: &mut Response, connection: Connection) {
+    response
+        .extensions_mut()
+        .insert(Slot(Arc::new(Mutex::new(Some(connection)))));
+}
+
+/// `response`, holding no connection: the answer to a `HEAD`, whose `GET`
+/// would have held one.
+pub(crate) fn let_go(response: &mut Response) {
+    response.extensions_mut().remove::<Slot>();
+}
+
+/// The kind of connection a route was declared to hold, which the pipeline
+/// puts beside each request it routes there: what an extractor that opens
+/// one asks for, so that no other route opens one.
+#[cfg(any(feature = "sse", feature = "socket"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Holds {
+    /// A stream of events, declared with [`App::events`].
+    #[cfg(feature = "sse")]
+    Events,
+    /// A WebSocket, declared with [`App::socket`].
+    #[cfg(feature = "socket")]
+    Socket,
+}
+
+#[cfg(any(feature = "sse", feature = "socket"))]
+impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
+    /// The application, with a `GET` of `template` that `handler` answers
+    /// with a stream of server-sent events, which the route holds open: an
+    /// [`EventStream`](crate::EventStream) the handler takes, made into
+    /// [`Events`].
+    ///
+    /// The application holds a connection from then on, and is served by a
+    /// host that can hold one alone. Every guard holds the request as it
+    /// holds any other, before the handler sees it.
+    ///
+    /// # Errors
+    ///
+    /// As [`App::route`] says.
+    #[cfg(feature = "sse")]
+    pub fn events<F, Args>(self, template: &str, handler: F) -> Result<App<C, Held>, RouteError>
+    where
+        F: Handler<C, Args>,
+    {
+        self.holding::<Held>()
+            .held(template, Holds::Events, handler)
+    }
+
+    /// The application, with a `GET` of `template` that `handler` answers
+    /// by upgrading it to a WebSocket, which the route holds open: an
+    /// [`Upgrade`](crate::Upgrade) the handler takes, made into
+    /// [`Upgraded`](crate::Upgraded).
+    ///
+    /// The application holds a connection from then on, and is served by a
+    /// host that can hold one alone. Every guard holds the request as it
+    /// holds any other, before the handler sees it: the `Origin` above all,
+    /// as a browser opens a socket to any site a page asks it to, with that
+    /// site's cookies.
+    ///
+    /// # Errors
+    ///
+    /// As [`App::route`] says.
+    #[cfg(feature = "socket")]
+    pub fn socket<F, Args>(self, template: &str, handler: F) -> Result<App<C, Held>, RouteError>
+    where
+        F: Handler<C, Args>,
+    {
+        self.holding::<Held>()
+            .held(template, Holds::Socket, handler)
+    }
+
+    /// The application, with a `GET` of `template` answered by `handler`,
+    /// each request it routes there carrying `holds` beside it.
+    fn held<F, Args>(mut self, template: &str, holds: Holds, handler: F) -> Result<Self, RouteError>
+    where
+        F: Handler<C, Args>,
+    {
+        let erased: Erased<C> = Box::new(move |mut incoming, context| {
+            incoming.extensions_mut().insert(holds);
+            handler.call(incoming, context)
+        });
+        self.router.add(Method::GET, template, erased)?;
+        Ok(self)
+    }
+}
+
+#[cfg(test)]
+mod tests;
