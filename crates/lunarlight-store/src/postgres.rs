@@ -10,7 +10,10 @@
 //! connection is made it quotes the login. So a backend tells the code and
 //! the constraint in its place, as [`named`] words them, and keeps what the
 //! server said in the error's [`Said`]: a [`Reported`] is what it said,
-//! and [`Reported::told`] is that as a store's error.
+//! and [`Reported::told`] is that as a store's error. A backend that is
+//! asked to by [`Quoting::Messages`] writes the server's message beside the
+//! code, as [`Reported::worded`] words it, for the errors whose messages
+//! name no row's data alone: those of [`QUOTED`].
 //!
 //! A host that runs a statement without saying how many parameters it has
 //! answers too few or too many values in its driver's words, which say
@@ -69,13 +72,48 @@ pub fn named(sqlstate: &str, constraint: Option<&str>) -> String {
     }
 }
 
+/// The classes of SQLSTATE, and the one code, whose messages are written
+/// beside the code under [`Quoting::Messages`]: a connection, the login, the
+/// server's resources, an operator's intervention, and a database that is
+/// not there. What the server writes of these names the server, the login's
+/// user or the database, and no row's data, as a constraint's, a value's or
+/// a statement's error may.
+pub const QUOTED: [&str; 5] = ["08", "28", "53", "57", "3D000"];
+
+/// Whether the message of an error of `sqlstate` may be written beside its
+/// code: whether `sqlstate` is of a class of [`QUOTED`], or its code.
+#[must_use]
+pub fn quoted(sqlstate: &str) -> bool {
+    QUOTED.iter().any(|quoted| sqlstate.starts_with(quoted))
+}
+
+/// How a server's error is worded in a store error's reason.
+///
+/// The code alone is what every caller can show anyone. An application
+/// whose operators read the reason, and would rather read that an
+/// administrator ended the connection than look `57P01` up, asks for the
+/// message as well; it is written for the errors of [`QUOTED`] alone, whose
+/// messages name no row's data, and the detail and the hint never are.
+/// Either way all that the server said is kept in the error's [`Said`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Quoting {
+    /// By the code and the constraint alone, as [`named`] words them:
+    /// `error 57P01`.
+    #[default]
+    Codes,
+    /// The server's message, and the code and the constraint after it in
+    /// parentheses, for an error of [`QUOTED`]: `terminating connection due
+    /// to administrator command (error 57P01)`. Any other error is told as
+    /// [`Codes`](Self::Codes) tells it. The message comes first, as a name
+    /// and a colon before it, such as `notes_pkey:`, would be read as a
+    /// setting whose value the reason withholds.
+    Messages,
+}
+
 /// An error as the server reports it, in the fields that every driver and
 /// host hands over. A backend reads what it was given into one, and tells
 /// it by [`told`](Self::told).
-///
-/// It is what a backend is handed, written out field by field, and not an
-/// error of the store's: the error a caller meets is the [`StoreError`] it
-/// is told as.
 ///
 /// It is what a backend is handed, written out field by field, and not an
 /// error of the store's: the error a caller meets is the [`StoreError`] it
@@ -101,6 +139,22 @@ impl Reported {
     #[must_use]
     pub fn named(&self) -> String {
         named(&self.sqlstate, self.constraint.as_deref())
+    }
+
+    /// The words it is told by, as `quoting` words them: as [`named`]
+    /// words them, with the server's message before them where `quoting`
+    /// asks for it and the message is of [`QUOTED`]. A message that is
+    /// empty is not written.
+    #[must_use]
+    pub fn worded(&self, quoting: Quoting) -> String {
+        let named = self.named();
+        let message = self.message.trim();
+        match quoting {
+            Quoting::Messages if quoted(&self.sqlstate) && !message.is_empty() => {
+                format!("{message} ({named})")
+            }
+            Quoting::Codes | Quoting::Messages => named,
+        }
     }
 
     /// All that the server said, for a caller that words it.

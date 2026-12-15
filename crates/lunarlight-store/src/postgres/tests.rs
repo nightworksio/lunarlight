@@ -77,6 +77,89 @@ fn what_the_server_said_is_kept_and_its_code_told() {
     );
 }
 
+/// What a server says as an administrator ends the connection.
+fn terminated() -> Reported {
+    Reported {
+        severity: "FATAL".to_owned(),
+        sqlstate: "57P01".to_owned(),
+        message: "terminating connection due to administrator command".to_owned(),
+        detail: Some("ada@example.com".to_owned()),
+        hint: Some("ada@example.com".to_owned()),
+        constraint: None,
+    }
+}
+
+#[test]
+fn a_message_is_quoted_only_of_a_class_that_names_no_row_s_data() {
+    for sqlstate in [
+        "08006", "08P01", "28000", "28P01", "53300", "53200", "57P01", "57014", "3D000",
+    ] {
+        assert!(quoted(sqlstate), "{sqlstate}");
+    }
+    for sqlstate in [
+        "23505", "22P02", "42601", "42P01", "40001", "55P03", "58030", "3D001", "3F000", "XX000",
+        "", "5",
+    ] {
+        assert!(!quoted(sqlstate), "{sqlstate}");
+    }
+}
+
+#[test]
+fn quoting_writes_the_message_before_the_code_and_nothing_else() {
+    let ended = terminated();
+    assert_eq!(ended.worded(Quoting::Codes), "error 57P01");
+    assert_eq!(ended.worded(Quoting::default()), "error 57P01");
+    let worded = ended.worded(Quoting::Messages);
+    assert_eq!(
+        worded,
+        "terminating connection due to administrator command (error 57P01)"
+    );
+    let error = ended.told(worded);
+    assert_eq!(error.failed(), FailedKind::Unavailable);
+    assert_eq!(
+        error.clone().at_statement(2).reason(),
+        "statement 2: terminating connection due to administrator command (error 57P01)"
+    );
+    // The detail and the hint are kept, never written.
+    let shown = format!("{error} {error:?}");
+    assert!(!shown.contains("ada@example.com"), "{shown}");
+
+    let login = Reported {
+        sqlstate: "28P01".to_owned(),
+        message: "password authentication failed for user \"app\"".to_owned(),
+        ..terminated()
+    };
+    let error = login.told(login.worded(Quoting::Messages));
+    assert_eq!(
+        error.reason(),
+        "password authentication failed for user \"app\" (error 28P01)"
+    );
+    let missing = Reported {
+        sqlstate: "3D000".to_owned(),
+        message: "database \"notes\" does not exist".to_owned(),
+        ..terminated()
+    };
+    assert_eq!(
+        missing.worded(Quoting::Messages),
+        "database \"notes\" does not exist (error 3D000)"
+    );
+    let silent = Reported {
+        message: " ".to_owned(),
+        ..terminated()
+    };
+    assert_eq!(silent.worded(Quoting::Messages), "error 57P01");
+}
+
+#[test]
+fn quoting_leaves_a_message_that_may_name_a_row_s_data_out() {
+    let server = duplicate();
+    let worded = server.worded(Quoting::Messages);
+    assert_eq!(worded, "error 23505 of the constraint notes_pkey");
+    let shown = format!("{:?}", server.told(worded));
+    assert!(!shown.contains("duplicate key"), "{shown}");
+    assert!(!shown.contains("ada@example.com"), "{shown}");
+}
+
 #[test]
 fn what_may_quote_a_value_is_not_shown() {
     let server = duplicate();
