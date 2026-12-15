@@ -10,6 +10,9 @@
 //! from its keying material under its salt, and each record is AES-128-GCM
 //! of its part of the body and its delimiter, under that nonce with the
 //! record's number put into its last bytes by exclusive or.
+//!
+//! The public point of the message key, and of the browser's key that
+//! opens a message, is worked out in Rust, as `agreement` says why.
 
 use std::future::Future;
 
@@ -27,7 +30,7 @@ use wasm_bindgen::JsValue;
 use zeroize::Zeroizing;
 
 use crate::WebCrypto;
-use crate::agreement::{agreed, is_scalar, point_of, private_key, public_key};
+use crate::agreement::{agreed, is_scalar, private_key, public_key};
 use crate::subtle::{Subtle, object};
 
 /// The info the content key is derived with.
@@ -271,10 +274,15 @@ impl<R: Random> WebCrypto<R> {
             .map_err(|_| CryptoError::Refused { name: None })?;
         let scalar = drawn_scalar(self.random()).ok_or_else(unsealable)?;
         let salt = drawn_salt(self.random()).ok_or_else(unsealable)?;
-        let ours = private_key(&subtle, &scalar, true)
+        let ours = private_key(&subtle, &scalar)
             .await
             .map_err(|_| unsealable())?;
-        let message = point_of(&subtle, &ours).await.ok_or_else(unsealable)?;
+        let message_key =
+            AgreementPrivateKey::new(&Secret::new(scalar.to_vec())).map_err(|_| unsealable())?;
+        let message = self
+            .rest
+            .agreement_public_half(&message_key)
+            .map_err(|_| unsealable())?;
         let secret = agreed(&subtle, &ours, &browser)
             .await
             .map_err(|_| unsealable())?;
@@ -336,10 +344,8 @@ impl<R> WebCrypto<R> {
             return Err(refused());
         }
         let subtle = Subtle::of_host().ok_or_else(unsealed)?;
-        let ours = private_key(&subtle, scalar, true)
-            .await
-            .map_err(|_| refused())?;
-        let browser = point_of(&subtle, &ours).await.ok_or_else(refused)?;
+        let browser = self.rest.agreement_public_half(key)?;
+        let ours = private_key(&subtle, scalar).await.map_err(|_| refused())?;
         push_opened(&subtle, (&ours, &browser), auth, sealed)
             .await
             .ok_or_else(unsealed)

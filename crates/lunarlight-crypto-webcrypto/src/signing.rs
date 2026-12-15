@@ -30,6 +30,9 @@ const ED25519_PKCS8: [u8; 16] = [
     0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
 ];
 
+/// What a key signs to show the public key it carries is its own.
+const PROBE: &[u8] = b"the public key this key carries";
+
 /// WebCrypto's name for RSA with PKCS#1 v1.5 padding.
 const PKCS1: &str = "RSASSA-PKCS1-v1_5";
 
@@ -154,36 +157,49 @@ fn refused(name: Option<&str>) -> CryptoError {
     }
 }
 
-/// The seed of the Ed25519 PKCS#8 `der`, and the public key it carries
-/// beside it, where it carries one. RFC 5958 tags that key `[1]` in place
-/// of a `BIT STRING`, and some writers wrap a `BIT STRING` in `[1]`, so
-/// both are read, as the crypto crate reads them.
-fn ed25519_parts(der: &[u8]) -> Option<(&[u8], Option<&[u8]>)> {
+/// The seed of the Ed25519 PKCS#8 `der`, which every host imports an
+/// Ed25519 key from, written into the one PKCS#8 every host takes.
+fn ed25519_seed(der: &[u8]) -> Option<&[u8]> {
     let mut info = Reader::new(der::whole(der, Tag::SEQUENCE)?);
     info.element(Tag::INTEGER)?;
     info.element(Tag::SEQUENCE)?;
-    let seed = der::whole(info.element(Tag::OCTET_STRING)?, Tag::OCTET_STRING)?;
-    // The attributes say nothing a signature needs.
-    info.optional(Tag::explicit(0));
-    let carried = match info.optional(Tag::explicit(1)) {
-        Some(wrapped) => Some(der::whole(wrapped, Tag::BIT_STRING)?),
-        None => info.optional(Tag::implicit(1)),
-    };
-    let public = match carried {
-        Some(content) => Some(der::bits(content)?),
-        None => None,
-    };
-    Some((seed, public))
+    der::whole(info.element(Tag::OCTET_STRING)?, Tag::OCTET_STRING)
 }
 
-/// The public half of the private key `made`, which WebCrypto exports, of
-/// `kind`: nothing where it does not export it, or it is an RSA key a
-/// [`PublicKey`] does not take.
+/// The key WebCrypto holds for the private key `key` under `scheme`, for
+/// signing. Where `exported`, it can be exported as a JWK, whose private
+/// members are JavaScript strings that nothing zeroes, so only a key that
+/// carries no public key of its own is: its public half is read from it
+/// that way alone.
+async fn private_key(
+    subtle: &Subtle,
+    scheme: Scheme,
+    key: &PrivateKey,
+    exported: bool,
+) -> Result<JsValue, Failed> {
+    let der = key.pkcs8_der().expose();
+    let imported_as = scheme.imported_as();
+    let made = if matches!(scheme, Scheme::Ed25519) {
+        let seed = ed25519_seed(der).ok_or(Failed::Refused)?;
+        let pkcs8 = Zeroizing::new([ED25519_PKCS8.as_slice(), seed].concat());
+        subtle
+            .imported("pkcs8", &pkcs8, &imported_as, exported, &["sign"])
+            .await
+    } else {
+        subtle
+            .imported("pkcs8", der, &imported_as, exported, &["sign"])
+            .await
+    };
+    Ok(made?)
+}
+
+/// The public half of the private key `made`, which WebCrypto exports as a
+/// JWK, of `kind`: nothing where it does not export it, or it is not a key
+/// a [`PublicKey`] takes.
 async fn half_of(subtle: &Subtle, kind: KeyKind, made: &JsValue) -> Option<PublicKey> {
     let jwk = subtle.jwk(made).await.ok()?;
     let member = |name: &str| jwk_member(&jwk, name);
     let half = match kind {
-        KeyKind::Rsa => PublicKey::rsa(&member("n")?, &member("e")?),
         KeyKind::Ec(curve) => {
             let mut point = vec![0x04];
             point.extend(member("x")?);
@@ -197,62 +213,23 @@ async fn half_of(subtle: &Subtle, kind: KeyKind, made: &JsValue) -> Option<Publi
     half.takes().then_some(half)
 }
 
-/// The Ed25519 key `key` holds, imported for signing from its seed alone,
-/// and its public half where `half` asks for it. A key that carries a
-/// public key that is not the one its seed makes is refused.
-async fn ed25519_key(
-    subtle: &Subtle,
-    key: &PrivateKey,
-    half: bool,
-) -> Result<(JsValue, Option<PublicKey>), Failed> {
-    let (seed, carried) = ed25519_parts(key.pkcs8_der().expose()).ok_or(Failed::Refused)?;
-    let pkcs8 = Zeroizing::new([ED25519_PKCS8.as_slice(), seed].concat());
-    let exported = half || carried.is_some();
-    let scheme = Scheme::Ed25519.imported_as();
-    let made = subtle
-        .imported("pkcs8", &pkcs8, &scheme, exported, &["sign"])
-        .await?;
-    if !exported {
-        return Ok((made, None));
-    }
-    let public = half_of(subtle, KeyKind::Ed25519, &made)
-        .await
-        .ok_or(Failed::Refused)?;
-    let Material::Ed25519(point) = public.material() else {
-        return Err(Failed::Refused);
-    };
-    if carried.is_some_and(|carried| carried != point.as_slice()) {
-        return Err(Failed::Refused);
-    }
-    Ok((made, Some(public)))
-}
-
-/// The signature of `message` by the private key `key` under `scheme`. An
-/// RSA or ECDSA key signs only what its public half checks: one whose
-/// public half is not its own, or a host that signs wrong, would sign what
-/// nobody checks.
+/// The signature of `message` by the private key `key` under `scheme`. A
+/// key that carries its public key signs only what that key checks: one
+/// whose public key is not its own, or a host that signs wrong, would sign
+/// what nobody checks. An RSA key always carries it.
 async fn private_signed(
     subtle: &Subtle,
     scheme: Scheme,
     key: &PrivateKey,
     message: &[u8],
 ) -> Result<Vec<u8>, Failed> {
-    if matches!(scheme, Scheme::Ed25519) {
-        let (made, _) = ed25519_key(subtle, key, false).await?;
-        return Ok(subtle.sign(&scheme.signed_as(), &made, message).await?);
-    }
-    let der = key.pkcs8_der().expose();
-    let made = subtle
-        .imported("pkcs8", der, &scheme.imported_as(), true, &["sign"])
-        .await?;
-    let half = half_of(subtle, key.kind(), &made)
-        .await
-        .ok_or(Failed::Refused)?;
+    let made = private_key(subtle, scheme, key, false).await?;
     let signature = subtle.sign(&scheme.signed_as(), &made, message).await?;
-    if public_holds(subtle, scheme, &half, message, &signature).await? {
-        Ok(signature)
-    } else {
-        Err(Failed::Refused)
+    match key.carried() {
+        Some(half) if !public_holds(subtle, scheme, &half, message, &signature).await? => {
+            Err(Failed::Refused)
+        }
+        _ => Ok(signature),
     }
 }
 
@@ -343,6 +320,21 @@ async fn mac_holds(
         .await?)
 }
 
+/// `carried`, the public key `key` carries, where a signature WebCrypto
+/// makes with `key` holds by it: one that is not the key's own is no half
+/// of it.
+async fn carried_holds(
+    subtle: &Subtle,
+    scheme: Scheme,
+    key: &PrivateKey,
+    carried: PublicKey,
+) -> Option<PublicKey> {
+    let made = private_key(subtle, scheme, key, false).await.ok()?;
+    let signature = subtle.sign(&scheme.signed_as(), &made, PROBE).await.ok()?;
+    let holds = public_holds(subtle, scheme, &carried, PROBE, &signature).await;
+    holds.ok()?.then_some(carried)
+}
+
 impl<R> WebCrypto<R> {
     /// The signature of `message` by `key` under `algorithm`, as
     /// [`Signer::sign`] answers it.
@@ -380,25 +372,20 @@ impl<R> WebCrypto<R> {
         made.map_err(|failed| failed.error(algorithm, key.name()))
     }
 
-    /// The public half of `key`, as [`Signer::public`] answers it. A host
-    /// that does not carry the key's algorithm refuses it, as one that
-    /// does not read it does.
+    /// The public half of `key`, as [`Signer::public`] answers it: the
+    /// public key it carries, once a signature WebCrypto makes with it
+    /// holds by that key, and otherwise what WebCrypto exports of it. A
+    /// host that does not carry the key's algorithm refuses it, as one
+    /// that does not read it does.
     async fn public_half(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
         let half = match (Subtle::of_host(), Scheme::reading(key.kind())) {
-            (Some(subtle), Some(Scheme::Ed25519)) => ed25519_key(&subtle, key, true)
-                .await
-                .ok()
-                .and_then(|(_, half)| half),
-            (Some(subtle), Some(scheme)) => {
-                let der = key.pkcs8_der().expose();
-                let made = subtle
-                    .imported("pkcs8", der, &scheme.imported_as(), true, &["sign"])
-                    .await;
-                match made {
+            (Some(subtle), Some(scheme)) => match key.carried() {
+                Some(carried) => carried_holds(&subtle, scheme, key, carried).await,
+                None => match private_key(&subtle, scheme, key, true).await {
                     Ok(made) => half_of(&subtle, key.kind(), &made).await,
                     Err(_) => None,
-                }
-            }
+                },
+            },
             _ => None,
         };
         half.ok_or_else(|| refused(key.name()))

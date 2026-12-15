@@ -26,8 +26,9 @@ js-sys.workspace = true
 lunarlight-crypto.workspace = true
 # What WebCrypto does not carry out: ChaCha20-Poly1305 alone, without the
 # AES WebCrypto has, and ML-DSA, whose signatures are checked and never
-# made.
-lunarlight-crypto-rustcrypto = { workspace = true, features = ["chacha20-poly1305", "ml-dsa"] }
+# made; and P-256's arithmetic, which works out the public point of a
+# private scalar that WebCrypto gives out only in a JWK.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["chacha20-poly1305", "ecdh", "ml-dsa"] }
 # Where a sealed value's nonce, a push message's key and a salt are drawn
 # from.
 lunarlight-rand.workspace = true

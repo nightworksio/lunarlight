@@ -14,10 +14,10 @@
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     use lunarlight_crypto::{
-        AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, Cipher, Coding, Jwk,
-        KeyAgreement as _, PublicKey, PushSealer as _, Sealer as _, Sealing, SharedKey,
-        Signer as _, SigningKey, Subscription, Verifier as _, VerifyingKey, decode_base64,
-        encode_base64,
+        AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, Cipher, Coding,
+        CryptoError, Curve, Jwk, KeyAgreement as _, PrivateKey, PublicKey, PushSealer as _,
+        Sealer as _, Sealing, SharedKey, Signer as _, SigningKey, Subscription, Verifier as _,
+        VerifyingKey, decode_base64, encode_base64,
     };
     use lunarlight_crypto_webcrypto::WebCrypto;
     use lunarlight_secret::Secret;
@@ -64,7 +64,113 @@ mod worker {
             }
         }
         ran.push(every_case_of_the_ports(&vectors).await);
+        ran.push(a_key_signs_only_as_the_public_key_it_carries().await);
         said(ran)
+    }
+
+    /// The private key on P-256 whose scalar is `scalar` repeated, carrying
+    /// the point of the scalar `carried` repeated.
+    async fn ec_key(scalar: u8, carried: u8) -> Result<PrivateKey, String> {
+        let crypto = WebCrypto::verifying();
+        let point = |byte: u8| async move {
+            let key = AgreementPrivateKey::new(&Secret::new(vec![byte; 32]))
+                .map_err(|error| error.to_string())?;
+            crypto
+                .agreement_public(&key)
+                .await
+                .map_err(|error| error.to_string())
+        };
+        let carried = point(carried).await?;
+        PrivateKey::from_ec(
+            Curve::P256,
+            &Secret::new(vec![scalar; 32]),
+            carried.as_bytes(),
+        )
+        .map_err(|error| error.to_string())
+    }
+
+    /// The Ed25519 key of the seed `seed` repeated, carrying `carried` as
+    /// RFC 5958's version 1 tags it, where it is given.
+    fn ed25519_key(seed: u8, carried: Option<&[u8]>) -> Result<PrivateKey, String> {
+        let version = u8::from(carried.is_some());
+        let mut der = vec![
+            0x02, 0x01, version, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
+        ];
+        der.extend([seed; 32]);
+        if let Some(carried) = carried {
+            der.extend([0x81, 0x21, 0x00]);
+            der.extend(carried);
+        }
+        let length = u8::try_from(der.len()).map_err(|error| error.to_string())?;
+        let mut whole = vec![0x30, length];
+        whole.extend(der);
+        PrivateKey::from_pkcs8(Secret::new(whole)).map_err(|error| error.to_string())
+    }
+
+    /// A key that carries its own public key signs, and that key is its
+    /// public half; one that carries another's signs nothing and has none,
+    /// whatever kind it is.
+    async fn a_key_signs_only_as_the_public_key_it_carries() -> Result<(), String> {
+        let crypto = WebCrypto::verifying();
+        let unpaired = ed25519_key(3, None)?;
+        let half = crypto
+            .public(&unpaired)
+            .await
+            .map_err(|error| error.to_string())?;
+        let lunarlight_crypto::Material::Ed25519(own) = half.material() else {
+            return Err(format!("{half:?} is no Ed25519 key"));
+        };
+        let other = crypto
+            .public(&ed25519_key(4, None)?)
+            .await
+            .map_err(|error| error.to_string())?;
+        let lunarlight_crypto::Material::Ed25519(others) = other.material() else {
+            return Err(format!("{other:?} is no Ed25519 key"));
+        };
+        let keys = [
+            (
+                Algorithm::EcdsaP256Sha256,
+                ec_key(1, 1).await?,
+                ec_key(1, 2).await?,
+            ),
+            (
+                Algorithm::Ed25519,
+                ed25519_key(3, Some(own.as_slice()))?,
+                ed25519_key(3, Some(others.as_slice()))?,
+            ),
+        ];
+        for (algorithm, paired, mispaired) in keys {
+            let signature = crypto
+                .sign(algorithm, SigningKey::Private(&paired), b"carried")
+                .await
+                .map_err(|error| format!("{algorithm:?} of its own: {error}"))?;
+            let half = crypto
+                .public(&paired)
+                .await
+                .map_err(|error| error.to_string())?;
+            if Some(&half) != paired.carried().as_ref()
+                || crypto
+                    .verify(algorithm, (&half).into(), b"carried", &signature)
+                    .await
+                    != Ok(true)
+            {
+                return Err(format!(
+                    "{algorithm:?}: {half:?} is not the half it carries"
+                ));
+            }
+            let signed = crypto
+                .sign(algorithm, SigningKey::Private(&mispaired), b"carried")
+                .await;
+            let public = crypto.public(&mispaired).await;
+            if !matches!(signed, Err(CryptoError::Refused { .. }))
+                || !matches!(public, Err(CryptoError::Refused { .. }))
+            {
+                return Err(format!(
+                    "{algorithm:?} of another's key: {signed:?} and {public:?}"
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// Answers every vector of the ports in `vectors`, and fails where

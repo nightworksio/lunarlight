@@ -6,9 +6,16 @@
 //! the curve: one off it can give away the private scalar it is multiplied
 //! by. A private scalar is held to the curve here, before WebCrypto is
 //! asked, so one that is zero or not below the curve's order is refused
-//! whatever a host would take.
+//! whatever a host would take, and WebCrypto keeps it where no script can
+//! read it.
+//!
+//! The public point of a private scalar is worked out by
+//! `crypto-rustcrypto`'s P-256 arithmetic, in Rust, where the scalar is
+//! zeroed once it is used: WebCrypto gives it out only by exporting the
+//! private key as a JWK, whose members are JavaScript strings that nothing
+//! zeroes.
 
-use std::future::Future;
+use std::future::{Future, ready};
 
 use lunarlight_crypto::{
     AGREED_LENGTH, AGREEMENT_PRIVATE_LENGTH, AgreementPrivateKey, AgreementPublicKey, CryptoError,
@@ -20,7 +27,7 @@ use wasm_bindgen::JsValue;
 use zeroize::Zeroizing;
 
 use crate::WebCrypto;
-use crate::subtle::{Subtle, Thrown, jwk_member, object};
+use crate::subtle::{Subtle, Thrown, object};
 
 /// The order of P-256, big-endian: a private scalar is below it.
 const ORDER: [u8; AGREEMENT_PRIVATE_LENGTH] = [
@@ -52,16 +59,15 @@ fn ecdh() -> JsValue {
     object(&[("name", "ECDH".into()), ("namedCurve", "P-256".into())])
 }
 
-/// The key WebCrypto holds for `scalar`, a scalar of the curve, exported
-/// where `exported`, so its point can be read.
+/// The key WebCrypto holds for `scalar`, a scalar of the curve, which no
+/// script can export.
 pub(crate) async fn private_key(
     subtle: &Subtle,
     scalar: &[u8; AGREEMENT_PRIVATE_LENGTH],
-    exported: bool,
 ) -> Result<JsValue, Thrown> {
     let pkcs8 = Zeroizing::new([UNPAIRED.as_slice(), scalar.as_slice()].concat());
     subtle
-        .imported("pkcs8", &pkcs8, &ecdh(), exported, &["deriveBits"])
+        .imported("pkcs8", &pkcs8, &ecdh(), false, &["deriveBits"])
         .await
 }
 
@@ -74,16 +80,6 @@ pub(crate) async fn public_key(
     subtle
         .imported("raw", point.as_bytes(), &ecdh(), true, &[])
         .await
-}
-
-/// The point of the private key `key`, uncompressed: `0x04`, then `x` and
-/// `y`, each at the length of the curve as a JWK writes it.
-pub(crate) async fn point_of(subtle: &Subtle, key: &JsValue) -> Option<AgreementPublicKey> {
-    let jwk = subtle.jwk(key).await.ok()?;
-    let mut point = vec![0x04];
-    point.extend(jwk_member(&jwk, "x")?);
-    point.extend(jwk_member(&jwk, "y")?);
-    AgreementPublicKey::new(&point).ok()
 }
 
 /// The secret the private key `ours` agrees with the public key `theirs`.
@@ -112,35 +108,13 @@ impl<R> WebCrypto<R> {
             return Err(refused());
         }
         let subtle = Subtle::of_host().ok_or_else(refused)?;
-        let ours = private_key(&subtle, scalar, false)
-            .await
-            .map_err(|_| refused())?;
+        let ours = private_key(&subtle, scalar).await.map_err(|_| refused())?;
         let theirs = public_key(&subtle, with).await.map_err(|_| refused())?;
         let secret = agreed(&subtle, &ours, &theirs)
             .await
             .map_err(|_| refused())?;
         let bytes = <[u8; AGREED_LENGTH]>::try_from(secret.as_slice()).map_err(|_| refused())?;
         Ok(Secret::new(bytes))
-    }
-
-    /// The public half of `key`, as [`KeyAgreement::agreement_public`]
-    /// answers it.
-    async fn agreement_public_half(
-        &self,
-        key: &AgreementPrivateKey,
-    ) -> Result<AgreementPublicKey, CryptoError> {
-        let refused = || CryptoError::Refused {
-            name: key.name().map(str::to_owned),
-        };
-        let scalar = key.secret().expose();
-        if !is_scalar(scalar) {
-            return Err(refused());
-        }
-        let subtle = Subtle::of_host().ok_or_else(refused)?;
-        let ours = private_key(&subtle, scalar, true)
-            .await
-            .map_err(|_| refused())?;
-        point_of(&subtle, &ours).await.ok_or_else(refused)
     }
 }
 
@@ -157,6 +131,6 @@ impl<R: Sync> KeyAgreement for WebCrypto<R> {
         &self,
         key: &AgreementPrivateKey,
     ) -> impl Future<Output = Result<AgreementPublicKey, CryptoError>> + Send {
-        SendWrapper::new(self.agreement_public_half(key))
+        ready(self.rest.agreement_public_half(key))
     }
 }

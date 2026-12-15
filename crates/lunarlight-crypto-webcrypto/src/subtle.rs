@@ -6,7 +6,10 @@
 //! refusal. A secret's bytes are copied into the host's memory to be
 //! handed over, and that copy is zeroed once the call has taken it, as the
 //! Rust side zeroes its own; what WebCrypto holds inside a key it keeps
-//! where no script reads it.
+//! where no script reads it. A private key is imported so that it cannot
+//! be exported, but for one that carries no public key, whose public half
+//! is read from the JWK it is exported as: that JWK's private members are
+//! JavaScript strings, which nothing zeroes.
 
 use js_sys::{Array, Object, Promise, Reflect, Uint8Array};
 use lunarlight_crypto::decode_base64url;

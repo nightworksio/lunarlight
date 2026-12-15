@@ -40,12 +40,19 @@ made on, which in a Worker is the only one.
   whatever WebCrypto would refuse by itself.
   A host that does not carry Ed25519 answers it as
   `CryptoError::Unsupported`.
-- A private key is imported from the PKCS#8 it is held as. It signs only
-  what its public half checks, so one that carries a public key that is
-  not its own, or a host that signs wrong, signs nothing and is refused.
-  An Ed25519 key is imported from its seed alone, written into the one
-  PKCS#8 every host takes, and the public key it carries, where it
-  carries one, is held to the one its seed makes.
+- A private key is imported from the PKCS#8 it is held as, so that no
+  script can export it. One that carries its public key, as every RSA
+  key does, signs only what that key checks, so one that carries a
+  public key that is not its own, or a host that signs wrong, signs
+  nothing and is refused. An Ed25519 key is imported from its seed
+  alone, written into the one PKCS#8 every host takes.
+- A private key's public half is the public key it carries, once a
+  signature it makes holds by it. Of a key that carries none, an
+  elliptic curve key without its point or an Ed25519 key of PKCS#8's
+  first version, it is read from the JWK WebCrypto exports the key as,
+  which is the one way WebCrypto gives it out: that JWK holds the
+  private value as a JavaScript string, which nothing zeroes, so such a
+  key is best written with its public key in it.
 - A value sealed with AES-256-GCM under the key HKDF-SHA256 derives, both
   WebCrypto's, as the port writes it, its nonce drawn from the
   `Random` the implementation is made with.
@@ -53,7 +60,8 @@ made on, which in a Worker is the only one.
   sealed in RFC 8188's `aes128gcm` as RFC 8291 has them, each with
   WebCrypto's ECDH, HKDF and AES-128-GCM. A public point is checked
   before it is used, and a private scalar that is zero or not below the
-  curve's order is refused before WebCrypto is asked.
+  curve's order is refused before WebCrypto is asked. The public point
+  of a private scalar is worked out in Rust, below.
 
 A signature that draws, ECDSA's nonce and PSS's salt, draws from the
 host's own source, which WebCrypto takes from nowhere else, so a test
@@ -67,6 +75,11 @@ checks such a signature by its key and does not compare it.
   `lunarlight-crypto-rustcrypto`, in Rust, with the same source of
   random bytes. Its `chacha20-poly1305` feature carries that cipher and
   HKDF-SHA256 and leaves its AES out.
+- The public point of a private scalar on P-256, which WebCrypto gives
+  out only by exporting the private key as a JWK, a JavaScript string
+  nothing zeroes: `lunarlight-crypto-rustcrypto` works it out with
+  P-256's arithmetic (its `ecdh` feature), and zeroes the scalar once it
+  has.
 - ML-DSA, which a Worker's WebCrypto does not check: its signatures are
   checked by `lunarlight-crypto-rustcrypto` too, and made by none.
 - RSA over SHA-1 is checked, where a build turns on `sha1`, and never
