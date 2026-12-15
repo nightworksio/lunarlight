@@ -240,7 +240,7 @@ function attributesOf(identifier: Bytes, name: Bytes | undefined): Bytes {
     if (name !== undefined) {
         members.push(attribute(FRIENDLY_NAME, write(BMP_STRING, name)));
     }
-    return write(SET, ...members.sort(bytewise));
+    return write(SET, ...members.toSorted(bytewise));
 }
 
 /**
