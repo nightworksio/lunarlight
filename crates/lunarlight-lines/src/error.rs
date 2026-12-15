@@ -59,6 +59,9 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::PastEnd { offset, length: 1 } => {
+                write!(f, "byte {offset} is past the end of a text of 1 byte")
+            }
             Self::PastEnd { offset, length } => {
                 write!(
                     f,
@@ -94,6 +97,14 @@ mod tests {
                 },
                 "past_end",
                 "byte 9 is past the end of a text of 4 bytes",
+            ),
+            (
+                Error::PastEnd {
+                    offset: 2,
+                    length: 1,
+                },
+                "past_end",
+                "byte 2 is past the end of a text of 1 byte",
             ),
             (
                 Error::InsideCharacter { start: 2 },

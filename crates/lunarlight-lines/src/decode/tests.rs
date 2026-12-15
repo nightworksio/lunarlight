@@ -338,8 +338,14 @@ fn each_refusal_says_why_and_where_without_the_bytes() {
         (
             Decoding::new(1).decode(b"ab"),
             "too_large",
-            "there are more than 1 bytes, which is more than is read",
+            "there is more than 1 byte, which is more than is read",
             "DecodeError { kind: TooLarge { most: 1 }, at: None, line: None }",
+        ),
+        (
+            Decoding::new(2).decode(b"abc"),
+            "too_large",
+            "there are more than 2 bytes, which is more than is read",
+            "DecodeError { kind: TooLarge { most: 2 }, at: None, line: None }",
         ),
         (
             Decoding::new(64).decode(b"a\n\xFF"),

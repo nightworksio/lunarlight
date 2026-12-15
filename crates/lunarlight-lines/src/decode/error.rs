@@ -107,6 +107,9 @@ impl fmt::Display for DecodeError {
             write!(f, "{place}: ")?;
         }
         match self.kind {
+            DecodeKind::TooLarge { most: 1 } => {
+                f.write_str("there is more than 1 byte, which is more than is read")
+            }
             DecodeKind::TooLarge { most } => {
                 write!(
                     f,
