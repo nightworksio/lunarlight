@@ -9,6 +9,7 @@
 //!
 //! ```text
 //! { "marker": "[GONE]",
+//!   "named_known": true,
 //!   "keys": { "sets": ["credentials"], "named": [], "holding": [], "ending": [] },
 //!   "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{8}", "proof": "acme_abcdefgh" },
 //!              { "name": "account", "pattern": "account ([A-Z0-9 ]+)", "checksum": "iban" }],
@@ -19,7 +20,9 @@
 //! handle among those the call is handed, as the `secret` module says, and
 //! reported under the secret's name: a value a redactor is told of crosses
 //! as text nowhere, and neither does one the values learned keep, nor one a
-//! gate looks for.
+//! gate looks for. With `named_known`, each is written as
+//! `[REDACTED:NAME]` where its name can be shown, as
+//! `lunarlight_redact::Builder::named_known` says.
 //!
 //! `keys` may also be a list, for keys put together in an order of their
 //! own, each piece `{ "set": "credentials" }`, `{ "named": […] }`,
@@ -69,6 +72,8 @@ pub const MOST_VALUES: usize = lunarlight_redact::MOST_VALUES;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Rules {
     marker: Option<String>,
+    #[serde(default)]
+    named_known: bool,
     keys: Option<GivenKeys>,
     shapes: Option<Vec<Given>>,
     #[serde(default)]
@@ -179,7 +184,7 @@ impl Rules {
 /// kind `request` for a checksum there is none of, a place no shape ships
 /// at, or a value the call was not handed or that is not UTF-8.
 pub(crate) fn built(rules: Rules, secrets: &[&Secret]) -> Result<Builder, Failure> {
-    let mut builder = lunarlight_redact::Redactor::builder();
+    let mut builder = lunarlight_redact::Redactor::builder().named_known(rules.named_known);
     if let Some(marker) = &rules.marker {
         builder = builder.marker(marker);
     }

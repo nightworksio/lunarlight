@@ -22,6 +22,27 @@ fn what_is_left_out_is_what_ships() {
 }
 
 #[test]
+fn a_known_value_is_written_by_its_name_where_the_rules_name_them() {
+    let (vault, marlin) = (secret("swordfish", Some("VAULT")), secret("marlin", None));
+    let answer = |rules: &str| {
+        let redactor = Redactor::new(rules, &[&vault, &marlin]).unwrap();
+        let said: Value = serde_json::from_str(&redactor.text("swordfish marlin")).unwrap();
+        said["text"].clone()
+    };
+    assert_eq!(
+        answer(r#"{ "named_known": true, "known": [0, 1] }"#),
+        "[REDACTED:VAULT] [REDACTED]"
+    );
+    assert_eq!(
+        answer(r#"{ "named_known": false, "known": [0, 1] }"#),
+        "[REDACTED] [REDACTED]"
+    );
+    assert_eq!(answer(r#"{ "known": [0, 1] }"#), "[REDACTED] [REDACTED]");
+    let refused = Redactor::new(r#"{ "named_known": "yes" }"#, &[]).unwrap_err();
+    assert_eq!(refused.kind, "request");
+}
+
+#[test]
 fn a_batch_of_texts_is_answered_as_each_text_is() {
     let redactor = made("{}");
     let lines = ["password=hunter2", "nothing here", ""];
