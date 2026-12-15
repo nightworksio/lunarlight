@@ -145,6 +145,13 @@
 //!   anything is drawn, or `unsealable` where no bytes are drawn.
 //! - `coded-open/…`: `input` is `{ "under", "sealed" }`, and `expect` is
 //!   `{ "ok": "<the body>" }` or the error `unsealed`.
+//! - `coded-read/…`: `input` is `{ "sealed" }`, a coded body. `expect` is
+//!   `{ "ok": { "salt", "record_size", "key_id", "records" } }`, its header
+//!   as RFC 8188's section 2.1 writes it: the 16 bytes of the salt, the
+//!   record size read from four bytes big-endian, the key id of as many
+//!   bytes as the byte before it says, and the bytes after it, the records,
+//!   whether they open or not; or `{ "ok": null }` where the header is cut
+//!   short or names a record size below 18.
 //! - `jwk-set/…`: `input` is `{ "set" }`, the set as JSON, or `{ "text" }`,
 //!   the set as it is written, and `limits`, `{ "bytes", "keys" }`, where
 //!   the set is read within others than 256 KiB and 64 keys. A set is
@@ -367,11 +374,13 @@
 //! a box sealed with the bytes drawn is libsodium's `crypto_box_easy` under
 //! the key pair they are, with the nonce it derives. Its keys are those of
 //! RFC 7748's section 6.1. The cases of `agree/`, `push-seal/`, `push-open/`,
-//! `coded-seal/` and `coded-open/` named after an RFC are RFC 8291's
-//! section 5 and RFC 8188's section 3, with the keys, the salts and the
-//! bodies they print; every other was made, and every record crafted, by
-//! OpenSSL's ECDH, HKDF and AES-128-GCM, which also make the RFCs' bodies
-//! byte for byte. The Ed25519 keys and signatures a strict check
+//! `coded-seal/`, `coded-open/` and `coded-read/` named after an RFC are
+//! RFC 8291's section 5 and RFC 8188's section 3, with the keys, the salts
+//! and the bodies they print; every other was made, and every record
+//! crafted, by OpenSSL's ECDH, HKDF and AES-128-GCM, which also make the
+//! RFCs' bodies byte for byte, but those of `coded-read/`, written byte by
+//! byte, and each header it answers, worked out by Python from the rule
+//! above. The Ed25519 keys and signatures a strict check
 //! refuses were computed with the reference arithmetic of RFC 8032, each
 //! so that a check that is not strict accepts it. The tokens of `jws/` are
 //! those of RFC 7515's appendices A.1 to A.3 and RFC 8037's A.4, and others
@@ -772,6 +781,7 @@ mod runner {
         ("push-open/", |_, input, _| sealing::push_open(input)),
         ("coded-seal/", |_, input, _| sealing::coded_seal(input)),
         ("coded-open/", |_, input, _| sealing::coded_open(input)),
+        ("coded-read/", |_, input, _| Ok(sealing::coded_read(input))),
         ("jwk-set/", |_, input, _| jose::jwk_set(input)),
         ("jwk-write/", |_, input, _| {
             let keys = input["keys"]

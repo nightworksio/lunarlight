@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "coded-read/a-salt-alone",
+  "input": {
+    "sealed": "AAECAwQFBgcICQoLDA0ODw=="
+  },
+  "expect": {
+    "ok": null
+  }
+}

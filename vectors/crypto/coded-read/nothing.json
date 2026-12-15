@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "coded-read/nothing",
+  "input": {
+    "sealed": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

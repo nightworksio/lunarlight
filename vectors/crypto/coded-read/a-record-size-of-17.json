@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "coded-read/a-record-size-of-17",
+  "input": {
+    "sealed": "AAECAwQFBgcICQoLDA0ODwAAABEAAQEBAQEBAQEBAQEBAQEBAQEB"
+  },
+  "expect": {
+    "ok": null
+  }
+}

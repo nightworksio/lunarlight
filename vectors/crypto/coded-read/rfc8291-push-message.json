@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "coded-read/rfc8291-push-message",
+  "input": {
+    "sealed": "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI/c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A/yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj/Qulcy4a+fN"
+  },
+  "expect": {
+    "ok": {
+      "salt": "DGv6ra1nlYgDCS1FRnbzlw==",
+      "record_size": 4096,
+      "key_id": "BP4z9KsN6nGRTbVYI/c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8=",
+      "records": "8pfeW0KbunFT06SuDKoJH9Ql87S1QUrdirN6GcG7sFz1y1sqLgVi1VhjVkHsUoEsbI/0LpXMuGvnzQ=="
+    }
+  }
+}

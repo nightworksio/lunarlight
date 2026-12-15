@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "coded-read/no-length-of-a-key-id",
+  "input": {
+    "sealed": "AAECAwQFBgcICQoLDA0ODwAAEAA="
+  },
+  "expect": {
+    "ok": null
+  }
+}

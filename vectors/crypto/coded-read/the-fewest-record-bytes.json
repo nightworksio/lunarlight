@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "coded-read/the-fewest-record-bytes",
+  "input": {
+    "sealed": "AAECAwQFBgcICQoLDA0ODwAAABIAAQEBAQEBAQEBAQEBAQEBAQEB"
+  },
+  "expect": {
+    "ok": {
+      "salt": "AAECAwQFBgcICQoLDA0ODw==",
+      "record_size": 18,
+      "key_id": "",
+      "records": "AQEBAQEBAQEBAQEBAQEBAQEB"
+    }
+  }
+}

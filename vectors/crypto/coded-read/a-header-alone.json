@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "coded-read/a-header-alone",
+  "input": {
+    "sealed": "AAECAwQFBgcICQoLDA0ODwAAEAAA"
+  },
+  "expect": {
+    "ok": {
+      "salt": "AAECAwQFBgcICQoLDA0ODw==",
+      "record_size": 4096,
+      "key_id": "",
+      "records": ""
+    }
+  }
+}

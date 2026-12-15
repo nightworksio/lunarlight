@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "coded-read/the-largest-record-size",
+  "input": {
+    "sealed": "AAECAwQFBgcICQoLDA0OD/////8AAg=="
+  },
+  "expect": {
+    "ok": {
+      "salt": "AAECAwQFBgcICQoLDA0ODw==",
+      "record_size": 4294967295,
+      "key_id": "",
+      "records": "Ag=="
+    }
+  }
+}

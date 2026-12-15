@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "coded-read/rfc8188-encryption-of-a-response",
+  "input": {
+    "sealed": "I1BsxtFttlv3u/Oo94xnmwAAEAAA+NAVub2qFgBEuQKRapoZu+IxkIva3MEB1PD+ly8Thjg="
+  },
+  "expect": {
+    "ok": {
+      "salt": "I1BsxtFttlv3u/Oo94xnmw==",
+      "record_size": 4096,
+      "key_id": "",
+      "records": "+NAVub2qFgBEuQKRapoZu+IxkIva3MEB1PD+ly8Thjg="
+    }
+  }
+}

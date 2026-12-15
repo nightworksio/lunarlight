@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "coded-read/a-record-size-cut-short",
+  "input": {
+    "sealed": "AAECAwQFBgcICQoLDA0ODwAAEA=="
+  },
+  "expect": {
+    "ok": null
+  }
+}

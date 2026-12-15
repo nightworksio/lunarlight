@@ -1,12 +1,12 @@
 //! The cases of `seal/`, `open/`, `box-seal/`, `box-open/`, `box-public/`,
-//! `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`
-//! and `coded-open/`.
+//! `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`,
+//! `coded-open/` and `coded-read/`.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_crypto::{
     AgreementPrivateKey, AgreementPublicKey, AuthSecret, BoxPrivateKey, BoxPublicKey, Cipher,
-    Coding, Sealing, SharedKey, Subscription,
+    Coded, Coding, Sealing, SharedKey, Subscription,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
@@ -129,4 +129,18 @@ pub(super) fn coded_open(input: &Value) -> Result<Value, &'static str> {
         .opened_coded(&shared(input), &bytes(&input["sealed"]))
         .map(|plain| json!(STANDARD.encode(plain.expose())))
         .map_err(|error| error.kind())
+}
+
+/// What `coded-read/` answers: the header of the body, read by the crate
+/// alone, or nothing where it is none.
+pub(super) fn coded_read(input: &Value) -> Value {
+    let sealed = bytes(&input["sealed"]);
+    Coded::read(&sealed).map_or(Value::Null, |read| {
+        json!({
+            "salt": STANDARD.encode(read.salt),
+            "record_size": read.coding.record_size,
+            "key_id": STANDARD.encode(read.coding.key_id),
+            "records": STANDARD.encode(read.records),
+        })
+    })
 }
