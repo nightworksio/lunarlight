@@ -9,24 +9,28 @@ mod served {
     use std::io;
     use std::net::SocketAddr;
     use std::pin::pin;
-    use std::sync::Arc;
     use std::time::Duration;
 
     use http::{HeaderMap, Request, StatusCode, Version};
     use hyper::body::{Body as _, Incoming};
     use hyper_util::rt::{TokioExecutor, TokioIo};
+    use lunarlight_clock::SystemClock;
+    use lunarlight_crypto::SharedKey;
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::{HostName, Listening};
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
-    use lunarlight_moth::{App, Body, Extract, Fails, Health, Limits, Line, Peer, RateLimits};
+    use lunarlight_moth::{App, Body, Fails, Health, Limits, Line, Peer, RateLimits};
+    use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
     use lunarlight_moth_queue::{
         AppQueues as _, Consumer, Failure, Message, MessageId, Queue, QueueName, Received,
         Sender as _, Unfit,
     };
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError};
-    use lunarlight_rand::Undrawn;
+    use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_store::{Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement};
+    use lunarlight_token::{Keys, Mint, Signing};
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::{mpsc, oneshot, watch};
@@ -521,21 +525,20 @@ mod served {
     /// The mail relay's password, which no answer may print.
     const MAIL_PASSWORD: &str = "Tr0ub4dor-and-3";
 
-    /// The tests' guard of the report: a request that carries the
-    /// operator's key as its bearer token, and `401` for any other. An
-    /// application's checks a token of `moth-auth`'s, or an operator's
-    /// session.
-    struct Operator;
+    /// The key the operator's bearer tokens are signed with, as an
+    /// application reads it from its secrets.
+    fn operator_key() -> SharedKey {
+        SharedKey::new(Secret::named("OPERATOR_KEY", vec![7; 32])).unwrap()
+    }
 
-    impl<C> Extract<C> for Operator {
-        type Refused = StatusCode;
-
-        fn extract(incoming: &lunarlight_moth::Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
-            match incoming.headers().get("authorization") {
-                Some(value) if value == "Bearer operator-key" => Ok(Self),
-                _ => Err(StatusCode::UNAUTHORIZED),
-            }
-        }
+    /// A bearer token of the operator's for doctor's report, lasting an
+    /// hour, signed under `id` with `key`.
+    async fn operator_token(id: &str, key: SharedKey) -> String {
+        let signing = Signing::hmac(id, key).unwrap();
+        let mint = Mint::new("doctor", Duration::from_secs(3600)).subject("operator");
+        let crypto = RustCrypto::new(SystemRandom);
+        let minted = signing.mint(&crypto, &SystemRandom, &SystemClock, &mint);
+        minted.await.unwrap().token().expose().to_owned()
     }
 
     /// An application of the three health routes over `host`'s store, its
@@ -546,7 +549,9 @@ mod served {
         let health = Health::new("notes doctor")
             .ready(Reachable(kv))
             .reported(Mail);
-        let app = App::new(());
+        let keys = Keys::new().hmac("ops-1", operator_key()).unwrap();
+        let verifier = RustCrypto::new(Undrawn);
+        let app = App::new(()).bearers(Bearers::new(keys, "doctor"), verifier, SystemClock);
         let app = if laid_out {
             app.starting("kv", async move { laid.lay_out().await })
         } else {
@@ -556,17 +561,17 @@ mod served {
             .unwrap()
             .readiness("/readyz", &health)
             .unwrap()
-            .doctor::<Operator>("/doctor", &health)
+            .doctor::<Bearer>("/doctor", &health)
             .unwrap()
     }
 
-    /// A `GET` of `path`, from an operator where `operator`.
-    fn probe(path: &str, operator: bool) -> Request<String> {
+    /// A `GET` of `path`, carrying `token` as its bearer token where it
+    /// carries one.
+    fn probe(path: &str, token: Option<&str>) -> Request<String> {
         let request = Request::get(path).header("host", "notes.example");
-        let request = if operator {
-            request.header("authorization", "Bearer operator-key")
-        } else {
-            request
+        let request = match token {
+            Some(token) => request.header("authorization", format!("Bearer {token}")),
+            None => request,
         };
         request.body(String::new()).unwrap()
     }
@@ -586,19 +591,23 @@ mod served {
     async fn health_is_answered_to_a_probe_and_the_report_past_its_guard() {
         let (host, _) = opened(Backend::Memory).await;
         let app = checked(&host, true);
+        let token = operator_token("ops-1", operator_key()).await;
+        let other_key = SharedKey::new(Secret::named("OTHER_KEY", vec![8; 32])).unwrap();
+        let forged = operator_token("ops-1", other_key).await;
         let (answers, served) = served(host, app, |address| async move {
-            let live = http1(address, probe("/livez", false)).await;
-            let ready = http1(address, probe("/readyz", false)).await;
-            let mut head = probe("/readyz", false);
+            let live = http1(address, probe("/livez", None)).await;
+            let ready = http1(address, probe("/readyz", None)).await;
+            let mut head = probe("/readyz", None);
             *head.method_mut() = http::Method::HEAD;
             let head = http1(address, head).await;
-            let refused = http1(address, probe("/doctor", false)).await;
-            let report = http1(address, probe("/doctor", true)).await;
-            [live, ready, head, refused, report]
+            let refused = http1(address, probe("/doctor", None)).await;
+            let forged = http1(address, probe("/doctor", Some(&forged))).await;
+            let report = http1(address, probe("/doctor", Some(&token))).await;
+            [live, ready, head, refused, forged, report]
         })
         .await;
         served.unwrap();
-        let [live, ready, head, refused, report] = answers;
+        let [live, ready, head, refused, forged, report] = answers;
         let pass = r#"{"status":"pass"}"#.to_owned();
         let health = "application/health+json";
         assert_eq!(
@@ -608,6 +617,12 @@ mod served {
         assert_eq!(seen(&ready), (StatusCode::OK, health, "no-store", pass));
         assert_eq!((head.status, head.body.len()), (StatusCode::OK, 0));
         assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(refused.headers["www-authenticate"], "Bearer");
+        assert_eq!(forged.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            forged.headers["www-authenticate"],
+            "Bearer error=\"invalid_token\""
+        );
         let (status, media, cached, body) = seen(&report);
         assert_eq!(
             (status, media, cached),
@@ -629,8 +644,8 @@ mod served {
         let (host, _) = opened(Backend::Memory).await;
         let app = checked(&host, false);
         let (answers, served) = served(host, app, |address| async move {
-            let live = http1(address, probe("/livez", false)).await;
-            let ready = http1(address, probe("/readyz", false)).await;
+            let live = http1(address, probe("/livez", None)).await;
+            let ready = http1(address, probe("/readyz", None)).await;
             [live, ready]
         })
         .await;

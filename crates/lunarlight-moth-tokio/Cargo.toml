@@ -75,6 +75,13 @@ lunarlight-json.workspace = true
 # The guards an application declares, its rate limits among them, which the
 # host hands each client's address; and the health routes, asked over HTTP.
 lunarlight-moth = { workspace = true, features = ["health", "limit"] }
+# Doctor's report behind an operator's bearer token, admitted as the
+# application admits any: the token made and checked in HMAC under a key
+# of the test's.
+lunarlight-crypto.workspace = true
+lunarlight-crypto-rustcrypto.workspace = true
+lunarlight-moth-auth.workspace = true
+lunarlight-token.workspace = true
 # The rate limits' buckets, kept in the database the host opened.
 lunarlight-store = { workspace = true, features = ["limit"] }
 # The events the tests' streams are handed.
