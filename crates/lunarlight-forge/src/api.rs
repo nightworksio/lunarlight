@@ -523,7 +523,7 @@ mod tests {
                 "Authorization: Bearer t0ken",
             ]
         );
-        assert_eq!(request.most, MOST_ANSWER_BYTES);
+        assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
         let job = Api::github().token(Token::Job(token())).unwrap();
         assert!(
             shown(&job.request(Method::Get, "u"))

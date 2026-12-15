@@ -20,7 +20,7 @@ fn a_new_request_carries_nothing_but_its_method_and_url() {
     assert_eq!(request.headers, Headers::new());
     assert_eq!(request.body, b"");
     assert!(!request.sealed);
-    assert_eq!(request.most, 33_554_432);
+    assert_eq!((request.most, request.reads()), (None, 33_554_432));
     assert!(!request.repeatable);
     assert_eq!(request.addresses, None);
 }
@@ -44,16 +44,29 @@ fn only_a_get_a_head_or_a_request_said_to_be_repeatable_repeats() {
         .body("{}")
         .at_most(9)
         .repeatable();
-    assert_eq!((query.body.as_slice(), query.most), (&b"{}"[..], 9));
+    assert_eq!((query.body.as_slice(), query.most), (&b"{}"[..], Some(9)));
 }
 
 #[test]
 fn a_request_reads_what_it_asks_for_and_a_policy_only_narrows_it() {
-    assert_eq!(get().at_most(10).most, 10);
-    assert_eq!(get().at_most(usize::MAX).most, usize::MAX);
-    assert_eq!(get().within(20).most, 20);
-    assert_eq!(get().at_most(10).within(20).most, 10);
-    assert_eq!(get().at_most(20).within(10).most, 10);
+    assert_eq!(get().at_most(10).most, Some(10));
+    assert_eq!(get().at_most(10).reads(), 10);
+    assert_eq!(get().at_most(usize::MAX).reads(), usize::MAX);
+    assert_eq!(get().at_most(10).within(20).most, Some(10));
+    assert_eq!(get().at_most(20).within(10).most, Some(10));
+    assert_eq!(
+        get().at_most(Request::MOST).within(usize::MAX).reads(),
+        Request::MOST
+    );
+}
+
+#[test]
+fn a_request_that_asks_no_ceiling_reads_what_the_policy_lets_it() {
+    // Less than a request reads where nothing says, or more.
+    assert_eq!(get().within(20).most, Some(20));
+    let wide = Request::MOST * 4;
+    assert_eq!(get().within(wide).reads(), wide);
+    assert_eq!(get().within(wide).within(20).reads(), 20);
 }
 
 #[test]
@@ -145,7 +158,7 @@ fn a_debugged_request_shows_everything_but_its_secrets() {
         format!("{request:?}"),
         "Request { method: Put, url: \"https://example.org/a\", \
          headers: {\"Authorization\": \"Bearer [REDACTED:TOKEN]\"}, body: 3 bytes, \
-         sealed: false, most: 9, repeatable: false, addresses: Some([192.0.2.1]) }"
+         sealed: false, most: Some(9), repeatable: false, addresses: Some([192.0.2.1]) }"
     );
 }
 

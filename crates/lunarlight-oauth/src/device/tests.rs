@@ -57,7 +57,7 @@ fn the_device_authorization_request_of_rfc_8628_section_3_1() {
         Some("application/json")
     );
     assert_eq!(header(&request, "Authorization"), None);
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(request.sealed);
     let unscoped = DeviceAuthorization::default()
         .request(ENDPOINT, &Client::public("app"))
@@ -98,7 +98,7 @@ fn a_device_authorization_takes_a_grant_s_settings() {
         .request(ENDPOINT, &Client::public("app"))
         .unwrap();
     assert_eq!(body(&request), "scope=x%20y&client_id=app");
-    assert_eq!(request.most, 4096);
+    assert_eq!(request.most, Some(4096));
     assert_eq!(
         header(&request, "User-Agent").as_deref(),
         Some("device/1.0")

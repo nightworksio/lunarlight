@@ -72,7 +72,7 @@ fn a_request_is_a_post_of_the_json_api_that_may_be_sent_again() {
     );
     assert_eq!(request.body, br#"{"SecretId":"app"}"#);
     assert!(!request.sealed);
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(request.repeats());
 }
 

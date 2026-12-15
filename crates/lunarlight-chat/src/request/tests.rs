@@ -38,7 +38,7 @@ fn a_webhook_is_sent_to_its_url_which_is_shown_by_its_origin_alone() {
     assert!(!format!("{request:?}{request}").contains("hidden"));
     assert_eq!(header(&request, "content-type").as_deref(), Some(JSON));
     assert_eq!(request.headers.iter().count(), 1);
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(!request.repeatable);
 }
 

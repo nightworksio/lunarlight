@@ -175,7 +175,7 @@ fn each_request_carries_the_agent_and_the_credential_below_the_base_alone() {
         assert_eq!(header(&asked, name).as_deref(), Some(value), "{name}");
     }
     assert_eq!(asked.headers.iter().count(), 3);
-    assert_eq!(asked.most, crate::limits::MOST_PACKUMENT_BYTES);
+    assert_eq!(asked.most, Some(crate::limits::MOST_PACKUMENT_BYTES));
     let elsewhere = npm.get("https://registry.npmjs.org.example/x", media::JSON, None);
     assert_eq!(header(&elsewhere, "Authorization"), None);
 
@@ -258,7 +258,7 @@ fn a_docker_hub_account_is_exchanged_in_a_sealed_body() {
         exchange.url.expose().as_str(),
         "https://hub.docker.com/v2/auth/token"
     );
-    assert_eq!(exchange.most, MOST_TOKEN_BYTES);
+    assert_eq!(exchange.most, Some(MOST_TOKEN_BYTES));
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&exchange.body).unwrap(),
         serde_json::json!({ "identifier": "ci", "secret": "dckr_pat_1" })

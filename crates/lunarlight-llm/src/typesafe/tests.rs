@@ -132,7 +132,7 @@ fn a_request_shows_no_key_and_no_state() {
     let shown = format!("{decide:?}");
     assert!(!shown.contains("not-shown"), "{shown}");
     assert!(!shown.contains("hunter2"), "{shown}");
-    assert_eq!(decide.request().most, crate::MOST_ANSWER_BYTES);
+    assert_eq!(decide.request().most, Some(crate::MOST_ANSWER_BYTES));
 }
 
 #[test]

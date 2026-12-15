@@ -173,12 +173,12 @@ async fn answered(asked: &Asked, request: &Request) -> Result<Response, JsValue>
         })),
         Vec::new(),
     )
-    .within(request.most);
+    .within(request.reads());
     if let Some(body) = answered.body()
         && request.method.answered_with_body()
     {
         let announced = response.announced_length();
-        response.body = read(&body.reader(), request.most, announced).await?;
+        response.body = read(&body.reader(), request.reads(), announced).await?;
     }
     Ok(response)
 }

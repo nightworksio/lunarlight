@@ -47,8 +47,8 @@ pub struct Response {
     /// and an empty body is an answer of its own.
     pub body: Option<Vec<u8>>,
     /// The most bytes of the body that were read, which a response without
-    /// its body was longer than: the [`Request::most`](crate::Request::most)
-    /// of the request as the client that sent it read it.
+    /// its body was longer than: what the request
+    /// [`reads`](crate::Request::reads) as the client that sent it read it.
     ///
     /// It is the response's own rather than the request's, because what
     /// sends a request on may read less of the answer than the request asked
@@ -78,7 +78,7 @@ impl Response {
     /// two limits it was read within.
     ///
     /// For an adapter, which reads a body within its request's
-    /// [`most`](crate::Request::most), and for a fake. One whose host hands
+    /// [`reads`](crate::Request::reads), and for a fake. One whose host hands
     /// it whole bodies drops one that is too long this way; one that reads
     /// a stream stops reading instead, as [`Capped`](crate::Capped) has it
     /// do, and sets the body it read in this one's place.

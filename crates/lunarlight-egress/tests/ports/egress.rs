@@ -14,6 +14,12 @@ fn following(redirects: u8) -> Policy {
     }
 }
 
+/// The `GET` of `url` as the standard policy sends it on: reading what
+/// the policy lets it, since it asks for no ceiling of its own.
+fn sent(url: &str) -> Request {
+    get(url).at_most(Policy::BODY)
+}
+
 #[test]
 fn a_request_is_sent_held_to_the_addresses_it_was_checked_for() {
     let http = answering([("https://api.out-there/x", ok())]);
@@ -24,7 +30,7 @@ fn a_request_is_sent_held_to_the_addresses_it_was_checked_for() {
         http.sent(),
         [Request {
             addresses: Some(vec![ip(OUT_V4)]),
-            ..get("https://api.out-there/x")
+            ..sent("https://api.out-there/x")
         }]
     );
     assert_eq!(http.finish(), Ok(()));
@@ -69,9 +75,32 @@ fn a_request_reads_no_more_than_the_policy_and_no_more_than_it_asked() {
     let egress = Egress::new(&http, at(&[OUT_V4]), policy);
     answered(egress.send(get(url))).unwrap().unwrap();
     answered(egress.send(get(url).at_most(2))).unwrap().unwrap();
-    let most: Vec<usize> = http.sent().iter().map(|sent| sent.most).collect();
+    let most: Vec<usize> = http.sent().iter().map(Request::reads).collect();
     assert_eq!(most, [4, 2]);
     assert_eq!(http.finish(), Ok(()));
+}
+
+/// A request that asks for no ceiling of its own reads what the policy
+/// lets it, more than a request reads where nothing says or less, so a
+/// caller sets its limit once, on the policy; one that asks for a ceiling
+/// keeps it where the policy allows more.
+#[test]
+fn a_request_that_asks_no_ceiling_reads_what_the_policy_lets_it() {
+    let url = "https://api.out-there/";
+    for body_most in [Policy::MOST_BODY_BYTES, 4] {
+        let policy = Policy {
+            body_most,
+            ..Policy::STANDARD
+        };
+        let http = answering([(url, ok()), (url, ok())]);
+        let egress = Egress::new(&http, at(&[OUT_V4]), policy);
+        answered(egress.send(get(url))).unwrap().unwrap();
+        answered(egress.send(get(url).at_most(2))).unwrap().unwrap();
+        let most: Vec<Option<usize>> = http.sent().iter().map(|sent| sent.most).collect();
+        assert_eq!(most, [Some(body_most), Some(body_most.min(2))]);
+        assert_eq!(http.finish(), Ok(()));
+    }
+    const { assert!(Policy::MOST_BODY_BYTES > Request::MOST) };
 }
 
 /// A body longer than the policy reads is told by the policy's limit, the
@@ -111,7 +140,7 @@ fn an_internal_address_is_reached_where_the_policy_says_so() {
         let refused = answered(egress.send(get(url))).unwrap().unwrap_err();
         assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{url}");
     }
-    assert_eq!(http.sent(), [get(address), get(name)]);
+    assert_eq!(http.sent(), [sent(address), sent(name)]);
     assert_eq!(resolver.asked(), Vec::<String>::new());
     assert_eq!(http.finish(), Ok(()));
 }
@@ -242,7 +271,7 @@ fn a_name_is_sent_to_unheld_and_an_internal_address_is_not() {
         let refused = answered(egress.send(get(url))).unwrap().unwrap_err();
         assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{url}");
     }
-    assert_eq!(http.sent(), [get(url)]);
+    assert_eq!(http.sent(), [sent(url)]);
     assert_eq!(http.finish(), Ok(()));
 }
 

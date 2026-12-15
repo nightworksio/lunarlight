@@ -553,7 +553,7 @@ impl Http for Sender {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         let desk = self.0.taken();
         async move {
-            let (url, most) = (request.url, request.most);
+            let (most, url) = (request.reads(), request.url);
             let Some(desk) = desk else {
                 return Err(HttpError::new(
                     UnansweredKind::Unconnected,

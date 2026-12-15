@@ -352,33 +352,36 @@ fn a_manifest_s_digest_is_computed_over_its_bytes() {
     let mut request = session.manifest("3.20").unwrap();
     let first = request.start();
     assert_eq!(header(&first, "accept").as_deref(), Some(media::ACCEPT));
-    assert_eq!(first.most, crate::MOST_MANIFEST);
+    assert_eq!(first.most, Some(crate::MOST_MANIFEST));
     // A bound lifted past the specification's is the one asked.
     let lifted = registry(Limits::default().manifest(16 << 20).manifest_cap_lifted());
     let mut lifted = Session::pull(&lifted, "acme/app").unwrap();
-    assert_eq!(lifted.manifest("3.20").unwrap().start().most, 16 << 20);
+    assert_eq!(
+        lifted.manifest("3.20").unwrap().start().most,
+        Some(16 << 20)
+    );
 }
 
 #[test]
 fn a_page_of_a_listing_is_read_within_its_bound() {
     let mut session = session(Limits::default().page_bytes(64));
-    assert_eq!(session.tags().start().most, 64);
+    assert_eq!(session.tags().start().most, Some(64));
     assert_eq!(
         registry(Limits::default().page_bytes(65))
             .catalog()
             .start()
             .most,
-        65
+        Some(65)
     );
     let subject = Artifact::config().digest().clone();
-    assert_eq!(session.referrers(&subject, None).start().most, 64);
+    assert_eq!(session.referrers(&subject, None).start().most, Some(64));
     assert_eq!(
         Session::pull(&registry(Limits::default()), "acme/app")
             .unwrap()
             .tags()
             .start()
             .most,
-        crate::MOST_PAGE_BYTES
+        Some(crate::MOST_PAGE_BYTES)
     );
 }
 
@@ -582,8 +585,8 @@ fn a_blob_is_checked_by_its_digest_and_its_size() {
     );
     assert_eq!(found, Ok(Some(bytes.clone())));
     assert_eq!(asked, [format!("{BASE}/blobs/{digest}")]);
-    assert_eq!(session.blob(digest, Some(2)).unwrap().start().most, 2);
-    assert_eq!(session.blob(digest, None).unwrap().start().most, 16);
+    assert_eq!(session.blob(digest, Some(2)).unwrap().start().most, Some(2));
+    assert_eq!(session.blob(digest, None).unwrap().start().most, Some(16));
     let (found, _) = driven(
         session.blob(digest, None).unwrap(),
         vec![response(200, &[], &bytes)],
@@ -706,7 +709,7 @@ fn a_blob_redirected_is_followed_to_the_registry_with_its_credential_and_to_stor
     );
     assert_eq!(header(&own, "authorization").as_deref(), Some("Bearer t0k"));
     assert_eq!(own.method, Method::Get);
-    assert_eq!(own.most, 2);
+    assert_eq!(own.most, Some(2));
     assert_eq!(
         own.url.redacted(),
         "https://registry.example[REDACTED:a URL the registry led to]"
@@ -722,7 +725,7 @@ fn a_blob_redirected_is_followed_to_the_registry_with_its_credential_and_to_stor
     );
     assert_eq!(url(&stored), "https://blobs.example/b?sig=s3cr3t");
     assert_eq!(header(&stored, "authorization"), None);
-    assert_eq!(stored.most, 2);
+    assert_eq!(stored.most, Some(2));
     assert!(!format!("{flow:?}").contains("s3cr3t"));
 }
 

@@ -77,7 +77,7 @@ fn a_slack_message_is_edited_deleted_pinned_and_unpinned_by_its_channel_and_ts()
     );
     assert_eq!(header(&edit, "content-type").as_deref(), Some(JSON));
     assert!(!format!("{edit:?}").contains("hidden"));
-    assert_eq!(edit.most, MOST_ANSWER_BYTES);
+    assert_eq!(edit.most, Some(MOST_ANSWER_BYTES));
     for (request, url, named) in [
         (target.delete(&message).unwrap(), "chat.delete", "ts"),
         (target.pin(&message).unwrap(), "pins.add", "timestamp"),

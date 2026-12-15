@@ -90,7 +90,7 @@ fn github_is_asked_for_the_audience_with_its_request_token() {
         header(&request, "accept").as_deref(),
         Some("application/json")
     );
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
 }
 
 #[test]

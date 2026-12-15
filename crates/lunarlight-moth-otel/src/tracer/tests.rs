@@ -128,7 +128,7 @@ fn what_is_held_is_taken_a_batch_at_a_time_as_the_request_that_sends_it() {
             ("authorization".to_owned(), "Bearer hunter2".to_owned()),
         ]
     );
-    assert_eq!(request.most, 64 << 10);
+    assert_eq!(request.most, Some(64 << 10));
     assert_eq!(
         sent(&first)["resourceSpans"][0]["scopeSpans"][0]["spans"][1]["name"],
         "b"

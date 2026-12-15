@@ -7,9 +7,9 @@ use crate::response::shown;
 /// A body read a piece at a time, and refused as soon as it is longer than
 /// `most` bytes.
 ///
-/// Every client that reads a stream holds a body to
-/// [`Request::most`](crate::Request::most), and the check is easy to get
-/// wrong by one: exactly `most` bytes are a body, and one more are not,
+/// Every client that reads a stream holds a body to what its request
+/// [`reads`](crate::Request::reads), and the check is easy to get wrong by
+/// one: exactly `most` bytes are a body, and one more are not,
 /// however the pieces fall. Nothing here adds lengths, so no length a host
 /// reports can overflow it.
 ///

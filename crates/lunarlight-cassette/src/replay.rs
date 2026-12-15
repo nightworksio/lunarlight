@@ -245,7 +245,7 @@ impl Replay {
             );
         };
         match &exchange.answer {
-            Ok(response) => Ok(played_back(response).within(request.most)),
+            Ok(response) => Ok(played_back(response).within(request.reads())),
             Err(why) => unanswered(*why, "it was recorded as unanswered"),
         }
     }

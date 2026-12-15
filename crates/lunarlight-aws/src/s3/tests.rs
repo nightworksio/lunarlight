@@ -73,12 +73,15 @@ fn each_request_reads_what_its_answer_holds_and_says_whether_it_repeats() {
     let bucket = bucket();
     let get = bucket.get("kept", 1 << 20).unwrap();
     assert_eq!(get.method, Method::Get);
-    assert_eq!(get.most, 1 << 20);
+    assert_eq!(get.most, Some(1 << 20));
     let small = bucket.get("kept", 3).unwrap();
-    assert_eq!(small.most, MOST_REFUSAL_BYTES);
-    assert_eq!(bucket.get("kept", u64::MAX).unwrap().most, usize::MAX);
+    assert_eq!(small.most, Some(MOST_REFUSAL_BYTES));
+    assert_eq!(bucket.get("kept", u64::MAX).unwrap().most, Some(usize::MAX));
     let head = bucket.head("kept").unwrap();
-    assert_eq!((head.method, head.most), (Method::Head, MOST_REFUSAL_BYTES));
+    assert_eq!(
+        (head.method, head.most),
+        (Method::Head, Some(MOST_REFUSAL_BYTES))
+    );
     assert_eq!(head.body, b"");
     let put = bucket.put("kept", b"secret".to_vec()).unwrap();
     assert_eq!(put.method, Method::Put);

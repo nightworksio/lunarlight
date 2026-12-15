@@ -68,7 +68,7 @@ fn a_first_poll_asks_for_the_feed_and_finds_every_entry() {
     };
     assert_eq!(header("Accept").as_deref(), Some(ACCEPT));
     assert_eq!(header("If-None-Match"), None);
-    assert_eq!(first.most, Limits::default().most_bytes());
+    assert_eq!(first.most, Some(Limits::default().most_bytes()));
     // An entry known by nothing is found, and weighs nothing.
     let text = "<rss><channel><item><guid>a</guid></item><item><link>/b</link></item>\
          <item><title>Untold</title></item></channel></rss>";
@@ -218,7 +218,7 @@ fn a_page_refused_too_long_or_no_feed_is_refused() {
     let poll = Poll::new(ADDRESS, Cursor::default(), 4).options(Options::new().limits(tight));
     let long = Response::new(200, Headers::new(), " ").within(0);
     let mut asking = Poll::new(ADDRESS, Cursor::default(), 4).options(Options::new().limits(tight));
-    assert_eq!(asking.start().most, 64);
+    assert_eq!(asking.start().most, Some(64));
     let (found, _) = polled(poll, vec![long]);
     let refused = found.unwrap_err();
     assert_eq!(refused.kind(), "too_large");

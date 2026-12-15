@@ -90,7 +90,7 @@ mod tests {
         };
         assert_eq!(header("accept").as_deref(), Some(ACTIVITY_JSON));
         assert_eq!(header("user-agent").as_deref(), Some("tester/1.0"));
-        assert_eq!(request.most, 262_144);
+        assert_eq!(request.most, Some(262_144));
     }
 
     #[test]

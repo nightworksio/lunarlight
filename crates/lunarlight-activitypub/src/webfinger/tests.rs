@@ -85,7 +85,7 @@ fn a_resource_is_a_url_or_an_account_and_is_asked_of_its_host() {
         "https://social.example/.well-known/webfinger?resource=acct%3Aana%40social.example&rel=self&rel=http%3A%2F%2Fwebfinger.net%2Frel%2Fprofile-page"
     );
     assert_eq!(request.method, Method::Get);
-    assert_eq!(request.most, 262_144);
+    assert_eq!(request.most, Some(262_144));
     let accept = request.headers.get("accept").unwrap().expose().to_string();
     assert_eq!(accept, JRD_JSON);
 }

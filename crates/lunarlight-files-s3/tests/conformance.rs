@@ -53,7 +53,7 @@ mod conformance {
                 }
                 (method, _) => panic!("S3 is not asked {method}"),
             };
-            Ok(answer.within(request.most))
+            Ok(answer.within(request.reads()))
         }
     }
 

@@ -34,9 +34,14 @@ pub struct Request {
     /// Whether the body carries a secret, so that it is shown by its length
     /// alone even where bodies are shown.
     pub sealed: bool,
-    /// The most bytes of the response's body that are read. A longer body is
-    /// not cut short: the response is answered without it.
-    pub most: usize,
+    /// The most bytes of the response's body the caller asked to read, or
+    /// nothing where it asked for no ceiling of its own. A longer body is
+    /// not cut short: the response is answered without it. A request that
+    /// asks for none reads what it is let read where it is sent: what an
+    /// egress policy allows, where it is sent through one, and
+    /// [`MOST`](Self::MOST) where nothing says, as [`reads`](Self::reads)
+    /// tells.
+    pub most: Option<usize>,
     /// Whether sending it again changes nothing that sending it once did not,
     /// though its method is not `GET` or `HEAD`: a query sent as a `POST`,
     /// as GraphQL sends one. What sends a request again where it failed in a
@@ -56,13 +61,13 @@ pub struct Request {
 }
 
 impl Request {
-    /// The most bytes of a response's body a request reads where nothing
-    /// says otherwise: 32 MiB, more than any API answers and little enough
-    /// to hold.
+    /// The most bytes of a response's body a request reads where neither
+    /// the caller nor a policy it is sent through says otherwise: 32 MiB,
+    /// more than any API answers and little enough to hold.
     pub const MOST: usize = 32 << 20;
 
-    /// A request with no headers and no body, reading at most
-    /// [`MOST`](Self::MOST) bytes, held to no address, and not said to be
+    /// A request with no headers and no body, asking for no ceiling of its
+    /// own on what it reads, held to no address, and not said to be
     /// repeatable.
     #[must_use]
     pub const fn new(method: Method, url: SecretText) -> Self {
@@ -72,7 +77,7 @@ impl Request {
             headers: Headers::new(),
             body: Vec::new(),
             sealed: false,
-            most: Self::MOST,
+            most: None,
             repeatable: false,
             addresses: None,
         }
@@ -158,16 +163,28 @@ impl Request {
     /// caller that knows how long an answer it asks for.
     #[must_use]
     pub fn at_most(mut self, bytes: usize) -> Self {
-        self.most = bytes;
+        self.most = Some(bytes);
         self
     }
 
+    /// The most bytes of its response's body the request reads: the
+    /// ceiling it asked for, or [`MOST`](Self::MOST) where it asked for
+    /// none. A client reads this many.
+    #[must_use]
+    pub const fn reads(&self) -> usize {
+        match self.most {
+            Some(most) => most,
+            None => Self::MOST,
+        }
+    }
+
     /// The request reading no more than `bytes` of its response's body, nor
-    /// more than it already reads: for a policy, which may only narrow what
-    /// the caller asked for.
+    /// more than the ceiling it asked for: for a policy, which may only
+    /// narrow what the caller asked for, and which sets what a request that
+    /// asked for none reads, more than [`MOST`](Self::MOST) or less.
     #[must_use]
     pub fn within(mut self, bytes: usize) -> Self {
-        self.most = self.most.min(bytes);
+        self.most = Some(self.most.map_or(bytes, |most| most.min(bytes)));
         self
     }
 

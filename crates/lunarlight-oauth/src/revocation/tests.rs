@@ -51,7 +51,7 @@ fn the_revocation_request_of_rfc_7009_section_2_1() {
         header(&request, "Accept").as_deref(),
         Some("application/json")
     );
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(request.sealed);
     let shown = format!("{request:?}");
     assert!(!shown.contains("45ghiukldjahdnhzdauz"), "{shown}");
@@ -85,7 +85,7 @@ fn a_revocation_takes_a_grant_s_settings() {
         .request(ENDPOINT, &Client::basic("a:b", secret("c d")))
         .unwrap();
     assert_eq!(body(&request), "token_type_hint=refresh_token&token=a%20b");
-    assert_eq!(request.most, 512);
+    assert_eq!(request.most, Some(512));
     assert_eq!(header(&request, "User-Agent").as_deref(), Some("app/2"));
     assert_eq!(
         header(&request, "Authorization"),

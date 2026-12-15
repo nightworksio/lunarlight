@@ -197,7 +197,7 @@ mod runner {
         let mut asked = Vec::new();
         for answer in answers {
             asked.push(request.url.expose().to_string());
-            match flow.answer(response(answer, request.most))? {
+            match flow.answer(response(answer, request.reads()))? {
                 Step::Send(next) => request = next,
                 Step::Done(found) => return Ok((found, asked)),
             }

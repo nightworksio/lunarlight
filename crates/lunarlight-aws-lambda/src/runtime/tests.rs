@@ -65,11 +65,11 @@ fn the_runtime_api_is_where_lambda_says_it_is() {
 fn the_next_invocation_is_asked_for_and_read_within_the_most_an_event_holds() {
     let next = runtime().next();
     assert_eq!(next.method, Method::Get);
-    assert_eq!(next.most, MOST_EVENT_BYTES);
+    assert_eq!(next.most, Some(MOST_EVENT_BYTES));
     assert_eq!(MOST_EVENT_BYTES, 6_291_456);
     assert_eq!(next.body, b"");
     assert_eq!(exposed(&next), Vec::<(String, String)>::new());
-    assert_eq!(runtime().reading(1024).next().most, 1024);
+    assert_eq!(runtime().reading(1024).next().most, Some(1024));
 }
 
 #[test]

@@ -100,7 +100,7 @@ fn the_message_of_rfc_8291_is_pushed_whole() {
     );
     assert_eq!(request.body, URL_SAFE_NO_PAD.decode(BODY).unwrap());
     assert!(!request.sealed);
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(!request.repeats());
 }
 

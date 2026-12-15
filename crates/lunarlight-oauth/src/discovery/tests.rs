@@ -212,7 +212,7 @@ fn metadata_is_asked_for_as_json() {
             .as_deref(),
         Some("application/json")
     );
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(
         WellKnown::OpenIdConfiguration
             .request("ftp://example.com")
@@ -234,7 +234,7 @@ fn plain_http_elsewhere_is_asked_and_read_only_where_it_is_allowed() {
         request.url.expose().as_str(),
         "http://keycloak:8080/.well-known/oauth-authorization-server/realms/test"
     );
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(
         WellKnown::OpenIdConfiguration
             .request_allowing_http("ftp://keycloak")

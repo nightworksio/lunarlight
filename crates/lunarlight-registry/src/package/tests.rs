@@ -79,7 +79,7 @@ fn each_registry_is_asked_for_its_newest_versions_conditionally() {
             assert_eq!(header(&first, name).as_deref(), Some(value), "{name}");
         }
         assert_eq!(first.headers.iter().count(), 4);
-        assert_eq!(first.most, Limits::new().answer_on(registry));
+        assert_eq!(first.most, Some(Limits::new().answer_on(registry)));
     }
 }
 

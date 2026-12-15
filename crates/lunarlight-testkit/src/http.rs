@@ -182,7 +182,7 @@ impl ScriptedHttp {
         if let Some(refused) = request.unsendable() {
             return (Err(refused), When::Now);
         }
-        let (method, url, most) = (request.method, request.url.clone(), request.most);
+        let (method, url, most) = (request.method, request.url.clone(), request.reads());
         let refused = |why| {
             (
                 Err(HttpError::new(UnansweredKind::Refused, &url, why)),

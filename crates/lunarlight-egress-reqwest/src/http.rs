@@ -203,6 +203,7 @@ async fn exchange(
         lunarlight_http::Method::Patch => reqwest::Method::PATCH,
         lunarlight_http::Method::Delete => reqwest::Method::DELETE,
     };
+    let most = request.reads();
     let mut builder = client.request(method, request.url.expose().as_str());
     for (name, value) in &request.headers {
         builder = builder.header(name, value.expose().as_str());
@@ -224,10 +225,10 @@ async fn exchange(
         ),
         Vec::new(),
     )
-    .within(request.most);
+    .within(most);
     if request.method.answered_with_body() {
         let announced = answer.announced_length();
-        answer.body = body(&mut response, request.most, announced)
+        answer.body = body(&mut response, most, announced)
             .await
             .map_err(failure)?;
     }

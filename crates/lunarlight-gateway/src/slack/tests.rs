@@ -80,7 +80,7 @@ fn a_connection_is_asked_for_with_the_app_level_token() {
         header("Content-Type").as_deref(),
         Some("application/x-www-form-urlencoded")
     );
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(!format!("{effects:?}").contains(TOKEN));
     assert!(!format!("{session:?}").contains(TOKEN));
     assert_eq!(session.start(), [], "a session starts once");

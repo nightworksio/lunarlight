@@ -66,7 +66,7 @@ fn a_call_is_run_through_any_client_and_read_as_one_answer() {
             "x-api-key: [REDACTED]",
         ]
     );
-    assert_eq!(sent[0].most, MOST_ANSWER_FOR_TEST);
+    assert_eq!(sent[0].most, Some(MOST_ANSWER_FOR_TEST));
 }
 
 /// What a request reads at most, by default.

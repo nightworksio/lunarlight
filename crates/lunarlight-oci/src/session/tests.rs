@@ -79,7 +79,7 @@ fn a_bearer_challenge_is_answered_with_an_anonymous_token() {
     assert_eq!(header(&token, "user-agent").as_deref(), Some("agent/1"));
     // A token is read as JSON whatever its answer says, so none is asked for.
     assert_eq!(header(&token, "accept"), None);
-    assert_eq!(token.most, MOST_TOKEN);
+    assert_eq!(token.most, Some(MOST_TOKEN));
 
     let again = sent(
         flow.answer(response(200, &[], r#"{"token":"t0k","expires_in":300}"#))

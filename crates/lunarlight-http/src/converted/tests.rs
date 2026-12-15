@@ -53,7 +53,7 @@ fn a_request_received_is_put_together_from_its_target_its_host_and_its_connectio
     );
     assert_eq!(request.body, b"user=a&password=b");
     assert!(request.sealed);
-    assert_eq!(request.most, Request::MOST);
+    assert_eq!(request.most, None);
     assert!(!request.repeatable);
     assert_eq!(request.addresses, None);
     let shown: Vec<(String, String)> = request

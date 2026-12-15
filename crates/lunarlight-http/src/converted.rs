@@ -60,9 +60,9 @@ impl Request {
     /// shows its origin and holds the rest as a secret, its headers are
     /// held as headers received are, a secret unless their name is known to
     /// carry none, and its body is sealed: nobody here knows whether a body
-    /// received holds a password. It reads [`Request::MOST`] of an answer,
-    /// is held to no address and is not said to be repeatable, as a new
-    /// request is.
+    /// received holds a password. It asks for no ceiling of its own on an
+    /// answer, is held to no address and is not said to be repeatable, as
+    /// a new request is.
     ///
     /// The body is whatever the server collected, within its own limit:
     /// `Vec<u8>`, `bytes::Bytes` or a `String`.

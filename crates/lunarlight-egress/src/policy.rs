@@ -25,7 +25,9 @@ pub struct Policy {
     /// answer. A redirect that is followed is a request of its own.
     pub total: Timeout,
     /// The most bytes of a response's body that are read, and never more than
-    /// [`MOST_BODY_BYTES`](Self::MOST_BODY_BYTES). A request may ask for less.
+    /// [`MOST_BODY_BYTES`](Self::MOST_BODY_BYTES). A request may ask for less;
+    /// one that asks for no ceiling of its own reads this many, more than
+    /// [`Request::MOST`](lunarlight_http::Request::MOST) or less.
     pub body_most: usize,
     /// The proxy requests and connections go through.
     pub proxy: Proxy,

@@ -268,7 +268,7 @@ fn each_page_of_history_is_asked_for_after_the_one_before() {
             let request = target.history(&account, cursor).unwrap();
             assert_eq!(request.method, Method::Get);
             assert_eq!(request.url.expose().as_str(), url);
-            assert_eq!(request.most, MOST_PAGE_BYTES);
+            assert_eq!(request.most, Some(MOST_PAGE_BYTES));
         }
     }
     assert_eq!(

@@ -53,7 +53,7 @@ fn the_service_is_the_origin_of_its_url_asked_with_the_runtime_token() {
     );
     assert_eq!(header(&request, "content-type"), "application/json");
     assert_eq!(header(&request, "accept"), "application/json");
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert_eq!(MOST_ANSWER_BYTES, 1_048_576, "a mebibyte");
     assert!(request.repeats());
     assert_eq!(
@@ -276,7 +276,7 @@ fn bytes_are_put_as_one_block_blob_and_read_back_within_a_bound() {
     assert_eq!(header(&upload, "content-type"), "application/octet-stream");
     assert_eq!(upload.body, b"bytes");
     let download = signed.download(1024);
-    assert_eq!((download.method, download.most), (Method::Get, 1024));
+    assert_eq!((download.method, download.most), (Method::Get, Some(1024)));
     assert_eq!(download.body, b"");
 }
 

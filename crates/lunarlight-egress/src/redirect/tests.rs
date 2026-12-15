@@ -92,7 +92,7 @@ fn a_redirect_on_the_same_origin_keeps_the_request_as_it_was() {
     };
     let next = next(&request, &moved(302, "https://api.example:443/c")).unwrap();
     assert_eq!(next.headers, request.headers);
-    assert_eq!(next.most, 7);
+    assert_eq!(next.most, Some(7));
     assert_eq!(next.addresses, None, "the next host is checked for itself");
 }
 

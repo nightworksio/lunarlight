@@ -38,7 +38,7 @@ fn a_token_request_is_a_sealed_form_accepting_json_alone() {
         Some("application/json")
     );
     assert_eq!(header(&request, "User-Agent"), None);
-    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(request.sealed);
     assert!(!format!("{request:?}").contains("gX1fBat3bV"));
 }
@@ -440,7 +440,7 @@ fn a_caller_narrows_the_answer_s_bound_and_names_its_agent() {
         .identified("app/1.0 (+https://app.example.com)")
         .request("https://server.example.com/token", &rfc_client())
         .unwrap();
-    assert_eq!(request.most, 16_384);
+    assert_eq!(request.most, Some(16_384));
     let names: Vec<&str> = request
         .headers
         .iter()
@@ -458,7 +458,7 @@ fn a_caller_narrows_the_answer_s_bound_and_names_its_agent() {
         .within(usize::MAX)
         .request("https://server.example.com/token", &rfc_client())
         .unwrap();
-    assert_eq!(wider.most, MOST_ANSWER_BYTES);
+    assert_eq!(wider.most, Some(MOST_ANSWER_BYTES));
 }
 
 #[test]
