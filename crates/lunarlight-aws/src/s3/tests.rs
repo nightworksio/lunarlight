@@ -121,10 +121,26 @@ fn an_object_is_read_whole_within_its_bound() {
     assert_eq!(object(answer(200, "kept"), 4), Ok(Some(b"kept".to_vec())));
     assert_eq!(object(answer(200, ""), 0), Ok(Some(vec![])));
     let large = object(answer(200, "kept"), 3).unwrap_err();
-    assert_eq!(large.reason(), S3Kind::TooLarge);
+    assert_eq!((large.reason(), large.most()), (S3Kind::TooLarge, Some(3)));
+    assert_eq!(
+        large.to_string(),
+        "the object holds more than the read takes, which is 3 bytes"
+    );
     let mut dropped = answer(200, "");
     dropped.body = None;
-    assert_eq!(object(dropped, 4).unwrap_err().kind(), "too_large");
+    let refused = object(dropped, 4).unwrap_err();
+    assert_eq!((refused.kind(), refused.most()), ("too_large", Some(4)));
+    // A body dropped below the bound names the limit that held.
+    let cut = object(answer(200, "kept").within(2), 4).unwrap_err();
+    assert_eq!(cut.most(), Some(2));
+    // A bound past what a usize holds is no limit of its own.
+    let mut whole = answer(200, "");
+    whole.body = None;
+    assert_eq!(
+        object(whole, u64::MAX).unwrap_err().most(),
+        Some(usize::MAX)
+    );
+    assert_eq!(object(answer(403, ""), 4).unwrap_err().most(), None);
 }
 
 #[test]

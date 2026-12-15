@@ -284,13 +284,32 @@ fn an_answer_longer_than_is_read_is_too_long() {
     let refused = SecretValue::read(answer(200, &long)).unwrap_err();
     assert_eq!(refused.reason(), SecretsKind::TooLong);
     assert_eq!(refused.kind(), "too_long");
+    assert_eq!(refused.most(), Some(MOST_ANSWER_BYTES));
     assert_eq!(
         refused.to_string(),
-        "Secrets Manager's answer is longer than is read"
+        format!(
+            "Secrets Manager's answer is longer than is read, which is {MOST_ANSWER_BYTES} bytes"
+        )
     );
+    // A body dropped below this crate's own limit names the one that held.
     let dropped = answer(200, r#"{"SecretString":"a"}"#).within(1);
     let refused = SecretValue::read(dropped).unwrap_err();
-    assert_eq!(refused.reason(), SecretsKind::TooLong);
+    assert_eq!(
+        (refused.reason(), refused.most()),
+        (SecretsKind::TooLong, Some(1))
+    );
+    assert_eq!(
+        refused.to_string(),
+        "Secrets Manager's answer is longer than is read, which is 1 bytes"
+    );
+    // One dropped by a client that reads more than this crate does names
+    // this crate's limit.
+    let mut wide = answer(200, "");
+    wide.body = None;
+    let refused = SecretValue::read(wide).unwrap_err();
+    assert_eq!(refused.most(), Some(MOST_ANSWER_BYTES));
+    let refusal = SecretValue::read(answer(404, "{}")).unwrap_err();
+    assert_eq!(refusal.most(), None);
     let filler = MOST_ANSWER_BYTES - r#"{"SecretString":""}"#.len();
     let whole = format!(r#"{{"SecretString":"{}"}}"#, "a".repeat(filler));
     assert_eq!(whole.len(), MOST_ANSWER_BYTES);

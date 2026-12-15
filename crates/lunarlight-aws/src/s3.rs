@@ -201,7 +201,8 @@ impl Bucket {
 /// # Errors
 ///
 /// [`S3Kind::TooLarge`] where the object holds more than `most` bytes, or
-/// more than the request read; [`S3Kind::Refused`] where S3 refused.
+/// more than the request read, naming the least of the two limits, the one
+/// that held; [`S3Kind::Refused`] where S3 refused.
 pub fn object(response: Response, most: u64) -> Result<Option<Vec<u8>>, S3Error> {
     if response.status == status::NOT_FOUND && absent(&response) {
         return Ok(None);
@@ -212,7 +213,10 @@ pub fn object(response: Response, most: u64) -> Result<Option<Vec<u8>>, S3Error>
     let fits = |body: &Vec<u8>| u64::try_from(body.len()).is_ok_and(|length| length <= most);
     match response.body {
         Some(body) if fits(&body) => Ok(Some(body)),
-        _ => Err(S3Error::new(S3Kind::TooLarge)),
+        _ => {
+            let bound = usize::try_from(most).unwrap_or(usize::MAX);
+            Err(S3Error::too_large(response.most.min(bound)))
+        }
     }
 }
 
@@ -348,6 +352,7 @@ pub struct S3Error {
     status: Option<u16>,
     code: Option<String>,
     said: Option<Quoted>,
+    most: Option<usize>,
 }
 
 impl S3Error {
@@ -357,6 +362,16 @@ impl S3Error {
             status: None,
             code: None,
             said: None,
+            most: None,
+        }
+    }
+
+    /// An object larger than the read: [`S3Kind::TooLarge`], naming `most`,
+    /// the most bytes of it that were read, the limit that held.
+    fn too_large(most: usize) -> Self {
+        Self {
+            most: Some(most),
+            ..Self::new(S3Kind::TooLarge)
         }
     }
 
@@ -391,6 +406,14 @@ impl S3Error {
     pub const fn said(&self) -> Option<&Quoted> {
         self.said.as_ref()
     }
+
+    /// The most bytes of an object that were read, where it held more: the
+    /// limit that held, the least of the request's as its client read it
+    /// and the bound [`object`] was given.
+    #[must_use]
+    pub const fn most(&self) -> Option<usize> {
+        self.most
+    }
 }
 
 impl fmt::Display for S3Error {
@@ -415,7 +438,13 @@ impl fmt::Display for S3Error {
                 }
                 Ok(())
             }
-            S3Kind::TooLarge => f.write_str("the object holds more than the read takes"),
+            S3Kind::TooLarge => {
+                f.write_str("the object holds more than the read takes")?;
+                if let Some(most) = self.most {
+                    write!(f, ", which is {most} bytes")?;
+                }
+                Ok(())
+            }
         }
     }
 }

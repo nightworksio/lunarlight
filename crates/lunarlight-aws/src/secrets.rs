@@ -210,7 +210,8 @@ impl SecretValue {
     /// the error's type where the answer names one, with what it said,
     /// withheld; [`SecretsKind::TooLong`] where the body of a success was
     /// dropped for being longer than the request reads, or is longer than
-    /// [`MOST_ANSWER_BYTES`]; and [`SecretsKind::Malformed`] where it is no
+    /// [`MOST_ANSWER_BYTES`], naming the least of the two limits, the one
+    /// that held; and [`SecretsKind::Malformed`] where it is no
     /// JSON object, names a member twice, holds a member of another type
     /// than Secrets Manager writes, a `SecretBinary` that is not base64, or
     /// no value at all.
@@ -311,7 +312,7 @@ fn answered(response: &Response) -> Result<SecretValue, SecretsError> {
         return Err(refusal(response.status, body));
     }
     let malformed = || SecretsError::new(SecretsKind::Malformed);
-    let body = body.ok_or_else(|| SecretsError::new(SecretsKind::TooLong))?;
+    let body = body.ok_or_else(|| SecretsError::too_long(response.most.min(MOST_ANSWER_BYTES)))?;
     let document = object(body).ok_or_else(malformed)?;
     let root = document.root();
     let read = |name: &str| text(&root, name);
@@ -454,6 +455,7 @@ pub struct SecretsError {
     code: Option<String>,
     said: Option<Quoted>,
     name: Option<String>,
+    most: Option<usize>,
 }
 
 impl SecretsError {
@@ -464,6 +466,16 @@ impl SecretsError {
             code: None,
             said: None,
             name: None,
+            most: None,
+        }
+    }
+
+    /// An answer longer than is read: [`SecretsKind::TooLong`], naming
+    /// `most`, the most bytes of it that were read, the limit that held.
+    fn too_long(most: usize) -> Self {
+        Self {
+            most: Some(most),
+            ..Self::new(SecretsKind::TooLong)
         }
     }
 
@@ -512,6 +524,14 @@ impl SecretsError {
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
     }
+
+    /// The most bytes of an answer that were read, where it was longer:
+    /// the limit that held, the least of the request's as its client read
+    /// it and [`MOST_ANSWER_BYTES`].
+    #[must_use]
+    pub const fn most(&self) -> Option<usize> {
+        self.most
+    }
 }
 
 impl fmt::Display for SecretsError {
@@ -533,7 +553,13 @@ impl fmt::Display for SecretsError {
                 }
                 Ok(())
             }
-            SecretsKind::TooLong => f.write_str("Secrets Manager's answer is longer than is read"),
+            SecretsKind::TooLong => {
+                f.write_str("Secrets Manager's answer is longer than is read")?;
+                if let Some(most) = self.most {
+                    write!(f, ", which is {most} bytes")?;
+                }
+                Ok(())
+            }
             SecretsKind::Malformed => {
                 f.write_str("Secrets Manager's answer is not a secret's value as it writes one")
             }

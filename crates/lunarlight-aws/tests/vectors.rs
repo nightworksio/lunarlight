@@ -10,7 +10,7 @@ mod runner {
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_aws::lambda::{self, RequestPayload};
     use lunarlight_aws::s3::{self, Bucket};
-    use lunarlight_aws::secrets::{GetSecretValue, SecretValue};
+    use lunarlight_aws::secrets::{GetSecretValue, SecretValue, SecretsError};
     use lunarlight_aws::{
         Credentials, Endpoint, Error, Escaping, PathForm, Payload, Presign, Rules, Signer,
         TokenPlace, Unkeyed, configured,
@@ -76,7 +76,33 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Answered {
         status: u16,
-        body: String,
+        body: Option<String>,
+        most_bytes: Option<usize>,
+    }
+
+    impl Answered {
+        /// The answer as a client hands it on: `body`, or none where it
+        /// was longer than the `most_bytes` that were read of it.
+        fn response(&self) -> Response {
+            match &self.body {
+                Some(body) => Response::new(self.status, Headers::new(), body.as_str()),
+                None => Response {
+                    body: None,
+                    most: self.most_bytes.unwrap(),
+                    ..Response::new(self.status, Headers::new(), "")
+                },
+            }
+        }
+    }
+
+    /// A refusal of Secrets Manager's answer as a vector expects it: its
+    /// kind, and the most bytes read of an answer too long.
+    fn secret_refused(error: &SecretsError) -> Json {
+        let mut refused = json!({ "error": error.kind() });
+        if let Some(most) = error.most() {
+            refused["most_bytes"] = json!(most);
+        }
+        refused
     }
 
     #[derive(Deserialize)]
@@ -387,9 +413,8 @@ mod runner {
             .collect()
     }
 
-    fn secret_answer(answered: &Answered) -> Result<Json, &'static str> {
-        let response = Response::new(answered.status, Headers::new(), answered.body.as_str());
-        let value = SecretValue::read(response).map_err(|e| e.kind())?;
+    fn secret_answer(answered: &Answered) -> Result<Json, Json> {
+        let value = SecretValue::read(answered.response()).map_err(|e| secret_refused(&e))?;
         // Nothing the value holds is shown by its `Debug`.
         let shown = format!("{value:?}");
         if let Some(text) = value.text().filter(|text| !text.expose().is_empty()) {
@@ -405,10 +430,9 @@ mod runner {
         }))
     }
 
-    fn secret_values(answered: &Answered) -> Result<Json, &'static str> {
-        let response = Response::new(answered.status, Headers::new(), answered.body.as_str());
-        let value = SecretValue::read(response).map_err(|e| e.kind())?;
-        let values = value.values().map_err(|e| e.kind())?;
+    fn secret_values(answered: &Answered) -> Result<Json, Json> {
+        let value = SecretValue::read(answered.response()).map_err(|e| secret_refused(&e))?;
+        let values = value.values().map_err(|e| secret_refused(&e))?;
         Ok(values
             .iter()
             .map(|(name, held)| {
@@ -508,14 +532,25 @@ mod runner {
             if let Some(said) = error.said() {
                 refused["said"] = json!(said.as_str());
             }
+            if let Some(most) = error.most() {
+                refused["most_bytes"] = json!(most);
+            }
             refused
         })
     }
 
     fn answer(input: &Input) -> Json {
-        if let Input::S3Answer(answered) = input {
-            return s3_answer(answered).map_or_else(|refused| refused, |ok| json!({ "ok": ok }));
-        }
+        let refused = match input {
+            Input::S3Answer(answered) => s3_answer(answered),
+            Input::SecretAnswer(answered) => secret_answer(answered),
+            Input::SecretValues(answered) => secret_values(answered),
+            _ => return kind_answer(input),
+        };
+        refused.map_or_else(|refused| refused, |ok| json!({ "ok": ok }))
+    }
+
+    /// The answer to a case whose error is its kind alone.
+    fn kind_answer(input: &Input) -> Json {
         let answered = match input {
             Input::Sign(signing) => signed(signing).map_err(Error::kind),
             Input::Presign(asked) => presigned(asked).map_err(Error::kind),
@@ -531,12 +566,12 @@ mod runner {
                 Ok(json!(configured(&named.service_id, var)))
             }
             Input::SecretRequest(asked) => secret_request(asked),
-            Input::SecretAnswer(answered) => secret_answer(answered),
-            Input::SecretValues(answered) => secret_values(answered),
             Input::LambdaRequest(event) => lambda_request(event),
             Input::LambdaResponse(answering) => lambda_response(answering),
             Input::S3Request(asked) => s3_request(asked),
-            Input::S3Answer(_) => unreachable!("an answer of S3's is answered above"),
+            Input::S3Answer(_) | Input::SecretAnswer(_) | Input::SecretValues(_) => {
+                unreachable!("an answer that names more than its kind is answered in `answer`")
+            }
         };
         match answered {
             Ok(answer) => json!({ "ok": answer }),
