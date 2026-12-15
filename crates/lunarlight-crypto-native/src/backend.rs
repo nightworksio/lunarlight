@@ -17,9 +17,9 @@ use std::fmt;
 use std::future::{Future, ready};
 
 use lunarlight_crypto::{
-    Algorithm, Cipher, CryptoError, Curve, KeyKind, Material, NONCE_LENGTH, PrivateKey, PublicKey,
-    Sealer, Sealing, SharedKey, Signer, SigningKey, TAG_LENGTH, Verifier, VerifyingKey,
-    ed25519_weak,
+    Algorithm, Cipher, CryptoError, Curve, Ed25519Pkcs8, KeyKind, Material, NONCE_LENGTH,
+    PrivateKey, PublicKey, Sealer, Sealing, SharedKey, Signer, SigningKey, TAG_LENGTH, Verifier,
+    VerifyingKey, ed25519_weak,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_rand::Random;
@@ -179,6 +179,20 @@ fn holds(
     signature::UnparsedPublicKey::new(algorithm, key)
         .verify(message, signature)
         .is_ok()
+}
+
+/// The Ed25519 key pair the PKCS#8 `der` holds, made from its seed as the
+/// crypto crate reads it, so that every way a key is written reads here
+/// as it does in every implementation. A key that carries a public key
+/// that is not the one its seed makes is refused: it would sign what
+/// nobody checks.
+fn ed25519_pair(der: &[u8]) -> Option<signature::Ed25519KeyPair> {
+    let key = Ed25519Pkcs8::read(der).ok()?;
+    match key.public() {
+        Some(public) => signature::Ed25519KeyPair::from_seed_and_public_key(key.seed(), public),
+        None => signature::Ed25519KeyPair::from_seed_unchecked(key.seed()),
+    }
+    .ok()
 }
 
 /// Whether `signature` is the Ed25519 signature of `message` by `key`,
@@ -370,9 +384,7 @@ impl<R: Random> Native<R> {
                         .and_then(|pair| pair.sign(&SystemRandom::new(), message).ok())
                         .map(|made| made.as_ref().to_vec())
                 } else if algorithm == Algorithm::Ed25519 {
-                    signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(der)
-                        .ok()
-                        .map(|pair| pair.sign(message).as_ref().to_vec())
+                    ed25519_pair(der).map(|pair| pair.sign(message).as_ref().to_vec())
                 } else {
                     // ECDSA over the other curve's hash, which neither
                     // library makes, and what is checked and never made,
@@ -402,8 +414,7 @@ impl<R: Random> Native<R> {
                 .and_then(|pair| PublicKey::ec(curve, pair.public_key().as_ref()).ok()),
             // Ed25519, the one kind left that a private key is: the crate
             // reads no other, and the library reads no other as Ed25519.
-            _ => signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(der)
-                .ok()
+            _ => ed25519_pair(der)
                 .and_then(|pair| PublicKey::ed25519(pair.public_key().as_ref()).ok()),
         };
         half.ok_or_else(|| CryptoError::Refused {
