@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "answer/github-pull-dated-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "dated": {
+        "pull": 4
+      }
+    },
+    "status": 404,
+    "headers": [
+      [
+        "Date",
+        "Sun, 08 Nov 2026 22:00:00 GMT"
+      ]
+    ],
+    "body": "{\"message\":\"Not Found\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

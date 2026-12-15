@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "flow/github-releases-total-not-said",
+  "input": {
+    "forge": "github",
+    "call": {
+      "counted": {
+        "of": "releases"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Total",
+            "1"
+          ]
+        ],
+        "body": "[{\"tag_name\": \"v1\", \"html_url\": \"https://example/v1\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "v1"
+        ],
+        "whole": true,
+        "total": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/releases?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

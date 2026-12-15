@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-merge-request-dated",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "dated": {
+        "pull": 4
+      }
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Date",
+        "Mon, 09 Nov 2026 08:30:15 GMT"
+      ]
+    ],
+    "body": "{\"id\": 1000, \"iid\": 4, \"title\": \"Draft: Refactor\", \"description\": \"Text\", \"state\": \"closed\", \"web_url\": \"https://gitlab.com/acme/app/-/merge_requests/4\", \"author\": {\"username\": \"dev\"}, \"draft\": false, \"merge_user\": null, \"merged_by\": null, \"merged_at\": null, \"closed_at\": \"2026-01-03T00:00:00Z\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"source_branch\": \"refactor\", \"target_branch\": \"main\", \"sha\": \"ccc\", \"labels\": [\"x\"]}"
+  },
+  "expect": {
+    "ok": {
+      "item": 4,
+      "date": "2026-11-09T08:30:15Z"
+    }
+  }
+}

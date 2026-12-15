@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "answer/github-release-dated-by-the-forges-clock",
+  "input": {
+    "forge": "github",
+    "call": {
+      "dated": {
+        "release": "v1"
+      }
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Date",
+        "Sun, 08 Nov 2026 22:00:00 GMT"
+      ]
+    ],
+    "body": "{\"tag_name\": \"v1\", \"html_url\": \"https://github.com/acme/app/releases/tag/v1\"}"
+  },
+  "expect": {
+    "ok": {
+      "item": "v1",
+      "date": "2026-11-08T22:00:00Z"
+    }
+  }
+}

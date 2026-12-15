@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-tags-total-that-is-no-number",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "counted": {
+        "of": "tags"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Total",
+            "1e3"
+          ]
+        ],
+        "body": "[{\"name\": \"v1\", \"commit\": {\"id\": \"abc\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "v1"
+        ],
+        "whole": true,
+        "total": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tags?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

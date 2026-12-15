@@ -17,16 +17,28 @@
 //!   there is none. What it finds is written `"unchanged"`, or `{ "found",
 //!   "whole", "validators" }`, each item written as in `pages/…` and the
 //!   validators of each page read as they are given.
+//! - `dated` `{ "<item>": <value> }`, a read of one item, `issue`, `pull`,
+//!   `commit` or `release`, named as the call of that name names it, which
+//!   keeps the `Date` its answer names. What it finds is written `{ "item",
+//!   "date" }`, the item by its key as `pages/…` writes a listed one (an
+//!   issue's or pull's number, a commit's sha, a release's tag) and the
+//!   date as RFC 3339 in UTC, or `null` where the answer names none; or
+//!   `null` where there is no such item.
+//! - `counted` `{ "of" }`, a listing as `relisted` names one, read whole.
+//!   What it finds is written `{ "found", "whole", "total" }`, as in
+//!   `pages/…` with how many the forge said the listing holds, or `null`
+//!   where it did not say.
 
 use lunarlight_forge::{
-    Error, Issue, Milestone, PullRequest, Release, Relisted, Relisting, Repository, Tag,
-    Validators, Which,
+    Commit, Dated, Dating, Error, Issue, Listed, Milestone, PullRequest, Release, Relisted,
+    Relisting, Repository, Tag, Validators, Which,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};
 
 use crate::call::{Made, made};
+use crate::item::time;
 use crate::runner::Input;
 
 /// The validators of a page, as a case writes them.
@@ -53,6 +65,8 @@ pub(crate) fn flow(
 ) -> Option<Result<Made, Error>> {
     Some(match name {
         "relisted" => relist(repository, read(value)),
+        "dated" => date(repository, value),
+        "counted" => count(repository, read(value)),
         _ => return None,
     })
 }
@@ -93,6 +107,78 @@ fn relist(repository: &Repository, asked: Relist) -> Result<Made, Error> {
             |m: &Milestone| json!(m.number()),
         ),
         other => panic!("no listing is relisted as {other}"),
+    })
+}
+
+/// The read `value` names, keeping its answer's `Date`.
+fn date(repository: &Repository, value: &Json) -> Result<Made, Error> {
+    let Some((name, value)) = value.as_object().and_then(|call| call.iter().next()) else {
+        panic!("a dated read names the read: {value}");
+    };
+    Ok(match name.as_str() {
+        "issue" => dated(repository.issue(read(value))?.dated(), |i: &Issue| {
+            json!(i.number())
+        }),
+        "pull" => dated(repository.pull(read(value))?.dated(), |p: &PullRequest| {
+            json!(p.number())
+        }),
+        "commit" => dated(
+            repository.commit(&read::<String>(value))?.dated(),
+            |c: &Commit| json!(c.sha()),
+        ),
+        "release" => dated(
+            repository.release(&read::<String>(value))?.dated(),
+            |r: &Release| json!(r.tag()),
+        ),
+        other => panic!("no read is dated as {other}"),
+    })
+}
+
+/// A read that keeps its answer's `Date`, what it finds written as a
+/// `dated` call writes it, the item by `write`: for a family whose reads
+/// are dated too.
+pub(crate) fn dated<T: 'static>(dating: Dating<T>, write: impl Fn(&T) -> Json + 'static) -> Made {
+    made(dating, move |found: &Option<Dated<T>>| match found {
+        None => Json::Null,
+        Some(dated) => json!({ "item": write(dated.item()), "date": time(dated.date()) }),
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Count {
+    of: String,
+}
+
+/// The listing `asked` names, with how many the forge says it holds.
+fn count(repository: &Repository, asked: Count) -> Result<Made, Error> {
+    Ok(match asked.of.as_str() {
+        "issues" => counted(repository.issues(Which::All), |i: &Issue| json!(i.number())),
+        "pulls" => counted(repository.pulls(Which::All), |p: &PullRequest| {
+            json!(p.number())
+        }),
+        "releases" => counted(repository.releases(), |r: &Release| json!(r.tag())),
+        "tags" => counted(repository.tags(), |t: &Tag| json!(t.name())),
+        "milestones" => counted(repository.milestones(Which::All), |m: &Milestone| {
+            json!(m.number())
+        }),
+        other => panic!("no listing is counted as {other}"),
+    })
+}
+
+/// A listing, what it finds written as a `counted` call writes it, each
+/// item by `key`: for a family whose listings say how many they hold.
+pub(crate) fn counted<T: 'static>(
+    list: lunarlight_forge::List<T>,
+    key: impl Fn(&T) -> Json + 'static,
+) -> Made {
+    made(list, move |found: &Option<Listed<T>>| match found {
+        None => Json::Null,
+        Some(listed) => json!({
+            "found": listed.items().iter().map(&key).collect::<Vec<_>>(),
+            "whole": listed.whole(),
+            "total": listed.total(),
+        }),
     })
 }
 

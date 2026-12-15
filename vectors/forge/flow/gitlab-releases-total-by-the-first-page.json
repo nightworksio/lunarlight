@@ -1,0 +1,60 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-releases-total-by-the-first-page",
+  "input": {
+    "forge": "gitlab",
+    "page": 2,
+    "call": {
+      "counted": {
+        "of": "releases"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Total",
+            "3"
+          ]
+        ],
+        "body": "[{\"tag_name\": \"v3\", \"_links\": {\"self\": \"https://gitlab.com/acme/app/-/releases/v3\"}}, {\"tag_name\": \"v2\", \"_links\": {\"self\": \"https://gitlab.com/acme/app/-/releases/v2\"}}]"
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Total",
+            "9"
+          ]
+        ],
+        "body": "[{\"tag_name\": \"v1\", \"_links\": {\"self\": \"https://gitlab.com/acme/app/-/releases/v1\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "v3",
+          "v2",
+          "v1"
+        ],
+        "whole": true,
+        "total": 3
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/releases?per_page=2",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/releases?per_page=2&page=2",
+          "body": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "answer/github-commit-dated-with-a-date-it-cannot-read",
+  "input": {
+    "forge": "github",
+    "call": {
+      "dated": {
+        "commit": "abc123"
+      }
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Date",
+        "2026-11-08T22:00:00Z"
+      ]
+    ],
+    "body": "{\"sha\": \"abc123\", \"html_url\": \"https://github.com/acme/app/commit/abc123\", \"commit\": {\"message\": \"Fix it\\n\\nLonger.\", \"author\": null, \"committer\": null}, \"author\": {\"login\": \"ada\", \"type\": \"User\"}, \"committer\": null, \"parents\": [{\"sha\": \"p1\"}, {\"sha\": \"p2\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "item": "abc123",
+      "date": null
+    }
+  }
+}
