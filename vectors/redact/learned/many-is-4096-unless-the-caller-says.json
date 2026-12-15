@@ -8,12 +8,27 @@
     "steps": [
       {
         "many": null
+      },
+      {
+        "keep": {
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB30"
+        }
+      },
+      {
+        "text": "a tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB30 b"
       }
     ]
   },
   "expect": {
     "ok": [
-      4096
+      4096,
+      null,
+      {
+        "text": "a [REDACTED] b",
+        "report": {
+          "known": 1
+        }
+      }
     ]
   }
 }

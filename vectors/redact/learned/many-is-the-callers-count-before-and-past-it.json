@@ -30,6 +30,9 @@
       },
       {
         "many": null
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB30 tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB31 tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB32"
       }
     ]
   },
@@ -40,7 +43,13 @@
       null,
       null,
       3,
-      2
+      2,
+      {
+        "text": "[REDACTED] [REDACTED] [REDACTED]",
+        "report": {
+          "known": 3
+        }
+      }
     ]
   }
 }
