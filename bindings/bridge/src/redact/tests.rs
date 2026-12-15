@@ -492,6 +492,8 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
         .unwrap()
         .spelled();
     assert_eq!(crowded.crowded(), None);
+    assert_eq!(crowded.many(), 1);
+    assert_eq!(Learned::new("{}", 4, &[]).unwrap().many(), 4096);
     crowded.keep(&secret("hunter2", None)).unwrap();
     crowded.keep(&secret("swordfish", None)).unwrap();
     assert_eq!(crowded.crowded(), Some(2));

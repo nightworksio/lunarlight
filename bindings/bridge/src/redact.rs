@@ -757,6 +757,13 @@ impl Learned {
         Ok(())
     }
 
+    /// How many values are many: the count `crowded_past` set, or the
+    /// crate's own, for a host to warn as it nears it.
+    #[must_use]
+    pub fn many(&self) -> usize {
+        self.0.many().get()
+    }
+
     /// How many values are held, where more are held than are many, told
     /// once each time it becomes so.
     #[must_use]
