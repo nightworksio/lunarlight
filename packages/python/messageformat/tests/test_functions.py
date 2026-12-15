@@ -76,7 +76,7 @@ def test_a_function_that_fails_says_why() -> None:
     assert [error.kind for error in formatted.errors] == ["bad_option", "unknown_function"]
     assert str(FunctionError("bad_operand")) == "bad_operand"
     with pytest.raises(ValueError, match="syntax_error is no kind of error a function gives"):
-        FunctionError("syntax_error")
+        raise FunctionError("syntax_error")
 
 
 def test_what_a_function_raises_else_is_raised_once() -> None:
@@ -87,8 +87,10 @@ def test_what_a_function_raises_else_is_raised_once() -> None:
         calls += 1
         raise RuntimeError("the price list is gone")
 
+    formatter = Formatter("en", False, {"own": broken})
+    message = Message.parse("{$x :own} {$x :own}")
     with pytest.raises(RuntimeError, match="the price list is gone"):
-        Formatter("en", False, {"own": broken}).format(Message.parse("{$x :own} {$x :own}"), {"x": 1})
+        formatter.format(message, {"x": 1})
     assert calls == 1
 
 
@@ -97,8 +99,9 @@ def test_a_function_is_a_message_function_or_a_callable() -> None:
         Formatter("en", False, {"own": 1})  # type: ignore[dict-item]
     message = Message.parse(".local $x = {x :own}\n.match $x\nx {{x}}\n* {{other}}")
     selects: Resolved = {"value": "x", "text": "x", "selects": True}
+    formatter = Formatter("en", False, {"own": lambda call: selects})
     with pytest.raises(TypeError, match="a function that selects is a MessageFunction"):
-        Formatter("en", False, {"own": lambda call: selects}).format(message)
+        formatter.format(message)
 
 
 @pytest.mark.parametrize(
@@ -134,8 +137,10 @@ def test_what_no_function_answers_is_refused(answer: object, raised: type[Except
         answered: Resolved = answer  # type: ignore[assignment]
         return answered
 
+    formatter = Formatter("en", False, {"own": own})
+    message = Message.parse("{$x :own} {$x :own}")
     with pytest.raises(raised, match=said):
-        Formatter("en", False, {"own": own}).format(Message.parse("{$x :own} {$x :own}"), {"x": 1})
+        formatter.format(message, {"x": 1})
     assert calls == 1
 
 
@@ -165,5 +170,6 @@ def test_what_no_selector_answers_is_refused(selected: object, said: str) -> Non
             return answered
 
     message = Message.parse(".local $x = {x :own}\n.match $x\nx {{x}}\n* {{other}}")
+    formatter = Formatter("en", False, {"own": Own()})
     with pytest.raises(TypeError, match=said):
-        Formatter("en", False, {"own": Own()}).format(message)
+        formatter.format(message)

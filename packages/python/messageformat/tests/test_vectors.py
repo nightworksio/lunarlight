@@ -216,7 +216,11 @@ def option(options: Mapping[str, Input], name: str) -> str:
     given = options.get(name)
     if given is None:
         return ""
-    return given.value if isinstance(given.value, str) else "[]" if isinstance(given.value, list) else str(given.value)
+    if isinstance(given.value, str):
+        return given.value
+    if isinstance(given.value, list):
+        return "[]"
+    return str(given.value)
 
 
 def bad(key: str) -> bool:
@@ -259,27 +263,24 @@ def misanswered(refusal: Exception) -> bool:
     return type(refusal) in (TypeError, ValueError) and MISANSWERED.fullmatch(str(refusal)) is not None
 
 
-def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any:
-    """What is asked of a message that is written: all that ``expected`` has."""
-    arguments = {
-        name: Number(value["number"]) if isinstance(value, dict) else value
-        for name, value in (asked.get("arguments") or {}).items()
-    }
-    selection = asked.get("selection")
-    if selection is not None and ("matches" not in selection or not set(selection) <= {"matches", "bad"}):
-        # A Selection holds its matches and its bad keys, and nothing else.
-        return expected
-    answering = Answering(asked.get("answer"), None if selection is None else Selection(**selection))
-    formatter = Formatter(asked.get("locale", "en"), asked.get("isolate"), {**CONFORMANCE, "test:answer": answering})
+def outcome(formatter: Formatter, text: str, syntax: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """What formatting ``text`` comes to: its text, parts and errors, the
+    errors of a message that cannot be read, or a refusal as a ``request``
+    where a function answered in no shape an answer has."""
     try:
-        formatted = formatter.format(Message.parse(asked["message"], syntax), arguments)
-        answer = {"text": formatted.text, "parts": formatted.parts, "errors": formatted.errors}
+        formatted = formatter.format(Message.parse(text, syntax), arguments)
+        return {"text": formatted.text, "parts": formatted.parts, "errors": formatted.errors}
     except Unreadable as refused:
-        answer = {"text": "", "parts": [], "errors": refused.errors}
+        return {"text": "", "parts": [], "errors": refused.errors}
     except (TypeError, ValueError) as refusal:
         if not misanswered(refusal):
             raise
-        answer = {"text": "", "parts": [], "errors": [], "refused": "request"}
+        return {"text": "", "parts": [], "errors": [], "refused": "request"}
+
+
+def questioned(answer: dict[str, Any]) -> Callable[[str, Any], Any]:
+    """How each question a vector asks of a written message is answered from
+    ``answer``."""
     kinds = [one.kind for one in answer["errors"]]
 
     def one(question: str, wanted: Any) -> Any:
@@ -293,7 +294,22 @@ def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any
             return wanted if any(kind in kinds for kind in wanted) else kinds
         raise AssertionError(f"{question} is nothing to ask")
 
-    return each(expected, one)
+    return one
+
+
+def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any:
+    """What is asked of a message that is written: all that ``expected`` has."""
+    arguments = {
+        name: Number(value["number"]) if isinstance(value, dict) else value
+        for name, value in (asked.get("arguments") or {}).items()
+    }
+    selection = asked.get("selection")
+    if selection is not None and ("matches" not in selection or not set(selection) <= {"matches", "bad"}):
+        # A Selection holds its matches and its bad keys, and nothing else.
+        return expected
+    answering = Answering(asked.get("answer"), None if selection is None else Selection(**selection))
+    formatter = Formatter(asked.get("locale", "en"), asked.get("isolate"), {**CONFORMANCE, "test:answer": answering})
+    return each(expected, questioned(outcome(formatter, asked["message"], syntax, arguments)))
 
 
 def answer(given: dict[str, Any], expected: Any) -> Any:
