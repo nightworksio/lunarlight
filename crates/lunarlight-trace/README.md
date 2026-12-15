@@ -89,7 +89,14 @@ assert!(!sent.contains("hunter2"));
   over a client of `lunarlight_http::Http`, an egress policy's among
   them. `Tracer::due` says when a flush is worth it. What is written
   is of one `Resource`, the service, and one `Scope`, the library
-  that wrote it down, and `otlp::json` writes it.
+  that wrote it down.
+- Each `Endpoint` says its `Encoding`: OTLP over HTTP in JSON, which
+  `otlp::json` writes, or in binary protobuf, which `otlp::proto`
+  writes by a hand-written encoder, each field by the number
+  `opentelemetry-proto` gives it at `PROTO_VERSION`; or OTLP over
+  gRPC, the same protobuf in a frame `grpc` writes, sent through a
+  client of HTTP/2 such as `lunarlight-trace-grpc`'s. A collector's
+  answer is read in the encoding it says it is written in.
 - `Metering` and `Meter`: what a service counts with a `Counter`
   and measures with a `Histogram`, each point told by attributes that
   pass through the redactor, at most as many sets of them as the
@@ -98,6 +105,8 @@ assert!(!sent.contains("hunter2"));
   never assumed: from when it started, or from the last time it was
   read. `Meter::collect` reads each `Metric` as it stands, and
   `Meter::flush` sends them, as `Tracer::flush` sends spans.
+  `Meter::prometheus` writes them as Prometheus' text exposition,
+  which `prometheus` writes, for a process that is scraped.
 - `Logging` and `Logger`: what a service writes of its work as a
   `LogRecord` of a `Severity`, its body and its attributes through
   the redactor, carrying the trace and the span it was written in, so

@@ -8,6 +8,7 @@ use crate::attribute::{Scrub, Value, scrubbed_all};
 use crate::limits::Limits;
 
 pub mod json;
+pub mod proto;
 
 /// The key of the attribute that names the service, which OTLP asks every
 /// resource for.

@@ -22,9 +22,10 @@ use lunarlight_clock::Clock;
 use lunarlight_http::{Http, HttpError, Response};
 
 use crate::attribute::{Attribute, Scrub, Value, scrubbed_all};
-use crate::export::{Counts, Endpoint, Export, ExportError, Signal, count, settled};
+use crate::export::{Counts, Encoding, Endpoint, Export, ExportError, Signal, count, settled};
 use crate::limits::Limits;
-use crate::otlp::{Resource, Scope, json};
+use crate::otlp::{Resource, Scope, json, proto};
+use crate::prometheus;
 use crate::tracer::nanos;
 
 /// The key of the attribute every point counted past the most sets of
@@ -654,7 +655,10 @@ impl Meter {
             return None;
         }
         let inner = &*self.0;
-        let body = json::metrics(&inner.resource, &inner.scope, &metrics).into_bytes();
+        let body = match endpoint.encoding() {
+            Encoding::Json => json::metrics(&inner.resource, &inner.scope, &metrics).into_bytes(),
+            _ => proto::metrics(&inner.resource, &inner.scope, &metrics),
+        };
         let mut counts = inner.counts();
         counts.ended = counts.ended.saturating_add(count(points));
         drop(counts);
@@ -721,6 +725,14 @@ impl Meter {
     #[must_use]
     pub fn counts(&self) -> Counts {
         *self.0.counts()
+    }
+
+    /// Every metric as Prometheus' text exposition reads it: counted from
+    /// when the meter started, whatever its temporality, so that reading
+    /// it starts no interval and takes nothing an export would send.
+    #[must_use]
+    pub fn prometheus(&self) -> String {
+        prometheus::text(&self.cumulative())
     }
 
     /// Adds the instrument `name` where the meter holds none of that name,

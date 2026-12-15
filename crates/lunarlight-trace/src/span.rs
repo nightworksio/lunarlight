@@ -27,6 +27,15 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// Every kind, in the order OTLP numbers them.
+    pub const ALL: [Self; 5] = [
+        Self::Internal,
+        Self::Server,
+        Self::Client,
+        Self::Producer,
+        Self::Consumer,
+    ];
+
     /// The number OTLP writes it as.
     #[must_use]
     pub const fn number(self) -> u8 {

@@ -124,7 +124,7 @@ fn an_endpoint_and_its_export_show_the_host_alone_and_no_part_of_a_token() {
     assert_eq!(endpoint.host(), "collector.example");
     assert_eq!(
         format!("{endpoint:?}"),
-        r#"Endpoint { host: "collector.example", .. }"#
+        r#"Endpoint { encoding: Json, host: "collector.example", .. }"#
     );
     let export = endpoint.export(Signal::Traces, 1, b"{}".to_vec());
     let shown = format!("{export:?}");
@@ -167,4 +167,90 @@ fn a_partial_success_is_read_by_the_count_of_its_signal() {
         Signal::ALL.map(Signal::records),
         ["spans", "data points", "log records"]
     );
+}
+
+/// An answer of `200` written as `media`, saying `headers` beside, of
+/// `body`.
+fn written(media: &str, headers: &[(&str, &str)], body: &[u8]) -> Response {
+    let mut said = Headers::new();
+    said.add("content-type", SecretText::plain(media));
+    for (name, value) in headers {
+        said.add(*name, SecretText::plain(*value));
+    }
+    Response::new(200, said, body.to_vec())
+}
+
+#[test]
+fn an_answer_is_read_in_the_encoding_it_says_it_is_written_in() {
+    // `partial_success { rejected_… 2 }`, in protobuf.
+    let partial = [0x0a, 0x02, 0x08, 0x02];
+    let protobuf = written(PROTOBUF, &[], &partial);
+    assert_eq!(settled(Signal::Logs, 5, &Ok(protobuf)), Ok(3));
+    let framed = written("application/grpc+proto", &[("grpc-status", "0")], &grpc::framed(&partial));
+    assert_eq!(settled(Signal::Metrics, 5, &Ok(framed)), Ok(3));
+    let unframed = written(GRPC, &[("grpc-status", "0")], &partial);
+    assert_eq!(settled(Signal::Metrics, 5, &Ok(unframed)), Ok(5));
+    let json = written(JSON, &[], br#"{"partialSuccess":{"rejectedSpans":"1"}}"#);
+    assert_eq!(settled(Signal::Traces, 5, &Ok(json)), Ok(4));
+}
+
+#[test]
+fn a_grpc_status_other_than_ok_fails_the_export_and_says_whether_to_wait() {
+    for (status, may_pass) in [("14", true), ("3", false), ("x", false)] {
+        let answer = written(GRPC, &[("grpc-status", status), ("grpc-message", "hunter2")], b"");
+        let failed = settled(Signal::Traces, 2, &Ok(answer)).unwrap_err();
+        assert_eq!(failed.kind(), "failed");
+        assert_eq!(failed.records(), 2);
+        assert_eq!(failed.signal(), Signal::Traces);
+        assert_eq!(failed.may_pass(), may_pass, "{status}");
+        assert!(!failed.to_string().contains("hunter2"));
+    }
+    // An answer of gRPC with no status at all is one of an unknown error.
+    let silent = written(GRPC, &[], b"");
+    let failed = settled(Signal::Traces, 1, &Ok(silent)).unwrap_err();
+    assert_eq!(
+        failed.to_string(),
+        "the collector answered with gRPC status 2, and 1 spans were lost"
+    );
+    for status in 0..20 {
+        let failed = ExportError::Failed {
+            signal: Signal::Logs,
+            status,
+            records: 1,
+        };
+        assert_eq!(failed.may_pass(), grpc::RETRYABLE.contains(&status));
+    }
+}
+
+#[test]
+fn each_encoding_writes_its_request_as_it_is_sent() {
+    let json = Endpoint::json("https://collector.example/v1/traces");
+    let protobuf = Endpoint::protobuf("https://collector.example/v1/traces");
+    let over_grpc = Endpoint::grpc("https://collector.example:4317", Signal::Logs);
+    assert_eq!(
+        [&json, &protobuf, &over_grpc].map(Endpoint::encoding),
+        Encoding::ALL
+    );
+    assert_eq!(Encoding::ALL.map(Encoding::name), ["json", "protobuf", "grpc"]);
+    let media = |endpoint: &Endpoint| {
+        let export = endpoint.export(Signal::Logs, 1, b"ab".to_vec());
+        let request = export.into_request();
+        let said = |name: &str| request.headers.get(name).map(|value| value.expose().to_string());
+        (said("content-type"), said("te"), request.body.clone(), request.url.expose().to_string())
+    };
+    assert_eq!(
+        media(&json),
+        (Some(JSON.to_owned()), None, b"ab".to_vec(), "https://collector.example/v1/traces".to_owned())
+    );
+    assert_eq!(media(&protobuf).0.as_deref(), Some(PROTOBUF));
+    assert_eq!(
+        media(&over_grpc),
+        (
+            Some(GRPC.to_owned()),
+            Some("trailers".to_owned()),
+            grpc::framed(b"ab"),
+            "https://collector.example:4317/opentelemetry.proto.collector.logs.v1.LogsService/Export".to_owned()
+        )
+    );
+    assert_eq!(over_grpc.host(), "collector.example");
 }

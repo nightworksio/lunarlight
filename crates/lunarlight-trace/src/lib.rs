@@ -88,7 +88,14 @@
 //!   over a client of `lunarlight_http::Http`, an egress policy's among
 //!   them. [`Tracer::due`] says when a flush is worth it. What is written
 //!   is of one [`Resource`], the service, and one [`Scope`], the library
-//!   that wrote it down, and [`otlp::json`] writes it.
+//!   that wrote it down.
+//! - Each [`Endpoint`] says its [`Encoding`]: OTLP over HTTP in JSON, which
+//!   [`otlp::json`] writes, or in binary protobuf, which [`otlp::proto`]
+//!   writes by a hand-written encoder, each field by the number
+//!   `opentelemetry-proto` gives it at [`PROTO_VERSION`]; or OTLP over
+//!   gRPC, the same protobuf in a frame [`grpc`] writes, sent through a
+//!   client of HTTP/2 such as `lunarlight-trace-grpc`'s. A collector's
+//!   answer is read in the encoding it says it is written in.
 //! - [`Metering`] and [`Meter`]: what a service counts with a [`Counter`]
 //!   and measures with a [`Histogram`], each point told by attributes that
 //!   pass through the redactor, at most as many sets of them as the
@@ -97,6 +104,8 @@
 //!   never assumed: from when it started, or from the last time it was
 //!   read. [`Meter::collect`] reads each [`Metric`] as it stands, and
 //!   [`Meter::flush`] sends them, as [`Tracer::flush`] sends spans.
+//!   [`Meter::prometheus`] writes them as Prometheus' text exposition,
+//!   which [`prometheus`] writes, for a process that is scraped.
 //! - [`Logging`] and [`Logger`]: what a service writes of its work as a
 //!   [`LogRecord`] of a [`Severity`], its body and its attributes through
 //!   the redactor, carrying the trace and the span it was written in, so
@@ -123,15 +132,19 @@
 mod attribute;
 mod context;
 mod export;
+pub mod grpc;
 mod id;
 mod limits;
 mod log;
 mod metric;
 pub mod otlp;
+pub mod prometheus;
 #[cfg(feature = "problem")]
 mod problem;
 mod queue;
 mod span;
+#[cfg(test)]
+mod tables;
 #[cfg(test)]
 mod testing;
 mod tracer;
@@ -141,7 +154,9 @@ pub use context::{
     MOST_MEMBERS, SpanContext, TRACEPARENT, TRACESTATE, TraceState, TraceStateError,
     TraceparentError, read_traceparent,
 };
-pub use export::{Counts, Endpoint, Export, ExportError, JSON, MOST_ANSWER, Signal};
+pub use export::{
+    Counts, Encoding, Endpoint, Export, ExportError, JSON, MOST_ANSWER, Signal,
+};
 pub use id::{SpanId, TraceId};
 pub use limits::Limits;
 pub use log::{LogParts, LogRecord, Logger, Logging, Severity};
@@ -149,6 +164,7 @@ pub use metric::{
     Counted, Counter, DEFAULT_BOUNDS, Data, Histogram, HistogramPoint, Meter, Metering, Metric,
     Number, NumberPoint, OVERFLOW, SECONDS_BOUNDS, Temporality,
 };
+pub use otlp::proto::{PROTO_VERSION, PROTOBUF};
 pub use otlp::{Resource, Scope};
 pub use span::{Kind, Span, SpanParts, SpanRecord, Status};
 pub use tracer::{Tracer, Tracing};

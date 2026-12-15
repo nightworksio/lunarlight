@@ -144,7 +144,7 @@ fn a_logger_and_its_logging_show_no_credential() {
     )
     .scope(Scope::new("acme"));
     let shown = format!("{logging:?}");
-    assert!(shown.starts_with(r#"Logging { service: "notes", endpoint: Endpoint { host: "collector.example", .. }"#));
+    assert!(shown.starts_with(r#"Logging { service: "notes", endpoint: Endpoint { encoding: Json, host: "collector.example", .. }"#));
     assert!(!shown.contains("hunter2"));
     let logger = logging.start(FakeClock::at(at(0)));
     logger.emit(Severity::Debug, "a", [("k", "v")], None);

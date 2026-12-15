@@ -1,0 +1,190 @@
+{
+  "DEFAULT_BOUNDS": [
+    0.0,
+    5.0,
+    10.0,
+    25.0,
+    50.0,
+    75.0,
+    100.0,
+    250.0,
+    500.0,
+    750.0,
+    1000.0,
+    2500.0,
+    5000.0,
+    7500.0,
+    10000.0
+  ],
+  "ENCODINGS": {
+    "grpc": "application/grpc",
+    "json": "application/json",
+    "protobuf": "application/x-protobuf"
+  },
+  "FIELDS": {
+    "AS_DOUBLE": 4,
+    "AS_INT": 6,
+    "BOOL_VALUE": 2,
+    "DATA_POINTS": 1,
+    "DOUBLE_VALUE": 4,
+    "HISTOGRAM_ATTRIBUTES": 9,
+    "HISTOGRAM_BOUNDS": 7,
+    "HISTOGRAM_BUCKETS": 6,
+    "HISTOGRAM_COUNT": 4,
+    "HISTOGRAM_LARGEST": 12,
+    "HISTOGRAM_SMALLEST": 11,
+    "HISTOGRAM_SUM": 5,
+    "INT_VALUE": 3,
+    "KEY": 1,
+    "LOG_ATTRIBUTES": 6,
+    "LOG_BODY": 5,
+    "LOG_DROPPED": 7,
+    "LOG_FLAGS": 8,
+    "LOG_OBSERVED": 11,
+    "LOG_SEVERITY_NUMBER": 2,
+    "LOG_SEVERITY_TEXT": 3,
+    "LOG_SPAN_ID": 10,
+    "LOG_TIME": 1,
+    "LOG_TRACE_ID": 9,
+    "METRIC_DESCRIPTION": 2,
+    "METRIC_HISTOGRAM": 9,
+    "METRIC_NAME": 1,
+    "METRIC_SUM": 7,
+    "METRIC_UNIT": 3,
+    "MONOTONIC": 3,
+    "NUMBER_ATTRIBUTES": 7,
+    "PARTIAL_SUCCESS": 1,
+    "POINT_START": 2,
+    "POINT_TIME": 3,
+    "RECORDS": 2,
+    "REJECTED": 1,
+    "REQUEST_RESOURCES": 1,
+    "RESOURCE": 1,
+    "RESOURCE_ATTRIBUTES": 1,
+    "SCOPE": 1,
+    "SCOPES": 2,
+    "SCOPE_NAME": 1,
+    "SCOPE_VERSION": 2,
+    "SPAN_ATTRIBUTES": 9,
+    "SPAN_DROPPED": 10,
+    "SPAN_END": 8,
+    "SPAN_FLAGS": 16,
+    "SPAN_KIND": 6,
+    "SPAN_NAME": 5,
+    "SPAN_PARENT_SPAN_ID": 4,
+    "SPAN_SPAN_ID": 2,
+    "SPAN_START": 7,
+    "SPAN_STATUS": 15,
+    "SPAN_TRACE_ID": 1,
+    "SPAN_TRACE_STATE": 3,
+    "STATUS_CODE": 3,
+    "STATUS_MESSAGE": 2,
+    "STRING_VALUE": 1,
+    "TEMPORALITY": 2,
+    "VALUE": 2
+  },
+  "GRPC": {
+    "message": "grpc-message",
+    "ok": 0,
+    "retryable": [
+      1,
+      4,
+      8,
+      10,
+      11,
+      14,
+      15
+    ],
+    "status": "grpc-status",
+    "unknown": 2
+  },
+  "KINDS": {
+    "client": 3,
+    "consumer": 5,
+    "internal": 1,
+    "producer": 4,
+    "server": 2
+  },
+  "LIMITS": {
+    "attributes": 128,
+    "batch": 512,
+    "records": 2048,
+    "series": 2000,
+    "value": 4096,
+    "wait_ms": 5000
+  },
+  "MOST_ANSWER": 65536,
+  "MOST_MEMBERS": 32,
+  "OVERFLOW": "otel.metric.overflow",
+  "PROMETHEUS": "text/plain; version=0.0.4; charset=utf-8",
+  "PROTO_VERSION": "1.12.0",
+  "SCOPE": "lunarlight-trace",
+  "SECONDS_BOUNDS": [
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.075,
+    0.1,
+    0.25,
+    0.5,
+    0.75,
+    1.0,
+    2.5,
+    5.0,
+    7.5,
+    10.0
+  ],
+  "SERVICE": "service.name",
+  "SEVERITIES": {
+    "debug": {
+      "number": 5,
+      "text": "DEBUG"
+    },
+    "error": {
+      "number": 17,
+      "text": "ERROR"
+    },
+    "fatal": {
+      "number": 21,
+      "text": "FATAL"
+    },
+    "info": {
+      "number": 9,
+      "text": "INFO"
+    },
+    "trace": {
+      "number": 1,
+      "text": "TRACE"
+    },
+    "warn": {
+      "number": 13,
+      "text": "WARN"
+    }
+  },
+  "SIGNALS": {
+    "logs": {
+      "grpc_path": "/opentelemetry.proto.collector.logs.v1.LogsService/Export",
+      "records": "log records"
+    },
+    "metrics": {
+      "grpc_path": "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export",
+      "records": "data points"
+    },
+    "traces": {
+      "grpc_path": "/opentelemetry.proto.collector.trace.v1.TraceService/Export",
+      "records": "spans"
+    }
+  },
+  "STATUSES": {
+    "error": 2,
+    "ok": 1,
+    "unset": 0
+  },
+  "TEMPORALITIES": {
+    "cumulative": 2,
+    "delta": 1
+  },
+  "TRACEPARENT": "traceparent",
+  "TRACESTATE": "tracestate"
+}

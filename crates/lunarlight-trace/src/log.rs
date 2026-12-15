@@ -12,10 +12,10 @@ use lunarlight_http::{Http, HttpError, Response};
 
 use crate::attribute::{Attribute, Scrub, Value, scrubbed_all, scrubbed_text};
 use crate::context::SpanContext;
-use crate::export::{Counts, Endpoint, Export, ExportError, Signal};
+use crate::export::{Counts, Encoding, Endpoint, Export, ExportError, Signal};
 use crate::id::{SpanId, TraceId};
 use crate::limits::Limits;
-use crate::otlp::{Resource, Scope, json};
+use crate::otlp::{Resource, Scope, json, proto};
 use crate::queue::{Queue, Queued};
 use crate::tracer::nanos;
 
@@ -207,8 +207,11 @@ impl Queued for LogRecord {
         self.time
     }
 
-    fn written(_: &Endpoint, resource: &Resource, scope: &Scope, records: &[Self]) -> Vec<u8> {
-        json::logs(resource, scope, records).into_bytes()
+    fn written(endpoint: &Endpoint, resource: &Resource, scope: &Scope, records: &[Self]) -> Vec<u8> {
+        match endpoint.encoding() {
+            Encoding::Json => json::logs(resource, scope, records).into_bytes(),
+            _ => proto::logs(resource, scope, records),
+        }
     }
 }
 

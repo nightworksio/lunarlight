@@ -7,6 +7,9 @@ use lunarlight_http::{HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value as Json;
 
+use crate::grpc::{self, GRPC, OK, STATUS};
+use crate::otlp::proto::{self, PROTOBUF};
+
 /// The most bytes of a collector's answer that are read: its partial
 /// success, or the words of its refusal, which are a few hundred.
 pub const MOST_ANSWER: usize = 64 << 10;
@@ -63,16 +66,55 @@ impl Signal {
     }
 }
 
-/// A collector's address for one signal, OTLP over HTTP, and the headers
-/// each request to it carries, such as the key it is let in by.
+/// How what is sent is written, and so how a collector's answer is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Encoding {
+    /// OTLP over HTTP in JSON.
+    Json,
+    /// OTLP over HTTP in binary protobuf.
+    Protobuf,
+    /// OTLP over gRPC: binary protobuf in a gRPC frame, over HTTP/2.
+    Grpc,
+}
+
+impl Encoding {
+    /// Every encoding.
+    pub const ALL: [Self; 3] = [Self::Json, Self::Protobuf, Self::Grpc];
+
+    /// Its word, the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Json => "json",
+            Self::Protobuf => "protobuf",
+            Self::Grpc => "grpc",
+        }
+    }
+
+    /// The media type a request of it says its body is.
+    #[must_use]
+    pub const fn media_type(self) -> &'static str {
+        match self {
+            Self::Json => JSON,
+            Self::Protobuf => PROTOBUF,
+            Self::Grpc => GRPC,
+        }
+    }
+}
+
+/// A collector's address for one signal, how what is sent to it is
+/// written, and the headers each request to it carries, such as the key it
+/// is let in by.
 ///
 /// A collector's address often carries a token, in its query or before
 /// its host, and its headers the key it lets a service in by, so the whole
 /// address is held as a secret, however it was handed over, and so is
-/// each header's value. It shows its host alone.
+/// each header's value. It shows its encoding and its host alone.
 #[derive(Clone)]
 pub struct Endpoint {
     url: SecretText,
+    encoding: Encoding,
     host: String,
     headers: Vec<(String, SecretText)>,
 }
@@ -83,13 +125,44 @@ impl Endpoint {
     /// of it is held as a secret, which a request shows redacted.
     #[must_use]
     pub fn json(url: impl Into<SecretText>) -> Self {
-        let url: SecretText = url.into();
-        let whole = url.expose();
+        Self::of(&url.into(), "", Encoding::Json)
+    }
+
+    /// The collector at `url`, the whole address what is held is posted to
+    /// as OTLP in binary protobuf, as `https://collector.example/v1/traces`:
+    /// the encoding every collector takes, and the smaller. The whole of it
+    /// is held as a secret.
+    #[must_use]
+    pub fn protobuf(url: impl Into<SecretText>) -> Self {
+        Self::of(&url.into(), "", Encoding::Protobuf)
+    }
+
+    /// The collector at `origin`, as `https://collector.example:4317`,
+    /// called over gRPC at the path of the service that takes `signal`: a
+    /// request that only a client of HTTP/2 that hands back an answer's
+    /// trailers sends, as `lunarlight-trace-grpc`'s does. The whole address
+    /// is held as a secret.
+    #[must_use]
+    pub fn grpc(origin: impl Into<SecretText>, signal: Signal) -> Self {
+        Self::of(&origin.into(), grpc::path(signal), Encoding::Grpc)
+    }
+
+    /// The collector at `url` with `path` after it, written in `encoding`.
+    fn of(url: &SecretText, path: &str, encoding: Encoding) -> Self {
+        let mut whole = url.expose().to_string();
+        whole.push_str(path);
         Self {
             host: host_of(&whole).to_owned(),
-            url: SecretText::secret(Secret::new(whole.to_string())),
+            url: SecretText::secret(Secret::new(whole)),
+            encoding,
             headers: Vec::new(),
         }
+    }
+
+    /// How what is sent to it is written.
+    #[must_use]
+    pub const fn encoding(&self) -> Encoding {
+        self.encoding
     }
 
     /// The host its address names, without its port, the one part of it
@@ -120,23 +193,29 @@ impl Endpoint {
         }
     }
 
-    /// The request that posts `body`, written as OTLP in JSON.
+    /// The request that posts `body`, written in its encoding: framed, and
+    /// saying that it reads the answer's trailers, over gRPC.
     fn request(&self, body: Vec<u8>) -> Request {
-        let request = Request::new(Method::Post, self.url.clone())
-            .header("content-type", SecretText::plain(JSON))
-            .body(body)
-            .at_most(MOST_ANSWER);
+        let grpc = self.encoding == Encoding::Grpc;
+        let body = if grpc { grpc::framed(&body) } else { body };
+        let mut request = Request::new(Method::Post, self.url.clone())
+            .header("content-type", SecretText::plain(self.encoding.media_type()));
+        if grpc {
+            request = request.header("te", SecretText::plain("trailers"));
+        }
+        let request = request.body(body).at_most(MOST_ANSWER);
         self.headers.iter().fold(request, |request, (name, value)| {
             request.header(name.clone(), value.clone())
         })
     }
 }
 
-/// Its host alone: the rest of its address and its headers may each carry
-/// a credential.
+/// Its encoding and its host alone: the rest of its address and its
+/// headers may each carry a credential.
 impl fmt::Debug for Endpoint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Endpoint")
+            .field("encoding", &self.encoding)
             .field("host", &self.host)
             .finish_non_exhaustive()
     }
@@ -282,6 +361,15 @@ pub enum ExportError {
         /// How many records the request sent.
         records: usize,
     },
+    /// The collector answered over gRPC with a status other than `OK`.
+    Failed {
+        /// What was sent.
+        signal: Signal,
+        /// The gRPC status it answered with.
+        status: u32,
+        /// How many records the request sent.
+        records: usize,
+    },
 }
 
 impl ExportError {
@@ -292,6 +380,7 @@ impl ExportError {
         match self {
             Self::Unanswered { .. } => "unanswered",
             Self::Refused { .. } => "refused",
+            Self::Failed { .. } => "failed",
         }
     }
 
@@ -299,7 +388,9 @@ impl ExportError {
     #[must_use]
     pub const fn signal(&self) -> Signal {
         match self {
-            Self::Unanswered { signal, .. } | Self::Refused { signal, .. } => *signal,
+            Self::Unanswered { signal, .. }
+            | Self::Refused { signal, .. }
+            | Self::Failed { signal, .. } => *signal,
         }
     }
 
@@ -307,13 +398,16 @@ impl ExportError {
     #[must_use]
     pub const fn records(&self) -> usize {
         match self {
-            Self::Unanswered { records, .. } | Self::Refused { records, .. } => *records,
+            Self::Unanswered { records, .. }
+            | Self::Refused { records, .. }
+            | Self::Failed { records, .. } => *records,
         }
     }
 
     /// Whether the next request may fare better, as OTLP says of a
     /// collector that is busy or unreached: one that was never made, timed
-    /// out or broke off, or was refused with `429`, `502`, `503` or `504`.
+    /// out or broke off, was refused with `429`, `502`, `503` or `504`, or
+    /// failed with a gRPC status OTLP says may be retried.
     /// A caller waits before it flushes again where it may.
     #[must_use]
     pub const fn may_pass(&self) -> bool {
@@ -323,6 +417,8 @@ impl ExportError {
                 UnansweredKind::Unconnected | UnansweredKind::Broken | UnansweredKind::TimedOut
             ),
             Self::Refused { status, .. } => matches!(status, 429 | 502 | 503 | 504),
+            // Those `grpc::RETRYABLE` lists.
+            Self::Failed { status, .. } => matches!(status, 1 | 4 | 8 | 10 | 11 | 14 | 15),
         }
     }
 }
@@ -348,6 +444,12 @@ impl fmt::Display for ExportError {
                 f,
                 "the collector answered {status}, and {records} {lost} were lost"
             ),
+            Self::Failed {
+                status, records, ..
+            } => write!(
+                f,
+                "the collector answered with gRPC status {status}, and {records} {lost} were lost"
+            ),
         }
     }
 }
@@ -357,35 +459,65 @@ impl std::error::Error for ExportError {}
 /// What `answer` says came of `records` records of `signal` sent: how
 /// many the collector took, which is all of them but those its partial
 /// success says it did not.
+///
+/// An answer is read as it says it is written: a gRPC answer, which says
+/// its status in `grpc-status`, by that status and the message it frames;
+/// one in protobuf as protobuf; any other as JSON. A collector answers in
+/// the encoding it was sent, so the endpoint need not be asked.
 pub(crate) fn settled(
     signal: Signal,
     records: usize,
     answer: &Result<Response, HttpError>,
 ) -> Result<usize, ExportError> {
-    match answer {
-        Err(error) => Err(ExportError::Unanswered {
-            signal,
-            unanswered: error.unanswered(),
-            records,
-        }),
-        Ok(response) if !response.succeeded() => Err(ExportError::Refused {
-            signal,
-            status: response.status,
-            records,
-        }),
-        Ok(response) => Ok(records.saturating_sub(rejected(signal, response))),
-    }
+    let response = match answer {
+        Err(error) => {
+            return Err(ExportError::Unanswered {
+                signal,
+                unanswered: error.unanswered(),
+                records,
+            });
+        }
+        Ok(response) if !response.succeeded() => {
+            return Err(ExportError::Refused {
+                signal,
+                status: response.status,
+                records,
+            });
+        }
+        Ok(response) => response,
+    };
+    let body = response.body.as_deref().unwrap_or_default();
+    let said = |name: &str| response.headers.get(name).map(SecretText::expose);
+    let media = said("content-type").map(|media| media.to_ascii_lowercase());
+    let media = media.as_deref().unwrap_or_default();
+    let grpc_status = said(STATUS);
+    let rejected = if grpc_status.is_some() || media.starts_with(GRPC) {
+        let status = grpc::status(grpc_status.as_deref().map(String::as_str));
+        if status != OK {
+            // Its `grpc-message` is the collector's words, which are not
+            // kept: they may say back what was sent.
+            return Err(ExportError::Failed {
+                signal,
+                status,
+                records,
+            });
+        }
+        grpc::unframed(body).map_or(0, proto::rejected)
+    } else if media.starts_with(PROTOBUF) {
+        proto::rejected(body)
+    } else {
+        json_rejected(signal, body)
+    };
+    let rejected = usize::try_from(rejected).unwrap_or(usize::MAX);
+    Ok(records.saturating_sub(rejected))
 }
 
-/// How many records a collector's answer says it did not take: its
+/// How many records a collector's answer in JSON says it did not take: its
 /// `partialSuccess`'s count of those rejected, a number or a number in a
 /// string as proto3's JSON writes one; none where it says nothing that can
 /// be read.
-fn rejected(signal: Signal, response: &Response) -> usize {
-    let read: Option<Json> = response
-        .body
-        .as_deref()
-        .and_then(|body| serde_json::from_slice(body).ok());
+fn json_rejected(signal: Signal, body: &[u8]) -> u64 {
+    let read: Option<Json> = serde_json::from_slice(body).ok();
     let rejected = read.as_ref().and_then(|read| {
         read.get("partialSuccess")
             .and_then(|partial| partial.get(signal.rejected()))
@@ -396,7 +528,6 @@ fn rejected(signal: Signal, response: &Response) -> usize {
                 .as_u64()
                 .or_else(|| rejected.as_str().and_then(|text| text.parse().ok()))
         })
-        .and_then(|rejected| usize::try_from(rejected).ok())
         .unwrap_or_default()
 }
 

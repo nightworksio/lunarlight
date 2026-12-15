@@ -12,10 +12,10 @@ use lunarlight_rand::Random;
 
 use crate::attribute::{Scrub, Value};
 use crate::context::SpanContext;
-use crate::export::{Counts, Endpoint, Export, ExportError, Signal};
+use crate::export::{Counts, Encoding, Endpoint, Export, ExportError, Signal};
 use crate::id::{SpanId, TraceId};
 use crate::limits::Limits;
-use crate::otlp::{Resource, Scope, json};
+use crate::otlp::{Resource, Scope, json, proto};
 use crate::queue::{Queue, Queued};
 use crate::span::{Kind, Span, SpanRecord};
 
@@ -162,12 +162,15 @@ impl Queued for SpanRecord {
     }
 
     fn written(
-        _: &Endpoint,
+        endpoint: &Endpoint,
         resource: &Resource,
         scope: &Scope,
         records: &[Self],
     ) -> Vec<u8> {
-        json::traces(resource, scope, records).into_bytes()
+        match endpoint.encoding() {
+            Encoding::Json => json::traces(resource, scope, records).into_bytes(),
+            _ => proto::traces(resource, scope, records),
+        }
     }
 }
 
