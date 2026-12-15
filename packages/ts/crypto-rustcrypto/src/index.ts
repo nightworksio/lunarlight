@@ -51,6 +51,7 @@ export {
     BundleError,
     type BundleReason,
     type Bundling,
+    FLOOR_PKCS12_ITERATIONS,
     MOST_PKCS12_ITERATIONS,
     PKCS12_ITERATIONS,
     PKCS12_SALT_LENGTH,

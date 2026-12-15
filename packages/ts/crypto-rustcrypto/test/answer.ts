@@ -139,6 +139,7 @@ export async function answer(input: Fields): Promise<unknown> {
                 'password',
                 'name',
                 'iterations',
+                'below_floor',
                 'drawn',
             ]),
         );
@@ -373,6 +374,7 @@ async function bundle(input: Fields): Promise<unknown> {
         password: Secret.of(text(input['password'])),
         ...('name' in input ? { name: text(input['name']) } : {}),
         ...('iterations' in input ? { iterations: Number(input['iterations']) } : {}),
+        ...(input['below_floor'] === true ? { belowFloor: true } : {}),
     };
     const written = await bundled(certificate, key, bundling, drawing(text(input['drawn'])));
     return base64(written.expose());

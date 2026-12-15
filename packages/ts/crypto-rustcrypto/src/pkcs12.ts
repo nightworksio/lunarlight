@@ -41,6 +41,13 @@ const { NULL, OCTET_STRING, OID, SEQUENCE, SET, explicit, implicit, integer, tag
 export const PKCS12_ITERATIONS = 10_000;
 
 /**
+ * The fewest iterations a key of a bundle is derived with, unless the bundling asks for fewer by
+ * name with `belowFloor`: OpenSSL's and .NET's default too, so that a password on a bundle costs a
+ * guess as much as their bundles do.
+ */
+export const FLOOR_PKCS12_ITERATIONS = 10_000;
+
+/**
  * The most iterations a key of a bundle is derived with. .NET reads a bundle whose derivations take
  * at most 1,000,000 iterations in all, and a bundle derives three keys; and Cloudflare Workers'
  * WebCrypto derives none past 100,000, so every implementation writes what the others do.
@@ -77,25 +84,33 @@ const BMP_STRING = tag('universal', false, 30);
 
 /**
  * How a bundle is written: under which password, which may be empty, filed under which name, and
- * with how many iterations its keys are derived, {@link PKCS12_ITERATIONS} where it says none.
+ * with how many iterations its keys are derived, {@link PKCS12_ITERATIONS} where it says none, and
+ * at least {@link FLOOR_PKCS12_ITERATIONS} unless `belowFloor` says otherwise.
  */
 export interface Bundling {
     readonly password: Secret;
     readonly name?: string;
     readonly iterations?: number;
+    /**
+     * Whether it is written even where its iterations are fewer than the floor. It is for a test,
+     * which writes bundles by the hundred, and for a reader that takes fewer iterations and cannot
+     * be changed. A bundle written so is as cheap to guess the password of as its iterations say.
+     */
+    readonly belowFloor?: boolean;
 }
 
 /** Why a bundle is not written, by its name in every language. */
-export type BundleReason = 'iterations' | 'name' | 'unpaired';
+export type BundleReason = 'iterations' | 'below_floor' | 'name' | 'unpaired';
 
 const BUNDLE_SAYS: Readonly<Record<BundleReason, string>> = {
     iterations: `a bundle's keys are derived with 1 to ${MOST_PKCS12_ITERATIONS} iterations`,
+    below_floor: `a bundle's keys are derived with at least ${FLOOR_PKCS12_ITERATIONS} iterations, unless it is written below the floor`,
     name: "a bundle's name is of at least one character, each of Unicode's first plane",
     unpaired: 'the key is not the one the certificate is for',
 };
 
 /**
- * Why a bundle is not written: `iterations`, `name` or `unpaired`. A key whose public half is not
+ * Why a bundle is not written: `iterations`, `below_floor`, `name` or `unpaired`. A key whose public half is not
  * worked out here, and a source that gives no random bytes, are refused with a `CryptoError`.
  */
 export class BundleError extends Error {
@@ -112,8 +127,8 @@ export class BundleError extends Error {
 /**
  * `certificate` and `key` in a PKCS#12 bundle written as `bundling` says, its salts and IVs drawn
  * from `random`, the host's where none is given. It holds the private key, so it is answered as a
- * secret, named as the key is. It throws the {@link BundleError} `iterations` or `name` where
- * `bundling` asks for what is not written, `unpaired` where `key` is not the key `certificate` is
+ * secret, named as the key is. It throws the {@link BundleError} `iterations`, `below_floor` or
+ * `name` where `bundling` asks for what is not written, `unpaired` where `key` is not the key `certificate` is
  * for, and a `CryptoError` where its public half is not worked out here (`refused`) or `random`
  * gives no bytes (`unsealable`), asked in that order.
  */
@@ -126,6 +141,9 @@ export async function bundled(
     const iterations = bundling.iterations ?? PKCS12_ITERATIONS;
     if (!Number.isInteger(iterations) || iterations < 1 || iterations > MOST_PKCS12_ITERATIONS) {
         throw new BundleError('iterations');
+    }
+    if (bundling.belowFloor !== true && iterations < FLOOR_PKCS12_ITERATIONS) {
+        throw new BundleError('below_floor');
     }
     const name = bundling.name === undefined ? undefined : bmp(bundling.name);
     if (!(await publicOf(key)).equals(certificate.key())) {

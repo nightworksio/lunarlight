@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import { tables, vectorsOf } from '../../tools/files.ts';
 import {
     BundleError,
+    FLOOR_PKCS12_ITERATIONS,
     MOST_PKCS12_ITERATIONS,
     PKCS12_ITERATIONS,
     PKCS12_SALT_LENGTH,
@@ -143,6 +144,20 @@ test('what a bundle cannot hold is refused in its order', async () => {
         const asked = bundled(CERTIFICATE, KEY, { password, iterations, name: '' }, counting());
         expect(await refused(asked)).toBe('iterations');
     }
+    // Fewer iterations than the floor, refused where the bundling does not ask for them by name and
+    // before the name is, and none still refused where it does.
+    for (const iterations of [1, FLOOR_PKCS12_ITERATIONS - 1]) {
+        const asked = bundled(CERTIFICATE, KEY, { password, iterations, name: '' }, counting());
+        expect(await refused(asked)).toBe('below_floor');
+        const below = { password, iterations, belowFloor: true };
+        expect(await refused(bundled(CERTIFICATE, KEY, below, counting()))).toBeUndefined();
+    }
+    const none = { password, iterations: 0, belowFloor: true };
+    expect(await refused(bundled(CERTIFICATE, KEY, none, counting()))).toBe('iterations');
+    const unasked = { password, iterations: 1, belowFloor: false };
+    expect(await refused(bundled(CERTIFICATE, KEY, unasked, counting()))).toBe('below_floor');
+    const floor = { password, iterations: FLOOR_PKCS12_ITERATIONS };
+    expect(await refused(bundled(CERTIFICATE, KEY, floor, counting()))).toBeUndefined();
     for (const name of ['', '\u{1f600}', 'a\uD800']) {
         expect(await refused(bundled(CERTIFICATE, KEY, { password, name }, counting()))).toBe(
             'name',
@@ -164,13 +179,14 @@ test('what a bundle cannot hold is refused in its order', async () => {
 
 test('the host draws a bundle of its own each time', async () => {
     const password = Secret.of('');
-    const one = await bundled(CERTIFICATE, KEY, { password, iterations: 1 });
-    const other = await bundled(CERTIFICATE, KEY, { password, iterations: 1 });
+    const one = await bundled(CERTIFICATE, KEY, { password, iterations: 1, belowFloor: true });
+    const other = await bundled(CERTIFICATE, KEY, { password, iterations: 1, belowFloor: true });
     expect(one.expose()).not.toEqual(other.expose());
 });
 
 test('a refusal is named and says why', () => {
-    for (const kind of ['iterations', 'name', 'unpaired'] as const) {
+    expect(new BundleError('below_floor').message).toContain(String(FLOOR_PKCS12_ITERATIONS));
+    for (const kind of ['iterations', 'below_floor', 'name', 'unpaired'] as const) {
         const error = new BundleError(kind);
         expect(error.kind).toBe(kind);
         expect(error.name).toBe('BundleError');
@@ -180,6 +196,7 @@ test('a refusal is named and says why', () => {
 
 test('a bundle is written with the iterations and the salts the Rust crate writes it with', () => {
     expect(tables('crypto-rustcrypto')['PKCS12']).toEqual({
+        floor_iterations: FLOOR_PKCS12_ITERATIONS,
         iterations: PKCS12_ITERATIONS,
         most_iterations: MOST_PKCS12_ITERATIONS,
         salt_length: PKCS12_SALT_LENGTH,

@@ -86,9 +86,11 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   their `friendlyName`, and the whole held to an HMAC-SHA256 under RFC
   7292's derivation of a key, its iterations left out at one, as
   `macData` takes one by default. The password may be empty; its keys take
-  10,000 iterations unless `iterations` names 1 to 100,000. It throws a
-  `BundleError` of `iterations`, `name` (empty, or past Unicode's first
-  plane) or `unpaired`, or a `CryptoError` of `refused` or `unsealable`.
+  10,000 iterations unless `iterations` names 10,000
+  (`FLOOR_PKCS12_ITERATIONS`) to 100,000, or from 1 where `belowFloor`
+  asks for fewer than the floor, for a test or a reader that cannot be
+  changed. It throws a `BundleError` of `iterations`, `below_floor`,
+  `name` (empty, or past Unicode's first plane) or `unpaired`, or a `CryptoError` of `refused` or `unsealable`.
   Its salts and IVs are drawn from `crypto.getRandomValues` unless a source
   of bytes is handed in.
 - `drawn` draws a private key of a kind, so that a certificate made for a
