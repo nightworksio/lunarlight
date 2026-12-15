@@ -469,31 +469,48 @@ fn teams(head: &Head, text: &str, link: Option<&Message>, first: bool) -> String
     if mentions {
         body.push(block(&mentioned));
     }
+    let entities = if mentions { entities } else { Vec::new() };
+    New::Object(vec![
+        ("type", New::String("message")),
+        (
+            "attachments",
+            New::Array(vec![card(body, None, entities, CARD_VERSION)]),
+        ),
+    ])
+    .compact()
+}
+
+/// The attachment of an Adaptive Card that names `version` and shows
+/// `body`, then `actions` where it has any, pinging the people `entities`
+/// mention (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-reference#adaptive-card>).
+/// A message to Teams, a post's and an answer's alike, carries its words
+/// as such a card, so each is written the one way here.
+pub(crate) fn card<'a>(
+    body: Vec<New<'a>>,
+    actions: Option<New<'a>>,
+    entities: Vec<New<'a>>,
+    version: &'a str,
+) -> New<'a> {
     let mut card = vec![
         ("$schema", New::String(CARD_SCHEMA)),
         ("type", New::String("AdaptiveCard")),
-        ("version", New::String(CARD_VERSION)),
+        ("version", New::String(version)),
         ("body", New::Array(body)),
     ];
-    if mentions {
+    if let Some(actions) = actions {
+        card.push(("actions", actions));
+    }
+    if !entities.is_empty() {
         card.push((
             "msteams",
             New::Object(vec![("entities", New::Array(entities))]),
         ));
     }
-    let card = New::Object(card);
     New::Object(vec![
-        ("type", New::String("message")),
-        (
-            "attachments",
-            New::Array(vec![New::Object(vec![
-                ("contentType", New::String(CARD)),
-                ("contentUrl", New::Null),
-                ("content", card),
-            ])]),
-        ),
+        ("contentType", New::String(CARD)),
+        ("contentUrl", New::Null),
+        ("content", New::Object(card)),
     ])
-    .compact()
 }
 
 /// A Matrix message: its plain body and its HTML, mentioning the users the

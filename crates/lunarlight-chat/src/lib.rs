@@ -84,11 +84,18 @@
 mod act;
 mod answer;
 mod bot;
+mod button;
+mod commands;
+mod conversation;
 mod error;
+mod forum;
 mod history;
 mod inbox;
 mod limits;
+mod lookup;
 mod mention;
+mod note;
+mod pinned;
 mod post;
 #[cfg(feature = "problem")]
 mod problem;

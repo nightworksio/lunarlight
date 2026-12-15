@@ -81,6 +81,16 @@ impl Explain for Error {
                 UNPOSTED,
                 "Read the chat's code for the refusal, and change the request or the target.",
             ),
+            Kind::BadButton | Kind::TooManyButtons => (
+                "A button is not one the chat shows.",
+                UNASKED,
+                "Give each button a label and a link or an id the chat takes, and a message no more buttons than the chat shows.",
+            ),
+            Kind::BadName | Kind::TooManyChoices => (
+                "A name or a list of choices is not one the chat takes.",
+                UNASKED,
+                "Name each thread, command, option and role as the chat names one, and offer no more choices than it shows.",
+            ),
             Kind::Unvouched | Kind::Unread => (
                 "What came in is not a command or a press its chat vouched for.",
                 UNHEARD,
@@ -237,6 +247,18 @@ mod tests {
             ),
         ] {
             explained(&error, what, means);
+        }
+    }
+
+    #[test]
+    fn each_kind_of_a_button_or_a_name_says_what_it_means_and_what_to_do() {
+        for (kind, what) in [
+            (Kind::BadButton, "A button is not"),
+            (Kind::TooManyButtons, "A button is not"),
+            (Kind::BadName, "A name or a list"),
+            (Kind::TooManyChoices, "A name or a list"),
+        ] {
+            explained(&Error::of(kind, Vendor::Discord), what, UNASKED);
         }
     }
 

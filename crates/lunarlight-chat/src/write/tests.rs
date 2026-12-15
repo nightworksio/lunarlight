@@ -457,3 +457,30 @@ fn a_teams_bot_s_message_is_held_to_its_bytes_as_utf16() {
     assert!(single(bot.clone(), utf8).unwrap() > 1);
     assert_eq!(single(webhook, utf8), Ok(1));
 }
+
+#[test]
+fn a_card_shows_its_actions_after_its_body_and_names_its_version() {
+    let actions = New::Array(vec![New::Object(vec![
+        ("type", New::String("Action.OpenUrl")),
+        ("title", New::String("Open")),
+        ("url", New::String("https://example.org/")),
+    ])]);
+    let written: Json = serde_json::from_str(
+        &card(vec![block("Text")], Some(actions), Vec::new(), "1.5").compact(),
+    )
+    .unwrap();
+    assert_eq!(
+        written,
+        json!({
+            "contentType": CARD,
+            "contentUrl": null,
+            "content": {
+                "$schema": CARD_SCHEMA,
+                "type": "AdaptiveCard",
+                "version": "1.5",
+                "body": [{ "type": "TextBlock", "text": "Text", "wrap": true }],
+                "actions": [{ "type": "Action.OpenUrl", "title": "Open", "url": "https://example.org/" }],
+            },
+        })
+    );
+}

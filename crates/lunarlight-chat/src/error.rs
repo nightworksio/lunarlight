@@ -95,6 +95,18 @@ pub enum Kind {
     /// A delivery is not what its service sends in: not its form or its
     /// JSON, or naming no place, member or answer of the service's own.
     Unread,
+    /// A button is not one the vendor shows: its label, its link or its id
+    /// is empty, longer than the vendor takes, or not written as the
+    /// vendor writes one.
+    BadButton,
+    /// A message carries more buttons than its vendor shows.
+    TooManyButtons,
+    /// A name is not one the vendor takes: a thread's, a command's, an
+    /// option's or a role's, empty, longer than the vendor takes, or not
+    /// written as the vendor writes one.
+    BadName,
+    /// An answer offers more choices than its vendor shows.
+    TooManyChoices,
 }
 
 impl Kind {
@@ -130,6 +142,10 @@ impl Kind {
             Self::Refused => "refused",
             Self::Unvouched => "unvouched",
             Self::Unread => "unread",
+            Self::BadButton => "bad_button",
+            Self::TooManyButtons => "too_many_buttons",
+            Self::BadName => "bad_name",
+            Self::TooManyChoices => "too_many_choices",
         }
     }
 }
@@ -173,6 +189,10 @@ impl fmt::Display for Kind {
             Self::Refused => "the vendor refused the request",
             Self::Unvouched => "the delivery is not vouched for as its service vouches for one",
             Self::Unread => "the delivery is not one its service sends in",
+            Self::BadButton => "a button is not one the vendor shows",
+            Self::TooManyButtons => "the message carries more buttons than the vendor shows",
+            Self::BadName => "the name is not one the vendor takes",
+            Self::TooManyChoices => "the answer offers more choices than the vendor shows",
         })
     }
 }

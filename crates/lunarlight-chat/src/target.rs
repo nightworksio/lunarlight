@@ -227,6 +227,9 @@ pub struct Target {
     pub(crate) priority: Option<u8>,
     pub(crate) marking: String,
     pub(crate) single: bool,
+    /// Whether it posts into a Discord forum, where each post opens a
+    /// thread of its own and every message after the first is in it.
+    pub(crate) forum: bool,
 }
 
 impl Target {
@@ -241,6 +244,7 @@ impl Target {
             priority: None,
             marking: crate::history::MARKING.to_owned(),
             single: false,
+            forum: false,
         }
     }
 

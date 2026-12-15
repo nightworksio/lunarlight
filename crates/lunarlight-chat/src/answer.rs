@@ -68,6 +68,9 @@ pub struct Posted {
     vendor: Vendor,
     id: Option<String>,
     permalink: Option<String>,
+    /// The thread the message is in, where the vendor names one apart from
+    /// the channel it was posted to: a Discord forum post's thread.
+    thread: Option<String>,
 }
 
 impl Posted {
@@ -86,6 +89,7 @@ impl Posted {
             vendor,
             id: Some(id.to_owned()),
             permalink: None,
+            thread: None,
         })
     }
 
@@ -96,6 +100,7 @@ impl Posted {
             vendor,
             id: Some(id),
             permalink,
+            thread: None,
         }
     }
 
@@ -183,6 +188,7 @@ impl Target {
                 vendor,
                 permalink: self.permalink(document.as_ref(), id.as_deref()),
                 id,
+                thread: None,
             });
         }
         let code = coded(self, document.as_ref(), response);
