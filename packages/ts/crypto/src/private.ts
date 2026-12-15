@@ -190,20 +190,6 @@ export class PrivateKey extends HoldsSecret {
     }
 
     /**
-     * The 32 bytes of seed an Ed25519 key is, for the code that signs with it, and nothing where it
-     * is a key of another kind. It leaves the key through a method whose name starts with `expose`,
-     * as the DER does, and is a copy, which the caller may wipe once it has signed.
-     */
-    exposeEd25519Seed(): Bytes | undefined {
-        // The kind was read from this structure, so each part of it is where it was then; a key of
-        // another kind holds a structure where an Ed25519 key holds its seed.
-        const info = new Reader(whole(this.exposePkcs8(), SEQUENCE));
-        info.version();
-        info.element(SEQUENCE);
-        return whole(info.element(OCTET_STRING), OCTET_STRING)?.slice();
-    }
-
-    /**
      * The public point an EC key carries beside its private value, as RFC 5915 tags it `[1]`, and
      * nothing where it carries none or is a key of another kind. It was read as a point on the
      * key's curve when the key was, so it is one. For a VAPID key.

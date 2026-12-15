@@ -112,8 +112,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   (`takesFrom` moves the floor).
 - `PrivateKey` is read from PKCS#8, PKCS#1 or SEC1, each handed over as a
   `SecretBytes`, from PEM, or from a JWK, and held as PKCS#8;
-  `exposePkcs8` hands out a copy, and `exposeEd25519Seed` a copy of an
-  Ed25519 key's seed alone. A key that cannot be read is refused when it is
+  `exposePkcs8` hands out a copy, and `Ed25519Pkcs8` reads an Ed25519
+  key's seed and the public key it carries out of it, as the crate's reader
+  does, for an implementation that imports the seed alone after
+  `ED25519_PKCS8_PREFIX`. A key that cannot be read is refused when it is
   made. `String`, `JSON.stringify` and Node's `inspect` show the secret's
   name and never the key; `SharedKey`, the secret of an HMAC, made of a
   `SecretBytes` or of a `Secret`'s text, is shown the same way. Each key is

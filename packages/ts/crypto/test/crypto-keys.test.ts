@@ -134,36 +134,16 @@ describe('a key read or made', () => {
     });
 });
 
-describe('an Ed25519 key', () => {
-    test('exposes its seed alone, as a copy', async () => {
-        const der = decoded(PKCS8);
-        const key = PrivateKey.fromPkcs8(SecretBytes.of(der));
-        const seed = key.exposeEd25519Seed() ?? new Uint8Array();
-        expect(seed).toEqual(der.subarray(-32));
-        seed.fill(0);
-        expect(key.exposeEd25519Seed()).toEqual(der.subarray(-32));
-
-        // Version 1, which carries the public key after the seed.
-        const v1 = write(
-            SEQUENCE,
-            bytes(0x02, 0x01, 0x01),
-            der.subarray(5),
-            bytes(0x81, 0x01, 0x00),
-        );
-        expect(PrivateKey.fromPkcs8(SecretBytes.of(v1)).exposeEd25519Seed()).toEqual(
-            der.subarray(-32),
-        );
-
+describe('an EC key', () => {
+    test('hands out its point as a copy of its own, and an Ed25519 key none', async () => {
         const ec = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
             'sign',
         ]);
         const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', ec.privateKey));
         const other = PrivateKey.fromPkcs8(SecretBytes.of(pkcs8));
-        expect(other.exposeEd25519Seed()).toBeUndefined();
-        // The seed, and an EC key's point, are each a copy of their own, which holds nothing of
-        // the rest of the key.
-        expect(key.exposeEd25519Seed()?.buffer.byteLength).toBe(32);
+        // The point is a copy of its own, which holds nothing of the rest of the key.
         expect(other.ecPoint()?.buffer.byteLength).toBe(65);
+        const key = PrivateKey.fromPkcs8(SecretBytes.of(decoded(PKCS8)));
         expect(key.ecPoint()).toBeUndefined();
     });
 });
