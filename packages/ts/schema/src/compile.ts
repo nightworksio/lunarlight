@@ -79,6 +79,23 @@ export interface Keywords {
 /** One schema, read: `true`, which every value meets, `false`, which none does, or its keywords. */
 export type Compiled = boolean | Keywords;
 
+/**
+ * @internal Whether `text` is of `format`, a `regex` compiled to at most `pattern` instructions, or
+ * `undefined` where the format asserts nothing: what `./formats` gives a schema that asserts them.
+ */
+export type Formats = (format: string, text: string, pattern: number) => boolean | undefined;
+
+/** The parts of a schema, which one that asserts formats shares with the one it was made of. */
+interface Parts {
+    readonly compiled: readonly Compiled[];
+    readonly places: readonly (readonly [number, Pointer])[];
+    readonly documents: readonly string[];
+    readonly roots: readonly number[];
+    readonly entry: number;
+    readonly limits: Limits;
+    readonly formats: Formats | undefined;
+}
+
 /** Keywords that ask nothing. */
 function blank(): Keywords {
     return {
@@ -148,15 +165,18 @@ export class Schema {
     readonly roots: readonly number[];
     /** @internal The schema checked against. */
     readonly entry: number;
+    /** @internal What reads `format` as an assertion, where the schema asserts it. */
+    readonly formats: Formats | undefined;
     readonly #limits: Limits;
 
-    private constructor(index: Index, compiled: readonly Compiled[], entry: number) {
-        this.compiled = compiled;
-        this.places = index.places.map((place) => [place.document, place.pointer] as const);
-        this.documents = index.texts.map((text) => text.name);
-        this.roots = [...index.roots];
-        this.entry = entry;
-        this.#limits = index.limits;
+    private constructor(parts: Parts) {
+        this.compiled = parts.compiled;
+        this.places = parts.places;
+        this.documents = parts.documents;
+        this.roots = parts.roots;
+        this.entry = parts.entry;
+        this.#limits = parts.limits;
+        this.formats = parts.formats;
     }
 
     /**
@@ -213,7 +233,15 @@ export class Schema {
         }
         const index = new Index(texts, limits);
         const compiled = index.places.map((place) => readSchema(index, place));
-        const schema = new Schema(index, compiled, held(index.roots, first));
+        const schema = new Schema({
+            compiled,
+            places: index.places.map((place) => [place.document, place.pointer] as const),
+            documents: index.texts.map((text) => text.name),
+            roots: [...index.roots],
+            entry: held(index.roots, first),
+            limits,
+            formats: undefined,
+        });
         schema.#acyclic();
         return schema;
     }
@@ -221,6 +249,27 @@ export class Schema {
     /** The limits it was read within, which a check is held to too. */
     limits(): Limits {
         return this.#limits;
+    }
+
+    /**
+     * Whether `format` asserts: whether it is a schema `assertingFormats` of
+     * `@nightworksio/lunarlight-schema/formats` made.
+     */
+    assertsFormats(): boolean {
+        return this.formats !== undefined;
+    }
+
+    /** @internal The same schema, with `format` read as an assertion by `formats`. */
+    asserting(formats: Formats): Schema {
+        return new Schema({
+            compiled: this.compiled,
+            places: this.places,
+            documents: this.documents,
+            roots: this.roots,
+            entry: this.entry,
+            limits: this.#limits,
+            formats,
+        });
     }
 
     /**

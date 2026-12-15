@@ -3,6 +3,7 @@
 // is its first directory, which `cases.ts` hands over as `kind`.
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
+import { assertingFormats } from '../src/formats.ts';
 import {
     compare,
     type Constant,
@@ -25,8 +26,15 @@ export function answer(input: Fields): unknown {
             read(fields(rest, ['documents', 'entry', 'limits']));
             return null;
         case 'check': {
-            const { value, ...reading } = fields(rest, ['documents', 'entry', 'limits', 'value']);
-            const failure = read(reading).check(text(value));
+            const { value, formats, ...reading } = fields(rest, [
+                'documents',
+                'entry',
+                'limits',
+                'value',
+                'formats',
+            ]);
+            const schema = formats === true ? assertingFormats(read(reading)) : read(reading);
+            const failure = schema.check(text(value));
             return failure === undefined
                 ? null
                 : {
@@ -35,6 +43,15 @@ export function answer(input: Fields): unknown {
                       at: failure.at,
                       span: [...failure.span],
                   };
+        }
+        case 'format': {
+            const read = fields(rest, ['format', 'texts']);
+            const schema = assertingFormats(
+                Schema.read(JSON.stringify({ format: text(read['format']) })),
+            );
+            return list(read['texts']).map(
+                (each) => schema.check(JSON.stringify(text(each))) === undefined,
+            );
         }
         case 'model':
             return written(read(fields(rest, ['documents', 'entry', 'limits'])).model());

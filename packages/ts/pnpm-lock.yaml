@@ -774,9 +774,15 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-calendar':
+        specifier: workspace:^
+        version: link:../calendar
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
+      '@nightworksio/lunarlight-ip':
+        specifier: workspace:^
+        version: link:../ip
       '@nightworksio/lunarlight-json':
         specifier: workspace:^
         version: link:../json

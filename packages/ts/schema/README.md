@@ -35,7 +35,25 @@ compare(panel.model(), panel.model()); // [], and each change with whom it break
   `$dynamicRef`, `$dynamicAnchor`, `$vocabulary`, `unevaluatedItems` and
   `unevaluatedProperties`. A schema that uses any other, anywhere, is a
   `SchemaError` of the kind `untaken` that names the keyword and its place.
-  `format` and the content keywords assert nothing.
+  `format` and the content keywords assert nothing, as 2020-12 reads them by
+  default.
+- The entry `@nightworksio/lunarlight-schema/formats` asserts `format` where a
+  caller asks, as the crate's `Schema::asserting_formats` does:
+  `assertingFormats(schema)` is the same schema with a string of one of the
+  19 `FORMATS` that is not of it off by `format`, each read as its RFC writes
+  it, host names in any script by IDNA2008. It is an entry of its own, as
+  IDNA2008's tables weigh more than the rest of the package, and it needs
+  `@nightworksio/lunarlight-calendar` and `-ip` besides.
+
+```ts
+import { Schema } from '@nightworksio/lunarlight-schema';
+import { assertingFormats } from '@nightworksio/lunarlight-schema/formats';
+
+const schema = assertingFormats(Schema.read('{"format": "date-time"}'));
+schema.check('"yesterday"'); // a Failure: keyword 'format'
+schema.assertsFormats(); // true
+```
+
 - A pattern is read as the part of ECMA-262's `u` mode every language reads
   alike, and searched for by the machine the crate carries, in time linear in
   the text, not by `RegExp`; lookaround, backreferences and Unicode properties

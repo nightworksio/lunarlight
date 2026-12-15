@@ -1,0 +1,158 @@
+// Punycode (RFC 3492), which writes a label in any script in the letters, digits and hyphens DNS
+// takes, after `xn--`, as the Rust crate writes and reads it. Every sum is held below 2^32, as the
+// crate's are: a stranger's label can name a code point or a place past any integer, and such a
+// label is refused rather than read.
+
+/** The parameters RFC 3492 (section 5) sets for IDNA. */
+const BASE = 36;
+const T_MIN = 1;
+const T_MAX = 26;
+const SKEW = 38;
+const DAMP = 700;
+const INITIAL_BIAS = 72;
+const INITIAL_N = 128;
+
+/** One past the most a sum may be, as the crate's sums are of 32 bits. */
+const PAST = 2 ** 32;
+
+/**
+ * The code points `text` writes, or `undefined` where it writes none: a digit that is no digit, a
+ * number past 32 bits, a code point that is none or is ASCII, or a number cut short.
+ */
+export function decode(text: string): number[] | undefined {
+    const at = text.lastIndexOf('-');
+    const basic = at < 0 ? '' : text.slice(0, at);
+    const encoded = at < 0 ? text : text.slice(at + 1);
+    if (!/^[\u0000-\u007f]*$/u.test(basic)) {
+        return undefined;
+    }
+    const output = Array.from(basic, (character) => character.charCodeAt(0));
+    let n = INITIAL_N;
+    let i = 0;
+    let bias = INITIAL_BIAS;
+    let next = 0;
+    while (next < encoded.length) {
+        const old = i;
+        let weight = 1;
+        for (let k = BASE; ; k += BASE) {
+            const digit = digitOf(encoded.charCodeAt(next));
+            next += 1;
+            if (digit === undefined) {
+                return undefined;
+            }
+            i += digit * weight;
+            // A weight past 32 bits is refused here, before it is read again, as the crate
+            // refuses it when it is reached: the digit after it is read first, or is none.
+            if (i >= PAST || weight >= PAST) {
+                return undefined;
+            }
+            const t = threshold(k, bias);
+            if (digit < t) {
+                break;
+            }
+            weight *= BASE - t;
+        }
+        const length = output.length + 1;
+        bias = adapt(i - old, length, old === 0);
+        n += Math.floor(i / length);
+        i %= length;
+        if (n > 0x10_ffff || (n >= 0xd800 && n <= 0xdfff)) {
+            return undefined;
+        }
+        output.splice(i, 0, n);
+        i += 1;
+    }
+    return output;
+}
+
+/**
+ * The code points `codes` written in Punycode, their ASCII first as it is, or `undefined` where a
+ * count passes 32 bits.
+ */
+export function encode(codes: readonly number[]): string | undefined {
+    let output = codes
+        .filter((code) => code < 0x80)
+        .map((code) => String.fromCharCode(code))
+        .join('');
+    const basic = output.length;
+    if (basic > 0) {
+        output += '-';
+    }
+    let n = INITIAL_N;
+    let delta = 0;
+    let bias = INITIAL_BIAS;
+    let handled = basic;
+    while (handled < codes.length) {
+        let least = Infinity;
+        for (const code of codes) {
+            if (code >= n && code < least) {
+                least = code;
+            }
+        }
+        delta += (least - n) * (handled + 1);
+        n = least;
+        // Past this, a code point adds at most one, and no text holds 2^32 of them.
+        if (delta >= PAST) {
+            return undefined;
+        }
+        for (const code of codes) {
+            if (code < n) {
+                delta += 1;
+            }
+            if (code === n) {
+                let q = delta;
+                for (let k = BASE; ; k += BASE) {
+                    const t = threshold(k, bias);
+                    if (q < t) {
+                        break;
+                    }
+                    output += digitFor(t + ((q - t) % (BASE - t)));
+                    q = Math.floor((q - t) / (BASE - t));
+                }
+                output += digitFor(q);
+                bias = adapt(delta, handled + 1, handled === basic);
+                delta = 0;
+                handled += 1;
+            }
+        }
+        delta += 1;
+        n += 1;
+    }
+    return output;
+}
+
+/** The threshold of the digit at `k`, held between `T_MIN` and `T_MAX`. */
+export function threshold(k: number, bias: number): number {
+    return Math.min(Math.max(k - bias, T_MIN), T_MAX);
+}
+
+/** The bias after a code point is written (RFC 3492, section 6.1). */
+function adapt(delta: number, points: number, first: boolean): number {
+    let scaled = Math.floor(delta / (first ? DAMP : 2));
+    scaled += Math.floor(scaled / points);
+    let k = 0;
+    while (scaled > ((BASE - T_MIN) * T_MAX) >> 1) {
+        scaled = Math.floor(scaled / (BASE - T_MIN));
+        k += BASE;
+    }
+    return k + Math.floor(((BASE - T_MIN + 1) * scaled) / (scaled + SKEW));
+}
+
+/** The value of a digit: `a` to `z` in either case, then `0` to `9`. */
+function digitOf(code: number): number | undefined {
+    if (code >= 0x61 && code <= 0x7a) {
+        return code - 0x61;
+    }
+    if (code >= 0x41 && code <= 0x5a) {
+        return code - 0x41;
+    }
+    if (code >= 0x30 && code <= 0x39) {
+        return code - 0x30 + 26;
+    }
+    return undefined;
+}
+
+/** The digit of a value below `BASE`, in lower case. */
+function digitFor(value: number): string {
+    return value < 26 ? String.fromCharCode(0x61 + value) : String.fromCharCode(0x30 + value - 26);
+}

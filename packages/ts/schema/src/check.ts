@@ -179,8 +179,28 @@ class Run {
             return asserted;
         }
         return (
-            this.#kindly(id, keywords, value, deeper) ?? this.#combined(id, keywords, value, deeper)
+            this.#kindly(id, keywords, value, deeper) ??
+            this.#combined(id, keywords, value, deeper) ??
+            this.#formatted(id, keywords, value)
         );
+    }
+
+    /**
+     * `format`, where the schema asserts it: a string not of the format it names, where that is one
+     * of the formats asserted. It is applied last, as it comes last of the keywords, and each
+     * character of the string is a work, as each is read once.
+     */
+    #formatted(id: number, keywords: Keywords, value: Held): Found | undefined {
+        const formats = this.#schema.formats;
+        const said = value.said;
+        if (formats === undefined || keywords.format === undefined || said.kind !== 'string') {
+            return undefined;
+        }
+        this.#spend(characters(said.text) + 1);
+        const pattern = this.#schema.limits().mostPattern();
+        return formats(keywords.format, said.text, pattern) === false
+            ? off(id, 'format', value)
+            : undefined;
     }
 
     /** The keywords of the kind of value `value` is: a number's, a string's, an array's, an object's. */

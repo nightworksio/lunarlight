@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-schema",
-  "description": "A JSON document checked against a JSON Schema (2020-12), the schema read into a model of types, and two models compared for what a change breaks, as the Rust crate does each",
+  "description": "A JSON document checked against a JSON Schema (2020-12), its formats asserted where a caller asks, the schema read into a model of types, and two models compared for what a change breaks, as the Rust crate does each",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",
@@ -16,6 +16,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./formats": {
+      "types": "./dist/formats.d.ts",
+      "default": "./dist/formats.js"
     }
   },
   "files": [
@@ -27,7 +31,9 @@
   },
   "dependencies": {
     "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-calendar": "workspace:^",
     "@nightworksio/lunarlight-http": "workspace:^",
+    "@nightworksio/lunarlight-ip": "workspace:^",
     "@nightworksio/lunarlight-json": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^"
   }
