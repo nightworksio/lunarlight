@@ -212,7 +212,7 @@ fn github_lists_one_tool_s_alerts_at_a_time() {
         url(github
             .alerts(Some(AlertTool::SecretScanning), Which::All)
             .unwrap()),
-        "https://api.github.com/repos/a/b/secret-scanning/alerts?per_page=100"
+        "https://api.github.com/repos/a/b/secret-scanning/alerts?per_page=100&hide_secret=true"
     );
     for (tool, body) in [
         (AlertTool::CodeScanning, CODE_ALERT),
@@ -549,4 +549,107 @@ fn a_gitlab_project_named_by_its_number_is_not_asked() {
         numbered.alerts(None, Which::All).unwrap_err().reason(),
         Kind::Unsupported
     );
+}
+
+#[test]
+fn an_alert_names_its_repository_and_when_it_was_confirmed_where_the_forge_does() {
+    let alert = read(AlertTool::CodeScanning, CODE_ALERT);
+    assert_eq!((alert.repository(), alert.confirmed()), (None, None));
+    let named = CODE_ALERT.replace(
+        r#""number": 4,"#,
+        r#""number": 4, "repository": {"id": 1, "full_name": "acme/app"},"#,
+    );
+    assert_eq!(
+        read(AlertTool::CodeScanning, &named).repository(),
+        Some("acme/app")
+    );
+    let mut node = vulnerability("gid://gitlab/Vulnerability/1", "CONFIRMED", "SAST");
+    node["confirmedAt"] = json!("2026-01-01T12:00:00Z");
+    node["project"] = json!({"fullPath": "g/sub/p"});
+    let alert = serde_json::from_value::<gitlab::Node>(node)
+        .unwrap()
+        .read()
+        .unwrap();
+    assert_eq!(alert.repository(), Some("g/sub/p"));
+    assert_eq!(
+        alert.confirmed().map(|at| at.to_string()).as_deref(),
+        Some("2026-01-01T12:00:00Z")
+    );
+    let mut node = vulnerability("gid://gitlab/Vulnerability/1", "CONFIRMED", "SAST");
+    node["confirmedAt"] = json!("then");
+    let refused = serde_json::from_value::<gitlab::Node>(node)
+        .unwrap()
+        .read()
+        .unwrap_err();
+    assert_eq!(refused.reason(), Kind::Malformed);
+}
+
+#[test]
+fn an_organization_s_alerts_are_listed_one_tool_at_a_time_on_github() {
+    let organization = Api::github().organization("acme").unwrap();
+    let url = |tool, which| shown(&first(organization.alerts(Some(tool), which).unwrap())).0;
+    assert_eq!(
+        url(AlertTool::CodeScanning, Which::Open),
+        "https://api.github.com/orgs/acme/code-scanning/alerts?per_page=100&state=open"
+    );
+    assert_eq!(
+        url(AlertTool::SecretScanning, Which::All),
+        "https://api.github.com/orgs/acme/secret-scanning/alerts?per_page=100&hide_secret=true"
+    );
+    let named = DEPENDABOT_ALERT.replace(
+        r#""number": 2,"#,
+        r#""number": 2, "repository": {"full_name": "acme/app"},"#,
+    );
+    let (_, found) = asked(
+        organization
+            .alerts(Some(AlertTool::DependencyScanning), Which::All)
+            .unwrap(),
+        &[(200, &format!("[{named}]"))],
+    );
+    let listed = found.unwrap().unwrap();
+    assert_eq!(listed.items()[0].repository(), Some("acme/app"));
+    for refused in [
+        organization.alerts(None, Which::All),
+        organization.alerts(Some(AlertTool::Dast), Which::All),
+        Api::github()
+            .user("octocat")
+            .unwrap()
+            .alerts(Some(AlertTool::CodeScanning), Which::All),
+        Api::gitlab().user("root").unwrap().alerts(None, Which::All),
+        Api::codeberg()
+            .organization("acme")
+            .unwrap()
+            .alerts(None, Which::All),
+    ] {
+        assert_eq!(refused.unwrap_err().reason(), Kind::Unsupported);
+    }
+}
+
+#[test]
+fn a_gitlab_group_s_vulnerabilities_are_asked_with_their_projects() {
+    let group = Api::gitlab().organization("g/sub").unwrap();
+    let request = first(group.alerts(Some(AlertTool::Dast), Which::Open).unwrap());
+    let (url, body) = shown(&request);
+    assert_eq!(url, "https://gitlab.com/api/graphql");
+    assert_eq!(body["query"], gitlab::GROUP_QUERY);
+    assert!(gitlab::GROUP_QUERY.contains("group(fullPath: $path)"));
+    assert!(gitlab::GROUP_QUERY.contains("webUrl project { fullPath } primaryIdentifier"));
+    assert!(gitlab::QUERY.contains("project(fullPath: $path)"));
+    assert!(gitlab::QUERY.contains("webUrl primaryIdentifier"));
+    assert_eq!(
+        body["variables"],
+        json!({"path": "g/sub", "first": 100, "after": null, "state": ["DETECTED", "CONFIRMED"], "reportType": ["DAST"]})
+    );
+    let mut node = vulnerability("gid://gitlab/Vulnerability/31", "DETECTED", "DAST");
+    node["project"] = json!({"fullPath": "g/sub/p"});
+    let answer = json!({"data": {"group": {"vulnerabilities": {
+        "nodes": [node], "pageInfo": {"hasNextPage": false, "endCursor": null}
+    }}}})
+    .to_string();
+    let (_, found) = asked(group.alerts(None, Which::All).unwrap(), &[(200, &answer)]);
+    let listed = found.unwrap().unwrap();
+    assert_eq!(listed.items()[0].repository(), Some("g/sub/p"));
+    let absent = json!({"data": {"group": null}}).to_string();
+    let (_, found) = asked(group.alerts(None, Which::All).unwrap(), &[(200, &absent)]);
+    assert_eq!(found.unwrap(), None);
 }

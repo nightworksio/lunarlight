@@ -1,5 +1,6 @@
-//! GitLab's vulnerabilities, which GitLab lists through its GraphQL API
-//! alone, a page at a time by the cursor each page ends at.
+//! GitLab's vulnerabilities, of a project or of every project of a group,
+//! which GitLab lists through its GraphQL API alone, a page at a time by
+//! the cursor each page ends at.
 
 use lunarlight_http::Response;
 use serde::Deserialize;
@@ -7,26 +8,44 @@ use serde_json::json;
 
 use super::{Alert, AlertState, AlertTool, Severity, weighed};
 use crate::answer::{at, at_any};
-use crate::api::Forge;
+use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
 use crate::graphql::{self, Connection, global_number};
 use crate::list::{Graphed, List};
+use crate::owner::Owner;
 use crate::repository::Repository;
 use crate::state::Which;
 
-/// The query of one page of a project's vulnerabilities, the newest
-/// detected first, with where each was found as its scan names it.
-pub(super) const QUERY: &str = "query($path: ID!, $first: Int!, $after: String, \
-$state: [VulnerabilityState!], $reportType: [VulnerabilityReportType!]) { \
-project(fullPath: $path) { vulnerabilities(first: $first, after: $after, state: $state, \
+/// The query of one page of the vulnerabilities of what `$holder` is,
+/// GitLab's `project` or `group`, the newest detected first, with where
+/// each was found as its scan names it, and the fields `$named` adds.
+macro_rules! query {
+    ($holder:literal, $named:literal) => {
+        concat!(
+            "query($path: ID!, $first: Int!, $after: String, \
+$state: [VulnerabilityState!], $reportType: [VulnerabilityReportType!]) { ",
+            $holder,
+            "(fullPath: $path) { vulnerabilities(first: $first, after: $after, state: $state, \
 reportType: $reportType, sort: detected_desc) { nodes { id title state severity reportType \
-detectedAt resolvedAt dismissedAt updatedAt webUrl primaryIdentifier { name } location { \
+detectedAt confirmedAt resolvedAt dismissedAt updatedAt webUrl ",
+            $named,
+            "primaryIdentifier { name } location { \
 ... on VulnerabilityLocationDependencyScanning { file dependency { package { name } } } \
 ... on VulnerabilityLocationContainerScanning { image dependency { package { name } } } \
 ... on VulnerabilityLocationClusterImageScanning { image dependency { package { name } } } \
 ... on VulnerabilityLocationSast { file } ... on VulnerabilityLocationSecretDetection { file } \
 ... on VulnerabilityLocationCoverageFuzzing { file } ... on VulnerabilityLocationDast { path } } } \
-pageInfo { hasNextPage endCursor } } } }";
+pageInfo { hasNextPage endCursor } } } }"
+        )
+    };
+}
+
+/// The query of one page of a project's vulnerabilities.
+pub(super) const QUERY: &str = query!("project", "");
+
+/// The query of one page of the vulnerabilities of every project of a
+/// group, each with the full path of its project.
+pub(super) const GROUP_QUERY: &str = query!("group", "project { fullPath } ");
 
 /// The states of an open vulnerability: detected, and confirmed.
 const OPEN: [&str; 2] = ["DETECTED", "CONFIRMED"];
@@ -61,16 +80,24 @@ impl AlertTool {
     }
 }
 
-/// The data of one page.
+/// The data of one page: of a project's, or of a group's.
 #[derive(Deserialize)]
 struct Data {
-    project: Option<Project>,
+    project: Option<Holder>,
+    group: Option<Holder>,
 }
 
-/// The project a page is of.
+/// The project or the group a page is of.
 #[derive(Deserialize)]
-struct Project {
+struct Holder {
     vulnerabilities: Option<Connection<Node>>,
+}
+
+/// The project a vulnerability of a group's is in.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Project {
+    full_path: Option<String>,
 }
 
 /// A vulnerability's first identifier.
@@ -110,12 +137,14 @@ pub(super) struct Node {
     severity: Option<String>,
     report_type: Option<String>,
     detected_at: String,
+    confirmed_at: Option<String>,
     resolved_at: Option<String>,
     dismissed_at: Option<String>,
     updated_at: Option<String>,
     web_url: Option<String>,
     primary_identifier: Option<Identifier>,
     location: Option<Location>,
+    project: Option<Project>,
 }
 
 impl Node {
@@ -155,7 +184,9 @@ impl Node {
             path,
             resolution: None,
             url: self.web_url.ok_or_else(|| Error::new(Kind::Malformed))?,
+            repository: self.project.and_then(|project| project.full_path),
             created: at(&self.detected_at)?,
+            confirmed: at_any(self.confirmed_at.as_deref())?,
             updated: at_any(self.updated_at.as_deref())?,
             closed: at_any(closed.as_deref())?,
         })
@@ -176,8 +207,8 @@ impl Node {
 /// there is a next page but names no cursor for it.
 fn page(forge: Forge, response: &Response) -> Result<Option<Graphed<Alert>>, Error> {
     let connection = graphql::found::<Data>(forge, response)?
-        .and_then(|data| data.project)
-        .and_then(|project| project.vulnerabilities);
+        .and_then(|data| data.project.or(data.group))
+        .and_then(|holder| holder.vulnerabilities);
     connection
         .map(|connection| connection.graphed(|node| node.read().map(weighed)))
         .transpose()
@@ -199,13 +230,37 @@ pub(super) fn listing(
     if !repository.path().contains('/') {
         return Err(Error::new(Kind::Unsupported));
     }
-    let api = repository.api();
+    Ok(asked(
+        repository.api(),
+        QUERY,
+        repository.path(),
+        tool,
+        which,
+    ))
+}
+
+/// The listing of the vulnerabilities `tool` raised, or any tool where it
+/// names none, in every project of the GitLab group `group`, the open ones
+/// alone where `which` says, the newest detected first, page by page by
+/// the cursor each ends at.
+pub(super) fn group_listing(group: &Owner, tool: Option<AlertTool>, which: Which) -> List<Alert> {
+    asked(group.api(), GROUP_QUERY, group.login(), tool, which)
+}
+
+/// The listing `query` asks of what is at the full path `path` on `api`.
+fn asked(
+    api: &Api,
+    query: &'static str,
+    path: &str,
+    tool: Option<AlertTool>,
+    which: Which,
+) -> List<Alert> {
     let variables = json!({
-        "path": repository.path(),
+        "path": path,
         "first": api.read_within().page_on(Forge::GitLab),
         "after": null,
         "state": (which == Which::Open).then_some(OPEN),
         "reportType": tool.map(AlertTool::report_types),
     });
-    Ok(List::graphed(api, QUERY, variables, page))
+    List::graphed(api, query, variables, page)
 }

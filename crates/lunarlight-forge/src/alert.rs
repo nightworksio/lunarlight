@@ -1,10 +1,12 @@
-//! A repository's security alerts: GitHub's code scanning, Dependabot and
-//! secret scanning alerts, and GitLab's vulnerabilities, which GitLab
-//! lists through its GraphQL API alone. Forgejo raises none.
+//! A repository's security alerts, and an organization's or a GitLab
+//! group's: GitHub's code scanning, Dependabot and secret scanning alerts,
+//! and GitLab's vulnerabilities, which GitLab lists through its GraphQL API
+//! alone. Forgejo raises none.
 //!
 //! An alert is read for what it is, never for what it found: a secret
 //! scanning alert's secret is not read at all, so no value of one reaches
-//! the caller or any `Debug`.
+//! the caller or any `Debug`, and GitHub is asked to leave it out of its
+//! answer, so it is not sent either.
 
 mod gitlab;
 
@@ -15,7 +17,8 @@ use serde::Deserialize;
 use crate::answer::{at, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
-use crate::list::{List, Weighed};
+use crate::list::{List, ReadStamped, Weighed};
+use crate::owner::{Owner, OwnerKind};
 use crate::repository::Repository;
 use crate::state::Which;
 
@@ -67,8 +70,8 @@ impl AlertTool {
         }
     }
 
-    /// Where GitHub lists its alerts below a repository, where GitHub
-    /// raises them.
+    /// Where GitHub lists its alerts below a repository or an
+    /// organization, where GitHub raises them.
     const fn github(self) -> Option<&'static str> {
         match self {
             Self::CodeScanning => Some("/code-scanning/alerts"),
@@ -194,7 +197,9 @@ pub struct Alert {
     path: Option<String>,
     resolution: Option<String>,
     url: String,
+    repository: Option<String>,
     created: Timestamp,
+    confirmed: Option<Timestamp>,
     updated: Option<Timestamp>,
     closed: Option<Timestamp>,
 }
@@ -279,10 +284,24 @@ impl Alert {
         &self.url
     }
 
+    /// The full path of the repository it was raised in, where the forge
+    /// names it, as a listing of an organization's or a GitLab group's
+    /// alerts does.
+    #[must_use]
+    pub fn repository(&self) -> Option<&str> {
+        self.repository.as_deref()
+    }
+
     /// When it was raised.
     #[must_use]
     pub const fn created(&self) -> Timestamp {
         self.created
+    }
+
+    /// When a person confirmed it, on GitLab, where one did.
+    #[must_use]
+    pub const fn confirmed(&self) -> Option<Timestamp> {
+        self.confirmed
     }
 
     /// When it last changed, where the forge says.
@@ -354,6 +373,12 @@ struct Advisory {
     severity: Option<String>,
 }
 
+/// The repository an organization's alert names it was raised in.
+#[derive(Deserialize)]
+struct HubRepository {
+    full_name: Option<String>,
+}
+
 /// An alert, as GitHub describes it for any tool: only what is read of it,
 /// so a secret's value is never parsed.
 #[derive(Deserialize)]
@@ -375,6 +400,7 @@ struct HubAlert {
     security_advisory: Option<Advisory>,
     secret_type: Option<String>,
     secret_type_display_name: Option<String>,
+    repository: Option<HubRepository>,
 }
 
 impl HubAlert {
@@ -425,7 +451,9 @@ impl HubAlert {
             path,
             resolution: self.resolution,
             url: self.html_url,
+            repository: self.repository.and_then(|repository| repository.full_name),
             created: at(&self.created_at)?,
+            confirmed: None,
             updated: at_any(self.updated_at.as_deref())?,
             closed: at_any(closed.as_deref())?,
         })
@@ -466,6 +494,38 @@ fn secrets(_forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Alert>>, Error> {
     page(AlertTool::SecretScanning, body)
 }
 
+/// The tail of the query of GitHub's listing of the alerts `tool` raised,
+/// below a repository or an organization, the open ones alone where
+/// `which` says, `size` to a page, and how each page of it is read. A
+/// secret scanning alert's secret is asked to be left out of the answer,
+/// as `hide_secret` asks.
+///
+/// # Errors
+///
+/// [`Kind::Unsupported`] where it names every tool, as GitHub lists one at
+/// a time, or one GitHub has not.
+fn github_listing(
+    tool: Option<AlertTool>,
+    which: Which,
+    size: usize,
+) -> Result<(String, ReadStamped<Alert>), Error> {
+    let tool = tool.ok_or_else(|| Error::new(Kind::Unsupported))?;
+    let below = tool.github().ok_or_else(|| Error::new(Kind::Unsupported))?;
+    let mut tail = format!("{below}?per_page={size}");
+    if which == Which::Open {
+        tail.push_str("&state=open");
+    }
+    let read: ReadStamped<Alert> = match tool {
+        AlertTool::CodeScanning => code,
+        AlertTool::DependencyScanning => dependencies,
+        _ => {
+            tail.push_str("&hide_secret=true");
+            secrets
+        }
+    };
+    Ok((tail, read))
+}
+
 impl Repository {
     /// The flow that lists its security alerts raised by `tool`, or by any
     /// tool where it names none, the open ones alone where `which` says,
@@ -486,21 +546,40 @@ impl Repository {
     pub fn alerts(&self, tool: Option<AlertTool>, which: Which) -> Result<List<Alert>, Error> {
         match self.forge() {
             Forge::GitHub => {
-                let tool = tool.ok_or_else(|| Error::new(Kind::Unsupported))?;
-                let below = tool.github().ok_or_else(|| Error::new(Kind::Unsupported))?;
                 let size = self.api().read_within().page_on(Forge::GitHub);
-                let mut tail = format!("{below}?per_page={size}");
-                if which == Which::Open {
-                    tail.push_str("&state=open");
-                }
-                let read = match tool {
-                    AlertTool::CodeScanning => code,
-                    AlertTool::DependencyScanning => dependencies,
-                    _ => secrets,
-                };
+                let (tail, read) = github_listing(tool, which, size)?;
                 Ok(List::stamped(self, &tail, read))
             }
             Forge::GitLab => gitlab::listing(self, tool, which),
+            Forge::Forgejo => Err(Error::new(Kind::Unsupported)),
+        }
+    }
+}
+
+impl Owner {
+    /// The flow that lists the security alerts raised by `tool` in every
+    /// repository of a GitHub organization or a GitLab group, or by any
+    /// tool on GitLab where it names none, the open ones alone where
+    /// `which` says, the newest raised first, each with the
+    /// [`repository`](Alert::repository) it was raised in; a poll reads
+    /// them back as it does a repository's.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a user, whose alerts no forge lists
+    /// together; on Forgejo, which raises none; and on GitHub for every
+    /// tool, as it lists one at a time, and for a tool it has not.
+    pub fn alerts(&self, tool: Option<AlertTool>, which: Which) -> Result<List<Alert>, Error> {
+        if self.kind() != OwnerKind::Organization {
+            return Err(Error::new(Kind::Unsupported));
+        }
+        match self.forge() {
+            Forge::GitHub => {
+                let (tail, read) = github_listing(tool, which, self.page_size())?;
+                let first = format!("{}{tail}", self.url());
+                Ok(List::of_stamped(self.api(), first, read))
+            }
+            Forge::GitLab => Ok(gitlab::group_listing(self, tool, which)),
             Forge::Forgejo => Err(Error::new(Kind::Unsupported)),
         }
     }
