@@ -246,13 +246,23 @@ targetRules = ["generic-api-key"]
 paths = ['''^crates/lunarlight-moth/(README\.md|src/(lib|log|app/tests)\.rs)$''']
 regexes = ['''^Abc123Def456$''']
 
-# chat's inbox tests: an interaction's token made up of the words
-# `interaction` and `token` in Base64, joined by a dot.
+# Moth's health report test: a password made up for a store's address,
+# which the test asserts the report never prints.
+[[allowlists]]
+description = "a made-up password in Moth's health report test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^crates/lunarlight-moth/src/health/tests\.rs$''']
+regexes = ['''^Tr0ub4dor-and-3$''']
+
+# chat's inbox tests, and the tests of its fields and its callbacks: an
+# interaction's token made up of the words `interaction` and `token` in
+# Base64, joined by a dot.
 [[allowlists]]
 description = "a made-up interaction token in chat's inbox tests"
 condition = "AND"
 targetRules = ["generic-api-key"]
-paths = ['''^crates/lunarlight-chat/src/inbox/tests\.rs$''']
+paths = ['''^crates/lunarlight-chat/src/inbox/(tests|tests/fields|callback/tests)\.rs$''']
 regexes = ['''^aW50ZXJhY3Rpb24\.dG9rZW4$''']
 
 # cassette's scrub tests, in Rust and in TypeScript: a token of a password
