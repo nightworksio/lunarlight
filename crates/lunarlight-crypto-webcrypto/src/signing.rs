@@ -18,6 +18,7 @@ use wasm_bindgen::JsValue;
 use zeroize::Zeroizing;
 
 use crate::WebCrypto;
+use crate::ed25519::reduced;
 use crate::subtle::{Subtle, Thrown, jwk_member, object};
 
 /// The bytes of an Ed25519 signature: a point and a scalar.
@@ -278,10 +279,13 @@ async fn public_holds(
     };
     let made = match key.material() {
         Material::Ed25519(point) => {
-            let point_of = signature.get(..ED25519_LENGTH);
+            let Some((point_of, scalar_of)) = signature.split_at_checked(ED25519_LENGTH) else {
+                return Ok(false);
+            };
             if signature.len() != ED25519_SIGNATURE
                 || ed25519_weak(point)
-                || point_of.is_none_or(ed25519_weak)
+                || ed25519_weak(point_of)
+                || !reduced(scalar_of)
             {
                 return Ok(false);
             }

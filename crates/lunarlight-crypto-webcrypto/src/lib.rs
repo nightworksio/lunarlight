@@ -31,9 +31,10 @@
 //!   the length of the curve, as WebCrypto writes them. A point that is not
 //!   on its curve signed nothing.
 //! - Ed25519 where the host has it, as workerd does, checked strictly: a
-//!   key or a signature's point of small order, and a point whose
-//!   coordinate is not reduced, signed nothing, as every implementation of
-//!   the port has it, and WebCrypto does not refuse all of them by itself.
+//!   key or a signature's point of small order, a point whose coordinate is
+//!   not reduced, and a signature whose scalar is not below the group's
+//!   order, signed nothing, as every implementation of the port has it,
+//!   whatever WebCrypto would refuse by itself.
 //!   A host that does not carry Ed25519 answers it as
 //!   [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported).
 //! - A private key is imported from the PKCS#8 it is held as. It signs only
@@ -93,6 +94,9 @@
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod agreement;
+// Checked on every target by its tests.
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+mod ed25519;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod push;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
