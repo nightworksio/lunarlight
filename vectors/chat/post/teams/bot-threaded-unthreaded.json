@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "post/teams/bot-threaded-unthreaded",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2",
+      "threaded": true,
+      "limits": {
+        "first": 20,
+        "rest": 20
+      }
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0"
+    }
+  },
+  "expect": {
+    "error": "unthreaded"
+  }
+}

@@ -259,6 +259,15 @@ impl ArchiveAfter {
     }
 }
 
+/// Where a Teams bot posts each message of a post after the first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Later {
+    /// In the channel, each after the one before it.
+    InChannel,
+    /// As a reply in the thread the first opens.
+    InThread,
+}
+
 /// Where a post is said: a vendor, the way it is reached, the credential
 /// that reaches it, and the limits each message is held to.
 ///
@@ -284,6 +293,8 @@ pub struct Target {
     /// Whether a post's marker takes the place of its link's own fragment,
     /// where the marker is written on the link.
     pub(crate) replacing: bool,
+    /// Where a Teams bot posts each message after the first.
+    pub(crate) later: Later,
     /// The Slack workspace every Web API call names, where the app is
     /// installed across an organization.
     pub(crate) team: Option<String>,
@@ -304,6 +315,7 @@ impl Target {
             forum: false,
             archive: None,
             replacing: false,
+            later: Later::InChannel,
             team: None,
         }
     }
@@ -646,6 +658,40 @@ impl Target {
             archive: Some(after),
             ..self
         })
+    }
+
+    /// The same Teams bot, each message of a post after the first posted
+    /// as a reply in the thread the first opens, through the conversation's
+    /// `replyChains`, which Microsoft marks as a preview
+    /// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/conversations/agent-chat-threads>).
+    /// Where it is not threaded, each is a message of its own in the
+    /// channel, after the one before it.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that is not a Teams bot, since a
+    /// Workflows webhook posts into no thread, and for a bot whose
+    /// conversation names a message as `;messageid=`, which posts into
+    /// that message's thread already.
+    pub fn threaded(self) -> Result<Self, Error> {
+        let replying = match &self.way {
+            Way::Api { place, .. } => place.contains(";messageid="),
+            Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => false,
+        };
+        if !self.is_teams_bot() || replying {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        Ok(Self {
+            later: Later::InThread,
+            ..self
+        })
+    }
+
+    /// Whether a Teams bot posts each message after the first in the
+    /// first's thread.
+    #[must_use]
+    pub const fn is_threaded(&self) -> bool {
+        matches!(self.later, Later::InThread)
     }
 
     /// How long a thread it opens is left before it is archived, where the

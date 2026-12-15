@@ -421,3 +421,33 @@ fn a_target_that_sends_under_no_key_refuses_one() {
         .unwrap();
     assert!(later.repeatable);
 }
+
+#[test]
+fn a_threaded_teams_bot_replies_in_the_first_message_s_thread() {
+    let target = split(
+        Target::teams_bot(
+            "https://smba.trafficmanager.net/teams/",
+            secret("hidden-token"),
+            "19:abc@thread.tacv2",
+        )
+        .unwrap()
+        .threaded()
+        .unwrap(),
+    );
+    let thread = target.cut(&post()).unwrap();
+    let first = target.request(&thread, 0, &[]).unwrap();
+    assert!(
+        first
+            .url
+            .expose()
+            .ends_with("/v3/conversations/19%3Aabc%40thread.tacv2/activities")
+    );
+    let error = target.request(&thread, 1, &[]).unwrap_err();
+    assert_eq!(error.reason(), Kind::Unthreaded);
+    let posted = [Posted::kept(Vendor::Teams, "1712345678901").unwrap()];
+    let later = target.request(&thread, 1, &posted).unwrap();
+    assert_eq!(
+        later.url.expose().as_str(),
+        "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/replyChains/1712345678901"
+    );
+}

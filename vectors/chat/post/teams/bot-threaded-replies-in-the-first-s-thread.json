@@ -1,0 +1,104 @@
+{
+  "component": "chat",
+  "case": "post/teams/bot-threaded-replies-in-the-first-s-thread",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2",
+      "threaded": true,
+      "limits": {
+        "first": 20,
+        "rest": 20
+      }
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0"
+    },
+    "posted": [
+      "1712345678901"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "attachments": [
+              {
+                "content": {
+                  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  "body": [
+                    {
+                      "size": "Large",
+                      "text": "📦 widget v0\\.1\\.0",
+                      "type": "TextBlock",
+                      "weight": "Bolder",
+                      "wrap": true
+                    },
+                    {
+                      "text": "**Added**",
+                      "type": "TextBlock",
+                      "wrap": true
+                    },
+                    {
+                      "text": "[https\\:\\/\\/example\\.org\\/widget\\/releases\\/tag\\/v0\\.1\\.0](https://example.org/widget/releases/tag/v0.1.0)",
+                      "type": "TextBlock",
+                      "wrap": true
+                    }
+                  ],
+                  "type": "AdaptiveCard",
+                  "version": "1.0"
+                },
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": null
+              }
+            ],
+            "type": "message"
+          },
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities"
+        },
+        {
+          "body": {
+            "attachments": [
+              {
+                "content": {
+                  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  "body": [
+                    {
+                      "text": "- the gate",
+                      "type": "TextBlock",
+                      "wrap": true
+                    }
+                  ],
+                  "type": "AdaptiveCard",
+                  "version": "1.0"
+                },
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": null
+              }
+            ],
+            "type": "message"
+          },
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/replyChains/1712345678901"
+        }
+      ],
+      "title": "📦 widget v0.1.0"
+    }
+  }
+}

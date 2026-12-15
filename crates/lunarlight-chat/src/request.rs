@@ -9,7 +9,7 @@ use lunarlight_secret::{Secret, SecretText};
 use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, Posted};
 use crate::error::{Error, Kind};
-use crate::target::{Target, Way};
+use crate::target::{Later, Target, Way};
 use crate::thread::Thread;
 use crate::vendor::{MOST_DISCORD_NONCE_CHARS, Vendor};
 use crate::write::{self, Ids};
@@ -35,7 +35,8 @@ impl Target {
     /// Slack's Web API in the thread of the first (`thread_ts`), on Matrix
     /// in the thread the first opens and in reply to the one before it, on
     /// Mastodon in reply to the one before it, in a Discord forum in the
-    /// thread the first opened, which Discord names by the first's id.
+    /// thread the first opened, which Discord names by the first's id, and
+    /// from a [`threaded`](Self::threaded) Teams bot in the first's thread.
     /// Through a webhook, on Discord, a Teams bot, ntfy and Gotify, it is
     /// posted after the one before it. A Discord bot's first message to a
     /// forum starts the post's thread, and carries no nonce. A Matrix
@@ -168,7 +169,19 @@ impl Target {
                     )
                     .repeatable()
                 }
-                Vendor::Teams => json(Method::Post, activities_url(base, place)),
+                Vendor::Teams => {
+                    let url = match &ids.root {
+                        // A threaded bot's later message replies in the
+                        // thread its first opened.
+                        Some(root) => format!(
+                            "{base}/v3/conversations/{}/replyChains/{}",
+                            encode(place.as_bytes(), Kept::UNRESERVED),
+                            segment(root),
+                        ),
+                        None => activities_url(base, place),
+                    };
+                    json(Method::Post, url)
+                }
                 _ => json(Method::Post, format!("{base}/chat.postMessage")),
             },
             Way::Server { base, .. } if vendor == Vendor::Gotify => {
@@ -249,6 +262,9 @@ impl Target {
             (Way::Server { .. }, Vendor::Mastodon) => (None, Some(id(earlier)?)),
             // A forum post's thread is named by the id of its first message.
             (_, Vendor::Discord) if self.forum => (Some(id(0)?), None),
+            (Way::Api { .. }, Vendor::Teams) if self.later == Later::InThread => {
+                (Some(id(0)?), None)
+            }
             _ => (None, None),
         };
         Ok(Ids { root, before, key })

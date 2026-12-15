@@ -10,7 +10,9 @@
 //! - `archive_after`: `hour`, `day`, `three_days` or `week`, how long a
 //!   thread a Discord bot opens is left before it is archived;
 //! - `replacing_fragments`: whether a post's marker takes the place of its
-//!   link's own fragment.
+//!   link's own fragment;
+//! - `threaded`: whether a Teams bot posts each message after the first in
+//!   the first's thread.
 //!
 //! Its `limits` may also have:
 //! - `mentions`: the most mentions a post names.
@@ -53,6 +55,7 @@ pub(crate) struct Aimed {
     archive_after: Option<String>,
     #[serde(default)]
     replacing_fragments: bool,
+    threaded: Option<bool>,
 }
 
 /// A mention a `post` names.
@@ -266,6 +269,9 @@ pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
     }
     if aimed.replacing_fragments {
         target = target.replacing_fragments();
+    }
+    if aimed.threaded == Some(true) {
+        target = target.threaded()?;
     }
     if let Some(name) = &aimed.archive_after {
         let after = ArchiveAfter::ALL

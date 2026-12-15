@@ -562,3 +562,26 @@ fn a_thread_is_archived_after_what_a_discord_bot_says() {
         assert_eq!(refused.unwrap_err().reason(), Kind::Unsupported);
     }
 }
+
+#[test]
+fn a_teams_bot_alone_is_threaded() {
+    let bot = |conversation: &str| {
+        Target::teams_bot(
+            "https://smba.trafficmanager.net/teams/",
+            secret("t"),
+            conversation,
+        )
+        .unwrap()
+    };
+    let channel = bot("19:abc@thread.tacv2");
+    assert!(!channel.is_threaded());
+    assert!(channel.threaded().unwrap().is_threaded());
+    let webhook = Target::teams_webhook(secret("https://h.example/x")).unwrap();
+    for target in [
+        crate::testing::slack(),
+        bot("19:abc@thread.tacv2;messageid=1"),
+        webhook,
+    ] {
+        assert_eq!(target.threaded().unwrap_err().reason(), Kind::Unsupported);
+    }
+}
