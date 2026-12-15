@@ -15,8 +15,8 @@ macro_rules! typed {
         struct $ty;
 
         impl Typed for $ty {
-            const NAME: &'static str = $name;
-            const SCHEMA: &'static str = $schema;
+            const NAME: &str = $name;
+            const SCHEMA: &str = $schema;
         }
     };
 }

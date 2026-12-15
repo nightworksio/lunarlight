@@ -25,8 +25,8 @@ use crate::operation::Operation;
 /// struct Note;
 ///
 /// impl Typed for Note {
-///     const NAME: &'static str = "Note";
-///     const SCHEMA: &'static str = r#"{"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}"#;
+///     const NAME: &str = "Note";
+///     const SCHEMA: &str = r#"{"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}"#;
 /// }
 ///
 /// async fn show() -> &'static str {

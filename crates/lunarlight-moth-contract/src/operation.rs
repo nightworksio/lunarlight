@@ -111,8 +111,8 @@ impl Query {
 /// struct Note;
 ///
 /// impl Typed for Note {
-///     const NAME: &'static str = "Note";
-///     const SCHEMA: &'static str = r#"{"type": "object", "properties": {"text": {"type": "string"}}}"#;
+///     const NAME: &str = "Note";
+///     const SCHEMA: &str = r#"{"type": "object", "properties": {"text": {"type": "string"}}}"#;
 /// }
 ///
 /// let operation = Operation::get("show note", "/notes/{id}")
