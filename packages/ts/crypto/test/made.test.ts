@@ -115,7 +115,7 @@ test('a certificate made reads back as what was asked, and is made the same ever
     expect([made.notBefore(), made.notAfter()]).toEqual([1_800_000_000, 1_900_000_000]);
     expect(made.purposes()).toEqual(['1.3.6.1.5.5.7.3.1', '1.3.6.1.5.5.7.3.2']);
     expect(made.basicConstraints()?.authority()).toBe(false);
-    expect(made.serial().length).toBe(20);
+    expect(made.serial()).toHaveLength(20);
     expect((made.serial()[0] ?? 0) & 0xc0).toBe(0x40);
     const again = await asked.sign(fake(), publicOf, ED);
     expect(again.der()).toEqual(made.der());
@@ -216,9 +216,9 @@ test('the common name is the one given, else the first name that fits, else none
     for (const name of ['', 'a'.repeat(65), 'two\nlines', 'a\u0085b']) {
         expect(refused(() => SelfSigned.of([LOCALHOST]).withCommonName(name))).toBe('common_name');
     }
-    expect(refused(() => SelfSigned.of([LOCALHOST]).withCommonName('é'.repeat(64)))).toBe(
-        undefined,
-    );
+    expect(
+        refused(() => SelfSigned.of([LOCALHOST]).withCommonName('é'.repeat(64))),
+    ).toBeUndefined();
 });
 
 test('each key signs under its own algorithm by default, or under one that fits it', async () => {

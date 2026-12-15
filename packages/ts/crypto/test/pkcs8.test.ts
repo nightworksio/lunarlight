@@ -110,7 +110,7 @@ test('a key longer than the most bytes is refused before it is read', () => {
         info(bytes(0), algorithm(), key(SEED), write(CONTEXT_0, new Uint8Array(filler)));
     const around = padded(MOST_KEY_BYTES).length - MOST_KEY_BYTES;
     const most = padded(MOST_KEY_BYTES - around);
-    expect(most.length).toBe(MOST_KEY_BYTES);
+    expect(most).toHaveLength(MOST_KEY_BYTES);
     expect(Ed25519Pkcs8.read(most).exposeSeed()).toEqual(SEED);
     expect(refused(() => Ed25519Pkcs8.read(padded(MOST_KEY_BYTES - around + 1)))).toBe('too_large');
 });
