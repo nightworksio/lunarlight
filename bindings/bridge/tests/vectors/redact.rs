@@ -178,6 +178,7 @@ fn learning(input: &Value) -> Result<Value, Failure> {
                 Value::Null
             }
             "crowded" => json!(learned.crowded()),
+            "many" => json!(learned.many()),
             "text" => deep(&learned.redactor()?.text(given.as_str().unwrap())),
             other => panic!("{other} is no step"),
         });
