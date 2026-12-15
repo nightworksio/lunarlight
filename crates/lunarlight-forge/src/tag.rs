@@ -1,8 +1,16 @@
 //! A repository's tags: listed, and read one at a time with what an
 //! annotated tag says of itself.
+//!
+//! A poll reads tags back weighed by their names alone: a tag is a name
+//! for a commit, and the time it was made, or its commit committed, says
+//! nothing of when it was pushed, as an old commit is tagged today. GitLab
+//! is asked for the tags last changed first and Forgejo lists the newest
+//! first, so a read stops at a page that holds a name the poll before
+//! read; GitHub lists them by name, in no order a read can stop at, so its
+//! listing is read whole at every poll, with no validators.
 
 use jiff::Timestamp;
-use lunarlight_http::{Flow, Request, Response, Step, is_segment_value, status};
+use lunarlight_http::{Flow, Request, Response, Stamped, Step, is_segment_value, status};
 use serde::Deserialize;
 
 use crate::answer::{at_any, checked, json};
@@ -10,16 +18,18 @@ use crate::api::{Forge, sized};
 use crate::branch::full_sha;
 use crate::error::{Error, Kind};
 use crate::file::path_segments;
-use crate::list::List;
+use crate::list::{List, Weighed};
 use crate::repository::{Repository, segment};
 
 /// A tag, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tag {
-    name: String,
-    commit: String,
-    message: Option<String>,
-    created: Option<Timestamp>,
+    pub(crate) name: String,
+    pub(crate) commit: String,
+    pub(crate) message: Option<String>,
+    pub(crate) created: Option<Timestamp>,
+    pub(crate) committed: Option<Timestamp>,
+    pub(crate) object: Option<String>,
 }
 
 impl Tag {
@@ -51,6 +61,24 @@ impl Tag {
     pub const fn created(&self) -> Option<Timestamp> {
         self.created
     }
+
+    /// When the commit it points at was committed, where the forge says:
+    /// GitLab and Forgejo name it in a listing and where one tag is read,
+    /// and GitHub where a lightweight tag is read one at a time, its commit
+    /// read for it. A tag pushed today may point at a commit of long ago.
+    #[must_use]
+    pub const fn committed(&self) -> Option<Timestamp> {
+        self.committed
+    }
+
+    /// The sha of an annotated tag's object, the first where one points at
+    /// another, where the forge names it: GitLab's `target` and Forgejo's
+    /// `id`, and GitHub's reference where one tag is read. A lightweight
+    /// tag has none, and GitHub's listing names none.
+    #[must_use]
+    pub fn object(&self) -> Option<&str> {
+        self.object.as_deref()
+    }
 }
 
 /// `message`, where it holds more than white space.
@@ -58,7 +86,7 @@ fn worded(message: Option<String>) -> Option<String> {
     message.filter(|message| !message.trim().is_empty())
 }
 
-/// A commit, as a tag of GitHub and Forgejo names it.
+/// A commit, as a tag of GitHub names it.
 #[derive(Deserialize)]
 struct HubCommit {
     sha: String,
@@ -71,6 +99,13 @@ struct HubTag {
     commit: HubCommit,
 }
 
+/// A commit, as a tag of Forgejo names it, with when it was committed.
+#[derive(Deserialize)]
+struct JoCommit {
+    sha: String,
+    created: Option<String>,
+}
+
 /// A tag, as Forgejo lists it: its `id` is its tag object's, or the
 /// commit's for a lightweight tag.
 #[derive(Deserialize)]
@@ -78,7 +113,7 @@ struct JoTag {
     name: String,
     message: Option<String>,
     id: String,
-    commit: HubCommit,
+    commit: JoCommit,
 }
 
 impl JoTag {
@@ -87,40 +122,48 @@ impl JoTag {
         self.id != self.commit.sha
     }
 
-    fn read(self) -> Tag {
+    fn read(self) -> Result<Tag, Error> {
         let annotated = self.annotated();
-        Tag {
+        Ok(Tag {
             name: self.name,
+            committed: at_any(self.commit.created.as_deref())?,
             commit: self.commit.sha,
             // Forgejo writes a lightweight tag's commit's message as its own.
             message: worded(self.message.filter(|_| annotated)),
             created: None,
-        }
+            object: annotated.then_some(self.id),
+        })
     }
 }
 
-/// A commit, as a tag of GitLab names it.
+/// A commit, as a tag of GitLab names it, with when it was committed.
 #[derive(Deserialize)]
 struct LabCommit {
     id: String,
+    committed_date: Option<String>,
 }
 
-/// A tag, as GitLab describes it.
+/// A tag, as GitLab describes it: its `target` is its tag object's, or the
+/// commit's for a lightweight tag.
 #[derive(Deserialize)]
 struct LabTag {
     name: String,
     message: Option<String>,
     created_at: Option<String>,
+    target: Option<String>,
     commit: LabCommit,
 }
 
 impl LabTag {
     fn read(self) -> Result<Tag, Error> {
+        let object = self.target.filter(|target| *target != self.commit.id);
         Ok(Tag {
             name: self.name,
+            committed: at_any(self.commit.committed_date.as_deref())?,
             commit: self.commit.id,
             message: worded(self.message),
             created: at_any(self.created_at.as_deref())?,
+            object,
         })
     }
 }
@@ -140,10 +183,16 @@ struct Reference {
     object: Pointed,
 }
 
-/// Who made an annotated tag, and when.
+/// Who made an annotated tag, or committed a commit, and when.
 #[derive(Deserialize)]
 struct Tagger {
     date: Option<String>,
+}
+
+/// A commit, as GitHub's Git data API describes it.
+#[derive(Deserialize)]
+struct GitCommit {
+    committer: Option<Tagger>,
 }
 
 /// An annotated tag's object, as GitHub and Forgejo describe it.
@@ -160,17 +209,12 @@ const COMMIT: &str = "commit";
 /// What a tag object is named in a reference and a tag object.
 const TAG: &str = "tag";
 
-/// The tags one page of `forge`'s lists, and how many.
-fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Tag>, usize), Error> {
+/// The tags one page of `forge`'s lists, each weighed by its name.
+fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Tag>>, Error> {
     let read: Vec<Tag> = match forge {
         Forge::GitHub => json::<Vec<HubTag>>(body)?
             .into_iter()
-            .map(|tag| Tag {
-                name: tag.name,
-                commit: tag.commit.sha,
-                message: None,
-                created: None,
-            })
+            .map(|tag| Tag::named(tag.name, tag.commit.sha))
             .collect(),
         Forge::GitLab => json::<Vec<LabTag>>(body)?
             .into_iter()
@@ -179,10 +223,27 @@ fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Tag>, usize), Error> {
         Forge::Forgejo => json::<Vec<JoTag>>(body)?
             .into_iter()
             .map(JoTag::read)
-            .collect(),
+            .collect::<Result<_, _>>()?,
     };
-    let listed = read.len();
-    Ok((read, listed))
+    Ok(read
+        .into_iter()
+        .map(|tag| (Stamped::new(tag.name.clone(), None), Some(tag)))
+        .collect())
+}
+
+impl Tag {
+    /// The tag `name` of the commit `commit`, as GitHub names one where it
+    /// says nothing more.
+    pub(crate) const fn named(name: String, commit: String) -> Self {
+        Self {
+            name,
+            commit,
+            message: None,
+            created: None,
+            committed: None,
+            object: None,
+        }
+    }
 }
 
 /// Where a [`Tagging`] stands.
@@ -191,17 +252,21 @@ enum Stage {
     /// The tag, or on GitHub its reference, is read.
     Named,
     /// A tag object is read, the `followed`th, the tag's message and date
-    /// kept from the first, and on Forgejo the commit it points at, which
-    /// its listing names.
-    Object { followed: usize, kept: Option<Tag> },
+    /// kept from the first, the first's sha, and on Forgejo the commit it
+    /// points at, which its listing names.
+    Object { followed: usize, kept: Tag },
+    /// On GitHub, the commit a lightweight tag points at is read for when
+    /// it was committed.
+    Commit(Tag),
 }
 
 /// The flow that reads one tag: it, or nothing where there is none.
 ///
 /// GitHub names a tag by its reference alone, which points at a commit
-/// for a lightweight tag or at a tag object for an annotated one, whose
-/// message and date are read from it, followed to the commit it points
-/// at. Forgejo names the commit, and its tag object is read for its date.
+/// for a lightweight tag, read from its Git data for when it was
+/// committed, or at a tag object for an annotated one, whose message and
+/// date are read from it, followed to the commit it points at. Forgejo
+/// names the commit, and its tag object is read for its date.
 #[derive(Debug)]
 pub struct Tagging {
     repository: Repository,
@@ -218,31 +283,45 @@ impl Tagging {
     /// [`Kind::Malformed`] where `sha` is not a full sha, which every tag
     /// object is named by.
     fn object(&self, sha: &str) -> Result<Request, Error> {
+        self.git("tags", sha)
+    }
+
+    /// The request for the Git object `sha` of the kind `kind`, as
+    /// GitHub's Git data API names one: `tags` or `commits`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Malformed`] where `sha` is not a full sha, which every Git
+    /// object is named by.
+    fn git(&self, kind: &str, sha: &str) -> Result<Request, Error> {
         if !full_sha(sha) {
             return Err(Error::new(Kind::Malformed));
         }
-        Ok(self.repository.get(&format!("/git/tags/{sha}")))
+        Ok(self.repository.get(&format!("/git/{kind}/{sha}")))
     }
 
     /// What follows the tag object `object`, the `followed`th, where `kept`
-    /// holds what an earlier one said.
+    /// holds what the listing or an earlier object said: the first's
+    /// message, where nothing before said one, and its tagger's date.
     fn followed(
         &mut self,
         object: TagObject,
         followed: usize,
-        kept: Option<Tag>,
+        kept: Tag,
     ) -> Result<Step<Option<Tag>>, Error> {
-        let tag = kept.unwrap_or_else(|| Tag {
-            name: self.name.clone(),
-            commit: String::new(),
-            message: worded(object.message),
-            created: None,
-        });
+        let first = followed == 1;
+        let message = kept
+            .message
+            .or_else(|| worded(object.message).filter(|_| first));
         let created = match object.tagger.and_then(|tagger| tagger.date) {
-            Some(date) if followed == 1 => at_any(Some(&date))?,
-            _ => tag.created,
+            Some(date) if first => at_any(Some(&date))?,
+            _ => kept.created,
         };
-        let tag = Tag { created, ..tag };
+        let tag = Tag {
+            message,
+            created,
+            ..kept
+        };
         if !tag.commit.is_empty() {
             return Ok(Step::Done(Some(tag)));
         }
@@ -255,7 +334,7 @@ impl Tagging {
                 let request = self.object(&object.object.sha)?;
                 self.stage = Stage::Object {
                     followed: followed.saturating_add(1),
-                    kept: Some(tag),
+                    kept: tag,
                 };
                 Ok(Step::Send(request))
             }
@@ -287,6 +366,11 @@ impl Flow for Tagging {
         }
         let body = checked(forge, &response)?;
         match (stage, forge) {
+            (Stage::Commit(tag), _) => {
+                let date = json::<GitCommit>(body)?.committer.and_then(|by| by.date);
+                let committed = at_any(date.as_deref())?;
+                Ok(Step::Done(Some(Tag { committed, ..tag })))
+            }
             (Stage::Object { followed, kept }, _) => {
                 self.followed(json::<TagObject>(body)?, followed, kept)
             }
@@ -294,29 +378,31 @@ impl Flow for Tagging {
             (Stage::Named, Forge::Forgejo) => {
                 let listed = json::<JoTag>(body)?;
                 if !listed.annotated() {
-                    return Ok(Step::Done(Some(listed.read())));
+                    return Ok(Step::Done(Some(listed.read()?)));
                 }
                 let request = self.object(&listed.id)?;
                 self.stage = Stage::Object {
                     followed: 1,
-                    kept: Some(listed.read()),
+                    kept: listed.read()?,
                 };
                 Ok(Step::Send(request))
             }
             (Stage::Named, Forge::GitHub) => {
                 let pointed = json::<Reference>(body)?.object;
                 match pointed.kind.as_str() {
-                    COMMIT => Ok(Step::Done(Some(Tag {
-                        name: self.name.clone(),
-                        commit: pointed.sha,
-                        message: None,
-                        created: None,
-                    }))),
+                    COMMIT => {
+                        let request = self.git("commits", &pointed.sha)?;
+                        self.stage = Stage::Commit(Tag::named(self.name.clone(), pointed.sha));
+                        Ok(Step::Send(request))
+                    }
                     TAG => {
                         let request = self.object(&pointed.sha)?;
                         self.stage = Stage::Object {
                             followed: 1,
-                            kept: None,
+                            kept: Tag {
+                                object: Some(pointed.sha),
+                                ..Tag::named(self.name.clone(), String::new())
+                            },
                         };
                         Ok(Step::Send(request))
                     }
@@ -352,7 +438,7 @@ impl Repository {
             Forge::GitLab => format!("/repository/tags?per_page={size}"),
             Forge::GitHub | Forge::Forgejo => format!("/tags?{}={size}", sized(forge)),
         };
-        List::new(self, &tail, page)
+        List::stamped(self, &tail, page)
     }
 
     /// The flow that reads the tag `name`: it, or nothing where there is

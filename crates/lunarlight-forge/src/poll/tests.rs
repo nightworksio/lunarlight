@@ -381,6 +381,26 @@ fn the_next_cursor_remembers_as_many_ids_as_a_page_lists() {
 }
 
 #[test]
+fn a_read_of_github_s_tags_remembers_every_name_it_may_list() {
+    let poll = github(Limits::default().page(2))
+        .tags()
+        .read_back(Cursor::new(Validators::default(), None, Vec::new()), 2);
+    let tag = |name: &str| format!(r#"{{"name":"{name}","commit":{{"sha":"c"}}}}"#);
+    let next = r#"<https://api.github.com/repos/a/b/tags?page=2>; rel="next""#;
+    let answers = vec![
+        response(
+            200,
+            &[("Link", next)],
+            format!("[{},{}]", tag("v1"), tag("v2")),
+        ),
+        response(200, &[], format!("[{},{}]", tag("v3"), tag("v4"))),
+    ];
+    let (found, asked) = polled(poll, answers);
+    assert_eq!(asked.len(), 2);
+    assert_eq!(found.unwrap().cursor().seen(), ["v1", "v2", "v3", "v4"]);
+}
+
+#[test]
 fn starting_again_reads_from_the_first_page_afresh() {
     let mut poll = github(Limits::default())
         .issues(Which::All)

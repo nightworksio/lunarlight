@@ -19,9 +19,20 @@ fn forgejo() -> Repository {
 }
 
 fn listed(forge: Forge, body: &str) -> Vec<Tag> {
-    let (read, listed) = page(forge, body.as_bytes()).unwrap();
-    assert_eq!(read.len(), listed);
-    read
+    page(forge, body.as_bytes())
+        .unwrap()
+        .into_iter()
+        .map(|(stamp, tag)| {
+            let tag = tag.unwrap();
+            assert_eq!((stamp.id(), stamp.at()), (tag.name(), None));
+            tag
+        })
+        .collect()
+}
+
+/// `at`, written as RFC 3339 writes it.
+fn time(at: Option<jiff::Timestamp>) -> Option<String> {
+    at.map(|at| at.to_string())
 }
 
 #[test]
@@ -33,6 +44,7 @@ fn each_forge_lists_its_tags() {
     assert_eq!(read[0].name(), "v1.0.0");
     assert_eq!(read[0].commit(), COMMIT_SHA);
     assert_eq!((read[0].message(), read[0].created()), (None, None));
+    assert_eq!((read[0].committed(), read[0].object()), (None, None));
     let lab = format!(
         r#"[{{"name": "v2", "message": "Second\n", "target": "{TAG_SHA}", "commit": {{"id": "{COMMIT_SHA}", "committed_date": "2026-01-01T00:00:00Z"}}, "created_at": "2026-01-02T00:00:00.000Z", "protected": false}},
             {{"name": "v1", "message": "", "target": "{COMMIT_SHA}", "commit": {{"id": "{COMMIT_SHA}"}}, "created_at": null}}]"#
@@ -45,6 +57,12 @@ fn each_forge_lists_its_tags() {
         Some("2026-01-02T00:00:00Z")
     );
     assert_eq!((read[1].message(), read[1].created()), (None, None));
+    assert_eq!(read[0].object(), Some(TAG_SHA));
+    assert_eq!(
+        time(read[0].committed()).as_deref(),
+        Some("2026-01-01T00:00:00Z")
+    );
+    assert_eq!((read[1].object(), read[1].committed()), (None, None));
     let jo = format!(
         r#"[{{"name": "v2", "message": "Second", "id": "{TAG_SHA}", "commit": {{"sha": "{COMMIT_SHA}", "created": "2026-01-01T00:00:00Z"}}}},
             {{"name": "v1", "message": "the commit's own", "id": "{COMMIT_SHA}", "commit": {{"sha": "{COMMIT_SHA}"}}}}]"#
@@ -55,6 +73,12 @@ fn each_forge_lists_its_tags() {
         (Some("Second"), COMMIT_SHA)
     );
     assert_eq!((read[1].message(), read[1].created()), (None, None));
+    assert_eq!(read[0].object(), Some(TAG_SHA));
+    assert_eq!(
+        time(read[0].committed()).as_deref(),
+        Some("2026-01-01T00:00:00Z")
+    );
+    assert_eq!((read[1].object(), read[1].committed()), (None, None));
     for (forge, body) in [
         (Forge::GitHub, r#"{"name": "v1"}"#),
         (Forge::GitHub, r#"[{"name": "v1"}]"#),
@@ -65,6 +89,14 @@ fn each_forge_lists_its_tags() {
         (
             Forge::Forgejo,
             r#"[{"name": "v1", "commit": {"sha": "c"}}]"#,
+        ),
+        (
+            Forge::GitLab,
+            r#"[{"name": "v1", "commit": {"id": "c", "committed_date": "then"}}]"#,
+        ),
+        (
+            Forge::Forgejo,
+            r#"[{"name": "v1", "id": "c", "commit": {"sha": "c", "created": "then"}}]"#,
         ),
     ] {
         assert_eq!(
@@ -100,19 +132,59 @@ fn object(message: &str, date: &str, kind: &str, sha: &str) -> String {
     )
 }
 
+fn commit(date: &str) -> String {
+    format!(
+        r#"{{"sha": "{COMMIT_SHA}", "committer": {{"name": "n", "date": "{date}"}}, "message": "m"}}"#
+    )
+}
+
 #[test]
 fn github_follows_a_tag_s_reference_to_its_commit() {
     let (urls, found) = asked(
         github().tag("v1").unwrap(),
-        &[(200, &reference("commit", COMMIT_SHA))],
+        &[
+            (200, &reference("commit", COMMIT_SHA)),
+            (200, &commit("2026-02-01T00:00:00Z")),
+        ],
     );
     assert_eq!(
         urls,
-        ["GET https://api.github.com/repos/a/b/git/ref/tags/v1"]
+        [
+            "GET https://api.github.com/repos/a/b/git/ref/tags/v1".to_owned(),
+            format!("GET https://api.github.com/repos/a/b/git/commits/{COMMIT_SHA}")
+        ]
     );
     let tag = found.unwrap().unwrap();
     assert_eq!((tag.name(), tag.commit()), ("v1", COMMIT_SHA));
-    assert_eq!((tag.message(), tag.created()), (None, None));
+    assert_eq!(
+        (tag.message(), tag.created(), tag.object()),
+        (None, None, None)
+    );
+    assert_eq!(
+        time(tag.committed()).as_deref(),
+        Some("2026-02-01T00:00:00Z")
+    );
+    let (_, found) = asked(
+        github().tag("v1").unwrap(),
+        &[
+            (200, &reference("commit", COMMIT_SHA)),
+            (200, r#"{"sha": "c"}"#),
+        ],
+    );
+    assert_eq!(found.unwrap().unwrap().committed(), None);
+    let (_, found) = asked(
+        github().tag("v1").unwrap(),
+        &[
+            (200, &reference("commit", COMMIT_SHA)),
+            (200, &commit("then")),
+        ],
+    );
+    assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
+    let (_, found) = asked(
+        github().tag("v1").unwrap(),
+        &[(200, &reference("commit", "abc"))],
+    );
+    assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
     let annotated = object("Release one", "2026-03-01T00:00:00Z", "commit", COMMIT_SHA);
     let (urls, found) = asked(
         github().tag("v1").unwrap(),
@@ -125,6 +197,7 @@ fn github_follows_a_tag_s_reference_to_its_commit() {
     let tag = found.unwrap().unwrap();
     assert_eq!(tag.commit(), COMMIT_SHA);
     assert_eq!(tag.message(), Some("Release one"));
+    assert_eq!((tag.object(), tag.committed()), (Some(TAG_SHA), None));
     assert_eq!(
         tag.created().map(|at| at.to_string()).as_deref(),
         Some("2026-03-01T00:00:00Z")
@@ -142,6 +215,7 @@ fn github_follows_a_tag_s_reference_to_its_commit() {
     assert_eq!(urls.len(), 3);
     let tag = found.unwrap().unwrap();
     assert_eq!((tag.commit(), tag.message()), (COMMIT_SHA, Some("Outer")));
+    assert_eq!(tag.object(), Some(OUTER_SHA));
     assert_eq!(
         tag.created().map(|at| at.to_string()).as_deref(),
         Some("2026-03-02T00:00:00Z")
@@ -219,7 +293,7 @@ fn gitlab_and_forgejo_read_a_tag_as_they_list_it() {
     );
     assert_eq!(found.unwrap().unwrap().message(), None);
     let annotated = format!(
-        r#"{{"name": "v1", "message": "One", "id": "{TAG_SHA}", "commit": {{"sha": "{COMMIT_SHA}"}}}}"#
+        r#"{{"name": "v1", "message": "One", "id": "{TAG_SHA}", "commit": {{"sha": "{COMMIT_SHA}", "created": "2026-01-01T00:00:00Z"}}}}"#
     );
     let tagged = object("One", "2026-03-01T00:00:00Z", "commit", COMMIT_SHA);
     let (urls, found) = asked(
@@ -232,6 +306,11 @@ fn gitlab_and_forgejo_read_a_tag_as_they_list_it() {
     );
     let tag = found.unwrap().unwrap();
     assert_eq!((tag.commit(), tag.message()), (COMMIT_SHA, Some("One")));
+    assert_eq!(tag.object(), Some(TAG_SHA));
+    assert_eq!(
+        time(tag.committed()).as_deref(),
+        Some("2026-01-01T00:00:00Z")
+    );
     assert_eq!(
         tag.created().map(|at| at.to_string()).as_deref(),
         Some("2026-03-01T00:00:00Z")
@@ -243,6 +322,11 @@ fn gitlab_and_forgejo_read_a_tag_as_they_list_it() {
     assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
     let unread = r#"{"name": "v1", "commit": {"id": "c"}, "created_at": "then"}"#;
     let (_, found) = asked(gitlab().tag("v1").unwrap(), &[(200, unread)]);
+    assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
+    let undated = format!(
+        r#"{{"name": "v1", "id": "{TAG_SHA}", "commit": {{"sha": "{COMMIT_SHA}", "created": "then"}}}}"#
+    );
+    let (_, found) = asked(forgejo().tag("v1").unwrap(), &[(200, &undated)]);
     assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
 }
 

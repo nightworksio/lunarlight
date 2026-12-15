@@ -61,6 +61,14 @@
 //! detected long ago and resolved since sits past those the poll before
 //! had read: the listing is read whole, as Forgejo's issues are, and asked
 //! with no validators, which a query sent by `POST` carries none of.
+//!
+//! A tag is weighed by its name alone, as the `tag` module says: GitLab's
+//! tags are asked last changed first and Forgejo's are listed newest
+//! first, so a read stops at a name the poll before read; GitHub lists
+//! them by name, so its listing is read whole, with no validators, and
+//! the next cursor remembers every name the read may list, the most pages
+//! times a page's tags, as a read whole of items with no time tells what
+//! is fresh by the names alone.
 
 use std::convert::identity;
 
@@ -75,6 +83,7 @@ use crate::issue::Issue;
 use crate::list::List;
 use crate::pull::PullRequest;
 use crate::release::Release;
+use crate::tag::Tag;
 
 /// What keeps [`Pollable`] to the items here.
 pub(crate) mod sealed {
@@ -110,6 +119,15 @@ pub(crate) mod sealed {
             false
         }
 
+        /// Whether these are weighed by their ids alone, with no time: a
+        /// read of them whole tells what is fresh by the ids it remembers,
+        /// so the next cursor remembers every id it may list, the most
+        /// pages times a page's items, as http's `ReadBack::cursor` says,
+        /// or each poll would find every item past the first page fresh.
+        fn untimed() -> bool {
+            false
+        }
+
         /// Adds to `ids` those of the items this one follows, each of which
         /// a read that found it lists or had read before, where it reached
         /// what the poll before had read: a commit's parents, and none of
@@ -119,11 +137,12 @@ pub(crate) mod sealed {
 }
 
 /// An item a listing is read back by a poll of: an [`Issue`], a
-/// [`PullRequest`], a [`Commit`], a [`Release`], an owner's [`Activity`]
-/// or a security [`Alert`], each of which a poll tells from those it read,
-/// the first two by their number and when they last changed, a commit by
-/// its sha, a release by its tag and when it was published, an activity by
-/// its id, and an alert by its number and when it last changed.
+/// [`PullRequest`], a [`Commit`], a [`Release`], a [`Tag`], an owner's
+/// [`Activity`] or a security [`Alert`], each of which a poll tells from
+/// those it read, the first two by their number and when they last
+/// changed, a commit by its sha, a release by its tag and when it was
+/// published, a tag by its name, an activity by its id, and an alert by
+/// its number and when it last changed.
 pub trait Pollable: sealed::Sealed {}
 
 impl sealed::Sealed for Issue {
@@ -151,6 +170,27 @@ impl sealed::Sealed for Release {}
 impl Pollable for Release {}
 impl sealed::Sealed for Activity {}
 impl Pollable for Activity {}
+impl sealed::Sealed for Tag {
+    /// On GitLab, asked by when each last changed, newest first.
+    fn by_change(list: List<Self>) -> List<Self> {
+        if list.forge() == Forge::GitLab {
+            list.asking("order_by", "updated").asking("sort", "desc")
+        } else {
+            list
+        }
+    }
+
+    /// On GitHub, which lists tags by their names.
+    fn by_made(forge: Forge) -> bool {
+        forge == Forge::GitHub
+    }
+
+    /// A tag is weighed by its name.
+    fn untimed() -> bool {
+        true
+    }
+}
+impl Pollable for Tag {}
 impl sealed::Sealed for Alert {
     /// On GitHub, asked by when each last changed, newest first: GitHub
     /// lists a tool's alerts by when each was raised unless it is asked
@@ -188,8 +228,15 @@ impl<T: Pollable> List<T> {
             None => (list, false),
         };
         let whole = since || by_made;
+        let page = list.page_size();
+        let remembered = if whole && T::untimed() {
+            most_pages.saturating_mul(page)
+        } else {
+            page
+        };
         Poll {
             list,
+            remembered,
             read: reading(&cursor, most_pages, whole),
             before: cursor,
             most: most_pages,
@@ -261,8 +308,10 @@ fn reading(before: &Cursor, most: usize, whole: bool) -> ReadBack {
 /// polls again with the cursor it had.
 ///
 /// The next cursor remembers as many ids as a page lists: every item but a
-/// commit and an activity is weighed by its time, and one read back by its
-/// id alone is found among the first page's of the poll before.
+/// commit, a tag and an activity is weighed by its time, and one read back
+/// by its id alone is found among the first page's of the poll before. A
+/// read of GitHub's tags, whole and by their names alone, remembers every
+/// name it may list.
 #[derive(Debug)]
 pub struct Poll<T> {
     list: List<T>,
@@ -276,6 +325,8 @@ pub struct Poll<T> {
     conditional: bool,
     read: ReadBack,
     found: Vec<Judged<T>>,
+    /// How many ids the next cursor remembers.
+    remembered: usize,
 }
 
 /// The flow of a listing read back by a poll that hands back every item
@@ -320,7 +371,7 @@ impl<T: Pollable> Poll<T> {
         }
         let found = std::mem::take(&mut self.found).into_iter().map(hand);
         let found = found.collect();
-        Step::Done(Some(self.read.polled(found, self.list.page_size())))
+        Step::Done(Some(self.read.polled(found, self.remembered)))
     }
 
     /// The request for the first page, the read begun again.
