@@ -66,25 +66,37 @@ impl Signal {
 /// A collector's address for one signal, OTLP over HTTP, and the headers
 /// each request to it carries, such as the key it is let in by.
 ///
-/// Its address and its headers may each carry a credential, so each is a
-/// `SecretText`, and it shows the names of its headers alone.
+/// A collector's address often carries a token, in its query or before
+/// its host, and its headers the key it lets a service in by, so the whole
+/// address is held as a secret, however it was handed over, and so is
+/// each header's value. It shows its host alone.
 #[derive(Clone)]
 pub struct Endpoint {
     url: SecretText,
+    host: String,
     headers: Vec<(String, SecretText)>,
 }
 
 impl Endpoint {
     /// The collector at `url`, the whole address what is held is posted to
-    /// as OTLP in JSON, as `https://collector.example/v1/traces`; a key it
-    /// carries is a secret of the `SecretText`, which a request shows
-    /// redacted.
+    /// as OTLP in JSON, as `https://collector.example/v1/traces`. The whole
+    /// of it is held as a secret, which a request shows redacted.
     #[must_use]
     pub fn json(url: impl Into<SecretText>) -> Self {
+        let url: SecretText = url.into();
+        let whole = url.expose();
         Self {
-            url: url.into(),
+            host: host_of(&whole).to_owned(),
+            url: SecretText::secret(Secret::new(whole.to_string())),
             headers: Vec::new(),
         }
+    }
+
+    /// The host its address names, without its port, the one part of it
+    /// that is shown.
+    #[must_use]
+    pub fn host(&self) -> &str {
+        &self.host
     }
 
     /// The same, each request carrying the header `name` of `value` beside
@@ -97,8 +109,19 @@ impl Endpoint {
         self
     }
 
+    /// The export of `records` records of `signal`, `body` the request
+    /// that sends them.
+    pub(crate) fn export(&self, signal: Signal, records: usize, body: Vec<u8>) -> Export {
+        Export {
+            signal,
+            records,
+            host: self.host.clone(),
+            request: self.request(body),
+        }
+    }
+
     /// The request that posts `body`, written as OTLP in JSON.
-    pub(crate) fn request(&self, body: Vec<u8>) -> Request {
+    fn request(&self, body: Vec<u8>) -> Request {
         let request = Request::new(Method::Post, self.url.clone())
             .header("content-type", SecretText::plain(JSON))
             .body(body)
@@ -109,15 +132,32 @@ impl Endpoint {
     }
 }
 
-/// The names of its headers: its address and their values may each carry a
-/// credential.
+/// Its host alone: the rest of its address and its headers may each carry
+/// a credential.
 impl fmt::Debug for Endpoint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let names: Vec<&str> = self.headers.iter().map(|(name, _)| name.as_str()).collect();
         f.debug_struct("Endpoint")
-            .field("headers", &names)
+            .field("host", &self.host)
             .finish_non_exhaustive()
     }
+}
+
+/// The host `url` names: what stands after its scheme and before its path,
+/// its query or its fragment, without what comes before an `@`, which is a
+/// user and may be a password, or its port. Empty where it names none.
+fn host_of(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = rest
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default();
+    let host = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    if host.starts_with('[') {
+        return host.split_inclusive(']').next().unwrap_or_default();
+    }
+    host.split(':').next().unwrap_or_default()
 }
 
 /// What came of a tracer's spans, a logger's records or a meter's points
@@ -176,19 +216,11 @@ pub(crate) fn count(records: usize) -> u64 {
 pub struct Export {
     signal: Signal,
     records: usize,
+    host: String,
     request: Request,
 }
 
 impl Export {
-    /// The export of `records` records of `signal` by `request`.
-    pub(crate) const fn new(signal: Signal, records: usize, request: Request) -> Self {
-        Self {
-            signal,
-            records,
-            request,
-        }
-    }
-
     /// What it sends.
     #[must_use]
     pub const fn signal(&self) -> Signal {
@@ -214,15 +246,15 @@ impl Export {
     }
 }
 
-/// What and how many it sends, and its request as a request shows itself,
-/// without a credential.
+/// What and how many it sends, and the host it sends them to: its
+/// request's address and headers may each carry a credential.
 impl fmt::Debug for Export {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Export")
             .field("signal", &self.signal)
             .field("records", &self.records)
-            .field("request", &self.request)
-            .finish()
+            .field("host", &self.host)
+            .finish_non_exhaustive()
     }
 }
 

@@ -115,13 +115,44 @@ fn counts_add_up_what_came_of_each_export() {
 }
 
 #[test]
-fn an_endpoint_shows_the_names_of_its_headers_alone() {
-    let endpoint = Endpoint::json("https://collector.example/v1/traces?key=hunter2")
-        .header("authorization", Secret::new("Bearer hunter2".to_owned()));
+fn an_endpoint_and_its_export_show_the_host_alone_and_no_part_of_a_token() {
+    let token = "hunter2";
+    let endpoint = Endpoint::json(format!(
+        "https://user:{token}@collector.example:4318/v1/traces?key={token}"
+    ))
+    .header("authorization", Secret::new(format!("Bearer {token}")));
+    assert_eq!(endpoint.host(), "collector.example");
     assert_eq!(
         format!("{endpoint:?}"),
-        r#"Endpoint { headers: ["authorization"], .. }"#
+        r#"Endpoint { host: "collector.example", .. }"#
     );
+    let export = endpoint.export(Signal::Traces, 1, b"{}".to_vec());
+    let shown = format!("{export:?}");
+    assert_eq!(
+        shown,
+        r#"Export { signal: Traces, records: 1, host: "collector.example", .. }"#
+    );
+    assert!(!format!("{:?}", export.request()).contains(token));
+    assert!(!export.request().to_string().contains(token));
+    // The whole address is held as a secret, a plain one handed over too.
+    assert!(export.request().url.holds_secret());
+    assert_eq!(
+        export.request().url.expose().as_str(),
+        format!("https://user:{token}@collector.example:4318/v1/traces?key={token}")
+    );
+}
+
+#[test]
+fn a_host_is_read_from_any_address() {
+    for (url, host) in [
+        ("https://collector.example/v1/traces", "collector.example"),
+        ("http://[::1]:4318/v1/traces", "[::1]"),
+        ("http://10.0.0.1?key=x", "10.0.0.1"),
+        ("collector.example#x", "collector.example"),
+        ("", ""),
+    ] {
+        assert_eq!(Endpoint::json(SecretText::plain(url)).host(), host, "{url}");
+    }
 }
 
 #[test]

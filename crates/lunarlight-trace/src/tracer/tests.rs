@@ -179,7 +179,7 @@ fn a_tracer_and_its_tracing_show_no_credential() {
         .restarting();
     let shown = format!("{tracing:?}");
     assert!(shown.starts_with(
-        r#"Tracing { service: "notes", endpoint: Endpoint { headers: ["authorization"], .. }"#
+        r#"Tracing { service: "notes", endpoint: Endpoint { host: "collector.example", .. }"#
     ));
     assert!(shown.contains("continuing: false"));
     assert!(!shown.contains("hunter2"));

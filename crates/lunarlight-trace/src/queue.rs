@@ -114,11 +114,7 @@ impl<R: Queued> Queue<R> {
             return None;
         }
         let body = R::written(&self.endpoint, &self.resource, &self.scope, &records);
-        Some(Export::new(
-            R::SIGNAL,
-            records.len(),
-            self.endpoint.request(body),
-        ))
+        Some(self.endpoint.export(R::SIGNAL, records.len(), body))
     }
 
     /// Counts what `answer` says came of the `records` records an export
