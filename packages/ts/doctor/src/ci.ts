@@ -244,9 +244,11 @@ export function sarif(
 
 /**
  * What stands in the log for the application's own object until the object is written there as the
- * text it is: `JSON.stringify` would write it as what `JSON.parse` read, not as it was spelt.
+ * text it is: `JSON.stringify` would write it as what `JSON.parse` read, not as it was spelt. It is
+ * `null`, which no text of a check is written as, and any value would do as well: it is the last
+ * value of the log, and it is found as the last.
  */
-const EXTENSION = 'extension';
+const EXTENSION = null;
 
 /** The severity of the Code Quality issue of a check of each status, where it is one. */
 const SEVERITIES: Readonly<Record<Status, string | undefined>> = {

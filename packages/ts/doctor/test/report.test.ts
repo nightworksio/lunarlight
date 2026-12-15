@@ -155,12 +155,12 @@ test("an application's object that is no object, or says a key twice, is refused
 });
 
 test("a check's text that reads as the stand-in of the object is written as it is", () => {
-    const report = new Report('extension');
-    report.push('extension', 'extension', Finding.skip('extension'));
-    report.setExtension('{"a":"extension"}');
+    const report = new Report('null');
+    report.push('null', 'null', Finding.skip('null'));
+    report.setExtension('{"a":null}');
     const log = JSON.parse(report.sarif()) as {
         runs: { tool: { driver: { name: string } }; properties: unknown }[];
     };
-    expect(log.runs[0]?.tool.driver.name).toBe('extension');
-    expect(log.runs[0]?.properties).toEqual({ extension: { a: 'extension' } });
+    expect(log.runs[0]?.tool.driver.name).toBe('null');
+    expect(log.runs[0]?.properties).toEqual({ extension: { a: null } });
 });
