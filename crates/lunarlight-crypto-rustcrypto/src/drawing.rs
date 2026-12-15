@@ -19,7 +19,7 @@ use lunarlight_crypto::{KeyKind, PrivateKey};
 use lunarlight_rand::{Random, RandomError};
 #[cfg(feature = "ed25519")]
 use lunarlight_secret::Secret;
-#[cfg(any(feature = "ecdh", feature = "ecdsa", feature = "ed25519"))]
+#[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "push"))]
 use zeroize::Zeroizing;
 
 use crate::RustCrypto;
@@ -86,7 +86,7 @@ impl std::error::Error for DrawError {
 /// What `make` makes of `length` bytes drawn from `random`, drawn again
 /// where it makes nothing of them, at most [`MOST_SCALAR_DRAWS`] times. The
 /// bytes are zeroed once they are done with.
-#[cfg(any(feature = "ecdh", feature = "ecdsa", feature = "ed25519"))]
+#[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "push"))]
 pub(crate) fn until<R, T>(
     random: &R,
     length: usize,
