@@ -14,11 +14,11 @@ headers, so a tracer, a meter and a logger send through it as they send
 through any other client.
 
 ```rust
-use lunarlight_native::{Accepting, Roots};
+use lunarlight_native::Accepting;
 use lunarlight_trace::{Endpoint, Signal};
 use lunarlight_trace_grpc::Grpc;
 
-let grpc = Grpc::new(&Accepting::default())?;
+let grpc = Grpc::new(&Accepting::PUBLIC)?;
 let endpoint = Endpoint::grpc("https://collector.example:4317", Signal::Traces);
 ```
 

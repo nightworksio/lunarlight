@@ -12,13 +12,13 @@
 //! through any other client.
 //!
 //! ```no_run
-//! use lunarlight_native::{Accepting, Roots};
+//! use lunarlight_native::Accepting;
 //! use lunarlight_trace::{Endpoint, Signal};
 //! use lunarlight_trace_grpc::Grpc;
 //!
-//! let grpc = Grpc::new(&Accepting::default())?;
+//! let grpc = Grpc::new(&Accepting::PUBLIC)?;
 //! let endpoint = Endpoint::grpc("https://collector.example:4317", Signal::Traces);
-//! # let _ = (grpc, endpoint, Roots::default());
+//! # let _ = (grpc, endpoint);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
