@@ -169,7 +169,15 @@ export class Subscription {
 
 /** Why an implementation of the ports could not do what it was asked, by its name in every language. */
 export type Failure =
-    'wrong_key' | 'refused' | 'unsupported' | 'unsealable' | 'unsealed' | 'too_long' | 'uncodable';
+    | 'wrong_key'
+    | 'refused'
+    | 'unsupported'
+    | 'unsupported_key'
+    | 'unread'
+    | 'unsealable'
+    | 'unsealed'
+    | 'too_long'
+    | 'uncodable';
 
 /** A kind of key, as a sentence names it. */
 const KINDS: Readonly<Record<KeyKind, string>> = {
@@ -183,8 +191,16 @@ const KINDS: Readonly<Record<KeyKind, string>> = {
     ml_dsa_87: 'an ML-DSA-87 key',
 };
 
-/** What each failure means, about the key it names and the algorithm it was handed for. */
-const SAYS: Readonly<Record<Failure, (key: string, algorithm: Algorithm | undefined) => string>> = {
+/**
+ * What each failure means, about the key it names, the algorithm it was handed for and the kind of
+ * key it is.
+ */
+const SAYS: Readonly<
+    Record<
+        Failure,
+        (key: string, algorithm: Algorithm | undefined, kind: KeyKind | undefined) => string
+    >
+> = {
     wrong_key: (key, algorithm) =>
         algorithm === undefined
             ? `${key} is not a key the algorithm signs or verifies with`
@@ -193,6 +209,14 @@ const SAYS: Readonly<Record<Failure, (key: string, algorithm: Algorithm | undefi
         `${key} is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with`,
     unsupported: (_, algorithm) =>
         `no signature of ${algorithm === undefined ? 'the algorithm' : nameOf(algorithm)} is made or checked here`,
+    unsupported_key: (key, _, kind) => {
+        const what = kind === undefined ? 'a key of its kind' : KINDS[kind];
+        return key === 'the key'
+            ? `no public key of ${what} is given here`
+            : `no public key of ${key}, ${what}, is given here`;
+    },
+    // A key error's own message is what a crypto error made of one says (`CryptoError.unread`).
+    unread: (key) => `${key} cannot be read`,
     unsealable: (key) => `nothing can be sealed under ${key} here`,
     unsealed: (key) =>
         `what was sealed under ${key} cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since`,
@@ -205,9 +229,11 @@ const SAYS: Readonly<Record<Failure, (key: string, algorithm: Algorithm | undefi
 /**
  * Why an implementation of the ports could not do what it was asked, as Rust's `CryptoError` says
  * it: `wrong_key`, a key not of the kind the algorithm takes; `refused`, a key of the right kind
- * the implementation refuses; `unsupported`, an algorithm it does not sign or check with; and
- * the failures of agreeing, sealing and opening. It names the secret the key was read from, where
- * it has one, and never quotes a key.
+ * the implementation refuses; `unsupported`, an algorithm it does not sign or check with;
+ * `unsupported_key`, a kind of key it gives no public half of, which it names; `unread`, a key
+ * that could not be read for it ({@link CryptoError.unread}); and the failures of agreeing,
+ * sealing and opening. It names the secret the key was read from, where it has one, and never
+ * quotes a key.
  */
 export class CryptoError extends Error {
     override readonly name = 'CryptoError';
@@ -217,14 +243,33 @@ export class CryptoError extends Error {
     readonly secretName: string | undefined;
     /** The algorithm a key was handed for, of a key that was wrong or an algorithm not supported. */
     readonly algorithm: Algorithm | undefined;
+    /** The kind of the key, of a kind no public half of is given here. */
+    readonly keyKind: KeyKind | undefined;
 
-    constructor(kind: Failure, secretName?: string, algorithm?: Algorithm) {
+    constructor(kind: Failure, secretName?: string, algorithm?: Algorithm, keyKind?: KeyKind) {
         super(
-            SAYS[kind](secretName === undefined ? 'the key' : `the key ${secretName}`, algorithm),
+            SAYS[kind](
+                secretName === undefined ? 'the key' : `the key ${secretName}`,
+                algorithm,
+                keyKind,
+            ),
         );
         this.kind = kind;
         this.secretName = secretName;
         this.algorithm = algorithm;
+        this.keyKind = keyKind;
+    }
+
+    /**
+     * A key that could not be read, as why nothing was done with it: `unread`, which says what the
+     * key error says, names the same secret and holds it as its cause, so that one error answers a
+     * key read and used in one step.
+     */
+    static unread(error: KeyError): CryptoError {
+        const unread = new CryptoError('unread', error.secretName);
+        unread.message = error.message;
+        Object.defineProperty(unread, 'cause', { value: error });
+        return unread;
     }
 }
 

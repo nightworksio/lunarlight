@@ -15,6 +15,7 @@ import {
     KeyError,
     MOST_PUSH_BYTES,
     PUSH_RECORD_SIZE,
+    PrivateKey,
     SALT_LENGTH,
     Subscription,
     fromBase64url,
@@ -163,4 +164,39 @@ test('the bounds of the coding are the crate’s, so no implementation writes pa
         PUSH_RECORD_SIZE,
         MOST_PUSH_BYTES,
     });
+});
+
+test('a key that cannot be read is a crypto error that says what the key error says', () => {
+    let unread: unknown;
+    try {
+        PrivateKey.fromPem(Secret.named('SIGNING_KEY', '-----BEGIN PRIVATE KEY-----\nhunter2'));
+    } catch (error) {
+        unread = error;
+    }
+    expect(unread).toBeInstanceOf(KeyError);
+    const error = CryptoError.unread(unread as KeyError);
+    expect([error.kind, error.secretName, error.name, error.message, error.cause]).toEqual([
+        'unread',
+        'SIGNING_KEY',
+        'CryptoError',
+        'the key SIGNING_KEY cannot be read: it is not one PEM block of a key, with nothing around it but whitespace',
+        unread,
+    ]);
+    expect(error).toBeInstanceOf(CryptoError);
+    expect(new CryptoError('unread').message).toBe('the key cannot be read');
+});
+
+test('a kind of key with no public half here is named', () => {
+    const unnamed = new CryptoError('unsupported_key', undefined, undefined, 'ec_p256');
+    expect([unnamed.kind, unnamed.keyKind, unnamed.message]).toEqual([
+        'unsupported_key',
+        'ec_p256',
+        'no public key of an EC key on P-256 is given here',
+    ]);
+    expect(new CryptoError('unsupported_key', 'APP_KEY', undefined, 'ed25519').message).toBe(
+        'no public key of the key APP_KEY, an Ed25519 key, is given here',
+    );
+    expect(new CryptoError('unsupported_key').message).toBe(
+        'no public key of a key of its kind is given here',
+    );
 });
