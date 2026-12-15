@@ -366,6 +366,42 @@ fn html_text_alone_may_keep_its_quotes() {
 }
 
 #[test]
+fn html_element_text_has_only_its_ampersands_and_less_thans_escaped() {
+    for escape in [HtmlEscape::new(), HtmlEscape::new().quotes(false)] {
+        for (text, written) in [
+            ("", ""),
+            ("plain", "plain"),
+            ("a & b < c > d", "a &amp; b &lt; c > d"),
+            (r#"it's "quoted""#, r#"it's "quoted""#),
+            ("&amp;", "&amp;amp;"),
+            ("<b>not a tag</b>", "&lt;b>not a tag&lt;/b>"),
+            ("]]>", "]]>"),
+            (
+                "line\nline\r\nline\rline\ttab\u{c}feed",
+                "line\nline\r\nline\rline\ttab\u{c}feed",
+            ),
+            ("\u{e9}\u{263a}\u{1f600}", "\u{e9}\u{263a}\u{1f600}"),
+        ] {
+            assert_eq!(escape.text(text), written, "{text:?}");
+        }
+        assert!(matches!(escape.text(r#"a > "b" 'c'"#), Cow::Borrowed(_)));
+        assert!(matches!(escape.text("a\u{1}b"), Cow::Borrowed(_)));
+        assert!(matches!(escape.text("a & b"), Cow::Owned(_)));
+        assert!(matches!(escape.text("a < b"), Cow::Owned(_)));
+    }
+}
+
+#[test]
+fn html_element_text_keeps_or_drops_a_control_character_as_asked() {
+    let controls = "a\u{0}b\u{1}c\u{7f}d\u{9f}e";
+    assert_eq!(HtmlEscape::new().text(controls), controls);
+    let dropped = HtmlEscape::new().controls(Controls::Dropped);
+    assert_eq!(dropped.text(controls), "abcde");
+    assert_eq!(dropped.text("\u{0}<\u{1}'>\""), "&lt;'>\"");
+    assert!(matches!(dropped.text("\t\n\r'\">"), Cow::Borrowed(_)));
+}
+
+#[test]
 fn a_control_character_html_takes_in_no_spelling_is_kept_or_dropped_as_asked() {
     let controls = "a\u{0}b\u{1}c\u{8}d\u{b}e\u{e}f\u{1f}g\u{7f}h\u{80}i\u{9f}j";
     assert_eq!(HtmlEscape::new().escape(controls), controls);
@@ -390,6 +426,7 @@ fn what_html_escape_writes_an_html_reader_reads_back() {
         r#"it's "quoted""#,
         "&amp; written out",
         "<b>not a tag</b>",
+        "a > b ]]> c",
         "&copy &notit; &#x41",
         "line\nline\ttab",
         "\u{e9}\u{263a}\u{1f600}",
@@ -402,5 +439,8 @@ fn what_html_escape_writes_an_html_reader_reads_back() {
             assert_eq!(root.value("b"), Some(text), "{written}");
             assert_eq!(root.own_text(), text, "{written}");
         }
+        let written = format!("<a>{}</a>", escape.text(text));
+        let document = parse(&written, Options::new(8).html()).expect("it is HTML");
+        assert_eq!(document.root().own_text(), text, "{written}");
     }
 }

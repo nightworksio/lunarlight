@@ -18,7 +18,10 @@ others are in [L1 values](l1.md).
   escape serves text and a value between either quote (`quotes(false)`
   for text alone); the tab and line ends as they are; and a control
   character, which HTML takes in no spelling, kept (the default) or
-  dropped (`Controls::Dropped`).
+  dropped (`Controls::Dropped`). `text` writes element text alone with
+  only `&` and `<` escaped, `>` and both quotes as they are: between tags
+  nothing else is read as anything but itself, so the text reads as it
+  was written.
 - `parse` reads a whole `Document`. `Reader` reads an event at a time and
   reads one element into a tree on request, so a large file is never held
   whole.

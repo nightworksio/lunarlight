@@ -246,11 +246,13 @@ pub enum Controls {
 ///
 /// One escape serves text between tags and a value between either quote,
 /// so a template that writes the same value in both, or does not know which
-/// quote it is in, writes it once. `'` is written `&#39;` rather than
-/// `&apos;`, which HTML 4 does not know and every HTML reader knows by its
-/// number. The tab, the line feed and the carriage return are written as
-/// they are: HTML reads them so in text and in a value between quotes,
-/// a carriage return as a line's end, as it reads every line's end.
+/// quote it is in, writes it once; [`text`](Self::text) writes text that
+/// stays between tags with only the `&` and `<` it needs escaped. `'` is
+/// written `&#39;` rather than `&apos;`, which HTML 4 does not know and
+/// every HTML reader knows by its number. The tab, the line feed and the
+/// carriage return are written as they are: HTML reads them so in text and
+/// in a value between quotes, a carriage return as a line's end, as it
+/// reads every line's end.
 ///
 /// What [`Escape`] writes is XML and reads the same as HTML; what this
 /// writes is HTML, which a control character kept makes no XML. The raw
@@ -299,9 +301,34 @@ impl HtmlEscape {
     /// where nothing in it needs escaping.
     #[must_use]
     pub fn escape(self, text: &str) -> Cow<'_, str> {
+        self.write(text, true, self.quotes)
+    }
+
+    /// `text` written as the text of an element, and nowhere else: `&` as
+    /// `&amp;` and `<` as `&lt;`, with `>` and both quotes written as they
+    /// are, whatever [`quotes`](Self::quotes) says. A control character is
+    /// written as [`controls`](Self::controls) says. It is borrowed where
+    /// nothing in it needs escaping.
+    ///
+    /// Element text needs less than a value does. Between tags a reader
+    /// takes `&` to begin a reference and `<` to begin a tag, and every
+    /// other character as itself: a quote ends only a value, and `>` ends
+    /// only a tag. So the text a person wrote is kept as they wrote it, an
+    /// apostrophe and a quotation in it included, and reads back the same.
+    /// A value between quotes, or text that may become one, is written with
+    /// [`escape`](Self::escape).
+    #[must_use]
+    pub fn text(self, text: &str) -> Cow<'_, str> {
+        self.write(text, false, false)
+    }
+
+    /// `text` with `&` and `<` escaped, `>` too where `greater` says so, and
+    /// both quotes where `quotes` does.
+    fn write(self, text: &str, greater: bool, quotes: bool) -> Cow<'_, str> {
         let special = |char: char| match char {
-            '&' | '<' | '>' => true,
-            '"' | '\'' => self.quotes,
+            '&' | '<' => true,
+            '>' => greater,
+            '"' | '\'' => quotes,
             _ => self.controls == Controls::Dropped && control(char),
         };
         if !text.contains(special) {
@@ -312,9 +339,9 @@ impl HtmlEscape {
             match char {
                 '&' => written.push_str("&amp;"),
                 '<' => written.push_str("&lt;"),
-                '>' => written.push_str("&gt;"),
-                '"' if self.quotes => written.push_str("&quot;"),
-                '\'' if self.quotes => written.push_str("&#39;"),
+                '>' if greater => written.push_str("&gt;"),
+                '"' if quotes => written.push_str("&quot;"),
+                '\'' if quotes => written.push_str("&#39;"),
                 _ if control(char) && self.controls == Controls::Dropped => {}
                 _ => written.push(char),
             }
