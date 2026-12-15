@@ -1,5 +1,6 @@
 //! A path read from a directory, checked to name a file below it.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::str::FromStr;
 
@@ -12,6 +13,9 @@ pub const MOST_SEGMENT_BYTES: usize = 255;
 /// What parts the segments of a path.
 const SLASH: char = '/';
 
+/// What parts them as well, where a path is read as Windows reads one.
+const BACKSLASH: char = '\\';
+
 /// The characters no portable name holds: what Windows refuses in a name,
 /// beside the separators, which never reach a segment.
 const UNPORTABLE: &[u8] = b"<>:\"|?*";
@@ -20,7 +24,8 @@ const UNPORTABLE: &[u8] = b"<>:\"|?*";
 /// that name in any directory, whatever follows the first `.`.
 const DEVICES: &[&str] = &["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
 
-/// The devices Windows numbers, each from 0 to 9: `COM1`, `LPT0`.
+/// The devices Windows numbers, each from 0 to 9, and from `¹` to `³`,
+/// which it reads as numbers too: `COM1`, `LPT0`, `COM²`.
 const NUMBERED: &[&str] = &["COM", "LPT"];
 
 /// How strictly a segment of a path is read.
@@ -40,6 +45,83 @@ pub enum Names {
     Portable,
 }
 
+/// What parts the segments of a path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Separators {
+    /// `/` alone, on every platform, so a path is read the same wherever
+    /// it is read, and a `\` is refused rather than read as part of a
+    /// name on one platform and as a separator on another.
+    #[default]
+    Slash,
+    /// `/` and `\`, as Windows reads a path: for a path written on
+    /// Windows, such as `templates\body.md`. A path read so is one Windows
+    /// opens, so each segment is also a name Windows takes as a file's: no
+    /// device, such as `CON`, no character Windows refuses in a name, `:`
+    /// among them, and none ending in `.` or a space, which Windows drops,
+    /// so `.. ` would climb as `..` does. A drive, `C:`, and a path that
+    /// starts with `\`, a UNC or a device path such as `\\?\C:\`, start
+    /// at a root, and are refused as any such path is.
+    Both,
+}
+
+impl Separators {
+    /// The separators of the platform the program runs on: [`Both`](Self::Both)
+    /// on Windows and [`Slash`](Self::Slash) on every other. A path written
+    /// by the program's user, such as one a config names, is read with it;
+    /// a path that is stored or sent elsewhere is read with `Slash`, so it
+    /// means one file wherever it is read.
+    pub const PLATFORM: Self = if cfg!(windows) {
+        Self::Both
+    } else {
+        Self::Slash
+    };
+}
+
+/// How a path is read: how strictly its segments, by [`Names`], and what
+/// parts them, by [`Separators`]. [`Names::Any`] and [`Separators::Slash`]
+/// unless it says otherwise; a [`Names`] alone is a reading with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct Reading {
+    names: Names,
+    separators: Separators,
+}
+
+impl Reading {
+    /// Any name a Unix file system takes, parted by `/` alone.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            names: Names::Any,
+            separators: Separators::Slash,
+        }
+    }
+
+    /// The same reading, its segments read as `names` says.
+    #[must_use]
+    pub const fn names(self, names: Names) -> Self {
+        Self { names, ..self }
+    }
+
+    /// The same reading, its segments parted by `separators`.
+    #[must_use]
+    pub const fn separators(self, separators: Separators) -> Self {
+        Self { separators, ..self }
+    }
+}
+
+impl From<Names> for Reading {
+    fn from(names: Names) -> Self {
+        Self::new().names(names)
+    }
+}
+
+impl From<Separators> for Reading {
+    fn from(separators: Separators) -> Self {
+        Self::new().separators(separators)
+    }
+}
+
 /// A path that names a file below a directory, checked as it is made.
 ///
 /// It is relative, parted by `/`, and climbs through no `..`, as
@@ -48,7 +130,11 @@ pub enum Names {
 /// to say. Its empty and `.` segments stay where they are and are passed
 /// over, so `./a//b/` is `a/b`. At least one segment is left, and none holds
 /// a NUL. Read with [`Names::Portable`], every segment is also a name every
-/// file system takes.
+/// file system takes. Read with [`Separators::Both`], a `\` parts it too,
+/// and every segment is a name Windows takes; it is kept parted by `/`.
+///
+/// A path that names the directory itself, `.`, is no file, and is read
+/// with [`Below::or_root`] where the directory is meant as well.
 ///
 /// What it does not say is what the file system holds at each segment: a
 /// link may stand at any of them. That is the implementation's to refuse
@@ -70,15 +156,25 @@ impl Below {
         Self::with(path, Names::Any)
     }
 
-    /// `path`, its segments read as `names` says.
+    /// `path`, read as `reading` says: a [`Names`], a [`Separators`] or a
+    /// [`Reading`] of both.
     ///
     /// # Errors
     ///
     /// The first of [`Error::Leaves`], [`Error::Empty`], [`Error::Nul`] and
     /// [`Error::Unportable`] that `path` breaks, in that order, and of the
     /// last two the one at the first segment that breaks either.
-    pub fn with(path: &str, names: Names) -> Result<Self, Error> {
-        lunarlight_glob::stays_below(path)?;
+    pub fn with(path: &str, reading: impl Into<Reading>) -> Result<Self, Error> {
+        let reading = reading.into();
+        let windows = reading.separators == Separators::Both;
+        // A `\` read as a separator is one, so each check below, the root
+        // and `..` among them, sees it as `/`.
+        let path = if windows {
+            Cow::Owned(path.replace(BACKSLASH, "/"))
+        } else {
+            Cow::Borrowed(path)
+        };
+        lunarlight_glob::stays_below(&path)?;
         let segments: Vec<String> = path
             .split(SLASH)
             .filter(|segment| !segment.is_empty() && *segment != ".")
@@ -91,7 +187,11 @@ impl Below {
             if segment.contains('\0') {
                 return Err(Error::Nul { at });
             }
-            if names == Names::Portable && !portable(segment) {
+            let taken = match reading.names {
+                Names::Portable => portable(segment),
+                Names::Any => !windows || named_by_windows(segment),
+            };
+            if !taken {
                 return Err(Error::Unportable { at });
             }
         }
@@ -99,6 +199,25 @@ impl Below {
             written: segments.join("/"),
             segments,
         })
+    }
+
+    /// `path`, read as [`with`](Self::with) reads it, where it may name the
+    /// directory itself as well as a file below it: `.`, `./` or `.\`,
+    /// which is `None`. An empty `path` names nothing, not the directory.
+    ///
+    /// The directory itself is no [`Below`], so it is never handed to a
+    /// [`Files`](crate::Files) to read, write or remove: a caller that
+    /// meant a file there says so.
+    ///
+    /// # Errors
+    ///
+    /// As [`with`](Self::with), and [`Error::Empty`] for an empty `path`
+    /// alone.
+    pub fn or_root(path: &str, reading: impl Into<Reading>) -> Result<Option<Self>, Error> {
+        match Self::with(path, reading) {
+            Err(Error::Empty) if !path.is_empty() => Ok(None),
+            read => read.map(Some),
+        }
     }
 
     /// Its segments, from the directory down: never empty, and none of them
@@ -146,13 +265,22 @@ impl FromStr for Below {
 }
 
 /// Whether `segment` is a name every file system takes, as
-/// [`Names::Portable`] says.
+/// [`Names::Portable`] says: one Windows takes, of printable ASCII, and no
+/// longer than the longest name.
 fn portable(segment: &str) -> bool {
     segment.len() <= MOST_SEGMENT_BYTES
-        && !segment.ends_with(['.', ' '])
+        && segment.bytes().all(|byte| (0x20..0x7f).contains(&byte))
+        && named_by_windows(segment)
+}
+
+/// Whether Windows takes `segment` as the name of a file: it holds no
+/// control character and none of `<>:"|?*`, does not end in `.` or a space,
+/// which Windows drops, and is not a device's name.
+fn named_by_windows(segment: &str) -> bool {
+    !segment.ends_with(['.', ' '])
         && segment
             .bytes()
-            .all(|byte| (0x20..0x7f).contains(&byte) && !UNPORTABLE.contains(&byte))
+            .all(|byte| byte >= 0x20 && !UNPORTABLE.contains(&byte))
         && !device(segment)
 }
 
@@ -166,14 +294,15 @@ fn device(segment: &str) -> bool {
         .trim_end_matches(' ');
     let named = |name: &&str| stem.eq_ignore_ascii_case(name);
     let numbered = |prefix: &&str| {
-        stem.len() == prefix.len().saturating_add(1)
-            && stem
-                .get(..prefix.len())
-                .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
-            && stem
-                .bytes()
-                .last()
-                .is_some_and(|last| last.is_ascii_digit())
+        stem.get(..prefix.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+            && stem.get(prefix.len()..).is_some_and(|number| {
+                let mut chars = number.chars();
+                matches!(
+                    (chars.next(), chars.next()),
+                    (Some('0'..='9' | '¹' | '²' | '³'), None)
+                )
+            })
     };
     DEVICES.iter().any(named) || NUMBERED.iter().any(numbered)
 }

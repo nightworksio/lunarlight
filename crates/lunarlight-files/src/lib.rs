@@ -17,7 +17,11 @@
 //!   relative, parted by `/`, climbing through no `..`, as
 //!   `lunarlight_glob::stays_below` says, and with no segment the platform
 //!   cannot hold. [`Names`] says how strictly a segment is read: as any name
-//!   a Unix file system takes, or as one every file system takes.
+//!   a Unix file system takes, or as one every file system takes; and
+//!   [`Separators`] whether a `\` parts it as well, as Windows reads a path,
+//!   each segment then a name Windows takes, and never a drive, a UNC or a
+//!   device path. A [`Reading`] is the two together, and
+//!   [`Below::or_root`] reads `.` as the directory itself.
 //! - [`Kept`], what a write makes: the mode of the file and of the
 //!   directories it makes on the way, whether it makes them, and whether
 //!   every directory on the way must be the writer's own. [`Kept::OWNER`] is
@@ -51,7 +55,7 @@
 //! themselves as a `lunarlight_problem::Problem`.
 //!
 //! ```
-//! use lunarlight_files::{Below, Names};
+//! use lunarlight_files::{Below, Names, Separators};
 //!
 //! let state = Below::new("state/./session.json")?;
 //! assert_eq!(state.as_str(), "state/session.json");
@@ -59,6 +63,12 @@
 //!
 //! assert_eq!(Below::new("../etc/passwd").unwrap_err().kind(), "parent");
 //! assert_eq!(Below::with("CON.txt", Names::Portable).unwrap_err().kind(), "unportable");
+//!
+//! let written = Below::with("templates\\body.md", Separators::Both)?;
+//! assert_eq!(written.as_str(), "templates/body.md");
+//! assert_eq!(Below::with("..\\secret", Separators::Both).unwrap_err().kind(), "parent");
+//! assert_eq!(Below::with("templates\\body.md", Separators::Slash).unwrap_err().kind(), "backslash");
+//! assert_eq!(Below::or_root(".", Names::Any)?, None);
 //! # Ok::<(), lunarlight_files::Error>(())
 //! ```
 
@@ -78,7 +88,7 @@ mod port;
 #[cfg(feature = "problem")]
 mod problem;
 
-pub use below::{Below, MOST_SEGMENT_BYTES, Names};
+pub use below::{Below, MOST_SEGMENT_BYTES, Names, Reading, Separators};
 pub use error::Error;
 pub use failed::{FilesError, FilesErrorKind};
 pub use kept::Kept;

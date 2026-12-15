@@ -10,11 +10,13 @@ use std::fmt;
 #[non_exhaustive]
 pub enum Error {
     /// It leaves the directory: it starts at the root of a file system,
-    /// holds a `\`, or climbs through `..`, as `lunarlight_glob::stays_below`
-    /// says, whose error this holds.
+    /// holds a `\` that is not read as a separator, or climbs through `..`,
+    /// as `lunarlight_glob::stays_below` says, whose error this holds.
     Leaves(lunarlight_glob::Error),
     /// Once its empty and `.` segments are passed over, it names nothing
-    /// but the directory itself, which is no file.
+    /// but the directory itself, which is no file; or, read with
+    /// [`Below::or_root`](crate::Below::or_root), which takes the directory
+    /// itself, it is empty.
     Empty,
     /// A segment holds a NUL, which no file system takes in a name and
     /// which ends the name early where it is handed to the platform.
@@ -23,7 +25,9 @@ pub enum Error {
         at: usize,
     },
     /// A segment is not a name every file system takes, and the path was
-    /// read with [`Names::Portable`](crate::Names::Portable).
+    /// read with [`Names::Portable`](crate::Names::Portable); or not one
+    /// Windows takes, and it was read with
+    /// [`Separators::Both`](crate::Separators::Both).
     Unportable {
         /// Which segment, from 0, among those that are kept.
         at: usize,

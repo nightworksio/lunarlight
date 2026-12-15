@@ -159,3 +159,167 @@ fn the_first_refusal_in_order_is_the_one_given() {
         Err(Error::Leaves(Left::Parent))
     );
 }
+
+#[test]
+fn a_backslash_parts_a_path_only_where_it_is_read_as_windows_reads_one() {
+    for (path, segments) in [
+        ("templates\\body.md", &["templates", "body.md"][..]),
+        ("a/b\\c", &["a", "b", "c"]),
+        (".\\a\\\\b\\", &["a", "b"]),
+        ("a\\.\\b", &["a", "b"]),
+        ("résumé\\café.md", &["résumé", "café.md"]),
+    ] {
+        let below = Below::with(path, Separators::Both).unwrap();
+        assert_eq!(below.segments(), segments, "{path:?}");
+        assert_eq!(below.as_str(), segments.join("/"), "{path:?}");
+        assert_eq!(
+            Below::with(path, Separators::Slash).map(|_| ()),
+            Err(Error::Leaves(Left::Backslash)),
+            "{path:?}"
+        );
+    }
+    assert_eq!(Separators::default(), Separators::Slash);
+    assert_eq!(Reading::default(), Reading::new());
+    assert_eq!(
+        Reading::from(Separators::Both),
+        Reading::new().separators(Separators::Both)
+    );
+    assert_eq!(
+        Reading::from(Names::Portable),
+        Reading::new().names(Names::Portable)
+    );
+    assert_eq!(
+        Separators::PLATFORM,
+        if cfg!(windows) {
+            Separators::Both
+        } else {
+            Separators::Slash
+        }
+    );
+}
+
+#[test]
+fn a_path_read_as_windows_reads_one_never_climbs_or_starts_at_a_root() {
+    for (outside, left) in [
+        ("..\\secret", Left::Parent),
+        ("a\\..\\..\\b", Left::Parent),
+        ("a\\..", Left::Parent),
+        ("a/..\\b", Left::Parent),
+        ("\\secret", Left::Absolute),
+        ("\\\\server\\share\\file", Left::Absolute),
+        ("\\\\?\\C:\\Windows", Left::Absolute),
+        ("\\\\.\\PhysicalDrive0", Left::Absolute),
+        ("\\??\\C:\\Windows", Left::Absolute),
+        ("C:\\Windows", Left::Absolute),
+        ("C:Windows", Left::Absolute),
+        ("c:", Left::Absolute),
+        ("/etc/passwd", Left::Absolute),
+    ] {
+        assert_eq!(
+            Below::with(outside, Separators::Both),
+            Err(Error::Leaves(left)),
+            "{outside:?}"
+        );
+    }
+}
+
+#[test]
+fn a_path_read_as_windows_reads_one_holds_only_names_windows_takes() {
+    for (path, at) in [
+        ("CON", 0),
+        ("a\\con.txt", 1),
+        ("a\\NUL\\b", 1),
+        ("COM1", 0),
+        ("lpt9.log", 0),
+        ("COM¹", 0),
+        ("lpt³.txt", 0),
+        ("CONIN$", 0),
+        ("a\\b:c", 1),
+        ("a\\file.txt:secret", 1),
+        ("a\\file::$DATA", 1),
+        (".. \\secret", 0),
+        ("...\\secret", 0),
+        ("a\\b.", 1),
+        ("a\\b ", 1),
+        ("a\\b<c", 1),
+        ("a\\b|c", 1),
+        ("a\\b?c", 1),
+        ("a\\b*c", 1),
+        ("a\\b\"c", 1),
+        ("a\\tab\there", 1),
+        ("a\\\u{1}", 1),
+    ] {
+        assert_eq!(
+            Below::with(path, Separators::Both),
+            Err(Error::Unportable { at }),
+            "{path:?}"
+        );
+    }
+    for kept in [
+        "CONSOLE",
+        "COM10",
+        "COM⁴",
+        "x.CON",
+        "ünïcode",
+        "\u{7f}",
+        ".hidden",
+    ] {
+        assert!(Below::with(kept, Separators::Both).is_ok(), "{kept:?}");
+    }
+    assert_eq!(
+        Below::with(
+            "a\\ünïcode",
+            Reading::new()
+                .names(Names::Portable)
+                .separators(Separators::Both)
+        ),
+        Err(Error::Unportable { at: 1 })
+    );
+    assert_eq!(
+        Below::with("a\\b\0", Separators::Both),
+        Err(Error::Nul { at: 1 })
+    );
+}
+
+#[test]
+fn a_device_numbered_by_a_superscript_is_not_portable_either() {
+    for device in ["COM¹", "com²", "LPT³.txt"] {
+        assert_eq!(
+            Below::with(device, Names::Portable),
+            Err(Error::Unportable { at: 0 }),
+            "{device:?}"
+        );
+    }
+    assert!(Below::with("COM¹", Names::Any).is_ok());
+}
+
+#[test]
+fn the_directory_itself_is_read_where_it_is_meant() {
+    for root in [".", "./", ".//.", "./././"] {
+        assert_eq!(Below::or_root(root, Names::Any), Ok(None), "{root:?}");
+        assert_eq!(Below::new(root), Err(Error::Empty), "{root:?}");
+    }
+    for root in [".\\", ".\\.\\", ".\\/."] {
+        assert_eq!(Below::or_root(root, Separators::Both), Ok(None), "{root:?}");
+        assert_eq!(
+            Below::or_root(root, Separators::Slash),
+            Err(Error::Leaves(Left::Backslash)),
+            "{root:?}"
+        );
+    }
+    assert_eq!(Below::or_root("", Names::Any), Err(Error::Empty));
+    assert_eq!(
+        Below::or_root("./a/b", Names::Any),
+        Ok(Some(Below::new("a/b").unwrap()))
+    );
+    for outside in ["..", "/", "C:", "\\\\?\\C:\\"] {
+        assert!(
+            Below::or_root(outside, Separators::Both).is_err(),
+            "{outside:?}"
+        );
+    }
+    assert_eq!(
+        Below::or_root("./CON", Names::Portable),
+        Err(Error::Unportable { at: 0 })
+    );
+}
