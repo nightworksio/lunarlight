@@ -307,8 +307,9 @@ ecdsa = { version = "0.17", default-features = false, features = ["algorithm"] }
 # default features it draws no random bytes and reads no PKCS#8.
 ml-dsa = { version = "0.1", default-features = false }
 # Ed25519, whose strict check refuses a signature that was altered and a key
-# or a point of small order.
-ed25519-dalek = { version = "3", default-features = false, features = ["pkcs8", "zeroize"] }
+# or a point of small order. It reads no PKCS#8: a key is made from the seed
+# the crypto crate reads.
+ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
 # What a sealed value is: AES-256-GCM under a key HKDF-SHA256 derives.
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "zeroize"] }
 # ChaCha20-Poly1305 (RFC 8439), the other cipher a value is sealed with, for

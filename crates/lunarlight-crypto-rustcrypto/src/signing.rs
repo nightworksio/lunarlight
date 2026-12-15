@@ -28,12 +28,18 @@ pub(crate) fn mac(hash: Hash, key: &[u8], message: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-/// The Ed25519 key the PKCS#8 `der` holds. Nothing where it carries a public
-/// key that is not its own.
+/// The Ed25519 key the PKCS#8 `der` holds, made from its seed as the
+/// crypto crate reads it, so that every way a key is written reads here as
+/// it does in every implementation. Nothing where it carries a public key
+/// that is not its own: it would sign what nobody checks.
 #[cfg(feature = "ed25519")]
 fn ed25519(der: &[u8]) -> Option<ed25519_dalek::SigningKey> {
-    use ed25519_dalek::pkcs8::DecodePrivateKey as _;
-    ed25519_dalek::SigningKey::from_pkcs8_der(der).ok()
+    let read = lunarlight_crypto::Ed25519Pkcs8::read(der).ok()?;
+    let key = ed25519_dalek::SigningKey::from_bytes(read.seed());
+    let own = read
+        .public()
+        .is_none_or(|public| key.verifying_key().as_bytes() == public);
+    own.then_some(key)
 }
 
 impl<R: Random> RustCrypto<R> {
