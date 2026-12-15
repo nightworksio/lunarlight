@@ -30,7 +30,8 @@ pub(crate) struct Guards {
 
 impl Guards {
     /// Whether a request with `headers` was sent to where the application
-    /// listens, from its own pages or from an origin its CORS lists.
+    /// listens, from its own pages or from a page its CORS lets past, as
+    /// [`Cors`] says.
     ///
     /// # Errors
     ///
@@ -45,7 +46,7 @@ impl Guards {
         };
         match elsewhere.reason() {
             NotHereKind::Host => Err(Refusal::Misdirected),
-            _ if self.cors.as_ref().is_some_and(|cors| cors.lists(headers)) => Ok(()),
+            _ if self.cors.as_ref().is_some_and(|cors| cors.lets_past(headers)) => Ok(()),
             _ => Err(Refusal::CrossOrigin),
         }
     }

@@ -113,9 +113,9 @@ pub enum Refusal {
     /// is missing or is sent twice: a name rebound to the application's
     /// address, or a request meant for another. `421`.
     Misdirected,
-    /// The request's `Origin` is neither the application's own nor one its
-    /// CORS lists, is `null`, or is sent twice: a page of another site
-    /// sent it. `403`.
+    /// The request's `Origin` is not the application's own, is `null`, or
+    /// is sent twice, and its CORS does not let it past: a page of another
+    /// site sent it. `403`.
     CrossOrigin,
     /// A browser's preflight asks for what the application's CORS does not
     /// let in: its origin, the method it means to send or a header. `403`.

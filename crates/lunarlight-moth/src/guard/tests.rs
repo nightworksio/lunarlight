@@ -128,21 +128,35 @@ fn a_request_from_a_page_of_another_origin_is_refused_unless_its_cors_lets_it_in
 }
 
 #[test]
-fn a_cors_of_every_origin_lets_no_page_of_another_site_past_where_the_application_listens() {
+fn a_cors_of_every_origin_lets_a_page_of_another_site_past_but_with_its_browser_s_credentials() {
     let ran = Arc::new(AtomicUsize::new(0));
     let host = ("host", "notes.example");
     let app = notes(&ran).listening(listening()).cors(Cors::any());
-    for origin in ["https://evil.example", "null"] {
-        let crossed = request(Method::PUT, &[host, ("origin", origin)]);
-        let answer = answered(&app, crossed);
-        assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{origin}");
+    for origin in ["https://anyone.example", "null"] {
+        let token = request(Method::PUT, &[host, ("origin", origin), ("authorization", "Bearer abc")]);
+        let answer = answered(&app, token);
+        assert_eq!(answer.status(), StatusCode::OK, "{origin}");
+        assert_eq!(answer.headers()["access-control-allow-origin"], "*");
+    }
+    let preflight = request(
+        Method::OPTIONS,
+        &[
+            host,
+            ("origin", "https://anyone.example"),
+            ("access-control-request-method", "GET"),
+        ],
+    );
+    assert_eq!(answered(&app, preflight).status(), StatusCode::NO_CONTENT);
+    assert_eq!(ran.load(Ordering::SeqCst), 2);
+    for (name, value) in [("cookie", "session=abc"), ("authorization", "Basic YTpi")] {
+        let ridden = request(Method::PUT, &[host, ("origin", "https://anyone.example"), (name, value)]);
+        let answer = answered(&app, ridden);
+        assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{name}");
         assert_eq!(kind(&answer), "cross_origin");
     }
-    assert_eq!(ran.load(Ordering::SeqCst), 0);
-    let own = request(Method::GET, &[host, ("origin", "https://notes.example")]);
-    let answer = answered(&app, own);
-    assert_eq!(answer.status(), StatusCode::OK);
-    assert_eq!(answer.headers()["access-control-allow-origin"], "*");
+    assert_eq!(ran.load(Ordering::SeqCst), 2);
+    let own = request(Method::PUT, &[host, ("origin", "https://notes.example"), ("cookie", "session=abc")]);
+    assert_eq!(answered(&app, own).status(), StatusCode::OK);
 }
 
 #[test]

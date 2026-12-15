@@ -227,23 +227,43 @@ fn what_an_answer_carries_takes_the_place_of_a_handlers_and_varies_beside_its_ow
 }
 
 #[test]
-fn an_origin_is_listed_where_it_is_sent_once_as_a_browser_writes_it() {
+fn a_listed_origin_is_let_past_where_it_is_sent_once_as_a_browser_writes_it() {
     let cors = listed();
-    let lists = |cors: &Cors, values: &[&str]| {
+    let past = |values: &[&str]| {
         let mut headers = HeaderMap::new();
         for value in values {
             headers.append(ORIGIN, HeaderValue::from_str(value).unwrap());
         }
-        cors.lists(&headers)
+        cors.lets_past(&headers)
     };
-    assert!(lists(&cors, &["https://app.example"]));
-    assert!(lists(&cors, &["https://APP.example"]));
-    assert!(!lists(&cors, &["https://app.example:443"]));
-    assert!(!lists(&cors, &["https://app.example/"]));
-    assert!(!lists(&cors, &["http://app.example"]));
-    assert!(!lists(&cors, &[]));
-    assert!(!lists(&cors, &["https://app.example", "https://app.example"]));
-    // Every origin may read what any may, and none is listed.
-    assert!(!lists(&Cors::any(), &["https://app.example"]));
-    assert!(!lists(&Cors::any(), &["null"]));
+    assert!(past(&["https://app.example"]));
+    assert!(past(&["https://APP.example"]));
+    assert!(!past(&["https://app.example:443"]));
+    assert!(!past(&["https://app.example/"]));
+    assert!(!past(&["http://app.example"]));
+    assert!(!past(&[]));
+    assert!(!past(&["https://app.example", "https://app.example"]));
+}
+
+#[test]
+fn every_origin_is_let_past_but_with_a_credential_its_browser_added() {
+    let past = |sent: &[(&str, &[u8])]| {
+        let mut headers = HeaderMap::new();
+        headers.insert(ORIGIN, HeaderValue::from_static("https://anyone.example"));
+        for (name, value) in sent {
+            headers.append(HeaderName::from_bytes(name.as_bytes()).unwrap(), HeaderValue::from_bytes(value).unwrap());
+        }
+        Cors::any().lets_past(&headers)
+    };
+    assert!(past(&[]));
+    assert!(past(&[("authorization", b"Bearer abc")]));
+    assert!(past(&[("authorization", b"DPoP abc")]));
+    assert!(past(&[("x-api-key", b"abc")]));
+    assert!(!past(&[("cookie", b"session=abc")]));
+    assert!(!past(&[("authorization", b"Basic YTpi")]));
+    assert!(!past(&[("authorization", b"  digest username=\"a\"")]));
+    assert!(!past(&[("authorization", b"Negotiate abc")]));
+    assert!(!past(&[("authorization", b"NTLM abc")]));
+    assert!(!past(&[("authorization", b"Bearer abc"), ("authorization", b"Basic YTpi")]));
+    assert!(!past(&[("authorization", b"\xffabc")]));
 }

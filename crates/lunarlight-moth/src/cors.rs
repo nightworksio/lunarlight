@@ -7,7 +7,8 @@ use std::time::Duration;
 use http::header::{
     ACCESS_CONTROL_ALLOW_CREDENTIALS, ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS,
     ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_EXPOSE_HEADERS, ACCESS_CONTROL_MAX_AGE,
-    ACCESS_CONTROL_REQUEST_HEADERS, ACCESS_CONTROL_REQUEST_METHOD, AsHeaderName, ORIGIN, VARY,
+    ACCESS_CONTROL_REQUEST_HEADERS, ACCESS_CONTROL_REQUEST_METHOD, AUTHORIZATION, AsHeaderName, COOKIE,
+    ORIGIN, VARY,
 };
 use http::request::Parts;
 use http::{HeaderMap, HeaderName, HeaderValue, Method};
@@ -83,7 +84,10 @@ impl Cors {
     /// Every page may read the answers, which say so with `*`. A browser
     /// sends no cookie and no login with such a request, so it lets in
     /// pages of anyone for an API whose callers carry a token of their
-    /// own.
+    /// own. Where the application declares where it listens, a request
+    /// from such a page goes unless it carries a credential its browser
+    /// added of its own, a cookie or a login of a scheme the browser keeps,
+    /// which is what a page of another site would ride on.
     #[must_use]
     pub const fn any() -> Self {
         Self::of(Origins::Any)
@@ -177,14 +181,25 @@ impl Cors {
         self
     }
 
-    /// Whether the one `Origin` of `headers` is one of the origins it
-    /// lists, written as a browser writes an origin. A CORS of every
-    /// origin lists none: it lets any page read what any page may, and
-    /// says nothing of where a request may be sent from, so the guard of
-    /// where a request was sent still refuses a page of another site.
-    pub(crate) fn lists(&self, headers: &HeaderMap) -> bool {
-        matches!(self.origins, Origins::Listed(_))
-            && once(headers, &ORIGIN).is_some_and(|origin| self.lets_in_origin(origin))
+    /// Whether a request with `headers` from a page of another origin may
+    /// pass the guard of where a request was sent: where the origins are
+    /// listed, one whose one `Origin` is among them, written as a browser
+    /// writes an origin; and where every origin is let in, one that carries
+    /// no credential its browser added of its own.
+    ///
+    /// What a page of another site forges is a request its browser sends
+    /// with the credentials the browser keeps for the application, its
+    /// cookies and a login it answered a challenge with, which the page
+    /// never sees. A CORS of every origin lets in pages of anyone for an
+    /// API whose callers carry a token of their own, which a page can send
+    /// only where it was given it; so such a request goes, as does a
+    /// preflight, which carries no credential, and one with a credential
+    /// its browser added does not.
+    pub(crate) fn lets_past(&self, headers: &HeaderMap) -> bool {
+        match &self.origins {
+            Origins::Any => !ambient(headers),
+            Origins::Listed(_) => once(headers, &ORIGIN).is_some_and(|origin| self.lets_in_origin(origin)),
+        }
     }
 
     /// Whether `origin`, as a browser's `Origin` writes it, is one it lets
@@ -324,6 +339,24 @@ fn add<T: PartialEq>(list: &mut Vec<T>, items: impl IntoIterator<Item = T>) {
             list.push(item);
         }
     }
+}
+
+/// The schemes of `Authorization` a browser answers a challenge with and
+/// then sends again of its own, as no page asked it to.
+const BROWSER_SCHEMES: [&str; 4] = ["basic", "digest", "negotiate", "ntlm"];
+
+/// Whether `headers` carry a credential a browser adds of its own: a
+/// `Cookie`, or an `Authorization` of a scheme a browser keeps, or one it
+/// cannot read the scheme of. A bearer token, a key, or any scheme a
+/// browser does not answer a challenge with, is the page's own.
+fn ambient(headers: &HeaderMap) -> bool {
+    headers.contains_key(COOKIE)
+        || headers.get_all(AUTHORIZATION).iter().any(|value| {
+            value.to_str().map_or(true, |value| {
+                let scheme = value.trim_start().split(' ').next().unwrap_or_default();
+                BROWSER_SCHEMES.iter().any(|kept| kept.eq_ignore_ascii_case(scheme))
+            })
+        })
 }
 
 /// The value of the header `name` of `headers`, where it is sent once and
