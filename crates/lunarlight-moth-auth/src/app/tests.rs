@@ -2,20 +2,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use http::{Request, StatusCode};
-use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_moth::{Health, Response};
-use lunarlight_secret::Secret;
 use lunarlight_testkit::FakeRandom;
 use lunarlight_token::{Keys, Mint, Signing};
 
 use super::*;
-use crate::testing::{Ports, carrying, run};
+use crate::testing::{Ports, carrying, key, run};
 use crate::{Bearer, MaybeSession, Session};
-
-fn key() -> SharedKey {
-    SharedKey::new(Secret::named("API_KEY", vec![7; 32])).unwrap()
-}
 
 fn crypto() -> RustCrypto<FakeRandom> {
     RustCrypto::new(FakeRandom::seeded(9))

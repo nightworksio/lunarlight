@@ -8,9 +8,16 @@ use std::time::Duration;
 use http::header::{COOKIE, HeaderName};
 use http::{HeaderMap, HeaderValue};
 use jiff::Timestamp;
+use lunarlight_crypto::SharedKey;
 use lunarlight_http::SetCookie;
 use lunarlight_moth::{Answer, App, Response};
+use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, sendable};
+
+/// The key the tests' bearer tokens are signed with.
+pub(crate) fn key() -> SharedKey {
+    SharedKey::new(Secret::named("API_KEY", vec![7; 32])).unwrap()
+}
 
 /// The second every test starts at.
 pub(crate) const NOW: i64 = 1_800_000_000;

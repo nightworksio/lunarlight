@@ -1,20 +1,13 @@
 use http::StatusCode;
-use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_moth::App;
 
 use crate::AppAuth;
-use lunarlight_secret::Secret;
 use lunarlight_testkit::FakeRandom;
 use lunarlight_token::{Mint, Signing};
 
 use super::*;
-use crate::testing::{Ports, headers, run};
-
-/// The key every token here is signed with.
-fn key() -> SharedKey {
-    SharedKey::new(Secret::named("API_KEY", vec![7; 32])).unwrap()
-}
+use crate::testing::{Ports, headers, key, run};
 
 fn bearers() -> Bearers {
     Bearers::new(Keys::new().hmac("api-1", key()).unwrap(), "api")
