@@ -3,11 +3,19 @@
 import { parse } from '@nightworksio/lunarlight-json';
 import { isInvisible } from '@nightworksio/lunarlight-shown';
 
-/** The `#` and the control characters, which a log acts on. */
-const ACTED_ON = /^[#\p{Cc}]$/u;
+/** The control characters, which a log acts on. */
+const CONTROL = /\p{Cc}/u;
 
 /** The white space JSON takes between its tokens. */
-const SPACE = /^[ \t\r\n]$/u;
+const SPACE: ReadonlySet<string> = new Set([' ', '\t', '\r', '\n']);
+
+/**
+ * Whether a log acts on `character`, one code point: the `#` that starts a command and every control
+ * character.
+ */
+function actedOn(character: string): boolean {
+    return character === '#' || CONTROL.test(character);
+}
 
 /**
  * The JSON `text` on one line of a log, which no runner reads as a command and every JSON reader
@@ -40,7 +48,7 @@ export function inertJson(text: string): string | undefined {
     let escaping = false;
     for (const character of text) {
         if (!quoted) {
-            if (!SPACE.test(character)) {
+            if (!SPACE.has(character)) {
                 quoted = character === '"';
                 inert += character;
             }
@@ -51,7 +59,7 @@ export function inertJson(text: string): string | undefined {
         } else if (character === '\\') {
             escaping = true;
             inert += character;
-        } else if (ACTED_ON.test(character) || isInvisible(character)) {
+        } else if (actedOn(character) || isInvisible(character)) {
             inert += escaped(character);
         } else {
             quoted = character !== '"';
@@ -65,7 +73,7 @@ export function inertJson(text: string): string | undefined {
 function escaped(character: string): string {
     let written = '';
     for (let at = 0; at < character.length; at += 1) {
-        written += `\\u${character.charCodeAt(at).toString(16).padStart(4, '0')}`;
+        written += String.raw`\u${character.charCodeAt(at).toString(16).padStart(4, '0')}`;
     }
     return written;
 }

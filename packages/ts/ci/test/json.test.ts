@@ -24,6 +24,12 @@ test('a text is one line that starts no command and reads back as itself', () =>
     expect(line).toContain('[1.0,-0,1e21,18446744073709551616,true,null,{}]');
 });
 
+test('an escaped quote or backslash ends no string', () => {
+    // Read as the end of its string, the quote would leave the space after it dropped and the `#`
+    // after that unescaped.
+    expect(inertJson('["a\\" #b", "c\\\\", "d #"]')).toBe('["a\\" \\u0023b","c\\\\","d \\u0023"]');
+});
+
 test('what is no JSON is written as nothing', () => {
     for (const refused of ['', '{', '[1,]', '#', '{"a":1}x', '"\u0001"']) {
         expect(inertJson(refused)).toBeUndefined();
