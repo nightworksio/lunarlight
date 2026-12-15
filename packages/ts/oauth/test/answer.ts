@@ -8,7 +8,7 @@ import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, mostBytesPlaces, optional, text } from '../../tools/vectors.ts';
 import type { Vector } from '../../tools/vectors.ts';
 import {
     Assertion,
@@ -36,6 +36,9 @@ import {
     callback,
 } from '../src/index.ts';
 import { google, microsoft } from '../src/vendors.ts';
+
+/** The places a refusal names beside its kind: the most bytes read of an answer too long. */
+export { mostBytesPlaces as places } from '../../tools/vectors.ts';
 
 /** `vectors`, each with its path in its input, as {@link answer} reads it. */
 export function withCases(vectors: readonly Vector[]): Vector[] {
@@ -308,15 +311,9 @@ function failed(error: unknown): unknown {
             code: code ?? null,
             number: number ?? null,
             retry_after: retryAfter === undefined ? null : Number(wholeSeconds(retryAfter)),
-            ...places(error),
+            ...mostBytesPlaces(error),
         },
     };
-}
-
-/** The places a refusal names beside its kind: the most bytes read of an answer too long. */
-export function places(error: unknown): Readonly<Record<string, unknown>> {
-    const { mostBytes } = error as { readonly mostBytes?: number };
-    return mostBytes === undefined ? {} : { most_bytes: mostBytes };
 }
 
 function deviceRead(input: Fields): unknown {

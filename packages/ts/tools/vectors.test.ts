@@ -15,6 +15,7 @@ import {
     hexBytes,
     kinded,
     list,
+    mostBytesPlaces,
     number,
     optional,
     placesNamed,
@@ -113,6 +114,13 @@ test('a refusal names each place it sets, and leaves out the ones it does not', 
     expect(lined({ kind: 'too_large', line: undefined })).toStrictEqual({});
     expect(Object.keys(lined({ kind: 'syntax', line: undefined, at: 7 }))).toEqual(['at']);
     expect(lined(new Kind())).toStrictEqual({});
+});
+
+test('a refusal of an answer too long names the most bytes read, and any other refusal nothing', () => {
+    expect(mostBytesPlaces({ kind: 'too_large', mostBytes: 4096 })).toEqual({ most_bytes: 4096 });
+    expect(mostBytesPlaces({ kind: 'too_large', mostBytes: undefined })).toStrictEqual({});
+    expect(mostBytesPlaces(new Kind())).toStrictEqual({});
+    expect(mostBytesPlaces(undefined)).toStrictEqual({});
 });
 
 test("http's refusal of a header names its byte, and any other refusal nothing", () => {

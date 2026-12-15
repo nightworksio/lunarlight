@@ -7,6 +7,9 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import { type Ask, Asking, idToken } from '../src/index.ts';
 
+/** The places a refusal names beside its kind: the most bytes read of an answer too long. */
+export { mostBytesPlaces as places } from '../../tools/vectors.ts';
+
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
@@ -73,10 +76,4 @@ function response(answer: Fields): HttpResponse {
     return body === null
         ? { status, headers, body: null, mostBytes: answer['most_bytes'] as number }
         : { status, headers, body: text(body) };
-}
-
-/** The places a refusal names beside its kind: the most bytes read of an answer too long. */
-export function places(error: unknown): Readonly<Record<string, unknown>> {
-    const { mostBytes } = error as { readonly mostBytes?: number };
-    return mostBytes === undefined ? {} : { most_bytes: mostBytes };
 }

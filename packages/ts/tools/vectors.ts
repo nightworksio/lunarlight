@@ -36,6 +36,16 @@ export function headerPlaces(error: unknown): Readonly<Record<string, unknown>> 
 }
 
 /**
+ * The places a refusal of an answer too long names beside its kind, as the vectors of every
+ * component that reads an answer within a bound write them: the most bytes of it that were read, as
+ * `most_bytes`, where the refusal names them. Any other refusal names none.
+ */
+export function mostBytesPlaces(error: unknown): Readonly<Record<string, unknown>> {
+    const { mostBytes } = (error ?? {}) as { readonly mostBytes?: unknown };
+    return mostBytes === undefined ? {} : { most_bytes: mostBytes };
+}
+
+/**
  * The places a refusal names under `names`, each where the refusal sets it, as a reader of lines
  * names the line a refusal is on: a refusal of the whole text is on none, and its vector leaves the
  * key out rather than writing it as `null`.
