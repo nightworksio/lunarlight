@@ -282,7 +282,9 @@ pub(crate) fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
 /// which `hyper` puts in its URI and in no `Host`, and the application's
 /// guard of where a request was sent and its routes read `Host`, as every
 /// request in HTTP/1.1 carries one. A login the authority names is left
-/// out, as no `Host` carries one.
+/// out, as no `Host` carries one. A `Host` that names another than the
+/// authority is left as it is, for the application's guard of where a
+/// request was sent to refuse.
 fn hosted<B>(request: &mut Request<B>) {
     if request.headers().contains_key(HOST) {
         return;
