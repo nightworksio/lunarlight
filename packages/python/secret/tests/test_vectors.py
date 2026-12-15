@@ -125,6 +125,7 @@ def test_the_constants_are_the_crates() -> None:
     assert held["REDACTED"] == secret.REDACTED
     assert held["NAMED"] == secret.NAMED
     assert held["REDACTED_PREFIX"] == secret.REDACTED_PREFIX
+    assert held["STAND_IN"] == secret.STAND_IN
     assert list(secret.CREDENTIAL_WORDS) == held["CREDENTIAL_WORDS"]
     assert list(secret.ACCOUNT_WORDS) == held["ACCOUNT_WORDS"]
     assert list(secret.WHOLE_WORDS) == held["WHOLE_WORDS"]

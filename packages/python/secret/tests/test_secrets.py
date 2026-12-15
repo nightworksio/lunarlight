@@ -17,6 +17,7 @@ import pytest
 from lunarlight.secret import (
     REDACTED,
     REDACTED_PREFIX,
+    STAND_IN,
     HoldsSecret,
     Login,
     Secret,
@@ -243,3 +244,13 @@ def test_secrets_are_taken_out_of_a_text_the_longest_first() -> None:
     assert without_secrets(said, [short, long], Secret.redacted) == "x [REDACTED:LONG] y [REDACTED:SHORT] z"
     assert without_secrets(said, [Secret("")], Secret.redacted) == said
     assert redaction(None) == REDACTED
+
+
+def test_a_stand_in_holds_a_value_that_is_no_credential_and_shows_its_name() -> None:
+    stand_in = Secret.stand_in("FORGE_TOKEN")
+    assert stand_in.same_as(Secret.named("FORGE_TOKEN", STAND_IN))
+    assert stand_in.expose() == STAND_IN
+    assert str(stand_in) == "[REDACTED:FORGE_TOKEN]"
+    assert STAND_IN.isascii()
+    assert STAND_IN.isprintable()
+    assert " " not in STAND_IN

@@ -16,6 +16,13 @@ REDACTED_PREFIX: Final = "[REDACTED"
 value was taken out looks for, and what a text already redacted is told
 by."""
 
+STAND_IN: Final = "stand-in"
+"""The value a stand-in holds (:meth:`Secret.stand_in`): plain enough for
+every rule a credential is held to, printable ASCII with no white space, a
+``Bearer`` token and a header's value, and plainly no credential, so a
+request written with it is written as a real one is and could reach
+nothing."""
+
 NAMED: Final = "[REDACTED:"
 """What a named secret is shown opening with, before its name and a ``]``:
 :data:`REDACTED_PREFIX` and a ``:``."""
@@ -127,6 +134,16 @@ class Secret(_Redacted):
     def named(cls, name: str, value: str) -> Secret:
         """The secret ``name``, whose value is ``value``."""
         return cls(value, name)
+
+    @classmethod
+    def stand_in(cls, name: str) -> Secret:
+        """A stand-in for the secret ``name``, for what writes a request it
+        never sends, such as a dry run or a preview: its value is
+        :data:`STAND_IN`, so a header written from it is written as one
+        from the real secret would be, where an empty value would leave a
+        header that cannot be written (``Bearer`` and nothing). It is shown
+        by its name, as the real secret is."""
+        return cls(STAND_IN, name)
 
     @property
     def name(self) -> str | None:

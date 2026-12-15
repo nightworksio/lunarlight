@@ -48,6 +48,11 @@ token.expired_at(datetime.now(UTC))  # True from expires_at on: renew it
 a secret issued for no time; a moment without a time zone is refused.
 `same_as` compares the expiry too.
 
+`Secret.stand_in(name)` holds the place of a secret in a request that is
+written and never sent, a dry run's: its value, `STAND_IN`, is one every
+header takes and no credential, and it is shown by the name as the real
+secret would be.
+
 ## Withholding
 
 Another service's words often carry the credential it was handed: a driver
