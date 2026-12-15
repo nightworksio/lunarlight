@@ -8,7 +8,8 @@
 //!                 "location": { "file": "app.toml", "line": 9, "column": 1 },
 //!                 "evidence": [ { "name": "cache.url",
 //!                                 "value": [{ "plain": "redis://cache:" },
-//!                                           { "secret": 0 }] } ] } ] }
+//!                                           { "secret": 0 }] } ] } ],
+//!   "extension": "{\"zone\":\"eu-west\"}" }
 //! ```
 //!
 //! `status` is `ok`, `warn`, `fail` or `skip`. A `warn` or a `fail` says
@@ -21,6 +22,9 @@
 //! secret handle at its place among those the report is made with. No
 //! rendering shows a secret's value: it is written as its redaction, and a
 //! value that is a credential and nothing else is `null` in the JSON.
+//! `extension`, which may be `null` or left out, is the JSON text of the
+//! application's own object, kept beside the checks, which the JSON and the
+//! SARIF renderings write with the space between its tokens taken out.
 
 use lunarlight_doctor::{Evidence, Finding, Location, Markdown};
 use serde::Deserialize;
@@ -38,6 +42,8 @@ pub const STEP_SUMMARY: usize = Markdown::STEP_SUMMARY;
 struct Given {
     name: String,
     checks: Vec<Checked>,
+    #[serde(default)]
+    extension: Option<String>,
 }
 
 /// One check, and what it found.
@@ -99,15 +105,23 @@ impl Report {
     ///
     /// A [`Failure`] of kind `request` where `report` is not JSON of that
     /// shape, a finding warns or fails without saying what it means and
-    /// what to do, or a piece of evidence names a secret it was not handed
-    /// or one whose value is not UTF-8. It quotes nothing of what it was
-    /// handed.
+    /// what to do, a piece of evidence names a secret it was not handed
+    /// or one whose value is not UTF-8, or the extension is not one JSON
+    /// object with each key once. It quotes nothing of what it was handed.
     pub fn new(report: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
         let given: Given = read(report)?;
         let mut made = lunarlight_doctor::Report::new(given.name);
         for checked in given.checks {
             let (id, title) = (checked.id.clone(), checked.title.clone());
             made.push(id, title, finding(checked, secrets)?);
+        }
+        if let Some(object) = given.extension {
+            made.set_extension(&object).map_err(|refused| {
+                Failure::new(
+                    Failure::REQUEST,
+                    format_args!("the extension is not one JSON object: {refused}"),
+                )
+            })?;
         }
         Ok(Self(made))
     }
@@ -349,5 +363,34 @@ mod tests {
         let refused = report(&json!([seen]), &[]).unwrap_err();
         assert_eq!(refused.kind, "request");
         assert_eq!(Report::new("[]", &[]).unwrap_err().kind, "request");
+    }
+
+    #[test]
+    fn an_application_s_own_object_is_kept_and_one_that_is_no_object_refused() {
+        let given = |extension: Value| {
+            Report::new(
+                &json!({ "name": "doctor", "checks": [], "extension": extension }).to_string(),
+                &[],
+            )
+        };
+        let kept = given(json!("{ \"zone\": \"eu west\" }")).unwrap();
+        assert!(kept.json().ends_with(r#","extension":{"zone":"eu west"}}"#));
+        assert!(
+            kept.sarif(None, None)
+                .contains(r#""properties":{"extension":{"zone":"eu west"}}"#)
+        );
+        assert!(!given(Value::Null).unwrap().json().contains("extension"));
+        for object in [r#"{"key":"hunter2","key":1}"#, "[\"hunter2\"]"] {
+            let refused = given(json!(object)).unwrap_err();
+            assert_eq!(refused.kind, "request");
+            assert!(
+                refused
+                    .message
+                    .starts_with("the extension is not one JSON object: "),
+                "{}",
+                refused.message
+            );
+            assert!(!refused.message.contains("hunter2"));
+        }
     }
 }

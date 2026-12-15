@@ -33,7 +33,8 @@ fn handed(input: &Value, secrets: &mut Vec<Secret>) -> String {
             *piece = json!({ "secret": secrets.len() - 1 });
         }
     }
-    json!({ "name": input["name"], "checks": checks }).to_string()
+    json!({ "name": input["name"], "checks": checks, "extension": input.get("extension") })
+        .to_string()
 }
 
 /// The six renderings of the report `input` describes, each under the key
