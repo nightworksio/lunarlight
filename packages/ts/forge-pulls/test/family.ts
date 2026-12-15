@@ -34,6 +34,8 @@ export const pulls: Family = {
         'pushes',
         'reviews',
         'approve',
+        'merge',
+        'update_branch',
     ],
     done: false,
 };

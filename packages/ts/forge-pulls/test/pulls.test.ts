@@ -13,7 +13,11 @@ import {
 import {
     Approval,
     Detailed,
+    Merge,
+    Merged,
     approve,
+    merge,
+    updateBranch,
     labelEvents,
     pullDetailed,
     pullsInto,
@@ -132,5 +136,32 @@ describe('an approval', () => {
         const made = found(approve(Api.github().repository('acme/app'), 5, head), answered(review));
         expect(made).toBeInstanceOf(Approval);
         expect((made as Approval).approvedBy()).toEqual([]);
+    });
+});
+
+describe('a merge and an update', () => {
+    const head = 'b'.repeat(40);
+
+    test('are run by any client', async () => {
+        const repository = Api.codeberg().repository('acme/app');
+        const merged = await merge(repository, 5, new Merge('fast_forward', head)).run(() =>
+            Promise.resolve({ status: 200, headers: [], body: '' }),
+        );
+        expect(merged).toBeInstanceOf(Merged);
+        expect(merged.sha()).toBeUndefined();
+        await expect(
+            updateBranch(repository, 5, 'rebase', head).run(() =>
+                Promise.resolve({ status: 200, headers: [], body: '' }),
+            ),
+        ).resolves.toBeUndefined();
+    });
+
+    test("reads GitHub's refused update that says nothing as no conflict", () => {
+        const refused = found(updateBranch(Api.github().repository('acme/app'), 5, 'merge', head), {
+            status: 422,
+            headers: [],
+            body: '',
+        });
+        expect((refused as ForgeError).kind).toBe('answered');
     });
 });

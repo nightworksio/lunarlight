@@ -10,6 +10,10 @@ import { type Answer, fields, number, text } from '../../tools/vectors.ts';
 import {
     Approval,
     Detailed,
+    MERGE_METHODS,
+    Merge,
+    Merged,
+    UPDATES,
     type Identified,
     LabelEvent,
     Note,
@@ -18,10 +22,12 @@ import {
     approve,
     comments,
     labelEvents,
+    merge,
     pullDetailed,
     pullsInto,
     pushes,
     reviews,
+    updateBranch,
 } from '../src/index.ts';
 import { pulls } from './family.ts';
 
@@ -92,6 +98,23 @@ function on(value: unknown): On {
     return issue === undefined ? On.pull(number(pull)) : On.issue(number(issue));
 }
 
+/** What a `merge` call may hold. */
+const MERGING = ['number', 'method', 'head', 'title', 'message'];
+
+/** The merge a `merge` call asks for. */
+function merging(value: unknown): Merge {
+    const { method, head, title, message } = fields(value, MERGING);
+    const by = MERGE_METHODS.find((one) => one === method);
+    if (by === undefined) {
+        throw new TypeError('no such merge method');
+    }
+    let asked = new Merge(by, text(head));
+    if (title !== undefined) {
+        asked = asked.title(text(title));
+    }
+    return message === undefined ? asked : asked.message(text(message));
+}
+
 /** The flow the call `name` of this family makes of `value` on `asked`. */
 function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
     switch (name) {
@@ -114,6 +137,16 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
         case 'approve': {
             const { number: pull, head } = fields(value, ['number', 'head']);
             return approve(asked, number(pull), text(head));
+        }
+        case 'merge':
+            return merge(asked, number(fields(value, MERGING)['number']), merging(value));
+        case 'update_branch': {
+            const { number: pull, update, head } = fields(value, ['number', 'update', 'head']);
+            const way = UPDATES.find((one) => one === update);
+            if (way === undefined) {
+                throw new TypeError('no such update');
+            }
+            return updateBranch(asked, number(pull), way, text(head));
         }
         default:
             throw new TypeError('the family names no such call');
@@ -157,6 +190,9 @@ function written(found: unknown): unknown {
             dismissed: found.dismissed(),
             submitted: time(found.submitted()),
         };
+    }
+    if (found instanceof Merged) {
+        return { sha: found.sha() ?? null };
     }
     if (found instanceof Approval) {
         return { approved_by: found.approvedBy().map(account) };
