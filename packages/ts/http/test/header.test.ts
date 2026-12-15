@@ -217,3 +217,12 @@ test('a fault outside a named secret names none', () => {
     expect(unwritable('X', 'a\n')?.secret).toBeUndefined();
     expect(unsendable(get([['Authorization', token('abc')]]))).toBeUndefined();
 });
+
+test('a stand-in for a token is sent as the token would be and shown by its name', () => {
+    const value = SecretText.of('Bearer ').andSecret(Secret.standIn('FORGE_TOKEN'));
+    const request = withHeader(get(), 'Authorization', value);
+    expect(unsendable(request)).toBeUndefined();
+    expect(request.headers.map(([, held]) => held.redacted())).toEqual([
+        'Bearer [REDACTED:FORGE_TOKEN]',
+    ]);
+});
