@@ -26,6 +26,9 @@
 //!   it;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
+//! - `trace`: a span's context read and carried on, and a tracer, a meter
+//!   and a logger that keep what they are told, each text through a
+//!   redactor, until the package sends it through its own client;
 //! - `webhook`: verifying a delivery or a pushed token, accepting either
 //!   once, and releasing one whose handling failed; with `webhook-id-token`,
 //!   checking an ID token against the rules a caller states and naming the
@@ -70,7 +73,10 @@
 //! operation did: the answer, or the next task. A task is answered once. A
 //! Python host can be called back, and the one port read at once and never
 //! awaited, the clock of the values learned, is a function the package
-//! hands over, which reads the milliseconds since the Unix epoch.
+//! hands over, which reads the milliseconds since the Unix epoch. A trace
+//! is told the time with each call that reads it, and handed the random
+//! bytes each span's ids are drawn from as it is begun, as the bridge has
+//! a host do, so the package reads its clock and its source itself.
 //!
 //! # Versions
 //!
@@ -99,6 +105,8 @@ mod secrets;
 mod statement;
 #[cfg(any(feature = "messageformat", feature = "webhook"))]
 mod task;
+#[cfg(feature = "trace")]
+mod trace;
 #[cfg(feature = "webhook")]
 mod webhook;
 
@@ -127,6 +135,8 @@ fn versions() -> String {
         "redact",
         #[cfg(feature = "statement")]
         "statement",
+        #[cfg(feature = "trace")]
+        "trace",
         #[cfg(feature = "webhook")]
         "webhook",
         #[cfg(feature = "webhook-id-token")]
@@ -152,6 +162,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     redact::register(module)?;
     #[cfg(feature = "statement")]
     statement::register(module)?;
+    #[cfg(feature = "trace")]
+    trace::register(module)?;
     #[cfg(feature = "webhook")]
     webhook::register(module)?;
     Ok(())

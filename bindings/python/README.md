@@ -28,6 +28,9 @@ Each component is behind a feature of its name, as in the bridge:
   it;
 - `statement`: detecting and reading a bank's export, and its
   self-check;
+- `trace`: a span's context read and carried on, and a tracer, a meter
+  and a logger that keep what they are told, each text through a
+  redactor, until the package sends it through its own client;
 - `webhook`: verifying a delivery or a pushed token, accepting either
   once, and releasing one whose handling failed; with `webhook-id-token`,
   checking an ID token against the rules a caller states and naming the
@@ -72,7 +75,10 @@ the application's port, and hands the answer, `{ "ok": … }` or
 operation did: the answer, or the next task. A task is answered once. A
 Python host can be called back, and the one port read at once and never
 awaited, the clock of the values learned, is a function the package
-hands over, which reads the milliseconds since the Unix epoch.
+hands over, which reads the milliseconds since the Unix epoch. A trace
+is told the time with each call that reads it, and handed the random
+bytes each span's ids are drawn from as it is begun, as the bridge has
+a host do, so the package reads its clock and its source itself.
 
 ## Versions
 

@@ -73,7 +73,7 @@ default = [
   "webhook-id-token",
   "webhook-sign",
 ]
-values = ["locale"]
+values = ["locale", "trace"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 locale = ["lunarlight-bridge/locale"]
 messageformat = ["lunarlight-bridge/messageformat"]
@@ -82,6 +82,8 @@ messageformat-lists = ["messageformat", "lunarlight-bridge/messageformat-lists"]
 messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbers"]
 redact = ["lunarlight-bridge/redact"]
 statement = ["lunarlight-bridge/statement"]
+# Every text of a trace passes through a redactor of `redact`.
+trace = ["redact", "lunarlight-bridge/trace"]
 webhook = ["lunarlight-bridge/webhook"]
 webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]

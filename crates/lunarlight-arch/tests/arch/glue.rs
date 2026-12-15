@@ -128,6 +128,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/python/src/secrets.rs", 100),
     ("bindings/python/src/statement.rs", 150),
     ("bindings/python/src/task.rs", 150),
+    ("bindings/python/src/trace.rs", 400),
     ("bindings/python/src/webhook.rs", 200),
     ("bindings/wasm/src/js.rs", 150),
     ("bindings/wasm/src/js/redact.rs", 400),

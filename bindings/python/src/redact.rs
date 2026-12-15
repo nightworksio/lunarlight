@@ -35,6 +35,14 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 #[pyclass(frozen, module = "lunarlight_native")]
 pub(crate) struct Redactor(bridge::Redactor);
 
+#[cfg(feature = "trace")]
+impl Redactor {
+    /// The bridge's redactor, which a trace's texts pass through.
+    pub(crate) const fn bridge(&self) -> &bridge::Redactor {
+        &self.0
+    }
+}
+
 #[pymethods]
 impl Redactor {
     /// The redactor the JSON `rules` describe, each value they know the
