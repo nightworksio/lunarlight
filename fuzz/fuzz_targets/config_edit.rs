@@ -154,7 +154,9 @@ fn ini(text: &str, limits: Limits, which: u8, value: &str) {
 }
 
 /// A TOML file read as its text, and a value of it, or a new one, put,
-/// renamed and taken out, with every setting not within it as it was.
+/// renamed and taken out, with every setting not within it as it was; its
+/// table set to a table and cleared, and an item pushed where it is an
+/// array.
 fn toml_file(text: &str, limits: Limits, which: u8, value: &str) {
     let Ok(file) = Toml::read(text, limits) else {
         return;
@@ -184,6 +186,41 @@ fn toml_file(text: &str, limits: Limits, which: u8, value: &str) {
     let Some((_, within)) = path.split_last() else {
         return;
     };
+    // The table the setting is in, set to a table, cleared, and the
+    // setting pushed onto where it is an array.
+    let table = toml::Value::Table(vec![
+        ("put by the fuzzer".to_owned(), new.clone()),
+        (
+            "within".to_owned(),
+            toml::Value::Table(vec![("k".to_owned(), new.clone())]),
+        ),
+    ]);
+    let mut tabled = file.clone();
+    if !within.is_empty() && tabled.set(within, &table).is_ok() {
+        assert_eq!(tabled.get(within), Some(table), "a table set reads back");
+    }
+    let mut cleared = file.clone();
+    if cleared.clear(within).is_ok() {
+        assert_eq!(
+            cleared.get(within),
+            Some(toml::Value::Table(Vec::new())),
+            "a table cleared holds no key"
+        );
+    }
+    let mut pushed = file.clone();
+    // An array that holds a float reads as none, before and after.
+    let read = matches!(file.get(&path), Some(toml::Value::List(_)));
+    if pushed.push(&path, &new).is_ok() {
+        let last = match pushed.get(&path) {
+            Some(toml::Value::List(mut items)) => items.pop(),
+            _ => None,
+        };
+        if read {
+            assert_eq!(last, Some(new.clone()), "an item pushed is the last");
+        }
+    } else {
+        assert_eq!(pushed.text(), text, "a refused push leaves the file");
+    }
     let mut inserted = within.to_vec();
     inserted.push("inserted by the fuzzer".to_owned());
     let mut at = file.clone();
