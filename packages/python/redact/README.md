@@ -23,6 +23,12 @@ the text as it arrived; redacting twice is redacting once; a `Stream`, from
 `redactor.stream()`, answers as `text` does wherever its bytes were cut;
 and twice the text is twice the work, whatever is in it.
 
+With `named_known=True`, a known value with a name is written as
+`[REDACTED:NAME]`, so a log says which secret was withheld without showing
+it. A name is shown where it is 1 to 64 ASCII letters, digits, `-`, `.` and
+`_`; any other, or none, is written as the marker, and so is one marker for
+values of different names.
+
 Beside the redactor:
 
 - `Gate(secrets)` checks a text once more, for the secrets you hold,

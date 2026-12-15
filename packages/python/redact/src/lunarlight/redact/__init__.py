@@ -279,12 +279,16 @@ class _Lent(NamedTuple):
 
 
 def _rules(
-    marker: str, keys: Keys | None, shapes: Iterable[Shape] | None, known: Iterable[Secret]
+    marker: str,
+    keys: Keys | None,
+    shapes: Iterable[Shape] | None,
+    known: Iterable[Secret],
+    named_known: bool,
 ) -> tuple[str, list[str], list[str | None]]:
     """The rules, written as the engine reads them, what is left out being
     what ships, and the values they know, handed beside them."""
     lent = _Lent([], [])
-    rules: dict[str, Any] = {"marker": marker}
+    rules: dict[str, Any] = {"marker": marker, "named_known": named_known}
     if keys is not None:
         rules["keys"] = keys._written()
     if shapes is not None:
@@ -316,6 +320,12 @@ class Redactor:
     :meth:`Shape.standard`. Forgetting a rule must not be how a token is
     logged. ``known`` are the values to take out wherever they stand, each
     reported by its name where it has one.
+
+    With ``named_known``, a known value with a name is written as
+    ``[REDACTED:NAME]``, so a log says which secret was withheld without
+    showing it. A name is shown where it is 1 to 64 ASCII letters, digits,
+    ``-``, ``.`` and ``_``; any other, or none, is written as the marker, and
+    so is one marker for values of different names.
     """
 
     __slots__ = ("_native",)
@@ -329,9 +339,10 @@ class Redactor:
         keys: Keys | None = None,
         shapes: Iterable[Shape] | None = None,
         known: Iterable[Secret] = (),
+        named_known: bool = False,
     ) -> None:
         try:
-            self._native = native.Redactor(*_rules(marker, keys, shapes, known))
+            self._native = native.Redactor(*_rules(marker, keys, shapes, known, named_known))
         except Failure as failure:
             raise _raised(failure) from None
 
@@ -573,9 +584,10 @@ class Learned:
         keys: Keys | None = None,
         shapes: Iterable[Shape] | None = None,
         known: Iterable[Secret] = (),
+        named_known: bool = False,
     ) -> None:
         try:
-            rules, values, names = _rules(marker, keys, shapes, known)
+            rules, values, names = _rules(marker, keys, shapes, known, named_known)
             self._native = native.Learned(rules, shortest, values, names)
         except Failure as failure:
             raise _raised(failure) from None

@@ -77,6 +77,8 @@ def rules(given: dict[str, Any]) -> dict[str, Any]:
         made["keys"] = keys(held["keys"])
     if "shapes" in held:
         made["shapes"] = [shape(one) for one in held["shapes"]]
+    if "named_known" in held:
+        made["named_known"] = held["named_known"]
     made["known"] = [Secret(one["value"], one.get("name")) for one in held.get("known") or []]
     return made
 
