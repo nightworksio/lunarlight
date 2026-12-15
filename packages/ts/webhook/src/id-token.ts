@@ -23,7 +23,7 @@ import {
     digestBy,
     hashOf,
 } from '@nightworksio/lunarlight-crypto';
-import { REDACTED, type Secret } from '@nightworksio/lunarlight-secret';
+import { REDACTED, type Secret, same } from '@nightworksio/lunarlight-secret';
 
 import { secondAt } from './clock.ts';
 import { field, held } from './delivery.ts';
@@ -405,7 +405,7 @@ async function believed(
     }
     if (rules.nonce !== undefined) {
         const presented = field(claims, 'nonce');
-        if (presented === undefined || !same(rules.nonce, presented)) {
+        if (presented === undefined || !same(utf8(rules.nonce), utf8(presented))) {
             throw new Refused('wrong_nonce');
         }
     }
@@ -419,7 +419,7 @@ async function believed(
         }
         if (
             typeof carried !== 'string' ||
-            !same(await halfHash(algorithm, issued.expose()), carried)
+            !same(utf8(await halfHash(algorithm, issued.expose())), utf8(carried))
         ) {
             throw new Refused('wrong_claim', name);
         }
@@ -585,17 +585,6 @@ function secretOf(given: Secret | undefined, what: string): Secret | undefined {
         throw new TypeError(`${what} is held as a Secret`);
     }
     return given;
-}
-
-/** Whether two texts are the same, in time that says nothing of where they differ. */
-function same(one: string, other: string): boolean {
-    const [left, right] = [sha256(utf8(one)), sha256(utf8(other))];
-    let differs = 0;
-    for (const [at, byte] of left.entries()) {
-        // Both are digests of one length.
-        differs |= byte ^ Number(right[at]);
-    }
-    return differs === 0;
 }
 
 function isText(value: unknown): value is string {
