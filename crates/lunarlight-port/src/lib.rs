@@ -174,9 +174,10 @@ pub async fn first<A: Future, B: Future>(one: A, other: B) -> Raced<A::Output, B
 ///   [`Boxed`]`<'a, T>`, borrowing the port and every argument that is a
 ///   reference for `'a`.
 /// - `fn name(&self, …) -> T => name_erased;`, a method that answers at once.
-/// - the same followed by a block instead of `;`, a provided method. The
-///   forwards forward it too, so an implementation that overrides it is
-///   asked, and not the default.
+/// - either of them followed by a block instead of `;`, a provided method.
+///   The forwards forward it too, so an implementation that overrides it is
+///   asked, and not the default. A port adds a waiting method so, and every
+///   implementation it has keeps building.
 ///
 /// The name after `=>` is the method's in the twin. It has a name of its own
 /// because every port is also its twin, and a call by the port's name would
@@ -251,6 +252,30 @@ macro_rules! port {
     ) => {
         $crate::port!(@args
             { $header [$($done)*] [async [$(#[$meta])*] $name [$($twin)?] [] $this [$out] []] [$($rest)*] }
+            []
+            $($args)*
+        );
+    };
+    (@methods $header:tt [$($done:tt)*]
+        $(#[$meta:meta])*
+        fn $name:ident(&mut $this:ident $($args:tt)*)
+            -> impl Future<Output = $out:ty> + Send $(=> $twin:ident)? $body:block
+        $($rest:tt)*
+    ) => {
+        $crate::port!(@args
+            { $header [$($done)*] [async [$(#[$meta])*] $name [$($twin)?] [mut] $this [$out] [$body]] [$($rest)*] }
+            []
+            $($args)*
+        );
+    };
+    (@methods $header:tt [$($done:tt)*]
+        $(#[$meta:meta])*
+        fn $name:ident(&$this:ident $($args:tt)*)
+            -> impl Future<Output = $out:ty> + Send $(=> $twin:ident)? $body:block
+        $($rest:tt)*
+    ) => {
+        $crate::port!(@args
+            { $header [$($done)*] [async [$(#[$meta])*] $name [$($twin)?] [] $this [$out] [$body]] [$($rest)*] }
             []
             $($args)*
         );
@@ -387,6 +412,12 @@ macro_rules! port {
         fn $name(&$($mut)? $this, $($arg: $($type)*),*)
             -> impl ::std::future::Future<Output = $out> + ::std::marker::Send;
     };
+    (@declare { async [$($meta:tt)*] $name:ident [$($twin:ident)?] [$($mut:tt)?] $this:ident [$out:ty] [$body:block]
+        ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
+        $($meta)*
+        fn $name(&$($mut)? $this, $($arg: $($type)*),*)
+            -> impl ::std::future::Future<Output = $out> + ::std::marker::Send $body
+    };
     (@declare { now [$($meta:tt)*] $name:ident [$($twin:ident)?] [$($mut:tt)?] $this:ident [$out:ty] []
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
         $($meta)*
@@ -399,7 +430,7 @@ macro_rules! port {
     };
 
     // A reference, a box or an `Arc` asks the port it holds.
-    (@forward $port:ident { async [$($meta:tt)*] $name:ident [$($twin:ident)?] [$($mut:tt)?] $this:ident [$out:ty] []
+    (@forward $port:ident { async [$($meta:tt)*] $name:ident [$($twin:ident)?] [$($mut:tt)?] $this:ident [$out:ty] [$($body:block)?]
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
         fn $name(&$($mut)? $this, $($arg: $($type)*),*)
             -> impl ::std::future::Future<Output = $out> + ::std::marker::Send {
@@ -414,7 +445,7 @@ macro_rules! port {
     };
 
     // The twin's declaration of a method.
-    (@twin_declare { async [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] []
+    (@twin_declare { async [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] [$($body:block)?]
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
         $($meta)*
         fn $twin<'a>(&'a $($mut)? $this, $($arg: $($boxed)*),*) -> $crate::Boxed<'a, $out>;
@@ -426,7 +457,7 @@ macro_rules! port {
     };
 
     // Every port is its twin: the futures are boxed here, and only here.
-    (@twin_answer $port:ident { async [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] []
+    (@twin_answer $port:ident { async [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] [$($body:block)?]
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
         fn $twin<'a>(&'a $($mut)? $this, $($arg: $($boxed)*),*) -> $crate::Boxed<'a, $out> {
             ::std::boxed::Box::pin(<Self as $port>::$name($this, $($arg),*))
@@ -440,7 +471,7 @@ macro_rules! port {
     };
 
     // A twin is the port again.
-    (@erased $dyn:ident { async [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] []
+    (@erased $dyn:ident { async [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] [$($body:block)?]
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
         async fn $name(&$($mut)? $this, $($arg: $($type)*),*) -> $out {
             <Self as $dyn>::$twin($this, $($arg),*).await

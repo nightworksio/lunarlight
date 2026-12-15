@@ -40,6 +40,17 @@ port! {
 
         /// Fills `into` with what is kept, and answers how much it wrote.
         fn fill(&self, into: &mut [u8]) -> impl Future<Output = usize> + Send => fill_boxed;
+
+        /// Keeps a mark at `key`, a note of one byte, and answers what it
+        /// was kept as: a waiting method the port provides.
+        ///
+        /// # Errors
+        ///
+        /// When the store refuses it.
+        fn mark(&self, key: &str)
+            -> impl Future<Output = Result<Vec<String>, Refused>> + Send => mark_boxed {
+            self.keep(key, vec![0], Seal { purpose: "mark" })
+        }
     }
 
     /// [`Notes`] as a trait object: every `Notes` is one.
@@ -98,9 +109,13 @@ impl Notes for Noted {
         self.0.lock().unwrap().push(format!("fill {}", into.len()));
         ready(into.len())
     }
+
+    fn mark(&self, key: &str) -> impl Future<Output = Result<Vec<String>, Refused>> + Send {
+        ready(Ok(vec![format!("marked {key}")]))
+    }
 }
 
-/// A store that keeps the provided method as the port writes it.
+/// A store that keeps the provided methods as the port writes them.
 struct Plain;
 
 impl Notes for Plain {
@@ -235,6 +250,27 @@ fn a_provided_method_is_the_implementation_s_where_it_has_one() {
     assert_eq!(Arc::new(Noted::default()).longest("ab"), 20);
 }
 
+/// What `notes` marks `k` as, asked through the port.
+fn marked(notes: &impl Notes) -> Result<Vec<String>, Refused> {
+    polled(sendable(notes.mark("k")))
+}
+
+#[test]
+fn a_provided_waiting_method_is_the_implementation_s_where_it_has_one() {
+    let kept = Noted::default();
+    let mut owners: Vec<Box<dyn DynNotes + '_>> = vec![Box::new(Plain), Box::new(&kept)];
+    owners.push(Box::new(Arc::new(Noted::default())));
+    let answered: Vec<_> = owners.iter().map(marked).collect();
+    let noted = Ok(vec!["marked k".to_owned()]);
+    assert_eq!(answered, [Err(Refused), noted.clone(), noted.clone()]);
+    assert_eq!(marked(&Plain), Err(Refused));
+    assert_eq!(marked(&&kept), noted);
+    assert_eq!(marked(&Box::new(&kept)), noted);
+    let erased: &dyn DynNotes = &Plain;
+    assert_eq!(polled(erased.mark_boxed("k")), Err(Refused));
+    assert!(kept.asked().is_empty(), "the override is asked, not keep");
+}
+
 fn counted(count: &impl Count) -> (u64, u64) {
     (count.count(), count.twice())
 }
@@ -294,6 +330,14 @@ port! {
         /// Where it is closed.
         fn write(&mut self, bytes: Vec<u8>, seal: Seal<'_>)
             -> impl Future<Output = Result<(), Refused>> + Send => write_boxed;
+
+        /// Reads into `buffer`, and answers whether it filled it: a waiting
+        /// method the connection provides.
+        fn filled(&mut self, buffer: &mut [u8]) -> impl Future<Output = bool> + Send => filled_boxed {
+            let wanted = buffer.len();
+            let read = self.read(buffer);
+            async move { read.await == wanted }
+        }
     }
 
     /// [`Line`] as a trait object: every `Line` is one.
@@ -368,6 +412,11 @@ fn a_connection_is_asked_through_every_owner_of_it() {
     assert_eq!(wire.room(5), 0);
 }
 
+/// Whether `line`, handed over whole, fills a buffer of one byte.
+fn filled(mut line: impl Line) -> bool {
+    polled(sendable(line.filled(&mut [0; 1])))
+}
+
 #[test]
 fn a_connection_s_twin_is_the_connection_again() {
     let mut boxed: Box<dyn DynLine> = Box::new(Wire::default());
@@ -383,8 +432,15 @@ fn a_connection_s_twin_is_the_connection_again() {
     assert_eq!(polled(boxed_read), 3);
     let write = erased.write_boxed(vec![9], Seal { purpose: "again" });
     assert_eq!(polled(write), Ok(()));
+    let mut whole = [0; 2];
+    assert!(polled(erased.filled_boxed(&mut whole)));
+    assert_eq!(whole, [3, 3]);
     let owned = sendable(async move { boxed.read(&mut [0; 4]).await });
     assert_eq!(polled(owned), 4);
+    let mut wire = Wire::default();
+    assert!(filled(&mut wire));
+    assert!(filled(Box::new(&mut wire)));
+    assert_eq!(wire.reads, 2);
 }
 
 #[test]
