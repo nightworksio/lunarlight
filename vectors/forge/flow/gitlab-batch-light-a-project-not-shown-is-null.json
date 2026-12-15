@@ -1,0 +1,67 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-batch-light-a-project-not-shown-is-null",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "project": 12
+          },
+          {
+            "project": 9
+          }
+        ],
+        "releases": 1
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"projects\": {\"nodes\": [{\"id\": \"gid://gitlab/Project/9\", \"webUrl\": \"https://gitlab.com/acme/app\", \"releases\": {\"nodes\": [{\"tagName\": \"v2\", \"upcomingRelease\": true, \"links\": {\"selfUrl\": \"https://gitlab.com/acme/app/-/releases/v2\"}}]}}]}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        null,
+        {
+          "id": 9,
+          "url": "https://gitlab.com/acme/app",
+          "releases": [
+            {
+              "tag": "v2",
+              "name": null,
+              "body": null,
+              "draft": false,
+              "prerelease": null,
+              "upcoming": true,
+              "url": "https://gitlab.com/acme/app/-/releases/v2",
+              "created": null,
+              "published": null
+            }
+          ],
+          "tags": []
+        }
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/graphql",
+          "body": {
+            "query": "query($ids: [ID!]) { projects(ids: $ids, first: 2) { nodes { id webUrl releases(first: 1, sort: RELEASED_AT_DESC) { nodes { tagName upcomingRelease links { selfUrl } } } } } }",
+            "variables": {
+              "ids": [
+                "gid://gitlab/Project/12",
+                "gid://gitlab/Project/9"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

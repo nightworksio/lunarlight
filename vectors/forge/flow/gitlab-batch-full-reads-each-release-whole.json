@@ -1,0 +1,63 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-batch-full-reads-each-release-whole",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "project": 9
+          }
+        ],
+        "releases": 1,
+        "fields": "full"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"projects\": {\"nodes\": [{\"id\": \"gid://gitlab/Project/9\", \"webUrl\": \"https://gitlab.com/acme/app\", \"releases\": {\"nodes\": [{\"tagName\": \"v1\", \"name\": \"One\", \"description\": \"Notes\", \"createdAt\": \"2026-01-01T00:00:00Z\", \"releasedAt\": \"2026-01-02T00:00:00Z\", \"upcomingRelease\": false, \"links\": {\"selfUrl\": \"https://gitlab.com/acme/app/-/releases/v1\"}}]}}]}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 9,
+          "url": "https://gitlab.com/acme/app",
+          "releases": [
+            {
+              "tag": "v1",
+              "name": "One",
+              "body": "Notes",
+              "draft": false,
+              "prerelease": null,
+              "upcoming": false,
+              "url": "https://gitlab.com/acme/app/-/releases/v1",
+              "created": "2026-01-01T00:00:00Z",
+              "published": "2026-01-02T00:00:00Z"
+            }
+          ],
+          "tags": []
+        }
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/graphql",
+          "body": {
+            "query": "query($ids: [ID!]) { projects(ids: $ids, first: 1) { nodes { id webUrl releases(first: 1, sort: RELEASED_AT_DESC) { nodes { tagName name description createdAt releasedAt upcomingRelease links { selfUrl } } } } } }",
+            "variables": {
+              "ids": [
+                "gid://gitlab/Project/9"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-of-no-member-is-empty",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": []
+      }
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

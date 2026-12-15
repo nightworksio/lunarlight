@@ -1,0 +1,96 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-light-a-member-not-there-is-null",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          },
+          {
+            "path": "acme/gone"
+          }
+        ],
+        "releases": 2,
+        "tags": 2
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": {\"databaseId\": 1, \"url\": \"https://github.com/acme/app\", \"releases\": {\"nodes\": [{\"tagName\": \"v2\", \"url\": \"https://github.com/acme/app/releases/tag/v2\", \"isDraft\": false}, {\"tagName\": \"v3\", \"url\": \"https://github.com/acme/app/releases/tag/untagged-1\", \"isDraft\": true}]}, \"refs\": {\"nodes\": [{\"name\": \"v2\", \"target\": {\"__typename\": \"Tag\", \"oid\": \"7a90000000000000000000000000000000000002\", \"target\": {\"__typename\": \"Commit\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\"}}}, {\"name\": \"v1\", \"target\": {\"__typename\": \"Commit\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\"}}]}}, \"m1\": null}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"m1\"], \"locations\": [{\"line\": 1, \"column\": 2}], \"message\": \"Could not resolve to a Repository with the name 'acme/gone'.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "url": "https://github.com/acme/app",
+          "releases": [
+            {
+              "tag": "v2",
+              "name": null,
+              "body": null,
+              "draft": false,
+              "prerelease": null,
+              "upcoming": null,
+              "url": "https://github.com/acme/app/releases/tag/v2",
+              "created": null,
+              "published": null
+            },
+            {
+              "tag": "v3",
+              "name": null,
+              "body": null,
+              "draft": true,
+              "prerelease": null,
+              "upcoming": null,
+              "url": "https://github.com/acme/app/releases/tag/untagged-1",
+              "created": null,
+              "published": null
+            }
+          ],
+          "tags": [
+            {
+              "name": "v2",
+              "commit": "0123456789abcdef0123456789abcdef01234567",
+              "message": null,
+              "created": null,
+              "committed": null,
+              "object": "7a90000000000000000000000000000000000002"
+            },
+            {
+              "name": "v1",
+              "commit": "0123456789abcdef0123456789abcdef01234567",
+              "message": null,
+              "created": null,
+              "committed": null,
+              "object": null
+            }
+          ]
+        },
+        null
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($o0: String!, $n0: String!, $o1: String!, $n1: String!) { m0: repository(owner: $o0, name: $n0) { databaseId url releases(first: 2, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { tagName url isDraft } } refs(refPrefix: \"refs/tags/\", first: 2, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { nodes { name target { __typename oid ... on Tag { target { __typename oid } } } } } } m1: repository(owner: $o1, name: $n1) { databaseId url releases(first: 2, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { tagName url isDraft } } refs(refPrefix: \"refs/tags/\", first: 2, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { nodes { name target { __typename oid ... on Tag { target { __typename oid } } } } } } }",
+            "variables": {
+              "o0": "acme",
+              "n0": "app",
+              "o1": "acme",
+              "n1": "gone"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

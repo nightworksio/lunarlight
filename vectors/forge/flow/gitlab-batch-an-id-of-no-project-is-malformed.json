@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-batch-an-id-of-no-project-is-malformed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "project": 9
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"projects\": {\"nodes\": [{\"id\": \"gid://gitlab/Group/9\", \"webUrl\": null}]}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

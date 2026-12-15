@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-batch-of-tags-is-unsupported",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "project": 9
+          }
+        ],
+        "tags": 1
+      }
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

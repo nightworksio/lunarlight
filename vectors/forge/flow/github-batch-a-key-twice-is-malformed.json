@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-a-key-twice-is-malformed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": null, \"m0\": {\"databaseId\": 1, \"url\": \"https://github.com/acme/app\"}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

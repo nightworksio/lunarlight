@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-more-than-a-connection-lists-is-too-many",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          }
+        ],
+        "releases": 101
+      }
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

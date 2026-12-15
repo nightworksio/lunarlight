@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-an-alias-left-out-is-malformed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          },
+          {
+            "path": "acme/lib"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": {\"databaseId\": 1, \"url\": \"https://github.com/acme/app\"}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

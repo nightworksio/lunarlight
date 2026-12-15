@@ -40,11 +40,18 @@
 //! - `connection` `{ "query", "variables", "at" }`: the listing of the
 //!   connection at the path `at` of the data of the query a caller writes,
 //!   each node written as it was answered.
+//! - `batch` `{ "members", "releases", "tags", "fields" }`: the batch of
+//!   `members`, each `{ "path" }` or `{ "project" }`, asking each for its
+//!   newest `releases` and `tags`, either left out for none, and `fields`,
+//!   `light` or `full`, left out for `light`. What it finds is written as a
+//!   list of each member's, in order, `null` where there is none, or `{
+//!   "id", "url", "releases", "tags" }`, each release and tag written as
+//!   `answer/…` writes one.
 
 use lunarlight_forge::{
-    Answered, Commit, Dated, Dating, Error, Forge, Issue, Listed, Milestone, PathPart, PullRequest,
-    Release, Relisted, Relisting, Repository, Tag, Unresolved, Validators, Which, api_of, forge_of,
-    is_server,
+    Answered, Batch, Commit, Dated, Dating, Error, Fields, Forge, Issue, Listed, Member, Milestone,
+    PathPart, PullRequest, Release, Relisted, Relisting, Repository, Tag, Unresolved, Validators,
+    Watched, Which, api_of, forge_of, is_server,
 };
 use lunarlight_secret::withheld::Quoted;
 use serde::Deserialize;
@@ -83,6 +90,7 @@ pub(crate) fn flow(
         "counted" => Ok(count(repository, &read(value))),
         "graphql" => query(repository, &read(value)),
         "connection" => connect(repository, &read(value)),
+        "batch" => batch(repository, &read(value)),
         _ => return None,
     })
 }
@@ -270,6 +278,66 @@ fn connect(repository: &Repository, asked: &Connect) -> Result<Made, Error> {
         .api()
         .connection(&asked.query, &asked.variables, &at)?;
     Ok(listed(list, Json::clone))
+}
+
+/// A member of a batch, as a case names it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Named {
+    path: Option<String>,
+    project: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Batched {
+    members: Vec<Named>,
+    #[serde(default)]
+    releases: usize,
+    #[serde(default)]
+    tags: usize,
+    fields: Option<String>,
+}
+
+/// The batch `asked` names, each member it finds written with its
+/// releases and tags.
+fn batch(repository: &Repository, asked: &Batched) -> Result<Made, Error> {
+    let members: Vec<Member<'_>> = asked
+        .members
+        .iter()
+        .map(|named| match (&named.path, named.project) {
+            (Some(path), None) => Member::Path(path),
+            (None, Some(id)) => Member::Project(id),
+            _ => panic!("a member is named by its path or its project"),
+        })
+        .collect();
+    let fields = match asked.fields.as_deref() {
+        None | Some("light") => Fields::Light,
+        Some("full") => Fields::Full,
+        Some(other) => panic!("no batch asks the fields {other}"),
+    };
+    let mut batch: Batch = repository.api().batch(&members)?.fields(fields);
+    if asked.releases > 0 {
+        batch = batch.releases(asked.releases)?;
+    }
+    if asked.tags > 0 {
+        batch = batch.tags(asked.tags)?;
+    }
+    Ok(made(batch, |found: &Vec<Option<Watched>>| {
+        found
+            .iter()
+            .map(|watched| {
+                watched.as_ref().map_or(Json::Null, |watched| {
+                    json!({
+                        "id": watched.id(),
+                        "url": watched.url(),
+                        "releases": watched.releases().iter().map(crate::item::release).collect::<Vec<_>>(),
+                        "tags": watched.tags().iter().map(crate::rest::tag).collect::<Vec<_>>(),
+                    })
+                })
+            })
+            .collect()
+    }))
 }
 
 /// What a query could not resolve, as a `graphql` call writes it.

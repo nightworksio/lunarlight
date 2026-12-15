@@ -1,0 +1,88 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-full-reads-each-release-and-tag-whole",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          }
+        ],
+        "releases": 1,
+        "tags": 3,
+        "fields": "full"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": {\"databaseId\": 1, \"url\": \"https://github.com/acme/app\", \"releases\": {\"nodes\": [{\"tagName\": \"v2\", \"name\": \"Two\", \"description\": \"Notes\", \"url\": \"https://github.com/acme/app/releases/tag/v2\", \"isDraft\": false, \"isPrerelease\": true, \"createdAt\": \"2026-01-02T00:00:00Z\", \"publishedAt\": \"2026-01-03T00:00:00+01:00\"}]}, \"refs\": {\"nodes\": [{\"name\": \"v2\", \"target\": {\"__typename\": \"Tag\", \"oid\": \"7a90000000000000000000000000000000000002\", \"message\": \"Release two\\n\", \"tagger\": {\"date\": \"2026-01-02T10:00:00+02:00\"}, \"target\": {\"__typename\": \"Commit\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\", \"committedDate\": \"2026-01-01T00:00:00Z\"}}}, {\"name\": \"v1\", \"target\": {\"__typename\": \"Commit\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\", \"committedDate\": \"2025-12-01T00:00:00Z\"}}, {\"name\": \"blank\", \"target\": {\"__typename\": \"Tag\", \"oid\": \"7a90000000000000000000000000000000000002\", \"message\": \"  \", \"tagger\": null, \"target\": {\"__typename\": \"Commit\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\", \"committedDate\": null}}}]}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "url": "https://github.com/acme/app",
+          "releases": [
+            {
+              "tag": "v2",
+              "name": "Two",
+              "body": "Notes",
+              "draft": false,
+              "prerelease": true,
+              "upcoming": null,
+              "url": "https://github.com/acme/app/releases/tag/v2",
+              "created": "2026-01-02T00:00:00Z",
+              "published": "2026-01-02T23:00:00Z"
+            }
+          ],
+          "tags": [
+            {
+              "name": "v2",
+              "commit": "0123456789abcdef0123456789abcdef01234567",
+              "message": "Release two\n",
+              "created": "2026-01-02T08:00:00Z",
+              "committed": "2026-01-01T00:00:00Z",
+              "object": "7a90000000000000000000000000000000000002"
+            },
+            {
+              "name": "v1",
+              "commit": "0123456789abcdef0123456789abcdef01234567",
+              "message": null,
+              "created": null,
+              "committed": "2025-12-01T00:00:00Z",
+              "object": null
+            },
+            {
+              "name": "blank",
+              "commit": "0123456789abcdef0123456789abcdef01234567",
+              "message": null,
+              "created": null,
+              "committed": null,
+              "object": "7a90000000000000000000000000000000000002"
+            }
+          ]
+        }
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($o0: String!, $n0: String!) { m0: repository(owner: $o0, name: $n0) { databaseId url releases(first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { tagName name description url isDraft isPrerelease createdAt publishedAt } } refs(refPrefix: \"refs/tags/\", first: 3, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { nodes { name target { __typename oid ... on Commit { committedDate } ... on Tag { message tagger { date } target { __typename oid ... on Commit { committedDate } } } } } } } }",
+            "variables": {
+              "o0": "acme",
+              "n0": "app"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

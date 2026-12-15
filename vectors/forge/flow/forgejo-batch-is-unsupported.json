@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-batch-is-unsupported",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          }
+        ]
+      }
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

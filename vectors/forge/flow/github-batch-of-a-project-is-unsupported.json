@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-of-a-project-is-unsupported",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "project": 9
+          }
+        ]
+      }
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

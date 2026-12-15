@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-batch-of-a-path-is-unsupported",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          }
+        ]
+      }
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

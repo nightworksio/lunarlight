@@ -1,0 +1,58 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-a-tag-of-no-commit-is-left-out",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          }
+        ],
+        "tags": 3
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": {\"databaseId\": 1, \"url\": \"https://github.com/acme/app\", \"refs\": {\"nodes\": [{\"name\": \"tree\", \"target\": {\"__typename\": \"Tree\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\"}}, {\"name\": \"nested\", \"target\": {\"__typename\": \"Tag\", \"oid\": \"7a90000000000000000000000000000000000002\", \"target\": {\"__typename\": \"Tag\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\"}}}, {\"name\": \"v1\", \"target\": {\"__typename\": \"Commit\", \"oid\": \"0123456789abcdef0123456789abcdef01234567\"}}]}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "url": "https://github.com/acme/app",
+          "releases": [],
+          "tags": [
+            {
+              "name": "v1",
+              "commit": "0123456789abcdef0123456789abcdef01234567",
+              "message": null,
+              "created": null,
+              "committed": null,
+              "object": null
+            }
+          ]
+        }
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($o0: String!, $n0: String!) { m0: repository(owner: $o0, name: $n0) { databaseId url refs(refPrefix: \"refs/tags/\", first: 3, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { nodes { name target { __typename oid ... on Tag { target { __typename oid } } } } } } }",
+            "variables": {
+              "o0": "acme",
+              "n0": "app"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
