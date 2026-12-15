@@ -849,6 +849,21 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  trace:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-clock':
+        specifier: workspace:^
+        version: link:../clock
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   units:
     dependencies:
       '@nightworksio/lunarlight-bytes':
