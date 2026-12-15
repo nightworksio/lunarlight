@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/text/ampersand-and-less-than",
+  "input": {
+    "text": "a & b < c"
+  },
+  "expect": {
+    "ok": "a &amp; b &lt; c"
+  }
+}

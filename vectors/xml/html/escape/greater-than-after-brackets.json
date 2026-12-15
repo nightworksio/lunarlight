@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/escape/greater-than-after-brackets",
+  "input": {
+    "text": "]]>"
+  },
+  "expect": {
+    "ok": "]]&gt;"
+  }
+}

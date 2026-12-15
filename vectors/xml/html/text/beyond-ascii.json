@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/text/beyond-ascii",
+  "input": {
+    "text": "café ☺ 😀"
+  },
+  "expect": {
+    "ok": "café ☺ 😀"
+  }
+}

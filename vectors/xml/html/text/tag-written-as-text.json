@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/text/tag-written-as-text",
+  "input": {
+    "text": "<b>not a tag</b>"
+  },
+  "expect": {
+    "ok": "&lt;b>not a tag&lt;/b>"
+  }
+}

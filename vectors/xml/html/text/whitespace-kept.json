@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/text/whitespace-kept",
+  "input": {
+    "text": "line\nline\r\nline\rline\ttab\ffeed"
+  },
+  "expect": {
+    "ok": "line\nline\r\nline\rline\ttab\ffeed"
+  }
+}

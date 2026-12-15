@@ -71,7 +71,8 @@ others are in [L1 values](l1.md).
   `is_char` is the test the reader applies too.
 - Rust only, as `facts` is. PHP and TypeScript have XML and HTML readers
   of their own, and the engines that read XML hold their answers in their
-  own vectors, so there is no `vectors/xml/`.
+  own vectors. `vectors/xml/` holds what `HtmlEscape` writes, so a writer
+  of HTML in any language can be held to the same answers.
 
 ## L1 `lunarlight-json` (Rust + TS, ext)
 

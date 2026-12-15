@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/escape/reference-written-as-text",
+  "input": {
+    "text": "&amp;"
+  },
+  "expect": {
+    "ok": "&amp;amp;"
+  }
+}

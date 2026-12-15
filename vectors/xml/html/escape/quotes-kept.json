@@ -1,0 +1,11 @@
+{
+  "component": "xml",
+  "case": "html/escape/quotes-kept",
+  "input": {
+    "text": "it's \"a\" <b>",
+    "quotes": false
+  },
+  "expect": {
+    "ok": "it's \"a\" &lt;b&gt;"
+  }
+}

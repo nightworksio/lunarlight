@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/escape/controls-kept",
+  "input": {
+    "text": "a\u0000b\u0001c\bd\u000be\u000ef\u001fg\u007fh\u0080i\u009fj"
+  },
+  "expect": {
+    "ok": "a\u0000b\u0001c\bd\u000be\u000ef\u001fg\u007fh\u0080i\u009fj"
+  }
+}

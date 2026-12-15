@@ -3476,7 +3476,10 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
+ "lunarlight-testkit",
  "quick-xml",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,0 +1,11 @@
+{
+  "component": "xml",
+  "case": "html/text/whitespace-not-dropped",
+  "input": {
+    "text": "\t\n\f\r  ",
+    "controls": "dropped"
+  },
+  "expect": {
+    "ok": "\t\n\f\r  "
+  }
+}

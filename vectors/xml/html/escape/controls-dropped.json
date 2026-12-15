@@ -1,0 +1,11 @@
+{
+  "component": "xml",
+  "case": "html/escape/controls-dropped",
+  "input": {
+    "text": "\u0000<\u0001'a\u0000b\u0001c\bd\u000be\u000ef\u001fg\u007fh\u0080i\u009fj",
+    "controls": "dropped"
+  },
+  "expect": {
+    "ok": "&lt;&#39;abcdefghij"
+  }
+}

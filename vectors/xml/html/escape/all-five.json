@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/escape/all-five",
+  "input": {
+    "text": "a & b < c > d \"e\" 'f'"
+  },
+  "expect": {
+    "ok": "a &amp; b &lt; c &gt; d &quot;e&quot; &#39;f&#39;"
+  }
+}

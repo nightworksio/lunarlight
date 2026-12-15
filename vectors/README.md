@@ -243,6 +243,7 @@ validator, and is written from the row.
 | `webauthn` | the head of `crates/lunarlight-webauthn/tests/vectors.rs` | the directories: `configuration/`, `registration-options/`, `authentication-options/`, `registration/`, `authentication/`, `record/`, `ceremony/`, `app-attest/configuration/`, `app-attest/attestation/`, `app-attest/assertion/`, `app-attest/key/`, `android-attest/configuration/` or `android-attest/attestation/` |
 | `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid`, `id_token`, `bot_framework`, `endorsement` or `sign` |
 | `webpush` | the head of `crates/lunarlight-webpush/tests/vectors.rs` | the directory: `endpoint/`, `topic/`, `subscription/`, `request/` or `answer/` |
+| `xml` | the head of `crates/lunarlight-xml/tests/vectors.rs` | the directories: `html/escape/` or `html/text/` |
 | `yaml` | [`yaml/README.md`](yaml/README.md) | the directories: `read/`, `stream/`, `suite/`, `where/`, `node/`, `edit/set/` or `edit/put/` |
 
 A component that needs data of its own to answer, such as the IANA registry

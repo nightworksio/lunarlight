@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/text/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": ""
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/text/reference-written-as-text",
+  "input": {
+    "text": "&amp; &copy &#65;"
+  },
+  "expect": {
+    "ok": "&amp;amp; &amp;copy &amp;#65;"
+  }
+}

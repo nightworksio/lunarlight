@@ -1,0 +1,10 @@
+{
+  "component": "xml",
+  "case": "html/text/quotes-kept",
+  "input": {
+    "text": "it's \"quoted\""
+  },
+  "expect": {
+    "ok": "it's \"quoted\""
+  }
+}

@@ -31,5 +31,11 @@ lunarlight-problem = { workspace = true, optional = true }
 # by a tokenizer of this crate, which needs nothing more.
 quick-xml.workspace = true
 
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
 [lints]
 workspace = true
