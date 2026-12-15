@@ -93,12 +93,17 @@ fn reached(url: &str, trusted: Option<&Made>) -> (Proxied, TlsConnector) {
         }),
         ..Policy::STANDARD.outward(Outward::InternalAllowed)
     };
-    let proxies = Proxies::of(&policy, |_| None).unwrap();
+    reached_under(&policy)
+}
+
+/// The proxy `policy` names, as [`reached`] reaches it.
+fn reached_under(policy: &Policy) -> (Proxied, TlsConnector) {
+    let proxies = Proxies::of(policy, |_| None).unwrap();
     let via = proxies
         .through(Carrying::Https, "service.example", 465)
         .unwrap()
         .clone();
-    let tls = client(&Accepting::proxy_of(&policy)).unwrap();
+    let tls = client(&Accepting::proxy_of(policy)).unwrap();
     (via, TlsConnector::from(Arc::new(tls)))
 }
 
@@ -152,6 +157,29 @@ async fn a_proxy_over_tls_is_told_who_asks_once_tls_is_up() {
     assert_eq!(sent, b".", "and then the link ended");
     // The proxy ended it too, and its end is nothing that waits.
     assert!(!link.waiting().await, "the end was read as a byte");
+}
+
+/// A proxy reached in the clear is told who asks only where the policy
+/// sends it so: [`Proxies`] gives one a credential there and nowhere else.
+#[tokio::test]
+async fn a_proxy_in_the_clear_is_told_who_asks_where_the_policy_sends_it_so() {
+    let (port, asked) = proxy("200 Connection established", None).await;
+    let url = format!("http://ana:s3cret@127.0.0.1:{port}");
+    let policy = Policy {
+        proxy: Proxy::At(SecretText::plain(url)),
+        ..Policy::STANDARD.outward(Outward::InternalAllowed)
+    };
+    let (via, tls) = reached_under(&policy.proxy_credentials_in_the_clear());
+    let mut link = soon(via.tunnel(&tls, "192.0.2.7:465")).await.unwrap();
+    assert!(format!("{link:?}").contains("secured_to_a_proxy: false"));
+    assert_eq!(greeting(&mut link).await, b"220 tunnelled\r\n");
+    link.shutdown().await.unwrap();
+    let (asked, _) = soon(asked).await.unwrap();
+    assert_eq!(
+        asked,
+        "CONNECT 192.0.2.7:465 HTTP/1.1\r\nHost: 192.0.2.7:465\r\n\
+         Proxy-Authorization: Basic YW5hOnMzY3JldA==\r\n\r\n"
+    );
 }
 
 #[tokio::test]

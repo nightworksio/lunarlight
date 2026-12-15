@@ -20,7 +20,7 @@ impl Explain for BuildError {
             ),
             Self::Proxy { .. } => (
                 "The proxy could not be used.",
-                "Check that the proxy's URL is an http or https URL with a host, and give a user and a password to an https one alone.",
+                "Check that the proxy's URL is an http or https URL with a host, and give a user and a password to an https one alone, unless the policy sends them in the clear.",
             ),
             Self::Roots { .. } => (
                 "The certificate authorities could not be read.",

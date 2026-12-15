@@ -18,7 +18,8 @@ pub enum BuildError {
     /// proxy looks up itself, so nothing here could keep that.
     Proxied,
     /// The proxy cannot be read, is not one an adapter speaks to, would be
-    /// told who asks in the clear, or would be checked as the host is.
+    /// told who asks in the clear where the policy sends no credential so,
+    /// or would be checked as the host is.
     Proxy {
         /// Why, without the proxy's URL, which may hold a password.
         reason: String,

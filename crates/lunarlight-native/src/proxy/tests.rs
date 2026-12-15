@@ -281,6 +281,46 @@ fn a_proxy_s_user_is_sent_as_http_basic_and_never_shown() {
 }
 
 #[test]
+fn a_proxy_in_the_clear_is_told_who_asks_where_the_policy_sends_it_so() {
+    let url = "http://mail:s3cret@proxy.example:3128";
+    let expected = Authorization::basic_header("mail", &Secret::new("s3cret".to_owned()));
+    let at = named(Proxy::At(SecretText::plain(url))).proxy_credentials_in_the_clear();
+    let from_the_environment = named(Proxy::Environment).proxy_credentials_in_the_clear();
+    let pairs: [(&str, &str); 2] = [("http_proxy", url), ("ALL_PROXY", url)];
+    for (policy, pairs) in [(at, &[][..]), (from_the_environment, &pairs[..])] {
+        let proxies = Proxies::of(&policy, environment(pairs)).unwrap();
+        for carrying in [Carrying::Http, Carrying::Https] {
+            let reached = proxies.through(carrying, "api.example", 443).unwrap();
+            assert!(!reached.secured());
+            assert_eq!(reached.port(), 3128);
+            assert_eq!(
+                reached.authorization().map(SecretText::expose),
+                expected.as_ref().map(SecretText::expose)
+            );
+            assert!(!format!("{reached:?}").contains("s3cret"));
+        }
+    }
+    // It lets a user cross in the clear, and changes nothing else of what
+    // a proxy's URL may be.
+    let clear = |url: &str| {
+        let policy = named(Proxy::At(SecretText::plain(url))).proxy_credentials_in_the_clear();
+        Proxies::of(&policy, environment(&[])).err()
+    };
+    let unsendable = "its user cannot be sent".to_owned();
+    assert_eq!(
+        clear("http://a%3Ab:c@proxy.example"),
+        Some(BuildError::Proxy { reason: unsendable })
+    );
+    let unread = "a tunnel is asked of an http or https proxy alone".to_owned();
+    assert_eq!(
+        clear("socks5://mail:s3cret@proxy.example"),
+        Some(BuildError::Proxy { reason: unread })
+    );
+    let anonymous = clear("http://proxy.example");
+    assert_eq!(anonymous, None);
+}
+
+#[test]
 fn a_proxy_that_cannot_be_used_says_why_without_its_url() {
     let clear = "its user would be sent in the clear, so it is reached over https or told no user";
     for (url, why) in [

@@ -3,8 +3,9 @@
 //! proxy, as HTTP's `CONNECT` asks for one.
 //!
 //! Which proxy, and what it is told of who asks, are [`Proxies`]'. Who asks
-//! is a secret, so it is sent to a proxy reached over TLS alone, once that
-//! is up; a proxy reached in the clear is told nothing of who asks.
+//! is a secret, so it is sent to a proxy reached over TLS once that is up;
+//! a proxy reached in the clear is told it only where the policy sends it
+//! in the clear, and [`Proxies`] gives one no credential otherwise.
 //!
 //! [`Proxies`]: crate::Proxies
 
@@ -135,9 +136,10 @@ impl Proxied {
     /// A connection to `target`, a host and a port as `CONNECT` names
     /// them, tunnelled through this proxy: over TLS with it, checked by
     /// `tls` for its name, where it is reached over TLS, and in the clear
-    /// otherwise. `tls` is the proxy's own (`Accepting::proxy_of`), never
-    /// the host's: a proxy is not checked against the host's pins, nor
-    /// shown the host's identity. The host's own TLS runs inside.
+    /// otherwise, who asks told it where [`Proxies`](crate::Proxies) gave
+    /// it a credential. `tls` is the proxy's own (`Accepting::proxy_of`),
+    /// never the host's: a proxy is not checked against the host's pins,
+    /// nor shown the host's identity. The host's own TLS runs inside.
     ///
     /// # Errors
     ///
@@ -154,7 +156,7 @@ impl Proxied {
             Link::from(socket)
         };
         let mut asked = Zeroizing::new(format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n"));
-        if let Some(authorization) = self.authorization().filter(|_| self.secured()) {
+        if let Some(authorization) = self.authorization() {
             asked.push_str("Proxy-Authorization: ");
             asked.push_str(&authorization.expose());
             asked.push_str("\r\n");

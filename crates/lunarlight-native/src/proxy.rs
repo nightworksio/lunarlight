@@ -9,8 +9,10 @@
 //!
 //! A proxy is an `http` or an `https` URL. Who asks, a user and a password
 //! in it, is a secret, written as HTTP Basic once and sent to a proxy
-//! reached over TLS alone: one reached in the clear whose URL carries a
-//! user is refused, as no policy allows a secret in the clear.
+//! reached over TLS: one reached in the clear whose URL carries a user is
+//! refused, as no policy sends a secret in the clear unasked, unless the
+//! policy's [`ProxyCredentials`] sends them in the clear, and then it is
+//! told them as one reached over TLS is.
 //!
 //! From the environment, a connection that carries `http:` or `ws:` goes
 //! through `HTTP_PROXY`'s proxy, and any other through `HTTPS_PROXY`'s,
@@ -28,7 +30,7 @@
 
 use std::fmt;
 
-use lunarlight_egress::{Policy, Proxy};
+use lunarlight_egress::{Policy, Proxy, ProxyCredentials};
 use lunarlight_http::base::{host_and_port, unbracketed};
 use lunarlight_http::host::unrooted;
 use lunarlight_http::{Authorization, percent};
@@ -68,16 +70,17 @@ impl Proxies {
     /// # Errors
     ///
     /// [`BuildError::Proxy`] where a proxy's URL cannot be read, is not an
-    /// `http` or `https` one, carries a user over `http`, or carries a user
-    /// HTTP Basic cannot write.
+    /// `http` or `https` one, carries a user over `http` where the policy
+    /// sends none in the clear, or carries a user HTTP Basic cannot write.
     pub fn of(
         policy: &Policy,
         environment: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, BuildError> {
+        let credentials = policy.proxy_credentials;
         match policy.through() {
             Proxy::Direct => Ok(Self::default()),
             Proxy::At(url) => {
-                let proxied = read(url)?;
+                let proxied = read(url, credentials)?;
                 Ok(Self {
                     http: Some(proxied.clone()),
                     https: Some(proxied),
@@ -98,7 +101,8 @@ impl Proxies {
                 };
                 let http = named(http).or_else(|| all.clone());
                 let https = named(&["HTTPS_PROXY", "https_proxy"]).or(all);
-                let proxied = |url: String| read(&SecretText::secret(Secret::new(url)));
+                let proxied =
+                    |url: String| read(&SecretText::secret(Secret::new(url)), credentials);
                 let bypassed = ["NO_PROXY", "no_proxy"]
                     .into_iter()
                     .find_map(&environment)
@@ -212,8 +216,9 @@ impl Proxied {
     }
 
     /// Who asks, as a `Proxy-Authorization` value of HTTP Basic, where its
-    /// URL carries a user. It is sent once TLS with the proxy is up, and
-    /// only a proxy reached over TLS has one.
+    /// URL carries a user. It is sent once TLS with the proxy is up, and a
+    /// proxy reached in the clear has one only where the policy sends it in
+    /// the clear.
     #[must_use]
     pub const fn authorization(&self) -> Option<&SecretText> {
         self.authorization.as_ref()
@@ -231,8 +236,9 @@ impl fmt::Debug for Proxied {
     }
 }
 
-/// The proxy at `url`, which may hold a user and a password.
-fn read(url: &SecretText) -> Result<Proxied, BuildError> {
+/// The proxy at `url`, which may hold a user and a password, sent where
+/// `credentials` lets them be.
+fn read(url: &SecretText, credentials: ProxyCredentials) -> Result<Proxied, BuildError> {
     let unusable = |reason: &str| BuildError::Proxy {
         reason: reason.to_owned(),
     };
@@ -251,7 +257,7 @@ fn read(url: &SecretText) -> Result<Proxied, BuildError> {
     let host = unbracketed(parsed.host_str().unwrap_or_default()).to_owned();
     let authorization = match parsed.username() {
         "" => None,
-        _ if !secured => {
+        _ if !secured && credentials == ProxyCredentials::OverTls => {
             return Err(unusable(
                 "its user would be sent in the clear, so it is reached over https or told no user",
             ));
