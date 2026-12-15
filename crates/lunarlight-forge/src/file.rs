@@ -15,7 +15,8 @@ use std::fmt;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_http::{
-    Flow, Method, Request, Response, Step, Validators, encode_segment, is_segment_value, status,
+    Flow, Method, Request, Response, Step, TooLong, Validators, encode_segment, is_segment_value,
+    status,
 };
 use lunarlight_secret::SecretText;
 use serde::Deserialize;
@@ -464,9 +465,14 @@ impl Flow for ReadFile {
         match read {
             Read::Whole(file) => Ok(Step::Done(Some(File { etag, ..file }))),
             Read::Without { sha, size } => {
-                let most = self.repository.api().read_within().most_answer();
-                if forge != Forge::GitHub || u64::try_from(most).is_ok_and(|most| size > most) {
+                // Forgejo leaves out what its operator's limit holds back, and no limit of
+                // ours held; GitHub's blob is past the most this reads, which held.
+                if forge != Forge::GitHub {
                     return Err(Error::new(Kind::TooLong));
+                }
+                let most = self.repository.api().read_within().most_answer();
+                if u64::try_from(most).is_ok_and(|most| size > most) {
+                    return Err(Error::from(TooLong::new(most)));
                 }
                 let blob = self
                     .repository

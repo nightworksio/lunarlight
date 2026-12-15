@@ -192,12 +192,10 @@ fn a_body_longer_than_is_read_is_refused_before_it_is_read() {
     let limits = limits.bytes(body.len() - 1);
     for kind in ["push", "release", "pull_request", "workflow_run"] {
         let delivery = delivery(&[("X-GitHub-Event", kind)]);
+        let error = delivery.read_within(body.as_bytes(), &limits).unwrap_err();
         assert_eq!(
-            delivery
-                .read_within(body.as_bytes(), &limits)
-                .unwrap_err()
-                .reason(),
-            Kind::TooLong
+            (error.reason(), error.most()),
+            (Kind::TooLong, Some(body.len() - 1))
         );
     }
 }

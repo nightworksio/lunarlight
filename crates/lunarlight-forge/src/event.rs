@@ -29,7 +29,7 @@ mod push;
 mod release;
 mod run;
 
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, TooLong};
 use serde::Deserialize;
 
 use crate::answer::json;
@@ -332,7 +332,7 @@ impl Delivery {
         let forge = self.forge;
         let within = || {
             if body.len() > limits.bytes {
-                return Err(Error::new(Kind::TooLong));
+                return Err(Error::from(TooLong::new(limits.bytes)));
             }
             Ok(body)
         };

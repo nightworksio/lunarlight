@@ -173,8 +173,8 @@ fn github_s_file_past_what_its_answer_holds_is_read_from_its_blob() {
         .limits(Limits::default().answer(2))
         .repository("a/b")
         .unwrap();
-    let over = answered(small.file("main", "big").unwrap(), 200, without);
-    assert_eq!(over.unwrap_err().reason(), Kind::TooLong);
+    let over = answered(small.file("main", "big").unwrap(), 200, without).unwrap_err();
+    assert_eq!((over.reason(), over.most()), (Kind::TooLong, Some(2)));
 }
 
 #[test]
