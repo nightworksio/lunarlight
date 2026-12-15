@@ -121,11 +121,13 @@ fn json_that_is_not_the_type_is_refused_by_where_it_differs() {
     );
 }
 
-/// The response `answer` is written as, where it is one.
+/// The response `answer` is written as, where it is one: none where it
+/// is a refusal, or, with the `problem` feature, a problem.
 fn response(answer: impl Answer) -> Option<crate::answer::Response> {
-    match answer.answer().0 {
-        Outcome::Response(response) => Some(response),
-        _ => None,
+    if let Outcome::Response(response) = answer.answer().0 {
+        Some(response)
+    } else {
+        None
     }
 }
 
