@@ -1,5 +1,5 @@
 //! What a service says of its work written as an OTLP export in JSON, as
-//! OTLP over HTTP carries it.
+//! OTLP over HTTP carries it: its spans, and its metrics.
 //!
 //! Ids are written as hexadecimal digits and the enums as their numbers,
 //! as OTLP's JSON has them, and a 64-bit integer as its digits in a string,
@@ -12,6 +12,7 @@ use std::fmt::Write as _;
 use lunarlight_json::quote_into;
 
 use crate::attribute::{Attribute, Value, unfinite};
+use crate::metric::{Data, HistogramPoint, Metric, Number, NumberPoint};
 use crate::otlp::{Resource, Scope};
 use crate::span::{SpanRecord, Status};
 
@@ -39,6 +40,143 @@ pub fn traces(resource: &Resource, scope: &Scope, spans: &[SpanRecord]) -> Strin
     }
     out.push_str("]}]}]}");
     out
+}
+
+/// `metrics` of the service `resource` says, read by `scope`, as one export
+/// of metrics: one resource, one scope, and the metrics in their order.
+#[must_use]
+pub fn metrics(resource: &Resource, scope: &Scope, metrics: &[Metric]) -> String {
+    let mut out = String::from(r#"{"resourceMetrics":[{"#);
+    write_resource(&mut out, resource);
+    out.push_str(r#","scopeMetrics":[{"#);
+    write_scope(&mut out, scope);
+    out.push_str(r#","metrics":["#);
+    for (place, metric) in metrics.iter().enumerate() {
+        if place > 0 {
+            out.push(',');
+        }
+        write_metric(&mut out, metric);
+    }
+    out.push_str("]}]}]}");
+    out
+}
+
+/// `metric`, written onto the end of `out`.
+fn write_metric(out: &mut String, metric: &Metric) {
+    out.push_str(r#"{"name":"#);
+    quote_into(out, metric.name());
+    if !metric.description().is_empty() {
+        out.push_str(r#","description":"#);
+        quote_into(out, metric.description());
+    }
+    if !metric.unit().is_empty() {
+        out.push_str(r#","unit":"#);
+        quote_into(out, metric.unit());
+    }
+    match metric.data() {
+        Data::Sum {
+            temporality,
+            monotonic,
+            points,
+        } => {
+            out.push_str(r#","sum":{"dataPoints":["#);
+            for (place, point) in points.iter().enumerate() {
+                if place > 0 {
+                    out.push(',');
+                }
+                write_number(out, point);
+            }
+            let _ = write!(out, r#"],"aggregationTemporality":{}"#, temporality.number());
+            if *monotonic {
+                out.push_str(r#","isMonotonic":true"#);
+            }
+            out.push('}');
+        }
+        Data::Histogram {
+            temporality,
+            points,
+        } => {
+            out.push_str(r#","histogram":{"dataPoints":["#);
+            for (place, point) in points.iter().enumerate() {
+                if place > 0 {
+                    out.push(',');
+                }
+                write_histogram(out, point);
+            }
+            let _ = write!(out, r#"],"aggregationTemporality":{}}}"#, temporality.number());
+        }
+    }
+    out.push('}');
+}
+
+/// The attributes of a point, where it has any, written onto the end of
+/// `out` after a comma.
+fn point_attributes(out: &mut String, list: &[Attribute]) {
+    if !list.is_empty() {
+        out.push_str(r#","attributes":"#);
+        attributes(out, list);
+    }
+}
+
+/// `point`, written onto the end of `out`.
+fn write_number(out: &mut String, point: &NumberPoint) {
+    let _ = write!(
+        out,
+        r#"{{"startTimeUnixNano":"{}","timeUnixNano":"{}""#,
+        point.start(),
+        point.time()
+    );
+    match point.value() {
+        Number::Int(value) => {
+            let _ = write!(out, r#","asInt":"{value}""#);
+        }
+        Number::Double(value) => {
+            out.push_str(r#","asDouble":"#);
+            double(out, value);
+        }
+    }
+    point_attributes(out, point.attributes());
+    out.push('}');
+}
+
+/// `point`, written onto the end of `out`. Its sum is written whatever it
+/// is, as a field marked `optional` is; its least and its most where it
+/// counted any value.
+fn write_histogram(out: &mut String, point: &HistogramPoint) {
+    let counted = point.counted();
+    let _ = write!(
+        out,
+        r#"{{"startTimeUnixNano":"{}","timeUnixNano":"{}","count":"{}","sum":"#,
+        point.start(),
+        point.time(),
+        counted.count
+    );
+    double(out, counted.sum);
+    out.push_str(r#","bucketCounts":["#);
+    for (place, count) in counted.buckets.iter().enumerate() {
+        if place > 0 {
+            out.push(',');
+        }
+        let _ = write!(out, r#""{count}""#);
+    }
+    out.push_str(r#"],"explicitBounds":["#);
+    for (place, bound) in point.bounds().iter().enumerate() {
+        if place > 0 {
+            out.push(',');
+        }
+        double(out, *bound);
+    }
+    out.push(']');
+    point_attributes(out, point.attributes());
+    if let Some(min) = counted.min {
+        out.push_str(r#","min":"#);
+        double(out, min);
+    }
+    if let Some(max) = counted.max {
+        out.push_str(r#","max":"#);
+        double(out, max);
+    }
+    out.push('}');
 }
 
 /// `"resource":{…}`, written onto the end of `out`.

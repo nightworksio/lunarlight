@@ -1,8 +1,8 @@
 # lunarlight-trace
 
-Layer 1, values: traces as OpenTelemetry carries them, each attribute
-through a redactor first, so that nothing a service says of its work
-carries a credential.
+Layer 1, values: traces and metrics as OpenTelemetry carries them, each
+attribute through a redactor first, so that nothing a service says of
+its work carries a credential.
 
 The crate reaches no runtime, and builds for both wasm32 targets: what
 it holds leaves through the host's own client, a value of the
@@ -90,6 +90,14 @@ assert!(!sent.contains("hunter2"));
   them. `Tracer::due` says when a flush is worth it. What is written
   is of one `Resource`, the service, and one `Scope`, the library
   that wrote it down, and `otlp::json` writes it.
+- `Metering` and `Meter`: what a service counts with a `Counter`
+  and measures with a `Histogram`, each point told by attributes that
+  pass through the redactor, at most as many sets of them as the
+  `Limits` allow, past which a point is counted under `OVERFLOW`.
+  Its points count as the `Temporality` it is given says, chosen and
+  never assumed: from when it started, or from the last time it was
+  read. `Meter::collect` reads each `Metric` as it stands, and
+  `Meter::flush` sends them, as `Tracer::flush` sends spans.
 
 With the `problem` feature, which is off by default, an
 `ExportError`, a `TraceparentError` and a `TraceStateError` each
