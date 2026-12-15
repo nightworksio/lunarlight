@@ -20,7 +20,7 @@ pub const MOST_SAID: usize = 512;
 /// # Errors
 ///
 /// As [`refused`] says, and [`Kind::TooLong`] where the body was longer
-/// than the request reads.
+/// than was read, naming the limit that held.
 pub(crate) fn checked(response: &Response) -> Result<&[u8], Error> {
     if !response.succeeded() {
         return Err(refused(response));
@@ -28,7 +28,7 @@ pub(crate) fn checked(response: &Response) -> Result<&[u8], Error> {
     response
         .body
         .as_deref()
-        .ok_or_else(|| Error::new(Kind::TooLong))
+        .ok_or_else(|| Error::too_long(response))
 }
 
 /// `body` read as `T`, each struct from an object alone, as every other

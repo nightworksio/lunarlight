@@ -39,8 +39,10 @@
 //!   "last_modified" }` with each package `{ "name", "private" }`, or
 //!   `null`.
 //!
-//! A moment is written as RFC 3339 in UTC, or `null`. An error is its
-//! kind, as `Kind::name` writes it.
+//! A moment is written as RFC 3339 in UTC, or `null`. An error is `{
+//! "error" }`, its kind, as `Kind::name` writes it, and for an answer
+//! longer than is read `most_bytes` too, the most bytes of it that were
+//! read: the limit its request read within.
 
 #[cfg(test)]
 mod runner {
@@ -343,7 +345,10 @@ mod runner {
         };
         match found {
             Ok(found) => json!({ "ok": found }),
-            Err(error) => json!({ "error": error.kind() }),
+            Err(error) => match error.most() {
+                Some(most) => json!({ "error": error.kind(), "most_bytes": most }),
+                None => json!({ "error": error.kind() }),
+            },
         }
     }
 

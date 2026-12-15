@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Credential, HttpError, UnansweredKind};
+use lunarlight_http::{Credential, HttpError, Response, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -135,6 +135,7 @@ pub struct Error {
     said: Option<Box<Quoted>>,
     origin: Option<String>,
     wait: Option<Duration>,
+    most: Option<usize>,
     unanswered: Option<Box<HttpError>>,
 }
 
@@ -147,7 +148,17 @@ impl Error {
             said: None,
             origin: None,
             wait: None,
+            most: None,
             unanswered: None,
+        }
+    }
+
+    /// An answer longer than is read: [`Kind::TooLong`], naming the most
+    /// bytes of `response`'s body that were read, the limit that held.
+    pub(crate) fn too_long(response: &Response) -> Self {
+        Self {
+            most: Some(response.most),
+            ..Self::new(Kind::TooLong)
         }
     }
 
@@ -216,6 +227,14 @@ impl Error {
         self.wait
     }
 
+    /// The most bytes of an answer that were read, where it was longer:
+    /// the limit that held as the client read it, which may be less than
+    /// the request asked for where an egress policy reads less.
+    #[must_use]
+    pub const fn most(&self) -> Option<usize> {
+        self.most
+    }
+
     /// What the registry said of a refusal, with anything that reads as a
     /// credential withheld: a reason a person can act on, such as crates.io
     /// saying who it wants a request to name.
@@ -239,13 +258,16 @@ impl From<HttpError> for Error {
     }
 }
 
-/// The reason, then the status, the origin, the wait and what the registry
-/// said, where there are any.
+/// The reason, then the most bytes that were read, the status, the origin,
+/// the wait and what the registry said, where there are any.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.kind)?;
         if let Some(error) = &self.unanswered {
             return write!(f, ": {error}");
+        }
+        if let Some(most) = self.most {
+            write!(f, ", which is {most} bytes")?;
         }
         if let Some(status) = self.status {
             write!(f, " ({status})")?;

@@ -9,7 +9,15 @@ fn a_success_is_read_whole() {
     let ok = response(200, &[], "{}");
     assert_eq!(checked(&ok).unwrap(), b"{}");
     let cut = response(200, &[], "{}").within(1);
-    assert_eq!(checked(&cut).unwrap_err().reason(), Kind::TooLong);
+    let refused = checked(&cut).unwrap_err();
+    assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, Some(1)));
+    assert_eq!(
+        refused.to_string(),
+        "the registry's answer is longer than is read, which is 1 bytes"
+    );
+    assert_eq!(checked(&ok).map(|_| ()), Ok(()));
+    let refusal = checked(&response(404, &[], "")).unwrap_err();
+    assert_eq!(refusal.most(), None);
 }
 
 #[test]
