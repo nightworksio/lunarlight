@@ -8,10 +8,13 @@
 //! `documents`, `schemas`, `pattern`, `nesting` and `work` on the defaults.
 //!
 //! - `suite/`: the official JSON Schema Test Suite's cases of one of its
-//!   files. `input` is `{ "cases": [{ "description", "schema", "external"?:
-//!   [[uri, text]], "tests": [{ "description", "data" }] }] }`, the schema
-//!   named `""` and each external one by its URI; `expect` is `{ "ok": [ {
-//!   "valid": [bool] } | error ] }`, a case at a time.
+//!   files, at the commit `suite/convert.py` names and under the licence in
+//!   `suite/LICENSE.txt`. `input` is `{ "cases": [{ "description", "schema",
+//!   "external"?: [[uri, text]], "formats"?, "tests": [{ "description",
+//!   "data" }] }] }`, the schema named `""` and each external one by its
+//!   URI, and `formats` `true` where `format` asserts, as in the suite's
+//!   cases tagged `format-assertion`; `expect` is `{ "ok": [ { "valid":
+//!   [bool] } | error ] }`, a case at a time.
 //! - `read/`: `input` is `{ "documents", "entry"?, "limits"? }`; `expect`
 //!   is `{ "ok": null }`, or the error reading them gives.
 //! - `check/`: `input` adds `"value"`, the text checked, and `"formats"`,
@@ -208,6 +211,11 @@ mod runner {
                 match Schema::read_all("", &documents, &Limits::new()) {
                     Err(error) => refused(&error),
                     Ok(schema) => {
+                        let schema = if case["formats"] == json!(true) {
+                            schema.asserting_formats()
+                        } else {
+                            schema
+                        };
                         let valid: Vec<Json> = case["tests"]
                             .as_array()
                             .expect("tests")
