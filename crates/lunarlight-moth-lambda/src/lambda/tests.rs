@@ -162,6 +162,79 @@ fn a_request_is_answered_by_the_applications_routes() {
     );
 }
 
+/// Whether the table answers: here, never.
+struct Table;
+
+impl lunarlight_moth::doctor::Check for Table {
+    fn id(&self) -> &'static str {
+        "table.reachable"
+    }
+
+    fn title(&self) -> &'static str {
+        "The table"
+    }
+
+    fn run(&self) -> impl Future<Output = lunarlight_moth::doctor::Finding> + Send {
+        std::future::ready(lunarlight_moth::doctor::Finding::fail(
+            "The table does not answer.",
+            "Nothing the function keeps can be read or written.",
+            "Grant the function's role the table.",
+        ))
+    }
+}
+
+/// The tests' operator: a request whose bearer token is the one
+/// `request` sends, and `401` for any other.
+struct Operator;
+
+impl<C> lunarlight_moth::Extract<C> for Operator {
+    type Refused = http::StatusCode;
+
+    fn extract(incoming: &lunarlight_moth::Incoming, _: &Arc<C>) -> Result<Self, http::StatusCode> {
+        match incoming.headers().get("authorization") {
+            Some(sent) if sent == "Bearer t0ken" => Ok(Self),
+            _ => Err(http::StatusCode::UNAUTHORIZED),
+        }
+    }
+}
+
+#[test]
+fn health_is_answered_as_payload_2_0() {
+    let health = lunarlight_moth::Health::new("lambda doctor").ready(Table);
+    let app = app(&Fires::default())
+        .liveness("/livez")
+        .unwrap()
+        .readiness("/readyz", &health)
+        .unwrap()
+        .doctor::<Operator>("/doctor", &health)
+        .unwrap();
+    let function = Lambda::new(app).unwrap().function();
+    let live = invoked(&function, &request("GET", "/livez", "")).unwrap();
+    let ready = invoked(&function, &request("GET", "/readyz", "")).unwrap();
+    for (answer, status, body) in [
+        (&live, 200, r#"{\"status\":\"pass\"}"#),
+        (&ready, 503, r#"{\"status\":\"fail\"}"#),
+    ] {
+        assert!(
+            answer.starts_with(&format!(r#"{{"statusCode":{status},"#)),
+            "{answer}"
+        );
+        assert!(
+            answer.contains(r#""content-type":"application/health+json""#),
+            "{answer}"
+        );
+        assert!(answer.contains(r#""cache-control":"no-store""#), "{answer}");
+        assert!(answer.contains(&format!(r#""body":"{body}""#)), "{answer}");
+    }
+    let report = invoked(&function, &request("GET", "/doctor", "")).unwrap();
+    assert!(report.starts_with(r#"{"statusCode":503,"#), "{report}");
+    assert!(
+        report.contains(r#""content-type":"application/json""#),
+        "{report}"
+    );
+    assert!(report.contains(r#"\"id\":\"table.reachable\""#), "{report}");
+}
+
 #[test]
 fn each_invocation_is_stepped_through_the_runtime_api_to_its_answer() {
     let consumer = Consumer::new(
