@@ -50,6 +50,10 @@ which is taken when; each box earns its place by P8's rule.
       (`crypto.subtle`) and passes the Rust conformance suite and the
       vectors inside workerd, so a Worker signs and seals through its
       platform's WebCrypto.
+      It hands ChaCha20-Poly1305 and ML-DSA, which WebCrypto lacks, to
+      the RustCrypto backend it holds, so it meets the whole Sealer
+      contract; TypeScript's crypto has `readCoded`, the twin of
+      `Coded::read`.
 - [ ] **P9.72 `store-spin`: SQL.** (agent: `lunarlight-extractor`, S–M)
       Spin's SQLite reached through the `Sql` port beside its key-value
       store, with the conformance suite.
