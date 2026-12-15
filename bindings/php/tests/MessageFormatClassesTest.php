@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArgumentCountError;
 use Closure;
 use Exception;
 use Lunarlight\Native\MessageFormat\Formatter;
@@ -136,6 +137,38 @@ final class MessageFormatClassesTest extends TestCase
             'syntax_error is no kind of error a function gives',
             static fn(): FunctionError => new FunctionError('syntax_error'),
         );
+        self::assertThrows(
+            ArgumentCountError::class,
+            null,
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
+            static fn(): FunctionError => new FunctionError(),
+        );
+    }
+
+    public function testASyntaxThereIsNotIsRefused(): void
+    {
+        self::assertThrows(
+            ValueError::class,
+            'mf3 is no syntax; it is mf1 or mf2',
+            static fn(): Message => Message::parse('hi', 'mf3'),
+        );
+    }
+
+    public function testAFunctionWithNoOperandIsGivenNone(): void
+    {
+        $calls = [];
+        $formatter = new Formatter('en', false, [
+            'own' => static function (array $call) use (&$calls): string {
+                $calls[] = $call;
+
+                return 'v';
+            },
+        ]);
+        self::assertSame('v', (string) $formatter->format(Message::parse('{:own}')));
+        self::assertCount(1, $calls);
+        self::assertIsArray($calls[0]);
+        self::assertArrayHasKey('operand', $calls[0]);
+        self::assertNull($calls[0]['operand']);
     }
 
     public function testAFunctionIsAMessageFunctionOrACallable(): void
