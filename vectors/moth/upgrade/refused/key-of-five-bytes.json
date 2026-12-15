@@ -1,0 +1,32 @@
+{
+  "component": "moth",
+  "case": "upgrade/refused/key-of-five-bytes",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "upgrade",
+        "websocket"
+      ],
+      [
+        "connection",
+        "Upgrade"
+      ],
+      [
+        "sec-websocket-key",
+        "c2hvcnQ="
+      ],
+      [
+        "sec-websocket-version",
+        "13"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 400,
+      "kind": "handshake",
+      "headers": {}
+    }
+  }
+}

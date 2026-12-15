@@ -1,0 +1,28 @@
+{
+  "component": "moth",
+  "case": "upgrade/refused/no-key",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "upgrade",
+        "websocket"
+      ],
+      [
+        "connection",
+        "Upgrade"
+      ],
+      [
+        "sec-websocket-version",
+        "13"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 400,
+      "kind": "handshake",
+      "headers": {}
+    }
+  }
+}

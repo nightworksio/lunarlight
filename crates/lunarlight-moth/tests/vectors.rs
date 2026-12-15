@@ -28,6 +28,29 @@
 //! `403` where its origin, its method or a header it asks for is not; any
 //! other answer lets a page of an origin let in read it, and varies by
 //! `Origin` where the origins are listed.
+//!
+//! - `upgrade/…`: `input` is `{ "method", "headers", "speaks" }`: the
+//!   request's method and its headers, each as `[name, value]`, in order,
+//!   and the sub-protocols the route speaks, left out where it speaks none.
+//!   The request is sent to `/`, a route of `App::socket` whose handler
+//!   answers as speaking the first sub-protocol the client offered that it
+//!   speaks, and none where it speaks none of them. `expect` is `{ "ok": {
+//!   "status", "kind", "headers" } }`, the answer's status, the kind of
+//!   the problem document it holds, left out where it holds none, and each
+//!   of its headers named `upgrade`, `connection` or `sec-websocket-…`, by
+//!   its name, the values of one name joined by `, `.
+//!
+//! Each case holds to the handshake of RFC 6455 §4.2: a `GET` whose
+//! `Upgrade` names `websocket`, with one `Sec-WebSocket-Version` of `13`,
+//! is answered `101` with the `Sec-WebSocket-Accept` its key's digest
+//! gives, and `426` with what to ask for where it is none; one whose
+//! `Connection` does not name the upgrade, or whose key is not one of
+//! sixteen bytes in base64, is answered `400`.
+//!
+//! They run with the `socket` feature, which answers a handshake, on as
+//! the crate's tests build it.
+
+#![cfg(feature = "socket")]
 
 #[cfg(test)]
 mod runner {
@@ -35,8 +58,8 @@ mod runner {
     use std::task::Poll;
     use std::time::Duration;
 
-    use http::{HeaderName, Method, Request};
-    use lunarlight_moth::{App, Cors, CorsError};
+    use http::{HeaderName, Method, Request, Response};
+    use lunarlight_moth::{App, Cors, CorsError, Hold, Upgrade};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -98,6 +121,78 @@ mod runner {
         Ok(cors)
     }
 
+    /// A handshake as a case writes it.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Shaken {
+        method: String,
+        headers: Vec<(String, String)>,
+        #[serde(default)]
+        speaks: Vec<String>,
+    }
+
+    /// The answer of `app` to a request of `method` for `/` with `headers`.
+    fn answered<K: Hold>(
+        app: &App<(), K>,
+        method: &str,
+        headers: &[(String, String)],
+    ) -> Response<Vec<u8>> {
+        let mut request = Request::builder()
+            .method(Method::from_bytes(method.as_bytes()).unwrap())
+            .uri("/");
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        let request = request.body(Vec::new()).unwrap();
+        let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(request)) else {
+            panic!("an application whose handlers answer at once answers when first polled");
+        };
+        response
+    }
+
+    /// The headers of `response` that `kept` keeps, by name, the values of
+    /// one name joined by `, `.
+    fn headers(response: &Response<Vec<u8>>, kept: impl Fn(&str) -> bool) -> Json {
+        let mut headers: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        for (name, value) in response.headers() {
+            if kept(name.as_str()) {
+                headers
+                    .entry(name.as_str().to_owned())
+                    .or_default()
+                    .push(value.to_str().unwrap());
+            }
+        }
+        let headers: BTreeMap<String, String> = headers
+            .into_iter()
+            .map(|(name, values)| (name, values.join(", ")))
+            .collect();
+        json!(headers)
+    }
+
+    fn upgraded(input: Json) -> Json {
+        let shaken: Shaken = serde_json::from_value(input).unwrap();
+        let speaks = shaken.speaks;
+        let app = App::new(())
+            .socket("/", move |upgrade: Upgrade| {
+                let spoken: Vec<&str> = speaks.iter().map(String::as_str).collect();
+                let upgraded = upgrade.speaking(&spoken).on(|_| async {});
+                async move { upgraded }
+            })
+            .unwrap();
+        let response = answered(&app, &shaken.method, &shaken.headers);
+        let kept = |name: &str| {
+            name == "upgrade" || name == "connection" || name.starts_with("sec-websocket-")
+        };
+        let mut answer = json!({
+            "status": response.status().as_u16(),
+            "headers": headers(&response, kept),
+        });
+        if let Ok(document) = serde_json::from_slice::<Json>(response.body()) {
+            answer["kind"] = document["kind"].clone();
+        }
+        json!({ "ok": answer })
+    }
+
     fn crossed(input: Json) -> Json {
         let crossed: Crossed = serde_json::from_value(input).unwrap();
         let cors = match policy(&crossed.cors) {
@@ -112,36 +207,15 @@ mod runner {
             .and_then(|app| app.put("/", ok))
             .and_then(|app| app.delete("/", ok))
             .unwrap();
-        let mut request = Request::builder()
-            .method(Method::from_bytes(crossed.method.as_bytes()).unwrap())
-            .uri("/");
-        for (name, value) in &crossed.headers {
-            request = request.header(name, value);
-        }
-        let request = request.body(Vec::new()).unwrap();
-        let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(request)) else {
-            panic!("an application whose handlers answer at once answers when first polled");
-        };
-        let mut headers: BTreeMap<String, Vec<&str>> = BTreeMap::new();
-        for (name, value) in response.headers() {
-            let name = name.as_str();
-            if name.starts_with("access-control-") || name == "vary" {
-                headers
-                    .entry(name.to_owned())
-                    .or_default()
-                    .push(value.to_str().unwrap());
-            }
-        }
-        let headers: BTreeMap<String, String> = headers
-            .into_iter()
-            .map(|(name, values)| (name, values.join(", ")))
-            .collect();
-        json!({ "ok": { "status": response.status().as_u16(), "headers": headers } })
+        let response = answered(&app, &crossed.method, &crossed.headers);
+        let kept = |name: &str| name.starts_with("access-control-") || name == "vary";
+        json!({ "ok": { "status": response.status().as_u16(), "headers": headers(&response, kept) } })
     }
 
     fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("cors") => crossed(input),
+            Some("upgrade") => upgraded(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }

@@ -1,0 +1,35 @@
+{
+  "component": "moth",
+  "case": "upgrade/handshake/another-key",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "upgrade",
+        "websocket"
+      ],
+      [
+        "connection",
+        "Upgrade"
+      ],
+      [
+        "sec-websocket-key",
+        "AQIDBAUGBwgJCgsMDQ4PEA=="
+      ],
+      [
+        "sec-websocket-version",
+        "13"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 101,
+      "headers": {
+        "connection": "upgrade",
+        "sec-websocket-accept": "C/0nmHhBztSRGR1CwL6Tf4ZjwpY=",
+        "upgrade": "websocket"
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "moth",
+  "case": "upgrade/refused/no-version",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "upgrade",
+        "websocket"
+      ],
+      [
+        "connection",
+        "Upgrade"
+      ],
+      [
+        "sec-websocket-key",
+        "dGhlIHNhbXBsZSBub25jZQ=="
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 426,
+      "kind": "unupgraded",
+      "headers": {
+        "sec-websocket-version": "13",
+        "upgrade": "websocket"
+      }
+    }
+  }
+}

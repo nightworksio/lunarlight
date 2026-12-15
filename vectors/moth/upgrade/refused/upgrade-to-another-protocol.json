@@ -1,0 +1,35 @@
+{
+  "component": "moth",
+  "case": "upgrade/refused/upgrade-to-another-protocol",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "upgrade",
+        "h2c"
+      ],
+      [
+        "connection",
+        "Upgrade"
+      ],
+      [
+        "sec-websocket-key",
+        "dGhlIHNhbXBsZSBub25jZQ=="
+      ],
+      [
+        "sec-websocket-version",
+        "13"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 426,
+      "kind": "unupgraded",
+      "headers": {
+        "sec-websocket-version": "13",
+        "upgrade": "websocket"
+      }
+    }
+  }
+}

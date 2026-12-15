@@ -1,0 +1,32 @@
+{
+  "component": "moth",
+  "case": "upgrade/refused/key-not-base64",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "upgrade",
+        "websocket"
+      ],
+      [
+        "connection",
+        "Upgrade"
+      ],
+      [
+        "sec-websocket-key",
+        "not base64 at all!!!!!=="
+      ],
+      [
+        "sec-websocket-version",
+        "13"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 400,
+      "kind": "handshake",
+      "headers": {}
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "component": "moth",
+  "case": "upgrade/refused/head",
+  "input": {
+    "method": "HEAD",
+    "headers": [
+      [
+        "upgrade",
+        "websocket"
+      ],
+      [
+        "connection",
+        "Upgrade"
+      ],
+      [
+        "sec-websocket-key",
+        "dGhlIHNhbXBsZSBub25jZQ=="
+      ],
+      [
+        "sec-websocket-version",
+        "13"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 426,
+      "headers": {
+        "sec-websocket-version": "13",
+        "upgrade": "websocket"
+      }
+    }
+  }
+}
