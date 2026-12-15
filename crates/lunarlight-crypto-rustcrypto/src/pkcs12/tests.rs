@@ -129,8 +129,7 @@ fn parts(bundle: &[u8]) -> Parts {
     assert_eq!(digest_algorithm.rest(), NULL);
     let mac = next(&mut digest_info, Tag::OCTET_STRING).to_vec();
     let mac_salt = next(&mut mac_data, Tag::OCTET_STRING).to_vec();
-    let mac_iterations =
-        (!mac_data.is_empty()).then(|| next(&mut mac_data, Tag::INTEGER).to_vec());
+    let mac_iterations = (!mac_data.is_empty()).then(|| next(&mut mac_data, Tag::INTEGER).to_vec());
     assert!(mac_data.is_empty());
 
     let mut infos = Reader::new(der::whole(&safe, Tag::SEQUENCE).unwrap());
