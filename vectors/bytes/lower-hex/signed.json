@@ -1,0 +1,10 @@
+{
+  "component": "bytes",
+  "case": "lower-hex/signed",
+  "input": {
+    "lower_hex": "-1"
+  },
+  "expect": {
+    "ok": false
+  }
+}

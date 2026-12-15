@@ -1,0 +1,10 @@
+{
+  "component": "bytes",
+  "case": "lower-hex/a-digit-outside-ascii",
+  "input": {
+    "lower_hex": "٣"
+  },
+  "expect": {
+    "ok": false
+  }
+}
