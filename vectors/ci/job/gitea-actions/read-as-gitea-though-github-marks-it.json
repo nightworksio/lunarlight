@@ -1,0 +1,40 @@
+{
+  "component": "ci",
+  "case": "job/gitea-actions/read-as-gitea-though-github-marks-it",
+  "input": {
+    "as": "gitea_actions",
+    "variables": {
+      "GITHUB_ACTIONS": "true",
+      "CI": "true",
+      "GITHUB_REPOSITORY": "acme/app",
+      "GITHUB_RUN_ID": "9",
+      "GITHUB_API_URL": "https://gitea.example/api/v1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "api_url": "https://gitea.example/api/v1",
+        "branch": null,
+        "ci": "gitea_actions",
+        "commit": null,
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": null,
+        "event_name": null,
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": null,
+        "repository": "acme/app",
+        "run_attempt": null,
+        "run_id": "9",
+        "summary_file": null,
+        "tag": null,
+        "url": null,
+        "workflow": null
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "component": "ci",
+  "case": "job/bitbucket-pipelines/run-context",
+  "input": {
+    "variables": {
+      "BITBUCKET_BUILD_NUMBER": "3",
+      "CI": "true",
+      "BITBUCKET_PIPELINE_UUID": "{1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d}",
+      "BITBUCKET_STEP_RUN_NUMBER": "2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "api_url": null,
+        "branch": null,
+        "ci": "bitbucket_pipelines",
+        "commit": null,
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": null,
+        "event_name": null,
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": null,
+        "repository": null,
+        "run_attempt": 2,
+        "run_id": "{1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d}",
+        "summary_file": null,
+        "tag": null,
+        "url": null,
+        "workflow": null
+      }
+    }
+  }
+}

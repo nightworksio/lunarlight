@@ -1,0 +1,44 @@
+{
+  "component": "ci",
+  "case": "job/github-actions/reusable-workflow-of-another",
+  "input": {
+    "variables": {
+      "GITHUB_ACTIONS": "true",
+      "CI": "true",
+      "GITHUB_REPOSITORY": "acme/app",
+      "GITHUB_WORKFLOW_REF": "acme/ci/.github/workflows/release.yml@refs/tags/v1",
+      "GITHUB_RUN_ID": "9",
+      "GITHUB_RUN_ATTEMPT": "1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "api_url": null,
+        "branch": null,
+        "ci": "github_actions",
+        "commit": null,
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": null,
+        "event_name": null,
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": null,
+        "repository": "acme/app",
+        "run_attempt": 1,
+        "run_id": "9",
+        "summary_file": null,
+        "tag": null,
+        "url": "https://github.com/acme/app/actions/runs/9",
+        "workflow": {
+          "path": ".github/workflows/release.yml",
+          "reference": "refs/tags/v1",
+          "repository": "acme/ci"
+        }
+      }
+    }
+  }
+}

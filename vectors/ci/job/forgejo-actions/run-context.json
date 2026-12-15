@@ -1,0 +1,48 @@
+{
+  "component": "ci",
+  "case": "job/forgejo-actions/run-context",
+  "input": {
+    "variables": {
+      "FORGEJO_ACTIONS": "true",
+      "GITEA_ACTIONS": "true",
+      "GITHUB_ACTIONS": "true",
+      "CI": "true",
+      "GITHUB_API_URL": "https://forgejo.example/api/v1",
+      "GITHUB_WORKFLOW_REF": "acme/app/.forgejo/workflows/ci.yml@refs/heads/main",
+      "GITHUB_RUN_ID": "31",
+      "GITHUB_RUN_ATTEMPT": "1",
+      "GITHUB_EVENT_NAME": "push",
+      "GITHUB_EVENT_PATH": "/tmp/event.json"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "api_url": "https://forgejo.example/api/v1",
+        "branch": null,
+        "ci": "forgejo_actions",
+        "commit": null,
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": "/tmp/event.json",
+        "event_name": "push",
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": null,
+        "repository": null,
+        "run_attempt": 1,
+        "run_id": "31",
+        "summary_file": null,
+        "tag": null,
+        "url": null,
+        "workflow": {
+          "path": ".forgejo/workflows/ci.yml",
+          "reference": "refs/heads/main",
+          "repository": "acme/app"
+        }
+      }
+    }
+  }
+}

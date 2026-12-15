@@ -18,19 +18,25 @@
     "ok": {
       "in_ci": true,
       "job": {
+        "api_url": null,
         "branch": "feature",
         "ci": "circleci",
         "commit": "2222222222222222222222222222222222222222",
         "default_branch": null,
         "environment_file": null,
+        "event_file": null,
+        "event_name": null,
         "output_file": null,
         "pipeline": "test",
         "pull_request": null,
         "ref": "refs/heads/feature",
         "repository": "acme/app",
+        "run_attempt": null,
+        "run_id": null,
         "summary_file": null,
         "tag": null,
-        "url": "https://circleci.com/gh/acme/app/12"
+        "url": "https://circleci.com/gh/acme/app/12",
+        "workflow": null
       }
     }
   }

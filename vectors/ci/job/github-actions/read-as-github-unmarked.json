@@ -1,0 +1,38 @@
+{
+  "component": "ci",
+  "case": "job/github-actions/read-as-github-unmarked",
+  "input": {
+    "as": "github_actions",
+    "variables": {
+      "GITHUB_REPOSITORY": "acme/app",
+      "GITHUB_RUN_ID": "9",
+      "GITHUB_SERVER_URL": "https://github.example"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": false,
+      "job": {
+        "api_url": null,
+        "branch": null,
+        "ci": "github_actions",
+        "commit": null,
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": null,
+        "event_name": null,
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": null,
+        "repository": "acme/app",
+        "run_attempt": null,
+        "run_id": "9",
+        "summary_file": null,
+        "tag": null,
+        "url": "https://github.example/acme/app/actions/runs/9",
+        "workflow": null
+      }
+    }
+  }
+}

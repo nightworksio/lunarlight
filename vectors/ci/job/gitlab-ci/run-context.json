@@ -1,0 +1,40 @@
+{
+  "component": "ci",
+  "case": "job/gitlab-ci/run-context",
+  "input": {
+    "variables": {
+      "GITLAB_CI": "true",
+      "CI": "true",
+      "CI_API_V4_URL": "https://gitlab.example/api/v4",
+      "CI_PIPELINE_ID": "77",
+      "CI_JOB_RETRY_COUNT": "0",
+      "CI_PIPELINE_SOURCE": "merge_request_event"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "api_url": "https://gitlab.example/api/v4",
+        "branch": null,
+        "ci": "gitlab_ci",
+        "commit": null,
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": null,
+        "event_name": "merge_request_event",
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": null,
+        "repository": null,
+        "run_attempt": 1,
+        "run_id": "77",
+        "summary_file": null,
+        "tag": null,
+        "url": null,
+        "workflow": null
+      }
+    }
+  }
+}

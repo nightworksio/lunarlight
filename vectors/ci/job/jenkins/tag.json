@@ -17,19 +17,25 @@
     "ok": {
       "in_ci": true,
       "job": {
+        "api_url": null,
         "branch": null,
         "ci": "jenkins",
         "commit": "5555555555555555555555555555555555555555",
         "default_branch": null,
         "environment_file": null,
+        "event_file": null,
+        "event_name": null,
         "output_file": null,
         "pipeline": "app",
         "pull_request": null,
         "ref": "refs/tags/v6",
         "repository": "acme/app",
+        "run_attempt": null,
+        "run_id": null,
         "summary_file": null,
         "tag": "v6",
-        "url": "https://jenkins.example/job/app/5/"
+        "url": "https://jenkins.example/job/app/5/",
+        "workflow": null
       }
     }
   }

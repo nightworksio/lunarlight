@@ -20,11 +20,14 @@
     "ok": {
       "in_ci": true,
       "job": {
+        "api_url": null,
         "branch": "feature",
         "ci": "gitlab_ci",
         "commit": "fedcba9876543210fedcba9876543210fedcba98",
         "default_branch": "main",
         "environment_file": null,
+        "event_file": null,
+        "event_name": null,
         "output_file": null,
         "pipeline": "nightly",
         "pull_request": {
@@ -34,9 +37,12 @@
         },
         "ref": "refs/heads/feature",
         "repository": "acme/group/app",
+        "run_attempt": null,
+        "run_id": null,
         "summary_file": null,
         "tag": null,
-        "url": "https://gitlab.example/acme/group/app/-/pipelines/77"
+        "url": "https://gitlab.example/acme/group/app/-/pipelines/77",
+        "workflow": null
       }
     }
   }

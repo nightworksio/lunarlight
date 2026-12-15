@@ -1,0 +1,37 @@
+{
+  "component": "ci",
+  "case": "job/circleci/run-context",
+  "input": {
+    "variables": {
+      "CIRCLECI": "true",
+      "CI": "true",
+      "CIRCLE_WORKFLOW_ID": "6e1a9f0c-3b2d-4c8e-9f7a-0b1c2d3e4f5a"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "api_url": null,
+        "branch": null,
+        "ci": "circleci",
+        "commit": null,
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": null,
+        "event_name": null,
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": null,
+        "repository": null,
+        "run_attempt": null,
+        "run_id": "6e1a9f0c-3b2d-4c8e-9f7a-0b1c2d3e4f5a",
+        "summary_file": null,
+        "tag": null,
+        "url": null,
+        "workflow": null
+      }
+    }
+  }
+}

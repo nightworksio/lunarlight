@@ -1,0 +1,38 @@
+{
+  "component": "ci",
+  "case": "job/github-actions/workflow-ref-not-a-ref",
+  "input": {
+    "variables": {
+      "GITHUB_ACTIONS": "true",
+      "CI": "true",
+      "GITHUB_WORKFLOW_REF": "acme/app/.github/workflows/build.yml@main",
+      "GITHUB_RUN_ATTEMPT": "0"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "api_url": null,
+        "branch": null,
+        "ci": "github_actions",
+        "commit": null,
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": null,
+        "event_name": null,
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": null,
+        "repository": null,
+        "run_attempt": null,
+        "run_id": null,
+        "summary_file": null,
+        "tag": null,
+        "url": null,
+        "workflow": null
+      }
+    }
+  }
+}

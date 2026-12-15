@@ -24,11 +24,14 @@
     "ok": {
       "in_ci": true,
       "job": {
+        "api_url": null,
         "branch": null,
         "ci": "gitea_actions",
         "commit": "89abcdef0123456789abcdef0123456789abcdef",
         "default_branch": null,
         "environment_file": "/tmp/env",
+        "event_file": null,
+        "event_name": "pull_request",
         "output_file": "/tmp/output",
         "pipeline": "ci.yml",
         "pull_request": {
@@ -38,9 +41,12 @@
         },
         "ref": "refs/pull/12/head",
         "repository": "acme/app",
+        "run_attempt": null,
+        "run_id": "55",
         "summary_file": "/tmp/summary",
         "tag": null,
-        "url": null
+        "url": null,
+        "workflow": null
       }
     }
   }

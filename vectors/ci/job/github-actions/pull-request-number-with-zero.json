@@ -24,19 +24,25 @@
     "ok": {
       "in_ci": true,
       "job": {
+        "api_url": null,
         "branch": null,
         "ci": "github_actions",
         "commit": "0123456789abcdef0123456789abcdef01234567",
         "default_branch": null,
         "environment_file": "/home/runner/work/_temp/_runner_file_commands/set_env_1",
+        "event_file": null,
+        "event_name": "pull_request",
         "output_file": "/home/runner/work/_temp/_runner_file_commands/set_output_1",
         "pipeline": "ci",
         "pull_request": null,
         "ref": "refs/pull/07/merge",
         "repository": "acme/app",
+        "run_attempt": null,
+        "run_id": "1001",
         "summary_file": "/home/runner/work/_temp/_runner_file_commands/step_summary_1",
         "tag": null,
-        "url": "https://github.com/acme/app/actions/runs/1001"
+        "url": "https://github.com/acme/app/actions/runs/1001",
+        "workflow": null
       }
     }
   }

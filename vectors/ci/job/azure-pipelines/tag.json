@@ -18,19 +18,25 @@
     "ok": {
       "in_ci": true,
       "job": {
+        "api_url": null,
         "branch": null,
         "ci": "azure_pipelines",
         "commit": "3333333333333333333333333333333333333333",
         "default_branch": null,
         "environment_file": null,
+        "event_file": null,
+        "event_name": "IndividualCI",
         "output_file": null,
         "pipeline": "app-ci",
         "pull_request": null,
         "ref": "refs/tags/v4",
         "repository": "acme/app",
+        "run_attempt": null,
+        "run_id": "321",
         "summary_file": null,
         "tag": "v4",
-        "url": "https://dev.azure.com/acme/My%20Project/_build/results?buildId=321"
+        "url": "https://dev.azure.com/acme/My%20Project/_build/results?buildId=321",
+        "workflow": null
       }
     }
   }

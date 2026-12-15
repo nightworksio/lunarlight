@@ -20,11 +20,14 @@
     "ok": {
       "in_ci": true,
       "job": {
+        "api_url": null,
         "branch": "feature",
         "ci": "buildkite",
         "commit": "1111111111111111111111111111111111111111",
         "default_branch": "main",
         "environment_file": null,
+        "event_file": null,
+        "event_name": null,
         "output_file": null,
         "pipeline": "App",
         "pull_request": {
@@ -34,9 +37,12 @@
         },
         "ref": "refs/heads/feature",
         "repository": "acme/app",
+        "run_attempt": null,
+        "run_id": null,
         "summary_file": null,
         "tag": null,
-        "url": "https://buildkite.com/acme/app/builds/9"
+        "url": "https://buildkite.com/acme/app/builds/9",
+        "workflow": null
       }
     }
   }

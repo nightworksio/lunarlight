@@ -1,0 +1,37 @@
+{
+  "component": "ci",
+  "case": "job/jenkins/run-context",
+  "input": {
+    "variables": {
+      "BUILD_TAG": "jenkins-app-8",
+      "JENKINS_URL": "https://jenkins.example/",
+      "BUILD_NUMBER": "8"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": false,
+      "job": {
+        "api_url": null,
+        "branch": null,
+        "ci": "jenkins",
+        "commit": null,
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": null,
+        "event_name": null,
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": null,
+        "repository": null,
+        "run_attempt": null,
+        "run_id": "8",
+        "summary_file": null,
+        "tag": null,
+        "url": null,
+        "workflow": null
+      }
+    }
+  }
+}

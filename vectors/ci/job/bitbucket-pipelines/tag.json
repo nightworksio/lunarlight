@@ -14,19 +14,25 @@
     "ok": {
       "in_ci": true,
       "job": {
+        "api_url": null,
         "branch": null,
         "ci": "bitbucket_pipelines",
         "commit": "4444444444444444444444444444444444444444",
         "default_branch": null,
         "environment_file": null,
+        "event_file": null,
+        "event_name": null,
         "output_file": null,
         "pipeline": null,
         "pull_request": null,
         "ref": "refs/tags/v5",
         "repository": "acme/app",
+        "run_attempt": null,
+        "run_id": null,
         "summary_file": null,
         "tag": "v5",
-        "url": "https://bitbucket.org/acme/app/pipelines/results/88"
+        "url": "https://bitbucket.org/acme/app/pipelines/results/88",
+        "workflow": null
       }
     }
   }
