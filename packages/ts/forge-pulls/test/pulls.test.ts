@@ -235,6 +235,17 @@ describe('the pull requests open across an owner', () => {
         expect(where(listing)).toEqual({ found: [[path, undefined, false]], total: undefined });
     });
 
+    test('refuse a page with an issue of another shape than a pull request is read in', () => {
+        const issue = { ...PULL, repository_url: 'https://api.github.com/repos/acme/app' };
+        const ana = Api.github().user('ana');
+        expect(where(found(openPulls(ana), answered({ items: [issue] })))).toEqual({
+            found: [],
+            total: undefined,
+        });
+        const shapeless = { ...issue, node_id: 5 };
+        expect(found(openPulls(ana), answered({ items: [shapeless] }))).toBeInstanceOf(ForgeError);
+    });
+
     test("keep a draft Forgejo's pull request says it is, and a repository it names no path of", () => {
         const item = {
             ...PULL,
