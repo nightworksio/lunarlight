@@ -1,0 +1,188 @@
+use lunarlight_http::Method;
+use lunarlight_secret::Secret;
+use lunarlight_testkit::exchange::header;
+use serde_json::{Value as Json, json};
+
+use super::*;
+use crate::inbox::{Interaction, discord};
+
+const APPLICATION: &str = "1566100000000000001";
+
+/// A Discord member typing a project's name into `/release latest`.
+fn typing() -> Json {
+    json!({
+        "application_id": APPLICATION,
+        "type": 4,
+        "id": "1566200000000000103",
+        "token": "aW50ZXJhY3Rpb24.dG9rZW4",
+        "channel_id": "1566184281406177531",
+        "member": { "user": { "id": "80351110224678912" }, "roles": [] },
+        "guild_id": "1566100000000000077",
+        "data": {
+            "name": "release",
+            "options": [{
+                "name": "latest", "type": 1,
+                "options": [
+                    { "name": "share", "type": 5, "value": true },
+                    { "name": "project", "type": 3, "value": "lu", "focused": true }
+                ]
+            }]
+        }
+    })
+}
+
+fn completing(body: &Json) -> Option<Interaction> {
+    discord::read(APPLICATION, body.to_string().as_bytes())
+}
+
+fn secret(text: &str) -> Secret<String> {
+    Secret::new(text.to_owned())
+}
+
+#[test]
+fn a_member_typing_into_an_option_is_read_with_what_was_typed() {
+    let Some(Interaction::Completing(typed)) = completing(&typing()) else {
+        panic!("typing is read as completing");
+    };
+    assert_eq!(typed.name(), "release latest");
+    assert_eq!((typed.focused(), typed.typed()), ("project", "lu"));
+    assert_eq!(typed.place(), "1566184281406177531");
+    assert_eq!(typed.user(), "80351110224678912");
+    assert_eq!(typed.reply().vendor(), Vendor::Discord);
+    assert!(!format!("{typed:?}").contains("dG9rZW4"));
+    let mut number = typing();
+    number["data"]["options"][0]["options"][1] =
+        json!({ "name": "count", "type": 4, "value": 12, "focused": true });
+    let Some(Interaction::Completing(typed)) = completing(&number) else {
+        panic!("a number typed is read");
+    };
+    assert_eq!((typed.focused(), typed.typed()), ("count", "12"));
+    let mut unfocused = typing();
+    unfocused["data"]["options"][0]["options"][1]["focused"] = json!(false);
+    assert!(
+        matches!(completing(&unfocused), Some(Interaction::Other)),
+        "typing into no option is passed over"
+    );
+    let inbox = Inbox::discord(APPLICATION).unwrap();
+    let read = [completing(&typing()).unwrap()];
+    assert_eq!(
+        inbox.acknowledgement(&read, Seen::Asker, ""),
+        None,
+        "typing is answered with its choices alone"
+    );
+}
+
+#[test]
+fn choices_are_offered_as_discord_shows_them() {
+    let inbox = Inbox::discord(APPLICATION).unwrap();
+    assert_eq!(
+        inbox
+            .completed(&[("lunar", "lunar"), ("Lunar Light", "lunarlight")])
+            .unwrap(),
+        r#"{"type":8,"data":{"choices":[{"name":"lunar","value":"lunar"},{"name":"Lunar Light","value":"lunarlight"}]}}"#
+    );
+    assert_eq!(
+        inbox.completed(&[]).unwrap(),
+        r#"{"type":8,"data":{"choices":[]}}"#
+    );
+    let many: Vec<(&str, &str)> = vec![("a", "a"); MOST_CHOICES + 1];
+    let error = inbox.completed(&many).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooManyChoices);
+    assert_eq!(error.sizes(), Some((MOST_CHOICES + 1, MOST_CHOICES)));
+    assert!(inbox.completed(&many[..MOST_CHOICES]).is_ok());
+    let long = "é".repeat(MOST_CHOICE_CHARS + 1);
+    let held = "é".repeat(MOST_CHOICE_CHARS);
+    assert!(inbox.completed(&[(&held, &held)]).is_ok());
+    for (name, value) in [
+        ("", "a"),
+        ("a", ""),
+        (long.as_str(), "a"),
+        ("a", long.as_str()),
+    ] {
+        let error = inbox.completed(&[(name, value)]).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadName, "{name:?} {value:?}");
+    }
+    assert_eq!(
+        Inbox::slack().completed(&[]).unwrap_err().reason(),
+        Kind::Unsupported
+    );
+}
+
+#[test]
+fn a_callback_carries_the_interaction_s_token_in_its_url_alone() {
+    let Some(Interaction::Completing(typed)) = completing(&typing()) else {
+        panic!("typing is read as completing");
+    };
+    let target = Target::discord(secret("bot-token"), "222").unwrap();
+    let request = target
+        .callback(typed.reply(), Callback::Choices(&[("lunar", "lunar")]))
+        .unwrap();
+    assert_eq!(request.method, Method::Post);
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://discord.com/api/v10/interactions/1566200000000000103/aW50ZXJhY3Rpb24.dG9rZW4/callback"
+    );
+    assert_eq!(header(&request, "authorization"), None);
+    assert!(!format!("{request:?}").contains("dG9rZW4"));
+    let body: Json = serde_json::from_slice(&request.body).unwrap();
+    assert_eq!(body["type"], 8);
+    for (seen, expected) in [
+        (Seen::Asker, json!({ "type": 5, "data": { "flags": 64 } })),
+        (Seen::Everyone, json!({ "type": 5 })),
+    ] {
+        let request = target
+            .callback(typed.reply(), Callback::Defer(seen))
+            .unwrap();
+        let body: Json = serde_json::from_slice(&request.body).unwrap();
+        assert_eq!(body, expected);
+    }
+    let proxied = Target::discord(secret("bot-token"), "222")
+        .unwrap()
+        .at("https://proxy.example/api")
+        .unwrap();
+    let request = proxied
+        .callback(typed.reply(), Callback::Defer(Seen::Asker))
+        .unwrap();
+    assert!(
+        request
+            .url
+            .expose()
+            .starts_with("https://proxy.example/api/interactions/")
+    );
+    let many: Vec<(&str, &str)> = vec![("a", "a"); MOST_CHOICES + 1];
+    assert_eq!(
+        target
+            .callback(typed.reply(), Callback::Choices(&many))
+            .unwrap_err()
+            .reason(),
+        Kind::TooManyChoices
+    );
+    let slack = Target::slack(secret("xoxb-hidden"), "C1").unwrap();
+    assert_eq!(
+        slack
+            .callback(typed.reply(), Callback::Defer(Seen::Asker))
+            .unwrap_err()
+            .reason(),
+        Kind::Unsupported
+    );
+}
+
+#[test]
+fn an_interaction_a_gateway_session_received_is_read_as_one_posted_is() {
+    let body = typing().to_string();
+    let read = Inbox::discord(APPLICATION)
+        .unwrap()
+        .read(crate::inbox::Vouched::Gateway, body.as_bytes())
+        .unwrap();
+    assert!(matches!(read.as_slice(), [Interaction::Completing(_)]));
+    for inbox in [
+        Inbox::slack(),
+        Inbox::matrix("!deploy", "@bot:example.org").unwrap(),
+        Inbox::teams("b07f", crate::Cloud::Public).unwrap(),
+    ] {
+        let error = inbox
+            .read(crate::inbox::Vouched::Gateway, body.as_bytes())
+            .unwrap_err();
+        assert_eq!(error.reason(), Kind::Unvouched, "{inbox:?}");
+    }
+}

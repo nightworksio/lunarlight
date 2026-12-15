@@ -26,12 +26,14 @@ use crate::error::{Error, Kind};
 use crate::history::at;
 use crate::vendor::Vendor;
 
+mod callback;
 mod discord;
 mod matrix;
 mod reply;
 mod slack;
 mod teams;
 
+pub use callback::{Callback, Completing, MOST_CHOICE_CHARS, MOST_CHOICES};
 pub use reply::MOST_ANSWER_PARTS;
 
 /// The most bytes of a delivery that is read: a Slack press carries the
@@ -86,6 +88,11 @@ pub enum Vouched<'a> {
     /// A Teams bot's delivery, vouched for by the bearer token the Bot
     /// Framework issued, checked under its rules.
     Bot(&'a IdToken),
+    /// The data of a Discord `INTERACTION_CREATE` that the bot's own
+    /// Gateway session received, vouched for by the session its token
+    /// opened. Never a body posted to an endpoint, which Discord signs and
+    /// [`Vouched::Delivery`] vouches for.
+    Gateway,
 }
 
 /// Where an answer goes: a Slack command's response URL, a Discord
@@ -111,6 +118,8 @@ pub(crate) enum To {
         application: String,
         /// The interaction's token.
         token: Secret<String>,
+        /// The interaction's id, which its callback names.
+        interaction: String,
     },
     /// A Matrix room, in reply to the message that gave the command.
     Matrix {
@@ -423,9 +432,12 @@ pub enum Interaction {
     Command(Command),
     /// A press of a button.
     Press(Press),
+    /// A Discord member typing into an option that completes, answered at
+    /// once with its choices.
+    Completing(Completing),
     /// Something else the service sends, which is answered and not read:
-    /// another app's interaction, a Discord menu being typed into, a Teams
-    /// activity that is not a message to the bot.
+    /// another app's interaction, a Teams activity that is not a message
+    /// to the bot.
     Other,
 }
 
@@ -651,13 +663,14 @@ impl Inbox {
     ///
     /// Slack, Discord and Teams send one in each delivery; a Matrix
     /// transaction carries the commands of many events, and none where it
-    /// carries no command.
+    /// carries no command. A Discord interaction the bot's Gateway session
+    /// received is read as one posted is, [`Vouched::Gateway`].
     ///
     /// # Errors
     ///
     /// [`Kind::Unvouched`] where `vouched` is not for this service: a
-    /// delivery verified under another scheme, a token for a service other
-    /// than Teams, one another issuer issued or one for another bot, or one
+    /// delivery verified under another scheme, a Gateway's for a service
+    /// other than Discord, a token for a service other than Teams, one another issuer issued or one for another bot, or one
     /// that vouches for another service URL than the activity names, or
     /// one off the service's origin; [`Kind::Unread`]
     /// where the body is longer than [`MOST_DELIVERY_BYTES`], is not what
@@ -684,6 +697,9 @@ impl Inbox {
                     .map(|read| vec![read])
                     .ok_or_else(unread)
             }
+            (Taking::Discord { application }, Vouched::Gateway) => discord::read(application, body)
+                .map(|read| vec![read])
+                .ok_or_else(unread),
             (Taking::Matrix { prefix, own }, Vouched::Delivery(verified)) => {
                 if !checked_under(verified, &vendors::MATRIX_APPSERVICE) {
                     return Err(unvouched());
@@ -713,8 +729,10 @@ impl Inbox {
     /// and a Teams activity; and for a press of a Teams card's button,
     /// `said`, as Teams shows the presser a message at once.
     ///
-    /// None for an interaction Discord sends that is not read, such as a
-    /// menu being typed into, whose answer Discord's documentation gives.
+    /// None for an interaction Discord sends that is not read, whose
+    /// answer Discord's documentation gives, and for a member typing,
+    /// [`Interaction::Completing`], whose answer
+    /// [`completed`](Self::completed) writes.
     #[must_use]
     pub fn acknowledgement(&self, read: &[Interaction], seen: Seen, said: &str) -> Option<String> {
         let first = read.first();
@@ -723,14 +741,7 @@ impl Inbox {
                 Some(New::Object(vec![("type", New::Number(DISCORD_PONG))]).compact())
             }
             (Taking::Discord { .. }, Some(Interaction::Command(_) | Interaction::Press(_))) => {
-                let mut members = vec![("type", New::Number(DISCORD_DEFERRED))];
-                if seen == Seen::Asker {
-                    members.push((
-                        "data",
-                        New::Object(vec![("flags", New::Number(DISCORD_EPHEMERAL))]),
-                    ));
-                }
-                Some(New::Object(members).compact())
+                Some(callback::deferred(seen))
             }
             (Taking::Discord { .. }, _) => None,
             (Taking::Slack { .. }, _) => Some(String::new()),

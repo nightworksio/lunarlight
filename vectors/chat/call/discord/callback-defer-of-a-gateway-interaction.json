@@ -1,0 +1,40 @@
+{
+  "component": "chat",
+  "case": "call/discord/callback-defer-of-a-gateway-interaction",
+  "input": {
+    "call": "callback",
+    "inbox": {
+      "vendor": "discord",
+      "application": "1566100000000000001"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "gateway": true,
+    "body": "{\"application_id\":\"1566100000000000001\",\"channel_id\":\"1566184281406177531\",\"guild_id\":\"1566100000000000077\",\"id\":\"1566200000000000103\",\"member\":{\"user\":{\"id\":\"80351110224678912\",\"username\":\"Nelly\"},\"roles\":[]},\"token\":\"aW50ZXJhY3Rpb246MTU2NjIwMDAwMDAwMDAwMDEwMw.dG9rZW4\",\"type\":2,\"version\":1,\"data\":{\"id\":\"1566100000000000050\",\"name\":\"release\",\"type\":1,\"options\":[{\"name\":\"latest\",\"type\":1,\"options\":[{\"name\":\"project\",\"type\":3,\"value\":\"lunar\"}]}]}}",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "callback": {
+      "defer": "asker"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/interactions/1566200000000000103/aW50ZXJhY3Rpb246MTU2NjIwMDAwMDAwMDAwMDEwMw.dG9rZW4/callback",
+      "headers": [
+        "Content-Type: application/json; charset=utf-8",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": {
+        "type": 5,
+        "data": {
+          "flags": 64
+        }
+      },
+      "repeatable": false
+    }
+  }
+}

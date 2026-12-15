@@ -6,11 +6,25 @@
 //! `interaction`, and a command `replies_to`, `thread` and `at`, the time
 //! in RFC 3339, each `null` where the service names none.
 //!
-//! No call is answered here yet: [`call`] answers none, and a call this
-//! module answers has its `input` and what it expects written here.
+//! A delivery may name `gateway`, `true` where the bot's own Discord
+//! Gateway session received it, and is then read with no signature.
+//!
+//! A member typing into a Discord option that completes is read as `{
+//! "kind": "completing", "name", "focused", "typed", "place", "user",
+//! "reply" }`.
+//!
+//! The calls answered here:
+//!
+//! - `callback`: `input` is a delivery, as `interaction/` has it, with
+//!   `target` and `callback`, `{ "defer": "asker" | "everyone" }` or `{
+//!   "choices": [[name, value], …] }`, and `expect` is `{ "ok": <request>
+//!   }`, the request that answers its first interaction through its
+//!   callback, written as a `post/` case writes each.
+//! - `completed`: `input` is `{ "inbox", "choices" }`, and `expect` is `{
+//!   "ok": <body> }`, the body a member's typing is answered with at once.
 
 use jiff::Timestamp;
-use lunarlight_chat::{Cloud, Error, Inbox, Interaction, Seen, Vouched};
+use lunarlight_chat::{Callback, Cloud, Error, Inbox, Interaction, Reply, Seen, Vouched};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
@@ -19,7 +33,7 @@ use lunarlight_webhook::{Key, Keys, openid, verify};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
-use crate::acting::refused;
+use crate::acting::{outcome, refused};
 use crate::common::{Aimed, target, written};
 
 #[derive(Deserialize)]
@@ -49,6 +63,8 @@ struct Delivered {
     said: Option<String>,
     target: Option<Aimed>,
     markdown: Option<String>,
+    #[serde(default)]
+    gateway: bool,
 }
 
 /// A name the vector gives.
@@ -97,7 +113,9 @@ fn received(delivered: &Delivered) -> Result<(Inbox, Vec<Interaction>), Json> {
     let headers = Headers::received(delivered.headers.clone());
     let body = delivered.body.as_bytes();
     let verifier = RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS);
-    let read = if let Some(scheme) = inbox.scheme() {
+    let read = if delivered.gateway {
+        inbox.read(Vouched::Gateway, body)
+    } else if let Some(scheme) = inbox.scheme() {
         let keys: Keys = delivered
             .keys
             .iter()
@@ -165,6 +183,15 @@ fn shown(read: &Interaction) -> Json {
             "member": press.member(),
             "interaction": press.interaction(),
         }),
+        Interaction::Completing(typed) => json!({
+            "kind": "completing",
+            "name": typed.name(),
+            "focused": typed.focused(),
+            "typed": typed.typed(),
+            "place": typed.place(),
+            "user": typed.user(),
+            "reply": typed.reply().vendor().name(),
+        }),
         other => panic!("{other:?} is no interaction a vector shows"),
     }
 }
@@ -182,6 +209,16 @@ pub(crate) fn interaction(input: Json) -> Json {
     json!({ "ok": { "read": shown, "acknowledgement": acknowledgement } })
 }
 
+/// Where the answer to the first of `read` goes.
+fn first_reply(read: &[Interaction]) -> &Reply {
+    match read.first() {
+        Some(Interaction::Command(command)) => command.reply(),
+        Some(Interaction::Press(press)) => press.reply(),
+        Some(Interaction::Completing(typed)) => typed.reply(),
+        other => panic!("{other:?} has no reply"),
+    }
+}
+
 /// A `reply/` case's answer.
 pub(crate) fn replying(input: Json) -> Json {
     let mut delivered: Delivered = serde_json::from_value(input).unwrap();
@@ -189,11 +226,7 @@ pub(crate) fn replying(input: Json) -> Json {
         Ok(received) => received,
         Err(expected) => return expected,
     };
-    let reply = match read.first() {
-        Some(Interaction::Command(command)) => command.reply(),
-        Some(Interaction::Press(press)) => press.reply(),
-        other => panic!("{other:?} has no reply"),
-    };
+    let reply = first_reply(&read);
     let target = match target(delivered.target.take().unwrap()) {
         Ok(target) => target,
         Err(error) => return refused(&error),
@@ -205,8 +238,81 @@ pub(crate) fn replying(input: Json) -> Json {
     }
 }
 
+/// `input` with `call` and each of `keys` taken out, read as a delivery,
+/// and what was taken out, by name.
+fn delivered_with(input: &Json, keys: &[&str]) -> (Delivered, serde_json::Map<String, Json>) {
+    let mut rest = input.as_object().unwrap().clone();
+    rest.remove("call");
+    let taken = keys
+        .iter()
+        .filter_map(|key| Some(((*key).to_owned(), rest.remove(*key)?)))
+        .collect();
+    (serde_json::from_value(Json::Object(rest)).unwrap(), taken)
+}
+
+/// Choices as a vector writes them, each `[name, value]`.
+fn choices(written: &Json) -> Vec<(String, String)> {
+    serde_json::from_value(written.clone()).unwrap()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Completed {
+    #[serde(rename = "call")]
+    _call: String,
+    inbox: Taking,
+    choices: Vec<(String, String)>,
+}
+
+/// A `call/` case of `callback`.
+fn calling_back(input: &Json) -> Json {
+    let (mut delivered, taken) = delivered_with(input, &["callback"]);
+    let (_, read) = match received(&delivered) {
+        Ok(received) => received,
+        Err(expected) => return expected,
+    };
+    let target = match target(delivered.target.take().unwrap()) {
+        Ok(target) => target,
+        Err(error) => return refused(&error),
+    };
+    let asked = &taken["callback"];
+    let offered: Vec<(String, String)> = asked.get("choices").map(choices).unwrap_or_default();
+    let offered: Vec<(&str, &str)> = offered
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    let callback = match asked.get("defer") {
+        Some(seen_as) => Callback::Defer(seen(seen_as.as_str())),
+        None => Callback::Choices(&offered),
+    };
+    outcome(
+        target
+            .callback(first_reply(&read), callback)
+            .map(|request| written(&request)),
+    )
+}
+
+/// A `call/` case of `completed`.
+fn completing(input: &Json) -> Json {
+    let asked = Completed::deserialize(input).unwrap();
+    let offered: Vec<(&str, &str)> = asked
+        .choices
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    outcome(
+        inbox(&asked.inbox)
+            .and_then(|inbox| inbox.completed(&offered))
+            .map(|body| json!(body)),
+    )
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
-pub(crate) fn call(_name: &str, _input: &Json) -> Option<Json> {
-    None
+pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
+    match name {
+        "callback" => Some(calling_back(input)),
+        "completed" => Some(completing(input)),
+        _ => None,
+    }
 }

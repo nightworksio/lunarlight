@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "call/discord/callback-completed-at-once",
+  "input": {
+    "call": "completed",
+    "inbox": {
+      "vendor": "discord",
+      "application": "1566100000000000001"
+    },
+    "choices": [
+      [
+        "lunar",
+        "lunar"
+      ],
+      [
+        "Lunar Light",
+        "lunarlight"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "{\"type\":8,\"data\":{\"choices\":[{\"name\":\"lunar\",\"value\":\"lunar\"},{\"name\":\"Lunar Light\",\"value\":\"lunarlight\"}]}}"
+  }
+}

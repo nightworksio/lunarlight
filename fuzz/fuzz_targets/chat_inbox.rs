@@ -11,7 +11,8 @@
 //! a body nobody checked meets the reader. What a delivery asks is read,
 //! or refused for a reason; the answer it is given at once is written for
 //! what was read, and each is shown, with no stop. A delivery vouched for
-//! as another service's is refused as `unvouched`, whatever it says.
+//! as another service's is refused as `unvouched`, whatever it says, and so
+//! is one vouched for by a Gateway session, but Discord's.
 //!
 //! Each signature is checked through the pure implementation of the ports,
 //! which answers at once, so each answer is ready the first time it is
@@ -24,7 +25,7 @@ use std::sync::OnceLock;
 
 use jiff::Timestamp;
 use libfuzzer_sys::fuzz_target;
-use lunarlight_chat::{Cloud, Inbox, Kind, Seen, TEAMS_CHANNEL, Vouched};
+use lunarlight_chat::{Cloud, Inbox, Kind, Seen, TEAMS_CHANNEL, Vendor, Vouched};
 use lunarlight_crypto::PrivateKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
@@ -187,5 +188,19 @@ fuzz_target!(|body: &[u8]| {
             .map(|_| ())
             .map_err(|error| error.reason());
         assert_eq!(refused, Err(Kind::Unvouched), "{inbox:?}");
+        let gateway = inbox.read(Vouched::Gateway, body);
+        if inbox.vendor() == Vendor::Discord {
+            let posted = inbox.read(own, body).map_err(|error| error.reason());
+            assert_eq!(
+                gateway
+                    .map(|read| read.len())
+                    .map_err(|error| error.reason()),
+                posted.map(|read| read.len()),
+                "a Gateway's interaction is read as one posted is"
+            );
+        } else {
+            let refused = gateway.map(|_| ()).map_err(|error| error.reason());
+            assert_eq!(refused, Err(Kind::Unvouched), "{inbox:?}");
+        }
     }
 });

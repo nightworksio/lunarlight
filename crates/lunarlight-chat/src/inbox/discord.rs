@@ -1,12 +1,13 @@
-//! What Discord posts: an interaction, a ping, a command or a press of a
-//! message's component
+//! What Discord posts: an interaction, a ping, a command, a press of a
+//! message's component or a member typing into an option that completes
 //! (<https://discord.com/developers/docs/interactions/receiving-and-responding>).
 
 use lunarlight_json::{Node, Step, Value};
 use lunarlight_secret::Secret;
 
 use super::{
-    Command, Context, Interaction, MOST_DELIVERY_BYTES, Press, Reply, To, document, given, number,
+    Command, Completing, Context, Interaction, MOST_DELIVERY_BYTES, Press, Reply, To, document,
+    given, number,
 };
 use crate::answer::shaped;
 use crate::history::{at, text_at};
@@ -18,6 +19,8 @@ const PING: u64 = 1;
 const APPLICATION_COMMAND: u64 = 2;
 /// A press of a message's component: a button, or a choice of a menu.
 const MESSAGE_COMPONENT: u64 = 3;
+/// A member typing into an option that completes.
+const AUTOCOMPLETE: u64 = 4;
 /// An option holding a subcommand.
 const SUB_COMMAND: u64 = 1;
 /// An option holding a group of subcommands.
@@ -45,7 +48,7 @@ pub(super) fn read(application: &str, body: &[u8]) -> Option<Interaction> {
     if text_at(&root, "application_id") != Some(application) {
         return Some(Interaction::Other);
     }
-    if kind != APPLICATION_COMMAND && kind != MESSAGE_COMPONENT {
+    if ![APPLICATION_COMMAND, MESSAGE_COMPONENT, AUTOCOMPLETE].contains(&kind) {
         return Some(Interaction::Other);
     }
     let data = at(&root, "data")?;
@@ -56,13 +59,14 @@ pub(super) fn read(application: &str, body: &[u8]) -> Option<Interaction> {
         .and_then(|user| text_at(&user, "id"))
         .filter(|user| shaped(Vendor::Discord, user))?
         .to_owned();
+    let context = context(&root)?;
     let reply = Reply {
         to: To::Discord {
             application: application.to_owned(),
             token: Secret::named(TOKEN, given(text_at(&root, "token"))?.to_owned()),
+            interaction: context.interaction.clone()?,
         },
     };
-    let context = context(&root)?;
     if kind == MESSAGE_COMPONENT {
         let value = at(&data, "values")
             .and_then(|values| values.children().next())
@@ -81,10 +85,32 @@ pub(super) fn read(application: &str, body: &[u8]) -> Option<Interaction> {
         }));
     }
     let (name, options) = named(&data, given(text_at(&data, "name"))?.to_owned(), 0);
+    if kind == AUTOCOMPLETE {
+        // The option typed into is the one Discord says has the focus.
+        let focus = options.iter().find(|option| {
+            at(option, "focused").is_some_and(|focus| matches!(focus.value(), Value::Bool(true)))
+        });
+        let Some((focused, typed)) = focus.and_then(|option| {
+            Some((
+                text_at(option, "name")?,
+                scalar(&option.get(Step::Key("value"))?)?,
+            ))
+        }) else {
+            return Some(Interaction::Other);
+        };
+        return Some(Interaction::Completing(Completing {
+            name,
+            focused: focused.to_owned(),
+            typed,
+            place,
+            user,
+            reply,
+        }));
+    }
     Some(Interaction::Command(Command {
         name: Some(name),
         text: String::new(),
-        options,
+        options: values(&options),
         place,
         user,
         reply,
@@ -141,8 +167,8 @@ fn context(root: &Node<'_>) -> Option<Context> {
 /// The command `node` names, after `name`, and the options it was given:
 /// a subcommand, or a group and a subcommand in it, each named after a
 /// space, and the options of the deepest.
-fn named(node: &Node<'_>, mut name: String, depth: usize) -> (String, Vec<(String, String)>) {
-    let options: Vec<Node<'_>> = at(node, "options")
+fn named<'a>(node: &Node<'a>, mut name: String, depth: usize) -> (String, Vec<Node<'a>>) {
+    let options: Vec<Node<'a>> = at(node, "options")
         .map(|options| options.children().collect())
         .unwrap_or_default();
     if depth < MOST_SUBCOMMANDS
@@ -158,14 +184,18 @@ fn named(node: &Node<'_>, mut name: String, depth: usize) -> (String, Vec<(Strin
         name.push_str(called);
         return named(sub, name, depth.saturating_add(1));
     }
-    let values = options
+    (name, options)
+}
+
+/// The value of each of `options` that has one, by its name.
+fn values(options: &[Node<'_>]) -> Vec<(String, String)> {
+    options
         .iter()
         .filter_map(|option| {
             let called = text_at(option, "name")?;
             Some((called.to_owned(), scalar(&option.get(Step::Key("value"))?)?))
         })
-        .collect();
-    (name, values)
+        .collect()
 }
 
 /// The value `node`, as text: a string as it reads, a number or a boolean

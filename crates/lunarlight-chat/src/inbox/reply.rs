@@ -141,7 +141,9 @@ impl Target {
                 let request = Request::new(Method::Post, led(url.expose(), RESPONSE_URL));
                 Ok(self.tokenless(request, body))
             }
-            To::Discord { application, token } => {
+            To::Discord {
+                application, token, ..
+            } => {
                 let base = api.unwrap_or(DISCORD_API);
                 let hook = SecretText::plain(format!("{base}/webhooks/{}/", segment(application)))
                     .and_secret(Secret::named(TOKEN, segment(token.expose())));
@@ -209,7 +211,7 @@ impl Target {
     /// `request`, carrying `body` as JSON and the target's agent and no
     /// credential, its URL being one, reading at most
     /// [`MOST_ANSWER_BYTES`] of its answer.
-    fn tokenless(&self, request: Request, body: String) -> Request {
+    pub(super) fn tokenless(&self, request: Request, body: String) -> Request {
         let request = request
             .header("Content-Type", SecretText::plain(JSON))
             .body(body);

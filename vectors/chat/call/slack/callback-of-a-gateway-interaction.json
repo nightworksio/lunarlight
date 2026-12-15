@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "call/slack/callback-of-a-gateway-interaction",
+  "input": {
+    "call": "callback",
+    "inbox": {
+      "vendor": "slack"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "gateway": true,
+    "body": "command=%2Fdeploy",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "callback": {
+      "defer": "asker"
+    }
+  },
+  "expect": {
+    "error": "unvouched"
+  }
+}
