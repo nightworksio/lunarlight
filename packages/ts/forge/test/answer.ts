@@ -828,7 +828,7 @@ function commitFiles(asked: Repository, value: unknown): Flow<unknown> {
 }
 
 /** What a flow found, as a vector writes it, an item of the calls `known` as they write it. */
-function written(found: unknown, known: Known = []): unknown {
+export function written(found: unknown, known: Known = []): unknown {
     if (found === undefined) {
         return null;
     }
