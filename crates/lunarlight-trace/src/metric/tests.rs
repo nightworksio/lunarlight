@@ -342,6 +342,7 @@ fn a_meter_sends_its_points_as_otlp_metrics_in_json() {
     let sent = lunarlight_testkit::answered(meter.flush(&endpoint, &collector)).unwrap();
     assert_eq!(sent, Ok(2));
     assert_eq!(meter.counts().sent, 2);
+    collector.finish().unwrap();
     let body = String::from_utf8(collector.sent()[0].body.clone()).unwrap();
     let start = nanos_at(0);
     let time = nanos_at(1);

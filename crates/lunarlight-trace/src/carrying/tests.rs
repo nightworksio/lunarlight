@@ -29,6 +29,7 @@ fn every_request_carries_the_trace_on_in_place_of_what_it_carried() {
     answered(plain.send(Request::new(Method::Get, SecretText::plain(THERE))))
         .unwrap()
         .unwrap();
+    http.finish().unwrap();
     let sent = http.sent();
     let said = |at: usize, name: &str| {
         sent[at]

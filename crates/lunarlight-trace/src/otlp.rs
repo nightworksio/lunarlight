@@ -4,6 +4,8 @@
 //! An export is one resource and one scope, as a service is one process and
 //! writes through one library, and what it carries in their order.
 
+use std::sync::Arc;
+
 use crate::attribute::{Scrub, Value, scrubbed_all};
 use crate::limits::Limits;
 
@@ -17,6 +19,43 @@ pub const SERVICE: &str = "service.name";
 /// The name of the scope a tracer, a meter and a logger write under unless
 /// they are given another: this crate's.
 pub const SCOPE: &str = "lunarlight-trace";
+
+/// What a tracing, a metering and a logging are each told of the service
+/// before they start, written once: its name, the redactor every text
+/// passes through, what it says of itself, the scope its records are
+/// written under and how much is kept.
+pub(crate) struct Described {
+    pub(crate) service: String,
+    pub(crate) scrub: Arc<dyn Scrub>,
+    told: Vec<(String, Value)>,
+    pub(crate) scope: Scope,
+    pub(crate) limits: Limits,
+}
+
+impl Described {
+    /// The service `service`, its texts through `scrub`, under this
+    /// crate's [`Scope`] and within [`Limits::new`].
+    pub(crate) fn new(service: &str, scrub: Arc<dyn Scrub>) -> Self {
+        Self {
+            service: service.to_owned(),
+            scrub,
+            told: Vec::new(),
+            scope: Scope::default(),
+            limits: Limits::new(),
+        }
+    }
+
+    /// The service says `key` of `value` of itself.
+    pub(crate) fn told(&mut self, key: &str, value: Value) {
+        self.told.push((key.to_owned(), value));
+    }
+
+    /// The resource it is written as, each value through its redactor.
+    pub(crate) fn resource(&mut self) -> Resource {
+        let told = std::mem::take(&mut self.told);
+        Resource::of(&self.scrub, self.limits, &self.service, told)
+    }
+}
 
 /// The service that made what an export carries: its name, and what else
 /// it says of itself, such as its version and where it runs, each through

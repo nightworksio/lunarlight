@@ -15,7 +15,7 @@ use crate::context::SpanContext;
 use crate::export::{Counts, Encoding, Endpoint, Export, ExportError, Signal};
 use crate::id::{SpanId, TraceId};
 use crate::limits::Limits;
-use crate::otlp::{Resource, Scope, json, proto};
+use crate::otlp::{Described, Resource, Scope, json, proto};
 use crate::queue::{Queue, Queued};
 use crate::tracer::nanos;
 
@@ -224,12 +224,8 @@ impl Queued for LogRecord {
 /// collector its records are sent to, the redactor every text of a record
 /// passes through, and how much is kept.
 pub struct Logging {
-    service: String,
     endpoint: Endpoint,
-    scrub: Arc<dyn Scrub>,
-    resource: Vec<(String, Value)>,
-    scope: Scope,
-    limits: Limits,
+    described: Described,
 }
 
 impl Logging {
@@ -243,12 +239,8 @@ impl Logging {
     #[must_use]
     pub fn new(service: &str, endpoint: Endpoint, scrub: impl Scrub + 'static) -> Self {
         Self {
-            service: service.to_owned(),
             endpoint,
-            scrub: Arc::new(scrub),
-            resource: Vec::new(),
-            scope: Scope::default(),
-            limits: Limits::new(),
+            described: Described::new(service, Arc::new(scrub)),
         }
     }
 
@@ -257,14 +249,14 @@ impl Logging {
     /// as a record's does.
     #[must_use]
     pub fn resource(mut self, key: &str, value: impl Into<Value>) -> Self {
-        self.resource.push((key.to_owned(), value.into()));
+        self.described.told(key, value.into());
         self
     }
 
     /// The same, keeping as much as `limits` say.
     #[must_use]
     pub const fn limits(mut self, limits: Limits) -> Self {
-        self.limits = limits;
+        self.described.limits = limits;
         self
     }
 
@@ -272,20 +264,25 @@ impl Logging {
     /// writes them, where it is not this crate.
     #[must_use]
     pub fn scope(mut self, scope: Scope) -> Self {
-        self.scope = scope;
+        self.described.scope = scope;
         self
     }
 
     /// The logger, reading the time each record is written at from
     /// `clock`: the host's.
     #[must_use]
-    pub fn start(self, clock: impl Clock + Send + 'static) -> Logger {
-        let resource = Resource::of(&self.scrub, self.limits, &self.service, self.resource);
+    pub fn start(mut self, clock: impl Clock + Send + 'static) -> Logger {
+        let resource = self.described.resource();
         Logger(Arc::new(LoggerInner {
             clock: Box::new(clock),
-            scrub: self.scrub,
-            limits: self.limits,
-            queue: Queue::new(self.limits, self.endpoint, resource, self.scope),
+            scrub: self.described.scrub,
+            limits: self.described.limits,
+            queue: Queue::new(
+                self.described.limits,
+                self.endpoint,
+                resource,
+                self.described.scope,
+            ),
         }))
     }
 }
@@ -295,10 +292,10 @@ impl Logging {
 impl fmt::Debug for Logging {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Logging")
-            .field("service", &self.service)
+            .field("service", &self.described.service)
             .field("endpoint", &self.endpoint)
-            .field("scope", &self.scope)
-            .field("limits", &self.limits)
+            .field("scope", &self.described.scope)
+            .field("limits", &self.described.limits)
             .finish_non_exhaustive()
     }
 }

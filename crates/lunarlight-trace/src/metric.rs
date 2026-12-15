@@ -24,7 +24,7 @@ use lunarlight_http::{Http, HttpError, Response};
 use crate::attribute::{Attribute, Scrub, Value, scrubbed_all};
 use crate::export::{Counts, Encoding, Endpoint, Export, ExportError, Signal, count, settled};
 use crate::limits::Limits;
-use crate::otlp::{Resource, Scope, json, proto};
+use crate::otlp::{Described, Resource, Scope, json, proto};
 use crate::prometheus;
 use crate::tracer::nanos;
 
@@ -357,12 +357,8 @@ impl Metric {
 /// What a service's metrics are, what they count from, and how much is
 /// kept, before it is given the host's clock.
 pub struct Metering {
-    service: String,
-    scrub: Arc<dyn Scrub>,
     temporality: Temporality,
-    resource: Vec<(String, Value)>,
-    scope: Scope,
-    limits: Limits,
+    described: Described,
 }
 
 impl Metering {
@@ -376,12 +372,8 @@ impl Metering {
     #[must_use]
     pub fn new(service: &str, scrub: impl Scrub + 'static, temporality: Temporality) -> Self {
         Self {
-            service: service.to_owned(),
-            scrub: Arc::new(scrub),
             temporality,
-            resource: Vec::new(),
-            scope: Scope::default(),
-            limits: Limits::new(),
+            described: Described::new(service, Arc::new(scrub)),
         }
     }
 
@@ -390,14 +382,14 @@ impl Metering {
     /// as a point's attribute does.
     #[must_use]
     pub fn resource(mut self, key: &str, value: impl Into<Value>) -> Self {
-        self.resource.push((key.to_owned(), value.into()));
+        self.described.told(key, value.into());
         self
     }
 
     /// The same, keeping as much as `limits` say.
     #[must_use]
     pub const fn limits(mut self, limits: Limits) -> Self {
-        self.limits = limits;
+        self.described.limits = limits;
         self
     }
 
@@ -405,24 +397,24 @@ impl Metering {
     /// reads them, where it is not this crate.
     #[must_use]
     pub fn scope(mut self, scope: Scope) -> Self {
-        self.scope = scope;
+        self.described.scope = scope;
         self
     }
 
     /// The meter, reading the time it starts at and each time it is read
     /// from `clock`: the host's.
     #[must_use]
-    pub fn start(self, clock: impl Clock + Send + 'static) -> Meter {
+    pub fn start(mut self, clock: impl Clock + Send + 'static) -> Meter {
         let started = nanos(&clock);
-        let resource = Resource::of(&self.scrub, self.limits, &self.service, self.resource);
+        let resource = self.described.resource();
         Meter(Arc::new(MeterInner {
             clock: Box::new(clock),
             resource,
-            scope: self.scope,
+            scope: self.described.scope,
             counts: Mutex::new(Counts::default()),
-            scrub: self.scrub,
+            scrub: self.described.scrub,
             temporality: self.temporality,
-            limits: self.limits,
+            limits: self.described.limits,
             started,
             kept: Mutex::new(Kept {
                 read: started,
@@ -437,10 +429,10 @@ impl Metering {
 impl fmt::Debug for Metering {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Metering")
-            .field("service", &self.service)
+            .field("service", &self.described.service)
             .field("temporality", &self.temporality)
-            .field("scope", &self.scope)
-            .field("limits", &self.limits)
+            .field("scope", &self.described.scope)
+            .field("limits", &self.described.limits)
             .finish_non_exhaustive()
     }
 }
