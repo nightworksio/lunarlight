@@ -1,0 +1,23 @@
+{
+  "component": "ci",
+  "case": "action/merge-key-is-a-key",
+  "input": {
+    "text": "name: setup\nruns:\n  using: composite\n  steps:\n    - run: make\n      shell: bash\n      env:\n        <<: here\n"
+  },
+  "expect": {
+    "ok": {
+      "name": "setup",
+      "using": "composite",
+      "steps": [
+        {
+          "line": 5,
+          "id": null,
+          "name": null,
+          "if": null,
+          "run": "make",
+          "uses": null
+        }
+      ]
+    }
+  }
+}

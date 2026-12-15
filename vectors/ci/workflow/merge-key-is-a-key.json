@@ -1,0 +1,40 @@
+{
+  "component": "ci",
+  "case": "workflow/merge-key-is-a-key",
+  "input": {
+    "text": "on: push\nenv:\n  <<: here\n  REGION: eu\njobs:\n  build:\n    env: &env\n      <<: there\n    steps:\n      - run: make\n        env: *env\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [
+        {
+          "event": "push",
+          "filters": []
+        }
+      ],
+      "permissions": null,
+      "jobs": [
+        {
+          "id": "build",
+          "line": 6,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "uses": null,
+          "steps": [
+            {
+              "line": 10,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "make",
+              "uses": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

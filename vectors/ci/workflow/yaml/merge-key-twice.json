@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/yaml/merge-key-twice",
+  "input": {
+    "text": "on: push\nenv:\n  <<: a\n  <<: b\n"
+  },
+  "expect": {
+    "error": "duplicate_key",
+    "line": 4
+  }
+}
