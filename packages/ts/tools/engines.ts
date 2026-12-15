@@ -69,6 +69,7 @@ export interface Engines {
     readonly checkIdToken?: (request: string, secrets: string[]) => { verified(): Verified };
     readonly screenIdToken?: (request: string, secrets: string[]) => string;
     readonly checkBotFramework?: (request: string, secrets: string[]) => { verified(): Verified };
+    readonly botFrameworkEndorsement?: (jwks: string, channel: string) => string;
     readonly once?: (
         verified: Verified,
         seen: { insert(id: string): Promise<boolean> },
@@ -390,9 +391,8 @@ function refusal(readStatements: (bytes: Uint8Array, options: string) => string,
 }
 
 async function webhook(engines: Engines, input: Fields): Promise<unknown> {
-    const { openid, id_token, bot_framework, seen, body, body_base64, now, ...rest } = fields(
-        input,
-        [
+    const { openid, id_token, bot_framework, endorsement, seen, body, body_base64, now, ...rest } =
+        fields(input, [
             'vendor',
             'scheme',
             'headers',
@@ -400,14 +400,21 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
             'body_base64',
             'keys',
             'now',
+            'tolerance',
+            'most_signatures',
             'method',
             'url',
             'seen',
             'openid',
             'id_token',
             'bot_framework',
-        ],
-    );
+            'endorsement',
+        ]);
+    if (endorsement !== undefined) {
+        // The ids of the keys of the set endorsed for the channel, and of those passed over.
+        const { jwks, channel } = fields(endorsement, ['jwks', 'channel']);
+        return json(present(engines.botFrameworkEndorsement)(JSON.stringify(jwks), text(channel)));
+    }
     let verified: Verified;
     // Each credential is handed beside the request, which names it by its place.
     const secrets: string[] = [];

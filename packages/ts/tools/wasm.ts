@@ -80,6 +80,7 @@ function carried(all: Vector[]): Vector[] {
             ? ([
                   ['id_token', 'webhook-id-token, which the build leaves out'],
                   ['bot_framework', 'webhook-id-token, which the build leaves out'],
+                  ['endorsement', 'webhook-id-token, which the build leaves out'],
               ] as const)
             : []),
         ['sign', 'signing, which the webhook package signs through webhook-sign'],
