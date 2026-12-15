@@ -1,11 +1,11 @@
 // No package writes a header into a request it makes past http's check (AGENTS.md, rule 4: the
 // Rust crate holds a request with a header that cannot be written as one that no client sends).
 //
-// A request is an object with a `mostBytes`, the bound only `HttpRequest` has. Every such object
-// literal under a package's `src/` is read with the TypeScript compiler. A package above http
-// writes one only as what it hands to http's `httpRequest`, which gives every header through
-// `withHeaders`, and that refuses a name that is no token and a value a client would read as more
-// than one header. In http itself, where `httpRequest` and the functions that add a header are
+// A request is an object with a `method` and a `mostBytes`: a refusal may name the bound an answer
+// was read within, but only `HttpRequest` has a method beside it. Every such object literal under a
+// package's `src/` is read with the TypeScript compiler. A package above http writes one only as
+// what it hands to http's `httpRequest`, which gives every header through `withHeaders`, and that
+// refuses a name that is no token and a value a client would read as more than one header. In http itself, where `httpRequest` and the functions that add a header are
 // written, a request's `headers` must be written as `[]`, each header then given through
 // `withHeader` or `withHeaders`. A header written into the list itself, a caller's agent with a
 // line break in it among them, would reach the caller's client unread.
@@ -17,8 +17,8 @@ import { expect, test } from 'vitest';
 
 const here = join(import.meta.dirname, '..');
 
-/** The name of the property only a request has. */
-const BOUND = 'mostBytes';
+/** The names of the properties only a request has together. */
+const REQUEST = ['method', 'mostBytes'];
 
 /** The package that makes a request and holds its headers to the rule. */
 const MAKER = 'http';
@@ -47,7 +47,7 @@ export function unchecked(file: string, text: string): string[] {
     const visit = (node: ts.Node): void => {
         if (
             ts.isObjectLiteralExpression(node) &&
-            node.properties.some((one) => named(one, BOUND)) &&
+            REQUEST.every((name) => node.properties.some((one) => named(one, name))) &&
             (maker || !handed(node))
         ) {
             const headers = node.properties.find((one) => named(one, 'headers'));
@@ -85,6 +85,7 @@ test('a request with headers written into it is found, and one written as none o
         "const g = httpRequest({ method: 'GET', headers: [['Accept', json]], mostBytes: 1 });",
         "const h = other({ method: 'GET', headers: [], mostBytes: 1 });",
         "const i = httpRequest(parts, { method: 'GET', mostBytes: 1 }.method);",
+        "const j = new Failure('too_large', { mostBytes: 1 });",
     ].join('\n');
     // In http, what is handed to `httpRequest` is held to the rule too.
     expect(unchecked('http/src/made.ts', made)).toEqual([
