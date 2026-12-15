@@ -77,7 +77,7 @@ use crate::pull::PullRequest;
 use crate::release::Release;
 
 /// What keeps [`Pollable`] to the items here.
-mod sealed {
+pub(crate) mod sealed {
     use jiff::Timestamp;
 
     use crate::api::Forge;

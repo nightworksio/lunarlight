@@ -174,40 +174,63 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod account;
+mod actions_secret;
 mod activity;
+mod admin;
 mod alert;
 mod answer;
 mod api;
 mod app;
+mod apps;
+mod batch;
 mod branch;
 mod check;
 mod comment;
 mod commit;
+mod compare;
+mod counts;
+mod dated;
 mod deployment;
+mod detail;
+mod details;
 mod error;
 mod event;
 mod file;
+mod gesture;
 mod graphql;
+mod hook;
+mod hosts;
+mod image;
 mod issue;
 mod keep;
 mod list;
+mod located;
+mod merging;
 mod milestone;
+mod namespace;
 mod owned;
 mod owner;
 mod package;
+mod permission;
 mod poll;
 #[cfg(feature = "problem")]
 mod problem;
 mod pull;
+mod query;
 mod queue;
+mod raw;
 mod release;
+mod relisted;
 mod repository;
 mod rerun;
+mod review;
+mod runs;
 mod single;
 mod state;
 #[cfg(test)]
 mod tables;
 mod tag;
+mod team;
 #[cfg(test)]
 mod testing;
 mod tree;

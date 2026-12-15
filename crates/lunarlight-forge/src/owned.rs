@@ -46,7 +46,7 @@ impl Visibility {
     /// writes `PUBLIC` and GitLab `public`: any name but public and
     /// internal is private, so one a forge adds is never read as more open
     /// than it is.
-    fn named(said: &str) -> Self {
+    pub(crate) fn named(said: &str) -> Self {
         if said.eq_ignore_ascii_case(Self::Public.name()) {
             Self::Public
         } else if said.eq_ignore_ascii_case(Self::Internal.name()) {
@@ -58,7 +58,7 @@ impl Visibility {
 
     /// The visibility Forgejo's flags give: private unless it says it is
     /// not, and internal where it says so.
-    const fn flagged(private: Option<bool>, internal: bool) -> Self {
+    pub(crate) const fn flagged(private: Option<bool>, internal: bool) -> Self {
         match (private, internal) {
             (Some(false), true) => Self::Internal,
             (Some(false), false) => Self::Public,
