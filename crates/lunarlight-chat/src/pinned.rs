@@ -121,14 +121,14 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] for any target but a Discord bot;
-    /// [`Kind::BadPlace`] where `guild` is not written as Discord writes
+    /// [`Kind::BadId`] where `guild` is not written as Discord writes
     /// an id.
     pub fn pinned_posts(&self, guild: &str) -> Result<Request, Error> {
         let (Way::Api { base, .. }, Vendor::Discord) = (&self.way, self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
         if !snowflake(guild) {
-            return Err(Error::of(Kind::BadPlace, self.vendor));
+            return Err(Error::of(Kind::BadId, self.vendor));
         }
         Ok(self.reading(
             format!("{base}/guilds/{guild}/threads/active"),

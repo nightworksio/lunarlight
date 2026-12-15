@@ -110,7 +110,7 @@ fn a_forum_s_pinned_posts_are_the_bot_s_threads_discord_marks_as_pinned() {
     );
     assert_eq!(
         forum.pinned_posts("a server").unwrap_err().reason(),
-        Kind::BadPlace
+        Kind::BadId
     );
     assert_eq!(
         slack().pinned_posts("600").unwrap_err().reason(),

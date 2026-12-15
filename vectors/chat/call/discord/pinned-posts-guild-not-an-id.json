@@ -12,6 +12,6 @@
     "guild": "my server"
   },
   "expect": {
-    "error": "bad_place"
+    "error": "bad_id"
   }
 }
