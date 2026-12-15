@@ -115,6 +115,11 @@
 //!   begins, which follows it with a [`Watching`] told how it [`Ended`]:
 //!   how a feature crate traces or counts them, which the core knows
 //!   nothing of.
+//! - [`App::admitting`]: an [`Admission`], which puts beside each request
+//!   its route answers who sent it, before the handler runs, for the
+//!   extractors of a feature crate, such as `lunarlight-moth-auth`'s, to
+//!   read: whatever waits for a store or a verifier, which an extractor
+//!   does not.
 //! - [`App::after`]: an [`After`]'s work, done once the application has
 //!   answered, which its host asks for with [`App::afterwards`] where it
 //!   can do work that answers no one, [`Then`] saying whether it goes on
@@ -322,6 +327,7 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod admission;
 mod after;
 mod answer;
 mod app;
@@ -361,6 +367,7 @@ mod watch;
 #[cfg(feature = "webhook")]
 mod webhook;
 
+pub use admission::{Admission, DynAdmission};
 pub use after::{After, DynAfter, Then};
 pub use answer::{Answer, Answered, Response};
 pub use app::App;

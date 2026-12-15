@@ -116,6 +116,11 @@ assert_eq!(response.body(), b"Buy milk");
   begins, which follows it with a `Watching` told how it `Ended`:
   how a feature crate traces or counts them, which the core knows
   nothing of.
+- `App::admitting`: an `Admission`, which puts beside each request
+  its route answers who sent it, before the handler runs, for the
+  extractors of a feature crate, such as `lunarlight-moth-auth`'s, to
+  read: whatever waits for a store or a verifier, which an extractor
+  does not.
 - `App::after`: an `After`'s work, done once the application has
   answered, which its host asks for with `App::afterwards` where it
   can do work that answers no one, `Then` saying whether it goes on

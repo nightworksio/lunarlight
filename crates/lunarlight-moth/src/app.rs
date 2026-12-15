@@ -19,6 +19,7 @@ use lunarlight_redact::Redactor;
 #[cfg(feature = "schedule")]
 use lunarlight_schedule::Schedule;
 
+use crate::admission::Admissions;
 use crate::after::{After, Afters, Then};
 use crate::answer::{Answer, Answered, Response, empty};
 use crate::cors::Cors;
@@ -67,6 +68,8 @@ pub struct App<C, K: Hold = Unheld> {
     pipeline: Pipeline,
     /// What holds each request before any route sees it.
     guards: Guards,
+    /// What finds who sent each request before its handler runs.
+    pub(crate) admissions: Admissions,
     /// The steps it runs as it starts. A future that can be sent need not
     /// be shared, so they are behind a lock, which the application's
     /// builders and its start reach through `&mut` alone, for the
@@ -99,6 +102,7 @@ impl<C: Send + Sync + 'static> App<C> {
             router: Router::new(),
             pipeline: Pipeline::new(),
             guards: Guards::default(),
+            admissions: Admissions::default(),
             steps: Mutex::new(Vec::new()),
             extensions: Extensions::default(),
             #[cfg(feature = "schedule")]
@@ -119,6 +123,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             router: self.router,
             pipeline: self.pipeline,
             guards: self.guards,
+            admissions: self.admissions,
             steps: self.steps,
             extensions: self.extensions,
             #[cfg(feature = "schedule")]
@@ -685,8 +690,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// first: one sent elsewhere is refused, a body longer than the limit
     /// is refused `413`, a browser's preflight is answered, and the rate
     /// limits are asked. The route its method and its path find answers
-    /// it; a path no route matches is answered `404`, and one routed for
-    /// other methods alone `405`, with an `Allow` that names them. The body
+    /// it, once each admission the application took has put beside it
+    /// what it found, as [`App::admitting`] says; a path no route matches
+    /// is answered `404`, and one routed for other methods alone `405`,
+    /// with an `Allow` that names them. The body
     /// is whatever the host read of it, whole. A refusal and a problem are
     /// answered as problem documents, the answer carries the request's id
     /// and what its CORS says of it, the request and its answer are
@@ -724,8 +731,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 let limited: Option<Refusal> = None;
                 match limited {
                     Some(refusal) => (refusal.answer(), None),
-                    None => match self.begin(parts, body, id.clone()) {
-                        Ok((answering, template)) => (answering.await, Some(template)),
+                    None => match self.begin(parts, body, id.clone()).await {
+                        Ok((answered, template)) => (answered, Some(template)),
                         Err(refusal) => (refusal.answer(), None),
                     },
                 }
@@ -846,33 +853,32 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// The handler's answer to the request of `parts` and `body` with the
-    /// id `id`, working, and its route's template; or the refusal of a path
-    /// no route answers.
-    fn begin(
+    /// id `id`, once each admission put beside it what it found, and its
+    /// route's template; or the refusal of a path no route answers.
+    async fn begin(
         &self,
-        parts: Parts,
+        mut parts: Parts,
         body: Vec<u8>,
         id: Option<RequestId>,
-    ) -> Result<(Answering, Arc<PathTemplate>), Refusal> {
-        match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
-            Found::Route(route) => {
-                let values = route
-                    .template
-                    .matches(parts.uri.path())
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|(name, value)| (name.to_owned(), value.to_owned()))
-                    .collect();
-                let template = Arc::clone(&route.template);
-                let logger = Logger::new(Arc::clone(&self.pipeline.logs), id);
-                let limits = self.pipeline.limits;
-                let incoming =
-                    Incoming::new(parts, body, Arc::clone(&template), values, logger, limits);
-                Ok(((route.handler)(incoming, &self.context), template))
-            }
-            Found::Unrouted => Err(Refusal::NotFound),
-            Found::Unallowed(allowed) => Err(Refusal::MethodNotAllowed { allowed }),
-        }
+    ) -> Result<(Answered, Arc<PathTemplate>), Refusal> {
+        let route = match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
+            Found::Route(route) => route,
+            Found::Unrouted => return Err(Refusal::NotFound),
+            Found::Unallowed(allowed) => return Err(Refusal::MethodNotAllowed { allowed }),
+        };
+        let values = route
+            .template
+            .matches(parts.uri.path())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect();
+        let template = Arc::clone(&route.template);
+        self.admissions.admit(&mut parts).await;
+        let logger = Logger::new(Arc::clone(&self.pipeline.logs), id);
+        let limits = self.pipeline.limits;
+        let incoming = Incoming::new(parts, body, Arc::clone(&template), values, logger, limits);
+        Ok(((route.handler)(incoming, &self.context).await, template))
     }
 }
 

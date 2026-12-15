@@ -1,0 +1,93 @@
+//! What an application finds of each request before its route answers it:
+//! who sent it, as a feature crate checks a credential, put beside the
+//! request for its handler's extractors to read.
+//!
+//! An extractor reads what a request holds and does not wait, so whatever
+//! has to wait for a store or a verifier is done before the handler runs,
+//! by an admission the application takes with [`App::admitting`]. The
+//! core names no feature crate and checks no credential: a bearer token or
+//! a session is `lunarlight-moth-auth`'s admission, and an application may
+//! write its own.
+
+use std::any::TypeId;
+
+use http::request::Parts;
+
+use crate::app::App;
+use crate::held::Hold;
+
+lunarlight_port::port! {
+    /// What an application finds of each request its route answers, once
+    /// its guards let the request past and before the handler runs, put
+    /// beside it in its extensions: who sent it, as a bearer token or a
+    /// session says.
+    ///
+    /// The core names no feature crate, so an application hands each
+    /// admission it takes to [`App::admitting`], and every host runs it
+    /// alike, as every host hands each request to [`App::answer`].
+    ///
+    /// An admission refuses nothing itself: it puts beside the request
+    /// what it found, a credential that held or why it did not, and the
+    /// extractor of its crate refuses, in the handler's place, a request
+    /// that does not carry what it needs. So a route anyone may reach
+    /// answers whatever a request carries, and one that needs who sent it
+    /// is refused where nothing admitted them.
+    pub trait Admission: Sync {
+        /// `request`, with what was found of it put beside it, in its
+        /// extensions, for its handler's extractors to read.
+        fn admit(&self, request: &mut Parts) -> impl Future<Output = ()> + Send => admit_boxed;
+    }
+
+    /// [`Admission`] as a trait object: every `Admission` is one, which is
+    /// how an application keeps the admissions of the feature crates it is
+    /// handed.
+    pub trait DynAdmission;
+}
+
+/// The admissions an application took, one of each type, in the order it
+/// first took each.
+#[derive(Default)]
+pub(crate) struct Admissions(Vec<(TypeId, Box<dyn DynAdmission + Send>)>);
+
+impl Admissions {
+    /// The same, with `admission` in place of one of its type, or after
+    /// the others where it holds none.
+    fn put<A: Admission + Send + 'static>(&mut self, admission: A) {
+        let kind = TypeId::of::<A>();
+        let admission: Box<dyn DynAdmission + Send> = Box::new(admission);
+        match self.0.iter_mut().find(|(held, _)| *held == kind) {
+            Some((_, held)) => *held = admission,
+            None => self.0.push((kind, admission)),
+        }
+    }
+
+    /// `request`, with what each admission found of it put beside it, each
+    /// in turn.
+    pub(crate) async fn admit(&self, request: &mut Parts) {
+        for (_, admission) in &self.0 {
+            admission.admit_boxed(request).await;
+        }
+    }
+}
+
+impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
+    /// The application, putting what `admission` finds of each request
+    /// beside it before its route's handler runs, after what the
+    /// admissions it took before found, and in place of any admission of
+    /// the same type: who sent it, as a bearer token or a session says,
+    /// which `lunarlight-moth-auth` admits.
+    ///
+    /// A request is admitted once the guards of [`App::listening`], the
+    /// body limit, a browser's preflight and the rate limits have let it
+    /// past, and once a route is found for it, so a request refused before
+    /// then, or answered `404` or `405`, costs no store and no verifier
+    /// anything.
+    #[must_use]
+    pub fn admitting(mut self, admission: impl Admission + Send + 'static) -> Self {
+        self.admissions.put(admission);
+        self
+    }
+}
+
+#[cfg(test)]
+mod tests;
