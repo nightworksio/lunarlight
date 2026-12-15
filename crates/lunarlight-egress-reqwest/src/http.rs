@@ -54,7 +54,7 @@ impl ReqwestHttp {
     /// When the policy leaves names unchecked, when it names a proxy and
     /// keeps requests out of internal addresses, when its roots or its
     /// identity cannot be read, or when a proxy cannot be read or would be
-    /// told a user in the clear.
+    /// told a user in the clear where the policy sends none so.
     pub fn new(policy: Policy) -> Result<Self, BuildError> {
         Self::made(policy, |name| std::env::var(name).ok())
     }

@@ -19,7 +19,9 @@
 //! instead, over the proxy's own TLS, which trusts the policy's roots and
 //! neither holds the proxy to the host's pins nor shows it the host's
 //! identity; the host's TLS runs inside, and hyper sends the request
-//! reqwest built.
+//! reqwest built. A proxy reached in the clear is reqwest's to reach, and
+//! is told who asks only where the policy sends proxy credentials in the
+//! clear: `native` refuses one whose URL carries a user otherwise.
 
 #![forbid(unsafe_code)]
 

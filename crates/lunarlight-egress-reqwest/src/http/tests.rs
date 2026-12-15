@@ -418,6 +418,33 @@ fn a_user_is_told_to_a_proxy_over_https_alone() {
     assert!(ReqwestHttp::new(through(Proxy::At(anonymous))).is_ok());
 }
 
+/// A user in a proxy's URL crosses the network in the clear only where the
+/// policy sends proxy credentials so, and then reqwest tells the proxy as
+/// it tells one over TLS.
+#[tokio::test]
+async fn a_proxy_in_the_clear_is_told_who_asks_where_the_policy_sends_it_so() {
+    let (port, server) = serve(vec![answer("200 OK", "", "proxied")]).await;
+    let url = SecretText::plain("http://ana:")
+        .and_secret(token(["s3c", "ret"]))
+        .and(format!("@127.0.0.1:{port}"));
+    let clear = through(Proxy::At(url)).proxy_credentials_in_the_clear();
+    let http = http(clear);
+    assert_eq!(
+        body_of(&http, get("http://service.invalid/x")).await,
+        "proxied"
+    );
+    let asked = server.await.unwrap().remove(0);
+    assert!(
+        asked.starts_with("GET http://service.invalid/x HTTP/1.1\r\n"),
+        "{asked}"
+    );
+    let told = ["proxy-authorization: Basic YW5hOnMz", "Y3JldA==\r\n"].concat();
+    assert!(asked.contains(&told), "{asked}");
+    let environment = through(Proxy::Environment).proxy_credentials_in_the_clear();
+    let named = made(environment, &[("http_proxy", "http://ana@proxy.example")]);
+    assert!(named.is_ok());
+}
+
 /// What a client of `policy` is built as, `pairs` its environment.
 fn made(policy: Policy, pairs: &[(&str, &str)]) -> Result<ReqwestHttp, BuildError> {
     let pairs: Vec<(String, String)> = pairs
