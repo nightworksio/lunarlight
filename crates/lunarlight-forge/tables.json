@@ -1,4 +1,12 @@
 {
+  "ACCESS_LEVELS": [
+    "none",
+    "read",
+    "triage",
+    "write",
+    "maintain",
+    "admin"
+  ],
   "AGENT": "lunarlight-forge",
   "ALERT_STATES": [
     "open",
@@ -15,6 +23,11 @@
     "fuzzing",
     "other"
   ],
+  "ALLOWED_ACTIONS": [
+    "all",
+    "local_only",
+    "selected"
+  ],
   "APP_JWT_BACKDATED": 60,
   "APP_JWT_LASTS": 540,
   "CHECK_KINDS": [
@@ -27,6 +40,13 @@
     "failed"
   ],
   "CODEBERG_API": "https://codeberg.org/api/v1",
+  "CODEBERG_HOST": "codeberg.org",
+  "COMPARE_STATUSES": [
+    "ahead",
+    "behind",
+    "diverged",
+    "identical"
+  ],
   "DEPLOYMENT_STATES": [
     "queued",
     "pending",
@@ -55,16 +75,67 @@
     "issue",
     "other"
   ],
+  "FILE_STATUSES": [
+    "added",
+    "removed",
+    "modified",
+    "renamed",
+    "copied",
+    "changed",
+    "unchanged",
+    "other"
+  ],
   "FORGEJO_PAGE": 50,
+  "GHE_COM": ".ghe.com",
   "GITHUB_API": "https://api.github.com",
+  "GITHUB_HOST": "github.com",
   "GITHUB_MEDIA": "application/vnd.github+json",
   "GITHUB_PUSHED": 2048,
+  "GITHUB_VARIABLES_PAGE": 30,
   "GITHUB_VERSION": "2022-11-28",
+  "GITLAB_ACCESS_LEVELS": [
+    [
+      "read",
+      10
+    ],
+    [
+      "triage",
+      20
+    ],
+    [
+      "write",
+      30
+    ],
+    [
+      "maintain",
+      40
+    ],
+    [
+      "admin",
+      50
+    ]
+  ],
   "GITLAB_API": "https://gitlab.com/api/v4",
+  "GITLAB_HOST": "gitlab.com",
+  "GRAPHQL_MOST_FIRST": 100,
+  "GRAPHQL_MOST_NODES": 500000,
   "GRAPHQL_RATE_LIMITED": "RATE_LIMITED",
   "GRAPHQL_RATE_LIMITED_AT": [
     "errors",
     "type"
+  ],
+  "GRAPHQL_RATE_LIMIT_FIELD": "rateLimit { limit remaining used resetAt cost }",
+  "HOOK_EVENTS": [
+    "push",
+    "tag",
+    "release",
+    "pipeline",
+    "vulnerability",
+    "merge_request",
+    "issue",
+    "confidential_issue",
+    "milestone",
+    "deployment"
   ],
   "ISSUE_ACTIONS": [
     "opened",
@@ -73,6 +144,16 @@
     "reopened",
     "deleted",
     "other"
+  ],
+  "MEMBERSHIPS": [
+    "direct",
+    "inherited"
+  ],
+  "MERGE_METHODS": [
+    "merge",
+    "squash",
+    "rebase",
+    "fast_forward"
   ],
   "MOST_ANSWER_BYTES": 8388608,
   "MOST_APP_JWT": 600,
@@ -89,6 +170,10 @@
   "MOST_PUSHED": 2048,
   "MOST_SAID": 512,
   "MOST_TOKEN_REPOSITORIES": 500,
+  "NAMESPACE_KINDS": [
+    "user",
+    "group"
+  ],
   "OWNER_KINDS": [
     "organization",
     "user"
@@ -116,6 +201,19 @@
     "deleted",
     "other"
   ],
+  "REPOSITORY_ORDERS": [
+    "by_name",
+    "by_creation",
+    "pushed"
+  ],
+  "REVIEW_STATES": [
+    "approved",
+    "changes_requested",
+    "commented",
+    "dismissed",
+    "pending",
+    "other"
+  ],
   "SEVERITIES": [
     "critical",
     "high",
@@ -126,6 +224,16 @@
     "error",
     "warning",
     "note"
+  ],
+  "SQUASH_OPTIONS": [
+    "never",
+    "always",
+    "default_on",
+    "default_off"
+  ],
+  "UPDATES": [
+    "merge",
+    "rebase"
   ],
   "VISIBILITIES": [
     "public",
