@@ -4,24 +4,45 @@
 import { StatementError } from '../error.ts';
 
 export const tooLarge = (limit: number): StatementError =>
-    new StatementError('too_large', `the file is larger than ${limit} bytes`);
+    new StatementError(
+        'too_large',
+        `the file is larger than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
+    );
 export const lineTooLong = (line: number, limit: number): StatementError =>
-    new StatementError('line_too_long', `line ${line} is longer than ${limit} bytes`);
+    new StatementError(
+        'line_too_long',
+        `line ${line} is longer than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
+    );
 export const tooManyLines = (limit: number): StatementError =>
-    new StatementError('too_many_lines', `the file has more than ${limit} lines`);
+    new StatementError(
+        'too_many_lines',
+        `the file has more than ${limit} ${limit === 1 ? 'line' : 'lines'}`,
+    );
 export const fieldTooLong = (line: number, limit: number): StatementError =>
     new StatementError(
         'field_too_long',
-        `the field ending on line ${line} is longer than ${limit} bytes`,
+        `the field ending on line ${line} is longer than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
     );
 export const tooManyCells = (line: number, limit: number): StatementError =>
-    new StatementError('too_many_cells', `the row on line ${line} has more than ${limit} cells`);
+    new StatementError(
+        'too_many_cells',
+        `the row on line ${line} has more than ${limit} ${limit === 1 ? 'cell' : 'cells'}`,
+    );
 export const tooManyFileCells = (limit: number): StatementError =>
-    new StatementError('too_many_file_cells', `the file has more than ${limit} cells`);
+    new StatementError(
+        'too_many_file_cells',
+        `the file has more than ${limit} ${limit === 1 ? 'cell' : 'cells'}`,
+    );
 export const tooManyEntries = (limit: number): StatementError =>
-    new StatementError('too_many_entries', `the file holds more than ${limit} entries`);
+    new StatementError(
+        'too_many_entries',
+        `the file holds more than ${limit} ${limit === 1 ? 'entry' : 'entries'}`,
+    );
 export const tooDeep = (limit: number): StatementError =>
-    new StatementError('too_deep', `the XML nests deeper than ${limit} elements`);
+    new StatementError(
+        'too_deep',
+        `the XML nests deeper than ${limit} ${limit === 1 ? 'element' : 'elements'}`,
+    );
 export const notText = (): StatementError =>
     new StatementError('not_text', 'the file is not text in the encoding its format uses');
 export const dtd = (line: number): StatementError =>
