@@ -115,6 +115,15 @@ enum Reader<T> {
         query: &'static str,
         variables: Value,
     },
+    /// By the reader of the connection at the path `at` of the data of a
+    /// query a caller wrote, each page asked by `query` with `variables`,
+    /// as [`Reader::Graph`] asks one, and each node taken by `node`.
+    Connection {
+        query: String,
+        variables: Value,
+        at: Vec<String>,
+        node: fn(Value) -> T,
+    },
 }
 
 /// The page after one a listing read, as it is asked for.
@@ -303,6 +312,25 @@ impl<T> List<T> {
         )
     }
 
+    /// The listing of the connection at the path `at` of the data a caller's
+    /// `query` answers, each page asked with `variables` and the cursor
+    /// the page before ended at as their `after`.
+    pub(crate) fn connection(
+        api: &Api,
+        query: &str,
+        variables: Value,
+        at: Vec<String>,
+        node: fn(Value) -> T,
+    ) -> Self {
+        let read = Reader::Connection {
+            query: query.to_owned(),
+            variables,
+            at,
+            node,
+        };
+        Self::at(api, graphql::endpoint(api), read)
+    }
+
     fn reading(repository: &Repository, tail: &str, read: Reader<T>) -> Self {
         Self::at(repository.api(), repository.below(tail), read)
     }
@@ -372,6 +400,14 @@ impl<T> List<T> {
                 }
                 graphql::request(&self.api, query, variables)
             }
+            Reader::Connection {
+                query, variables, ..
+            } => {
+                if let Some(asked) = variables.as_object_mut() {
+                    asked.insert("after".to_owned(), after.map_or(Value::Null, Value::String));
+                }
+                graphql::request(&self.api, query, variables).repeatable()
+            }
             _ => self.api.request(Method::Get, url),
         }
     }
@@ -424,6 +460,25 @@ impl<T> List<T> {
                 None if self.on_first() => None,
                 None => return Err(Error::new(Kind::Missing)),
             },
+            Reader::Connection { at, node, .. } => {
+                match crate::query::connection(forge, response, at)? {
+                    Some(page) => {
+                        total = page.total;
+                        let end = page.after.map_or(End::Last, End::After);
+                        let listed = page.nodes.len();
+                        Some((
+                            Page {
+                                items: page.nodes.into_iter().map(*node).collect(),
+                                listed,
+                                end,
+                            },
+                            Vec::new(),
+                        ))
+                    }
+                    None if self.on_first() => None,
+                    None => return Err(Error::new(Kind::Missing)),
+                }
+            }
             _ if self.on_first() && response.status == status::NOT_FOUND => None,
             Reader::Items(read) => {
                 let (items, listed) = read(forge, checked(forge, response)?)?;
@@ -542,7 +597,7 @@ impl<T> List<T> {
     /// Whether the listing is of a GraphQL connection, which is asked by
     /// the cursor each page ends at and has no numbered pages.
     pub(crate) const fn of_graph(&self) -> bool {
-        matches!(self.read, Reader::Graph { .. })
+        matches!(self.read, Reader::Graph { .. } | Reader::Connection { .. })
     }
 
     /// The request for the page numbered `number`, the first where it is

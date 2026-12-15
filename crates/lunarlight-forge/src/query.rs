@@ -22,7 +22,8 @@ use serde_json::Value;
 use crate::answer::{Counted, at, checked, declined, json, kept, limited_in_body};
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
-use crate::graphql::{GRAPHQL_RATE_LIMITED, kind, limited, request};
+use crate::graphql::{Connection, GRAPHQL_RATE_LIMITED, Paged, found, kind, limited, request};
+use crate::list::List;
 use crate::repository::MOST_NUMBER;
 
 /// The field a GitHub query asks beside its own to be told its rate
@@ -64,6 +65,86 @@ impl Api {
     pub fn graphql_mutation(&self, query: &str, variables: &Value) -> Querying {
         Querying::new(self.forge(), request(self, query, variables))
     }
+
+    /// The listing of a connection a caller's `query` asks for, at the path
+    /// `at` of the fields of its data, such as `["repository", "issues"]`,
+    /// read page by page as the crate reads its own: each page asked with
+    /// `variables`, `$first` the items a page holds, as
+    /// [`graphql_first`] holds it, and `$after` the cursor the page before
+    /// ended at, `null` on the first. The query declares both and asks the
+    /// connection for its `nodes` and its `pageInfo { hasNextPage
+    /// endCursor }`, and may ask its `totalCount`.
+    ///
+    /// The listing finds nothing where the first answer names no such
+    /// connection, as where a field on the path is `null`, or GitHub says
+    /// the thing it asks of is not there; and is [`Kind::Missing`] where a
+    /// later answer does, so the pages read before it are not taken for
+    /// all of it.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `at` is empty or names an empty field, or
+    /// `variables` is no object, which `$first` and `$after` are set in.
+    pub fn connection(
+        &self,
+        query: &str,
+        variables: &Value,
+        at: &[&str],
+    ) -> Result<List<Value>, Error> {
+        let mut variables = variables.clone();
+        let Some(asked) = variables.as_object_mut() else {
+            return Err(Error::new(Kind::BadName));
+        };
+        if at.is_empty() || at.iter().any(|field| field.is_empty()) {
+            return Err(Error::new(Kind::BadName));
+        }
+        let first = graphql_first(self.read_within().page_on(self.forge()));
+        asked.insert("first".to_owned(), Value::from(first));
+        asked.insert("after".to_owned(), Value::Null);
+        let at = at.iter().map(|field| (*field).to_owned()).collect();
+        Ok(List::connection(
+            self,
+            query,
+            variables,
+            at,
+            std::convert::identity,
+        ))
+    }
+}
+
+/// The page of the connection at the path `at` of the data `forge`
+/// answered in `response`, or none where the answer names no such
+/// connection: a field on the path is not there or `null`, or GitHub says
+/// what the query asks of is not there.
+///
+/// # Errors
+///
+/// As any answer is refused, and as a listing's GraphQL answer is, where it
+/// lists other errors; [`Kind::Malformed`] where it is no GraphQL answer,
+/// an object of a key more than once among them, or what is at `at` is no
+/// connection.
+pub(crate) fn connection(
+    forge: Forge,
+    response: &Response,
+    at: &[String],
+) -> Result<Option<Paged<Value>>, Error> {
+    once(checked(forge, response)?)?;
+    let Some(data) = found::<Value>(forge, response)? else {
+        return Ok(None);
+    };
+    let mut node = &data;
+    for field in at {
+        match node.get(field) {
+            None | Some(Value::Null) => return Ok(None),
+            Some(below) => node = below,
+        }
+    }
+    if !node.is_object() {
+        return Err(Error::new(Kind::Malformed));
+    }
+    let connection =
+        Connection::<Value>::deserialize(node).map_err(|_| Error::new(Kind::Malformed))?;
+    connection.paged().map(Some)
 }
 
 /// The flow of a query a caller wrote, as [`Api::graphql`] and

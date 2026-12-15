@@ -195,3 +195,114 @@ fn a_first_is_held_to_what_github_answers() {
         [1, 1, 50, 100, 100, 100]
     );
 }
+
+/// The page of nodes `nodes` of the connection at `repository.issues`, a
+/// next one after `after` where there is one.
+fn issues(nodes: &str, after: Option<&str>) -> String {
+    let info = after.map_or_else(
+        || r#"{"hasNextPage": false, "endCursor": null}"#.to_owned(),
+        |cursor| format!(r#"{{"hasNextPage": true, "endCursor": "{cursor}"}}"#),
+    );
+    format!(
+        r#"{{"data": {{"repository": {{"issues": {{"nodes": {nodes}, "pageInfo": {info}, "totalCount": 3}}}}}}}}"#
+    )
+}
+
+#[test]
+fn a_connection_is_read_page_by_page_by_its_cursor() {
+    let api = Api::github().limits(crate::Limits::new().page(2));
+    let query = "query($first: Int!, $after: String) { repository { issues { nodes { n } } } }";
+    let mut list = api
+        .connection(query, &json!({ "a": 1 }), &["repository", "issues"])
+        .unwrap();
+    let first = list.start();
+    let body: Value = serde_json::from_slice(&first.body).unwrap();
+    assert_eq!(
+        body["variables"],
+        json!({ "a": 1, "first": 2, "after": null })
+    );
+    assert!(first.repeatable);
+    let Step::Send(second) = list
+        .answer(response(
+            200,
+            &[],
+            issues(r#"[{"n": 1}, {"n": 2}]"#, Some("Mg")),
+        ))
+        .unwrap()
+    else {
+        panic!("a next page is asked for");
+    };
+    let body: Value = serde_json::from_slice(&second.body).unwrap();
+    assert_eq!(body["variables"]["after"], json!("Mg"));
+    let Step::Done(Some(listed)) = list
+        .answer(response(200, &[], issues(r#"[{"n": 3}]"#, None)))
+        .unwrap()
+    else {
+        panic!("the listing ends");
+    };
+    assert_eq!(
+        listed.items(),
+        [json!({ "n": 1 }), json!({ "n": 2 }), json!({ "n": 3 })]
+    );
+    assert_eq!((listed.whole(), listed.total()), (true, Some(3)));
+}
+
+#[test]
+fn a_connection_not_there_is_none_first_and_missing_later() {
+    let api = Api::github();
+    let at = ["repository", "issues"];
+    let mut gone = api.connection("q", &json!({}), &at).unwrap();
+    gone.start();
+    let none = gone.answer(response(200, &[], r#"{"data": {"repository": null}}"#));
+    assert!(matches!(none, Ok(Step::Done(None))));
+    let mut later = api.connection("q", &json!({}), &at).unwrap();
+    later.start();
+    later
+        .answer(response(200, &[], issues("[]", Some("x"))))
+        .unwrap();
+    let missing = later
+        .answer(response(200, &[], r#"{"data": {"repository": {}}}"#))
+        .unwrap_err();
+    assert_eq!(missing.reason(), Kind::Missing);
+    let not_found = r#"{"data": {"repository": null}, "errors": [{"type": "NOT_FOUND", "path": ["repository"], "message": "gone"}]}"#;
+    let mut hidden = api.connection("q", &json!({}), &at).unwrap();
+    hidden.start();
+    assert!(matches!(
+        hidden.answer(response(200, &[], not_found)),
+        Ok(Step::Done(None))
+    ));
+}
+
+#[test]
+fn what_is_no_connection_is_refused() {
+    let api = Api::github();
+    for (variables, at) in [
+        (json!([]), &["a"][..]),
+        (json!({}), &[][..]),
+        (json!({}), &["a", ""][..]),
+    ] {
+        let refused = api.connection("q", &variables, at).unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadName);
+    }
+    for body in [
+        r#"{"data": {"a": 1}}"#,
+        r#"{"data": {"a": {"nodes": []}}}"#,
+        r#"{"data": {"a": {"nodes": [], "pageInfo": {"hasNextPage": true, "endCursor": null}}}}"#,
+        r#"{"data": {"a": {"nodes": [], "nodes": []}}}"#,
+    ] {
+        let mut list = api.connection("q", &json!({}), &["a"]).unwrap();
+        list.start();
+        let refused = list.answer(response(200, &[], body)).unwrap_err();
+        assert_eq!(refused.reason(), Kind::Malformed, "{body}");
+    }
+    let mut declined = api.connection("q", &json!({}), &["a"]).unwrap();
+    declined.start();
+    let refused = declined
+        .answer(response(
+            200,
+            &[],
+            r#"{"data": null, "errors": [{"message": "no"}]}"#,
+        ))
+        .unwrap_err();
+    assert_eq!(refused.reason(), Kind::Declined);
+}

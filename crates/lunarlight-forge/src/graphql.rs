@@ -221,19 +221,49 @@ impl<N> Connection<N> {
         self,
         read: impl FnMut(N) -> Result<Weighed<T>, Error>,
     ) -> Result<Graphed<T>, Error> {
-        let weighed = self.nodes.into_iter().map(read).collect::<Result<_, _>>()?;
+        let paged = self.paged()?;
+        let weighed = paged
+            .nodes
+            .into_iter()
+            .map(read)
+            .collect::<Result<_, _>>()?;
+        Ok(Graphed {
+            weighed,
+            after: paged.after,
+            total: paged.total,
+        })
+    }
+
+    /// Its nodes, the cursor the next page begins after, where it says
+    /// there is one, and how many it holds, where it says.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Malformed`] where it says there is a next page but names no
+    /// cursor for it.
+    pub(crate) fn paged(self) -> Result<Paged<N>, Error> {
         let info = self.page_info;
         let after = if info.has_next_page {
             Some(info.end_cursor.ok_or_else(|| Error::new(Kind::Malformed))?)
         } else {
             None
         };
-        Ok(Graphed {
-            weighed,
+        Ok(Paged {
+            nodes: self.nodes,
             after,
             total: self.total_count,
         })
     }
+}
+
+/// One page of a connection, as [`Connection::paged`] reads it.
+pub(crate) struct Paged<N> {
+    /// Its nodes, as they were answered.
+    pub(crate) nodes: Vec<N>,
+    /// The cursor the next page begins after, where there is one.
+    pub(crate) after: Option<String>,
+    /// How many the connection holds, where the page says.
+    pub(crate) total: Option<u64>,
 }
 
 /// The number GitLab's global id `id` of a thing of the kind `prefix`
