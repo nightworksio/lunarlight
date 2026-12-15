@@ -1,0 +1,31 @@
+{
+  "name": "@nightworksio/lunarlight-forge-contents",
+  "description": "GitHub's, GitLab's and Forgejo's repository contents past what @nightworksio/lunarlight-forge reads: a repository read whole, issue counts, container images and their tags, and a file read as its bytes, asked again only for a change",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/forge-contents"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. forge-contents/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-forge": "workspace:^"
+  }
+}
