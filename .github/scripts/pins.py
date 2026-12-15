@@ -122,31 +122,32 @@ def data(root: pathlib.Path) -> list[Data]:
     first line names neither, or that names a registry REGISTRIES does not
     hold, is refused rather than passed over: its age could not be told. The
     scripts that write the files, and the words beside them, hold no data."""
-    found = []
-    for path in sorted(root.glob("crates/*/data/*.txt")):
-        if path.name == "LICENSE.txt":
-            continue
-        name = path.relative_to(root).as_posix()
-        named = []
-        with path.open() as file:
+    return [item
+            for path in sorted(root.glob("crates/*/data/*.txt")) if path.name != "LICENSE.txt"
+            for item in made_from(path, path.relative_to(root).as_posix())]
+
+
+def made_from(path: pathlib.Path, name: str) -> list[Data]:
+    """What the first lines of the data file at `path`, `name` from the
+    repository's root, say it was made from: CLDR or Unicode on the first
+    line, or a line for each registry."""
+    named = []
+    with path.open() as file:
+        line = file.readline().rstrip("\n")
+        if match := RELEASED.fullmatch(line):
+            return [Data(name, "cldr", match.group(1))]
+        if match := UNICODE.fullmatch(line):
+            return [Data(name, "unicode", match.group(1))]
+        while match := REGISTERED.fullmatch(line):
+            named.append(match.groups())
             line = file.readline().rstrip("\n")
-            if match := RELEASED.fullmatch(line):
-                found.append(Data(name, "cldr", match.group(1)))
-                continue
-            if match := UNICODE.fullmatch(line):
-                found.append(Data(name, "unicode", match.group(1)))
-                continue
-            while match := REGISTERED.fullmatch(line):
-                named.append(match.groups())
-                line = file.readline().rstrip("\n")
-        if not named:
-            raise ValueError(f"{name} begins with neither a registry and its date, `cldr` nor `unicode`,"
-                             " so pins.py cannot tell its age")
-        for registry, date in named:
-            if registry not in REGISTRIES:
-                raise ValueError(f"{name} is of {registry}, whose date pins.py does not know where to read")
-            found.append(Data(name, registry, date))
-    return found
+    if not named:
+        raise ValueError(f"{name} begins with neither a registry and its date, `cldr` nor `unicode`,"
+                         " so pins.py cannot tell its age")
+    for registry, _ in named:
+        if registry not in REGISTRIES:
+            raise ValueError(f"{name} is of {registry}, whose date pins.py does not know where to read")
+    return [Data(name, registry, date) for registry, date in named]
 
 
 def dated(name: str, text: str) -> str:
