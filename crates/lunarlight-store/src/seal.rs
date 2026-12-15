@@ -142,4 +142,11 @@ impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
         }
         Ok(pairs)
     }
+
+    /// The keys are the store's beneath, which are not sealed, so none of
+    /// the values is read or opened: a key whose value does not open is
+    /// still listed, as it can still be deleted.
+    async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        self.kv.keys(prefix).await
+    }
 }

@@ -180,6 +180,18 @@ mod sealed {
     }
 
     #[test]
+    fn the_keys_are_read_without_a_value_opened() {
+        let kv = holding();
+        let other_key = Sealed::new(&kv, FakeCrypto::new(), shared(8), PURPOSE);
+        let prefix = ["sessions".to_owned()];
+        assert_eq!(done(other_key.list(&prefix)), Err(unopened()));
+        assert_eq!(done(other_key.keys(&prefix)), Ok(vec![key()]));
+        let away = StoreError::unavailable("the test took it away");
+        kv.fail_next(away.clone());
+        assert_eq!(done(other_key.keys(&prefix)), Err(away));
+    }
+
+    #[test]
     fn a_listing_opens_every_value_under_the_prefix() {
         let kv = FakeKv::default();
         let store = sealed(&kv);
