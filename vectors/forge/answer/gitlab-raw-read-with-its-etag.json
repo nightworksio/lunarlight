@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-raw-read-with-its-etag",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "raw": {
+        "path": "a",
+        "reference": null,
+        "etag": null
+      }
+    },
+    "status": 200,
+    "headers": [
+      [
+        "ETag",
+        "\"7\""
+      ]
+    ],
+    "body": "token = x"
+  },
+  "expect": {
+    "ok": {
+      "base64": "dG9rZW4gPSB4",
+      "etag": "\"7\""
+    }
+  }
+}

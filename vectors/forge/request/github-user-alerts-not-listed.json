@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/github-user-alerts-not-listed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "owner_alerts": {
+        "user": "octocat",
+        "tool": "code_scanning"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "component": "forge",
+  "case": "pages/github-directory-with-each-blob-s-size",
+  "input": {
+    "forge": "github",
+    "call": {
+      "directory": {
+        "reference": "main",
+        "path": "d"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": [{\"path\": \"a\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"1\", \"size\": 12}, {\"path\": \"run\", \"mode\": \"100755\", \"type\": \"blob\", \"sha\": \"2\", \"size\": 3}, {\"path\": \"to\", \"mode\": \"120000\", \"type\": \"blob\", \"sha\": \"3\", \"size\": 5}, {\"path\": \"sub\", \"mode\": \"040000\", \"type\": \"tree\", \"sha\": \"4\"}, {\"path\": \"mod\", \"mode\": \"160000\", \"type\": \"commit\", \"sha\": \"5\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "d/a",
+          "sha": "1",
+          "kind": "file",
+          "size": 12
+        },
+        {
+          "path": "d/run",
+          "sha": "2",
+          "kind": "executable",
+          "size": 3
+        },
+        {
+          "path": "d/to",
+          "sha": "3",
+          "kind": "link",
+          "size": 5
+        },
+        {
+          "path": "d/sub",
+          "sha": "4",
+          "kind": "directory",
+          "size": null
+        },
+        {
+          "path": "d/mod",
+          "sha": "5",
+          "kind": "submodule",
+          "size": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/git/trees/main:d"
+      ]
+    }
+  }
+}

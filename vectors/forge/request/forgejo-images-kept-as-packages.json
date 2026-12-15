@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-images-kept-as-packages",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "images": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

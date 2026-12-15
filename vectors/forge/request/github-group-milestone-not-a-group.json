@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/github-group-milestone-not-a-group",
+  "input": {
+    "forge": "github",
+    "call": {
+      "group_milestone": {
+        "organization": "acme",
+        "id": 1
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

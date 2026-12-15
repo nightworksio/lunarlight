@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/github-directory-of-the-root",
+  "input": {
+    "forge": "github",
+    "call": {
+      "directory": {
+        "reference": "main",
+        "path": null
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/git/trees/main",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

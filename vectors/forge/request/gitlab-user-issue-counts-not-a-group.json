@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-user-issue-counts-not-a-group",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "issue_counts": {
+        "title": "1.0",
+        "user": "root"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

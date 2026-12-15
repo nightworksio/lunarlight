@@ -38,7 +38,9 @@
           "path": null,
           "resolution": null,
           "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/5",
+          "repository": null,
           "created": "2026-01-01T00:00:00Z",
+          "confirmed": null,
           "updated": "2026-01-05T00:00:00Z",
           "closed": null
         }

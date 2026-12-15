@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/github-directory-of-no-reference",
+  "input": {
+    "forge": "github",
+    "call": {
+      "directory": {
+        "reference": "",
+        "path": null
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

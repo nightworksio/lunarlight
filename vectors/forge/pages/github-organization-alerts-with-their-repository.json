@@ -1,0 +1,48 @@
+{
+  "component": "forge",
+  "case": "pages/github-organization-alerts-with-their-repository",
+  "input": {
+    "forge": "github",
+    "call": {
+      "owner_alerts": {
+        "organization": "acme",
+        "tool": "dependency_scanning"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"number\": 2, \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/security/dependabot/2\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": null, \"dependency\": {\"package\": {\"ecosystem\": \"npm\", \"name\": \"lodash\"}, \"manifest_path\": \"package-lock.json\"}, \"security_advisory\": {\"ghsa_id\": \"GHSA-xxxx-yyyy-zzzz\", \"summary\": \"Prototype pollution\", \"severity\": \"high\"}, \"repository\": {\"id\": 1, \"full_name\": \"acme/app\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "tool": "dependency_scanning",
+          "number": 2,
+          "state": "open",
+          "said": "open",
+          "severity": "high",
+          "rule": "GHSA-xxxx-yyyy-zzzz",
+          "summary": "Prototype pollution",
+          "package": "lodash",
+          "ecosystem": "npm",
+          "path": "package-lock.json",
+          "resolution": null,
+          "url": "https://github.com/acme/app/security/dependabot/2",
+          "repository": "acme/app",
+          "created": "2026-01-01T00:00:00Z",
+          "confirmed": null,
+          "updated": null,
+          "closed": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/orgs/acme/dependabot/alerts?per_page=100"
+      ]
+    }
+  }
+}

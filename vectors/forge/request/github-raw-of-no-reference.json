@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/github-raw-of-no-reference",
+  "input": {
+    "forge": "github",
+    "call": {
+      "raw": {
+        "path": "a",
+        "reference": "",
+        "etag": null
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

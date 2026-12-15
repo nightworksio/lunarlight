@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-image-tag-not-there",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "image_tag": {
+        "image": 1,
+        "name": "v9"
+      }
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "request/github-raw-on-the-default-branch-if-changed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "raw": {
+        "path": "a",
+        "reference": null,
+        "etag": "\"7\""
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/contents/a",
+      "headers": [
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Accept: application/vnd.github.raw+json",
+        "If-None-Match: \"7\""
+      ],
+      "body": null
+    }
+  }
+}

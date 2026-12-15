@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/github-image-tag-kept-as-packages",
+  "input": {
+    "forge": "github",
+    "call": {
+      "image_tag": {
+        "image": 1,
+        "name": "v1"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

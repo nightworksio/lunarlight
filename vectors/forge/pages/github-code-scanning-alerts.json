@@ -31,7 +31,9 @@
           "path": "src/app.js",
           "resolution": null,
           "url": "https://github.com/acme/app/security/code-scanning/4",
+          "repository": null,
           "created": "2026-01-01T00:00:00Z",
+          "confirmed": null,
           "updated": "2026-01-03T00:00:00Z",
           "closed": "2026-01-02T00:00:00Z"
         },
@@ -48,7 +50,9 @@
           "path": null,
           "resolution": null,
           "url": "https://github.com/acme/app/security/code-scanning/5",
+          "repository": null,
           "created": "2026-01-04T00:00:00Z",
+          "confirmed": null,
           "updated": null,
           "closed": null
         }

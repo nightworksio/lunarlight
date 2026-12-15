@@ -30,6 +30,8 @@
             "1.0"
           ],
           "repository": null,
+          "repository_id": null,
+          "visibility": null,
           "url": "https://github.com/orgs/acme/packages/container/app/45",
           "created": "2026-01-01T00:00:00Z",
           "updated": "2026-01-02T00:00:00Z"
@@ -41,6 +43,8 @@
           "version": "sha256:def",
           "tags": [],
           "repository": null,
+          "repository_id": null,
+          "visibility": null,
           "url": null,
           "created": null,
           "updated": null

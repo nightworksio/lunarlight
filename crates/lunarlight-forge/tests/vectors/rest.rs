@@ -4,7 +4,8 @@
 
 use lunarlight_forge::{
     Activity, Alert, AlertTool, Deployment, DeploymentState, DeploymentStatus, Error, Milestone,
-    OwnedRepository, Owner, Package, QueueEntry, Repository, Severity, Tag, Variable, Which,
+    OwnedRepository, Owner, Package, QueueEntry, Repository, Severity, Tag, Variable, Visibility,
+    Which,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -121,7 +122,7 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
             let which = which_named(alerted.which.as_deref());
             polled(repository.alerts(tool, which)?, alert)
         }
-        Call::Packages(asked) => listed(
+        Call::Packages(asked) => polled(
             match owner(repository, &asked)? {
                 Some(owner) => owner.packages(asked.kind.as_deref())?,
                 None => repository.packages(asked.kind.as_deref())?,
@@ -131,7 +132,7 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
         Call::PackageVersions(owned) => {
             let kind = owned.kind.as_deref().unwrap_or_default();
             let name = owned.name.as_deref().unwrap_or_default();
-            listed(named_owner(repository, &owned)?.package_versions(kind, name)?, package)
+            polled(named_owner(repository, &owned)?.package_versions(kind, name)?, package)
         }
         Call::Activity(owned) => polled(named_owner(repository, &owned)?.activity()?, activity),
         Call::Repositories(holding) => {
@@ -162,7 +163,8 @@ pub(crate) fn tag(tag: &Tag) -> Json {
 
 pub(crate) fn milestone(milestone: &Milestone) -> Json {
     json!({
-        "number": milestone.number(), "title": milestone.title(),
+        "number": milestone.number(), "id": milestone.id(), "group": milestone.group(),
+        "title": milestone.title(),
         "description": milestone.description(), "state": milestone.state().name(),
         "due": milestone.due().map(|due| due.to_string()),
         "open_issues": milestone.open_issues(), "closed_issues": milestone.closed_issues(),
@@ -205,7 +207,8 @@ pub(crate) fn alert(alert: &Alert) -> Json {
         "said": alert.said(), "severity": alert.severity().map(Severity::name),
         "rule": alert.rule(), "summary": alert.summary(), "package": alert.package(),
         "ecosystem": alert.ecosystem(), "path": alert.path(), "resolution": alert.resolution(),
-        "url": alert.url(), "created": time(Some(alert.created())),
+        "url": alert.url(), "repository": alert.repository(),
+        "created": time(Some(alert.created())), "confirmed": time(alert.confirmed()),
         "updated": time(alert.updated()), "closed": time(alert.closed()),
     })
 }
@@ -214,7 +217,8 @@ pub(crate) fn package(package: &Package) -> Json {
     json!({
         "id": package.id(), "name": package.name(), "kind": package.kind(),
         "version": package.version(), "tags": package.tags(),
-        "repository": package.repository(), "url": package.url(),
+        "repository": package.repository(), "repository_id": package.repository_id(),
+        "visibility": package.visibility().map(Visibility::name), "url": package.url(),
         "created": time(package.created()), "updated": time(package.updated()),
     })
 }

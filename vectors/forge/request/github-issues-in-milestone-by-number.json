@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/github-issues-in-milestone-by-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "in_milestone": {
+        "which": "open",
+        "milestone": "{\"number\": 3, \"title\": \"1.0 beta\", \"state\": \"open\"}"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=100&milestone=3",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

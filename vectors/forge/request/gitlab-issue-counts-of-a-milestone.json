@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-issue-counts-of-a-milestone",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "issue_counts": {
+        "title": "1.0 beta"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues_statistics?milestone=1.0+beta",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

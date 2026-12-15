@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-raw-not-a-path",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "raw": {
+        "path": "/a",
+        "reference": null,
+        "etag": null
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

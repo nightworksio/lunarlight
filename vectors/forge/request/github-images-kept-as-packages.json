@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-images-kept-as-packages",
+  "input": {
+    "forge": "github",
+    "call": {
+      "images": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

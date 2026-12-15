@@ -26,6 +26,8 @@
           "version": null,
           "tags": [],
           "repository": "acme/app",
+          "repository_id": 1,
+          "visibility": "public",
           "url": "https://github.com/orgs/acme/packages/container/package/app",
           "created": "2026-01-01T00:00:00Z",
           "updated": "2026-01-02T00:00:00Z"
@@ -37,6 +39,8 @@
           "version": null,
           "tags": [],
           "repository": null,
+          "repository_id": null,
+          "visibility": null,
           "url": null,
           "created": null,
           "updated": null

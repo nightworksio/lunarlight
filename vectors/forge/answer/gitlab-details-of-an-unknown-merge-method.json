@@ -1,0 +1,41 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-details-of-an-unknown-merge-method",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "details": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 9, \"path\": \"app\", \"path_with_namespace\": \"acme/app\", \"web_url\": \"https://gitlab.com/acme/app\", \"forked_from_project\": null, \"namespace\": {\"kind\": \"user\"}, \"merge_method\": \"semi_linear\", \"squash_option\": \"never\", \"merge_trains_enabled\": false, \"merge_train_enforcement\": \"allow_bypass\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": 9,
+      "name": "app",
+      "path": "acme/app",
+      "url": "https://gitlab.com/acme/app",
+      "visibility": "private",
+      "topics": [],
+      "properties": {},
+      "archived": false,
+      "fork": false,
+      "template": false,
+      "default_branch": null,
+      "owner_kind": "user",
+      "merge": {
+        "merge": null,
+        "squash": false,
+        "rebase": null,
+        "fast_forward": null,
+        "squash_option": "never"
+      },
+      "merge_trains": {
+        "enabled": false,
+        "enforced": false
+      },
+      "pipeline_must_succeed": null
+    }
+  }
+}

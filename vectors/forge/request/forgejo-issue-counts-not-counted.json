@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-issue-counts-not-counted",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "issue_counts": {
+        "title": "1.0"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

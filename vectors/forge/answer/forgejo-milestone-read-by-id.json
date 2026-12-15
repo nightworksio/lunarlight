@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-milestone-read-by-id",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "milestone_by_id": 7
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 7, \"title\": \"1.0\", \"description\": \"\", \"state\": \"open\", \"open_issues\": 1, \"closed_issues\": 2, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": null, \"closed_at\": null, \"due_on\": null}"
+  },
+  "expect": {
+    "ok": {
+      "number": 7,
+      "id": 7,
+      "group": null,
+      "title": "1.0",
+      "description": "",
+      "state": "open",
+      "due": null,
+      "open_issues": 1,
+      "closed_issues": 2,
+      "url": null,
+      "created": "2026-01-01T00:00:00Z",
+      "updated": null,
+      "closed": null
+    }
+  }
+}

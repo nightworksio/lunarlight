@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-issues-in-milestone-by-title",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "in_milestone": {
+        "which": "open",
+        "milestone": "{\"id\": 12, \"iid\": 3, \"project_id\": 9, \"title\": \"1.0 beta&rc\", \"description\": \"First\", \"state\": \"active\", \"due_date\": \"2026-03-01\", \"web_url\": \"https://gitlab.com/acme/app/-/milestones/3\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\"}"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues?state=opened&order_by=updated_at&sort=desc&per_page=100&milestone=1.0+beta%26rc",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

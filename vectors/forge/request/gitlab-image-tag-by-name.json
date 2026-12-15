@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-image-tag-by-name",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "image_tag": {
+        "image": 1,
+        "name": "v1.0"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/registry/repositories/1/tags/v1.0",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

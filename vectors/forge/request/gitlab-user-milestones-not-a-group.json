@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-user-milestones-not-a-group",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group_milestones": {
+        "user": "root"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

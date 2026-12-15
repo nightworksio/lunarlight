@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "answer/github-details-of-a-user-s-repository-flagged",
+  "input": {
+    "forge": "github",
+    "call": {
+      "details": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 2, \"name\": \"app\", \"full_name\": \"acme/app\", \"html_url\": \"https://github.com/acme/app\", \"private\": false, \"default_branch\": \"\", \"owner\": {\"login\": \"acme\", \"type\": \"User\"}}"
+  },
+  "expect": {
+    "ok": {
+      "id": 2,
+      "name": "app",
+      "path": "acme/app",
+      "url": "https://github.com/acme/app",
+      "visibility": "public",
+      "topics": [],
+      "properties": {},
+      "archived": false,
+      "fork": false,
+      "template": false,
+      "default_branch": null,
+      "owner_kind": "user",
+      "merge": {
+        "merge": null,
+        "squash": null,
+        "rebase": null,
+        "fast_forward": null,
+        "squash_option": null
+      },
+      "merge_trains": null,
+      "pipeline_must_succeed": null
+    }
+  }
+}

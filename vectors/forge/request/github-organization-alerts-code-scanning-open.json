@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "request/github-organization-alerts-code-scanning-open",
+  "input": {
+    "forge": "github",
+    "call": {
+      "owner_alerts": {
+        "organization": "acme",
+        "tool": "code_scanning",
+        "which": "open"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/orgs/acme/code-scanning/alerts?per_page=100&state=open",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

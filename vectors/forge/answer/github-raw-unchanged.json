@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/github-raw-unchanged",
+  "input": {
+    "forge": "github",
+    "call": {
+      "raw": {
+        "path": "a",
+        "reference": null,
+        "etag": "\"7\""
+      }
+    },
+    "status": 304,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": "unchanged"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-issue-counts-read",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "issue_counts": {
+        "title": "1.0"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"statistics\": {\"counts\": {\"all\": 12, \"closed\": 5, \"opened\": 7}}}"
+  },
+  "expect": {
+    "ok": {
+      "open": 7,
+      "closed": 5,
+      "all": 12
+    }
+  }
+}

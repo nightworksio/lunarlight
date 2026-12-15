@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-group-issues-not-a-group",
+  "input": {
+    "forge": "github",
+    "call": {
+      "group_issues": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

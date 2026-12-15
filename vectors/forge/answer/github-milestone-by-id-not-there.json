@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-milestone-by-id-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "milestone_by_id": 3
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

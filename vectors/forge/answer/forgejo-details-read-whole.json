@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-details-read-whole",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "details": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 5, \"name\": \"app\", \"full_name\": \"acme/app\", \"html_url\": \"https://codeberg.org/acme/app\", \"private\": false, \"internal\": true, \"topics\": [\"git\"], \"archived\": true, \"template\": true, \"default_branch\": \"main\", \"owner\": {\"login\": \"acme\"}, \"allow_merge_commits\": true, \"allow_squash_merge\": false, \"allow_rebase\": true, \"allow_fast_forward_only_merge\": false}"
+  },
+  "expect": {
+    "ok": {
+      "id": 5,
+      "name": "app",
+      "path": "acme/app",
+      "url": "https://codeberg.org/acme/app",
+      "visibility": "internal",
+      "topics": [
+        "git"
+      ],
+      "properties": {},
+      "archived": true,
+      "fork": false,
+      "template": true,
+      "default_branch": "main",
+      "owner_kind": null,
+      "merge": {
+        "merge": true,
+        "squash": false,
+        "rebase": true,
+        "fast_forward": false,
+        "squash_option": null
+      },
+      "merge_trains": null,
+      "pipeline_must_succeed": null
+    }
+  }
+}

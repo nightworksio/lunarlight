@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-issue-counts-not-counted",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issue_counts": {
+        "title": "1.0"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -29,6 +29,8 @@
           "version": "0.1.0",
           "tags": [],
           "repository": "octo/app",
+          "repository_id": null,
+          "visibility": null,
           "url": "https://codeberg.org/octo/-/packages/cargo/app/0.1.0",
           "created": "2026-01-01T00:00:00Z",
           "updated": null

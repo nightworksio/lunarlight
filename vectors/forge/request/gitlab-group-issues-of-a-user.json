@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-issues-of-a-user",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group_issues": {
+        "user": "root"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

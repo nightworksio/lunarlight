@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-issues-in-milestone-by-id",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "in_milestone": {
+        "which": "all",
+        "milestone": "{\"id\": 7, \"title\": \"1.0\", \"state\": \"open\"}"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/issues?state=all&type=issues&limit=50&milestones=7",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

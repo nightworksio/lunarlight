@@ -1,0 +1,47 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-group-alerts-with-their-projects",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "owner_alerts": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"group\": {\"vulnerabilities\": {\"nodes\": [{\"id\": \"gid://gitlab/Vulnerability/31\", \"title\": \"XSS\", \"state\": \"CONFIRMED\", \"severity\": \"HIGH\", \"reportType\": \"DAST\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"confirmedAt\": \"2026-01-02T00:00:00Z\", \"resolvedAt\": null, \"dismissedAt\": null, \"updatedAt\": \"2026-01-03T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/31\", \"project\": {\"fullPath\": \"acme/app\"}, \"primaryIdentifier\": {\"name\": \"CWE-79\"}, \"location\": {\"path\": \"/login\"}}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "tool": "dast",
+          "number": 31,
+          "state": "open",
+          "said": "CONFIRMED",
+          "severity": "high",
+          "rule": "CWE-79",
+          "summary": "XSS",
+          "package": null,
+          "ecosystem": null,
+          "path": "/login",
+          "resolution": null,
+          "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/31",
+          "repository": "acme/app",
+          "created": "2026-01-01T00:00:00Z",
+          "confirmed": "2026-01-02T00:00:00Z",
+          "updated": "2026-01-03T00:00:00Z",
+          "closed": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/graphql"
+      ]
+    }
+  }
+}

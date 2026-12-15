@@ -1,0 +1,49 @@
+{
+  "component": "forge",
+  "case": "answer/github-details-read-whole",
+  "input": {
+    "forge": "github",
+    "call": {
+      "details": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 1, \"name\": \"app\", \"full_name\": \"acme/app\", \"html_url\": \"https://github.com/acme/app\", \"visibility\": \"internal\", \"private\": true, \"topics\": [\"rust\", \"forge\"], \"custom_properties\": {\"team\": \"core\", \"langs\": [\"rust\", \"ts\"], \"unset\": null}, \"archived\": false, \"fork\": true, \"is_template\": true, \"default_branch\": \"main\", \"owner\": {\"login\": \"acme\", \"type\": \"Organization\"}, \"allow_merge_commit\": false, \"allow_squash_merge\": true, \"allow_rebase_merge\": true}"
+  },
+  "expect": {
+    "ok": {
+      "id": 1,
+      "name": "app",
+      "path": "acme/app",
+      "url": "https://github.com/acme/app",
+      "visibility": "internal",
+      "topics": [
+        "rust",
+        "forge"
+      ],
+      "properties": {
+        "langs": [
+          "rust",
+          "ts"
+        ],
+        "team": [
+          "core"
+        ]
+      },
+      "archived": false,
+      "fork": true,
+      "template": true,
+      "default_branch": "main",
+      "owner_kind": "organization",
+      "merge": {
+        "merge": false,
+        "squash": true,
+        "rebase": true,
+        "fast_forward": null,
+        "squash_option": null
+      },
+      "merge_trains": null,
+      "pipeline_must_succeed": null
+    }
+  }
+}

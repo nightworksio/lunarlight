@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-directory-says-no-size",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "directory": {
+        "reference": "main",
+        "path": null
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": \"1\", \"name\": \"x\", \"type\": \"blob\", \"path\": \"x\", \"mode\": \"100644\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "x",
+          "sha": "1",
+          "kind": "file",
+          "size": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tree?ref=main&per_page=100"
+      ]
+    }
+  }
+}

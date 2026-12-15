@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-alerts-open-with-their-projects",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "owner_alerts": {
+        "organization": "acme",
+        "tool": "dast",
+        "which": "open"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/graphql",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "query": "query($path: ID!, $first: Int!, $after: String, $state: [VulnerabilityState!], $reportType: [VulnerabilityReportType!]) { group(fullPath: $path) { vulnerabilities(first: $first, after: $after, state: $state, reportType: $reportType, sort: detected_desc) { nodes { id title state severity reportType detectedAt confirmedAt resolvedAt dismissedAt updatedAt webUrl project { fullPath } primaryIdentifier { name } location { ... on VulnerabilityLocationDependencyScanning { file dependency { package { name } } } ... on VulnerabilityLocationContainerScanning { image dependency { package { name } } } ... on VulnerabilityLocationClusterImageScanning { image dependency { package { name } } } ... on VulnerabilityLocationSast { file } ... on VulnerabilityLocationSecretDetection { file } ... on VulnerabilityLocationCoverageFuzzing { file } ... on VulnerabilityLocationDast { path } } } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "path": "acme",
+          "first": 100,
+          "after": null,
+          "state": [
+            "DETECTED",
+            "CONFIRMED"
+          ],
+          "reportType": [
+            "DAST"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-issue-counts-of-no-title",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "issue_counts": {
+        "title": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

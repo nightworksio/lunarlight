@@ -13,6 +13,8 @@
   "expect": {
     "ok": {
       "number": 7,
+      "id": 7,
+      "group": null,
       "title": "1.0",
       "description": "",
       "state": "closed",

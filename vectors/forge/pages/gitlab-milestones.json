@@ -18,6 +18,8 @@
       "found": [
         {
           "number": 3,
+          "id": 12,
+          "group": null,
           "title": "1.0",
           "description": null,
           "state": "open",

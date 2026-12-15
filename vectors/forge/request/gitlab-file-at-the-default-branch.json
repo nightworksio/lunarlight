@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-file-at-the-default-branch",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "file_at": {
+        "path": "a/b",
+        "reference": null
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/a%2Fb?ref=HEAD",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

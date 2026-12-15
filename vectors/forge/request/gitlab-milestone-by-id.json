@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-milestone-by-id",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "milestone_by_id": 12
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/milestones/12",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-file-at-read-with-its-etag",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "file_at": {
+        "path": "x",
+        "reference": null
+      }
+    },
+    "status": 200,
+    "headers": [
+      [
+        "ETag",
+        "W/\"e1\""
+      ]
+    ],
+    "body": "{\"blob_id\": \"b2\", \"last_commit_id\": \"c2\", \"size\": 2, \"encoding\": \"base64\", \"content\": \"aGk=\"}"
+  },
+  "expect": {
+    "ok": {
+      "path": "x",
+      "sha": "b2",
+      "revision": "c2",
+      "base64": "aGk=",
+      "etag": "W/\"e1\""
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-raw-at-a-reference",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "raw": {
+        "path": "dir/a.txt",
+        "reference": "main",
+        "etag": null
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/raw/dir/a.txt?ref=main",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

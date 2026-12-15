@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-milestone-by-id",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "milestone_by_id": 7
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/milestones/7",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

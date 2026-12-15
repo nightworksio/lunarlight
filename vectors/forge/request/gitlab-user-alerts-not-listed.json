@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-user-alerts-not-listed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "owner_alerts": {
+        "user": "root"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

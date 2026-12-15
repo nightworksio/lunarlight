@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-image-tags-by-name",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "image_tags": 1
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"name\": \"v1.0\", \"path\": \"acme/app:v1.0\", \"location\": \"registry.gitlab.com/acme/app:v1.0\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "v1.0",
+          "path": "acme/app:v1.0",
+          "location": "registry.gitlab.com/acme/app:v1.0",
+          "digest": null,
+          "revision": null,
+          "size": null,
+          "created": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/registry/repositories/1/tags?per_page=100"
+      ]
+    }
+  }
+}

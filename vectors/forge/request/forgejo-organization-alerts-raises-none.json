@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-organization-alerts-raises-none",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "owner_alerts": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

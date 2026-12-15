@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-details-of-no-repository",
+  "input": {
+    "forge": "github",
+    "call": {
+      "details": {}
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

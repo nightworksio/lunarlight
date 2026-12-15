@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-milestone-by-id",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group_milestone": {
+        "organization": "acme",
+        "id": 40
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/groups/acme/milestones/40",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

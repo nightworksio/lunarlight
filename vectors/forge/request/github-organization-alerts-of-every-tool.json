@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-organization-alerts-of-every-tool",
+  "input": {
+    "forge": "github",
+    "call": {
+      "owner_alerts": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

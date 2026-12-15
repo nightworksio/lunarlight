@@ -33,7 +33,9 @@
           "path": "package-lock.json",
           "resolution": null,
           "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/31",
+          "repository": null,
           "created": "2026-01-01T00:00:00Z",
+          "confirmed": null,
           "updated": "2026-01-02T00:00:00Z",
           "closed": null
         },
@@ -50,7 +52,9 @@
           "path": "package-lock.json",
           "resolution": null,
           "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/30",
+          "repository": null,
           "created": "2026-01-01T00:00:00Z",
+          "confirmed": null,
           "updated": "2026-01-02T00:00:00Z",
           "closed": null
         },
@@ -67,7 +71,9 @@
           "path": "src/app.js",
           "resolution": null,
           "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/29",
+          "repository": null,
           "created": "2026-01-01T00:00:00Z",
+          "confirmed": null,
           "updated": "2026-01-02T00:00:00Z",
           "closed": "2026-01-03T00:00:00Z"
         },
@@ -84,7 +90,9 @@
           "path": "registry.example/app:1",
           "resolution": null,
           "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/28",
+          "repository": null,
           "created": "2026-01-01T00:00:00Z",
+          "confirmed": null,
           "updated": "2026-01-02T00:00:00Z",
           "closed": "2026-01-04T00:00:00Z"
         },
@@ -101,7 +109,9 @@
           "path": "/login?next=x",
           "resolution": null,
           "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/27",
+          "repository": null,
           "created": "2026-01-01T00:00:00Z",
+          "confirmed": null,
           "updated": "2026-01-02T00:00:00Z",
           "closed": null
         },
@@ -118,7 +128,9 @@
           "path": null,
           "resolution": null,
           "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/26",
+          "repository": null,
           "created": "2026-01-01T00:00:00Z",
+          "confirmed": null,
           "updated": "2026-01-02T00:00:00Z",
           "closed": null
         }

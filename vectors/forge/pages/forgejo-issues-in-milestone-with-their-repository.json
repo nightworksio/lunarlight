@@ -1,0 +1,52 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-issues-in-milestone-with-their-repository",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "in_milestone": {
+        "which": "all",
+        "milestone": "{\"id\": 7, \"title\": \"1.0\", \"state\": \"open\"}"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"number\": 7, \"title\": \"Crash\", \"body\": \"It crashes.\", \"state\": \"open\", \"html_url\": \"https://codeberg.org/acme/app/issues/7\", \"user\": {\"login\": \"octo\", \"type\": \"User\"}, \"labels\": [], \"repository\": {\"id\": 1, \"full_name\": \"acme/app\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": null, \"closed_at\": null}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "number": 7,
+          "title": "Crash",
+          "body": "It crashes.",
+          "state": "open",
+          "author": {
+            "login": "octo",
+            "bot": false
+          },
+          "labels": [],
+          "url": "https://codeberg.org/acme/app/issues/7",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": null,
+          "closed": null,
+          "confidential": false,
+          "reason": null,
+          "project": "acme/app"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/issues?state=all&type=issues&limit=50&milestones=7",
+        "https://codeberg.org/api/v1/repos/acme/app/issues?state=all&type=issues&limit=50&milestones=7&page=2"
+      ]
+    }
+  }
+}

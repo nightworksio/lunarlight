@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-raw-on-the-default-branch",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "raw": {
+        "path": "dir/a.txt",
+        "reference": null,
+        "etag": null
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/dir%2Fa.txt/raw?ref=HEAD",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}
