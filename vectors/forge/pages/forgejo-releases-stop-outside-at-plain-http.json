@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-releases-stop-outside-at-plain-http",
+  "input": {
+    "forge": "forgejo",
+    "stop_outside": true,
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<http://codeberg.org/api/v1/repos/acme/app/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v2"
+      ],
+      "whole": false,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/releases?limit=50"
+      ]
+    }
+  }
+}

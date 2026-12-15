@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/github-releases-stop-outside-refuses-a-link-it-cannot-read",
+  "input": {
+    "forge": "github",
+    "stop_outside": true,
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "next",
+        "body": "[{\"tag_name\": \"v1\", \"html_url\": \"https://example/v1\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_link"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "component": "forge",
+  "case": "poll/forgejo-releases-stop-outside-is-cut",
+  "input": {
+    "forge": "forgejo",
+    "stop_outside": true,
+    "call": {
+      "releases": {}
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": [
+        "v1"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://elsewhere.example/api/v1/repos/acme/app/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://codeberg.org/acme/app/releases/tag/v2\", \"published_at\": \"2026-01-02T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v2"
+      ],
+      "cut": true,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767312000000000000",
+        "seen": [
+          "v2",
+          "v1"
+        ]
+      },
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/releases?limit=50"
+      ],
+      "conditional": []
+    }
+  }
+}

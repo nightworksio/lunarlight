@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-releases-stop-outside-the-api-path",
+  "input": {
+    "forge": "gitlab",
+    "api": "https://git.example/api/v4",
+    "stop_outside": true,
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://git.example/other/projects/acme%2Fapp/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"_links\": {\"self\": \"https://git.example/acme/app/-/releases/v2\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v2"
+      ],
+      "whole": false,
+      "asked": [
+        "https://git.example/api/v4/projects/acme%2Fapp/releases?per_page=100"
+      ]
+    }
+  }
+}

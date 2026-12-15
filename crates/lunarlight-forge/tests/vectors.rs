@@ -31,7 +31,8 @@
 //! - `pages/…`: `input` adds `call`, a listing's, and `answers`, each `{
 //!   "status", "body" }` with any `link`, its `Link`, and any `headers`,
 //!   `[name, value]` pairs, and may have `page`,
-//!   `items` and `pages`, the limits. `expect` is `{ "ok": { "found",
+//!   `items` and `pages`, the limits, and `stop_outside`, `true` where a
+//!   next page outside the API ends the listing as one not whole. `expect` is `{ "ok": { "found",
 //!   "whole", "asked" } }`: the number of each issue or pull request, the
 //!   sha of each commit or the tag of each release found, or `null` where
 //!   the repository is not there; whether that is all the forge lists, or
@@ -45,8 +46,8 @@
 //!   is none, the mark an RFC 3339 time or `null`, and the ids seen, newest
 //!   first, `most_pages`, the most pages the poll reads, `every`, which may
 //!   be left out, `true` where the poll hands back every item the pages it
-//!   read listed, and `answers`, as in `pages/…`, each with any `headers`
-//!   too. `expect` is `{ "ok": { "found", "cut", "changed", "cursor",
+//!   read listed, `stop_outside` as in `pages/…`, and `answers`, as in
+//!   `pages/…`, each with any `headers` too. `expect` is `{ "ok": { "found", "cut", "changed", "cursor",
 //!   "asked", "conditional" } }`: what the poll before had not read,
 //!   written as in `pages/…`, or where `every`, each item listed as
 //!   `[item, fresh]`, as often as it was listed, whether the
@@ -299,6 +300,8 @@ mod runner {
         page: Option<usize>,
         items: Option<usize>,
         pages: Option<usize>,
+        #[serde(default)]
+        stop_outside: bool,
         call: Option<Call>,
         status: Option<u16>,
         #[serde(default)]
@@ -374,6 +377,9 @@ mod runner {
         }
         if let Some(pages) = input.pages {
             limits = limits.pages(pages);
+        }
+        if input.stop_outside {
+            limits = limits.stop_outside();
         }
         api = api.limits(limits);
         if let Some(agent) = &input.agent {
