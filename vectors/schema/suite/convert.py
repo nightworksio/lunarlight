@@ -9,11 +9,13 @@ LICENSE.txt.
     python3 -I vectors/schema/suite/convert.py somewhere
 
 Every case of `validation/tests` and `validation/tests/optional` that is
-compatible with 2020-12, as the suite's README says, is here, but those
-tagged `format-assertion` and the optional files of behaviour that 2020-12
-leaves to a vocabulary not taken: `format` and the `content` keywords are
-annotations here, so `optional/content.json`, `optional/format-regex.json`
-and `optional/format-time.json` are left out.
+compatible with 2020-12, as the suite's README says, is here, but those of
+`optional/content.json`: the `content` keywords are annotations here. A case
+tagged `format-assertion` is the suite's case of a format asserted, and its
+vector says `"formats": true`, which checks it with formats asserted, as a
+caller asks for; every other case checks `format` as an annotation. Of the
+cases of formats, a test is left out where SKIPPED says why: where this
+crate refuses on purpose what the suite takes.
 
 Each schema and each value is written as the JSON text it is, its members
 in their order and its numbers as they are spelled, so a number of more
@@ -51,7 +53,30 @@ ONE = set("items contains additionalProperties propertyNames not if then else co
 LIST = set("prefixItems allOf anyOf oneOf".split())
 NAMED = set("properties patternProperties dependentSchemas $defs".split())
 
-LEFT_OUT = {"optional/content.json", "optional/format-regex.json", "optional/format-time.json"}
+LEFT_OUT = {"optional/content.json"}
+
+# The tests of a format left out, by file, case and test, each with why.
+UTS46 = (
+    "UTS 46's mapping is not taken: a label is checked as it is written, a U-label as RFC 5890 "
+    "and 5891 define it, in NFC and of PVALID characters, so what the mapping would change is refused"
+)
+SUBSET = "regex takes the crate's subset of ECMA 262 patterns, which refuses lookaround and backreferences"
+SKIPPED = {
+    ("format-idn-email.json", "validation of an internationalized e-mail addresses",
+     "a domain label that is not in Unicode NFC is valid"): UTS46,
+    ("format-idn-hostname.json", "validation of internationalized host names", "fullwidth digits are mapped to ASCII digits"): UTS46,
+    ("format-idn-hostname.json", "validation of internationalized host names", "a zero width space is ignored by the mapping"): UTS46,
+    ("format-idn-hostname.json", "validation of internationalized host names", "a non-NFC U-label is valid after UTS 46 normalisation"): UTS46,
+    ("format-idn-hostname.json", "validation of internationalized host names", "a label of 63 fullwidth characters is valid after mapping"): UTS46,
+    ("format-idn-hostname.json", "validation of internationalized host names",
+     "an ACE prefix produced by the mapping step is decoded as an A-label"): UTS46,
+    ("format-uri-template.json", "validation of URI-Templates", "an apostrophe in a literal is valid"):
+        "RFC 6570's grammar of a literal (section 2.1) leaves out %x27, the apostrophe",
+    ("optional/format-regex.json", "ECMA 262 named groups and backreferences are valid",
+     "an ECMA 262 named backreference \\k<name>"): SUBSET,
+    ("optional/format-regex.json", "ECMA 262 lookbehind is valid, including variable width",
+     "a variable-width lookbehind (ES2018)"): SUBSET,
+}
 
 BASE = "lunarlight:/"
 
@@ -322,10 +347,31 @@ def answered(case):
     return {"valid": [test["valid"] for test in case["tests"]]}
 
 
+USED = set()
+
+
+def asserted(case):
+    return "format-assertion" in case.get("tags", [])
+
+
+def taken(name, case):
+    """`case` without the tests SKIPPED leaves out."""
+    tests = []
+    for test in case["tests"]:
+        key = (name, case["description"], test["description"])
+        if key in SKIPPED:
+            USED.add(key)
+        else:
+            tests.append(test)
+    return {**case, "tests": tests}
+
+
 def asked(case):
     ours = {"description": case["description"], "schema": text(case["schema"])}
     if "externalSchemas" in case:
         ours["external"] = [[uri, text(schema)] for uri, schema in case["externalSchemas"].items()]
+    if asserted(case):
+        ours["formats"] = True
     ours["tests"] = [{"description": test["description"], "data": text(test["data"])} for test in case["tests"]]
     return ours
 
@@ -343,9 +389,9 @@ def main(suite, here):
         if name.startswith("proposals/") or name in LEFT_OUT:
             continue
         cases = [
-            case
+            taken(name, case)
             for case in read(path.read_text("utf-8"))["tests"]
-            if compatible(case.get("compatibility")) and "format-assertion" not in case.get("tags", [])
+            if compatible(case.get("compatibility"))
         ]
         if not cases:
             continue
@@ -369,3 +415,5 @@ def main(suite, here):
 
 
 main(sys.argv[1], pathlib.Path(__file__).parent)
+if USED != set(SKIPPED):
+    sys.exit(f"tests SKIPPED names that the suite does not hold: {sorted(set(SKIPPED) - USED)}")

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/optional/format-regex",
+  "input": {
+    "cases": [
+      {"description": "\\a is not an ECMA 262 control escape", "schema": "{\"format\": \"regex\"}", "formats": true, "tests": [{"description": "when used as a pattern", "data": "\"\\\\a\""}]},
+      {"description": "Python-specific regular expression syntax is not valid ECMA 262", "schema": "{\"format\": \"regex\"}", "formats": true, "tests": [{"description": "Python named group (?P<name>...) is not ECMA 262", "data": "\"(?P<name>x)\""}, {"description": "Python named backreference (?P=name) is not ECMA 262", "data": "\"(?P<n>a)(?P=n)\""}, {"description": "inline comment group (?#...) is not ECMA 262", "data": "\"(?#comment)a\""}]},
+      {"description": "global inline flag groups are not valid ECMA 262", "schema": "{\"format\": \"regex\"}", "formats": true, "tests": [{"description": "a single global inline flag (?i)", "data": "\"(?i)abc\""}, {"description": "multiple global inline flags (?ims)", "data": "\"(?ims)abc\""}]},
+      {"description": "ECMA 262 named groups and backreferences are valid", "schema": "{\"format\": \"regex\"}", "formats": true, "tests": [{"description": "an ECMA 262 named group (?<name>...)", "data": "\"(?<name>x)\""}]},
+      {"description": "ECMA 262 lookbehind is valid, including variable width", "schema": "{\"format\": \"regex\"}", "formats": true, "tests": []},
+      {"description": "ECMA 262 character classes and escapes", "schema": "{\"format\": \"regex\"}", "formats": true, "tests": [{"description": "an empty character class is valid ECMA 262", "data": "\"[]\""}, {"description": "a negated empty character class is valid ECMA 262", "data": "\"[^]\""}, {"description": "a control escape \\cA is valid ECMA 262", "data": "\"\\\\cA\""}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [false]},
+      {"valid": [false, false, false]},
+      {"valid": [false, false]},
+      {"valid": [true]},
+      {"valid": []},
+      {"valid": [true, true, true]}
+    ]
+  }
+}

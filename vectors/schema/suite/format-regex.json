@@ -4,13 +4,15 @@
   "input": {
     "cases": [
       {"description": "validation of non-string regex values", "schema": "{\"format\": \"regex\"}", "tests": [{"description": "all string formats ignore integers", "data": "12"}, {"description": "all string formats ignore floats", "data": "13.7"}, {"description": "all string formats ignore objects", "data": "{}"}, {"description": "all string formats ignore arrays", "data": "[]"}, {"description": "all string formats ignore booleans", "data": "false"}, {"description": "all string formats ignore nulls", "data": "null"}]},
-      {"description": "regex format", "schema": "{\"format\": \"regex\"}", "tests": [{"description": "invalid regex string is only an annotation by default", "data": "\"^(abc]\""}]}
+      {"description": "regex format", "schema": "{\"format\": \"regex\"}", "tests": [{"description": "invalid regex string is only an annotation by default", "data": "\"^(abc]\""}]},
+      {"description": "validation of regular expressions", "schema": "{\"format\": \"regex\"}", "formats": true, "tests": [{"description": "a valid regular expression", "data": "\"([abc])+\\\\s+$\""}, {"description": "a regular expression with unclosed parens is invalid", "data": "\"^(abc]\""}, {"description": "a quantifier with nothing to repeat is invalid", "data": "\"*a\""}, {"description": "a character class range in reverse order is invalid", "data": "\"[z-a]\""}, {"description": "a trailing backslash is invalid", "data": "\"\\\\\""}, {"description": "an unmatched closing parenthesis is invalid", "data": "\"a)\""}, {"description": "an unterminated character class is invalid", "data": "\"[abc\""}, {"description": "an empty regular expression is valid", "data": "\"\""}, {"description": "alternation is valid", "data": "\"a|b\""}, {"description": "a bounded quantifier is valid", "data": "\"a{2,3}\""}, {"description": "a negated range character class is valid", "data": "\"[^a-z]\""}, {"description": "a lazy quantifier is valid", "data": "\"a+?\""}]}
     ]
   },
   "expect": {
     "ok": [
       {"valid": [true, true, true, true, true, true]},
-      {"valid": [true]}
+      {"valid": [true]},
+      {"valid": [true, false, false, false, false, false, false, true, true, true, true, true]}
     ]
   }
 }
