@@ -23,6 +23,7 @@ go get github.com/nightworksio/lunarlight-go
 | [`doctor`](doctor/README.md) | A doctor's report, rendered as text, JSON, annotations, SARIF and Code Quality. |
 | [`cassette`](cassette/README.md) | Cassettes of HTTP exchanges: read, scrubbed, replayed and recorded. |
 | [`egress`](egress/README.md) | Where a connection may be made, judged by a policy before it is made. |
+| [`trace`](trace/README.md) | Traces, metrics and logs as OpenTelemetry carries them, each text through a redactor. |
 
 Every answer is the engine's: the answer of the Rust crates, the PHP
 extension and the TypeScript packages to the vectors they share, which

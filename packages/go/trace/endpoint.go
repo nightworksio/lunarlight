@@ -1,0 +1,441 @@
+package trace
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"strconv"
+
+	"github.com/nightworksio/lunarlight-go/internal/native"
+	"github.com/nightworksio/lunarlight-go/secret"
+)
+
+// errEncoded is what every binary encoder is answered: an endpoint and an
+// export hold secrets, which are not written out to be read back.
+var errEncoded = errors.New("trace: an endpoint and an export hold secrets, and are not encoded")
+
+// SecretHeader is a header each request to a collector carries, its value
+// a secret.
+type SecretHeader struct {
+	Name  string
+	Value secret.Secret
+}
+
+// Endpoint is a collector's address for one signal, how what is sent to
+// it is written, and the headers each request to it carries. The whole
+// address and every header's value are secrets, which the engine holds:
+// it shows its encoding and its host alone, wherever it is shown.
+type Endpoint struct {
+	handle   *native.Handle
+	encoding Encoding
+	host     string
+}
+
+// JSONEndpoint is the collector at url, the whole address what is held is
+// posted to as OTLP in JSON, each request carrying headers.
+func JSONEndpoint(url secret.Secret, headers ...SecretHeader) (*Endpoint, error) {
+	return newEndpoint(JSON, url, "", headers)
+}
+
+// ProtobufEndpoint is the collector at url, posted to as OTLP in binary
+// protobuf, each request carrying headers.
+func ProtobufEndpoint(url secret.Secret, headers ...SecretHeader) (*Endpoint, error) {
+	return newEndpoint(Protobuf, url, "", headers)
+}
+
+// GRPCEndpoint is the collector at origin, sent signal over gRPC to the
+// path of its service, each request carrying headers.
+func GRPCEndpoint(origin secret.Secret, signal Signal, headers ...SecretHeader) (*Endpoint, error) {
+	return newEndpoint(GRPC, origin, signal, headers)
+}
+
+// made is an endpoint as the engine made it.
+type made struct {
+	handle *native.Handle
+	host   string
+}
+
+// newEndpoint is the endpoint of encoding at url, for signal where it is
+// sent over gRPC, its address and each header lent as a secret's handle.
+func newEndpoint(encoding Encoding, url secret.Secret, signal Signal, headers []SecretHeader) (*Endpoint, error) {
+	var secrets []secret.Secret
+	given := map[string]any{"encoding": string(encoding)}
+	given["url"] = []map[string]any{{"secret": native.Lend(url, &secrets)}}
+	named := make([][2]any, 0, len(headers))
+	for _, header := range headers {
+		named = append(named, [2]any{header.Name, native.Lend(header.Value, &secrets)})
+	}
+	given["headers"] = named
+	if signal != "" {
+		given["signal"] = string(signal)
+	}
+	held, err := native.Run(component, func(f *native.Frame) (made, error) {
+		if _, err := f.Call("lunarlight_trace_endpoint_new", f.JSON(given), f.Secrets(secrets), f.OutHandle()); err != nil {
+			return made{}, err
+		}
+		handle, err := f.TakeHandle("lunarlight_trace_endpoint_free")
+		if err != nil {
+			return made{}, err
+		}
+		if _, err := f.Call("lunarlight_trace_endpoint_host", f.Handle(handle), f.OutBuffer()); err != nil {
+			f.Free(handle)
+			return made{}, err
+		}
+		host, err := f.TakeText()
+		return made{handle: handle, host: host}, err
+	})
+	if err != nil {
+		return nil, raised(err)
+	}
+	return &Endpoint{handle: held.handle, encoding: encoding, host: held.host}, nil
+}
+
+// held is the endpoint's handle, nil where there is no endpoint, which a
+// call refuses.
+func (e *Endpoint) held() *native.Handle {
+	if e == nil {
+		return nil
+	}
+	return e.handle
+}
+
+// Encoding is how what is sent to it is written.
+func (e *Endpoint) Encoding() Encoding { return e.encoding }
+
+// Host is the host its address names, without its port.
+func (e *Endpoint) Host() string { return e.host }
+
+// Close frees the endpoint now, rather than when it is no longer reached.
+func (e *Endpoint) Close() { e.held().Close() }
+
+// String names the endpoint by its encoding and its host.
+func (e *Endpoint) String() string {
+	if e == nil {
+		return "Endpoint(<nil>)"
+	}
+	return "Endpoint(" + string(e.encoding) + ", " + e.host + ")"
+}
+
+// GoString is as String.
+func (e *Endpoint) GoString() string { return e.String() }
+
+// Format writes String, whatever the verb.
+func (e *Endpoint) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, e.String()) }
+
+// MarshalJSON writes String.
+func (e *Endpoint) MarshalJSON() ([]byte, error) { return json.Marshal(e.String()) }
+
+// LogValue is String.
+func (e *Endpoint) LogValue() slog.Value { return slog.StringValue(e.String()) }
+
+// GobEncode refuses: the endpoint holds secrets.
+func (e *Endpoint) GobEncode() ([]byte, error) { return nil, errEncoded }
+
+// ExportHeader is a header of an export's request, its value a text that
+// may hold a secret.
+type ExportHeader struct {
+	Name  string
+	Value secret.Text
+}
+
+// Export is records taken from a tracer, a meter or a logger, written as
+// the request that sends them: its address a secret, and each header that
+// holds a secret a text of it. It shows what and how many it sends, and
+// its host, wherever it is shown.
+type Export struct {
+	signal  Signal
+	records int
+	host    string
+	method  string
+	url     secret.Secret
+	headers []ExportHeader
+	body    []byte
+	most    int
+	limited bool
+}
+
+// request is an export's request as the engine writes it: the address and
+// each header's value a text, or the place of the secret it is.
+type request struct {
+	Method  string               `json:"method"`
+	URL     json.RawMessage      `json:"url"`
+	Headers [][2]json.RawMessage `json:"headers"`
+	Most    *int                 `json:"most"`
+}
+
+// exported is the export the engine handed as held, which it frees: each
+// secret its request names exposed into a secret.Secret, and nothing of it
+// left in the engine.
+func exported(f *native.Frame, held *native.Handle) (*Export, error) {
+	defer f.Free(held)
+	export := &Export{}
+	if _, err := f.Call("lunarlight_trace_export_signal", f.Handle(held), f.OutStr()); err != nil {
+		return nil, err
+	}
+	signal, err := f.ReadStr()
+	if err != nil {
+		return nil, err
+	}
+	export.signal = Signal(signal)
+	if _, err := f.Call("lunarlight_trace_export_records", f.Handle(held), f.OutSize()); err != nil {
+		return nil, err
+	}
+	records, err := f.ReadSize()
+	if err != nil {
+		return nil, err
+	}
+	export.records = int(records)
+	if _, err := f.Call("lunarlight_trace_export_host", f.Handle(held), f.OutBuffer()); err != nil {
+		return nil, err
+	}
+	if export.host, err = f.TakeText(); err != nil {
+		return nil, err
+	}
+	if _, err := f.Call("lunarlight_trace_export_body", f.Handle(held), f.OutBuffer()); err != nil {
+		return nil, err
+	}
+	body, err := f.TakeBuffer()
+	if err != nil {
+		return nil, err
+	}
+	export.body = append([]byte{}, body...)
+	secrets, err := exposed(f, held)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := f.Call("lunarlight_trace_export_request", f.Handle(held), f.OutBuffer()); err != nil {
+		return nil, err
+	}
+	var said request
+	if err := f.TakeJSON(&said); err != nil {
+		return nil, err
+	}
+	return export, export.read(said, secrets)
+}
+
+// exposed is each secret the export held names, in its place.
+func exposed(f *native.Frame, held *native.Handle) ([]secret.Secret, error) {
+	if _, err := f.Call("lunarlight_trace_export_secrets", f.Handle(held), f.OutSize()); err != nil {
+		return nil, err
+	}
+	count, err := f.ReadSize()
+	if err != nil {
+		return nil, err
+	}
+	secrets := make([]secret.Secret, 0, count)
+	for place := range count {
+		if _, err := f.Call("lunarlight_trace_export_secret", f.Handle(held), f.U32(place), f.OutHandle()); err != nil {
+			return nil, err
+		}
+		lent, err := f.TakeHandle("lunarlight_secret_free")
+		if err != nil {
+			return nil, err
+		}
+		_, err = f.Call("lunarlight_secret_expose", f.Handle(lent), f.OutBuffer())
+		f.Free(lent)
+		if err != nil {
+			return nil, err
+		}
+		value, err := f.TakeText()
+		if err != nil {
+			return nil, err
+		}
+		secrets = append(secrets, secret.New(value))
+	}
+	return secrets, nil
+}
+
+// read is the request said, its secrets those secrets.
+func (e *Export) read(said request, secrets []secret.Secret) error {
+	e.method = said.Method
+	url, err := segment(said.URL, secrets)
+	if err != nil {
+		return err
+	}
+	if lent, ok := url.Secret(); ok {
+		e.url = lent
+	} else {
+		plain, _ := url.Plain()
+		e.url = secret.New(plain)
+	}
+	for _, header := range said.Headers {
+		var name string
+		if err := native.Unmarshal(header[0], &name); err != nil {
+			return err
+		}
+		value, err := segment(header[1], secrets)
+		if err != nil {
+			return err
+		}
+		e.headers = append(e.headers, ExportHeader{Name: name, Value: secret.TextOf(value)})
+	}
+	if said.Most != nil {
+		e.most, e.limited = *said.Most, true
+	}
+	return nil
+}
+
+// segment is the value the engine wrote as written: a text, or the secret at
+// the place it names.
+func segment(written json.RawMessage, secrets []secret.Secret) (secret.Segment, error) {
+	if bytes.HasPrefix(bytes.TrimSpace(written), []byte(`"`)) {
+		var plain string
+		err := native.Unmarshal(written, &plain)
+		return secret.Plain(plain), err
+	}
+	var pieces []struct {
+		Secret int `json:"secret"`
+	}
+	if err := native.Unmarshal(written, &pieces); err != nil {
+		return secret.Segment{}, err
+	}
+	if len(pieces) != 1 || pieces[0].Secret < 0 || pieces[0].Secret >= len(secrets) {
+		return secret.Segment{}, native.Fault("the engine named a secret it did not hand over")
+	}
+	return secret.Of(secrets[pieces[0].Secret]), nil
+}
+
+// Signal is what it sends.
+func (e *Export) Signal() Signal { return e.signal }
+
+// Records is how many records it sends: spans, data points or log records.
+func (e *Export) Records() int { return e.records }
+
+// Host is the host it is sent to.
+func (e *Export) Host() string { return e.host }
+
+// Method is the request's method.
+func (e *Export) Method() string { return e.method }
+
+// URL is the whole address the request is sent to.
+func (e *Export) URL() secret.Secret { return e.url }
+
+// Headers is each header the request carries, in order.
+func (e *Export) Headers() []ExportHeader { return append([]ExportHeader{}, e.headers...) }
+
+// Body is what the request sends.
+func (e *Export) Body() []byte { return append([]byte{}, e.body...) }
+
+// Most is the most bytes of the collector's answer that are read, and
+// false where there is no such limit.
+func (e *Export) Most() (int, bool) { return e.most, e.limited }
+
+// String names the export by what and how many it sends, and its host.
+func (e *Export) String() string {
+	if e == nil {
+		return "Export(<nil>)"
+	}
+	return "Export(" + strconv.Itoa(e.records) + " " + string(e.signal) + " to " + e.host + ")"
+}
+
+// GoString is as String.
+func (e *Export) GoString() string { return e.String() }
+
+// Format writes String, whatever the verb.
+func (e *Export) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, e.String()) }
+
+// MarshalJSON writes String.
+func (e *Export) MarshalJSON() ([]byte, error) { return json.Marshal(e.String()) }
+
+// LogValue is String.
+func (e *Export) LogValue() slog.Value { return slog.StringValue(e.String()) }
+
+// GobEncode refuses: the export holds secrets.
+func (e *Export) GobEncode() ([]byte, error) { return nil, errEncoded }
+
+// Sent is what a collector answered a request with.
+type Sent struct {
+	Status  int
+	Headers []Header
+	Body    []byte
+}
+
+// Unanswered is the way a request went unanswered.
+type Unanswered string
+
+// The ways a request goes unanswered.
+const (
+	Unsendable  Unanswered = "unsendable"
+	Refused     Unanswered = "refused"
+	Unconnected Unanswered = "unconnected"
+	Broken      Unanswered = "broken"
+	TimedOut    Unanswered = "timed_out"
+)
+
+// UnansweredError is what a [Send] answers where the collector did not
+// answer, by the way it went unanswered.
+type UnansweredError struct {
+	Why Unanswered
+}
+
+// Error says the collector did not answer, and how.
+func (e *UnansweredError) Error() string {
+	return "the collector did not answer (" + string(e.Why) + ")"
+}
+
+// Send is a client: it sends an export's request, and answers what the
+// collector answered, or an [*UnansweredError] where it did not answer.
+type Send func(export *Export) (Sent, error)
+
+// answer is what a sender answered, as the engine reads it, and its body.
+// An error that is no [*UnansweredError] is a request that broke.
+func answer(sent Sent, err error) (map[string]any, []byte) {
+	if err != nil {
+		why := Broken
+		var unanswered *UnansweredError
+		if errors.As(err, &unanswered) {
+			why = unanswered.Why
+		}
+		return map[string]any{"unanswered": string(why)}, nil
+	}
+	return map[string]any{"status": sent.Status, "headers": writtenHeaders(sent.Headers)}, sent.Body
+}
+
+// settle counts, by the engine's function named, what a sender answered
+// of export, and gives how many records the collector took.
+func settle(function string, handle *native.Handle, export *Export, sent Sent, err error) (int, error) {
+	written, body := answer(sent, err)
+	records := uint32(0)
+	if export != nil {
+		records = uint32(export.records)
+	}
+	taken, failed := native.Run(component, func(f *native.Frame) (uint32, error) {
+		if _, err := f.Call(function, f.Handle(handle), f.U32(records), f.JSON(written), f.Bytes(body), f.OutSize()); err != nil {
+			return 0, err
+		}
+		return f.ReadSize()
+	})
+	if failed != nil {
+		return 0, raised(failed)
+	}
+	return int(taken), nil
+}
+
+// flush takes what take takes and sends it through send, at most rounds
+// times, settling each answer, and gives how many records the collector
+// took. An error of send that is no [*UnansweredError] is answered as it
+// is, the records it was sending counted as failed.
+func flush(rounds int, take func() (*Export, error), settled func(*Export, Sent, error) (int, error), send Send) (int, error) {
+	total := 0
+	for range rounds {
+		export, err := take()
+		if err != nil || export == nil {
+			return total, err
+		}
+		sent, err := send(export)
+		var unanswered *UnansweredError
+		if err != nil && !errors.As(err, &unanswered) {
+			_, _ = settled(export, Sent{}, err)
+			return total, err
+		}
+		taken, err := settled(export, sent, err)
+		total += taken
+		if err != nil {
+			return total, err
+		}
+	}
+	return total, nil
+}
