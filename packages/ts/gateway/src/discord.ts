@@ -49,6 +49,7 @@ import {
 import { Sent } from './discord/sent.ts';
 import { hostNames, queryOf, under, withQuery, wss } from './address.ts';
 import { GatewayError } from './error.ts';
+import type { Lost } from './lost.ts';
 import {
     Limits,
     type Node,
@@ -417,6 +418,11 @@ export type Effect =
     | { readonly act: 'close'; readonly code: number }
     /** Discord dispatched this event. `READY` and `RESUMED` say the session was taken up. */
     | { readonly act: 'dispatch'; readonly dispatch: Dispatch }
+    /**
+     * The connection was lost, as `cause` says, and the session connects again once `wait`
+     * milliseconds are over: when `deadline` names.
+     */
+    | { readonly act: 'lost'; readonly cause: Lost; readonly wait: number }
     /** The session stopped, and reconnecting cannot help. */
     | { readonly act: 'stop'; readonly error: GatewayError };
 
@@ -589,16 +595,16 @@ export class Session {
                 }
                 return [];
             case RECONNECT:
-                return this.#reconnect(at, true, RESUMING_CLOSE, 0);
+                return this.#reconnect(at, true, RESUMING_CLOSE, 0, { kind: 'asked' });
             case INVALID_SESSION: {
                 if (boolOf(data) === true && this.#id !== undefined) {
-                    return this.#reconnect(at, true, RESUMING_CLOSE, 0);
+                    return this.#reconnect(at, true, RESUMING_CLOSE, 0, { kind: 'invalid' });
                 }
                 const drawn = draw(this.#random);
                 const afresh =
                     AFRESH_FROM +
                     (drawn === undefined ? AFRESH_SPREAD : share(AFRESH_SPREAD, drawn));
-                return this.#reconnect(at, false, ENDING_CLOSE, afresh);
+                return this.#reconnect(at, false, ENDING_CLOSE, afresh, { kind: 'invalid' });
             }
             case DISPATCH:
                 // A dispatch names its type, as was checked before anything changed.
@@ -626,7 +632,13 @@ export class Session {
             this.#state = { at: 'stopped' };
             return [{ act: 'stop', error: new GatewayError('closed', { closeCode: code }) }];
         }
-        return this.#reconnect(at, code === undefined || !UNRESUMABLE.has(code), undefined, 0);
+        return this.#reconnect(
+            at,
+            code === undefined || !UNRESUMABLE.has(code),
+            undefined,
+            0,
+            code === undefined ? { kind: 'closed' } : { kind: 'closed', code },
+        );
     }
 
     /**
@@ -641,12 +653,12 @@ export class Session {
             return this.#connect(at);
         }
         if (state.at === 'greeting' && state.until <= at) {
-            return this.#reconnect(at, true, RESUMING_CLOSE, 0);
+            return this.#reconnect(at, true, RESUMING_CLOSE, 0, { kind: 'ungreeted' });
         }
         if (state.at === 'open' && state.beat.next <= at) {
             const { beat } = state;
             if (!beat.acknowledged) {
-                return this.#reconnect(at, true, RESUMING_CLOSE, 0);
+                return this.#reconnect(at, true, RESUMING_CLOSE, 0, { kind: 'unacknowledged' });
             }
             beat.next = later(at, beat.every);
             beat.acknowledged = false;
@@ -829,9 +841,16 @@ export class Session {
     /**
      * Closes the connection with `close` where it is the session's to close, and connects again
      * after a wait of at least `floor`: taking the session up again where `resume` and Discord gave it
-     * one, and afresh otherwise.
+     * one, and afresh otherwise. The caller is told the connection was lost for `cause`, and how long
+     * the session waits.
      */
-    #reconnect(at: number, resume: boolean, close: number | undefined, floor: number): Effect[] {
+    #reconnect(
+        at: number,
+        resume: boolean,
+        close: number | undefined,
+        floor: number,
+        cause: Lost,
+    ): Effect[] {
         this.#resuming = resume && this.#id !== undefined;
         if (!this.#resuming) {
             this.#forget();
@@ -842,7 +861,8 @@ export class Session {
         );
         this.#failures = Math.min(this.#failures + 1, MOST_U32);
         this.#state = { at: 'waiting', until: later(at, wait) };
-        return close === undefined ? [] : [{ act: 'close', code: close }];
+        const lost: Effect = { act: 'lost', cause, wait };
+        return close === undefined ? [lost] : [{ act: 'close', code: close }, lost];
     }
 
     /**

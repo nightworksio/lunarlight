@@ -243,6 +243,7 @@ describe('a Discord session', () => {
         expect(kindOf(() => session.send(at(2), 3, '{}'))).toBe('not_ready');
         expect(session.received(at(3), '{"op":9,"d":true}')).toEqual([
             { act: 'close', code: 1000 },
+            { act: 'lost', cause: { kind: 'invalid' }, wait: 5000 },
         ]);
         // A refused session waits five seconds where there is no draw to spread it.
         expect(session.deadline()).toEqual(at(5003));
@@ -412,6 +413,23 @@ describe('a Slack session', () => {
         ).toBe('https://p.example/apps.connections.open');
     });
 
+    test('says why it waits, with the close code a connection ended with', () => {
+        const session = new slack.Session(Secret.of('x'), undefined, none);
+        session.start();
+        session.answered(at(0), {
+            status: 200,
+            headers: [],
+            body: '{"ok":true,"url":"wss://a.slack.com/link"}',
+        });
+        expect(() => session.closed(at(1), 1, 65_536)).toThrow(
+            new RangeError('a close code is a number from 0 to 65535, not 65536'),
+        );
+        expect(session.closed(at(1), 1, 1011)).toEqual([
+            { act: 'lost', link: 1, cause: { kind: 'closed', code: 1011 }, wait: 1000 },
+        ]);
+        expect(session.closed(at(2), 1)).toEqual([]);
+    });
+
     test('asks for a connection naming the agent the settings name', () => {
         const named = new slack.Session(
             Secret.of('xapp-1'),
@@ -471,29 +489,68 @@ describe('a Slack session', () => {
             const effects = session.answered(at(0), answer);
             return [effects, session.deadline()?.getTime()];
         };
-        const waited = [[], 1000];
-        for (const answer of [
-            'unconnected',
-            'broken',
-            'timed_out',
-            { status: 500, headers: [], body: '' },
-            { status: 199, headers: [], body: '' },
-            { status: 429, headers: [], body: '' },
-            { status: 200, headers: [], body: null },
-            { status: 200, headers: [], body: new Uint8Array([0xff]) },
-            { status: 200, headers: [], body: '{' },
-            { status: 200, headers: [], body: '{"ok":true}' },
-            { status: 200, headers: [], body: '{"ok":true,"url":1}' },
-            { status: 200, headers: [], body: '{"ok":true,"url":"https://a.slack.com/"}' },
-            { status: 200, headers: [], body: '{"ok":1}' },
-            { status: 200, headers: [], body: '{"ok":false,"error":"Invalid_Auth"}' },
-            { status: 200, headers: [], body: '{"ok":false,"error":"fatal_error"}' },
-            { status: 200, headers: [], body: '{"ok":false,"error":2}' },
-            { status: 200, headers: [], body: `{"ok":false,"error":"${'a'.repeat(65)}"}` },
-            { status: 200, headers: [], body: `{"ok":false,"error":"${'a'.repeat(64)}"}` },
-            { status: 200, headers: [], body: '{"ok":false,"error":"ratelimited"}' },
+        const unaddressed = (status: number, said?: string): slack.Effect[] => [
+            {
+                act: 'lost',
+                link: undefined,
+                cause:
+                    said === undefined
+                        ? { kind: 'unaddressed', status }
+                        : { kind: 'unaddressed', status, said },
+                wait: 1000,
+            },
+        ];
+        for (const [answer, lost] of [
+            ...(['unconnected', 'broken', 'timed_out'] as const).map(
+                (unanswered) =>
+                    [
+                        unanswered,
+                        [
+                            {
+                                act: 'lost',
+                                link: undefined,
+                                cause: { kind: 'unanswered', unanswered },
+                                wait: 1000,
+                            },
+                        ],
+                    ] as const,
+            ),
+            [{ status: 500, headers: [], body: '' }, unaddressed(500)],
+            [{ status: 199, headers: [], body: '' }, unaddressed(199)],
+            [{ status: 429, headers: [], body: '' }, unaddressed(429)],
+            [{ status: 200, headers: [], body: null }, unaddressed(200)],
+            [{ status: 200, headers: [], body: new Uint8Array([0xff]) }, unaddressed(200)],
+            [{ status: 200, headers: [], body: '{' }, unaddressed(200)],
+            [{ status: 200, headers: [], body: '{"ok":true}' }, unaddressed(200)],
+            [{ status: 200, headers: [], body: '{"ok":true,"url":1}' }, unaddressed(200)],
+            [
+                { status: 200, headers: [], body: '{"ok":true,"url":"https://a.slack.com/"}' },
+                unaddressed(200),
+            ],
+            [{ status: 200, headers: [], body: '{"ok":1}' }, unaddressed(200)],
+            [
+                { status: 200, headers: [], body: '{"ok":false,"error":"Invalid_Auth"}' },
+                unaddressed(200),
+            ],
+            [
+                { status: 200, headers: [], body: '{"ok":false,"error":"fatal_error"}' },
+                unaddressed(200, 'fatal_error'),
+            ],
+            [{ status: 200, headers: [], body: '{"ok":false,"error":2}' }, unaddressed(200)],
+            [
+                { status: 200, headers: [], body: `{"ok":false,"error":"${'a'.repeat(65)}"}` },
+                unaddressed(200),
+            ],
+            [
+                { status: 200, headers: [], body: `{"ok":false,"error":"${'a'.repeat(64)}"}` },
+                unaddressed(200, 'a'.repeat(64)),
+            ],
+            [
+                { status: 200, headers: [], body: '{"ok":false,"error":"ratelimited"}' },
+                unaddressed(200, 'ratelimited'),
+            ],
         ] as const) {
-            expect([answer, again(answer)]).toEqual([answer, waited]);
+            expect([answer, again(answer)]).toEqual([answer, [lost, 1000]]);
         }
         const [effects] = again({ status: 403, headers: [], body: '' });
         expect(
@@ -677,8 +734,11 @@ describe('a Discord session at each bound', () => {
     });
 
     test('takes every close code and opcode a number of their size holds', () => {
-        expect(held().closed(at(20), 0)).toEqual([]);
-        expect(held().closed(at(20), 0xffff)).toEqual([]);
+        for (const code of [0, 0xffff]) {
+            expect(held().closed(at(20), code)).toEqual([
+                { act: 'lost', cause: { kind: 'closed', code }, wait: 1000 },
+            ]);
+        }
         expect(() => held().closed(at(20), -1)).toThrow(
             new RangeError('a close code is a number from 0 to 65535, not -1'),
         );
@@ -696,7 +756,10 @@ describe('a Discord session at each bound', () => {
     test('connects where it was told while a session is open, and resumes where Discord asks', () => {
         const session = held();
         expect(session.url()).toBe(discord.GATEWAY);
-        expect(session.received(at(20), '{"op":7}')).toEqual([{ act: 'close', code: 4200 }]);
+        expect(session.received(at(20), '{"op":7}')).toEqual([
+            { act: 'close', code: 4200 },
+            { act: 'lost', cause: { kind: 'asked' }, wait: 1000 },
+        ]);
         const deadline = session.deadline() ?? at(0);
         expect(session.tick(deadline)).toEqual([
             { act: 'connect', url: 'wss://resume.discord.gg/?v=10&encoding=json' },
@@ -709,7 +772,10 @@ describe('a Discord session at each bound', () => {
         session.closed(at(20));
         session.tick(session.deadline() ?? at(0));
         const greeting = session.deadline() ?? at(0);
-        expect(session.tick(greeting)).toEqual([{ act: 'close', code: 4200 }]);
+        expect(session.tick(greeting)).toEqual([
+            { act: 'close', code: 4200 },
+            { act: 'lost', cause: { kind: 'ungreeted' }, wait: 2000 },
+        ]);
         const deadline = session.deadline() ?? at(0);
         session.tick(deadline);
         expect(opsOf(session.received(deadline, '{"op":10}'))).toEqual([6]);
@@ -831,8 +897,19 @@ describe('a Slack session at each bound', () => {
     }
 
     test('connects only where Slack answered with a success', () => {
-        expect(answered(199, ok)).toEqual({ effects: [], deadline: 1000 });
-        expect(answered(300, ok)).toEqual({ effects: [], deadline: 1000 });
+        for (const status of [199, 300]) {
+            expect(answered(status, ok)).toEqual({
+                effects: [
+                    {
+                        act: 'lost',
+                        link: undefined,
+                        cause: { kind: 'unaddressed', status },
+                        wait: 1000,
+                    },
+                ],
+                deadline: 1000,
+            });
+        }
         for (const status of [200, 299]) {
             expect(answered(status, ok).effects.map((effect) => effect.act)).toEqual(['connect']);
         }

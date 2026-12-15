@@ -34,3 +34,11 @@ export const REFUSED: ReadonlySet<string> = new Set([
 
 /** The most letters of a refusal named the way Slack names one. */
 export const MOST_CODE = 64;
+
+/**
+ * Whether `word` is named the way Slack names an error, as the Rust crate `lunarlight-slack` reads
+ * one: a short word of lowercase letters and underscores, which holds nothing of what was sent.
+ */
+export function isCode(word: string): boolean {
+    return /^[a-z_]+$/.test(word) && word.length <= MOST_CODE;
+}

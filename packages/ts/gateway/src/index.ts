@@ -23,7 +23,7 @@
  *   says, and stops where Slack refuses the token or Socket Mode is turned off.
  *
  * A session is told the time with each call, and answers with the effects to carry out, in their
- * order. It waits before each connection after the first as a `Backoff` of
+ * order, each wait before connecting again among them with what led to it, a {@link Lost}. It waits before each connection after the first as a `Backoff` of
  * `@nightworksio/lunarlight-backoff` says, a second doubled to a minute and spread by a draw, unless
  * the platform names a longer wait. Every token is a `Secret`, and every frame that carries one a
  * `SecretText`; an event's data and an envelope's payload are shown by their length alone. A frame
@@ -34,5 +34,6 @@
 export * as discord from './discord.ts';
 export { type Context, GatewayError, KINDS, type Kind } from './error.ts';
 export { BYTES, DEPTH, Limits } from './frame.ts';
+export type { Lost } from './lost.ts';
 export type { HttpRequest, HttpResponse, Unanswered } from '@nightworksio/lunarlight-http';
 export * as slack from './slack.ts';

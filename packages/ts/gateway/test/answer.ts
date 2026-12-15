@@ -10,6 +10,7 @@ import {
     GatewayError,
     type HttpResponse,
     Limits,
+    type Lost,
     type Unanswered,
     discord,
     slack,
@@ -118,6 +119,21 @@ function stepped<E>(
             return { error: error.kind, deadline_ms: deadline()?.getTime() ?? null };
         }
     });
+}
+
+/** A connection lost for `cause`, and the `wait` before the next, as a vector writes it. */
+function lost(cause: Lost, wait: number): Record<string, unknown> {
+    const shown: Record<string, unknown> = { cause: cause.kind, wait_ms: wait };
+    switch (cause.kind) {
+        case 'closed':
+            return { ...shown, code: cause.code ?? null };
+        case 'unaddressed':
+            return { ...shown, status: cause.status, said: cause.said ?? null };
+        case 'unanswered':
+            return { ...shown, unanswered: cause.unanswered };
+        default:
+            return shown;
+    }
 }
 
 /** What a session stopped for, as a vector writes it. */
@@ -234,6 +250,8 @@ function discordSession(
                             data: JSON.parse(effect.dispatch.data()) as unknown,
                         },
                     };
+                case 'lost':
+                    return { lost: lost(effect.cause, effect.wait) };
                 case 'stop':
                     return stopped(effect.error);
             }
@@ -305,7 +323,8 @@ function slackSession(
             } else if (step['frame'] !== undefined) {
                 effects = session.received(at, link, text(step['frame']));
             } else if (step['closed'] !== undefined) {
-                effects = session.closed(at, link);
+                const closed = step['closed'];
+                effects = session.closed(at, link, closed === true ? undefined : number(closed));
             } else if (step['answer'] !== undefined) {
                 effects = session.answered(at, slackAnswer(step['answer']));
             } else if (step['acknowledge'] !== undefined) {
@@ -364,6 +383,10 @@ function slackSession(
                             retry_attempt: effect.envelope.retryAttempt(),
                             retry_reason: effect.envelope.retryReason() ?? null,
                         },
+                    };
+                case 'lost':
+                    return {
+                        lost: { ...lost(effect.cause, effect.wait), link: effect.link ?? null },
                     };
                 case 'stop':
                     return stopped(effect.error);

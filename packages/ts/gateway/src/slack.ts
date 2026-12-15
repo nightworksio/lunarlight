@@ -27,9 +27,10 @@ import {
     SecretText,
 } from '@nightworksio/lunarlight-secret';
 
-import { LINK_DISABLED, OPEN, REFUSED, SHORTEST_LIFETIME } from './slack/protocol.ts';
+import { LINK_DISABLED, OPEN, REFUSED, SHORTEST_LIFETIME, isCode } from './slack/protocol.ts';
 import { hostNames, under, wss } from './address.ts';
 import { GatewayError } from './error.ts';
+import type { Lost } from './lost.ts';
 import {
     Limits,
     type Node,
@@ -330,6 +331,18 @@ export type Effect =
     | { readonly act: 'hello'; readonly connections: number | undefined }
     /** Slack delivered this envelope, which the caller acknowledges. */
     | { readonly act: 'envelope'; readonly envelope: Envelope }
+    /**
+     * The connection `link` was lost, or the one asked for was not had where `link` is undefined,
+     * as `cause` says, and the session asks for another once `wait` milliseconds are over: when
+     * `deadline` names. A connection lost while another takes over from it, or while the session
+     * is after one already, is not waited for, and not told.
+     */
+    | {
+          readonly act: 'lost';
+          readonly link: number | undefined;
+          readonly cause: Lost;
+          readonly wait: number;
+      }
     /** The session stopped, and asking again cannot help. */
     | { readonly act: 'stop'; readonly error: GatewayError };
 
@@ -354,7 +367,7 @@ interface Socket {
 type Opened =
     | { readonly at: SecretText }
     | { readonly stop: GatewayError }
-    | { readonly again: number | undefined };
+    | { readonly again: number | undefined; readonly cause: Lost };
 
 /**
  * One Socket Mode session of a Slack app.
@@ -471,8 +484,7 @@ export class Session {
         if ('stop' in opened) {
             return this.#stopped(opened.stop);
         }
-        this.#wait(at, opened.again);
-        return [];
+        return [this.#wait(at, opened.again, undefined, opened.cause)];
     }
 
     /**
@@ -504,8 +516,10 @@ export class Session {
             if (reason === LINK_DISABLED) {
                 return this.#stopped(new GatewayError('disabled'));
             }
-            this.#ended(at, link);
-            return [{ act: 'close', link, code: CLOSE }];
+            return [
+                { act: 'close', link, code: CLOSE },
+                ...this.#ended(at, link, { kind: 'asked' }),
+            ];
         }
         if (kind !== undefined && id !== undefined) {
             return [{ act: 'envelope', envelope: enveloped(frame, root, kind, id) }];
@@ -549,14 +563,21 @@ export class Session {
     }
 
     /**
-     * What to do now that the connection `link` closed, was lost or never opened: go on over the one
-     * that was to take over from it, or ask for another after a wait. Slack keeps nothing of a
-     * connection, so how it closed changes nothing. The end of a connection the session closed
-     * itself, or no longer holds, changes nothing.
+     * What to do now that the connection `link` closed with `code`, or was lost or never opened with
+     * none: go on over the one that was to take over from it, or ask for another after a wait. Slack
+     * keeps nothing of a connection, so how it closed changes nothing but what the session says it
+     * was lost for. The end of a connection the session closed itself, or no longer holds, changes
+     * nothing.
      */
-    closed(now: Date, link: number): Effect[] {
-        this.#ended(millis(now), link);
-        return [];
+    closed(now: Date, link: number, code?: number): Effect[] {
+        if (code !== undefined && (!Number.isInteger(code) || code < 0 || code > 0xffff)) {
+            throw new RangeError(`a close code is a number from 0 to 65535, not ${code}`);
+        }
+        return this.#ended(
+            millis(now),
+            link,
+            code === undefined ? { kind: 'closed' } : { kind: 'closed', code },
+        );
     }
 
     /**
@@ -569,8 +590,8 @@ export class Session {
         const effects: Effect[] = [];
         for (const socket of [this.#fresh, this.#live]) {
             if (socket?.greeting !== undefined && socket.greeting <= at) {
-                this.#ended(at, socket.link);
-                effects.push({ act: 'close', link: socket.link, code: CLOSE });
+                const lost = this.#ended(at, socket.link, { kind: 'ungreeted' });
+                effects.push({ act: 'close', link: socket.link, code: CLOSE }, ...lost);
             }
         }
         const renewing = this.#renewing();
@@ -629,21 +650,23 @@ export class Session {
     }
 
     /**
-     * The connection `link` ended at `at`: the one that was to take over from it does, where it was
-     * the one the session holds, and the session asks for another after a wait where none is left to
-     * take over and it is not after one already.
+     * The connection `link` ended at `at`, for `cause`: the one that was to take over from it does,
+     * where it was the one the session holds, and the session asks for another after a wait where
+     * none is left to take over and it is not after one already, which it says.
      */
-    #ended(at: number, link: number): void {
+    #ended(at: number, link: number, cause: Lost): Effect[] {
         if (this.#live?.link === link) {
             this.#live = this.#fresh;
             this.#fresh = undefined;
-            if (this.#live === undefined && this.#state.at === 'settled') {
-                this.#wait(at, undefined);
-            }
-        } else if (this.#fresh?.link === link) {
-            this.#fresh = undefined;
-            this.#wait(at, undefined);
+            return this.#live === undefined && this.#state.at === 'settled'
+                ? [this.#wait(at, undefined, link, cause)]
+                : [];
         }
+        if (this.#fresh?.link === link) {
+            this.#fresh = undefined;
+            return [this.#wait(at, undefined, link, cause)];
+        }
+        return [];
     }
 
     /** Stops for good, closing every connection the session holds, and says why where it was not asked to. */
@@ -660,14 +683,16 @@ export class Session {
         return effects;
     }
 
-    /** Waits before asking again: as long as Slack `named`, where that is longer than the session's own wait. */
-    #wait(at: number, named: number | undefined): void {
+    /**
+     * Waits before asking again: as long as Slack `named`, where that is longer than the session's
+     * own wait; and says so, with the connection `link` lost for `cause`.
+     */
+    #wait(at: number, named: number | undefined, link: number | undefined, cause: Lost): Effect {
         const own = this.#settings.backoff.wait(this.#failures, draw(this.#random));
         this.#failures = Math.min(this.#failures + 1, MOST_U32);
-        this.#state = {
-            at: 'waiting',
-            until: later(at, named === undefined ? own : Math.max(named, own)),
-        };
+        const wait = named === undefined ? own : Math.max(named, own);
+        this.#state = { at: 'waiting', until: later(at, wait) };
+        return { act: 'lost', link, cause, wait };
     }
 
     /** What `answer` says of the connection asked for. */
@@ -676,40 +701,41 @@ export class Session {
             // Neither a request the policy refused nor one no client sends is answered by asking again.
             return refusedBeforeSending(answer)
                 ? { stop: new GatewayError('unreachable') }
-                : { again: undefined };
+                : { again: undefined, cause: { kind: 'unanswered', unanswered: answer } };
         }
         const { status } = answer;
+        const unaddressed = { again: undefined, cause: { kind: 'unaddressed', status } } as const;
         if (status === 401 || status === 403) {
             return { stop: new GatewayError('refused', { status }) };
         }
         if (status === 429) {
-            return { again: retryAfter(answer) };
+            return { ...unaddressed, again: retryAfter(answer) };
         }
         if (status < 200 || status > 299) {
-            return { again: undefined };
+            return unaddressed;
         }
         const body = bodyText(answer);
         if (body === undefined) {
-            return { again: undefined };
+            return unaddressed;
         }
         let root: Node;
         try {
             root = read(body, new Limits().bytes(MOST_ANSWER_BYTES).depth(16));
         } catch {
-            return { again: undefined };
+            return unaddressed;
         }
         if (boolOf(member(root, 'ok')) !== true) {
             return notOpened(answer, root);
         }
         const address = textOf(member(root, 'url'));
         if (address === undefined) {
-            return { again: undefined };
+            return unaddressed;
         }
         let url: URL;
         try {
             url = wss(address);
         } catch {
-            return { again: undefined };
+            return unaddressed;
         }
         return under(url, this.#settings.domains)
             ? { at: ticketed(address) }
@@ -739,15 +765,23 @@ inspectedAs(Session, 'Session', (one) => one.toJSON());
 
 /**
  * What `answer`, whose body `root` says it is not `ok`, says of the connection asked for: the token
- * refused, a wait the rate limit asks for, or another try.
+ * refused, a wait the rate limit asks for, or another try, naming the code Slack named where it is a
+ * short word.
  */
 function notOpened(answer: HttpResponse, root: Node): Opened {
-    const code = textOf(member(root, 'error'));
-    // Each code read here is a short word, as `MOST_CODE` bounds one.
+    const named = textOf(member(root, 'error'));
+    const code = named !== undefined && isCode(named) ? named : undefined;
+    const { status } = answer;
     if (code !== undefined && REFUSED.has(code)) {
-        return { stop: new GatewayError('refused', { status: answer.status, said: code }) };
+        return { stop: new GatewayError('refused', { status, said: code }) };
     }
-    return { again: code === 'ratelimited' ? retryAfter(answer) : undefined };
+    return {
+        again: code === 'ratelimited' ? retryAfter(answer) : undefined,
+        cause:
+            code === undefined
+                ? { kind: 'unaddressed', status }
+                : { kind: 'unaddressed', status, said: code },
+    };
 }
 
 /** The envelope `root` is, of `kind`, by `id`. */
