@@ -30,6 +30,16 @@ export const admin: Family = {
         '-repositories-',
         '-custom-properties-',
     ],
-    calls: ['installations', 'user_installations', 'app_by_slug', 'namespace'],
+    calls: [
+        'installations',
+        'user_installations',
+        'app_by_slug',
+        'namespace',
+        'own_access',
+        'permission',
+        'member_access',
+        'user_id',
+        'token_self',
+    ],
     done: false,
 };
