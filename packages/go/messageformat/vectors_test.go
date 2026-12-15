@@ -518,9 +518,9 @@ func option(options map[string]messageformat.Input, name string) string {
 	}
 }
 
-// arguments are the values a vector names for a message's variables: a
+// variables are the values a vector names for a message's variables: a
 // number written as an object, a list of texts, or the value as it is.
-func arguments(asked map[string]any) (map[string]any, error) {
+func variables(asked map[string]any) (map[string]any, error) {
 	values := map[string]any{}
 	for name, one := range vectors.Object(asked["arguments"]) {
 		if held, ok := one.(map[string]any); ok {
@@ -569,7 +569,7 @@ func outcome(formatter *messageformat.Formatter, text string, syntax messageform
 // formatted is what is asked of a message that is written: all that
 // expected has.
 func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[string]any) (any, error) {
-	values, err := arguments(asked)
+	values, err := variables(asked)
 	if err != nil {
 		return nil, err
 	}
