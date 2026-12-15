@@ -16,6 +16,19 @@ export interface Options {
      */
     readonly marker?: string | undefined;
     /**
+     * Whether each known value that has a name is written as `[REDACTED:NAME]`, the name it was
+     * learned under, so a log says which secret was withheld without showing it. No, unless it is
+     * given.
+     *
+     * A name is shown where it is one to 64 ASCII letters, digits, `-`, `.` and `_`. A value of any
+     * other name, or of none, is written as the marker, and so is a marker that stands for known
+     * values of different names: a name that could hold anything could hold a secret, or the end of
+     * a marker. What a key or a shape takes is written as the marker, unless it is a named value as
+     * well. A named marker is spelled as a secret is shown, whatever the marker, and one already in
+     * a text is left as it is, as the marker is.
+     */
+    readonly namedKnown?: boolean | undefined;
+    /**
      * The keys whose value is removed, and no others. The sets `credentials` and `private_content`,
      * unless it is given.
      */

@@ -16,6 +16,28 @@ export interface Mark {
     end: number;
     readonly order: number;
     readonly taken: boolean;
+    shown: Shown;
+}
+
+/**
+ * Which marker a mark is written as, by the known values it stands for, where the redactor names
+ * them: `open` where no known value of a name is in it, the named marker itself where every known
+ * value in it has that one name, and `plain` where values of different names are in it, or one of
+ * none, as a name would say less than is so. What a key or a shape takes beside them changes
+ * nothing: the value is still the named one. A redactor holds each named marker once, so two are
+ * of one name where they are the same one.
+ */
+export type Shown = 'open' | 'plain' | Uint8Array;
+
+/** How a mark that is `one` is written once `other` is in it as well. */
+export function shownWith(one: Shown, other: Shown): Shown {
+    if (one === 'open') {
+        return other;
+    }
+    if (other === 'open' || one === other) {
+        return one;
+    }
+    return 'plain';
 }
 
 /**
@@ -39,9 +61,10 @@ export class Places {
 
     /**
      * The places after a reading of the text as it reads now, `length` bytes, wrote `marks`, each a
-     * marker of `marker` bytes. A mark that was a marker already is the same bytes again.
+     * marker as many bytes long as `marker` answers for it. A mark that was a marker already is the
+     * same bytes again.
      */
-    read(marks: readonly Mark[], length: number, marker: number): void {
+    read(marks: readonly Mark[], length: number, marker: (mark: Mark) => number): void {
         const pieces: Piece[] = [];
         let at = 0;
         let written = 0;
@@ -49,8 +72,9 @@ export class Places {
             written = this.#copied([at, mark.start], written, pieces);
             if (mark.taken) {
                 const given: Range = [this.#start(mark.start), this.#end(mark.end)];
-                pieces.push({ now: [written, written + marker], given, taken: true });
-                written += marker;
+                const end = written + marker(mark);
+                pieces.push({ now: [written, end], given, taken: true });
+                written = end;
             } else {
                 written = this.#copied([mark.start, mark.end], written, pieces);
             }

@@ -27,6 +27,7 @@ export class Own implements Engine {
             options.known ?? [],
             listed(options.keys ?? SHIPPED),
             (options.shapes ?? shapes).map((shape) => new Compiled(shape)),
+            options.namedKnown ?? false,
         );
     }
 

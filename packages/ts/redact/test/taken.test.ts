@@ -5,7 +5,7 @@ import { Redactor, shapes } from '../src/index.ts';
 import { listed } from '../src/keys.ts';
 import { Rules } from '../src/rules.ts';
 import { Compiled } from '../src/shape.ts';
-import { type Mark, Places } from '../src/taken.ts';
+import { type Mark, Places, shownWith } from '../src/taken.ts';
 import { parts } from './rust.ts';
 import { joined, known, utf8 } from './texts.ts';
 
@@ -14,6 +14,7 @@ const mark = (start: number, end: number, taken: boolean): Mark => ({
     end,
     order: 2,
     taken,
+    shown: 'open',
 });
 
 const taken = (redactor: Redactor, text: string): string[] =>
@@ -23,19 +24,19 @@ test('a marker stands for what it took through every reading', () => {
     // `ab secret cd` read as `ab [X] cd`, then `ab [X] cd` read as `[X]`, the whole of it, where a
     // marker of three bytes stands.
     const places = new Places(12);
-    places.read([mark(3, 9, true)], 12, 3);
+    places.read([mark(3, 9, true)], 12, () => 3);
     expect(places.taken()).toEqual([[3, 9]]);
-    places.read([mark(0, 9, true)], 9, 3);
+    places.read([mark(0, 9, true)], 9, () => 3);
     expect(places.taken()).toEqual([[0, 12]]);
 });
 
 test('a marker that was there is no place of its own', () => {
     // `[X] a secret` read as `[X] a [X]`, the first written back.
     const places = new Places(12);
-    places.read([mark(0, 3, false), mark(6, 12, true)], 12, 3);
+    places.read([mark(0, 3, false), mark(6, 12, true)], 12, () => 3);
     expect(places.taken()).toEqual([[6, 12]]);
     // And then `[X] a [X]` as `[X][X]`, its middle taken.
-    places.read([mark(0, 3, false), mark(3, 6, true), mark(6, 9, false)], 9, 3);
+    places.read([mark(0, 3, false), mark(3, 6, true), mark(6, 9, false)], 9, () => 3);
     expect(places.taken()).toEqual([
         [3, 6],
         [6, 12],
@@ -46,8 +47,8 @@ test('a mark that starts inside a marker stands from where what that marker took
     // `ab secret cd` read as `ab [X] cd`, then from the `X` on taken as `ab [[X]`: the `[` kept
     // still stands for the secret, and the new marker for it and all after.
     const places = new Places(12);
-    places.read([mark(3, 9, true)], 12, 3);
-    places.read([mark(4, 9, true)], 9, 3);
+    places.read([mark(3, 9, true)], 12, () => 3);
+    places.read([mark(4, 9, true)], 9, () => 3);
     expect(places.taken()).toEqual([
         [3, 9],
         [3, 12],
@@ -57,14 +58,14 @@ test('a mark that starts inside a marker stands from where what that marker took
 test('a mark past every piece stands where it is', () => {
     // An empty text read once has no pieces, so an empty mark at its end is past all of them.
     const places = new Places(0);
-    places.read([], 0, 3);
-    places.read([mark(0, 0, true)], 0, 3);
+    places.read([], 0, () => 3);
+    places.read([mark(0, 0, true)], 0, () => 3);
     expect(places.taken()).toEqual([[0, 0]]);
 });
 
 test('markers side by side are two places', () => {
     const places = new Places(4);
-    places.read([mark(0, 2, true), mark(2, 4, true)], 4, 5);
+    places.read([mark(0, 2, true), mark(2, 4, true)], 4, () => 5);
     expect(places.taken()).toEqual([
         [0, 2],
         [2, 4],
@@ -73,8 +74,8 @@ test('markers side by side are two places', () => {
 
 test('a marker read again as it was stands for what it stood for, once', () => {
     const places = new Places(4);
-    places.read([mark(0, 2, true), mark(2, 4, true)], 4, 5);
-    places.read([mark(5, 10, false)], 10, 5);
+    places.read([mark(0, 2, true), mark(2, 4, true)], 4, () => 5);
+    places.read([mark(5, 10, false)], 10, () => 5);
     expect(places.taken()).toEqual([
         [0, 2],
         [2, 4],
@@ -84,9 +85,9 @@ test('a marker read again as it was stands for what it stood for, once', () => {
 test('what is kept of a reading is followed through the next', () => {
     // `ab secret cd` read as `ab [X] cd`, then as `[X]b [X] cd`, and then its `c` taken.
     const places = new Places(12);
-    places.read([mark(3, 9, true)], 12, 3);
-    places.read([mark(0, 1, true)], 9, 3);
-    places.read([mark(9, 10, true)], 11, 3);
+    places.read([mark(3, 9, true)], 12, () => 3);
+    places.read([mark(0, 1, true)], 9, () => 3);
+    places.read([mark(9, 10, true)], 11, () => 3);
     expect(places.taken()).toEqual([
         [0, 1],
         [3, 9],
@@ -97,8 +98,8 @@ test('what is kept of a reading is followed through the next', () => {
 test('a mark that starts right after a marker stands from where what follows it starts', () => {
     // `ab secret cd` read as `ab [X] cd`, then ` c` taken.
     const places = new Places(12);
-    places.read([mark(3, 9, true)], 12, 3);
-    places.read([mark(6, 8, true)], 9, 3);
+    places.read([mark(3, 9, true)], 12, () => 3);
+    places.read([mark(6, 8, true)], 9, () => 3);
     expect(places.taken()).toEqual([
         [3, 9],
         [9, 11],
@@ -151,4 +152,28 @@ test('the text with a marker for each range taken is the redacted text', () => {
             expect(written, part).toBe(redacted ? lossy(redacted) : lossy(text));
         }
     }
+});
+
+test('a mark is named where every named value in it has the one name', () => {
+    const [one, two] = [utf8('[REDACTED:ONE]'), utf8('[REDACTED:TWO]')];
+    expect(shownWith('open', 'open')).toBe('open');
+    expect(shownWith('open', one)).toBe(one);
+    expect(shownWith(one, 'open')).toBe(one);
+    expect(shownWith(one, one)).toBe(one);
+    expect(shownWith(one, two)).toBe('plain');
+    expect(shownWith(one, 'plain')).toBe('plain');
+    expect(shownWith('plain', one)).toBe('plain');
+    expect(shownWith('plain', 'open')).toBe('plain');
+});
+
+test('each marker is as long as it is written', () => {
+    // `a xx b yy` read as `a [X:LONG] b [X]`, and then that as `[X]`, the whole of it.
+    const places = new Places(9);
+    places.read([mark(2, 4, true), mark(7, 9, true)], 9, ({ start }) => (start === 2 ? 8 : 3));
+    expect(places.taken()).toEqual([
+        [2, 4],
+        [7, 9],
+    ]);
+    places.read([mark(0, 16, true)], 16, () => 3);
+    expect(places.taken()).toEqual([[0, 9]]);
 });

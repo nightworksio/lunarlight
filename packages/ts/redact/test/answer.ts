@@ -207,9 +207,10 @@ function streamed(redactor: Redactor, pieces: readonly Uint8Array[], longestLine
 }
 
 function rules(given: Fields): Options {
-    fields(given, ['marker', 'keys', 'shapes', 'known']);
+    fields(given, ['marker', 'named_known', 'keys', 'shapes', 'known']);
     return {
         marker: optional(given['marker']),
+        namedKnown: given['named_known'] === undefined ? undefined : given['named_known'] === true,
         keys: given['keys'] === undefined ? undefined : keys(fields(given['keys'])),
         shapes: given['shapes'] === undefined ? undefined : list(given['shapes']).map(shape),
         known: list(given['known']).map((known) => {

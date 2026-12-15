@@ -13,6 +13,7 @@ import {
     TooMany,
     shapes,
 } from '../src/index.ts';
+import { READINGS, Rules } from '../src/rules.ts';
 import { joined, known, utf8 } from './texts.ts';
 
 const standard = new Redactor();
@@ -538,4 +539,40 @@ test('a marker of its own stands for what cannot be read', () => {
         round: ['[X]'],
         password: '[X]',
     });
+});
+
+test('a named known value is written by its name where the rules name them', () => {
+    const values = [
+        { value: 'hunter2', name: 'SMTP_PASSWORD' },
+        { value: 'swordfish', name: 'a name' },
+        { value: 'opensesame' },
+    ];
+    const text = 'hunter2 swordfish opensesame';
+    expect(redacted({ known: values, namedKnown: true }, text)).toEqual([
+        '[REDACTED:SMTP_PASSWORD] [X] [X]',
+        { known: 1, 'known:SMTP_PASSWORD': 1, 'known:a name': 1 },
+    ]);
+    expect(redacted({ known: values }, text)[0]).toBe('[X] [X] [X]');
+    const long = { value: 'hunter2', name: 'N'.repeat(65) };
+    expect(redacted({ known: [long], namedKnown: true }, 'hunter2')[0]).toBe('[X]');
+    const wide = { value: 'hunter2', name: 'caf\u00e9' };
+    expect(redacted({ known: [wide], namedKnown: true }, 'hunter2')[0]).toBe('[X]');
+    const empty = { value: 'hunter2', name: '' };
+    expect(redacted({ known: [empty], namedKnown: true }, 'hunter2')[0]).toBe('[X]');
+});
+
+test('a named marker already there is a wall, and one of a marker of its own is one wall with it', () => {
+    const options = { known: [{ value: 'hunter2', name: 'DB' }], namedKnown: true, marker: 'DB]' };
+    const text = 'a hunter2 [REDACTED:DB] DB] [REDACTED:OTHER]';
+    const once = '[REDACTED:DB]';
+    expect(redacted(options, text)).toEqual([
+        `a ${once} ${once} DB] [REDACTED:OTHER]`,
+        { 'known:DB': 1 },
+    ]);
+});
+
+test('a line left after the last reading is written as the marker', () => {
+    const rules = new Rules('[X]', [{ value: 'hunter2', name: 'DB' }], [], [], true);
+    const written = rules.redacted(utf8('hunter2 and more'), READINGS, new Map());
+    expect(written).toEqual(utf8('[X]'));
 });

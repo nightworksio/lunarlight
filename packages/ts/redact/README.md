@@ -23,6 +23,12 @@ the keys of the sets `credentials` and `private_content`, and the shapes in
 `shapes`. Text is read as UTF-8, so a length or half a character means what it
 means in Rust.
 
+With `namedKnown: true`, a known value with a name is written as
+`[REDACTED:NAME]`, so a log says which secret was withheld without showing it.
+A name is shown where it is 1 to 64 ASCII letters, digits, `-`, `.` and `_`;
+any other, or none, is written as the marker, and so is one marker for values
+of different names.
+
 A shape with a `checksum` fires only where what it finds starts with a value
 that holds to it: `iban`, an IBAN by its country's length and mod 97, and
 `bsn`, a Dutch BSN by the 11-test. Both ship among `shapes`, as `iban` and

@@ -7,7 +7,7 @@ import * as fields from '../src/fields.ts';
 import * as flags from '../src/flags.ts';
 import * as keys from '../src/keys.ts';
 import { Learned } from '../src/learned.ts';
-import { READINGS } from '../src/rules.ts';
+import { LONGEST_SHOWN_NAME, READINGS, SHOWN_NAME_SIGNS } from '../src/rules.ts';
 import { LOOK } from '../src/scan.ts';
 import { ESCAPED, RANDOM, SEGMENT, SLASH, shapes } from '../src/shape.ts';
 import { LONGEST } from '../src/stream.ts';
@@ -68,6 +68,8 @@ test.each([
     ['FULL', block.FULL],
     ['RUN', block.RUN],
     ['READINGS', READINGS],
+    ['LONGEST_SHOWN_NAME', LONGEST_SHOWN_NAME],
+    ['SHOWN_NAME_SIGNS', SHOWN_NAME_SIGNS],
     ['LONGEST', LONGEST],
     ['LONGEST_EDGE', block.LONGEST_EDGE],
     ['MARGIN_SECONDS', Learned.MARGIN],

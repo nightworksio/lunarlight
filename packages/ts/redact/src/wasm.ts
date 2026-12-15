@@ -210,9 +210,14 @@ class Streamed implements Stream {
  * a caller's object holds is passed over here as it is by the package's own code. Each value they
  * know is added to `values`, with its name at the same place in `names`, and named by its place.
  */
-function written({ marker, keys, shapes, known }: Options, values: string[], names: Named): object {
+function written(
+    { marker, namedKnown, keys, shapes, known }: Options,
+    values: string[],
+    names: Named,
+): object {
     return {
         marker,
+        named_known: namedKnown,
         keys: keys && {
             sets: keys.sets,
             named: keys.named,
