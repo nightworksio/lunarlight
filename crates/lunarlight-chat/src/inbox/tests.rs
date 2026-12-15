@@ -9,7 +9,7 @@ use lunarlight_webhook::{Keys, verify};
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::{MOST_DISCORD_CONTENT_CHARS, Target};
+use crate::{MOST_DISCORD_CONTENT_CHARS, MOST_TEAMS_BOT_BYTES, Target};
 
 /// Slack's published example of a signed slash command
 /// (<https://docs.slack.dev/authentication/verifying-requests-from-slack>).
@@ -913,6 +913,31 @@ fn an_answer_to_teams_carries_the_bot_s_token_to_its_own_origin_alone() {
             .reason(),
         Kind::BadUrl
     );
+}
+
+#[test]
+fn a_teams_answer_is_counted_in_bytes_of_utf_16() {
+    let origin = &public();
+    let asked = command(Some(
+        teams::read(origin, Some(SERVICE), activity().to_string().as_bytes()).unwrap(),
+    ));
+    let bot = Target::teams_bot(
+        Cloud::Public.service(),
+        secret("hidden"),
+        "19:abc@thread.tacv2",
+    )
+    .unwrap();
+    // Over 40,000 units of UTF-16 fit in 80,000 units, but not in 80,000
+    // bytes of UTF-16, so the answer is cut between its two paragraphs.
+    let paragraph = "word ".repeat(4_200);
+    let markdown = format!("{}\n\n{}", paragraph.trim_end(), paragraph.trim_end());
+    assert!(markdown.encode_utf16().count() > 40_000);
+    let requests = bot.answer(asked.reply(), &markdown, Seen::Asker).unwrap();
+    assert_eq!(requests.len(), 2);
+    for request in &requests {
+        let body = std::str::from_utf8(&request.body).unwrap();
+        assert!(body.encode_utf16().count() * 2 <= MOST_TEAMS_BOT_BYTES);
+    }
 }
 
 #[test]

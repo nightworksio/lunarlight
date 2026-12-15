@@ -53,7 +53,10 @@ impl Target {
     /// a transaction id drawn from the command, and may be sent again. A
     /// Teams answer replies to the activity, through the service it named,
     /// with the bot's token, which goes to the target's own service origin
-    /// alone.
+    /// alone. A Matrix or Teams answer is held to the target's
+    /// [`Limits::message`](crate::Limits::message) where it is set, as a
+    /// post is, and a Teams answer is counted in bytes of UTF-16, as the
+    /// Bot Framework counts it.
     ///
     /// # Errors
     ///
@@ -77,13 +80,23 @@ impl Target {
                 .length(Measure::Chars, MOST_DISCORD_CONTENT_CHARS)
                 .chunk(markdown),
             To::Matrix { event, thread, .. } => {
+                let most = self
+                    .limits
+                    .most_message()
+                    .unwrap_or(MOST_MATRIX_CONTENT_BYTES);
                 profile.chunk_fitting(markdown, |message: &Message, _: Part| {
-                    matrix(message, event, thread.as_deref()).len() <= MOST_MATRIX_CONTENT_BYTES
+                    matrix(message, event, thread.as_deref()).len() <= most
                 })
             }
+            // The Bot Framework counts a message in bytes of UTF-16, two to
+            // each unit, as a post's is counted.
             To::Teams { activity, .. } => {
+                let most = self.limits.most_message().unwrap_or(MOST_TEAMS_BOT_BYTES);
                 profile.chunk_fitting(markdown, |message: &Message, _: Part| {
-                    Measure::Utf16.count(&teams(message, activity)) <= MOST_TEAMS_BOT_BYTES
+                    Measure::Utf16
+                        .count(&teams(message, activity))
+                        .saturating_mul(2)
+                        <= most
                 })
             }
         }
