@@ -655,7 +655,7 @@ fn pack(profile: &Profile, pieces: &[Piece], test: Fits<'_>) -> Vec<Message> {
 /// The most of `available` units for which `fits` holds, where it holds
 /// for every count up to one it fails at: found by doubling, then halving,
 /// so each try measures at most about twice what fits.
-fn longest(available: usize, fits: &dyn Fn(usize) -> bool) -> usize {
+pub(crate) fn longest(available: usize, fits: &dyn Fn(usize) -> bool) -> usize {
     let mut good = 0;
     let mut bad = None;
     for doubling in 0..usize::BITS {

@@ -1,0 +1,32 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/chunk/markdown-cut-with-a-last-resort",
+  "input": {
+    "text": "see [the notes](https://example.org/n) now",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 21
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": [
+        {
+          "body": "see the notes",
+          "html": null
+        },
+        {
+          "body": "https://example.org/n",
+          "html": null
+        },
+        {
+          "body": "now",
+          "html": null
+        }
+      ],
+      "refused": null
+    }
+  }
+}

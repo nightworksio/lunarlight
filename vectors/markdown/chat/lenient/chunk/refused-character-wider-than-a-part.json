@@ -1,0 +1,37 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/chunk/refused-character-wider-than-a-part",
+  "input": {
+    "text": "a*b",
+    "profile": {
+      "escape": "backslash",
+      "length": {
+        "measure": "chars",
+        "most": 1
+      }
+    },
+    "limits": {
+      "bytes": 1,
+      "depth": 128
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": [
+        {
+          "body": "a",
+          "html": null
+        },
+        {
+          "body": "\\*",
+          "html": null
+        },
+        {
+          "body": "b",
+          "html": null
+        }
+      ],
+      "refused": "too_large"
+    }
+  }
+}

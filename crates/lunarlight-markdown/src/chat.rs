@@ -12,6 +12,11 @@
 //! link, that no part holds is refused, or cut after all where the
 //! profile's [`LastResort`] says so.
 //!
+//! A caller that has to send something whatever the text holds writes it
+//! with [`Profile::convert_or_literal`] or cuts it with
+//! [`Profile::chunk_or_literal`]: Markdown that is refused is written as
+//! its text, as `literal` writes it, and the [`Written`] says why.
+//!
 //! What is written is inert, whoever wrote the Markdown: it mentions no
 //! one and leads nowhere it does not show. Raw HTML is shown as its text, a
 //! link to anything but the web or mail keeps only its text, an image is a
@@ -34,8 +39,10 @@ pub(crate) mod examples;
 mod html;
 #[cfg(test)]
 pub(crate) mod inert;
+mod lenient;
 mod profile;
 
+pub use lenient::Written;
 /// How a target counts the length of a message, as `lunarlight-lines`
 /// counts a text's, so a caller names it from the crate it configures.
 pub use lunarlight_lines::Measure;

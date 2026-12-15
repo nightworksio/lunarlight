@@ -4,7 +4,9 @@
 //! counts them. There is always a part, and a text is refused only for a
 //! piece that cannot be cut, or for what `convert` refuses. Where the
 //! profile cuts as a last resort, no piece is refused, and a part that
-//! does not fit shows one character alone.
+//! does not fit shows one character alone. Cut whatever it holds, a text
+//! is never refused, has a part, and is written as itself exactly where
+//! `convert` refuses it, each part fitting but a character of its own.
 
 #![no_main]
 
@@ -69,6 +71,19 @@ fuzz_target!(|data: &[u8]| {
             );
             assert!(error.at() <= text.len(), "{error:?}");
         }
+    }
+
+    let lenient = profile.chunk_or_literal(text);
+    assert_ne!(lenient.written().len(), 0);
+    assert_eq!(lenient.refused().is_some(), profile.convert(text).is_err());
+    for (index, part) in lenient.written().iter().enumerate() {
+        let room = if index == 0 { first } else { rest };
+        let alone = one(part, profile.escape());
+        assert!(
+            part.size(measure) <= room || alone,
+            "part {index}: {part:?}"
+        );
+        assert_eq!(part.html().is_some(), profile.writes_html());
     }
 });
 

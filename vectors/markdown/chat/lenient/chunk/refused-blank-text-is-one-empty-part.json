@@ -1,0 +1,28 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/chunk/refused-blank-text-is-one-empty-part",
+  "input": {
+    "text": " \n\n ",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 4
+      }
+    },
+    "limits": {
+      "bytes": 1,
+      "depth": 128
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": [
+        {
+          "body": "",
+          "html": null
+        }
+      ],
+      "refused": "too_large"
+    }
+  }
+}

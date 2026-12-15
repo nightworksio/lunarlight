@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/convert/loose-underline-written-as-its-text",
+  "input": {
+    "text": "[a]: https://example.org/a\n===\n@b\n===",
+    "profile": {}
+  },
+  "expect": {
+    "ok": {
+      "written": {
+        "body": "[a]: https://example.org/a\n===\n@\u200bb\n===",
+        "html": null
+      },
+      "refused": "loose_underline"
+    }
+  }
+}

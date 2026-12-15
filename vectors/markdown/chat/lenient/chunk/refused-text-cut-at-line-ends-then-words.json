@@ -1,0 +1,40 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/chunk/refused-text-cut-at-line-ends-then-words",
+  "input": {
+    "text": "> > > deep quote\nand more text",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 12
+      }
+    },
+    "limits": {
+      "bytes": 262144,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": [
+        {
+          "body": "> > > deep",
+          "html": null
+        },
+        {
+          "body": "quote",
+          "html": null
+        },
+        {
+          "body": "and more",
+          "html": null
+        },
+        {
+          "body": "text",
+          "html": null
+        }
+      ],
+      "refused": "too_deep"
+    }
+  }
+}

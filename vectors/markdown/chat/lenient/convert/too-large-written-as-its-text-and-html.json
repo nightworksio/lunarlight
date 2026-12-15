@@ -1,0 +1,23 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/convert/too-large-written-as-its-text-and-html",
+  "input": {
+    "text": "**hi** <b>@all</b>",
+    "profile": {
+      "html": true
+    },
+    "limits": {
+      "bytes": 4,
+      "depth": 128
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": {
+        "body": "**hi** <b>@\u200ball</b>",
+        "html": "**hi** &lt;b&gt;@\u200ball&lt;/b&gt;"
+      },
+      "refused": "too_large"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/convert/open-block-written-as-its-text",
+  "input": {
+    "text": "1. ~~~\n- *a*",
+    "profile": {
+      "escape": "backslash",
+      "emphasis": "*"
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": {
+        "body": "1\\. \\~\\~\\~\n\\- \\*a\\*",
+        "html": null
+      },
+      "refused": "open_block"
+    }
+  }
+}

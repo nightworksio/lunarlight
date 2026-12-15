@@ -3,6 +3,7 @@
 
 use lunarlight_lines::Measure;
 
+use super::lenient::Written;
 use crate::{Error, Limits};
 
 /// What [`Profile::chunk`] does with a piece it never cuts, a grapheme or
@@ -529,6 +530,56 @@ impl Profile {
         fits: impl Fn(&Message, Part) -> bool,
     ) -> Result<Vec<Message>, Error> {
         super::chunk::chunk(self, markdown, &fits, None)
+    }
+
+    /// `markdown` as one message in this markup, as
+    /// [`convert`](Self::convert) writes it, or, where that refuses it, the
+    /// whole text shown as it is, as [`literal`](Self::literal) writes it.
+    /// For a caller that has to send something whatever the text holds:
+    /// [`Written::refused`] says why the text was written as itself.
+    #[must_use]
+    pub fn convert_or_literal(&self, markdown: &str) -> Written<Message> {
+        super::lenient::convert(self, markdown)
+    }
+
+    /// `markdown` in this markup, cut as [`chunk`](Self::chunk) cuts it
+    /// with a piece no part holds cut as [`LastResort::Cut`] cuts it, or,
+    /// where [`convert`](Self::convert) refuses it, the whole text shown as
+    /// it is and cut as text: each part [`literal`](Self::literal) of the
+    /// longest run that fits, ended at a line's end, else before a word,
+    /// else between graphemes, else between characters, with the spaces
+    /// and line ends at its edges left out. A character no part holds is a
+    /// part of its own. It never fails, and there is always at least one
+    /// part; [`Written::refused`] says why the text was written as itself.
+    ///
+    /// ```
+    /// use lunarlight_markdown::Limits;
+    /// use lunarlight_markdown::chat::{Escape, Links, Measure, Profile};
+    ///
+    /// let profile = Profile::new(Escape::Neutral, Links::Spelled)
+    ///     .length(Measure::Chars, 12)
+    ///     .limits(Limits::default().depth(2));
+    /// let written = profile.chunk_or_literal("> > > deep quote\nand more text");
+    /// let parts: Vec<&str> = written.written().iter().map(|part| part.body()).collect();
+    /// assert_eq!(parts, ["> > > deep", "quote", "and more", "text"]);
+    /// assert_eq!(written.refused().map(|why| why.kind()), Some("too_deep"));
+    /// ```
+    #[must_use]
+    pub fn chunk_or_literal(&self, markdown: &str) -> Written<Vec<Message>> {
+        super::lenient::chunk(self, markdown, &|message, part| self.fits(message, part))
+    }
+
+    /// `markdown` cut as [`chunk_or_literal`](Self::chunk_or_literal) cuts
+    /// it, into parts that `fits` holds for, in place of the profile's
+    /// lengths, as [`chunk_fitting`](Self::chunk_fitting) asks it. It never
+    /// fails.
+    #[must_use]
+    pub fn chunk_fitting_or_literal(
+        &self,
+        markdown: &str,
+        fits: impl Fn(&Message, Part) -> bool,
+    ) -> Written<Vec<Message>> {
+        super::lenient::chunk(self, markdown, &fits)
     }
 
     /// Whether `message` fits this profile's [`length`](Self::length) as

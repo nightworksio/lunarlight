@@ -1,0 +1,32 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/chunk/fits/refused-text-measured-as-json",
+  "input": {
+    "text": "say \"hi\" to them",
+    "profile": {},
+    "limits": {
+      "bytes": 1,
+      "depth": 128
+    },
+    "fits": {
+      "measure": "bytes",
+      "first": 16,
+      "rest": 16
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": [
+        {
+          "body": "say \"hi\" to",
+          "html": null
+        },
+        {
+          "body": "them",
+          "html": null
+        }
+      ],
+      "refused": "too_large"
+    }
+  }
+}

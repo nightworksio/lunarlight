@@ -1,0 +1,33 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/chunk/refused-text-with-html-measured-with-it",
+  "input": {
+    "text": "a <b> c",
+    "profile": {
+      "html": true,
+      "length": {
+        "measure": "bytes",
+        "most": 16
+      }
+    },
+    "limits": {
+      "bytes": 1,
+      "depth": 128
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": [
+        {
+          "body": "a <b>",
+          "html": "a &lt;b&gt;"
+        },
+        {
+          "body": "c",
+          "html": "c"
+        }
+      ],
+      "refused": "too_large"
+    }
+  }
+}

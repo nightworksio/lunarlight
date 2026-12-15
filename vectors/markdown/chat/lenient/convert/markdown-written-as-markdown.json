@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/convert/markdown-written-as-markdown",
+  "input": {
+    "text": "a *b* [c](https://example.org/c)",
+    "profile": {
+      "escape": "backslash",
+      "links": "bracketed",
+      "emphasis": "*"
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": {
+        "body": "a *b* c (<https://example.org/c>)",
+        "html": null
+      },
+      "refused": null
+    }
+  }
+}

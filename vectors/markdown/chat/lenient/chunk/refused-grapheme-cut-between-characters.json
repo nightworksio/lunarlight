@@ -1,0 +1,36 @@
+{
+  "component": "markdown",
+  "case": "chat/lenient/chunk/refused-grapheme-cut-between-characters",
+  "input": {
+    "text": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+    "profile": {
+      "length": {
+        "measure": "utf16",
+        "most": 3
+      }
+    },
+    "limits": {
+      "bytes": 1,
+      "depth": 128
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": [
+        {
+          "body": "\ud83d\udc68\u200d",
+          "html": null
+        },
+        {
+          "body": "\ud83d\udc69\u200d",
+          "html": null
+        },
+        {
+          "body": "\ud83d\udc67",
+          "html": null
+        }
+      ],
+      "refused": "too_large"
+    }
+  }
+}

@@ -33,6 +33,12 @@
 //!   measure together at most `first` for the first part and `rest` for any
 //!   later one. A JSON string escapes `"` and `\` with a backslash, a line
 //!   end as `\n`, a tab as `\t`, and nothing else the cases hold.
+//! - `chat/lenient/convert/…` and `chat/lenient/chunk/…`: the `input` of
+//!   `chat/convert/` and `chat/chunk/`, written whatever it holds. `expect`
+//!   is `{ "ok": { "written", "refused" } }`: what was written, one message
+//!   or a list of them, and the kind of error the Markdown was refused for
+//!   and the text written as itself, or `null` where it was written as
+//!   Markdown.
 //! - `html/markdown/…`, `html/text/…` and `html/line/…`: `input` is
 //!   `{ "text", "limits" }`, the HTML, and `expect` is `{ "ok": "<what it
 //!   is read into>" }`.
@@ -66,7 +72,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_markdown::chat::{
-        Escape, Fences, Heading, LastResort, Links, Measure, Message, Part, Profile,
+        Escape, Fences, Heading, LastResort, Links, Measure, Message, Part, Profile, Written,
     };
     use lunarlight_markdown::mdast::Node;
     use lunarlight_markdown::{
@@ -337,6 +343,20 @@ mod runner {
                 None => profile.chunk(&input.text),
             };
             parts.map(|parts| parts.iter().map(message).collect())
+        } else if case.starts_with("chat/lenient/convert/") {
+            let written = input.profile().convert_or_literal(&input.text);
+            Ok(lenient(&written, message))
+        } else if case.starts_with("chat/lenient/chunk/") {
+            let profile = input.profile();
+            let written = match input.fits {
+                Some(fits) => profile.chunk_fitting_or_literal(&input.text, |message, part| {
+                    fits.holds(message, part)
+                }),
+                None => profile.chunk_or_literal(&input.text),
+            };
+            Ok(lenient(&written, |parts: &Vec<Message>| {
+                parts.iter().map(message).collect()
+            }))
         } else if case.starts_with("html/markdown/") {
             html::markdown(&input.text, input.limits()).map(Json::from)
         } else if case.starts_with("html/text/") {
@@ -398,6 +418,15 @@ mod runner {
         front
             .set(&input.text, &path, value, &input.reading())
             .map(Json::from)
+    }
+
+    /// What was written whatever the Markdown held, and why it was written
+    /// as itself, as a vector holds it.
+    fn lenient<T>(written: &Written<T>, write: impl Fn(&T) -> Json) -> Json {
+        json!({
+            "written": write(written.written()),
+            "refused": written.refused().map(Error::kind),
+        })
     }
 
     /// A message, as a vector holds it.
