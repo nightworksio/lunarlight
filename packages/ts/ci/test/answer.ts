@@ -5,7 +5,7 @@ import { exposedBody, type HttpRequest, type HttpResponse } from '@nightworksio/
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
-import { type Ask, Asking, idToken, inertJson, type Json } from '../src/index.ts';
+import { type Ask, Asking, idToken, inertJson } from '../src/index.ts';
 
 /** The places a refusal names beside its kind: the most bytes read of an answer too long. */
 export { mostBytesPlaces as places } from '../../tools/vectors.ts';
@@ -14,7 +14,7 @@ export { mostBytesPlaces as places } from '../../tools/vectors.ts';
 export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
     if (kind === 'json') {
-        return inertJson(fields(rest, ['value'])['value'] as Json);
+        return inertJson(text(fields(rest, ['text'])['text'])) ?? null;
     }
     if (kind !== 'id-token') {
         throw new TypeError(`no kind of case ${String(kind)}`);
