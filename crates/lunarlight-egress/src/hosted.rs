@@ -163,16 +163,19 @@ mod tests {
 
     #[test]
     fn a_policy_is_refused_for_what_the_host_decides() {
-        let unchecked = Policy::STANDARD.names_unchecked();
+        let unchecked = Policy::STANDARD.outward(Outward::NamesUnchecked);
         assert_eq!(refused(Policy::STANDARD), Some(Unkept::Names));
         assert_eq!(refused(unchecked.clone()), None);
-        assert_eq!(refused(Policy::STANDARD.internal_allowed()), None);
+        assert_eq!(
+            refused(Policy::STANDARD.outward(Outward::InternalAllowed)),
+            None
+        );
         assert_eq!(
             refused(unchecked.clone().special_use_looked_up()),
             Some(Unkept::SpecialUse)
         );
         let looked_up = Policy::STANDARD.special_use_looked_up();
-        assert_eq!(refused(looked_up.internal_allowed()), None);
+        assert_eq!(refused(looked_up.outward(Outward::InternalAllowed)), None);
         let pinned = Policy {
             pins: Some(vec![Pin::new([0; 32])]),
             ..unchecked.clone()

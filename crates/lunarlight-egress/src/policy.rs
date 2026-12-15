@@ -109,17 +109,35 @@ impl Policy {
         own: Vec::new(),
     };
 
-    /// The policy with internal addresses allowed, for a stack that calls its
-    /// own services.
+    /// The policy with a request let lead where `outward` says.
     ///
-    /// A URL anybody else may choose must not be sent under it. An
-    /// application that does both has two policies.
+    /// Where a request may lead is one setting, so it is said once:
+    /// [`Outward::Only`], the standard, refuses a host that stands for any
+    /// internal address, and is for a URL anybody else may choose;
+    /// [`Outward::NamesUnchecked`] judges only what the URL itself says, and
+    /// is for a host that looks names up itself and cannot be told where to
+    /// connect; and [`Outward::InternalAllowed`] refuses nothing for where it
+    /// leads, and is for a stack that calls its own services. Each variant
+    /// says what it keeps and what it does not. An application that sends
+    /// both a URL somebody else chose and a request to its own services has
+    /// two policies, since no one setting is right for both.
+    #[must_use]
+    pub fn outward(self, outward: Outward) -> Self {
+        Self { outward, ..self }
+    }
+
+    /// The policy with internal addresses allowed, as
+    /// [`outward`](Self::outward) sets them.
     #[must_use]
     pub fn internal_allowed(self) -> Self {
-        Self {
-            outward: Outward::InternalAllowed,
-            ..self
-        }
+        self.outward(Outward::InternalAllowed)
+    }
+
+    /// The policy with names left unchecked, as
+    /// [`outward`](Self::outward) leaves them.
+    #[must_use]
+    pub fn names_unchecked(self) -> Self {
+        self.outward(Outward::NamesUnchecked)
     }
 
     /// The policy with a special-use name looked up as any other name is,
@@ -172,19 +190,6 @@ impl Policy {
         self.own.iter().any(|own| ends_at(*own) == address)
     }
 
-    /// The policy with names left unchecked, for a host that looks them up
-    /// itself and cannot be told where to connect.
-    ///
-    /// This keeps less than the standard policy does:
-    /// [`Outward::NamesUnchecked`] says what.
-    #[must_use]
-    pub fn names_unchecked(self) -> Self {
-        Self {
-            outward: Outward::NamesUnchecked,
-            ..self
-        }
-    }
-
     /// The most bytes of a response's body this policy lets a request read.
     #[must_use]
     pub fn reads(&self) -> usize {
@@ -225,11 +230,16 @@ impl Default for Policy {
     }
 }
 
-/// Where a request may lead.
+/// Where a request may lead, which [`Policy::outward`] sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outward {
     /// Out on the internet only: a host that stands for any internal address
     /// is refused.
+    ///
+    /// Each name is looked up once, every address it stands for is judged,
+    /// and the request is held to the addresses that were, so a name that
+    /// answers differently the second time it is asked leads nowhere new.
+    /// It is the standard, and the one for a URL anybody else may choose.
     Only,
     /// Out on the internet as far as the URL itself says: an internal address
     /// written as the host is refused, and so is a special-use name,
@@ -240,12 +250,39 @@ pub enum Outward {
     /// owner points it at one. What a request may then reach is for the
     /// host's own network to decide.
     ///
-    /// It is for a host that gives an application no way to look a name up
-    /// and connect to what was found, as a Worker and a Spin component are.
-    /// An adapter that can do better refuses it.
+    /// It is for a host that looks names up itself and gives an application
+    /// no way to look a name up and connect to what was found, as a Worker
+    /// and a Spin component are. An adapter that can do better refuses it.
     NamesUnchecked,
-    /// Anywhere, the network this process is on included.
+    /// Anywhere, the network this process is on included: nothing is
+    /// refused for where it leads but by [`Policy::hosts`] and
+    /// [`Policy::own`], as each says, and no name is looked up.
+    ///
+    /// It is for a stack that calls its own services, loopback and the
+    /// private network among them. A URL anybody else may choose must not be
+    /// sent under it.
     InternalAllowed,
+}
+
+impl Outward {
+    /// Every place a policy may let a request lead.
+    pub const ALL: [Self; 3] = [Self::Only, Self::NamesUnchecked, Self::InternalAllowed];
+
+    /// Its name, in `snake_case`, as a vector and every language write it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Only => "only",
+            Self::NamesUnchecked => "names_unchecked",
+            Self::InternalAllowed => "internal_allowed",
+        }
+    }
+
+    /// The place [`name`](Self::name) names so, or `None`.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|outward| outward.name() == name)
+    }
 }
 
 /// Whether a request may lead to a special-use name, where internal
@@ -404,18 +441,39 @@ mod tests {
     }
 
     #[test]
-    fn leaving_names_unchecked_changes_nothing_else() {
+    fn setting_where_a_request_leads_changes_nothing_else() {
         let policy = Policy {
             redirects: 3,
             ..Policy::STANDARD
         };
-        assert_eq!(
-            policy.clone().names_unchecked(),
-            Policy {
-                outward: Outward::NamesUnchecked,
-                ..policy
-            }
-        );
+        for outward in Outward::ALL {
+            assert_eq!(
+                policy.clone().outward(outward),
+                Policy {
+                    outward,
+                    ..policy.clone()
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn where_a_request_leads_is_set_once_and_the_last_setting_holds() {
+        let unchecked = Policy::STANDARD.outward(Outward::NamesUnchecked);
+        let internal = unchecked.outward(Outward::InternalAllowed);
+        assert_eq!(internal.outward, Outward::InternalAllowed);
+        assert_eq!(internal.outward(Outward::Only), Policy::STANDARD);
+    }
+
+    #[test]
+    fn each_place_a_request_may_lead_is_named_once() {
+        let names = Outward::ALL.map(Outward::name);
+        assert_eq!(names, ["only", "names_unchecked", "internal_allowed"]);
+        for outward in Outward::ALL {
+            assert_eq!(Outward::named(outward.name()), Some(outward));
+        }
+        assert_eq!(Outward::named("Only"), None);
+        assert_eq!(Outward::named(""), None);
     }
 
     #[test]
@@ -429,21 +487,6 @@ mod tests {
             policy.clone().only(hosts.clone()),
             Policy {
                 hosts: Some(hosts),
-                ..policy
-            }
-        );
-    }
-
-    #[test]
-    fn allowing_internal_addresses_changes_nothing_else() {
-        let policy = Policy {
-            redirects: 3,
-            ..Policy::STANDARD
-        };
-        assert_eq!(
-            policy.clone().internal_allowed(),
-            Policy {
-                outward: Outward::InternalAllowed,
                 ..policy
             }
         );

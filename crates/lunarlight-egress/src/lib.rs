@@ -80,6 +80,8 @@ mod policy;
 mod problem;
 mod redirect;
 mod resolver;
+#[cfg(test)]
+mod tables;
 mod tunnel;
 
 pub use egress::{Egress, Following};

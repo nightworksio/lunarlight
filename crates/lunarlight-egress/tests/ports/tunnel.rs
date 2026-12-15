@@ -1,7 +1,7 @@
 //! A tunnel asked for with `CONNECT`, judged by the policy as a dial is.
 
 use lunarlight_egress::outward::Inward;
-use lunarlight_egress::{Egress, Hosts, Policy, Refused, Tunnel, Tunnels};
+use lunarlight_egress::{Egress, Hosts, Outward, Policy, Refused, Tunnel, Tunnels};
 use lunarlight_socket::{Dial, Dialer as _};
 use lunarlight_testkit::{FakeResolver, ScriptedDialer, ScriptedStream, answered};
 
@@ -89,19 +89,19 @@ fn a_tunnel_is_judged_by_every_rule_a_dial_is() {
 fn a_policy_that_checks_no_names_holds_a_tunnel_to_none() {
     let resolver = at(&[OUT_V4]);
     let unchecked = judged(
-        Policy::STANDARD.names_unchecked(),
+        Policy::STANDARD.outward(Outward::NamesUnchecked),
         &resolver,
         "api.out-there:443",
     );
     assert_eq!(unchecked.unwrap().dial().addresses, None);
     let inside = judged(
-        Policy::STANDARD.names_unchecked(),
+        Policy::STANDARD.outward(Outward::NamesUnchecked),
         &resolver,
         "10.0.0.7:443",
     );
     assert_eq!(inside.unwrap_err().kind(), "internal");
     let anywhere = judged(
-        Policy::STANDARD.internal_allowed(),
+        Policy::STANDARD.outward(Outward::InternalAllowed),
         &resolver,
         "10.0.0.7:443",
     );
@@ -136,7 +136,7 @@ fn a_tunnel_to_the_hosts_own_address_is_refused_unnamed() {
     let answer = String::from_utf8(refused.answer()).unwrap();
     assert!(!answer.contains(OUT_V4), "{answer}");
     let written = judged(
-        own.internal_allowed(),
+        own.outward(Outward::InternalAllowed),
         &FakeResolver::default(),
         "192.88.99.10:443",
     );

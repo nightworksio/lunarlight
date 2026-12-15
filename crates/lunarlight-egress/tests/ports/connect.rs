@@ -1,7 +1,7 @@
 //! A connection held to the policy, as a request is.
 
 use lunarlight_egress::outward::Inward;
-use lunarlight_egress::{Egress, Hosts, Policy};
+use lunarlight_egress::{Egress, Hosts, Outward, Policy};
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{
@@ -87,7 +87,7 @@ fn a_dial_is_judged_by_the_rules_a_request_is() {
     assert_eq!(failed.unanswered(), UnansweredKind::Unconnected);
     let upper = Dial::plain("API.Out-There.", 587).unwrap();
     let listed = Policy::STANDARD.only(Hosts::new([MAIL]).unwrap());
-    assert!(judged(listed.internal_allowed(), &resolver, upper).is_ok());
+    assert!(judged(listed.outward(Outward::InternalAllowed), &resolver, upper).is_ok());
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn a_dial_held_to_addresses_already_is_judged_by_them() {
         judged(Policy::STANDARD, &resolver, other),
         Err(Inward::Nowhere)
     );
-    let unchecked = Policy::STANDARD.names_unchecked();
+    let unchecked = Policy::STANDARD.outward(Outward::NamesUnchecked);
     let kept = judged(unchecked.clone(), &resolver, held(plain(), &[OUT_V4]));
     assert_eq!(kept, Ok(held(plain(), &[OUT_V4])));
     assert_eq!(resolver.asked(), Vec::<String>::new());
@@ -115,7 +115,7 @@ fn a_dial_held_to_addresses_already_is_judged_by_them() {
     let internal = Dial::plain("10.1.2.3", 25).unwrap();
     assert!(judged(unchecked, &resolver, internal.clone()).is_err());
     let anywhere = judged(
-        Policy::STANDARD.internal_allowed(),
+        Policy::STANDARD.outward(Outward::InternalAllowed),
         &resolver,
         internal.clone(),
     );
@@ -287,8 +287,8 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
     let written = Dial::plain(OUT_V4, 25).unwrap();
     for policy in [
         own.clone(),
-        own.clone().names_unchecked(),
-        own.clone().internal_allowed(),
+        own.clone().outward(Outward::NamesUnchecked),
+        own.clone().outward(Outward::InternalAllowed),
     ] {
         assert_eq!(
             judged(policy, &resolver, written.clone()),
@@ -297,12 +297,16 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
     }
     let kept = held(plain(), &[OUT_V4]);
     assert_eq!(
-        judged(own.clone().internal_allowed(), &resolver, kept),
+        judged(
+            own.clone().outward(Outward::InternalAllowed),
+            &resolver,
+            kept
+        ),
         Err(Inward::Own(ip(OUT_V4)))
     );
     // Where nothing is looked up, a name is not known to lead here.
     assert_eq!(
-        judged(own.names_unchecked(), &resolver, plain()),
+        judged(own.outward(Outward::NamesUnchecked), &resolver, plain()),
         Ok(plain())
     );
 }

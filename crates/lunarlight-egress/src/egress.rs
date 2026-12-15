@@ -65,8 +65,8 @@ impl<H> Egress<H, NoResolver> {
     ///
     /// Where the policy asks what no such host can keep, as [`Unkept`] says.
     /// [`Policy::STANDARD`] does: how names are left has to be said, as
-    /// [`names_unchecked`](Policy::names_unchecked) or
-    /// [`internal_allowed`](Policy::internal_allowed).
+    /// [`Outward::NamesUnchecked`] or [`Outward::InternalAllowed`], through
+    /// [`Policy::outward`].
     pub fn hosted(client: H, policy: Policy) -> Result<Self, Unkept> {
         match Unkept::of(&policy) {
             Some(unkept) => Err(unkept),

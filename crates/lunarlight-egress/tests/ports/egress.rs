@@ -1,6 +1,6 @@
 //! What is sent, and where it may lead.
 
-use lunarlight_egress::{Egress, Hosts, NoResolver, Pin, Policy, Unkept};
+use lunarlight_egress::{Egress, Hosts, NoResolver, Outward, Pin, Policy, Unkept};
 use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
@@ -131,7 +131,11 @@ fn an_internal_address_is_reached_where_the_policy_says_so() {
     let (address, name) = ("http://127.0.0.1:8080/x", "http://media:8096/x");
     let http = answering([(address, ok()), (name, ok())]);
     let resolver = FakeResolver::default();
-    let egress = Egress::new(&http, &resolver, Policy::STANDARD.internal_allowed());
+    let egress = Egress::new(
+        &http,
+        &resolver,
+        Policy::STANDARD.outward(Outward::InternalAllowed),
+    );
     answered(egress.send(get("http://127.1:8080/x")))
         .unwrap()
         .unwrap();
@@ -233,7 +237,11 @@ fn a_request_held_to_addresses_or_to_a_pin_is_not_redirected() {
 fn addresses_a_request_is_held_to_are_judged_where_names_are_not() {
     let http = answering([("https://api.out-there/", ok())]);
     let resolver = FakeResolver::default();
-    let egress = Egress::new(&http, &resolver, Policy::STANDARD.names_unchecked());
+    let egress = Egress::new(
+        &http,
+        &resolver,
+        Policy::STANDARD.outward(Outward::NamesUnchecked),
+    );
     let held = |address| Request {
         addresses: Some(vec![ip(address)]),
         ..get("https://api.out-there/")
@@ -253,7 +261,7 @@ fn addresses_a_request_is_held_to_are_judged_where_names_are_not() {
 fn a_redirect_is_judged_as_written_where_names_are_unchecked() {
     let (first, second) = ("https://api.out-there/", "https://cdn.out-there/");
     let http = answering([(first, moved(second)), (second, moved("https://127.1/"))]);
-    let egress = Egress::hosted(&http, following(2).names_unchecked()).unwrap();
+    let egress = Egress::hosted(&http, following(2).outward(Outward::NamesUnchecked)).unwrap();
     let refused = answered(egress.send(get(first))).unwrap().unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     let held = http.sent().into_iter().map(|sent| sent.addresses);
@@ -265,7 +273,7 @@ fn a_redirect_is_judged_as_written_where_names_are_unchecked() {
 fn a_name_is_sent_to_unheld_and_an_internal_address_is_not() {
     let url = "https://api.out-there/x";
     let http = answering([(url, ok())]);
-    let egress = Egress::hosted(&http, Policy::STANDARD.names_unchecked()).unwrap();
+    let egress = Egress::hosted(&http, Policy::STANDARD.outward(Outward::NamesUnchecked)).unwrap();
     answered(egress.send(get(url))).unwrap().unwrap();
     for url in ["http://127.1/", "http://localhost:8080/"] {
         let refused = answered(egress.send(get(url))).unwrap().unwrap_err();
@@ -368,8 +376,16 @@ fn the_list_holds_where_names_are_unchecked_internal_allowed_or_addresses_held()
     let unlisted = "its host is not one the policy lists";
     let http = ScriptedHttp::default();
     for (policy, request, said) in [
-        (listed.clone().names_unchecked(), get(url), unlisted),
-        (listed.clone().internal_allowed(), get(url), unlisted),
+        (
+            listed.clone().outward(Outward::NamesUnchecked),
+            get(url),
+            unlisted,
+        ),
+        (
+            listed.clone().outward(Outward::InternalAllowed),
+            get(url),
+            unlisted,
+        ),
         (listed.clone(), held, unlisted),
         (
             listed.clone(),
@@ -382,7 +398,7 @@ fn the_list_holds_where_names_are_unchecked_internal_allowed_or_addresses_held()
         assert_eq!(refused.unanswered(), UnansweredKind::Refused);
         assert_eq!(refused.reason(), said);
     }
-    let egress = Egress::hosted(&http, listed.names_unchecked()).unwrap();
+    let egress = Egress::hosted(&http, listed.outward(Outward::NamesUnchecked)).unwrap();
     let refused = answered(egress.send(get(url))).unwrap().unwrap_err();
     assert_eq!(refused.reason(), unlisted);
     assert_eq!(http.finish(), Ok(()));
@@ -413,7 +429,7 @@ fn a_host_held_as_a_secret_is_not_named_by_its_refusal() {
 /// allows internal addresses.
 #[test]
 fn a_special_use_name_is_refused_unasked_unless_the_policy_looks_it_up() {
-    let unchecked = Policy::STANDARD.names_unchecked();
+    let unchecked = Policy::STANDARD.outward(Outward::NamesUnchecked);
     for url in [
         "https://api.example/x",
         "https://printer.local/x",
@@ -451,7 +467,11 @@ fn a_special_use_name_is_refused_unasked_unless_the_policy_looks_it_up() {
     );
     assert_eq!(resolver.asked(), ["example.com"]);
     let http = answering([("https://db.internal/x", ok())]);
-    let egress = Egress::new(&http, NoResolver, Policy::STANDARD.internal_allowed());
+    let egress = Egress::new(
+        &http,
+        NoResolver,
+        Policy::STANDARD.outward(Outward::InternalAllowed),
+    );
     assert_eq!(
         answered(egress.send(get("https://db.internal/x"))).unwrap(),
         Ok(ok())
@@ -494,9 +514,9 @@ fn the_names_of_this_machine_are_refused_unasked_where_special_use_names_are_loo
 #[test]
 fn a_hosted_client_refuses_to_look_special_use_names_up_where_names_go_unchecked() {
     let looked_up = Policy::STANDARD.special_use_looked_up();
-    let refused = Egress::hosted((), looked_up.clone().names_unchecked()).err();
+    let refused = Egress::hosted((), looked_up.clone().outward(Outward::NamesUnchecked)).err();
     assert_eq!(refused, Some(Unkept::SpecialUse));
-    assert!(Egress::hosted((), looked_up.internal_allowed()).is_ok());
+    assert!(Egress::hosted((), looked_up.outward(Outward::InternalAllowed)).is_ok());
 }
 
 /// A name written with more than its root's one dot: no DNS name has an empty
@@ -526,14 +546,14 @@ const HOLLOW: [&str; 3] = [
 /// Every way a policy may leave names and special-use names.
 fn every_policy() -> [Policy; 6] {
     let looked_up = Policy::STANDARD.special_use_looked_up();
-    let unchecked = Policy::STANDARD.names_unchecked();
+    let unchecked = Policy::STANDARD.outward(Outward::NamesUnchecked);
     [
         Policy::STANDARD,
         looked_up.clone(),
         unchecked.clone(),
         unchecked.special_use_looked_up(),
-        looked_up.names_unchecked(),
-        Policy::STANDARD.internal_allowed(),
+        looked_up.outward(Outward::NamesUnchecked),
+        Policy::STANDARD.outward(Outward::InternalAllowed),
     ]
 }
 
@@ -606,8 +626,10 @@ fn a_name_with_an_empty_label_is_refused_under_every_policy_unasked_and_unsent()
 fn a_special_use_name_held_to_addresses_is_refused_where_names_go_unchecked() {
     let looked_up = Policy::STANDARD.special_use_looked_up();
     for policy in [
-        looked_up.clone().names_unchecked(),
-        Policy::STANDARD.names_unchecked().special_use_looked_up(),
+        looked_up.clone().outward(Outward::NamesUnchecked),
+        Policy::STANDARD
+            .outward(Outward::NamesUnchecked)
+            .special_use_looked_up(),
     ] {
         for url in [
             "https://printer.local./x",
@@ -651,7 +673,7 @@ fn a_request_to_the_hosts_own_address_is_refused_unsent_on_every_hop() {
     let anywhere = Egress::new(
         &http,
         FakeResolver::default(),
-        own.clone().internal_allowed(),
+        own.clone().outward(Outward::InternalAllowed),
     );
     let refused = answered(anywhere.send(get("https://192.88.99.10/x")))
         .unwrap()

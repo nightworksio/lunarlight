@@ -103,12 +103,8 @@ mod runner {
     }
 
     fn policy(judged: Judged) -> Policy {
-        let outward = match judged.outward.as_str() {
-            "only" => Outward::Only,
-            "names_unchecked" => Outward::NamesUnchecked,
-            "internal_allowed" => Outward::InternalAllowed,
-            other => panic!("no policy lets {other:?} out"),
-        };
+        let outward = Outward::named(&judged.outward)
+            .unwrap_or_else(|| panic!("no policy lets {:?} out", judged.outward));
         let special_use = match judged.special_use.as_str() {
             "refused" => SpecialUse::Refused,
             "looked_up" => SpecialUse::LookedUp,

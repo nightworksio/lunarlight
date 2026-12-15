@@ -34,8 +34,9 @@ url.workspace = true
 
 [dev-dependencies]
 # Every vector answered, the fakes of both ports a policy stands between,
-# and each vector's input read into its own types.
-lunarlight-testkit = { workspace = true, features = ["egress", "http", "socket", "vectors"] }
+# each vector's input read into its own types, and the names the twins read
+# from tables.json.
+lunarlight-testkit = { workspace = true, features = ["egress", "http", "socket", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
