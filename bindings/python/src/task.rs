@@ -16,6 +16,9 @@ pub(crate) enum Asked {
     /// A delivery accepted once.
     #[cfg(feature = "webhook")]
     Accepted(Asking<lunarlight_bridge::webhook::Verified>),
+    /// A delivery forgotten, so that its sender's next attempt is new.
+    #[cfg(feature = "webhook")]
+    Released(Asking<()>),
 }
 
 /// An operation that waits for the host to answer its question.
@@ -71,6 +74,11 @@ impl Task {
                         .into_any()
                         .unbind())
                 })
+            }
+            #[cfg(feature = "webhook")]
+            Asked::Released(task) => {
+                let step = answered(|| task.answer(answer))?;
+                stepped(py, step, Asked::Released, |py, ()| Ok(py.None()))
             }
         }
     }

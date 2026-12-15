@@ -26,10 +26,11 @@
 //!   it;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
-//! - `webhook`: verifying a delivery or a pushed token, and accepting either
-//!   once; with `webhook-id-token`, checking an ID token against the rules a
-//!   caller states, and with `webhook-sign`, signing a delivery as its vendor
-//!   would.
+//! - `webhook`: verifying a delivery or a pushed token, accepting either
+//!   once, and releasing one whose handling failed; with `webhook-id-token`,
+//!   checking an ID token against the rules a caller states and naming the
+//!   keys of the Bot Framework's set endorsed for a channel and those passed
+//!   over, and with `webhook-sign`, signing a delivery as its vendor would.
 //!
 //! `secret` is not carried: a secret is a value of Python's own, which the
 //! `lunarlight-secret` package holds, and its value crosses only where an
@@ -61,10 +62,10 @@
 //! # The question loop
 //!
 //! An operation that may ask the host, writing a message with the
-//! application's own functions or accepting a delivery once, answers its
-//! answer, or a `Task` where it asks. The package reads the task's
-//! `question`, JSON that names the port and the call, asks the
-//! application's port, and hands the answer, `{ "ok": … }` or
+//! application's own functions, accepting a delivery once or releasing
+//! it, answers its answer, or a `Task` where it asks. The package reads
+//! the task's `question`, JSON that names the port and the call, asks
+//! the application's port, and hands the answer, `{ "ok": … }` or
 //! `{ "error": "<kind>" }`, to the task's `answer`, which answers as the
 //! operation did: the answer, or the next task. A task is answered once. A
 //! Python host can be called back, and the one port read at once and never

@@ -25,6 +25,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module.add_function(wrap_pyfunction!(webhook_check_id_token, module)?)?;
         module.add_function(wrap_pyfunction!(webhook_screen_id_token, module)?)?;
         module.add_function(wrap_pyfunction!(webhook_check_bot_framework, module)?)?;
+        module.add_function(wrap_pyfunction!(webhook_bot_framework_endorsement, module)?)?;
         module.add_function(wrap_pyfunction!(webhook_is_token_algorithm, module)?)?;
     }
     #[cfg(feature = "webhook-sign")]
@@ -51,6 +52,14 @@ impl Verified {
         stepped(py, step, Asked::Accepted, |py, verified| {
             Ok(Bound::new(py, Self(verified))?.into_any().unbind())
         })
+    }
+
+    /// Forgets the delivery in the host's store, which `once` remembered,
+    /// so that its sender's next attempt is accepted, asking it through the
+    /// question loop: `None` once it is forgotten, or a `Task`.
+    fn release(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let step = answered(|| self.0.release())?;
+        stepped(py, step, Asked::Released, |py, ()| Ok(py.None()))
     }
 }
 
@@ -138,6 +147,15 @@ fn webhook_screen_id_token(request: &str, secrets: Vec<String>) -> PyResult<Stri
 fn webhook_check_bot_framework(request: &str, secrets: Vec<String>) -> PyResult<IdToken> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::check_bot_framework(request, &lent(&secrets)).map(IdToken))
+}
+
+/// The ids of the keys of the Bot Framework's key set `jwks`, as it
+/// publishes them, endorsed for `channel`, and of those passed over, as
+/// JSON: `{ "endorsed", "passed_over" }`.
+#[cfg(feature = "webhook-id-token")]
+#[pyfunction]
+fn webhook_bot_framework_endorsement(jwks: &[u8], channel: &str) -> PyResult<String> {
+    guarded(|| bridge::bot_framework_endorsement(jwks, channel))
 }
 
 /// Whether `name` names an algorithm an ID token is checked with, as JWS
