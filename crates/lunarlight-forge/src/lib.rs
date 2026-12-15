@@ -280,6 +280,7 @@ pub use queue::{QueueEntry, QueueState, Queueing};
 pub use release::{NewRelease, Release};
 pub use relisted::{Relisted, Relisting};
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
+pub use runs::{CheckSuite, CommitStatus, Job, JobQuery, Run, RunQuery};
 pub use single::{Acting, Create, Get};
 pub use state::{State, Which};
 pub use tag::{Tag, Tagging};
