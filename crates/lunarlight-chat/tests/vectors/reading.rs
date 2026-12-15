@@ -44,13 +44,15 @@
 //! - `permissions`: `input` is `{ "call", "target", "account", "guild" }`,
 //!   and `expect` `{ "ok": [ … ] }`, the three requests that ask what the
 //!   Discord bot `account` may do in the target's channel of the server
-//!   `guild`; with `answers`, three `{ "status", "headers", "body" }` in
+//!   `guild`; with `now`, the time in RFC 3339 a timeout is held to, and
+//!   `answers`, three `{ "status", "headers", "body" }` in
 //!   their order, `expect` is `{ "ok": { "bits", "holds" } }`: Discord's
 //!   bits of the permissions it holds there, written in decimal as
 //!   Discord writes them, and the name of each permission
 //!   [`Permission`](lunarlight_chat::Permission) names that it holds, in
 //!   the order of `Permission::ALL`.
 
+use jiff::Timestamp;
 use lunarlight_chat::{Account, Cursor, Error, Found, Page, Permission, Pins, Posted, Vendor};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -342,6 +344,7 @@ struct Permitting {
     target: Aimed,
     account: String,
     guild: String,
+    now: Option<String>,
     answers: Option<[Answer; 3]>,
 }
 
@@ -369,7 +372,13 @@ fn permissions(input: &Json) -> Result<Json, Error> {
     };
     let [channel, server, member] =
         answers.map(|answer| response(answer.status, answer.headers, answer.body));
-    let held = target.read_permissions(&account, &input.guild, [&channel, &server, &member])?;
+    let now = input
+        .now
+        .as_deref()
+        .and_then(|now| now.parse::<Timestamp>().ok())
+        .unwrap_or_else(|| panic!("a read of permissions names `now`"));
+    let held =
+        target.read_permissions(&account, &input.guild, [&channel, &server, &member], now)?;
     let holds: Vec<&str> = Permission::ALL
         .into_iter()
         .filter(|permission| held.holds(*permission))

@@ -13,8 +13,9 @@
 //! through Slack Connect, is read by more than the team, and an archived
 //! one takes no post at all.
 
+use jiff::Timestamp;
 use lunarlight_http::{Request, Response};
-use lunarlight_json::Node;
+use lunarlight_json::{Node, Value};
 
 use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, member, object};
@@ -324,6 +325,10 @@ const DISCORD_THREADS: [u64; 3] = [10, 11, 12];
 /// The type of an overwrite of one member's permissions; `0` is a role's
 /// (<https://discord.com/developers/docs/resources/channel#overwrite-object>).
 const MEMBER_OVERWRITE: u64 = 1;
+/// What a member timed out keeps, until its timeout is over: seeing a
+/// channel and reading its history
+/// (<https://discord.com/developers/docs/topics/permissions#permissions-for-timed-out-members>).
+const TIMED_OUT: u64 = (1 << 10) | (1 << 16);
 
 /// The permissions a Discord bot holds in its target's channel, resolved
 /// as Discord resolves them.
@@ -437,12 +442,27 @@ fn read_server(root: &Node<'_>) -> Option<Server> {
     })
 }
 
-/// The ids of the roles the member the answer `root` names holds.
-fn read_held(root: &Node<'_>) -> Option<Vec<String>> {
-    at(root, "roles")?
+/// The member a permissions' answer names: the ids of the roles it
+/// holds, and until when it is timed out, where it is.
+struct Member {
+    held: Vec<String>,
+    timed_out: Option<Timestamp>,
+}
+
+/// The member the answer `root` names. A timeout that is not a time is
+/// not read, rather than read as none.
+fn read_member(root: &Node<'_>) -> Option<Member> {
+    let held = at(root, "roles")?
         .children()
         .map(|id| id.as_str().map(str::to_owned))
-        .collect()
+        .collect::<Option<_>>()?;
+    let timed_out = match at(root, "communication_disabled_until") {
+        Some(until) if !matches!(until.value(), Value::Null) => {
+            Some(until.as_str()?.parse::<Timestamp>().ok()?)
+        }
+        _ => None,
+    };
+    Some(Member { held, timed_out })
 }
 
 /// The permissions the member `bot`, holding the roles `held`, has in the
@@ -453,15 +473,19 @@ fn read_held(root: &Node<'_>) -> Option<Vec<String>> {
 /// role held together, every one where they hold `ADMINISTRATOR`; else
 /// the channel's overwrites laid over them, `@everyone`'s, those of the
 /// roles held together, then the member's own. Without View Channel
-/// nothing is left, and without Send Messages nothing that needs it.
+/// nothing is left, and without Send Messages nothing that needs it; a
+/// member timed out at `now` keeps no more than seeing the channel and
+/// reading its history.
 /// Nothing where the server has no `@everyone` role, whose id is its own.
 fn resolved(
     bot: &str,
-    held: &[String],
+    member: &Member,
     guild: &str,
     server: &Server,
     channel: &Channel,
+    now: Timestamp,
 ) -> Option<u64> {
+    let held = &member.held;
     if server.owner.as_deref() == Some(bot) {
         return Some(u64::MAX);
     }
@@ -491,7 +515,10 @@ fn resolved(
         let (granted, taken) = of(false, id);
         (allow | granted, deny | taken)
     });
-    let permissions = laid(laid(laid(base, of(false, guild)), roles), of(true, bot));
+    let mut permissions = laid(laid(laid(base, of(false, guild)), roles), of(true, bot));
+    if member.timed_out.is_some_and(|until| until > now) {
+        permissions &= TIMED_OUT;
+    }
     if permissions & Permission::ViewChannel.bit() == 0 {
         return Some(0);
     }
@@ -530,8 +557,11 @@ impl Target {
     }
 
     /// The permissions the Discord bot `account` holds in the target's
-    /// channel of the server `guild`, from `answers`, those to the
+    /// channel of the server `guild` at `now`, from `answers`, those to the
     /// requests [`permissions`](Self::permissions) wrote, in their order.
+    /// A bot timed out until after `now` holds no more than View Channel
+    /// and Read Message History, unless it owns the server or is an
+    /// administrator.
     ///
     /// # Errors
     ///
@@ -542,12 +572,13 @@ impl Target {
     /// answer is one, as [`read`](Self::read) says it; and
     /// [`Kind::Refused`] where an answer is longer than
     /// [`MOST_PAGE_BYTES`] or does not say what is asked of it, the
-    /// server's `@everyone` role among it.
+    /// server's `@everyone` role among it, or a timeout that is not a time.
     pub fn read_permissions(
         &self,
         account: &Account,
         guild: &str,
         answers: [&Response; 3],
+        now: Timestamp,
     ) -> Result<Permissions, Error> {
         self.permitting(account, guild)?;
         let [channel, server, member] = answers;
@@ -560,8 +591,8 @@ impl Target {
             return Err(Error::of(Kind::Unsupported, vendor));
         }
         let listed = self.listing(server, read_server)?;
-        let held = self.listing(member, read_held)?;
-        resolved(account.id(), &held, guild, &listed, &read)
+        let held = self.listing(member, read_member)?;
+        resolved(account.id(), &held, guild, &listed, &read, now)
             .map(|bits| Permissions { bits })
             .ok_or_else(|| {
                 Error::of(Kind::Refused, vendor).answered(server.status, None, None, None)

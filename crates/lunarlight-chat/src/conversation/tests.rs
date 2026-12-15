@@ -1,3 +1,4 @@
+use jiff::Timestamp;
 use lunarlight_http::Method;
 use lunarlight_testkit::exchange::response;
 
@@ -166,6 +167,12 @@ fn a_slack_token_names_its_scopes_and_whether_it_is_installed_across_an_organiza
 
 const GUILD: &str = "600";
 const BOT: &str = "9";
+/// The time the permissions are read at.
+const NOW: &str = "2027-01-15T08:00:00Z";
+
+fn now() -> Timestamp {
+    NOW.parse().unwrap()
+}
 
 fn bot() -> Account {
     Account::kept(Vendor::Discord, BOT).unwrap()
@@ -185,6 +192,7 @@ fn held(channel: &str, everyone: u64, role: &str) -> Result<Permissions, Error> 
             &response(200, &[], server),
             &response(200, &[], r#"{"roles":["700"]}"#),
         ],
+        now(),
     )
 }
 
@@ -274,7 +282,7 @@ fn a_discord_bot_s_permissions_are_asked_of_its_channel_its_server_and_its_membe
         let answer = response(200, &[], "{}");
         assert_eq!(
             target
-                .read_permissions(&account, guild, [&answer, &answer, &answer])
+                .read_permissions(&account, guild, [&answer, &answer, &answer], now())
                 .unwrap_err()
                 .reason(),
             kind
@@ -377,12 +385,21 @@ fn an_answer_that_does_not_say_what_the_permissions_need_is_refused() {
             r#"{"roles":[7]}"#,
         ),
         (r#"{"roles":[{"id":"600","permissions":"0"}]}"#, "{}"),
+        (
+            r#"{"roles":[{"id":"600","permissions":"0"}]}"#,
+            r#"{"roles":[],"communication_disabled_until":"tomorrow"}"#,
+        ),
+        (
+            r#"{"roles":[{"id":"600","permissions":"0"}]}"#,
+            r#"{"roles":[],"communication_disabled_until":7}"#,
+        ),
     ] {
         let error = discord()
             .read_permissions(
                 &bot(),
                 GUILD,
                 [&answer(channel), &answer(server), &answer(member)],
+                now(),
             )
             .unwrap_err();
         assert_eq!(error.reason(), Kind::Refused, "{server} {member}");
@@ -396,7 +413,65 @@ fn an_answer_that_does_not_say_what_the_permissions_need_is_refused() {
                 &answer(r#"{"owner_id":"9","roles":[]}"#),
                 &answer(r#"{"roles":[]}"#),
             ],
+            now(),
         )
         .unwrap();
     assert_eq!(owner.bits(), u64::MAX);
+}
+
+#[test]
+fn a_bot_timed_out_sees_and_reads_alone_until_its_timeout_is_over() {
+    let channel = r#"{"guild_id":"600","type":0,"permission_overwrites":[]}"#;
+    let everyone = Permission::ALL
+        .iter()
+        .filter(|permission| **permission != Permission::ManageRoles)
+        .fold(0, |bits, permission| bits | permission.bit());
+    let server =
+        format!(r#"{{"owner_id":"1","roles":[{{"id":"600","permissions":"{everyone}"}}]}}"#);
+    let read = |member: &str| {
+        discord()
+            .read_permissions(
+                &bot(),
+                GUILD,
+                [
+                    &response(200, &[], channel),
+                    &response(200, &[], server.clone()),
+                    &response(200, &[], member),
+                ],
+                now(),
+            )
+            .unwrap()
+    };
+    let timed_out =
+        read(r#"{"roles":[],"communication_disabled_until":"2027-01-15T09:00:00+00:00"}"#);
+    assert_eq!(
+        timed_out.bits(),
+        Permission::ViewChannel.bit() | Permission::ReadMessageHistory.bit()
+    );
+    assert!(!timed_out.holds(Permission::SendMessages));
+    for over in [
+        r#"{"roles":[],"communication_disabled_until":"2027-01-15T07:00:00+00:00"}"#,
+        r#"{"roles":[],"communication_disabled_until":null}"#,
+        r#"{"roles":[]}"#,
+    ] {
+        assert_eq!(read(over).bits(), everyone, "{over}");
+    }
+    let administrator = r#"{"owner_id":"1","roles":[{"id":"600","permissions":"8"}]}"#;
+    let held = discord()
+        .read_permissions(
+            &bot(),
+            GUILD,
+            [
+                &response(200, &[], channel),
+                &response(200, &[], administrator),
+                &response(
+                    200,
+                    &[],
+                    r#"{"roles":[],"communication_disabled_until":"2027-01-15T09:00:00+00:00"}"#,
+                ),
+            ],
+            now(),
+        )
+        .unwrap();
+    assert_eq!(held.bits(), u64::MAX, "an administrator is not held back");
 }
