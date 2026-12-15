@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-car-on-no-train",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "car": 59
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"404 Merge Train Not Found\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-pulls-into-no-base",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pulls_into": {
+        "base": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

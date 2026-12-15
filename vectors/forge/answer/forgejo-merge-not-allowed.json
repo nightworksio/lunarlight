@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-merge-not-allowed",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 405,
+    "headers": [],
+    "body": "{\"message\": \"Please try again later\"}"
+  },
+  "expect": {
+    "error": "declined"
+  }
+}

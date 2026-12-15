@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/github-merge-past-most-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "merge": {
+        "number": 9007199254740992,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

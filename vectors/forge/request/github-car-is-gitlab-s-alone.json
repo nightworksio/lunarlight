@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-car-is-gitlab-s-alone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "car": 59
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

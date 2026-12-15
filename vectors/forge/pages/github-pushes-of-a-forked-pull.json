@@ -1,0 +1,57 @@
+{
+  "component": "forge",
+  "case": "pages/github-pushes-of-a-forked-pull",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pushes": {
+        "pull": "{\"number\": 5, \"title\": \"t\", \"html_url\": \"u\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"base\": {\"ref\": \"main\", \"repo\": {\"full_name\": \"acme/app\"}}, \"head\": {\"ref\": \"fix/one\", \"sha\": \"bbb\", \"repo\": {\"full_name\": \"ana/app\"}}}"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 3, \"node_id\": \"A3\", \"before\": \"ccc\", \"after\": \"ddd\", \"ref\": \"refs/heads/fix/one\", \"timestamp\": \"2026-01-03T00:00:00Z\", \"activity_type\": \"force_push\", \"actor\": {\"login\": \"ana\", \"id\": 11, \"type\": \"User\"}}, {\"id\": 2, \"before\": \"bbb\", \"after\": \"ccc\", \"ref\": \"refs/heads/fix/one\", \"timestamp\": \"2026-01-02T00:00:00Z\", \"activity_type\": \"push\", \"actor\": {\"login\": \"ana\", \"id\": 11, \"type\": \"User\"}}, {\"id\": 1, \"before\": \"0000000000000000000000000000000000000000\", \"after\": \"bbb\", \"ref\": \"refs/heads/fix/one\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"activity_type\": \"branch_creation\", \"actor\": null}, {\"id\": 0, \"before\": \"zzz\", \"after\": \"0000000000000000000000000000000000000000\", \"ref\": \"refs/heads/fix/one\", \"timestamp\": \"2025-12-31T00:00:00Z\", \"activity_type\": \"branch_deletion\", \"actor\": null}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "at": "2026-01-03T00:00:00Z",
+          "before": "ccc",
+          "after": "ddd",
+          "forced": true,
+          "actor": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          }
+        },
+        {
+          "at": "2026-01-02T00:00:00Z",
+          "before": "bbb",
+          "after": "ccc",
+          "forced": false,
+          "actor": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          }
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "before": null,
+          "after": "bbb",
+          "forced": false,
+          "actor": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/ana/app/activity?ref=refs%2Fheads%2Ffix%2Fone&direction=desc&per_page=100"
+      ]
+    }
+  }
+}

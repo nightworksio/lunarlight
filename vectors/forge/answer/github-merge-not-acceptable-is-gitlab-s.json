@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/github-merge-not-acceptable-is-gitlab-s",
+  "input": {
+    "forge": "github",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 406,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

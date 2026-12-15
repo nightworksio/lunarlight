@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-car-of-a-merge-request",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "car": 59
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 110, \"merge_request\": {\"iid\": 59, \"web_url\": \"https://gitlab.com/acme/app/-/merge_requests/59\"}, \"user\": null, \"status\": \"merged\", \"created_at\": \"2026-02-06T08:39:14Z\", \"target_branch\": \"main\", \"pipeline\": {\"id\": 959}}"
+  },
+  "expect": {
+    "ok": {
+      "number": 59,
+      "state": "merged",
+      "said": "merged",
+      "position": null,
+      "queued": "2026-02-06T08:39:14Z",
+      "estimate": null,
+      "by": null,
+      "head": null,
+      "url": "https://gitlab.com/acme/app/-/merge_requests/59",
+      "branch": "main"
+    }
+  }
+}

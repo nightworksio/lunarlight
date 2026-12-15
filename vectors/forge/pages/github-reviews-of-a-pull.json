@@ -1,0 +1,97 @@
+{
+  "component": "forge",
+  "case": "pages/github-reviews-of-a-pull",
+  "input": {
+    "forge": "github",
+    "call": {
+      "reviews": 5
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"user\": {\"login\": \"lead\", \"id\": 12, \"type\": \"User\"}, \"state\": \"APPROVED\", \"commit_id\": \"bbb\", \"author_association\": \"MEMBER\", \"submitted_at\": \"2026-01-03T00:00:00Z\"}, {\"id\": 2, \"user\": {\"login\": \"ana\", \"id\": 11, \"type\": \"User\"}, \"state\": \"CHANGES_REQUESTED\", \"commit_id\": \"aaa\", \"author_association\": \"OWNER\", \"submitted_at\": \"2026-01-02T00:00:00Z\"}, {\"id\": 3, \"user\": null, \"state\": \"DISMISSED\", \"commit_id\": \"aaa\", \"submitted_at\": \"2026-01-01T00:00:00Z\"}, {\"id\": 4, \"user\": {\"login\": \"me\", \"type\": \"User\"}, \"state\": \"PENDING\", \"commit_id\": \"bbb\"}, {\"id\": 5, \"user\": {\"login\": \"me\", \"type\": \"User\"}, \"state\": \"COMMENTED\", \"commit_id\": \"bbb\", \"submitted_at\": \"2026-01-04T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "author": {
+            "login": "lead",
+            "bot": false,
+            "id": 12
+          },
+          "state": "approved",
+          "said": "APPROVED",
+          "commit": "bbb",
+          "association": "MEMBER",
+          "official": null,
+          "dismissed": false,
+          "submitted": "2026-01-03T00:00:00Z"
+        },
+        {
+          "id": 2,
+          "author": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          },
+          "state": "changes_requested",
+          "said": "CHANGES_REQUESTED",
+          "commit": "aaa",
+          "association": "OWNER",
+          "official": null,
+          "dismissed": false,
+          "submitted": "2026-01-02T00:00:00Z"
+        },
+        {
+          "id": 3,
+          "author": null,
+          "state": "dismissed",
+          "said": "DISMISSED",
+          "commit": "aaa",
+          "association": null,
+          "official": null,
+          "dismissed": true,
+          "submitted": "2026-01-01T00:00:00Z"
+        },
+        {
+          "id": 4,
+          "author": {
+            "login": "me",
+            "bot": false,
+            "id": null
+          },
+          "state": "pending",
+          "said": "PENDING",
+          "commit": "bbb",
+          "association": null,
+          "official": null,
+          "dismissed": false,
+          "submitted": null
+        },
+        {
+          "id": 5,
+          "author": {
+            "login": "me",
+            "bot": false,
+            "id": null
+          },
+          "state": "commented",
+          "said": "COMMENTED",
+          "commit": "bbb",
+          "association": null,
+          "official": null,
+          "dismissed": false,
+          "submitted": "2026-01-04T00:00:00Z"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/pulls/5/reviews?per_page=100"
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/github-reviews-of-no-pull",
+  "input": {
+    "forge": "github",
+    "call": {
+      "reviews": 5
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/pulls/5/reviews?per_page=100"
+      ]
+    }
+  }
+}

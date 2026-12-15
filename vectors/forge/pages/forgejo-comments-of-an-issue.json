@@ -1,0 +1,41 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-comments-of-an-issue",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "comments": {
+        "issue": 3
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 51, \"body\": \"Thanks\", \"user\": {\"login\": \"kim\", \"id\": 14}, \"html_url\": \"https://codeberg.org/acme/app/issues/3#issuecomment-51\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 51,
+          "body": "Thanks",
+          "author": {
+            "login": "kim",
+            "bot": false,
+            "id": 14
+          },
+          "url": "https://codeberg.org/acme/app/issues/3#issuecomment-51",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-01T00:00:00Z",
+          "system": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/issues/3/comments"
+      ]
+    }
+  }
+}

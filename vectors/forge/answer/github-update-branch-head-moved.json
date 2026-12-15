@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/github-update-branch-head-moved",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 422,
+    "headers": [],
+    "body": "{\"message\": \"expected head sha didn't match current head ref.\"}"
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

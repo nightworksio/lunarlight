@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/github-merge-made",
+  "input": {
+    "forge": "github",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"sha\": \"m1\", \"merged\": true, \"message\": \"Pull Request successfully merged\"}"
+  },
+  "expect": {
+    "ok": {
+      "sha": "m1"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-merge-made",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"iid\": 5, \"state\": \"merged\", \"merge_commit_sha\": \"m2\", \"squash_commit_sha\": \"s2\"}"
+  },
+  "expect": {
+    "ok": {
+      "sha": "m2"
+    }
+  }
+}

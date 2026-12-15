@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-merge-squash",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "squash",
+        "head": "0123456789abcdef0123456789abcdef01234567",
+        "title": "Fix the thing (#5)",
+        "message": "Fixes it."
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/merge",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "squash": true,
+        "squash_commit_message": "Fix the thing (#5)\n\nFixes it."
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-label-events-of-an-issue",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "label_events": {
+        "issue": 3
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues/3/resource_label_events?per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

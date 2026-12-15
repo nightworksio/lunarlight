@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-merge-not-allowed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 405,
+    "headers": [],
+    "body": "{\"message\": \"405 Method Not Allowed\"}"
+  },
+  "expect": {
+    "error": "declined"
+  }
+}

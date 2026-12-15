@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "answer/github-approve-made",
+  "input": {
+    "forge": "github",
+    "call": {
+      "approve": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 80, \"user\": {\"login\": \"merger[bot]\", \"id\": 16, \"type\": \"Bot\"}, \"state\": \"APPROVED\", \"commit_id\": \"0123456789abcdef0123456789abcdef01234567\"}"
+  },
+  "expect": {
+    "ok": {
+      "approved_by": [
+        {
+          "login": "merger[bot]",
+          "bot": true,
+          "id": 16
+        }
+      ]
+    }
+  }
+}

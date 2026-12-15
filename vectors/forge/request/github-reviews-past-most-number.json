@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-reviews-past-most-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "reviews": 9007199254740992
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

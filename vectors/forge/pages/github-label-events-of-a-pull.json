@@ -1,0 +1,50 @@
+{
+  "component": "forge",
+  "case": "pages/github-label-events-of-a-pull",
+  "input": {
+    "forge": "github",
+    "call": {
+      "label_events": {
+        "pull": 5
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"event\": \"labeled\", \"actor\": {\"login\": \"ana\", \"id\": 11, \"type\": \"User\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"label\": {\"name\": \"ready\", \"color\": \"fff\"}}, {\"id\": 2, \"event\": \"closed\", \"actor\": {\"login\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-02T00:00:00Z\"}, {\"id\": 3, \"event\": \"unlabeled\", \"actor\": {\"login\": \"labeler[bot]\", \"id\": 15, \"type\": \"Bot\"}, \"created_at\": \"2026-01-03T00:00:00Z\", \"label\": {\"name\": \"ready\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "actor": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          },
+          "at": "2026-01-01T00:00:00Z",
+          "label": "ready",
+          "added": true
+        },
+        {
+          "id": 3,
+          "actor": {
+            "login": "labeler[bot]",
+            "bot": true,
+            "id": 15
+          },
+          "at": "2026-01-03T00:00:00Z",
+          "label": "ready",
+          "added": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/issues/5/events?per_page=100"
+      ]
+    }
+  }
+}

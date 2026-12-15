@@ -1,0 +1,56 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-reviews-are-approvals",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "reviews": 5
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"approved\": true, \"approvals_required\": 1, \"approved_by\": [{\"user\": {\"username\": \"lead\", \"id\": 12}}, {\"user\": {\"username\": \"project_7_bot_ab12\", \"id\": 13}}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": null,
+          "author": {
+            "login": "lead",
+            "bot": false,
+            "id": 12
+          },
+          "state": "approved",
+          "said": "approved",
+          "commit": null,
+          "association": null,
+          "official": null,
+          "dismissed": false,
+          "submitted": null
+        },
+        {
+          "id": null,
+          "author": {
+            "login": "project_7_bot_ab12",
+            "bot": true,
+            "id": 13
+          },
+          "state": "approved",
+          "said": "approved",
+          "commit": null,
+          "association": null,
+          "official": null,
+          "dismissed": false,
+          "submitted": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/approvals"
+      ]
+    }
+  }
+}

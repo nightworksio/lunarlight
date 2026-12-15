@@ -1,0 +1,55 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-label-events-of-a-pull",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "label_events": {
+        "pull": 5
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 21, \"type\": \"label\", \"user\": {\"login\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-01T00:00:00Z\", \"body\": \"1\", \"label\": {\"id\": 3, \"name\": \"ready\"}}, {\"id\": 22, \"type\": \"comment\", \"user\": {\"login\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-02T00:00:00Z\", \"body\": \"hello\", \"label\": null}, {\"id\": 23, \"type\": \"label\", \"user\": {\"login\": \"kim\", \"id\": 14}, \"created_at\": \"2026-01-03T00:00:00Z\", \"body\": \"\", \"label\": {\"id\": 3, \"name\": \"ready\"}}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 21,
+          "actor": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          },
+          "at": "2026-01-01T00:00:00Z",
+          "label": "ready",
+          "added": true
+        },
+        {
+          "id": 23,
+          "actor": {
+            "login": "kim",
+            "bot": false,
+            "id": 14
+          },
+          "at": "2026-01-03T00:00:00Z",
+          "label": "ready",
+          "added": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/issues/5/timeline?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/issues/5/timeline?limit=50&page=2"
+      ]
+    }
+  }
+}

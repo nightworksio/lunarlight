@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-merge-rebase",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "rebase",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

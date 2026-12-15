@@ -1,0 +1,46 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-label-events-of-a-merge-request",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "label_events": {
+        "pull": 5
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 7, \"user\": {\"username\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-01T00:00:00Z\", \"resource_type\": \"MergeRequest\", \"resource_id\": 50, \"label\": {\"id\": 3, \"name\": \"ready\"}, \"action\": \"add\"}, {\"id\": 8, \"user\": {\"username\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-02T00:00:00Z\", \"label\": null, \"action\": \"add\"}, {\"id\": 9, \"user\": null, \"created_at\": \"2026-01-03T00:00:00Z\", \"label\": {\"id\": 3, \"name\": \"ready\"}, \"action\": \"remove\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 7,
+          "actor": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          },
+          "at": "2026-01-01T00:00:00Z",
+          "label": "ready",
+          "added": true
+        },
+        {
+          "id": 9,
+          "actor": null,
+          "at": "2026-01-03T00:00:00Z",
+          "label": "ready",
+          "added": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/resource_label_events?per_page=100"
+      ]
+    }
+  }
+}

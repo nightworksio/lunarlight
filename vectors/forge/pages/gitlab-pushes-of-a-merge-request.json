@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-pushes-of-a-merge-request",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pushes": {
+        "pull": "{\"iid\": 5, \"title\": \"t\", \"web_url\": \"u\", \"state\": \"opened\", \"created_at\": \"2026-01-01T00:00:00Z\"}"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 2, \"head_commit_sha\": \"ccc\", \"base_commit_sha\": \"aaa\", \"start_commit_sha\": \"aaa\", \"created_at\": \"2026-01-02T00:00:00Z\", \"state\": \"collected\"}, {\"id\": 1, \"head_commit_sha\": \"bbb\", \"base_commit_sha\": \"aaa\", \"start_commit_sha\": \"aaa\", \"created_at\": \"2026-01-01T00:00:00Z\", \"state\": \"collected\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "at": "2026-01-02T00:00:00Z",
+          "before": null,
+          "after": "ccc",
+          "forced": null,
+          "actor": null
+        },
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "before": null,
+          "after": "bbb",
+          "forced": null,
+          "actor": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/versions?per_page=100"
+      ]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-pull-detailed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pull_detailed": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5?include_diverged_commits_count=true",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

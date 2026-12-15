@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "flow/github-enqueue-with-node",
+  "input": {
+    "forge": "github",
+    "call": {
+      "enqueue_with_node": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567",
+        "node": "PR_kw"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"enqueuePullRequest\": {\"mergeQueueEntry\": {\"id\": \"MQE_1\"}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "mutation($id: ID!, $head: GitObjectID!) { enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) { mergeQueueEntry { id } } }",
+            "variables": {
+              "id": "PR_kw",
+              "head": "0123456789abcdef0123456789abcdef01234567"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

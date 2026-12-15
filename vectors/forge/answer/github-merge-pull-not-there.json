@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/github-merge-pull-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"Not Found\"}"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

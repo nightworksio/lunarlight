@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-comments-of-an-issue",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "comments": {
+        "issue": 3
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues/3/notes?sort=asc&order_by=created_at&per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

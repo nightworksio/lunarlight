@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-merge-head-moved",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 409,
+    "headers": [],
+    "body": "{\"message\": \"SHA does not match HEAD of source branch\"}"
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

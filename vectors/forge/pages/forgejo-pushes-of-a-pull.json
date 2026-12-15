@@ -1,0 +1,55 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-pushes-of-a-pull",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "pushes": {
+        "pull": "{\"number\": 5, \"title\": \"t\", \"html_url\": \"u\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"base\": {\"ref\": \"main\", \"repo\": {\"full_name\": \"acme/app\"}}, \"head\": {\"ref\": \"fix/one\", \"sha\": \"bbb\", \"repo\": {\"full_name\": \"acme/app\"}}}"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 61, \"type\": \"pull_push\", \"user\": {\"login\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-01T00:00:00Z\", \"body\": \"{\\\"is_force_push\\\": false, \\\"commit_ids\\\": [\\\"b1\\\", \\\"b2\\\"]}\"}, {\"id\": 62, \"type\": \"comment\", \"user\": {\"login\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-02T00:00:00Z\", \"body\": \"pushed\"}, {\"id\": 63, \"type\": \"pull_push\", \"user\": {\"login\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-03T00:00:00Z\", \"body\": \"{\\\"is_force_push\\\": true, \\\"commit_ids\\\": [\\\"b2\\\", \\\"c1\\\"]}\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "at": "2026-01-01T00:00:00Z",
+          "before": null,
+          "after": "b2",
+          "forced": false,
+          "actor": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          }
+        },
+        {
+          "at": "2026-01-03T00:00:00Z",
+          "before": "b2",
+          "after": "c1",
+          "forced": true,
+          "actor": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          }
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/issues/5/timeline?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/issues/5/timeline?limit=50&page=2"
+      ]
+    }
+  }
+}

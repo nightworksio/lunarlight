@@ -1,0 +1,68 @@
+{
+  "component": "forge",
+  "case": "answer/github-pull-detailed-of-a-fork",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pull_detailed": 5
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"number\": 5, \"node_id\": \"PR_kwDOA\", \"title\": \"Fix the thing\", \"body\": \"Fixes it.\", \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/pull/5\", \"user\": {\"login\": \"ana\", \"id\": 11, \"type\": \"User\"}, \"draft\": false, \"merged_at\": null, \"closed_at\": null, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"base\": {\"ref\": \"main\", \"sha\": \"aaa\", \"repo\": {\"full_name\": \"acme/app\", \"id\": 77, \"visibility\": \"public\", \"private\": false}}, \"head\": {\"ref\": \"fix/one\", \"sha\": \"bbb\", \"repo\": {\"full_name\": \"ana/app\", \"id\": 78}}, \"labels\": [{\"name\": \"bug\"}], \"requested_reviewers\": [{\"login\": \"lead\", \"id\": 12, \"type\": \"User\"}, {\"login\": \"review[bot]\", \"id\": 13, \"type\": \"Bot\"}], \"milestone\": {\"title\": \"1.0\", \"number\": 1}, \"author_association\": \"CONTRIBUTOR\", \"mergeable\": null, \"mergeable_state\": \"unknown\", \"auto_merge\": null}"
+  },
+  "expect": {
+    "ok": {
+      "number": 5,
+      "title": "Fix the thing",
+      "body": "Fixes it.",
+      "state": "open",
+      "draft": false,
+      "author": {
+        "login": "ana",
+        "bot": false,
+        "id": 11
+      },
+      "base": "main",
+      "head": "fix/one",
+      "head_sha": "bbb",
+      "merged_by": null,
+      "labels": [
+        "bug"
+      ],
+      "url": "https://github.com/acme/app/pull/5",
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-02T00:00:00Z",
+      "merged": null,
+      "closed": null,
+      "node_id": "PR_kwDOA",
+      "head_repository": "ana/app",
+      "source_project": null,
+      "target_project": null,
+      "fork": true,
+      "reviewers": [
+        {
+          "login": "lead",
+          "bot": false,
+          "id": 12
+        },
+        {
+          "login": "review[bot]",
+          "bot": true,
+          "id": 13
+        }
+      ],
+      "milestone": "1.0",
+      "association": "CONTRIBUTOR",
+      "mergeable": null,
+      "merge_state": "unknown",
+      "conflicts": null,
+      "auto_merge": false,
+      "head_pipeline": null,
+      "diverged": null,
+      "merge_base": null,
+      "repository_id": 77,
+      "base_visibility": "public",
+      "locked": false
+    }
+  }
+}

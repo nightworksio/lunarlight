@@ -1,18 +1,130 @@
 //! The calls of pull requests and the merge queue past those `call.rs`
-//! and `rest.rs` name: a pull request read in detail, those into one base
-//! and those open across an owner, its reviews, label events, comments and
-//! pushes, merged, brought up to date and approved, and GitLab's merge
-//! trains.
+//! and `rest.rs` name: a pull request read in detail, those into one base,
+//! its reviews, label events, comments and pushes, merged, brought up to
+//! date and approved, one queued by the id GitHub's GraphQL API names it
+//! by, and GitLab's merge trains.
 //!
 //! A call here is named by the key of its object and answered by `flow`,
 //! through the adapters of `call.rs`; its input, and how what it finds is
 //! written, are said beside it, as the head of `vectors.rs` says them of
-//! the calls it names.
+//! the calls it names. An account here is written `{ "login", "bot", "id"
+//! }`, `id` its number or `null`, and every listing finds its items
+//! written whole among the `found` of `pages/…`, but `pulls_into`, which
+//! finds the number of each, as `pulls` does, and which a poll reads back.
+//!
+//! - `pull_detailed`: a number. A pull request is written as `pull` writes
+//!   one, its `author` and `merged_by` as accounts here, with `{
+//!   "node_id", "head_repository", "source_project", "target_project",
+//!   "fork", "reviewers", "milestone", "association", "mergeable",
+//!   "merge_state", "conflicts", "auto_merge", "head_pipeline",
+//!   "diverged", "merge_base", "repository_id", "base_visibility",
+//!   "locked" }` beside, `reviewers` accounts, `head_pipeline` `{ "id",
+//!   "sha", "status" }` or `null` and `base_visibility` a visibility's
+//!   name or `null`.
+//! - `pulls_into` `{ "which", "base" }`, `which` as `pulls` takes it.
+//! - `reviews`: a pull request's number. A review is written `{ "id",
+//!   "author", "state", "said", "commit", "association", "official",
+//!   "dismissed", "submitted" }`.
+//! - `label_events` and `comments`: `{ "issue" }` or `{ "pull" }`, with
+//!   its number. A label event is written `{ "id", "actor", "at", "label",
+//!   "added" }`, and a comment `{ "id", "body", "author", "url", "created",
+//!   "updated", "system" }`.
+//! - `pushes` `{ "pull" }`, the body of the pull request as the forge
+//!   answers it, which is read as `pull` reads one. A push is written `{
+//!   "at", "before", "after", "forced", "actor" }`.
+//! - `merge` `{ "number", "method", "head", "title", "message" }`,
+//!   `method` a merge method's name and `title` and `message` each left
+//!   out where the merge names none; what it finds is written `{ "sha" }`.
+//! - `update_branch` `{ "number", "update", "head" }`, `update` an
+//!   update's name; it finds `null`.
+//! - `approve` `{ "number", "head" }`; what it finds is written `{
+//!   "approved_by" }`, accounts.
+//! - `enqueue_with_node` `{ "number", "head", "node" }` and
+//!   `dequeue_with_node` `{ "number", "node" }`, `node` the id GitHub's
+//!   GraphQL API names the pull request by; each finds `null`.
+//! - `merge_trains` `{}`; `car`: a merge request's number. An entry is
+//!   written as the merge queue's is, with `branch` beside, and `car`
+//!   finds `null` where the merge request is on no train.
 
-use lunarlight_forge::{Error, Repository};
-use serde_json::Value as Json;
+use lunarlight_forge::{
+    Account, Approval, Comment, Error, Flow, LabelEvent, Merge, MergeMethod, Merged, On,
+    PullRequest, PushRecord, QueueEntry, Repository, Review, Step, Update,
+};
+use lunarlight_testkit::exchange;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Value as Json, json};
 
-use crate::call::Made;
+use crate::call::{Made, acted, got, listed, made, polled};
+use crate::item::{pull, time};
+use crate::rest::{queue_entry, which_named};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Into {
+    which: Option<String>,
+    base: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Numbered {
+    issue: Option<u64>,
+    pull: Option<u64>,
+}
+
+impl Numbered {
+    fn on(&self) -> On {
+        match (self.issue, self.pull) {
+            (Some(number), None) => On::Issue(number),
+            (None, Some(number)) => On::Pull(number),
+            _ => panic!("an issue or a pull request, by its number"),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pushed {
+    pull: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Merging {
+    number: u64,
+    method: String,
+    head: String,
+    title: Option<String>,
+    message: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Updating {
+    number: u64,
+    update: String,
+    head: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Approving {
+    number: u64,
+    head: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Noded {
+    number: u64,
+    head: Option<String>,
+    node: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Nothing {}
 
 /// The flow the call `name` makes of `value` on `repository`, or `None`
 /// where it is none of this family's.
@@ -21,6 +133,191 @@ pub(crate) fn flow(
     name: &str,
     value: &Json,
 ) -> Option<Result<Made, Error>> {
-    let _ = (repository, name, value);
-    None
+    Some(match name {
+        "pull_detailed" => repository
+            .pull_detailed(read(value))
+            .map(|flow| got(flow, detailed)),
+        "pulls_into" => {
+            let asked: Into = read(value);
+            repository
+                .pulls_into(which_named(asked.which.as_deref()), &asked.base)
+                .map(|list| polled(list, |p: &PullRequest| json!(p.number())))
+        }
+        "reviews" => repository
+            .reviews(read(value))
+            .map(|list| listed(list, review)),
+        "label_events" => {
+            let asked: Numbered = read(value);
+            repository
+                .label_events(asked.on())
+                .map(|list| listed(list, label_event))
+        }
+        "comments" => {
+            let asked: Numbered = read(value);
+            repository
+                .comments(asked.on())
+                .map(|list| listed(list, comment))
+        }
+        "pushes" => {
+            let asked: Pushed = read(value);
+            repository
+                .pushes(&pulled(repository, &asked.pull))
+                .map(|list| listed(list, push))
+        }
+        "merge" => {
+            let asked: Merging = read(value);
+            repository
+                .merge(asked.number, &merge(&asked))
+                .map(|flow| made(flow, merged))
+        }
+        "update_branch" => {
+            let asked: Updating = read(value);
+            repository
+                .update_branch(asked.number, update(&asked.update), &asked.head)
+                .map(acted)
+        }
+        "approve" => {
+            let asked: Approving = read(value);
+            repository.approve(asked.number, &asked.head).map(|flow| {
+                made(flow, |approval: &Approval| {
+                    json!({ "approved_by": accounts(approval.approved_by()) })
+                })
+            })
+        }
+        "enqueue_with_node" => {
+            let asked: Noded = read(value);
+            let head = asked.head.as_deref().unwrap_or_default();
+            repository
+                .enqueue(asked.number, head)
+                .map(|flow| acted(flow.with_node(&asked.node)))
+        }
+        "dequeue_with_node" => {
+            let asked: Noded = read(value);
+            repository
+                .dequeue(asked.number)
+                .map(|flow| acted(flow.with_node(&asked.node)))
+        }
+        "merge_trains" => {
+            let Nothing {} = read(value);
+            repository.merge_trains().map(|list| listed(list, car))
+        }
+        "car" => repository.car(read(value)).map(|flow| got(flow, car)),
+        _ => return None,
+    })
+}
+
+/// `value`, read as the input of a call.
+fn read<T: DeserializeOwned>(value: &Json) -> T {
+    serde_json::from_value(value.clone()).unwrap()
+}
+
+/// The pull request `body` describes, read as `pull` reads the forge's
+/// answer.
+fn pulled(repository: &Repository, body: &str) -> PullRequest {
+    let mut reading = repository.pull(1).unwrap();
+    reading.start();
+    match reading.answer(exchange::response(200, &[], body)) {
+        Ok(Step::Done(Some(pull))) => pull,
+        _ => panic!("the pull request a push is of is read"),
+    }
+}
+
+fn merge(asked: &Merging) -> Merge {
+    let method = MergeMethod::ALL
+        .into_iter()
+        .find(|method| method.name() == asked.method)
+        .unwrap_or_else(|| panic!("no such merge method: {}", asked.method));
+    let mut merge = Merge::new(method, &asked.head);
+    if let Some(title) = &asked.title {
+        merge = merge.title(title);
+    }
+    if let Some(message) = &asked.message {
+        merge = merge.message(message);
+    }
+    merge
+}
+
+fn update(named: &str) -> Update {
+    Update::ALL
+        .into_iter()
+        .find(|update| update.name() == named)
+        .unwrap_or_else(|| panic!("no such update: {named}"))
+}
+
+fn account(account: Option<&Account>) -> Json {
+    account.map_or(
+        Json::Null,
+        |account| json!({ "login": account.login(), "bot": account.bot(), "id": account.id() }),
+    )
+}
+
+fn accounts(accounts: &[Account]) -> Json {
+    accounts.iter().map(|one| account(Some(one))).collect()
+}
+
+fn detailed(found: &PullRequest) -> Json {
+    let mut written = pull(found);
+    let pipeline = found.head_pipeline().map(|pipeline| {
+        json!({ "id": pipeline.id(), "sha": pipeline.sha(), "status": pipeline.status() })
+    });
+    let detail = json!({
+        "author": account(found.author()), "merged_by": account(found.merged_by()),
+        "node_id": found.node_id(), "head_repository": found.head_repository(),
+        "source_project": found.source_project(), "target_project": found.target_project(),
+        "fork": found.fork(), "reviewers": accounts(found.reviewers()),
+        "milestone": found.milestone(), "association": found.association(),
+        "mergeable": found.mergeable(), "merge_state": found.merge_state(),
+        "conflicts": found.conflicts(), "auto_merge": found.auto_merge(),
+        "head_pipeline": pipeline, "diverged": found.diverged(),
+        "merge_base": found.merge_base(), "repository_id": found.repository_id(),
+        "base_visibility": found.base_visibility().map(|visibility| visibility.name()),
+        "locked": found.locked(),
+    });
+    if let (Some(written), Json::Object(detail)) = (written.as_object_mut(), detail) {
+        written.extend(detail);
+    }
+    written
+}
+
+fn review(review: &Review) -> Json {
+    json!({
+        "id": review.id(), "author": account(review.author()), "state": review.state().name(),
+        "said": review.said(), "commit": review.commit(), "association": review.association(),
+        "official": review.official(), "dismissed": review.dismissed(),
+        "submitted": time(review.submitted()),
+    })
+}
+
+fn label_event(event: &LabelEvent) -> Json {
+    json!({
+        "id": event.id(), "actor": account(event.actor()), "at": time(Some(event.at())),
+        "label": event.label(), "added": event.added(),
+    })
+}
+
+fn comment(comment: &Comment) -> Json {
+    json!({
+        "id": comment.id(), "body": comment.body(), "author": account(comment.author()),
+        "url": comment.url(), "created": time(Some(comment.created())),
+        "updated": time(comment.updated()), "system": comment.system(),
+    })
+}
+
+fn push(push: &PushRecord) -> Json {
+    json!({
+        "at": time(Some(push.at())), "before": push.before(), "after": push.after(),
+        "forced": push.forced(), "actor": account(push.actor()),
+    })
+}
+
+fn merged(merged: &Merged) -> Json {
+    json!({ "sha": merged.sha() })
+}
+
+fn car(entry: &QueueEntry) -> Json {
+    let mut written = queue_entry(entry);
+    if let Some(written) = written.as_object_mut() {
+        written.insert("branch".to_owned(), json!(entry.branch()));
+    }
+    written
 }

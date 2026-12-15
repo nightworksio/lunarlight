@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-merge-trains-are-gitlab-s-alone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "merge_trains": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

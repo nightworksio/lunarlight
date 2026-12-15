@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-update-branch-rebase",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "rebase",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/rebase",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

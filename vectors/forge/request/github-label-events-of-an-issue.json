@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/github-label-events-of-an-issue",
+  "input": {
+    "forge": "github",
+    "call": {
+      "label_events": {
+        "issue": 3
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/issues/3/events?per_page=100",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

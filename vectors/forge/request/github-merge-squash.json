@@ -1,0 +1,34 @@
+{
+  "component": "forge",
+  "case": "request/github-merge-squash",
+  "input": {
+    "forge": "github",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "squash",
+        "head": "0123456789abcdef0123456789abcdef01234567",
+        "title": "Fix the thing (#5)",
+        "message": "Fixes it."
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://api.github.com/repos/acme/app/pulls/5/merge",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "merge_method": "squash",
+        "commit_title": "Fix the thing (#5)",
+        "commit_message": "Fixes it."
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-enqueue-with-node",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "enqueue_with_node": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567",
+        "node": "PR_kw"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_trains/merge_requests/5",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "auto_merge": true
+      }
+    }
+  }
+}

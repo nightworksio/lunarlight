@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/github-update-branch-accepted",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 202,
+    "headers": [],
+    "body": "{\"message\": \"Updating pull request branch.\", \"url\": \"https://github.com/acme/app/pull/5\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/github-pulls-into-a-base",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pulls_into": {
+        "which": "open",
+        "base": "release/1"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/pulls?state=open&base=release%2F1&sort=updated&direction=desc&per_page=100",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

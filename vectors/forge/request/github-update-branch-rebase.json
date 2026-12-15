@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/github-update-branch-rebase",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "rebase",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

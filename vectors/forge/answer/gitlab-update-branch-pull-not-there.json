@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-update-branch-pull-not-there",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "rebase",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"404 Not found\"}"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

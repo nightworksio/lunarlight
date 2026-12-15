@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-merge-fast-forward",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "fast_forward",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/pulls/5/merge",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "head_commit_id": "0123456789abcdef0123456789abcdef01234567",
+        "Do": "fast-forward-only"
+      }
+    }
+  }
+}

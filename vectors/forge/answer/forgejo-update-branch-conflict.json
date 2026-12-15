@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-update-branch-conflict",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "rebase",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 409,
+    "headers": [],
+    "body": "{\"message\": \"rebase failed because of conflict\"}"
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

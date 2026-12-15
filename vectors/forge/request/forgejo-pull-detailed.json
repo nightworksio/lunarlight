@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-pull-detailed",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "pull_detailed": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/pulls/5",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

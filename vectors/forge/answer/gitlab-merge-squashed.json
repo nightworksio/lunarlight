@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-merge-squashed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "squash",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"iid\": 5, \"state\": \"merged\", \"merge_commit_sha\": null, \"squash_commit_sha\": \"s1\"}"
+  },
+  "expect": {
+    "ok": {
+      "sha": "s1"
+    }
+  }
+}

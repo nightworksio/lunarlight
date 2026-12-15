@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-approve-made",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "approve": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"approved\": true, \"approved_by\": [{\"user\": {\"username\": \"lead\", \"id\": 12}}, {\"user\": {\"username\": \"me\", \"id\": 17}}]}"
+  },
+  "expect": {
+    "ok": {
+      "approved_by": [
+        {
+          "login": "lead",
+          "bot": false,
+          "id": 12
+        },
+        {
+          "login": "me",
+          "bot": false,
+          "id": 17
+        }
+      ]
+    }
+  }
+}

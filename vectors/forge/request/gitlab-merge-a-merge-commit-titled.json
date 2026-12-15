@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-merge-a-merge-commit-titled",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567",
+        "title": "Merge it"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/merge",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "squash": false,
+        "merge_commit_message": "Merge it"
+      }
+    }
+  }
+}

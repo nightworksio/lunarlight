@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-comments-of-an-issue",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "comments": {
+        "issue": 3
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/issues/3/comments",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

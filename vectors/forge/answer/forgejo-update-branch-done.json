@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-update-branch-done",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-merge-not-acceptable",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 406,
+    "headers": [],
+    "body": "{\"message\": \"Branch cannot be merged\"}"
+  },
+  "expect": {
+    "error": "declined"
+  }
+}

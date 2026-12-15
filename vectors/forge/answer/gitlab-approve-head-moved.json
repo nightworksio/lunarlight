@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-approve-head-moved",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "approve": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 409,
+    "headers": [],
+    "body": "{\"message\": \"SHA does not match HEAD of source branch\"}"
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

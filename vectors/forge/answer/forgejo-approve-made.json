@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-approve-made",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "approve": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 81, \"user\": {\"login\": \"me\", \"id\": 17}, \"state\": \"APPROVED\", \"commit_id\": \"0123456789abcdef0123456789abcdef01234567\"}"
+  },
+  "expect": {
+    "ok": {
+      "approved_by": [
+        {
+          "login": "me",
+          "bot": false,
+          "id": 17
+        }
+      ]
+    }
+  }
+}

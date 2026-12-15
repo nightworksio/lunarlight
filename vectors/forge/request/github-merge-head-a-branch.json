@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/github-merge-head-a-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "main"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

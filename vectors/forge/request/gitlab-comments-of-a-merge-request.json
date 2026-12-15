@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-comments-of-a-merge-request",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "comments": {
+        "pull": 5
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/notes?sort=asc&order_by=created_at&per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

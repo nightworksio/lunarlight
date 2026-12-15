@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "flow/github-dequeue-with-node",
+  "input": {
+    "forge": "github",
+    "call": {
+      "dequeue_with_node": {
+        "number": 5,
+        "node": "PR_kw"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"dequeuePullRequest\": {\"mergeQueueEntry\": {\"id\": \"MQE_1\"}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "mutation($id: ID!) { dequeuePullRequest(input: { id: $id }) { mergeQueueEntry { id } } }",
+            "variables": {
+              "id": "PR_kw"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

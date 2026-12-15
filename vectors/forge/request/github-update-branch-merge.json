@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/github-update-branch-merge",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://api.github.com/repos/acme/app/pulls/5/update-branch",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "expected_head_sha": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  }
+}

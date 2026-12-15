@@ -1,0 +1,91 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-reviews-of-a-pull",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "reviews": 5
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"user\": {\"login\": \"lead\", \"id\": 12}, \"state\": \"APPROVED\", \"commit_id\": \"bbb\", \"official\": true, \"dismissed\": false, \"stale\": false, \"submitted_at\": \"2026-01-03T00:00:00Z\"}, {\"id\": 2, \"user\": {\"login\": \"ana\", \"id\": 11}, \"state\": \"REQUEST_CHANGES\", \"commit_id\": \"aaa\", \"official\": false, \"dismissed\": true, \"submitted_at\": \"2026-01-02T00:00:00Z\"}, {\"id\": 3, \"user\": {\"login\": \"kim\", \"id\": 14}, \"state\": \"REQUEST_REVIEW\", \"commit_id\": \"\", \"official\": false, \"dismissed\": false, \"submitted_at\": \"2026-01-01T00:00:00Z\"}, {\"id\": 4, \"user\": {\"login\": \"kim\", \"id\": 14}, \"state\": \"COMMENT\", \"commit_id\": \"bbb\", \"official\": false, \"dismissed\": false, \"submitted_at\": \"2026-01-04T00:00:00Z\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "author": {
+            "login": "lead",
+            "bot": false,
+            "id": 12
+          },
+          "state": "approved",
+          "said": "APPROVED",
+          "commit": "bbb",
+          "association": null,
+          "official": true,
+          "dismissed": false,
+          "submitted": "2026-01-03T00:00:00Z"
+        },
+        {
+          "id": 2,
+          "author": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          },
+          "state": "changes_requested",
+          "said": "REQUEST_CHANGES",
+          "commit": "aaa",
+          "association": null,
+          "official": false,
+          "dismissed": true,
+          "submitted": "2026-01-02T00:00:00Z"
+        },
+        {
+          "id": 3,
+          "author": {
+            "login": "kim",
+            "bot": false,
+            "id": 14
+          },
+          "state": "other",
+          "said": "REQUEST_REVIEW",
+          "commit": null,
+          "association": null,
+          "official": false,
+          "dismissed": false,
+          "submitted": "2026-01-01T00:00:00Z"
+        },
+        {
+          "id": 4,
+          "author": {
+            "login": "kim",
+            "bot": false,
+            "id": 14
+          },
+          "state": "commented",
+          "said": "COMMENT",
+          "commit": "bbb",
+          "association": null,
+          "official": false,
+          "dismissed": false,
+          "submitted": "2026-01-04T00:00:00Z"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/pulls/5/reviews?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/pulls/5/reviews?limit=50&page=2"
+      ]
+    }
+  }
+}

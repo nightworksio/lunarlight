@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-merge-made",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "sha": null
+    }
+  }
+}

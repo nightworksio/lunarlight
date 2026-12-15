@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-label-events-of-a-merge-request",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "label_events": {
+        "pull": 5
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/resource_label_events?per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

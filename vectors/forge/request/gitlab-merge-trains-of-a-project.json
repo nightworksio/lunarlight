@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-merge-trains-of-a-project",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "merge_trains": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_trains?scope=active&sort=asc&per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

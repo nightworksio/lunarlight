@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/github-update-branch-head-upper-case",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "merge",
+        "head": "0123456789ABCDEF0123456789ABCDEF01234567"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-approve-at-a-head",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "approve": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/pulls/5/reviews",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "event": "APPROVE",
+        "commit_id": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  }
+}
