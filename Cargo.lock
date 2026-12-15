@@ -3433,7 +3433,6 @@ dependencies = [
  "lunarlight-testkit",
  "lunarlight-trace",
  "rustls",
- "serde_json",
  "tokio",
  "tokio-rustls",
 ]
