@@ -8,6 +8,7 @@ import {
     type HttpRequest,
     type HttpResponse,
     type Kind,
+    type MergeMethod,
     type Repository,
     type Send,
     type Step,
@@ -27,15 +28,7 @@ import {
     send,
 } from '@nightworksio/lunarlight-forge/family';
 
-/**
- * How a pull request's commits are brought into its base: `merge`, a merge commit; `squash`, one
- * commit of all its changes; `rebase`, each of its commits made again on the base; and
- * `fast_forward`, the base moved on to its head, where the head holds the base: on Forgejo alone,
- * whose call names it.
- */
-export type MergeMethod = 'merge' | 'squash' | 'rebase' | 'fast_forward';
-
-/** Every method, in the order Rust lists them. */
+/** Every method a pull request is merged by, in the order Rust lists them. */
 export const MERGE_METHODS: readonly MergeMethod[] = ['merge', 'squash', 'rebase', 'fast_forward'];
 
 /**
