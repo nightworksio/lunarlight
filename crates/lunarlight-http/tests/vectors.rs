@@ -115,8 +115,9 @@
 //! - `percent/encode/…`: `input` may add `kept`, ASCII characters kept as
 //!   they are beside the unreserved ones, and `form: true`, which keeps
 //!   what a form keeps in place of the unreserved ones: letters, digits and
-//!   `*-._`. `expect` is `{ "ok": <text> }`, the text's UTF-8
-//!   percent-encoded.
+//!   `*-._`. A `%` among them keeps an escape that is in the text already
+//!   and escapes a `%` that starts none. `expect` is `{ "ok": <text> }`,
+//!   the text's UTF-8 percent-encoded.
 //! - `percent/form/…`: `expect` is `{ "ok": <text> }`, the text's UTF-8
 //!   as a form writes a value: letters, digits and `*-._` as they are, a
 //!   space as `+`, and every other byte escaped.

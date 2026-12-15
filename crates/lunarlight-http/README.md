@@ -79,8 +79,9 @@ What is here:
   against a path with its parameters named, and filled with values that
   `encode_segment` writes as text, below a base it cannot climb out of.
 - `percent`-encoding: one encoder that keeps the bytes a `Kept` set
-  names, a lenient decoder for a text a service wrote, and a strict one
-  for a value that has to mean one thing.
+  names, and an escape already in the text where the set keeps `%`, a
+  lenient decoder for a text a service wrote, and a strict one for a
+  value that has to mean one thing.
 - A `Form`'s fields, the body a form posts or a query written as one,
   read as the URL standard reads `application/x-www-form-urlencoded`
   within bounds (`form`), each value a secret, and one value refused

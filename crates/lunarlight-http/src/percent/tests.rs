@@ -13,18 +13,55 @@ fn the_unreserved_characters_are_kept_and_every_other_byte_escaped_in_capitals()
 }
 
 #[test]
-fn a_set_keeps_what_it_is_told_to_but_never_a_percent_or_a_byte_past_ascii() {
+fn a_set_keeps_what_it_is_told_to_but_never_a_byte_past_ascii() {
     let path = Kept::UNRESERVED.with(b"/:");
     assert_eq!(encode(b"a/b:c d", path), "a/b:c%20d");
     assert!(path.keeps(b'/'));
     assert!(!Kept::UNRESERVED.keeps(b'/'));
-    let odd = Kept::UNRESERVED.with(&[b'%', 0xC3, 0x80]);
+    let odd = Kept::UNRESERVED.with(&[0xC3, 0x80]);
     assert_eq!(odd, Kept::UNRESERVED);
-    assert!(!odd.keeps(b'%'));
     assert!(!odd.keeps(0xC3));
     assert!(!odd.keeps(0xFF));
+    assert!(!Kept::UNRESERVED.keeps(b'%') && !Kept::FORM.keeps(b'%'));
     assert!(Kept::UNRESERVED.keeps(b'z') && Kept::UNRESERVED.keeps(b'0'));
     assert!(!Kept::UNRESERVED.keeps(b' ') && !Kept::UNRESERVED.keeps(0x7F));
+}
+
+#[test]
+fn a_set_that_keeps_a_percent_keeps_an_escape_and_escapes_a_percent_that_starts_none() {
+    let escaped = Kept::UNRESERVED.with(b"%/:?=&");
+    assert!(escaped.keeps(b'%'));
+    for (text, written) in [
+        ("a%20b", "a%20b"),
+        ("a%2fb%2F", "a%2fb%2F"),
+        ("100%", "100%25"),
+        ("100% sure", "100%25%20sure"),
+        ("%4", "%254"),
+        ("%zz", "%25zz"),
+        ("%4g", "%254g"),
+        ("%%41", "%25%41"),
+        ("%2541", "%2541"),
+        (
+            "https://x.example/a b?q=%C3%A9&r=é",
+            "https://x.example/a%20b?q=%C3%A9&r=%C3%A9",
+        ),
+        ("%", "%25"),
+        ("", ""),
+    ] {
+        assert_eq!(encode(text.as_bytes(), escaped), written, "{text}");
+    }
+    assert_eq!(encode(b"100%", Kept::UNRESERVED), "100%25");
+    assert_eq!(encode(b"%41", Kept::UNRESERVED), "%2541");
+}
+
+#[test]
+fn what_a_set_that_keeps_a_percent_writes_is_written_again_as_it_is_and_decodes_strictly() {
+    let escaped = Kept::UNRESERVED.with(b"%");
+    for text in ["a%20b", "100%", "%%41", "%zz%4", "é%C3%A9", "%25"] {
+        let once = encode(text.as_bytes(), escaped);
+        assert_eq!(encode(once.as_bytes(), escaped), once, "{text}");
+        assert!(decode_text(&once).is_ok(), "{text}");
+    }
 }
 
 #[test]

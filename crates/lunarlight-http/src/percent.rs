@@ -31,6 +31,12 @@ const ALPHANUMERICS: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklm
 /// writes a value that is read as nothing but itself, whatever part of a
 /// URL it stands in. A set that keeps more, a `/` for a path written whole,
 /// says so where it is made.
+///
+/// A set that keeps `%` is for a text that is escaped already, such as a
+/// link a service wrote: a `%` that starts an escape, two hexadecimal
+/// digits after it, is kept with them, so the escape is not escaped again,
+/// and a `%` that starts none is escaped as `%25`, so what is written is
+/// still a URL that reads back as the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Kept(u128);
 
@@ -45,22 +51,21 @@ impl Kept {
     pub const FORM: Self = Self(0).with(b"*-._").with(ALPHANUMERICS);
 
     /// The set with `bytes` kept as well. A byte past ASCII cannot be kept,
-    /// as it is no character of a URL, and is passed over; so is `%`, which
-    /// would read as the start of an escape.
+    /// as it is no character of a URL, and is passed over. A `%` is kept
+    /// only where it starts an escape, as the set says.
     #[must_use]
     pub const fn with(self, bytes: &[u8]) -> Self {
         let mut mask = self.0;
         let mut rest = bytes;
         while let [byte, more @ ..] = rest {
-            if *byte != PERCENT {
-                mask |= bit(*byte);
-            }
+            mask |= bit(*byte);
             rest = more;
         }
         Self(mask)
     }
 
-    /// Whether `byte` is written as it is.
+    /// Whether `byte` is written as it is. A `%` the set keeps is written
+    /// as it is only where it starts an escape, as [`encode`] reads it.
     #[must_use]
     pub const fn keeps(self, byte: u8) -> bool {
         self.0 & bit(byte) != 0
@@ -77,18 +82,34 @@ const fn bit(byte: u8) -> u128 {
 
 /// `bytes` with every byte `kept` does not keep written as `%` and two
 /// upper-case hexadecimal digits.
+///
+/// Where `kept` keeps `%`, an escape already in `bytes` is written as it
+/// is, its digits in the case they are in, and a `%` that starts no escape
+/// is written `%25`.
 #[must_use]
 pub fn encode(bytes: &[u8], kept: Kept) -> String {
     let mut encoded = String::with_capacity(bytes.len());
-    for &byte in bytes {
-        if kept.keeps(byte) {
-            encoded.push(char::from(byte));
-        } else {
-            encoded.push('%');
-            for nibble in [byte >> 4, byte & 0x0F] {
-                let digit = DIGITS.get(usize::from(nibble)).copied().unwrap_or(b'0');
-                encoded.push(char::from(digit));
+    let mut rest = bytes;
+    while let Some((&byte, after)) = rest.split_first() {
+        rest = after;
+        if byte == PERCENT {
+            if kept.keeps(PERCENT)
+                && let [high, low, more @ ..] = after
+                && hex(*high).is_some()
+                && hex(*low).is_some()
+            {
+                encoded.extend(['%', char::from(*high), char::from(*low)]);
+                rest = more;
+                continue;
             }
+        } else if kept.keeps(byte) {
+            encoded.push(char::from(byte));
+            continue;
+        }
+        encoded.push('%');
+        for nibble in [byte >> 4, byte & 0x0F] {
+            let digit = DIGITS.get(usize::from(nibble)).copied().unwrap_or(b'0');
+            encoded.push(char::from(digit));
         }
     }
     encoded
