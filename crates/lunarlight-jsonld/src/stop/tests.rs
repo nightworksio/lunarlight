@@ -14,6 +14,10 @@ fn each_kind_has_its_name_and_says_what_it_is() {
         "the page is larger than 10 bytes"
     );
     assert_eq!(
+        StopKind::TooLarge { limit: 1 }.to_string(),
+        "the page is larger than 1 byte"
+    );
+    assert_eq!(
         StopKind::TooDeep { limit: 2 }.to_string(),
         "the page nests its elements deeper than 2"
     );

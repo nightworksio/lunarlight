@@ -48,6 +48,7 @@ impl StopKind {
 impl fmt::Display for StopKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::TooLarge { limit: 1 } => f.write_str("the page is larger than 1 byte"),
             Self::TooLarge { limit } => write!(f, "the page is larger than {limit} bytes"),
             Self::TooDeep { limit } => {
                 write!(f, "the page nests its elements deeper than {limit}")
