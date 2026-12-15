@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::answer::{at_any, filled, json, number};
 use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
-use crate::graphql::{self, Connection, global_number};
+use crate::graphql::{self, Connection, GITLAB_PROJECT, global_number};
 use crate::list::{Graphed, List, Weighed};
 use crate::owner::{Owner, OwnerKind};
 
@@ -251,9 +251,6 @@ $sort) { nodes { id path fullPath description webUrl visibility archived forkedF
 repository { rootRef } topics createdAt updatedAt lastActivityAt } pageInfo { hasNextPage \
 endCursor } } } }";
 
-/// What a GitLab project's global id is written after.
-const GLOBAL_ID: &str = "gid://gitlab/Project/";
-
 /// The data of one page, by the names the queries give it.
 #[derive(Deserialize)]
 struct Data<N> {
@@ -401,7 +398,7 @@ impl HubNode {
 impl LabNode {
     fn read(self) -> Result<OwnedRepository, Error> {
         Ok(OwnedRepository {
-            id: global_number(&self.id, GLOBAL_ID)?,
+            id: global_number(&self.id, GITLAB_PROJECT)?,
             name: self.path,
             path: self.full_path,
             description: self.description,
