@@ -1,0 +1,33 @@
+{
+  "component": "chat",
+  "case": "call/matrix/message",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "account": "@bot:matrix.example",
+    "message": "$root:matrix.example",
+    "status": 200,
+    "headers": [],
+    "body": "{\"type\":\"m.room.message\",\"event_id\":\"$root:matrix.example\",\"room_id\":\"!abcdefg:matrix.example\",\"sender\":\"@bot:matrix.example\",\"origin_server_ts\":1761912002000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"Release 2\",\"lunarlight.marker\":\"release-2\"}}"
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": "$root:matrix.example",
+        "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24root%3Amatrix.example",
+        "marker": "release-2",
+        "route": null,
+        "pinned": null,
+        "replies_to": null,
+        "crossposted": null,
+        "system": false,
+        "thread": null
+      }
+    }
+  }
+}

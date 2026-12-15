@@ -1,0 +1,32 @@
+{
+  "component": "chat",
+  "case": "call/slack/message",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "message": "1512085950.000216",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 2\",\"ts\":\"1512085950.000216\",\"pinned_to\":[\"C0123456789\"],\"metadata\":{\"event_type\":\"lunarlight\",\"event_payload\":{\"marker\":\"release-2\",\"route\":\"stable\"}}}],\"has_more\":true}"
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": "1512085950.000216",
+        "permalink": null,
+        "marker": "release-2",
+        "route": "stable",
+        "pinned": true,
+        "replies_to": null,
+        "crossposted": null,
+        "system": false,
+        "thread": null
+      }
+    }
+  }
+}
