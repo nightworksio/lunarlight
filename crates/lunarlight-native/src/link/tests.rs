@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use lunarlight_egress::{Policy, Proxy, Roots};
+use lunarlight_egress::{Outward, Policy, Proxy, Roots};
 use lunarlight_secret::SecretText;
 use rustls::ServerConfig;
 use rustls::pki_types::PrivatePkcs8KeyDer;
@@ -91,7 +91,7 @@ fn reached(url: &str, trusted: Option<&Made>) -> (Proxied, TlsConnector) {
             origin: "proxy.pem".to_owned(),
             pem: pem(&trusted.der),
         }),
-        ..Policy::STANDARD.internal_allowed()
+        ..Policy::STANDARD.outward(Outward::InternalAllowed)
     };
     let proxies = Proxies::of(&policy, |_| None).unwrap();
     let via = proxies
