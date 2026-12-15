@@ -8,7 +8,15 @@ import { type HttpRequest, exposedBody, headerIn } from '@nightworksio/lunarligh
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { driven } from '../../tools/flows.ts';
-import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
+import {
+    type Answer,
+    type Fields,
+    fields,
+    list,
+    number,
+    optional,
+    text,
+} from '../../tools/vectors.ts';
 import {
     Api,
     App,
@@ -56,35 +64,51 @@ import {
     forgeNamed,
 } from '../src/index.ts';
 import { account, person, time, whichOf } from './item.ts';
+import { type Calls, type Known, writtenBy } from './calls.ts';
+import { core, host } from './extra/core.ts';
 import { REST_CALLS, restFlow, restWritten } from './rest.ts';
 
 /** The places a refusal names beside its kind: http's, of a header. */
 export { headerPlaces as places } from '../../tools/vectors.ts';
 
 /** What this package answers for `input`, by what it does. */
-export function answer(input: Fields): unknown {
+export const answer: Answer = answerWith();
+
+/**
+ * What a package answers for `input`, by what it does, with the calls of `families` beside those of
+ * the core: a family's package answers its vectors so, through the core's runner.
+ */
+export function answerWith(...families: readonly Calls[]): Answer {
+    const known: Known = [...families, core];
+    return (input) => answerOf(input, known);
+}
+
+/** What is answered for `input`, by what it does, with the calls `known` beside this file's. */
+function answerOf(input: Fields, known: Known): unknown {
     const read = fields(input, INPUTS);
     switch (read['kind']) {
         case 'repository':
             return { url: repository(read, 'path').url() };
         case 'request':
-            return request(read);
+            return request(read, known);
         case 'answer':
-            return answered(read);
+            return answered(read, known);
         case 'pages':
-            return pages(read);
+            return pages(read, known);
         case 'poll':
-            return polled(read);
+            return polled(read, known);
         case 'flow':
-            return flowed(read);
+            return flowed(read, known);
         case 'event':
             return event(read);
+        case 'host':
+            return host(read);
         case 'app/jwt':
             return jwt(read);
         case 'app/request':
-            return request(read);
+            return request(read, known);
         case 'app/flow':
-            return flowed(read);
+            return flowed(read, known);
         default:
             throw new TypeError(`no kind of case ${String(read['kind'])}`);
     }
@@ -119,6 +143,8 @@ const INPUTS = [
     'at',
     'lasts',
     'key',
+    'host',
+    'headed',
 ];
 
 /** What a call may be named. */
@@ -149,6 +175,9 @@ const CALLS = [
     'revoke_installation_token',
     ...REST_CALLS,
 ];
+
+/** The calls the core answers: this file's, and the core's in `extra/core.ts`. */
+export const CORE_CALLS: readonly string[] = [...CALLS, ...core.calls];
 
 /**
  * RS256 as WebCrypto makes it, which every host the vectors run in has: the one algorithm an app's
@@ -387,8 +416,8 @@ function repository(input: Fields, named: string): Repository {
 }
 
 /** The first request the call asks for, as a vector writes it. */
-function request(input: Fields): unknown {
-    const asked = flow(repository(input, 'repository'), input['call']).start();
+function request(input: Fields, known: Known): unknown {
+    const asked = flow(repository(input, 'repository'), input['call'], known).start();
     return {
         ...writtenRequest(asked),
         headers: asked.headers.map(([name, value]) => `${name}: ${value.expose()}`),
@@ -422,8 +451,12 @@ function headersOf(value: unknown): (readonly [string, string])[] {
     });
 }
 
-/** What the call finds in the answers the input holds, and each request it asked for. */
-function flowed(input: Fields): unknown {
+/**
+ * What the call finds in the answers the input holds, and each request it asked for: with its
+ * headers, each `[name, value]`, where `headed` holds its place, as `cases.ts` reads them from what
+ * the case expects.
+ */
+function flowed(input: Fields, known: Known): unknown {
     const asked = repository(input, 'repository');
     const responses = list(input['answers']).map((page): HttpResponse => {
         const { status, headers, body } = fields(page, ['status', 'headers', 'body']);
@@ -433,19 +466,30 @@ function flowed(input: Fields): unknown {
             body: body === null || body === undefined ? null : text(body),
         };
     });
-    const { found, requests } = writtenOver(flow(asked, input['call']), responses);
-    return { found, asked: requests.map(writtenRequest) };
+    const { found, requests } = writtenOver(flow(asked, input['call'], known), responses, known);
+    const headed = list(input['headed'] ?? []);
+    return {
+        found,
+        asked: requests.map((request, at) =>
+            headed.includes(at)
+                ? {
+                      ...writtenRequest(request),
+                      headers: request.headers.map(([name, value]) => [name, value.expose()]),
+                  }
+                : writtenRequest(request),
+        ),
+    };
 }
 
 /** What the call finds in the one answer the input holds. */
-function answered(input: Fields): unknown {
+function answered(input: Fields, known: Known): unknown {
     const asked = repository(input, 'repository');
     const response: HttpResponse = {
         status: number(input['status']),
         headers: headersOf(input['headers']),
         body: input['body'] === null ? null : text(input['body']),
     };
-    return writtenOver(flow(asked, input['call']), [response]).found;
+    return writtenOver(flow(asked, input['call'], known), [response], known).found;
 }
 
 /** The answers to a listing's pages the input holds, each with its `Link` where it names one. */
@@ -465,10 +509,10 @@ function pagesOf(input: Fields): HttpResponse[] {
 }
 
 /** What a listing finds in the pages the input holds, and the URL of each page it asked for. */
-function pages(input: Fields): unknown {
+function pages(input: Fields, known: Known): unknown {
     const asked = repository(input, 'repository');
     const responses = pagesOf(input);
-    const { found, requests } = writtenOver(flow(asked, input['call']), responses);
+    const { found, requests } = writtenOver(flow(asked, input['call'], known), responses, known);
     const listing = (found ?? { found: null, whole: null }) as Fields;
     return {
         found: listing['found'] ?? null,
@@ -499,9 +543,9 @@ function cursorOf(value: unknown): Cursor {
 }
 
 /** What a poll of a listing finds in the pages the input holds, and what it asked. */
-function polled(input: Fields): unknown {
+function polled(input: Fields, known: Known): unknown {
     const asked = repository(input, 'repository');
-    const listing = flow(asked, input['call']);
+    const listing = flow(asked, input['call'], known);
     if (!(listing instanceof Listing)) {
         throw new TypeError('a poll reads back a listing');
     }
@@ -514,7 +558,7 @@ function polled(input: Fields): unknown {
     const poll: Flow<Polled<unknown> | undefined> = every ? reading.every() : reading;
     const keyed = (items: readonly unknown[]): unknown[] => {
         if (!every) {
-            return (written(new Listed(items, true)) as Fields)['found'] as unknown[];
+            return (written(new Listed(items, true), known) as Fields)['found'] as unknown[];
         }
         const judged = items as readonly Judged<unknown>[];
         const keys = (
@@ -523,6 +567,7 @@ function polled(input: Fields): unknown {
                     judged.map((one) => one.item),
                     true,
                 ),
+                known,
             ) as Fields
         )['found'] as unknown[];
         return keys.map((key, at) => [key, judged[at]?.fresh]);
@@ -575,19 +620,25 @@ function came<T>(
 function writtenOver(
     asking: Flow<unknown>,
     answers: readonly HttpResponse[],
+    known: Known,
 ): { readonly found: unknown; readonly requests: HttpRequest[] } {
     const { found, requests } = came(asking, answers);
-    return { found: written(found), requests };
+    return { found: written(found, known), requests };
 }
 
-/** The flow the call names. */
-function flow(asked: Repository, call: unknown): Flow<unknown> {
-    const named = CALLS.filter((name) => name in fields(call, CALLS));
+/** The flow the call names, one of this file's or of the calls `known`. */
+function flow(asked: Repository, call: unknown, known: Known): Flow<unknown> {
+    const names = [...CALLS, ...known.flatMap((one) => one.calls)];
+    const named = names.filter((name) => name in fields(call, names));
     if (named.length !== 1) {
         throw new TypeError('a call is an object of one known key');
     }
     const [name = ''] = named;
     const value = (call as Fields)[name];
+    const theirs = known.find((one) => one.calls.includes(name));
+    if (theirs !== undefined) {
+        return theirs.flow(asked, name, value);
+    }
     switch (name) {
         case 'issues': {
             const { which, since, without_confidential } = fields(value, [
@@ -763,8 +814,8 @@ function commitFiles(asked: Repository, value: unknown): Flow<unknown> {
     return asked.commitFiles(text(branch), change);
 }
 
-/** What a flow found, as a vector writes it. */
-function written(found: unknown): unknown {
+/** What a flow found, as a vector writes it, an item of the calls `known` as they write it. */
+function written(found: unknown, known: Known = []): unknown {
     if (found === undefined) {
         return null;
     }
@@ -794,7 +845,7 @@ function written(found: unknown): unknown {
                         allowed_to_fail: item.allowedToFail(),
                     };
                 }
-                const rest = restWritten(item);
+                const rest = restWritten(item) ?? writtenBy(known, item);
                 if (rest !== undefined) {
                     return rest;
                 }
@@ -867,7 +918,7 @@ function written(found: unknown): unknown {
         return { checks: found.checks(), pipeline: found.pipeline() };
     }
     if (found instanceof Kept) {
-        return { kept: found.name(), comment: written(found.comment()) };
+        return { kept: found.name(), comment: written(found.comment(), known) };
     }
     if (found instanceof Comment) {
         return {
@@ -919,7 +970,7 @@ function written(found: unknown): unknown {
             within: token.within(narrowing),
         };
     }
-    const rest = restWritten(found);
+    const rest = restWritten(found) ?? writtenBy(known, found);
     if (rest === undefined) {
         throw new TypeError('a flow found what no vector writes');
     }

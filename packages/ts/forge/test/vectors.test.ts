@@ -3,11 +3,23 @@ import { expect, test } from 'vitest';
 import { failures } from '../../tools/vectors.ts';
 import { answer, places } from './answer.ts';
 import { cases } from './cases.ts';
+import { FAMILIES, allCases, familyCases } from './families.ts';
 
 test('every vector is answered', async () => {
     const all = cases();
     expect(all.length).toBeGreaterThanOrEqual(160);
     expect(await failures(all, answer, places)).toEqual([]);
+});
+
+test('every vector is answered by one package, or waits on a family that is not done', () => {
+    const answered = [cases(), ...FAMILIES.map(familyCases)].flat().map(({ path }) => path);
+    expect(new Set(answered).size).toBe(answered.length);
+    const waiting = allCases().filter(({ path }) => !answered.includes(path));
+    for (const { path } of waiting) {
+        const of = FAMILIES.filter(({ words }) => words.some((word) => path.includes(word)));
+        expect(of.length, path).toBeGreaterThan(0);
+        expect(of[0]?.done, path).toBe(false);
+    }
 });
 
 test('an input this runner does not know is refused', () => {
