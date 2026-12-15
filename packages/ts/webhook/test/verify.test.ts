@@ -170,13 +170,13 @@ test("a caller's tolerance takes the vendor's place, in whole seconds within the
         [600, 600],
         [600.9, 600],
         [1e9, MOST_TOLERANCE],
-        [Number.POSITIVE_INFINITY, MOST_TOLERANCE],
+        [2 ** 70, MOST_TOLERANCE],
     ] as const) {
         expect(
             await verify(stamped, await delivery({ headers, clock: later(400), tolerance })),
         ).toMatchObject({ until: until(kept) });
     }
-    for (const tolerance of [0, -5, Number.NEGATIVE_INFINITY]) {
+    for (const tolerance of [0, 0.9, -0.5, -5, -(2 ** 70)]) {
         expect(await verify(stamped, await delivery({ headers, tolerance }))).toMatchObject({
             until: until(0),
         });
@@ -190,7 +190,12 @@ test("a caller's tolerance takes the vendor's place, in whole seconds within the
     // A scheme that signs no time is the same with any.
     const plain = await delivery({ tolerance: 0, clock: later(1e6) });
     await expect(verify(github, plain)).resolves.toMatchObject({ until: null });
-    for (const tolerance of [Number.NaN, '600' as unknown as number]) {
+    for (const tolerance of [
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        Number.NEGATIVE_INFINITY,
+        '600' as unknown as number,
+    ]) {
         await expect(verify(stamped, await delivery({ headers, tolerance }))).rejects.toThrow(
             new TypeError('a tolerance is a number of seconds, and this is none'),
         );
@@ -237,10 +242,27 @@ test("a caller's bound on the signatures refuses a delivery that carries more be
     await expect(verify(stamped, await delivery({ headers: many }))).rejects.toMatchObject({
         kind: 'wrong_signature',
     });
-    for (const most of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '2' as unknown as number]) {
+    // A bound is taken whole, its fraction dropped, and one below one, however far, as one.
+    for (const most of [-1, -(2 ** 70), 0.9, 1.5, 2.9]) {
         await expect(
             verify(stamped, await delivery({ headers: three, mostSignatures: most })),
-        ).rejects.toThrow(new TypeError('the most signatures is a whole number, and this is none'));
+        ).rejects.toEqual(new Refused('malformed', 's'));
+    }
+    await expect(
+        verify(stamped, await delivery({ headers: three, mostSignatures: 3.9 })),
+    ).resolves.toBeDefined();
+    await expect(
+        verify(stamped, await delivery({ headers: many, mostSignatures: 2 ** 70 })),
+    ).rejects.toEqual(new Refused('malformed', 's'));
+    for (const most of [
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        Number.NEGATIVE_INFINITY,
+        '2' as unknown as number,
+    ]) {
+        await expect(
+            verify(stamped, await delivery({ headers: three, mostSignatures: most })),
+        ).rejects.toThrow(new TypeError('the most signatures is a number, and this is none'));
     }
 });
 

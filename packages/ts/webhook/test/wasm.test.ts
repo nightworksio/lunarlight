@@ -190,6 +190,8 @@ test('a delivery is handed over as the module reads it', async () => {
     await verify('stripe', { ...delivery, tolerance: 600.9, mostSignatures: 2 });
     await verify('stripe', { ...delivery, tolerance: -1, mostSignatures: 0 });
     await verify('stripe', { ...delivery, tolerance: 1e9, mostSignatures: 100 });
+    await verify('stripe', { ...delivery, tolerance: -(2 ** 70), mostSignatures: -1.5 });
+    await verify('stripe', { ...delivery, tolerance: 2 ** 70, mostSignatures: 2.9 });
     expect(asked.map(({ request }) => request)).toEqual([
         {
             vendor: 'stripe',
@@ -227,6 +229,8 @@ test('a delivery is handed over as the module reads it', async () => {
             [600, 2],
             [0, 1],
             [1200, 16],
+            [0, 1],
+            [1200, 2],
         ].map(([tolerance, most]) => ({
             vendor: 'stripe',
             headers: [['x', 'y']],
@@ -237,7 +241,7 @@ test('a delivery is handed over as the module reads it', async () => {
         })),
     ]);
     // Each key is handed beside the request, which names it by its place.
-    expect(asked.map(({ secrets }) => secrets)).toEqual(Array.from({ length: 8 }, () => ['s']));
+    expect(asked.map(({ secrets }) => secrets)).toEqual(Array.from({ length: 10 }, () => ['s']));
     expect(asked[0]?.body).toEqual(body);
     for (const edge of ['-009999-01-02T01:59:59.000Z', '9999-12-30T22:00:00.999Z']) {
         await verify('github', { ...delivery, clock: new StoppedClock(new Date(edge)) });
@@ -252,12 +256,14 @@ test('what is not a delivery is refused as without the module', async () => {
     await expect(verify('stripe', { ...delivery, body: 'a' as never })).rejects.toThrow(
         'the body of a delivery is verified as the bytes that were received',
     );
-    await expect(verify('stripe', { ...delivery, tolerance: Number.NaN })).rejects.toThrow(
-        new TypeError('a tolerance is a number of seconds, and this is none'),
-    );
-    for (const most of [-1, 1.5, Number.NaN]) {
+    for (const tolerance of [Number.NaN, Number.POSITIVE_INFINITY]) {
+        await expect(verify('stripe', { ...delivery, tolerance })).rejects.toThrow(
+            new TypeError('a tolerance is a number of seconds, and this is none'),
+        );
+    }
+    for (const most of [Number.NaN, Number.NEGATIVE_INFINITY]) {
         await expect(verify('stripe', { ...delivery, mostSignatures: most })).rejects.toThrow(
-            new TypeError('the most signatures is a whole number, and this is none'),
+            new TypeError('the most signatures is a number, and this is none'),
         );
     }
     expect(asked).toEqual([]);

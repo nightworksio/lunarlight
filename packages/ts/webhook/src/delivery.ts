@@ -62,14 +62,15 @@ export interface Delivery {
     /**
      * How far, in seconds, a signed time is accepted from now to either side, in place of the
      * vendor's own: for a caller that takes a delivery late, from a queue, or holds its senders to
-     * less. It is taken in whole seconds, from none to {@link MOST_TOLERANCE}: one below none is
-     * none, and one past the bound is the bound. A scheme that signs no time is the same with any.
+     * less. It is taken in whole seconds, its fraction dropped, from none to
+     * {@link MOST_TOLERANCE}: one below none is none, and one past the bound is the bound. A scheme
+     * that signs no time is the same with any.
      */
     readonly tolerance?: number | undefined;
     /**
      * The most signatures the delivery may carry: one that carries more of those its scheme reads,
-     * those of another version passed over, is `malformed` before any is read. It is taken from one
-     * to {@link MOST_SIGNATURES}. Without it, the first {@link MOST_SIGNATURES} are tried and the
+     * those of another version passed over, is `malformed` before any is read. It is taken whole,
+     * its fraction dropped, from one to {@link MOST_SIGNATURES}. Without it, the first {@link MOST_SIGNATURES} are tried and the
      * rest passed over, as a receiver that does not know how many its senders send is asked to.
      */
     readonly mostSignatures?: number | undefined;
@@ -151,27 +152,31 @@ export function bounded(
 }
 
 /**
- * The tolerance `given` sets, in whole seconds from none to {@link MOST_TOLERANCE}.
+ * The tolerance `given` sets, in whole seconds from none to {@link MOST_TOLERANCE}: a number taken
+ * whole with its fraction dropped, and one outside the bounds, however far, as the nearer end, as
+ * the engine takes one in every language.
  *
- * @throws `TypeError` where it is no number.
+ * @throws `TypeError` where it is no finite number.
  */
 export function toleranceOf(given: unknown): number {
-    if (typeof given !== 'number' || Number.isNaN(given)) {
+    if (typeof given !== 'number' || !Number.isFinite(given)) {
         throw new TypeError('a tolerance is a number of seconds, and this is none');
     }
     return Math.min(Math.max(Math.trunc(given), 0), MOST_TOLERANCE);
 }
 
 /**
- * The bound on the signatures `given` sets, from one to {@link MOST_SIGNATURES}.
+ * The bound on the signatures `given` sets, from one to {@link MOST_SIGNATURES}: a number taken
+ * whole with its fraction dropped, and one outside the bounds, however far, as the nearer end, as
+ * the engine takes one in every language.
  *
- * @throws `TypeError` where it is no whole number of none or more.
+ * @throws `TypeError` where it is no finite number.
  */
 export function mostOf(given: unknown): number {
-    if (typeof given !== 'number' || !Number.isInteger(given) || given < 0) {
-        throw new TypeError('the most signatures is a whole number, and this is none');
+    if (typeof given !== 'number' || !Number.isFinite(given)) {
+        throw new TypeError('the most signatures is a number, and this is none');
     }
-    return Math.min(Math.max(given, 1), MOST_SIGNATURES);
+    return Math.min(Math.max(Math.trunc(given), 1), MOST_SIGNATURES);
 }
 
 /** What `delivery` claims under `row`. */
