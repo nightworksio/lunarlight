@@ -110,6 +110,8 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     readonly #conditional: boolean;
     #read: ReadBack;
     #found: Judged<T>[] = [];
+    /** How many ids the next cursor remembers. */
+    readonly #remembered: number;
     /** Whether {@link Poll.every} took the poll over, which then reads no page itself. */
     #taken = false;
 
@@ -123,12 +125,14 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         mostPages: number,
         whole: boolean,
         conditional: boolean,
+        remembered: number,
     ) {
         this.#listing = listing;
         this.#before = before;
         this.#most = mostPages;
         this.#whole = whole;
         this.#conditional = conditional;
+        this.#remembered = remembered;
         this.#read = this.#reading();
     }
 
@@ -256,7 +260,7 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         if (before.readsBack() && fresh.flatMap((judged) => followed(judged.item)).some(unread)) {
             read.cutShort();
         }
-        const found = this.#read.polled(this.#found.map(hand), this.#listing.pageSize());
+        const found = this.#read.polled(this.#found.map(hand), this.#remembered);
         this.#found = [];
         return { act: 'done', found };
     }

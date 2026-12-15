@@ -8,6 +8,7 @@ import { driven } from '../../tools/flows.ts';
 import { connectionIn, graphedOf } from '../src/graphql.ts';
 import {
     Api,
+    Cursor,
     type ForgeError,
     type HttpRequest,
     type HttpResponse,
@@ -454,5 +455,28 @@ describe("a caller's GraphQL connection", () => {
                 }),
             ),
         ).toBe('declined');
+    });
+});
+
+describe("a poll of a repository's tags", () => {
+    test("GitHub's, read whole by name, remember every name the read may list", () => {
+        const api = Api.github().limits(new Limits().page(2));
+        const poll = api.repository('a/b').tags().readBack(new Cursor(), 2);
+        const tag = (name: string) => ({ name, commit: { sha: 'c' } });
+        const next = '<https://api.github.com/repos/a/b/tags?page=2>; rel="next"';
+        const answers: HttpResponse[] = [
+            {
+                status: 200,
+                headers: [['Link', next]],
+                body: JSON.stringify([tag('v1'), tag('v2')]),
+            },
+            { status: 200, headers: [], body: JSON.stringify([tag('v3'), tag('v4')]) },
+        ];
+        const ran = driven(poll, answers[Symbol.iterator]());
+        const came = ran.came;
+        if (came === undefined || 'failed' in came || came.found === undefined) {
+            throw new Error('the poll found nothing');
+        }
+        expect(came.found.cursor().seen).toEqual(['v1', 'v2', 'v3', 'v4']);
     });
 });

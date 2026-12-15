@@ -132,9 +132,10 @@ export interface Graph<T> {
  * How a poll reads a listing back: `weigh` weighs each item a page lists; `since` names the query
  * parameter that asks for the items changed since a moment, where the listing has one;
  * `byChange` is the query that asks for them by when each last changed, newest first, where the
- * forge lists them otherwise unless it is asked so; and `byMade` says the listing is read whole at
+ * forge lists them otherwise unless it is asked so; `byMade` says the listing is read whole at
  * every poll and with no validators, as one whose items are not listed by when each last changed
- * is, as GitHub's packages are.
+ * is, as GitHub's packages are; and `untimed` says its items are weighed by their ids alone, as
+ * tags are by their names, so a read of them whole remembers every id it may list.
  *
  * @internal
  */
@@ -143,6 +144,7 @@ export interface Polling<T> {
     readonly since?: string | undefined;
     readonly byChange?: string | undefined;
     readonly byMade?: boolean | undefined;
+    readonly untimed?: boolean | undefined;
 }
 
 /**
@@ -265,8 +267,12 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * number and when each last changed: GitHub's asked by when each last changed, and GitLab's
      * vulnerabilities, which GitLab lists by when each was detected, read to the end at every poll.
      *
+     * A tag is read back by its name alone: GitLab's asked last changed first and Forgejo's listed
+     * newest first, read to a name the poll before read, and GitHub's, listed by name, read whole
+     * at every poll with no validators, the next cursor remembering every name the read may list.
+     *
      * @throws {ForgeError} `unsupported` where it is not a listing of issues, pull requests,
-     *   commits, releases, an owner's activity, a repository's alerts or packages
+     *   commits, releases, tags, an owner's activity, a repository's alerts or packages
      * @throws {RangeError} where `mostPages` is no whole number of none or more
      */
     readBack(cursor: Cursor, mostPages: number): Poll<T> {
@@ -288,12 +294,18 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             graph ||
             this.#polling?.byMade === true ||
             (since !== undefined && this.forge() === 'forgejo');
+        // A read whole of items with no time tells what is fresh by the ids it remembers, so the
+        // next cursor remembers every id it may list.
+        const page = this.pageSize();
+        const untimed = this.#polling?.untimed === true;
+        const remembered = (whole: boolean): number =>
+            whole && untimed ? Math.min(mostPages * page, Number.MAX_SAFE_INTEGER) : page;
         const mark = cursor.mark;
         if (since === undefined || mark === undefined) {
-            return new Poll(listing, cursor, mostPages, byMade, !byMade);
+            return new Poll(listing, cursor, mostPages, byMade, !byMade, remembered(byMade));
         }
         const held = listing.asking(since, Moment.at(mark).toString());
-        return new Poll(held, cursor, mostPages, true, !byMade);
+        return new Poll(held, cursor, mostPages, true, !byMade, remembered(true));
     }
 
     /**

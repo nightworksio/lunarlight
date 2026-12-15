@@ -171,6 +171,8 @@ export function restWritten(found: unknown): unknown {
             commit: found.commit(),
             message: found.message() ?? null,
             created: time(found.created()),
+            committed: time(found.committed()),
+            object: found.object() ?? null,
         };
     }
     if (found instanceof Milestone) {
