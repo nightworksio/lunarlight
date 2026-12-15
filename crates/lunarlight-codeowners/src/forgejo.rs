@@ -115,6 +115,45 @@ fn rule(line: &str, number: usize, limits: Limits) -> Result<Option<(Rule, Strin
     Ok(Some((rule, expression)))
 }
 
+/// `rules` written as Forgejo reads them: each its pattern, a `!` before
+/// it where it is negated, and its owners, on a line of its own, each word
+/// with a `\` before each `\`, `#` and space in it, which Forgejo's words
+/// take that way.
+pub(crate) fn write(rules: &[Rule]) -> String {
+    let mut written = String::new();
+    for rule in rules {
+        let mut line = String::new();
+        if rule.negated {
+            line.push('!');
+        }
+        escape(&mut line, &rule.pattern);
+        for owner in &rule.owners {
+            line.push(' ');
+            escape(&mut line, owner.as_str());
+        }
+        // Forgejo trims the line before it splits it, which would take a
+        // space the last word ends in with its `\` before it: a comment
+        // after it keeps it.
+        if line.ends_with(char::is_whitespace) {
+            line.push_str(" #");
+        }
+        written.push_str(&line);
+        written.push('\n');
+    }
+    written
+}
+
+/// `word` added to `line` as one of Forgejo's words: a `\` before each
+/// character that would end it, begin an escape or begin a comment.
+fn escape(line: &mut String, word: &str) {
+    for character in word.chars() {
+        if character == '\\' || character == '#' || character.is_whitespace() {
+            line.push('\\');
+        }
+        line.push(character);
+    }
+}
+
 /// The words of `line`, as Forgejo's `TokenizeCodeOwnersLine` splits it.
 fn words(line: &str) -> Vec<String> {
     let mut words = Vec::new();

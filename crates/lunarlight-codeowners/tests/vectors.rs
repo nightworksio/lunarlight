@@ -1,11 +1,12 @@
 //! The shared vectors of `vectors/codeowners/`, run through this crate.
 //!
 //! `vectors/codeowners/README.md` says what each case's `input` and
-//! `expect` hold.
+//! `expect` hold. Every case's file is also written again and read back,
+//! which gives the same rules, sections and owners of each path.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_codeowners::{Codeowners, Forge, Limits, Owner, Section};
+    use lunarlight_codeowners::{Codeowners, Forge, Limits, Owner, Rule, Section};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -53,6 +54,44 @@ mod runner {
 
     fn owner(owner: &Owner) -> Json {
         json!({ "kind": owner.kind(), "owner": owner.as_str() })
+    }
+
+    /// The rules and sections of `read`, without the lines the rules are
+    /// on, and the owners it gives each of `paths`: what a file written
+    /// again keeps.
+    fn kept(read: &Codeowners, paths: &[String]) -> Json {
+        let section =
+            |at: Option<usize>| at.and_then(|at| read.sections().get(at)).map(Section::name);
+        let rules: Vec<Json> = read
+            .rules()
+            .iter()
+            .map(|rule| {
+                json!({
+                    "pattern": rule.pattern(),
+                    "negated": rule.negated(),
+                    "owners": rule.owners().iter().map(owner).collect::<Vec<_>>(),
+                    "section": section(rule.section()),
+                    "optional": rule.optional(),
+                    "approvals": rule.approvals(),
+                })
+            })
+            .collect();
+        let sections: Vec<Json> = read
+            .sections()
+            .iter()
+            .map(|section| json!({ "name": section.name(), "optional": section.optional() }))
+            .collect();
+        let paths: Vec<Json> = paths
+            .iter()
+            .map(|path| match read.owners(path) {
+                Ok(ownership) => json!({
+                    "patterns": ownership.rules().iter().map(|rule| rule.pattern()).collect::<Vec<_>>(),
+                    "owners": ownership.owners().iter().map(|owner| owner.as_str()).collect::<Vec<_>>(),
+                }),
+                Err(error) => json!({ "error": error.kind() }),
+            })
+            .collect();
+        json!({ "rules": rules, "sections": sections, "paths": paths })
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -105,6 +144,8 @@ mod runner {
                 })
                 .collect();
             json!({ "skipped": skipped, "paths": paths })
+        } else if case.starts_with("write/") {
+            json!({ "written": read.write() })
         } else {
             panic!("{case} is no kind of case this runner knows");
         };
@@ -119,6 +160,48 @@ mod runner {
             |vector: Vector<Input>| {
                 let answer = answer(&vector.case, &vector.input);
                 (vector.expect, answer)
+            },
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn every_file_written_again_reads_back_as_it_was_read() {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/codeowners"),
+            "codeowners",
+            |vector: Vector<Input>| {
+                let input = &vector.input;
+                let forge = Forge::named(&input.forge).expect("the vector names a forge");
+                let limits = input.limits.limits();
+                let Ok(read) = Codeowners::with(forge, &input.file, limits) else {
+                    return (Json::Null, Json::Null);
+                };
+                let written = read.write();
+                // What is written may be a line or a few bytes longer than
+                // the file was, as its last line gains its line end.
+                let default = Limits::new();
+                let roomy = limits
+                    .bytes(limits.most_bytes().max(default.most_bytes()))
+                    .lines(limits.most_lines().max(default.most_lines()))
+                    .line_bytes(limits.most_line_bytes().max(default.most_line_bytes()));
+                let again = Codeowners::with(forge, &written, roomy).expect("it reads back");
+                let lines: Vec<usize> = again.rules().iter().map(Rule::line).collect();
+                let skipped = again.skipped().len();
+                let heading = |text: &str| {
+                    forge == Forge::GitLab && (text.starts_with('[') || text.starts_with("^["))
+                };
+                let on_their_lines = lines.windows(2).all(|pair| pair[0] < pair[1])
+                    && lines.iter().all(|&line| {
+                        written
+                            .lines()
+                            .nth(line.saturating_sub(1))
+                            .is_some_and(|text| !heading(text))
+                    });
+                (
+                    json!({ "kept": kept(&read, &input.paths), "skipped": 0, "lined": true }),
+                    json!({ "kept": kept(&again, &input.paths), "skipped": skipped, "lined": on_their_lines }),
+                )
             },
         )
         .unwrap();

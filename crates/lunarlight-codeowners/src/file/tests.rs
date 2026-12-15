@@ -352,6 +352,56 @@ fn a_pattern_is_read_up_to_its_most_bytes_on_every_forge() {
 }
 
 #[test]
+fn a_file_written_again_reads_back_as_it_was_read() {
+    for (forge, text, written) in [
+        (
+            Forge::GitHub,
+            "# owners\n*   @a  @o/t # x\n/docs/\n!x @b\ndocs/* d@example.com\n",
+            "* @a @o/t\n/docs/\ndocs/* d@example.com\n",
+        ),
+        (
+            Forge::Forgejo,
+            "docs/.* @a o/t # x\n!READ\\\\.md b\na\\ b\\#c @c\\  # owner\n",
+            "docs/.* @a @o/t\n!READ\\\\.md @b\na\\ b\\#c @c\\  #\n",
+        ),
+        (
+            Forge::GitLab,
+            "x @a\n[CODEOWNERS][2]\ny @b\n^[Docs] @d\nz\n[docs]\nv\\\ntrail\\  q\nnul\0 q\n[Empty]\n",
+            "x @a\n[CODEOWNERS][2]\ny @b\n^[Docs]\nz @d\n[Docs]\nv\\\ntrail\\  #\nnul\0 #\n[Empty]\n",
+        ),
+        (
+            Forge::GitLab,
+            "[Src] @lead\nends\\\n!gone\nkept @k\n",
+            "[Src] @lead\nends\\\n[Src]\n!gone\nkept @k\n",
+        ),
+    ] {
+        let read = Codeowners::read(forge, text).unwrap();
+        assert_eq!(read.write(), written, "{forge}");
+        let again = Codeowners::read(forge, written).unwrap();
+        assert_eq!(skipped(&again), [], "{forge}");
+        assert_eq!(again.sections(), read.sections(), "{forge}");
+        let rules = |file: &Codeowners| -> Vec<Rule> {
+            file.rules()
+                .iter()
+                .map(|rule| Rule {
+                    line: 0,
+                    ..rule.clone()
+                })
+                .collect()
+        };
+        assert_eq!(rules(&again), rules(&read), "{forge}");
+        assert_eq!(again.write(), written, "{forge}");
+    }
+}
+
+#[test]
+fn a_file_with_no_rule_is_written_as_nothing() {
+    for forge in [Forge::GitHub, Forge::GitLab, Forge::Forgejo] {
+        assert_eq!(read(forge, "# nothing\n\n").write(), "", "{forge}");
+    }
+}
+
+#[test]
 fn a_line_names_at_most_its_owners_on_every_forge() {
     let limits = Limits::new().owners(2);
     for (forge, pattern) in [

@@ -122,6 +122,23 @@ fn globs(pattern: &str) -> Result<Vec<Glob>, Reason> {
         .collect()
 }
 
+/// `rules` written as GitHub reads them: each its pattern and its owners,
+/// on a line of its own. A pattern GitHub reads holds no space and does not
+/// start with `#`, and an owner it reads does not either, so each is
+/// written as it is.
+pub(crate) fn write(rules: &[Rule]) -> String {
+    let mut written = String::new();
+    for rule in rules {
+        written.push_str(&rule.pattern);
+        for owner in &rule.owners {
+            written.push(' ');
+            written.push_str(owner.as_str());
+        }
+        written.push('\n');
+    }
+    written
+}
+
 /// The owner `word` names, where GitHub reads one: `@login`, `@org/team`
 /// or an email address.
 pub(crate) fn owner(word: &str) -> Option<Owner> {

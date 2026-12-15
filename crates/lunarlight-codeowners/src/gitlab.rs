@@ -14,7 +14,7 @@ use lunarlight_glob::{Glob, Options};
 
 use crate::file::{Matcher, Parts, Rule, Section};
 use crate::skipped::Reason;
-use crate::{Limits, Skipped};
+use crate::{Limits, Owner, Skipped};
 
 /// GitLab's name for the section before any heading.
 const DEFAULT: &str = "codeowners";
@@ -299,6 +299,127 @@ fn normalized(pattern: &str) -> String {
         normal.push_str("**/*");
     }
     normal
+}
+
+/// What a heading says of the entries under it: their section, whether
+/// they are optional, the approvals they ask for, and the owners an entry
+/// naming none takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Under<'rules> {
+    section: usize,
+    optional: bool,
+    approvals: u32,
+    defaults: &'rules [Owner],
+}
+
+impl Under<'_> {
+    /// What the entries before any heading are under.
+    const DEFAULT: Self = Self {
+        section: 0,
+        optional: false,
+        approvals: 0,
+        defaults: &[],
+    };
+}
+
+/// `rules` and their `sections` written as GitLab reads them: each entry
+/// on a line of its own, its pattern as it was written and its owners
+/// after it, and a heading before it wherever what it is under changes.
+///
+/// Each section is opened in the order the file opened it, one no entry
+/// is left in among them, so that each is read back as the same section
+/// in the same place, and its first heading says what its first entry is
+/// under: GitLab reads a later heading of a name another section shares,
+/// but for case, as the section opened first. No heading names default
+/// owners, so an entry naming none names none when it is read back, but
+/// for one whose pattern ends in `\`: a `\` takes the space after it into
+/// the pattern, so no owner can follow such an entry on its line, and it
+/// takes them from a heading of its own, as it did when it was read.
+pub(crate) fn write(rules: &[Rule], sections: &[Section]) -> String {
+    let mut written = String::new();
+    let mut under = Under::DEFAULT;
+    let mut opened: usize = 1;
+    for rule in rules {
+        let section = rule.section.unwrap_or_default();
+        let headed = rule.pattern.ends_with('\\') && !rule.owners.is_empty();
+        let wanted = Under {
+            section,
+            optional: rule.optional,
+            approvals: rule.approvals,
+            defaults: if headed { &rule.owners } else { &[] },
+        };
+        while opened <= section {
+            under = if opened == section {
+                wanted
+            } else {
+                Under {
+                    section: opened,
+                    ..Under::DEFAULT
+                }
+            };
+            heading(&mut written, sections, under);
+            opened = opened.saturating_add(1);
+        }
+        if wanted != under {
+            heading(&mut written, sections, wanted);
+            under = wanted;
+        }
+        if rule.negated {
+            written.push('!');
+        }
+        written.push_str(&rule.pattern);
+        if rule.owners.is_empty() {
+            // GitLab strips the spaces and NULs that end a line, and with
+            // them the end of a pattern that ends in one: a comment after
+            // it keeps it, and names no owner.
+            if rule
+                .pattern
+                .ends_with(|character| space(character) || character == '\0')
+            {
+                written.push_str(" #");
+            }
+        } else if !headed {
+            for owner in &rule.owners {
+                written.push(' ');
+                written.push_str(owner.as_str());
+            }
+        }
+        written.push('\n');
+    }
+    for section in opened..sections.len() {
+        heading(
+            &mut written,
+            sections,
+            Under {
+                section,
+                ..Under::DEFAULT
+            },
+        );
+    }
+    written
+}
+
+/// The heading of what `under` says, as [`headed`] reads it.
+fn heading(written: &mut String, sections: &[Section], under: Under<'_>) {
+    if under.optional {
+        written.push('^');
+    }
+    let name = sections
+        .get(under.section)
+        .map_or(DEFAULT, |section| section.name.as_str());
+    written.push('[');
+    written.push_str(name);
+    written.push(']');
+    if under.approvals > 0 {
+        written.push('[');
+        written.push_str(&under.approvals.to_string());
+        written.push(']');
+    }
+    for owner in under.defaults {
+        written.push(' ');
+        written.push_str(owner.as_str());
+    }
+    written.push('\n');
 }
 
 /// Keeps `read` in its section, in place of an entry of the same pattern

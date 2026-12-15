@@ -252,6 +252,32 @@ impl Codeowners {
         &self.skipped
     }
 
+    /// The file as its forge reads it, written again: each rule on a line
+    /// of its own, in the order of the rules, and on GitLab the headings
+    /// that open its sections, with nothing the forge skips, and a comment
+    /// only where one keeps the end of a line from being trimmed away.
+    ///
+    /// Read again as the same forge, within limits that hold it, it gives
+    /// the same rules, by pattern, negation, owners, section and what the
+    /// section asks, the same sections and the same owners of every path;
+    /// each rule's line is its line in what is written, and no line is
+    /// skipped. So a caller that keeps a file between two reads keeps
+    /// this, which holds only what decides a path's owners, and reads it
+    /// again for the matchers, which are not kept.
+    ///
+    /// A GitLab entry that took its owners from its heading is written
+    /// with them after its pattern, and a heading names none, but for an
+    /// entry whose pattern ends in `\`, which is written under a heading
+    /// of its own that names them, as no owner can follow it on its line.
+    #[must_use]
+    pub fn write(&self) -> String {
+        match self.forge {
+            Forge::GitHub => github::write(&self.rules),
+            Forge::GitLab => gitlab::write(&self.rules, &self.sections),
+            Forge::Forgejo => forgejo::write(&self.rules),
+        }
+    }
+
     /// The rules that decide the owners of `path`, a path below the
     /// repository's root as git names it: `src/lib.rs`, with no `/` before
     /// it. A path no rule decides has no owner.
