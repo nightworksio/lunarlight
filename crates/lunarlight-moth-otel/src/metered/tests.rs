@@ -17,8 +17,12 @@ async fn slow(clock: Arc<FakeClock>) -> StatusCode {
 #[test]
 fn each_request_s_duration_is_recorded_by_its_method_route_and_status() {
     let clock = FakeClock::at(at(0));
-    let meter = Metering::new("notes", Redactor::builder().build().unwrap(), Temporality::Cumulative)
-        .start(clock.clone());
+    let meter = Metering::new(
+        "notes",
+        Redactor::builder().build().unwrap(),
+        Temporality::Cumulative,
+    )
+    .start(clock.clone());
     let app = App::new(clock.clone())
         .metered(&meter, clock.clone())
         .post("/notes/{id}", slow)
@@ -43,7 +47,12 @@ fn each_request_s_duration_is_recorded_by_its_method_route_and_status() {
     let told: Vec<(String, String)> = points
         .iter()
         .flat_map(lunarlight_trace::HistogramPoint::attributes)
-        .map(|attribute| (attribute.key().to_owned(), format!("{:?}", attribute.value())))
+        .map(|attribute| {
+            (
+                attribute.key().to_owned(),
+                format!("{:?}", attribute.value()),
+            )
+        })
         .collect();
     assert!(told.iter().any(|(key, _)| key == "http.route"));
     let prometheus = meter.prometheus();
@@ -51,19 +60,25 @@ fn each_request_s_duration_is_recorded_by_its_method_route_and_status() {
     assert!(prometheus.contains("http_request_method=\"_OTHER\""));
     assert!(prometheus.contains("http_response_status_code=\"201\""));
     assert!(!prometheus.contains("secret-token"));
-    assert!(Measured {
-        duration: meter.histogram(DURATION, "", "", &[]),
-        clock: Arc::new(clock),
-    }
-    .job("sweep", SystemTime::UNIX_EPOCH)
-    .is_none());
+    assert!(
+        Measured {
+            duration: meter.histogram(DURATION, "", "", &[]),
+            clock: Arc::new(clock),
+        }
+        .job("sweep", SystemTime::UNIX_EPOCH)
+        .is_none()
+    );
 }
 
 #[test]
 fn a_request_that_was_not_answered_is_not_measured() {
     let clock = FakeClock::at(at(0));
-    let meter = Metering::new("notes", Redactor::builder().build().unwrap(), Temporality::Delta)
-        .start(clock.clone());
+    let meter = Metering::new(
+        "notes",
+        Redactor::builder().build().unwrap(),
+        Temporality::Delta,
+    )
+    .start(clock.clone());
     let timing = Box::new(Timing {
         duration: meter.histogram(DURATION, "", "s", &SECONDS_BOUNDS),
         began: 0,
