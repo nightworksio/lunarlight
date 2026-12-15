@@ -35,8 +35,8 @@ fn headed(markdown: &str) -> bool {
 }
 
 /// Backticks in code, the end of a tag the text ends in, a target that
-/// breaks a line and items that hold what reads as tags: none leaves a tag
-/// in the Markdown.
+/// breaks a line, items that hold what reads as tags and a carriage return
+/// a reference gives: none leaves a tag in the Markdown.
 #[test]
 fn what_would_read_as_a_tag_is_written_as_none() {
     for html in [
@@ -46,7 +46,10 @@ fn what_would_read_as_a_tag_is_written_as_none() {
         "\u{e}<script",
         "<a href=\"https://example.org/a\nb<i>\">site</a>",
         FUZZED,
-    ] {
+    ]
+    .into_iter()
+    .chain(RETURNS.iter().map(|&(html, _)| html))
+    {
         assert_eq!(read_back(&md(html)).0, Vec::<String>::new(), "{html}");
     }
     assert_eq!(read_back(&md(FUZZED)).1, Vec::<String>::new());

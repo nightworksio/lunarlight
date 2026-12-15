@@ -47,7 +47,7 @@ use lunarlight_xml::{Element, Event, Options, Reader};
 
 use crate::escape::{SCHEMES, safe_url};
 use crate::{Error, Kind, Limits, line};
-use escape::{escaped, reference, unfinished, unreferenced};
+use escape::{escaped, reference, shown, unfinished, unreferenced};
 
 mod escape;
 
@@ -494,6 +494,8 @@ impl Writer {
         if self.dropped > 0 {
             return;
         }
+        let shown = shown(raw);
+        let raw = shown.as_ref();
         if self.preformatted > 0 {
             self.held.push_str(raw);
             return;

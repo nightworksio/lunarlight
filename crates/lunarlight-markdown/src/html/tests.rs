@@ -324,6 +324,9 @@ const PIECES: &[&str] = &[
     "=",
     "#",
     "<a href=\"https://e.org/\">",
+    "&#13;",
+    "<noembed>",
+    "\u{0}",
 ];
 
 /// HTML of up to fifteen of the [`PIECES`], three thousand of them, the
@@ -570,6 +573,48 @@ fn a_break_keeps_its_paragraph_and_its_heading() {
         assert_eq!(md(html), written, "{html}");
     }
     assert_eq!(plain("a<br><br>b"), "a\n\nb");
+}
+
+/// HTML that holds a carriage return a reference gives, and the Markdown
+/// it is written as. The first is what fuzzing found: a return read as a
+/// line's end would make two underlines of its line, the code spans those
+/// are written as would open a quote at the `>` after it and leave a
+/// span's backtick unmatched, and the tag after it would read as HTML. The
+/// rest keep a fence from ending early, a span to its line and a block to
+/// its item.
+const RETURNS: &[(&str, &str)] = &[
+    (
+        "<pre>=\n=&#xd><noembed>\n=\r<H>",
+        "```\n=\n= >\n=\n<H>\n```",
+    ),
+    (
+        "<pre>-\n---\na&#13;>b\n--</pre>",
+        "`-`\\\n`---`\\\n`a >b`\\\n`--`",
+    ),
+    ("<pre>a&#x0D;```\n&lt;b&gt;</pre>", "````\na ```\n<b>\n````"),
+    (
+        "<ul><li><pre>a&#13;b\nc</pre></ul>",
+        "- ```\n  a b\n  c\n  ```",
+    ),
+    ("<code>a&#xD;&lt;b&gt;</code>", "`a <b>`"),
+    ("<p>a&#13;&gt; b&#13;=</p>", "a \\> b ="),
+];
+
+/// A carriage return a reference gives is a space, as a browser shows it,
+/// in preformatted text, code and plain text alike: Markdown reads one as
+/// a line's end wherever it is. A NUL is left out, as a browser leaves it
+/// out, and a reference to one is the replacement character.
+#[test]
+fn a_carriage_return_a_reference_gives_is_a_space() {
+    for &(html, written) in RETURNS {
+        assert_eq!(md(html), written, "{html}");
+    }
+    assert_eq!(plain("<pre>a&#13;b\r\nc</pre>"), "a b\nc");
+    assert_eq!(plain("<p>a&#13;b</p>"), "a b");
+    assert_eq!(title("a&#xd;b"), "a b");
+    assert_eq!(md("<pre>a\u{0}b&#0;</pre>"), "```\nab\u{fffd}\n```");
+    assert_eq!(md("a\u{0}b<code>c\u{0}</code>"), "ab`c`");
+    assert_eq!(plain("a\u{0}b"), "ab");
 }
 
 #[cfg(feature = "parse")]

@@ -1,6 +1,9 @@
 //! How text is escaped as HTML is read into Markdown: wherever Markdown
 //! would read it as markup, and an `&` only where `CommonMark` would decode
-//! a character reference that starts at it.
+//! a character reference that starts at it. Before that, the characters a
+//! browser shows otherwise than Markdown reads them are made what it shows.
+
+use std::borrow::Cow;
 
 use crate::escape::{escaped_before, reference_body};
 
@@ -20,6 +23,38 @@ pub(super) const LONGEST: usize = 32;
 const DECIMAL: usize = 7;
 /// The most digits of a hexadecimal reference `CommonMark` reads, `&#x10FFFF;`.
 const HEXADECIMAL: usize = 6;
+
+/// `text` as a browser shows it, where what is written would be read
+/// otherwise, in every form and every element alike.
+///
+/// The reader makes each carriage return the HTML holds a line feed, but
+/// one a character reference gives, `&#13;` or `&#xd`, reaches the text as
+/// it is. A browser shows it as a space: CSS Text treats a carriage return
+/// as a space in all respects, in preformatted text too. Markdown reads it
+/// as a line's end, wherever it is, so in a fence or a code span the line
+/// it starts could end the fence, leave the span's backtick unmatched, open
+/// a quote or underline a heading, and a tag in the text after it would be
+/// read as HTML. It is written as a space, then, and never as a line break,
+/// which would break a line the HTML shows whole, and in plain text would
+/// take a terminal back to the start of the line.
+///
+/// A NUL is left out, as a browser's tree builder leaves it out of a body,
+/// where Markdown would read it as U+FFFD and plain text would carry it to
+/// whatever stops at one; a reference to it, `&#0;`, is U+FFFD already. No
+/// other character a reference gives is read otherwise than as it is
+/// written: a form feed, a vertical tab, U+0085 and U+2028 end no line in
+/// Markdown, and everything else is escaped as any text is.
+pub(super) fn shown(text: &str) -> Cow<'_, str> {
+    if !text.contains(['\r', '\0']) {
+        return Cow::Borrowed(text);
+    }
+    let shown = text
+        .chars()
+        .filter(|character| *character != '\0')
+        .map(|character| if character == '\r' { ' ' } else { character })
+        .collect();
+    Cow::Owned(shown)
+}
 
 /// `text` with what Markdown would read as markup escaped. At the start of
 /// a block, a `-`, `+` or `=` and the dot or parenthesis after a number are
