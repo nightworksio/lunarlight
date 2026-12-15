@@ -375,11 +375,6 @@ pub use feature::FeatureRefusal;
 pub use handler::{Answering, Handler};
 #[cfg(feature = "health")]
 pub use health::{HEALTH_JSON, Health};
-/// `lunarlight-doctor`, whose checks readiness asks and whose report
-/// [`App::doctor`] answers, so that an application writes a check without
-/// naming the crate itself.
-#[cfg(feature = "health")]
-pub use lunarlight_doctor as doctor;
 pub use held::{Connection, Held, Hold, Unheld};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;
@@ -389,6 +384,11 @@ pub use json::Json;
 #[cfg(feature = "limit")]
 pub use limit::{Fails, RateLimits};
 pub use log::{Level, Line, Log, Logger, host_line};
+/// `lunarlight-doctor`, whose checks readiness asks and whose report
+/// [`App::doctor`] answers, so that an application writes a check without
+/// naming the crate itself.
+#[cfg(feature = "health")]
+pub use lunarlight_doctor as doctor;
 pub use peer::Peer;
 pub use pipeline::{Limits, Stage};
 pub use refusal::Refusal;

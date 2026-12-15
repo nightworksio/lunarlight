@@ -198,7 +198,11 @@ fn readiness_passes_where_each_check_holds_or_none_is_asked() {
     let pass = (200, r#"{"status":"pass"}"#.to_owned());
     assert_eq!(readiness(&Health::new("doctor")), pass);
     assert_eq!(
-        readiness(&Health::new("doctor").ready(ok("store")).ready(skipped("queue"))),
+        readiness(
+            &Health::new("doctor")
+                .ready(ok("store"))
+                .ready(skipped("queue"))
+        ),
         pass
     );
     assert_eq!(
@@ -209,7 +213,9 @@ fn readiness_passes_where_each_check_holds_or_none_is_asked() {
 
 #[test]
 fn readiness_warns_where_a_check_warned_and_none_failed() {
-    let health = Health::new("doctor").ready(ok("store")).ready(warned("egress"));
+    let health = Health::new("doctor")
+        .ready(ok("store"))
+        .ready(warned("egress"));
     assert_eq!(readiness(&health), (200, r#"{"status":"warn"}"#.to_owned()));
 }
 
@@ -343,7 +349,10 @@ fn the_report_prints_no_credential_its_evidence_holds() {
                 .and_secret(Secret::new(password.to_owned()))
                 .and("@db.internal/notes"),
         )
-        .shown("password", SecretText::secret(Secret::new(password.to_owned())));
+        .shown(
+            "password",
+            SecretText::secret(Secret::new(password.to_owned())),
+        );
     let health = Health::new("doctor").ready(Fixed::finding("store", finding));
     let (app, _) = mounted(&health);
     let response = answered(&app, get("/doctor", true));
@@ -352,7 +361,12 @@ fn the_report_prints_no_credential_its_evidence_holds() {
     let report: Value = serde_json::from_str(body).unwrap();
     let evidence = &report["checks"][0]["evidence"];
     assert_eq!(evidence[1], json!({ "name": "password", "value": null }));
-    assert!(evidence[0]["value"].as_str().unwrap().contains("db.internal"));
+    assert!(
+        evidence[0]["value"]
+            .as_str()
+            .unwrap()
+            .contains("db.internal")
+    );
 }
 
 #[test]
@@ -369,7 +383,8 @@ fn health_shows_its_name_and_its_checks_ids_alone() {
 #[test]
 fn a_health_route_is_refused_where_its_template_is_routed_already() {
     let health = Health::new("doctor");
-    let repeated = |app: Result<App<()>, RouteError>| matches!(app, Err(RouteError::Repeated { .. }));
+    let repeated =
+        |app: Result<App<()>, RouteError>| matches!(app, Err(RouteError::Repeated { .. }));
     let app = || App::new(()).liveness("/health").unwrap();
     assert!(repeated(app().liveness("/health")));
     assert!(repeated(app().readiness("/health", &health)));
