@@ -9,6 +9,7 @@ mod served {
     use std::io;
     use std::net::SocketAddr;
     use std::pin::pin;
+    use std::sync::Arc;
     use std::time::Duration;
 
     use http::{HeaderMap, Request, StatusCode, Version};
@@ -16,15 +17,16 @@ mod served {
     use hyper_util::rt::{TokioExecutor, TokioIo};
     use lunarlight_http::{HostName, Listening};
     use lunarlight_json::{New, Node, Step};
-    use lunarlight_moth::{App, Body, Fails, Limits, Line, Peer, RateLimits};
+    use lunarlight_moth::doctor::{Check, Finding};
+    use lunarlight_moth::{App, Body, Extract, Fails, Health, Limits, Line, Peer, RateLimits};
     use lunarlight_moth_queue::{
         AppQueues as _, Consumer, Failure, Message, MessageId, Queue, QueueName, Received,
         Sender as _, Unfit,
     };
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError};
     use lunarlight_rand::Undrawn;
-    use lunarlight_secret::Secret;
-    use lunarlight_store::{Dialect, Limit, Limiter, Rate, Sql as _, Statement};
+    use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_store::{Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement};
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::{mpsc, oneshot, watch};
@@ -460,6 +462,188 @@ mod served {
         served.unwrap();
         assert_eq!(answer.status, StatusCode::OK);
         assert_eq!(notes(&mut said).last().unwrap(), "info stopped");
+    }
+
+    /// Whether the store a key-value store is kept in answers: a check of
+    /// the application's readiness.
+    struct Reachable<K>(K);
+
+    impl<K: Kv + Send> Check for Reachable<K> {
+        fn id(&self) -> &'static str {
+            "store.reachable"
+        }
+
+        fn title(&self) -> &'static str {
+            "The store"
+        }
+
+        fn run(&self) -> impl Future<Output = Finding> + Send {
+            let key = ["health".to_owned()];
+            async move {
+                match self.0.get(&key).await {
+                    Ok(_) => Finding::ok("The store answers."),
+                    Err(_) => Finding::fail(
+                        "The store does not answer.",
+                        "Nothing the application keeps can be read or written.",
+                        "Start the database, or correct DATABASE_URL.",
+                    ),
+                }
+            }
+        }
+    }
+
+    /// A check the report alone runs, which fails and shows a credential
+    /// as its evidence.
+    struct Mail;
+
+    impl Check for Mail {
+        fn id(&self) -> &'static str {
+            "config.mail"
+        }
+
+        fn title(&self) -> &'static str {
+            "The mail relay"
+        }
+
+        fn run(&self) -> impl Future<Output = Finding> + Send {
+            let password = Secret::new(MAIL_PASSWORD.to_owned());
+            std::future::ready(
+                Finding::fail(
+                    "The mail relay refused us.",
+                    "No mail is sent.",
+                    "Renew it.",
+                )
+                .shown("password", SecretText::secret(password)),
+            )
+        }
+    }
+
+    /// The mail relay's password, which no answer may print.
+    const MAIL_PASSWORD: &str = "Tr0ub4dor-and-3";
+
+    /// The tests' guard of the report: a request that carries the
+    /// operator's key as its bearer token, and `401` for any other. An
+    /// application's checks a token of `moth-auth`'s, or an operator's
+    /// session.
+    struct Operator;
+
+    impl<C> Extract<C> for Operator {
+        type Refused = StatusCode;
+
+        fn extract(incoming: &lunarlight_moth::Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+            match incoming.headers().get("authorization") {
+                Some(value) if value == "Bearer operator-key" => Ok(Self),
+                _ => Err(StatusCode::UNAUTHORIZED),
+            }
+        }
+    }
+
+    /// An application of the three health routes over `host`'s store, its
+    /// key-value table laid out as it starts where `laid_out`.
+    fn checked(host: &Host, laid_out: bool) -> App<()> {
+        let kv = host.kv("health");
+        let laid = kv.clone();
+        let health = Health::new("notes doctor")
+            .ready(Reachable(kv))
+            .reported(Mail);
+        let app = App::new(());
+        let app = if laid_out {
+            app.starting("kv", async move { laid.lay_out().await })
+        } else {
+            app
+        };
+        app.liveness("/livez")
+            .unwrap()
+            .readiness("/readyz", &health)
+            .unwrap()
+            .doctor::<Operator>("/doctor", &health)
+            .unwrap()
+    }
+
+    /// A `GET` of `path`, from an operator where `operator`.
+    fn probe(path: &str, operator: bool) -> Request<String> {
+        let request = Request::get(path).header("host", "notes.example");
+        let request = if operator {
+            request.header("authorization", "Bearer operator-key")
+        } else {
+            request
+        };
+        request.body(String::new()).unwrap()
+    }
+
+    /// The status, the type, whether a cache may keep it and the body of
+    /// `answered`.
+    fn seen(answered: &Answered) -> (StatusCode, &str, &str, String) {
+        (
+            answered.status,
+            answered.headers["content-type"].to_str().unwrap(),
+            answered.headers["cache-control"].to_str().unwrap(),
+            String::from_utf8_lossy(&answered.body).into_owned(),
+        )
+    }
+
+    #[tokio::test]
+    async fn health_is_answered_to_a_probe_and_the_report_past_its_guard() {
+        let (host, _) = opened(Backend::Memory).await;
+        let app = checked(&host, true);
+        let (answers, served) = served(host, app, |address| async move {
+            let live = http1(address, probe("/livez", false)).await;
+            let ready = http1(address, probe("/readyz", false)).await;
+            let mut head = probe("/readyz", false);
+            *head.method_mut() = http::Method::HEAD;
+            let head = http1(address, head).await;
+            let refused = http1(address, probe("/doctor", false)).await;
+            let report = http1(address, probe("/doctor", true)).await;
+            [live, ready, head, refused, report]
+        })
+        .await;
+        served.unwrap();
+        let [live, ready, head, refused, report] = answers;
+        let pass = r#"{"status":"pass"}"#.to_owned();
+        let health = "application/health+json";
+        assert_eq!(
+            seen(&live),
+            (StatusCode::OK, health, "no-store", pass.clone())
+        );
+        assert_eq!(seen(&ready), (StatusCode::OK, health, "no-store", pass));
+        assert_eq!((head.status, head.body.len()), (StatusCode::OK, 0));
+        assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+        let (status, media, cached, body) = seen(&report);
+        assert_eq!(
+            (status, media, cached),
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "application/json",
+                "no-store"
+            )
+        );
+        assert!(!body.contains(MAIL_PASSWORD), "{body}");
+        // Every check, readiness's and the report's own, in the order given.
+        let store = body.find(r#""id":"store.reachable","title":"The store","status":"ok""#);
+        let mail = body.find(r#""id":"config.mail","title":"The mail relay","status":"fail""#);
+        assert!(store.unwrap() < mail.unwrap(), "{body}");
+    }
+
+    #[tokio::test]
+    async fn readiness_fails_while_the_store_cannot_answer() {
+        let (host, _) = opened(Backend::Memory).await;
+        let app = checked(&host, false);
+        let (answers, served) = served(host, app, |address| async move {
+            let live = http1(address, probe("/livez", false)).await;
+            let ready = http1(address, probe("/readyz", false)).await;
+            [live, ready]
+        })
+        .await;
+        served.unwrap();
+        let [live, ready] = answers;
+        assert_eq!(live.status, StatusCode::OK);
+        assert_eq!(
+            (ready.status, ready.body.as_slice()),
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                br#"{"status":"fail"}"#.as_slice()
+            )
+        );
     }
 
     /// The address of a Postgres server whose database the test may do
