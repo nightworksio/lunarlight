@@ -226,6 +226,30 @@ impl PublicKey {
         }
     }
 
+    /// The key of the kind `kind` whose bytes are `raw`, in the form a key
+    /// of the kind is carried in where nothing around it names its type,
+    /// as a peer hands one over beside the kind it says, and as a JWK's or
+    /// a COSE key's members hold it: an Ed25519 key's 32 bytes, an EC key's
+    /// point with both of its coordinates, an RSA key's PKCS#1
+    /// `RSAPublicKey`, and an ML-DSA key as FIPS 204 encodes it. Each is read
+    /// as [`PublicKey::ed25519`], [`PublicKey::ec`], [`PublicKey::from_pkcs1`]
+    /// and [`PublicKey::ml_dsa`] read it.
+    ///
+    /// # Errors
+    ///
+    /// As each of those refuses the bytes, and [`Reason::Unsupported`] for a
+    /// shared secret, which is no public key:
+    /// [`SharedKey::new`](crate::SharedKey::new) holds one.
+    pub fn raw(kind: KeyKind, raw: &[u8]) -> Result<Self, KeyError> {
+        match kind {
+            KeyKind::Shared => Err(Reason::Unsupported.into()),
+            KeyKind::Rsa => Self::from_pkcs1(raw),
+            KeyKind::Ec(curve) => Self::ec(curve, raw),
+            KeyKind::Ed25519 => Self::ed25519(raw),
+            KeyKind::MlDsa44 | KeyKind::MlDsa65 | KeyKind::MlDsa87 => Self::ml_dsa(kind, raw),
+        }
+    }
+
     /// The key a DER `SubjectPublicKeyInfo` holds (RFC 5280, section
     /// 4.1.2.7): what `openssl pkey -pubout` writes, and what an `ActivityPub`
     /// actor publishes.

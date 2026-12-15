@@ -182,6 +182,48 @@ fn an_ec_point_is_read_with_both_its_coordinates_at_the_curve_s_length() {
     }
 }
 
+/// A key's raw form is read by its kind as the reader of that form reads
+/// it, and a shared secret is no public key.
+#[test]
+fn a_raw_key_is_read_by_its_kind() {
+    for key in [rsa_key(), ec_key(), ed_key()] {
+        let raw = match key.material() {
+            Material::Ed25519(raw) => raw.to_vec(),
+            Material::Ec { point, .. } => point.to_vec(),
+            Material::Rsa { .. } | Material::MlDsa { .. } => key.to_pkcs1().unwrap(),
+        };
+        assert_eq!(PublicKey::raw(key.kind(), &raw).unwrap(), key);
+    }
+    let encoded = vec![7; ML_DSA_44_LENGTH];
+    assert_eq!(
+        PublicKey::raw(KeyKind::MlDsa44, &encoded).unwrap(),
+        PublicKey::ml_dsa(KeyKind::MlDsa44, &encoded).unwrap()
+    );
+    assert_eq!(
+        reason(PublicKey::raw(KeyKind::MlDsa65, &encoded)),
+        Reason::Invalid
+    );
+    assert_eq!(
+        reason(PublicKey::raw(KeyKind::Shared, b"hunter2")),
+        Reason::Unsupported
+    );
+    assert_eq!(
+        reason(PublicKey::raw(KeyKind::Ed25519, &[7; 31])),
+        Reason::Invalid
+    );
+    assert_eq!(
+        reason(PublicKey::raw(
+            KeyKind::Ec(Curve::P384),
+            &ec_key().to_spki()
+        )),
+        Reason::Invalid
+    );
+    assert_eq!(
+        reason(PublicKey::raw(KeyKind::Rsa, &[0x30, 1])),
+        Reason::Encoding
+    );
+}
+
 /// A `SubjectPublicKeyInfo` of the algorithm `algorithm` and the key `key`.
 fn spki(algorithm: &[&[u8]], key: &[u8]) -> Vec<u8> {
     let algorithm = der::write(SEQUENCE, algorithm);

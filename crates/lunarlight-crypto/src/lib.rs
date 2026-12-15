@@ -29,7 +29,10 @@
 //!   from a scalar and its point or from an Ed25519 seed, and held as
 //!   PKCS#8 in a [`Secret`](lunarlight_secret::Secret), and [`SharedKey`],
 //!   the secret an HMAC is keyed with and a value is sealed under. Neither
-//!   prints its key, and both are zeroed when dropped.
+//!   prints its key, and both are zeroed when dropped. [`Key`] owns either,
+//!   read once from a secret's text by the algorithm it signs under, and
+//!   [`PublicKey::raw`] reads a public key from the bytes a peer hands over
+//!   beside its kind.
 //! - [`Jwk`] and [`JwkSet`], the keys of RFC 7517, bounded by [`Limits`]. A
 //!   set passes over a member it cannot use, as RFC 7517 allows, so one
 //!   key of a kind not read here does not stop the others from being found.
@@ -154,6 +157,7 @@ mod error;
 mod hash;
 mod jwk;
 pub mod jws;
+mod key;
 mod parts;
 pub mod password;
 pub mod pem;
@@ -184,6 +188,7 @@ pub use encoding::{decode_base64, decode_hex, encode_base64, encode_hex, is_lowe
 pub use error::{CryptoError, KeyError, Reason};
 pub use hash::Hash;
 pub use jwk::{Jwk, JwkSet, Limits};
+pub use key::Key;
 pub use parts::{DIGEST_LENGTH, Digest, Framing, Parts};
 pub use port::{
     BoxSealer, Cipher, DynBoxSealer, DynKeyAgreement, DynPushSealer, DynSealer, DynSigner,
