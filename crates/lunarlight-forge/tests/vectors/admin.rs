@@ -24,7 +24,10 @@
 //!   }`, which find `null`.
 //! - `create_variable_with` and `update_variable_with` `{ "name", "value",
 //!   "masked", "raw", "protected" }`, each flag `true` where it is asked,
-//!   which may be left out; they find `null`.
+//!   which may be left out; they find `null`. `counted_variables` `{}`
+//!   lists the variables as `counted` writes a listing, each by its name;
+//!   `dated_variable`: a name, read as `dated` writes a read, the variable
+//!   by its name.
 //! - `hooks` `{ "organization", "user" }`, each hook written `{ "id",
 //!   "url", "events", "active" }`, `url` in full; `integrations` `{}`,
 //!   each written `{ "id", "slug", "title", "active", "events" }`;
@@ -53,7 +56,9 @@
 //!   `repositories` writes one, with `template`, `language` and `pushed`
 //!   beside; `custom_properties` `{ "organization", "user" }`, each written
 //!   `{ "id", "name", "path", "properties" }`, `properties` a list of `{
-//!   "name", "values" }`.
+//!   "name", "values" }`; `relisted_repositories` `{ "organization",
+//!   "user", "validators" }`, the owner's repositories asked again by
+//!   `validators` as `relisted` asks a listing, each written by its path.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -61,7 +66,7 @@ use lunarlight_forge::{
     AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, Hook,
     HookConfig, HookEvent, Integration, Membership, NamespaceKind, NewHook, OwnedRepository, Owner,
     Permission, Repository, RepositoryOrder, RepositoryProperties, SelectedActions, Team,
-    TokenInfo, VariableOptions, WorkflowPermissions,
+    TokenInfo, Validators, Variable, VariableOptions, WorkflowPermissions,
 };
 use lunarlight_secret::Secret;
 use serde::Deserialize;
@@ -70,6 +75,7 @@ use serde_json::{Value as Json, json};
 
 use crate::app::{installation, levels};
 use crate::call::{Made, acted, got, listed, made};
+use crate::core::{counted, dated, relisted};
 use crate::item::{account, time};
 use crate::rest::owned_repository;
 
@@ -171,6 +177,22 @@ struct Members {
     inherited: bool,
 }
 
+/// The validators of a page, as a case writes them.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Given {
+    etag: Option<String>,
+    last_modified: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Relist {
+    #[serde(flatten)]
+    whose: Whose,
+    validators: Vec<Given>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Ordered {
@@ -232,6 +254,13 @@ fn apps_and_secrets(
             "update_variable_with" => {
                 let kept: Kept = input(name, value);
                 acted(repository.update_variable_with(&kept.name, &kept.value, kept.options())?)
+            }
+            "counted_variables" => counted(repository.variables(), |found: &Variable| {
+                json!(found.name())
+            }),
+            "dated_variable" => {
+                let read = repository.variable(&input::<String>(name, value))?;
+                dated(read.dated(), |found: &Variable| json!(found.name()))
             }
             _ => return Ok(None),
         }))
@@ -324,6 +353,20 @@ fn owners(repository: &Repository, name: &str, value: &Json) -> Option<Result<Ma
             "custom_properties" => {
                 let whose: Whose = input(name, value);
                 listed(whose.named(repository)?.custom_properties()?, properties)
+            }
+            "relisted_repositories" => {
+                let relist: Relist = input(name, value);
+                let validators: Vec<Validators> = relist
+                    .validators
+                    .iter()
+                    .map(|given| {
+                        Validators::given(given.etag.as_deref(), given.last_modified.as_deref())
+                    })
+                    .collect();
+                let held = relist.whose.named(repository)?.repositories();
+                relisted(held.relisted(validators)?, |found: &OwnedRepository| {
+                    json!(found.path())
+                })
             }
             _ => return Ok(None),
         }))
