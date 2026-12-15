@@ -518,9 +518,9 @@ func option(options map[string]messageformat.Input, name string) string {
 	}
 }
 
-// formatted is what is asked of a message that is written: all that
-// expected has.
-func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[string]any) (any, error) {
+// arguments are the values a vector names for a message's variables: a
+// number written as an object, a list of texts, or the value as it is.
+func arguments(asked map[string]any) (map[string]any, error) {
 	values := map[string]any{}
 	for name, one := range vectors.Object(asked["arguments"]) {
 		if held, ok := one.(map[string]any); ok {
@@ -537,6 +537,41 @@ func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[s
 			continue
 		}
 		values[name] = one
+	}
+	return values, nil
+}
+
+// outcome is what formatting text comes to: what was written, the
+// problems of a message that cannot be read, or a refusal as a request
+// where a function answered in no shape an answer has.
+func outcome(formatter *messageformat.Formatter, text string, syntax messageformat.Syntax, values map[string]any) (messageformat.Formatted, any, error) {
+	answer := messageformat.Formatted{Parts: []any{}}
+	message, err := messageformat.Parse(text, syntax)
+	var refused *messageformat.UnreadableError
+	if errors.As(err, &refused) {
+		answer.Problems = refused.Problems
+		return answer, nil, nil
+	}
+	if err != nil {
+		return answer, nil, err
+	}
+	written, err := formatter.Format(message, values)
+	switch {
+	case misanswered(err):
+		return answer, lunarlight.Request, nil
+	case err != nil:
+		return answer, nil, err
+	default:
+		return written, nil, nil
+	}
+}
+
+// formatted is what is asked of a message that is written: all that
+// expected has.
+func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[string]any) (any, error) {
+	values, err := arguments(asked)
+	if err != nil {
+		return nil, err
 	}
 	locale, ok := asked["locale"].(string)
 	if !ok {
@@ -564,25 +599,9 @@ func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[s
 		formatter = formatter.WithIsolate(isolate)
 	}
 	text, _ := asked["message"].(string)
-	answer := messageformat.Formatted{Parts: []any{}}
-	var refusal any
-	message, err := messageformat.Parse(text, syntax)
-	var refused *messageformat.UnreadableError
-	switch {
-	case errors.As(err, &refused):
-		answer.Problems = refused.Problems
-	case err != nil:
+	answer, refusal, err := outcome(formatter, text, syntax, values)
+	if err != nil {
 		return nil, err
-	default:
-		written, err := formatter.Format(message, values)
-		switch {
-		case misanswered(err):
-			refusal = lunarlight.Request
-		case err != nil:
-			return nil, err
-		default:
-			answer = written
-		}
 	}
 	kinds := []string{}
 	for _, one := range answer.Problems {
