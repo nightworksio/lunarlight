@@ -14,7 +14,13 @@ const files = JSON.parse(written);
 
 // The program, how it compiles a file and runs the round trip, the round trip, and
 // where the files go: a Python client is a package, which the round trip imports by
-// its directory's name. Node strips a TypeScript file's types as it reads it.
+// its directory's name. Node strips a TypeScript file's types as it reads it, but
+// `node --check` of Node 24 reads a `.ts` file as JavaScript, so a TypeScript file is
+// compiled by stripping its types, which refuses a file that is not TypeScript.
+const STRIPPED = [
+  'const { readFileSync } = require("node:fs");',
+  'require("node:module").stripTypeScriptTypes(readFileSync(process.argv[1], "utf8"));',
+].join(" ");
 const LANGUAGES = {
   python: {
     program: "python3",
@@ -32,7 +38,7 @@ const LANGUAGES = {
   },
   typescript: {
     program: "node",
-    compiles: (file) => ["--check", file],
+    compiles: (file) => ["--no-warnings", "-e", STRIPPED, file],
     runs: (trip, home) => [trip, home],
     trip: "round_trip.mjs",
     within: "",
