@@ -252,6 +252,7 @@ pub use app::{
     MOST_APP_JWT, MOST_TOKEN_REPOSITORIES, Narrowing, Reached, Revoking,
 };
 pub use apps::AppInfo;
+pub use batch::{Batch, Fields, Member, Watched};
 pub use branch::Branch;
 pub use check::{
     Check, CheckKind, CheckState, CheckValidators, Checking, Rechecked, Rechecking, Required,

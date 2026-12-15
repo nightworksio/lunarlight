@@ -35,10 +35,13 @@ pub enum Kind {
     /// [`MOST_FILE_PATH`](crate::MOST_FILE_PATH).
     BadPath,
     /// A title, a comment, a commit's message, a pull request's branch, a
-    /// change of files or an app's issuer is empty.
+    /// change of files or an app's issuer is empty, or a batch names no
+    /// repository.
     Empty,
     /// A change names more files than
-    /// [`MOST_CHANGED`](crate::MOST_CHANGED), or names one twice.
+    /// [`MOST_CHANGED`](crate::MOST_CHANGED), or names one twice; or a
+    /// batch asks more repositories, releases or tags than one GraphQL
+    /// query takes.
     TooMany,
     /// The forge's API cannot do what was asked of it.
     Unsupported,
@@ -149,9 +152,9 @@ impl fmt::Display for Kind {
             }
             Self::BadPath => "the file's path is not names joined by `/`, none of them empty",
             Self::Empty => {
-                "the title, the comment, the message, the branch, the change or the app's issuer is empty"
+                "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty"
             }
-            Self::TooMany => "the change names more files than one commit takes, or one twice",
+            Self::TooMany => "the change names more files than one commit takes, or one twice, or the batch asks more than one query takes",
             Self::Unsupported => "the forge's API cannot do what was asked",
             Self::Malformed => "the forge's answer is not the JSON it should be",
             Self::TooLong => "the forge's answer is longer than is read",
@@ -427,7 +430,7 @@ mod tests {
         let bare = Error::new(Kind::Empty);
         assert_eq!(
             bare.to_string(),
-            "the title, the comment, the message, the branch, the change or the app's issuer is empty"
+            "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty"
         );
         assert_eq!(
             (bare.status(), bare.origin(), bare.wait(), bare.said()),

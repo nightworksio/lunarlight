@@ -406,7 +406,7 @@ const DEPTH: usize = 127;
 /// That `body` is JSON with no object of a key more than once: data a
 /// caller reads as whatever JSON it is would be read as one value of the
 /// key by some readers and as the other by others.
-fn once(body: &[u8]) -> Result<(), Error> {
+pub(crate) fn once(body: &[u8]) -> Result<(), Error> {
     let malformed = |_| Error::new(Kind::Malformed);
     let text = std::str::from_utf8(body).map_err(|_| Error::new(Kind::Malformed))?;
     let limits = lunarlight_json::Limits::new()

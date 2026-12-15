@@ -78,7 +78,7 @@ pub(crate) fn data<T: DeserializeOwned>(
     forge: Forge,
     response: &Response,
 ) -> Result<Option<T>, Error> {
-    answered(forge, response, false)
+    answered(forge, response, Gone::Refused)
 }
 
 /// The data a query of one thing answered, as [`data`] reads it: none
@@ -96,22 +96,52 @@ pub(crate) fn found<T: DeserializeOwned>(
     forge: Forge,
     response: &Response,
 ) -> Result<Option<T>, Error> {
-    answered(forge, response, true)
+    answered(forge, response, Gone::One)
 }
 
-/// The data `forge` answered, as [`data`] reads it; and none where `one`
-/// says the query asks of one thing, and every error says it is not there.
+/// The data a query of several things, each under an alias, answered, as
+/// [`data`] reads it: where GitHub says one of them is not there, with
+/// `null` at its alias and an error of the type `NOT_FOUND` at it, the
+/// others are read all the same, and that one is the `null` at its alias.
+///
+/// # Errors
+///
+/// As [`data`] says, where any error it lists is another, or is at a
+/// field below an alias.
+pub(crate) fn aliased<T: DeserializeOwned>(
+    forge: Forge,
+    response: &Response,
+) -> Result<Option<T>, Error> {
+    answered(forge, response, Gone::Aliased)
+}
+
+/// What an error that says a field the query asks of is not there is
+/// taken for: an error as any other, the query's one thing not there, or
+/// one of several things under aliases not there, beside the others.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gone {
+    Refused,
+    One,
+    Aliased,
+}
+
+/// The data `forge` answered, as [`data`] reads it, and an error that says
+/// a field the query asks of is not there taken as `gone` says.
 fn answered<T: DeserializeOwned>(
     forge: Forge,
     response: &Response,
-    one: bool,
+    gone: Gone,
 ) -> Result<Option<T>, Error> {
     let envelope: Envelope<T> = json(checked(forge, response)?)?;
     if envelope.errors.is_empty() {
         return Ok(envelope.data);
     }
-    if one && envelope.errors.iter().all(not_there) {
-        return Ok(None);
+    if gone != Gone::Refused && envelope.errors.iter().all(not_there) {
+        return Ok(if gone == Gone::One {
+            None
+        } else {
+            envelope.data
+        });
     }
     let said: Vec<String> = envelope
         .errors
@@ -180,6 +210,10 @@ pub(crate) fn kind(error: &Value) -> Option<&str> {
 fn text<'a>(error: &'a Value, key: &str) -> Option<&'a str> {
     error.get(key).and_then(Value::as_str)
 }
+
+/// What a GitLab project's global id is written after, its number
+/// following.
+pub(crate) const GITLAB_PROJECT: &str = "gid://gitlab/Project/";
 
 /// One page of a GraphQL connection, as GitHub and GitLab write one: its
 /// nodes, where the next page begins, and how many the connection holds,

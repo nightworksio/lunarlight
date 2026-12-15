@@ -82,7 +82,7 @@ impl Tag {
 }
 
 /// `message`, where it holds more than white space.
-fn worded(message: Option<String>) -> Option<String> {
+pub(crate) fn worded(message: Option<String>) -> Option<String> {
     message.filter(|message| !message.trim().is_empty())
 }
 
