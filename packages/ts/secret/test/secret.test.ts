@@ -15,6 +15,7 @@ import {
     WHOLE_WORDS,
     inspectedAs,
     redaction,
+    same,
     withoutSecrets,
 } from '../src/index.ts';
 import { KEY_LENGTH, SECRET_HEADERS } from '../src/login.ts';
@@ -127,6 +128,35 @@ test('the words a setting is withheld by, and what a login is read by, are the R
             rust['KEY_LENGTH'],
         ],
     );
+});
+
+test('a value presented is the one held by every byte, and not repeated or cut short', () => {
+    const bytes = (text: string) => new TextEncoder().encode(text);
+    expect(same(bytes('hunter2'), bytes('hunter2'))).toBe(true);
+    expect(same(bytes(''), bytes(''))).toBe(true);
+    for (const [held, presented] of [
+        ['xy', 'yx'],
+        ['hunter2', 'hunter'],
+        ['hunter', 'hunter2'],
+        ['', 'h'],
+        ['h', ''],
+        // The held bytes are compared again from the first once they run out.
+        ['ab', 'abab'],
+        ['abab', 'ab'],
+        ['a', 'aaaa'],
+        ['', 'aaaa'],
+    ] as const) {
+        expect(same(bytes(held), bytes(presented))).toBe(false);
+    }
+});
+
+test('a secret matches its value as UTF-8 whatever its name or expiry', () => {
+    const token = Secret.named('TOKEN', 'hunter2é').withExpires(new Date(0));
+    expect(token.matches(new TextEncoder().encode('hunter2é'))).toBe(true);
+    for (const presented of ['hunter2', 'hunter2éé', 'Hunter2é', '']) {
+        expect(token.matches(new TextEncoder().encode(presented))).toBe(false);
+    }
+    expect(Secret.of('').matches(new Uint8Array())).toBe(true);
 });
 
 test('secrets are the same by their name and their whole value', () => {

@@ -133,6 +133,15 @@ export class Secret {
         );
     }
 
+    /**
+     * Whether `presented`, such as a token that came with a request, is the value as UTF-8, compared
+     * as {@link same} compares them: in time that tells neither where the two differ nor how long
+     * the value is. The name and the expiry are not asked, since what was presented has neither.
+     */
+    matches(presented: Uint8Array): boolean {
+        return same(utf8(this.#value), presented);
+    }
+
     /** The redaction. */
     toString(): string {
         return this.redacted();
@@ -177,11 +186,21 @@ export function instant(at: Date): number {
     return milliseconds;
 }
 
-/** Whether `one` and `other` are the same, comparing every byte whatever the first difference. */
-export function same(one: Uint8Array, other: Uint8Array): boolean {
-    let differs = one.length ^ other.length;
-    one.forEach((byte, at) => {
-        differs |= byte ^ Number(other[at]);
+/**
+ * Whether `presented` is `held`, in time that says nothing of either but the length presented: a
+ * credential that came with a request, compared with the one kept, as the Rust crate's `same`
+ * compares them.
+ *
+ * Every byte presented is compared with a byte held, the held ones taken in turn and from the first
+ * again once they run out, whatever the first difference. So the time taken follows the length
+ * presented, which its sender knows already, and tells neither where the two differ nor how long
+ * the held one is.
+ */
+export function same(held: Uint8Array, presented: Uint8Array): boolean {
+    let differs = held.length ^ presented.length;
+    presented.forEach((byte, at) => {
+        // Of no held byte, the place is no number and the byte none, which differs by the length.
+        differs |= byte ^ Number(held[at % held.length]);
     });
     return differs === 0;
 }

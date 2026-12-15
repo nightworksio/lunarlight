@@ -14,6 +14,9 @@
  *   known secrets out of a text that was never held in pieces. A secret issued for a time, such as
  *   a token minted for an hour, carries when it expires, which {@link Secret.expiredAt} asks at the
  *   instant the caller's clock tells.
+ * - {@link same}, whether a value presented is one held, and {@link Secret.matches} and
+ *   {@link SecretBytes.matches}, whether it is a secret's: in time that follows the length presented
+ *   alone, as the Rust crate's `same` compares them.
  * - {@link SecretBytes}, a secret that is bytes, such as a key, as Rust's `Secret<Vec<u8>>` is, and
  *   {@link HoldsSecret}, which a value made from one, such as a key read from it, extends to be
  *   shown as that secret.
@@ -38,6 +41,7 @@ export {
     inspectedAs,
     inspectedAsRedacted,
     redaction,
+    same,
 } from './secret.ts';
 export { type Segment, SecretText, withoutSecrets } from './text.ts';
 export {

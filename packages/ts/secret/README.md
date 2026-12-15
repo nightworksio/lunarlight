@@ -53,4 +53,7 @@ await connect(url.expose()); // the one place the password is written out
   `@nightworksio/lunarlight-problem` re-exports them.
 - `sameAs` compares two secrets, or two secrets' bytes, by their name, a
   secret's expiry and every byte of their values, whatever the first
-  difference.
+  difference. `matches(presented)` tells whether bytes a request presented
+  are a secret's value, and `same(held, presented)` whether any two are, in
+  time that follows the length presented alone and tells neither where they
+  differ nor how long the held one is, as the Rust crate compares them.

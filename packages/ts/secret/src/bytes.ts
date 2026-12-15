@@ -96,6 +96,15 @@ export class SecretBytes {
         );
     }
 
+    /**
+     * Whether `presented` is its bytes, compared as {@link same} compares them: in time that tells
+     * neither where the two differ nor how long the bytes are. The name and the expiry are not
+     * asked, since what was presented has neither.
+     */
+    matches(presented: Uint8Array): boolean {
+        return same(this.#value, presented);
+    }
+
     /** The redaction. */
     toString(): string {
         return this.redacted();

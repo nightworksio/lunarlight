@@ -79,6 +79,19 @@ test('secret bytes are the same by their name and every byte', () => {
     expect(SecretBytes.of(new Uint8Array()).sameAs(SecretBytes.of(new Uint8Array()))).toBe(true);
 });
 
+test('secret bytes match what is presented by every byte, whatever their name or expiry', () => {
+    const key = SecretBytes.named('KEY', Uint8Array.of(1, 2, 3)).withExpires(new Date(0));
+    expect(key.matches(Uint8Array.of(1, 2, 3))).toBe(true);
+    for (const presented of [
+        Uint8Array.of(1, 2),
+        Uint8Array.of(1, 2, 3, 1, 2, 3),
+        Uint8Array.of(1, 2, 4),
+        new Uint8Array(),
+    ]) {
+        expect(key.matches(presented)).toBe(false);
+    }
+});
+
 test('a value that holds secret bytes is shown as the secret, and its bytes leave by its own method', () => {
     const named = Key.of(SecretBytes.named('KEY', BYTES));
     expect(named.name()).toBe('KEY');
