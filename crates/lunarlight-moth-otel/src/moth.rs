@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use http::Method;
 use http::request::Parts;
 use lunarlight_http::Http;
-use lunarlight_moth::{App, Ended, Extract, Incoming, RequestId, Watch, Watching};
+use lunarlight_moth::{App, Ended, Extract, Hold, Incoming, RequestId, Watch, Watching};
 
 use crate::context::SpanContext;
 use crate::sending::Sending;
@@ -47,7 +47,7 @@ pub trait Traced {
     fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self;
 }
 
-impl<C: Send + Sync + 'static> Traced for App<C> {
+impl<C: Send + Sync + 'static, K: Hold> Traced for App<C, K> {
     fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self {
         self.watch(tracer.clone())
             .after(Sending::new(tracer.clone(), http))
