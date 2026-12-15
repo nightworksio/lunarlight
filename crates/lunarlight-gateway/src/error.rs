@@ -43,6 +43,10 @@ pub enum Reason {
     /// printable ASCII or a space, or a space at an end, so the header it is
     /// sent in cannot carry it as it is written.
     BadToken,
+    /// A `User-Agent` the caller gave is empty, or holds a byte its header
+    /// cannot carry as it is written: a line end in it would end the
+    /// header and write another.
+    BadAgent,
     /// There is no connection ready to send on.
     NotReady,
     /// What the caller asked to send is not JSON.
@@ -74,6 +78,7 @@ impl Reason {
             Self::Outside => "outside",
             Self::Url => "bad_url",
             Self::BadToken => "bad_token",
+            Self::BadAgent => "bad_agent",
             Self::NotReady => "not_ready",
             Self::Payload => "bad_payload",
             Self::Oversized => "oversized",
@@ -99,6 +104,7 @@ impl Reason {
             }
             Self::Url => "the URL is not a wss address with a host",
             Self::BadToken => Credential::REFUSED,
+            Self::BadAgent => "the User-Agent is empty, or holds a byte its header cannot carry",
             Self::NotReady => "there is no connection ready to send on",
             Self::Payload => "what was to be sent is not JSON",
             Self::Oversized => "what was to be sent is longer than the platform takes",
@@ -261,6 +267,7 @@ mod tests {
             Reason::Outside,
             Reason::Url,
             Reason::BadToken,
+            Reason::BadAgent,
             Reason::NotReady,
             Reason::Payload,
             Reason::Oversized,

@@ -97,6 +97,43 @@ fn a_connection_is_asked_for_with_the_app_level_token() {
 }
 
 #[test]
+fn a_connection_is_asked_for_naming_the_agent_the_settings_name() {
+    let unnamed = fresh().opening();
+    assert_eq!(unnamed.headers.get("User-Agent"), None);
+    let named = session_with(Settings::new().agent("acme-bot/1.2").unwrap()).opening();
+    let order: Vec<&str> = named
+        .headers
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(order, ["Content-Type", "User-Agent", "Authorization"]);
+    assert_eq!(
+        named
+            .headers
+            .get("User-Agent")
+            .map(|value| value.expose().to_string()),
+        Some("acme-bot/1.2".to_owned())
+    );
+    assert!(named.unsendable().is_none());
+    for refused in [
+        "",
+        "a\r\nX-Injected: yes",
+        "b\u{f6}t",
+        "bot ",
+        " bot",
+        "\u{0}",
+    ] {
+        let error = Settings::new().agent(refused).unwrap_err();
+        assert_eq!(error.reason(), Reason::BadAgent, "{refused:?}");
+        assert!(!error.to_string().contains("Injected"));
+    }
+    assert!(
+        Settings::new().agent("a\tb").is_ok(),
+        "a tab inside is written"
+    );
+}
+
+#[test]
 fn a_session_connects_at_the_address_slack_answers_with_its_ticket_kept_secret() {
     let mut session = fresh();
     session.start();

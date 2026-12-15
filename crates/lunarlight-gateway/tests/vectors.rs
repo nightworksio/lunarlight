@@ -26,8 +26,10 @@
 //!   and `resume_from`, `{ "session_id", "sequence", "url" }`, the session
 //!   another process left, which the session takes up, the URL `null`
 //!   where there is none;
-//!   for Slack also `api`, a URL, and `renew_before_ms`, how long before
-//!   a connection ends the next is asked for, five minutes where absent.
+//!   for Slack also `api`, a URL, `agent`, the `User-Agent` the request
+//!   for a connection names, none where absent, and `renew_before_ms`, how
+//!   long before a connection ends the next is asked for, five minutes
+//!   where absent.
 //! - `steps`, a list of objects, each with `at_ms` and one key more that
 //!   says what the session is handed: `start`, `tick` and `stop` (each
 //!   `true`), `frame`, a text frame received, as text, and `closed`, the
@@ -48,7 +50,8 @@
 //!
 //! `expect` is `{ "ok": [<answer>, …] }`, an answer for each step, or
 //! `{ "error": <kind> }` where the session is not made: `bad_token`, a
-//! Slack app-level token its header cannot carry as it is written. An
+//! Slack app-level token its header cannot carry as it is written, or
+//! `bad_agent`, a `User-Agent` its header cannot carry. An
 //! answer is
 //! `{ "out": [<effect>, …], "deadline_ms": <n> | null }`, or, where the
 //! step is refused, `{ "error": <kind>, "deadline_ms": <n> | null }`, or,
@@ -131,6 +134,7 @@ mod runner {
         gateway: Option<String>,
         resume_from: Option<Resumed>,
         api: Option<String>,
+        agent: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -451,6 +455,9 @@ mod runner {
         }
         if let Some(api) = &settings.api {
             chosen = chosen.api(api);
+        }
+        if let Some(agent) = &settings.agent {
+            chosen = chosen.agent(agent)?;
         }
         let token = settings.token.as_deref().unwrap_or("slack-app-token");
         slack::Session::new(Secret::new(token), chosen, random(draws))

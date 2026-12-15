@@ -19,7 +19,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_backoff::Backoff;
-use lunarlight_http::{Credential, HostName, HttpError, Method, Request, Response, status};
+use lunarlight_http::{
+    Credential, Headers, HostName, HttpError, Method, Request, Response, status,
+};
 use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse};
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::{Secret, SecretText};
@@ -86,11 +88,13 @@ pub(crate) const SHORTEST_LIFETIME: Duration = Duration::from_mins(10);
 /// app.
 pub(crate) const LINK_DISABLED: &str = "link_disabled";
 
-/// Where a session asks for a connection, where it connects, how long it
-/// waits before it asks again, and how much of a frame it reads.
+/// Where a session asks for a connection, who it says asks, where it
+/// connects, how long it waits before it asks again, and how much of a
+/// frame it reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     api: String,
+    agent: Option<String>,
     domains: Vec<HostName>,
     backoff: Backoff,
     hello: Duration,
@@ -99,7 +103,8 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// Slack's own [`API`], connecting only under [`DOMAIN`], waiting as
+    /// Slack's own [`API`], asked with no `User-Agent`, connecting only
+    /// under [`DOMAIN`], waiting as
     /// [`Backoff::STANDARD`], greeted within [`HELLO_WITHIN`], renewing
     /// [`RENEW_BEFORE`] a connection ends, and reading within the default
     /// [`Limits`].
@@ -107,6 +112,7 @@ impl Settings {
     pub fn new() -> Self {
         Self {
             api: base(API),
+            agent: None,
             domains: HostName::new(DOMAIN).into_iter().collect(),
             backoff: Backoff::STANDARD,
             hello: HELLO_WITHIN,
@@ -123,6 +129,26 @@ impl Settings {
             api: base(api),
             ..self
         }
+    }
+
+    /// The same, the request for a connection saying it is sent by `agent`
+    /// in its `User-Agent`, as an app names itself in each request it sends
+    /// Slack's Web API, so that Slack can tell its requests apart from
+    /// others' when it looks into them.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::BadAgent`] where `agent` is empty, or holds a byte that is
+    /// not printable ASCII, a space or a tab, or a space or a tab at an end:
+    /// the header would not carry it as it is written.
+    pub fn agent(self, agent: &str) -> Result<Self, Error> {
+        if agent.is_empty() || Headers::unwritable("User-Agent", agent).is_some() {
+            return Err(Error::new(Reason::BadAgent));
+        }
+        Ok(Self {
+            agent: Some(agent.to_owned()),
+            ..self
+        })
     }
 
     /// The same, connecting under `domains` alone.
@@ -407,17 +433,23 @@ impl<R: Random> Session<R> {
     }
 
     /// The request that asks Slack for a connection: a `POST` to
-    /// `apps.connections.open`, with the app-level token as its bearer.
+    /// `apps.connections.open`, naming who sends it where the settings
+    /// name an [`agent`](Settings::agent), with the app-level token as its
+    /// bearer.
     #[must_use]
     pub fn opening(&self) -> Request {
-        Request::new(
+        let request = Request::new(
             Method::Post,
             SecretText::plain(format!("{}{OPEN}", self.settings.api)),
         )
         .header(
             "Content-Type",
             SecretText::plain("application/x-www-form-urlencoded"),
-        )
+        );
+        match &self.settings.agent {
+            Some(agent) => request.identified(agent),
+            None => request,
+        }
         .bearer(&self.token)
         .at_most(MOST_ANSWER_BYTES)
     }

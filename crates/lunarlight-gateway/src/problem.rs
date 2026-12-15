@@ -61,6 +61,11 @@ impl Explain for Error {
             ),
             // A token is refused as every component refuses a credential.
             Reason::BadToken => Credential::EXPLAINED,
+            Reason::BadAgent => (
+                "The User-Agent given for the session cannot be sent as a header.",
+                "The session is not made, so nothing is sent.",
+                "Give a User-Agent of printable ASCII, such as the app's name and version.",
+            ),
             Reason::NotReady => (
                 "There is no connection ready to send on.",
                 UNSENT,
@@ -108,6 +113,11 @@ mod tests {
                 Reason::BadToken,
                 "No request carries it, so it is sent nowhere.",
                 "Give it as it was issued",
+            ),
+            (
+                Reason::BadAgent,
+                "The session is not made, so nothing is sent.",
+                "Give a User-Agent",
             ),
             (Reason::NotReady, UNSENT, "Send once"),
             (Reason::Payload, UNSENT, "Send a JSON value"),
