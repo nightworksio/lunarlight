@@ -145,12 +145,106 @@ fn a_request_refused_for_its_session_is_sent_again_once_signed_in_again() {
             line("POST https://api.example/login", None, None),
             line("GET https://api.example/a", Some("SESSION=s1"), None),
             line("GET https://api.example/b", Some("SESSION=s1"), None),
-            // The sign-in carries the cookies the jar holds for it, as any
-            // request does.
-            line("POST https://api.example/login", Some("SESSION=s1"), None),
+            // The cookie the refused session rode in is let go before the
+            // sign-in again, which carries none of it.
+            line("POST https://api.example/login", None, None),
             line("GET https://api.example/b", Some("SESSION=s2"), None),
         ]
     );
+}
+
+#[test]
+fn a_session_signed_in_to_again_keeps_the_cookies_no_sign_in_set() {
+    let session = Session::signing_in(jar(), sign_in());
+    let (sent, found) = ran(
+        &mut session.signed(each(&["https://api.example/a", "https://api.example/b"])),
+        "X-Token",
+        vec![
+            answer(204, &[("Set-Cookie", "SESSION=s1")]),
+            answer(200, &[("Set-Cookie", "lang=nl")]),
+            answer(401, &[]),
+            answer(204, &[("Set-Cookie", "SESSION=s2")]),
+            answer(200, &[]),
+        ],
+    );
+    assert_eq!(found, Some(Ok(vec![200, 200])));
+    assert_eq!(
+        sent[3..],
+        [
+            line("POST https://api.example/login", Some("lang=nl"), None),
+            line(
+                "GET https://api.example/b",
+                Some("lang=nl; SESSION=s2"),
+                None
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_session_cookie_a_later_answer_renews_is_let_go_all_the_same() {
+    let session = Session::signing_in(jar(), sign_in());
+    let (sent, _) = ran(
+        &mut session.signed(each(&["https://api.example/a", "https://api.example/b"])),
+        "X-Token",
+        vec![
+            answer(204, &[("Set-Cookie", "SESSION=s1")]),
+            // The service renews the id under the same name, domain and path.
+            answer(200, &[("Set-Cookie", "SESSION=s1b")]),
+            answer(401, &[]),
+            answer(204, &[("Set-Cookie", "SESSION=s2")]),
+            answer(200, &[]),
+        ],
+    );
+    assert_eq!(
+        sent[2..],
+        [
+            line("GET https://api.example/b", Some("SESSION=s1b"), None),
+            line("POST https://api.example/login", None, None),
+            line("GET https://api.example/b", Some("SESSION=s2"), None),
+        ]
+    );
+}
+
+#[test]
+fn a_session_forgotten_lets_go_of_the_cookies_its_sign_in_set() {
+    let session = Session::signing_in(jar(), sign_in());
+    ran(
+        &mut session.signed(each(&["https://api.example/a"])),
+        "X-Token",
+        vec![
+            answer(
+                204,
+                &[("Set-Cookie", "SESSION=s1; Path=/; Secure; HttpOnly")],
+            ),
+            answer(200, &[]),
+        ],
+    )
+    .1
+    .unwrap()
+    .unwrap();
+    assert_eq!(session.jar().len(), 1);
+    session.forget();
+    assert!(session.jar().is_empty());
+}
+
+#[test]
+fn a_handed_session_forgotten_leaves_the_jar_as_it_is() {
+    let session = Session::handed(jar(), "X-Session-Id");
+    ran(
+        &mut session.signed(each(&["https://api.example/a"])),
+        "X-Session-Id",
+        vec![
+            answer(409, &[("X-Session-Id", "h1"), ("Set-Cookie", "lang=nl")]),
+            answer(200, &[]),
+        ],
+    )
+    .1
+    .unwrap()
+    .unwrap();
+    session.forget();
+    assert!(!session.is_open());
+    assert_eq!(session.jar().len(), 1);
 }
 
 #[test]
@@ -234,8 +328,10 @@ fn a_session_carried_in_a_header_is_read_from_the_sign_ins_answer() {
         [
             line("POST https://api.example/login", None, None),
             line("GET https://api.example/a", Some("lang=nl"), Some("t1")),
-            line("POST https://api.example/login", Some("lang=nl"), None),
-            line("GET https://api.example/a", Some("lang=nl"), Some("t2")),
+            // A cookie the sign-in set beside its token is the session's,
+            // and goes with it.
+            line("POST https://api.example/login", None, None),
+            line("GET https://api.example/a", None, Some("t2")),
         ]
     );
 }
@@ -398,7 +494,7 @@ fn a_session_forgotten_is_signed_in_to_before_the_next_request() {
             answer(200, &[]),
         ],
     );
-    assert_eq!(sent[0].0, "POST https://api.example/login");
+    assert_eq!(sent[0], line("POST https://api.example/login", None, None));
     assert_eq!(sent[1].1.as_deref(), Some("SESSION=s2"));
     session.jar().clear();
     assert!(session.jar().is_empty());

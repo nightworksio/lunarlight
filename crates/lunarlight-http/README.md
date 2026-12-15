@@ -137,7 +137,9 @@ What is here:
   flow it `signed`: the cookies a sign-in sets, a
   token it answers with, or a session id the service hands in a header
   of a `409`, opened again where a request is refused for it and the
-  request sent once more (`session`).
+  request sent once more (`session`). A session signed in to again
+  is a new one: the cookies the sign-in before it set are let go
+  first, so the refused id is never carried again.
 - `Http`, the port a request is sent through, with `DynHttp` for the
   caller that needs it as a trait object, and `HttpError` for why
   nothing answered.

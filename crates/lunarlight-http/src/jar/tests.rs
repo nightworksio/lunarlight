@@ -370,3 +370,38 @@ fn nothing_it_says_shows_a_name_or_a_value() {
     );
     assert_eq!(Scope::default(), Scope::Origin);
 }
+
+#[test]
+fn a_cookie_let_go_is_the_one_of_its_name_domain_and_path_whatever_its_value() {
+    let jar = Jar::new(clock()).scope(Scope::Host);
+    jar.set(LOGIN, &cookie("SID=one")).unwrap();
+    jar.set(LOGIN, &cookie("SID=two; Path=/")).unwrap();
+    jar.set(LOGIN, &cookie("lang=nl")).unwrap();
+    jar.let_go(LOGIN, &cookie("SID=renewed"));
+    assert_eq!(sent(&jar, LOGIN).as_deref(), Some("lang=nl; SID=two"));
+    // Where the jar would refuse the cookie, it holds none of it to let go.
+    jar.let_go("ftp://127.0.0.1/", &cookie("SID=two; Path=/"));
+    jar.let_go(LOGIN, &cookie("SID=two; Path=/; Domain=other.example"));
+    assert_eq!(jar.len(), 2);
+}
+
+#[test]
+fn a_plain_cookie_beside_a_secure_one_of_its_name_is_let_go_all_the_same() {
+    let jar = Jar::new(clock()).scope(Scope::Host);
+    jar.set("http://api.example/api/login", &cookie("SID=plain"))
+        .unwrap();
+    jar.set("https://api.example/", &cookie("SID=secure; Secure"))
+        .unwrap();
+    // Taking it away as a server would is refused here, as RFC 6265bis has
+    // plain `http` leave a cookie beside a secure one alone.
+    let expired = cookie("SID=plain; Max-Age=0");
+    assert_eq!(
+        jar.set("http://api.example/api/login", &expired)
+            .err()
+            .map(|error| error.kind()),
+        Some("overwrite")
+    );
+    jar.let_go("http://api.example/api/login", &cookie("SID=plain"));
+    assert_eq!(sent(&jar, "http://api.example/api/x"), None);
+    assert_eq!(jar.len(), 1);
+}

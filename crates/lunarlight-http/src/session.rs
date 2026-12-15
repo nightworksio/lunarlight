@@ -14,6 +14,13 @@
 //! refused for it is sent once more after the session is opened again. It
 //! sends nothing itself, so it runs on any client, as any flow does.
 //!
+//! A session signed in to again is a new one. The cookies the sign-in
+//! before it set are let go from the jar first, so the new sign-in does not
+//! carry the id the service refused, and a service that keeps the id a
+//! sign-in arrives with cannot bind the new sign-in to it: whoever learnt
+//! that id, or planted it, holds nothing. Every cookie that then rides as
+//! the session is one the new sign-in set.
+//!
 //! [`signed`]: Session::signed
 
 use std::fmt;
@@ -21,6 +28,7 @@ use std::fmt;
 use lunarlight_clock::Clock;
 use lunarlight_secret::SecretText;
 
+use crate::cookie::SetCookie;
 use crate::error::HttpError;
 use crate::flow::{Flow, Step};
 use crate::jar::Jar;
@@ -69,7 +77,7 @@ enum Opening {
     Handed,
 }
 
-/// What a session holds of the service's beside the cookies in the jar.
+/// What a session holds of the service's beside the cookies the jar keeps.
 #[derive(Default)]
 struct Held {
     /// The session carried in a header, where it is carried in one.
@@ -82,6 +90,9 @@ struct Held {
     /// carrying that one, and does not open it once more. Only told equal
     /// or not, so it wraps.
     opened: u64,
+    /// The cookies the sign-in that opened it set, which the jar kept: the
+    /// session's id, let go when it is signed in to again.
+    signed: Vec<SetCookie>,
 }
 
 /// A session with one service, kept for every request sent to it: the
@@ -203,11 +214,24 @@ impl<C: Clock> Session<C> {
 
     /// The session forgotten, so the next request opens it again: a
     /// client that signs out, or holds a session it knows to be spent.
-    /// The jar's cookies are the jar's to clear.
+    ///
+    /// Its token goes, and the cookies its sign-in set are let go from the
+    /// jar, whatever value a later answer gave them: neither the next
+    /// sign-in nor any request after it carries the session it replaces.
+    /// Every other cookie is the jar's to clear.
     pub fn forget(&self) {
-        let mut held = self.held.lock();
-        held.token = None;
-        held.open = false;
+        let signed = {
+            let mut held = self.held.lock();
+            held.token = None;
+            held.open = false;
+            std::mem::take(&mut held.signed)
+        };
+        if let Opening::SignIn(sign_in) = &self.opening {
+            let url = sign_in.url.expose();
+            for cookie in &signed {
+                self.jar.let_go(&url, cookie);
+            }
+        }
     }
 
     /// `flow`, each request it asks for carrying the session, and sent once
@@ -248,15 +272,16 @@ impl<C: Clock> Session<C> {
 
     /// The session `answer` opens, kept: the token it holds, read as the
     /// session is carried, or a cookie the jar kept where it rides in
-    /// cookies. `kept` says whether one did.
-    fn open(&self, answer: &Response, kept: bool) -> Result<(), SessionError> {
+    /// cookies. `kept` are the cookies of it the jar kept: those a sign-in
+    /// set, and none where a refusal hands the session.
+    fn open(&self, answer: &Response, kept: Vec<SetCookie>) -> Result<(), SessionError> {
         let token = match self.carrying {
             Carrying::Cookies => None,
             Carrying::Header => answer.headers.get(&self.header).cloned(),
             Carrying::Read(read) => read(answer),
         };
         let opened = match self.carrying {
-            Carrying::Cookies => kept,
+            Carrying::Cookies => !kept.is_empty(),
             Carrying::Header | Carrying::Read(_) => token.is_some(),
         };
         if !opened {
@@ -266,14 +291,18 @@ impl<C: Clock> Session<C> {
         held.token = token;
         held.open = true;
         held.opened = held.opened.wrapping_add(1);
+        held.signed = kept;
         Ok(())
     }
 
-    /// Every cookie `answer` sets kept for `url`, and whether one was.
-    fn keep(&self, url: &SecretText, answer: &Response) -> bool {
-        let set = answer.cookies().len();
-        let refused = self.jar.store(&url.expose(), answer).len();
-        set > refused
+    /// Every cookie `answer` sets kept for `url`, and those the jar kept.
+    fn keep(&self, url: &SecretText, answer: &Response) -> Vec<SetCookie> {
+        let url = url.expose();
+        answer
+            .cookies()
+            .into_iter()
+            .filter(|cookie| self.jar.set(&url, cookie).is_ok())
+            .collect()
     }
 }
 
@@ -397,7 +426,7 @@ where
                         Ok(Step::Send(self.begin(request, true)))
                     }
                     Opening::Handed => {
-                        session.open(&response, false)?;
+                        session.open(&response, Vec::new())?;
                         Ok(Step::Send(self.sending(request, true)))
                     }
                 }

@@ -256,9 +256,7 @@ impl<C: Clock> Jar<C> {
         let now = self.clock.now();
         let name = cookie.name();
         let value = cookie.value().expose();
-        let path = cookie
-            .path_named()
-            .map_or_else(|| default_path(&place.path).to_owned(), str::to_owned);
+        let path = path_of(&place, cookie);
         let written = cookie.domain_named().unwrap_or_default();
         let controlled = [name, value.as_str(), path.as_str(), written]
             .iter()
@@ -270,20 +268,7 @@ impl<C: Clock> Jar<C> {
             return Err(JarError(JarKind::TooLong));
         }
         let named = cookie.domain_named().filter(|domain| !domain.is_empty());
-        let (domain, host_only) = match named {
-            Some(domain) if self.public(domain) && domain != place.host => {
-                return Err(JarError(JarKind::PublicSuffix));
-            }
-            Some(domain) if self.public(domain) => (place.host.clone(), true),
-            Some(domain) if domains_match(&place.host, domain) => (domain.to_owned(), false),
-            Some(_) => return Err(JarError(JarKind::Domain)),
-            None => (place.host.clone(), true),
-        };
-        // In origin scope a cookie is held to the origin that set it.
-        let (key, domain, host_only) = match self.scope {
-            Scope::Origin => (place.origin.clone(), place.host.clone(), true),
-            Scope::Host => (domain.clone(), domain, host_only),
-        };
+        let (key, domain, host_only) = self.held_under(&place, named)?;
         let secure = cookie.is_secure();
         if secure && !place.secure {
             return Err(JarError(JarKind::Secure));
@@ -316,13 +301,10 @@ impl<C: Clock> Jar<C> {
             return Err(JarError(JarKind::Prefix));
         }
         let expires = expiry(cookie, now);
-        let same = held.cookies.iter().position(|old| {
-            old.key == key
-                && old.name == name
-                && old.domain == domain
-                && old.host_only == host_only
-                && old.path == path
-        });
+        let same = held
+            .cookies
+            .iter()
+            .position(|old| old.is(&key, name, &domain, host_only, &path));
         held.tick = held.tick.saturating_add(1);
         let tick = held.tick;
         let created = same.map_or(tick, |at| held.cookies.remove(at).created);
@@ -406,6 +388,58 @@ impl<C: Clock> Jar<C> {
         self.held.lock().cookies.clear();
     }
 
+    /// The cookie of `cookie`'s name, domain and path that an answer to a
+    /// request sent to `url` set, let go, where the jar holds it: a
+    /// session's id, which a session signed in to again lets go of.
+    ///
+    /// None of the rules [`set`](Self::set) keeps a cookie by is asked, as
+    /// a `Max-Age` of 0 would ask them: they guard what is kept, and one
+    /// would keep a plain cookie set over `http` beside a `Secure` one of
+    /// its name, which is a session's id all the same.
+    pub(crate) fn let_go(&self, url: &str, cookie: &SetCookie) {
+        let Some(place) = Place::of(url) else {
+            return;
+        };
+        let Ok((key, domain, host_only)) = self.held_under(&place, cookie.domain_named()) else {
+            return;
+        };
+        let path = path_of(&place, cookie);
+        let name = cookie.name();
+        self.held
+            .lock()
+            .cookies
+            .retain(|old| !old.is(&key, name, &domain, host_only, &path));
+    }
+
+    /// What a cookie set from `place` with the domain `named`, where it
+    /// names one that is not empty, is held under: what its limit is
+    /// counted by, its domain, and whether it goes to that domain alone.
+    ///
+    /// # Errors
+    ///
+    /// [`JarError`] of the kind `public_suffix` or `domain` where the
+    /// domain is not one the host may set a cookie for.
+    fn held_under(
+        &self,
+        place: &Place,
+        named: Option<&str>,
+    ) -> Result<(String, String, bool), JarError> {
+        let (domain, host_only) = match named.filter(|domain| !domain.is_empty()) {
+            Some(domain) if self.public(domain) && domain != place.host => {
+                return Err(JarError(JarKind::PublicSuffix));
+            }
+            Some(domain) if self.public(domain) => (place.host.clone(), true),
+            Some(domain) if domains_match(&place.host, domain) => (domain.to_owned(), false),
+            Some(_) => return Err(JarError(JarKind::Domain)),
+            None => (place.host.clone(), true),
+        };
+        // In origin scope a cookie is held to the origin that set it.
+        Ok(match self.scope {
+            Scope::Origin => (place.origin.clone(), place.host.clone(), true),
+            Scope::Host => (domain.clone(), domain, host_only),
+        })
+    }
+
     /// Whether `domain` is a public suffix: one label, or one the caller
     /// named.
     fn public(&self, domain: &str) -> bool {
@@ -421,6 +455,19 @@ impl<C: Clock> Jar<C> {
             Scope::Host => domains_match(&place.host, &kept.domain),
         };
         reaches && paths_match(&place.path, &kept.path) && (place.secure || !kept.secure)
+    }
+}
+
+impl Kept {
+    /// Whether it is the cookie of `name` held under `key`, `domain`,
+    /// `host_only` and `path`: one a cookie set the same way takes the
+    /// place of.
+    fn is(&self, key: &str, name: &str, domain: &str, host_only: bool, path: &str) -> bool {
+        self.key == key
+            && self.name == name
+            && self.domain == domain
+            && self.host_only == host_only
+            && self.path == path
     }
 }
 
@@ -471,6 +518,14 @@ fn expiry(cookie: &SetCookie, now: Timestamp) -> Option<Timestamp> {
         Some(seconds) => Some(after(seconds.min(MOST_MAX_AGE))),
         None => cookie.expires_at().map(|at| at.min(after(MOST_MAX_AGE))),
     }
+}
+
+/// The path `cookie`, set from `place`, goes below: its `Path`, or the
+/// default path of where it was set.
+fn path_of(place: &Place, cookie: &SetCookie) -> String {
+    cookie
+        .path_named()
+        .map_or_else(|| default_path(&place.path).to_owned(), str::to_owned)
 }
 
 /// The path a cookie without a `Path` goes below (RFC 6265, section
