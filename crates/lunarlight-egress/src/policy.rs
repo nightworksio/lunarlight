@@ -31,6 +31,10 @@ pub struct Policy {
     pub body_most: usize,
     /// The proxy requests and connections go through.
     pub proxy: Proxy,
+    /// Where the user and the password in a proxy's URL may be sent: to a
+    /// proxy reached over TLS alone, the standard, or to one reached in the
+    /// clear as well. [`ProxyCredentials`] says what each costs.
+    pub proxy_credentials: ProxyCredentials,
     /// The certificate authorities trusted beside the public ones.
     pub roots: Option<Roots>,
     /// Where a request may lead.
@@ -99,6 +103,7 @@ impl Policy {
         total: Timeout::seconds::<30>(),
         body_most: Self::BODY,
         proxy: Proxy::Direct,
+        proxy_credentials: ProxyCredentials::OverTls,
         roots: None,
         outward: Outward::Only,
         pins: None,
@@ -143,6 +148,25 @@ impl Policy {
     pub fn special_use_looked_up(self) -> Self {
         Self {
             special_use: SpecialUse::LookedUp,
+            ..self
+        }
+    }
+
+    /// The policy with the user and the password in a proxy's URL sent to
+    /// a proxy at an `http` URL too, in the clear.
+    ///
+    /// **Whoever reads the network between this host and the proxy reads
+    /// them**, as HTTP Basic writes them, which hides nothing, and may reach
+    /// the proxy as this host does from then on. It is for a proxy that is
+    /// reached over no TLS at all and asks who connects, on a network whose
+    /// owner trusts it with the credential. Without it, an adapter refuses
+    /// such a proxy when it is built, whether the policy or the environment
+    /// names it. A proxy at an `https` URL is told them over its TLS either
+    /// way.
+    #[must_use]
+    pub fn proxy_credentials_in_the_clear(self) -> Self {
+        Self {
+            proxy_credentials: ProxyCredentials::InTheClear,
             ..self
         }
     }
@@ -321,10 +345,11 @@ lunarlight_named::named!(SpecialUse);
 /// checked keeps the policy through the proxy, and takes one whatever it
 /// says of internal addresses.
 ///
-/// A user and a password in a proxy's URL are a secret, and no policy allows
-/// a secret in the clear: an adapter sends them only to a proxy reached over
+/// A user and a password in a proxy's URL are a secret, which no policy
+/// sends in the clear unasked: an adapter sends them to a proxy reached over
 /// TLS, and refuses at build a proxy at an `http` URL that carries a user,
-/// whether the policy or the environment names it. An adapter that cannot
+/// whether the policy or the environment names it, unless the policy sends
+/// them in the clear, as [`ProxyCredentials`] says. An adapter that cannot
 /// give a proxy at all refuses every one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Proxy {
@@ -334,6 +359,25 @@ pub enum Proxy {
     Environment,
     /// The one at this http or https URL.
     At(SecretText),
+}
+
+/// Where the user and the password in a proxy's URL may be sent, which
+/// [`Policy::proxy_credentials_in_the_clear`] sets.
+///
+/// They are a secret, and HTTP Basic, which they are written as, hides
+/// nothing of them, so a proxy reached in the clear shows them to whoever
+/// reads the network on the way to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ProxyCredentials {
+    /// To a proxy reached over TLS alone: a proxy at an `http` URL that
+    /// carries a user is refused when an adapter is built, whether the
+    /// policy or the environment names it.
+    #[default]
+    OverTls,
+    /// To a proxy at an `http` URL as well, in the clear: for a proxy that
+    /// is reached over no TLS and asks who connects. Whoever reads the
+    /// network on the way to the proxy reads them.
+    InTheClear,
 }
 
 /// Certificate authorities trusted beside the public ones.
@@ -360,6 +404,7 @@ mod tests {
                 total: Timeout::new(Duration::from_secs(30)).unwrap(),
                 body_most: 33_554_432,
                 proxy: Proxy::Direct,
+                proxy_credentials: ProxyCredentials::OverTls,
                 roots: None,
                 outward: Outward::Only,
                 pins: None,
@@ -440,6 +485,22 @@ mod tests {
             }
         );
         assert_eq!(SpecialUse::default(), SpecialUse::Refused);
+    }
+
+    #[test]
+    fn sending_proxy_credentials_in_the_clear_changes_nothing_else() {
+        let policy = Policy {
+            redirects: 3,
+            ..Policy::STANDARD
+        };
+        assert_eq!(
+            policy.clone().proxy_credentials_in_the_clear(),
+            Policy {
+                proxy_credentials: ProxyCredentials::InTheClear,
+                ..policy
+            }
+        );
+        assert_eq!(ProxyCredentials::default(), ProxyCredentials::OverTls);
     }
 
     #[test]
