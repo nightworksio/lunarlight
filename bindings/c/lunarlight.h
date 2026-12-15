@@ -17,6 +17,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// The most random bytes a span draws: a trace's id and its own. Written
+// out, as cbindgen writes a number and no path, and held to the bridge's.
+#define LUNARLIGHT_TRACE_MOST_DRAWN 24
+
 // What a call comes to.
 typedef enum LunarlightStatus {
   // It answered, through its out-parameters.
@@ -38,11 +42,17 @@ typedef struct LunarlightAlike LunarlightAlike;
 // Recorded HTTP exchanges.
 typedef struct LunarlightCassette LunarlightCassette;
 
+// A sum that only ever grows, told by its attributes.
+typedef struct LunarlightCounter LunarlightCounter;
+
 // A policy of where a connection may be made.
 typedef struct LunarlightEgress LunarlightEgress;
 
 // What looks for known secrets, however a text writes them.
 typedef struct LunarlightGate LunarlightGate;
+
+// What is measured of each piece of work, in buckets.
+typedef struct LunarlightHistogram LunarlightHistogram;
 
 // An ID token that was checked. What it says is asked for, and never
 // shown.
@@ -52,8 +62,15 @@ typedef struct LunarlightIdToken LunarlightIdToken;
 // out.
 typedef struct LunarlightLearned LunarlightLearned;
 
+// What writes a service's log records and keeps them until the host
+// sends them.
+typedef struct LunarlightLogger LunarlightLogger;
+
 // A message that was read, and has nothing wrong with it.
 typedef struct LunarlightMessage LunarlightMessage;
+
+// What counts and measures a service's work.
+typedef struct LunarlightMeter LunarlightMeter;
 
 // What a `Plural-Forms` field says.
 typedef struct LunarlightPluralForms LunarlightPluralForms;
@@ -82,6 +99,9 @@ typedef struct LunarlightReport LunarlightReport;
 // one.
 typedef struct LunarlightSecret LunarlightSecret;
 
+// One piece of work a tracer began. What it is told is kept once it ends.
+typedef struct LunarlightSpan LunarlightSpan;
+
 // A chunked scrubber, which answers as the text does wherever its input
 // is cut.
 typedef struct LunarlightStream LunarlightStream;
@@ -99,6 +119,17 @@ typedef struct LunarlightTask LunarlightTask;
 // the time before it calls in, and every handle of the values learned that
 // was handed it tells the same.
 typedef struct LunarlightTold LunarlightTold;
+
+// A collector's address for one signal, how what is sent to it is
+// written, and the headers each request to it carries, held as secrets.
+typedef struct LunarlightTraceEndpoint LunarlightTraceEndpoint;
+
+// Records taken from a tracer, a meter or a logger, written as the
+// request that sends them.
+typedef struct LunarlightTraceExport LunarlightTraceExport;
+
+// What begins spans and keeps them until the host sends them.
+typedef struct LunarlightTracer LunarlightTracer;
 
 // A delivery that is its vendor's.
 typedef struct LunarlightVerified LunarlightVerified;
@@ -1390,6 +1421,444 @@ enum LunarlightStatus lunarlight_task_answer(struct LunarlightTask *task,
 // Frees `task`, which then asks nothing more. A null `task` is nothing to
 // free.
 void lunarlight_task_free(struct LunarlightTask *task);
+
+// The `traceparent` at `text`, read, as JSON: `{ "trace_id",
+// "parent_id", "sampled", "written" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_traceparent(const uint8_t *text,
+                                                   size_t text_len,
+                                                   struct LunarlightBuffer *out,
+                                                   struct LunarlightFailure *failure);
+
+// The `tracestate` the JSON list of texts at `values` says together, as
+// JSON: `{ "members", "written" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_tracestate(const uint8_t *values,
+                                                  size_t values_len,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// The context a request was sent with, its headers `[[name, value], …]`
+// at `headers`, as JSON, or `null` where it carries no trace on.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_received(const uint8_t *headers,
+                                                size_t headers_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// The headers a request carries the context at `context` on in, as JSON:
+// `[["traceparent", …], ["tracestate", …]]`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_carried(const uint8_t *context,
+                                               size_t context_len,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// The endpoint the JSON at `given` writes, its address and each header's
+// value the secret at its place among `secrets`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_endpoint_new(const uint8_t *given,
+                                                    size_t given_len,
+                                                    struct LunarlightSecrets secrets,
+                                                    struct LunarlightTraceEndpoint **out,
+                                                    struct LunarlightFailure *failure);
+
+// The host its address names, without its port: the one part of it that
+// is shown.
+enum LunarlightStatus lunarlight_trace_endpoint_host(const struct LunarlightTraceEndpoint *endpoint,
+                                                     struct LunarlightBuffer *out,
+                                                     struct LunarlightFailure *failure);
+
+// Frees `endpoint`. A null `endpoint` is nothing to free.
+void lunarlight_trace_endpoint_free(struct LunarlightTraceEndpoint *endpoint);
+
+// What it sends, `traces`, `metrics` or `logs`, which the library keeps.
+enum LunarlightStatus lunarlight_trace_export_signal(const struct LunarlightTraceExport *export_,
+                                                     struct LunarlightStr *out,
+                                                     struct LunarlightFailure *failure);
+
+// How many records it sends: spans, data points or log records.
+enum LunarlightStatus lunarlight_trace_export_records(const struct LunarlightTraceExport *export_,
+                                                      size_t *out,
+                                                      struct LunarlightFailure *failure);
+
+// The host it is sent to.
+enum LunarlightStatus lunarlight_trace_export_host(const struct LunarlightTraceExport *export_,
+                                                   struct LunarlightBuffer *out,
+                                                   struct LunarlightFailure *failure);
+
+// The request that sends it, as JSON: `{ "method", "url", "headers",
+// "most" }`, each secret named by its place, `{ "secret": n }`.
+enum LunarlightStatus lunarlight_trace_export_request(const struct LunarlightTraceExport *export_,
+                                                      struct LunarlightBuffer *out,
+                                                      struct LunarlightFailure *failure);
+
+// How many secrets its request names.
+enum LunarlightStatus lunarlight_trace_export_secrets(const struct LunarlightTraceExport *export_,
+                                                      size_t *out,
+                                                      struct LunarlightFailure *failure);
+
+// The secret its request names at `place`, as a handle of the host's own,
+// which it exposes as it sends the request and frees.
+enum LunarlightStatus lunarlight_trace_export_secret(const struct LunarlightTraceExport *export_,
+                                                     size_t place,
+                                                     struct LunarlightSecret **out,
+                                                     struct LunarlightFailure *failure);
+
+// The body its request sends.
+enum LunarlightStatus lunarlight_trace_export_body(const struct LunarlightTraceExport *export_,
+                                                   struct LunarlightBuffer *out,
+                                                   struct LunarlightFailure *failure);
+
+// Frees `export`. A null `export` is nothing to free.
+void lunarlight_trace_export_free(struct LunarlightTraceExport *export_);
+
+// The tracer the JSON at `described` configures, sending its spans to
+// `endpoint`, each text through `redactor`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_tracer_new(const uint8_t *described,
+                                                  size_t described_len,
+                                                  const struct LunarlightTraceEndpoint *endpoint,
+                                                  const struct LunarlightRedactor *redactor,
+                                                  struct LunarlightTracer **out,
+                                                  struct LunarlightFailure *failure);
+
+// A span, begun at `now` as the JSON at `begun` says, its ids drawn from
+// the bytes at `random`, written to `out`; or null written there where
+// `random` holds too few bytes, which the tracer counts as `undrawn`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_tracer_begin(const struct LunarlightTracer *tracer,
+                                                    const uint8_t *begun,
+                                                    size_t begun_len,
+                                                    const uint8_t *random,
+                                                    size_t random_len,
+                                                    double now,
+                                                    struct LunarlightSpan **out,
+                                                    struct LunarlightFailure *failure);
+
+// The context of the trace a request carries on, its headers
+// `[[name, value], …]` at `headers`, as JSON, or `null` where it carries
+// none or the tracer restarts every trace.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_tracer_carried_on(const struct LunarlightTracer *tracer,
+                                                         const uint8_t *headers,
+                                                         size_t headers_len,
+                                                         struct LunarlightBuffer *out,
+                                                         struct LunarlightFailure *failure);
+
+// What came of every span so far, as JSON: `{ "ended", "dropped",
+// "undrawn", "sent", "rejected", "failed" }`.
+enum LunarlightStatus lunarlight_trace_tracer_counts(const struct LunarlightTracer *tracer,
+                                                     struct LunarlightBuffer *out,
+                                                     struct LunarlightFailure *failure);
+
+// How many spans have ended and are held, not sent yet.
+enum LunarlightStatus lunarlight_trace_tracer_pending(const struct LunarlightTracer *tracer,
+                                                      size_t *out,
+                                                      struct LunarlightFailure *failure);
+
+// Whether what it holds is due to be sent at `now`.
+enum LunarlightStatus lunarlight_trace_tracer_due(const struct LunarlightTracer *tracer,
+                                                  double now,
+                                                  bool *out,
+                                                  struct LunarlightFailure *failure);
+
+// The oldest spans it holds, a batch of them, as an export written to
+// `out`; or null written there where it holds none.
+enum LunarlightStatus lunarlight_trace_tracer_take(const struct LunarlightTracer *tracer,
+                                                   struct LunarlightTraceExport **out,
+                                                   struct LunarlightFailure *failure);
+
+// Counts what the collector answered, the JSON at `answer` with the
+// body's bytes at `body`, of the `records` spans an export sent: `DONE`
+// with how many it took written to `out`, or a failure of the export's
+// kind, `unanswered`, `refused` or `failed`, whose detail says how many
+// `records` were lost, whether the next request `may_pass`, and the
+// `status` the collector answered with.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_tracer_settle(const struct LunarlightTracer *tracer,
+                                                     size_t records,
+                                                     const uint8_t *answer,
+                                                     size_t answer_len,
+                                                     const uint8_t *body,
+                                                     size_t body_len,
+                                                     size_t *out,
+                                                     struct LunarlightFailure *failure);
+
+// Frees `tracer`, and every span it holds that was not taken. A null
+// `tracer` is nothing to free.
+void lunarlight_trace_tracer_free(struct LunarlightTracer *tracer);
+
+// Its context, as JSON.
+enum LunarlightStatus lunarlight_trace_span_context(const struct LunarlightSpan *span,
+                                                    struct LunarlightBuffer *out,
+                                                    struct LunarlightFailure *failure);
+
+// Whether what it is told is kept: it has not ended, and its trace is
+// sampled.
+enum LunarlightStatus lunarlight_trace_span_recording(const struct LunarlightSpan *span,
+                                                      bool *out,
+                                                      struct LunarlightFailure *failure);
+
+// Names it the text at `name`, in place of the name it was begun with.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_span_name(const struct LunarlightSpan *span,
+                                                 const uint8_t *name,
+                                                 size_t name_len,
+                                                 struct LunarlightFailure *failure);
+
+// Says each of the attributes, the JSON list at `attributes`, of it.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_span_set(const struct LunarlightSpan *span,
+                                                const uint8_t *attributes,
+                                                size_t attributes_len,
+                                                struct LunarlightFailure *failure);
+
+// Says how it went, the JSON at `status`: `"unset"`, `"ok"` or
+// `{ "error": "words" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_span_status(const struct LunarlightSpan *span,
+                                                   const uint8_t *status,
+                                                   size_t status_len,
+                                                   struct LunarlightFailure *failure);
+
+// Ends it at `now`, keeping it to be sent where its trace is sampled. It
+// is ended once: what is told it after is not kept.
+enum LunarlightStatus lunarlight_trace_span_end(const struct LunarlightSpan *span,
+                                                double now,
+                                                struct LunarlightFailure *failure);
+
+// Frees `span`. One that has not ended is not kept. A null `span` is
+// nothing to free.
+void lunarlight_trace_span_free(struct LunarlightSpan *span);
+
+// The meter the JSON at `described` configures, started at `now`, each
+// text through `redactor`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_meter_new(const uint8_t *described,
+                                                 size_t described_len,
+                                                 const struct LunarlightRedactor *redactor,
+                                                 double now,
+                                                 struct LunarlightMeter **out,
+                                                 struct LunarlightFailure *failure);
+
+// The counter named at `name`, which the text at `description` says and
+// which counts in the unit at `unit`. Asked for again by the same name,
+// the meter hands out the same one.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_meter_counter(const struct LunarlightMeter *meter,
+                                                     const uint8_t *name,
+                                                     size_t name_len,
+                                                     const uint8_t *description,
+                                                     size_t description_len,
+                                                     const uint8_t *unit,
+                                                     size_t unit_len,
+                                                     struct LunarlightCounter **out,
+                                                     struct LunarlightFailure *failure);
+
+// The histogram named at `name`, which the text at `description` says,
+// which measures in the unit at `unit`, and whose buckets are bounded by
+// the JSON list of numbers at `bounds`, or `null` for the default bounds.
+// Asked for again by the same name, the meter hands out the same one,
+// with the bounds it was first given.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_meter_histogram(const struct LunarlightMeter *meter,
+                                                       const uint8_t *name,
+                                                       size_t name_len,
+                                                       const uint8_t *description,
+                                                       size_t description_len,
+                                                       const uint8_t *unit,
+                                                       size_t unit_len,
+                                                       const uint8_t *bounds,
+                                                       size_t bounds_len,
+                                                       struct LunarlightHistogram **out,
+                                                       struct LunarlightFailure *failure);
+
+// Every metric read at `now`, as an export written to `out` that sends it
+// to `endpoint`; or null written there where there is no point to send.
+// Of a meter whose temporality is delta, reading starts the next
+// interval.
+enum LunarlightStatus lunarlight_trace_meter_take(const struct LunarlightMeter *meter,
+                                                  const struct LunarlightTraceEndpoint *endpoint,
+                                                  double now,
+                                                  struct LunarlightTraceExport **out,
+                                                  struct LunarlightFailure *failure);
+
+// Counts what the collector answered of the `records` points an export
+// sent, as `lunarlight_trace_tracer_settle` does.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_meter_settle(const struct LunarlightMeter *meter,
+                                                    size_t records,
+                                                    const uint8_t *answer,
+                                                    size_t answer_len,
+                                                    const uint8_t *body,
+                                                    size_t body_len,
+                                                    size_t *out,
+                                                    struct LunarlightFailure *failure);
+
+// What came of every point so far, as `lunarlight_trace_tracer_counts`
+// writes it.
+enum LunarlightStatus lunarlight_trace_meter_counts(const struct LunarlightMeter *meter,
+                                                    struct LunarlightBuffer *out,
+                                                    struct LunarlightFailure *failure);
+
+// Every metric as Prometheus' text, read at `now`, counted from when the
+// meter started.
+enum LunarlightStatus lunarlight_trace_meter_prometheus(const struct LunarlightMeter *meter,
+                                                        double now,
+                                                        struct LunarlightBuffer *out,
+                                                        struct LunarlightFailure *failure);
+
+// Frees `meter`. Its counters and histograms count on, for no one. A null
+// `meter` is nothing to free.
+void lunarlight_trace_meter_free(struct LunarlightMeter *meter);
+
+// Adds `value` to the sum of the set of attributes, the JSON list at
+// `attributes`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_counter_add(const struct LunarlightCounter *counter,
+                                                   uint64_t value,
+                                                   const uint8_t *attributes,
+                                                   size_t attributes_len,
+                                                   struct LunarlightFailure *failure);
+
+// Frees `counter`. The meter keeps its sums. A null `counter` is nothing
+// to free.
+void lunarlight_trace_counter_free(struct LunarlightCounter *counter);
+
+// Counts `value` in the buckets of the set of attributes, the JSON list
+// at `attributes`. A value that is no number, or is infinite, is passed
+// over.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_histogram_record(const struct LunarlightHistogram *histogram,
+                                                        double value,
+                                                        const uint8_t *attributes,
+                                                        size_t attributes_len,
+                                                        struct LunarlightFailure *failure);
+
+// Frees `histogram`. The meter keeps its buckets. A null `histogram` is
+// nothing to free.
+void lunarlight_trace_histogram_free(struct LunarlightHistogram *histogram);
+
+// The logger the JSON at `described` configures, sending its records to
+// `endpoint`, each text through `redactor`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_logger_new(const uint8_t *described,
+                                                  size_t described_len,
+                                                  const struct LunarlightTraceEndpoint *endpoint,
+                                                  const struct LunarlightRedactor *redactor,
+                                                  struct LunarlightLogger **out,
+                                                  struct LunarlightFailure *failure);
+
+// Writes the record the JSON at `emitted` says at `now`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_logger_emit(const struct LunarlightLogger *logger,
+                                                   const uint8_t *emitted,
+                                                   size_t emitted_len,
+                                                   double now,
+                                                   struct LunarlightFailure *failure);
+
+// What came of every record so far, as `lunarlight_trace_tracer_counts`
+// writes it.
+enum LunarlightStatus lunarlight_trace_logger_counts(const struct LunarlightLogger *logger,
+                                                     struct LunarlightBuffer *out,
+                                                     struct LunarlightFailure *failure);
+
+// How many records it holds, not sent yet.
+enum LunarlightStatus lunarlight_trace_logger_pending(const struct LunarlightLogger *logger,
+                                                      size_t *out,
+                                                      struct LunarlightFailure *failure);
+
+// Whether what it holds is due to be sent at `now`.
+enum LunarlightStatus lunarlight_trace_logger_due(const struct LunarlightLogger *logger,
+                                                  double now,
+                                                  bool *out,
+                                                  struct LunarlightFailure *failure);
+
+// The oldest records it holds, a batch of them, as an export written to
+// `out`; or null written there where it holds none.
+enum LunarlightStatus lunarlight_trace_logger_take(const struct LunarlightLogger *logger,
+                                                   struct LunarlightTraceExport **out,
+                                                   struct LunarlightFailure *failure);
+
+// Counts what the collector answered of the `records` records an export
+// sent, as `lunarlight_trace_tracer_settle` does.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_trace_logger_settle(const struct LunarlightLogger *logger,
+                                                     size_t records,
+                                                     const uint8_t *answer,
+                                                     size_t answer_len,
+                                                     const uint8_t *body,
+                                                     size_t body_len,
+                                                     size_t *out,
+                                                     struct LunarlightFailure *failure);
+
+// Frees `logger`, and every record it holds that was not taken. A null
+// `logger` is nothing to free.
+void lunarlight_trace_logger_free(struct LunarlightLogger *logger);
 
 // The names of the vendors in the catalogue, as JSON.
 enum LunarlightStatus lunarlight_webhook_vendors(struct LunarlightBuffer *out,

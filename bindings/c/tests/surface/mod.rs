@@ -35,6 +35,8 @@ pub mod statement;
     feature = "webhook"
 ))]
 pub mod task;
+#[cfg(feature = "trace")]
+pub mod trace;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 

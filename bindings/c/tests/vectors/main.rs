@@ -39,5 +39,8 @@ mod redact;
 #[path = "../../../bridge/tests/vectors/statement.rs"]
 mod statement;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/trace.rs"]
+mod trace;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/webhook.rs"]
 mod webhook;

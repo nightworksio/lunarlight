@@ -36,7 +36,7 @@ default = [
   "webhook-sign",
 ]
 base = ["secret"]
-values = ["locale", "problem"]
+values = ["locale", "problem", "trace"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
@@ -55,6 +55,9 @@ problem = ["lunarlight-bridge/problem"]
 redact = ["secret", "lunarlight-bridge/redact"]
 secret = ["lunarlight-bridge/secret"]
 statement = ["lunarlight-bridge/statement"]
+# Each text is told through a redactor's handle, and a collector's address
+# and headers are lent as secret handles.
+trace = ["redact", "secret", "lunarlight-bridge/trace"]
 # A key and a token are lent as secret handles.
 webhook = ["secret", "lunarlight-bridge/webhook"]
 webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
@@ -92,6 +95,10 @@ unsafe_op_in_unsafe_fn = "deny"
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 undocumented_unsafe_blocks = "deny"
+# A C function takes each text as a pointer and a length, so it takes twice
+# as many arguments as it is lent texts; a struct to hold them would be one
+# more thing every host lays out in its own memory.
+too_many_arguments = "allow"
 multiple_unsafe_ops_per_block = "deny"
 unwrap_used = "deny"
 expect_used = "deny"

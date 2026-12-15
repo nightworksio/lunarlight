@@ -38,6 +38,10 @@
 //!   it;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
+//! - `trace`: a span's context read from a request and carried on, and a
+//!   tracer, a meter and a logger that keep what they are told, each text
+//!   through a redactor, until the host sends it to its collector as OTLP,
+//!   with a meter's metrics written as Prometheus' text beside;
 //! - `webhook`: verifying a delivery or a pushed token, and accepting either
 //!   once; with `webhook-id-token`, checking an ID token against the rules a
 //!   caller states, and with `webhook-sign`, signing a delivery as its vendor
@@ -90,8 +94,10 @@
 //! handshake's URL and headers, a cassette's requests and scrubs, the
 //! values a redactor's rules know, a gate looks for and the values learned
 //! were sent, a webhook's keys and the headers it is verified by, the key
-//! a delivery is signed with, and an ID token and what it is held to. A
-//! value the values learned keep is lent as its own handle.
+//! a delivery is signed with, an ID token and what it is held to, and a
+//! collector's address and headers. A value the values learned keep is
+//! lent as its own handle, and each secret an export's request names is
+//! handed back as one, which the host exposes as it sends the request.
 //!
 //! # The question loop
 //!
@@ -167,6 +173,8 @@ pub mod statement;
     feature = "webhook"
 ))]
 pub mod task;
+#[cfg(feature = "trace")]
+pub mod trace;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 
@@ -209,6 +217,8 @@ pub fn versions() -> String {
         "secret",
         #[cfg(feature = "statement")]
         "statement",
+        #[cfg(feature = "trace")]
+        "trace",
         #[cfg(feature = "webhook")]
         "webhook",
         #[cfg(feature = "webhook-id-token")]

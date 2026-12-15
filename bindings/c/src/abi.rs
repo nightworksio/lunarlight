@@ -595,6 +595,17 @@ const _: () = {
 };
 #[cfg(feature = "secret")]
 const _: () = sent::<crate::secret::LunarlightSecret>();
+#[cfg(feature = "trace")]
+const _: () = {
+    sent::<crate::trace::LunarlightTraceEndpoint>();
+    sent::<crate::trace::LunarlightTraceExport>();
+    sent::<crate::trace::LunarlightTracer>();
+    sent::<crate::trace::LunarlightSpan>();
+    sent::<crate::trace::LunarlightMeter>();
+    sent::<crate::trace::LunarlightCounter>();
+    sent::<crate::trace::LunarlightHistogram>();
+    sent::<crate::trace::LunarlightLogger>();
+};
 #[cfg(feature = "webhook")]
 const _: () = sent::<crate::webhook::LunarlightVerified>();
 #[cfg(feature = "webhook-id-token")]
