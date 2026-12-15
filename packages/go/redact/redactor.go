@@ -17,6 +17,17 @@ type Redactor struct {
 	handle *native.Handle
 }
 
+// A package of the module that takes a redactor, such as trace, lends its
+// handle to the engine's calls through this.
+func init() {
+	native.Redactor = func(given any) *native.Handle {
+		if redactor, ok := given.(*Redactor); ok && redactor != nil {
+			return redactor.handle
+		}
+		return nil
+	}
+}
+
 // New is the redactor of options.
 func New(options ...Option) (*Redactor, error) {
 	rules, secrets := written(options)

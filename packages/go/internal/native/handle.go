@@ -107,3 +107,11 @@ func (h *Handle) in(inst *instance) (uint32, error) {
 	}
 	return h.held.ptr, nil
 }
+
+// Redactor is the handle a redactor of the module's redact package holds,
+// nil where it holds none, for a package that takes a redactor to lend to
+// its calls. redact sets it as it is loaded, and a package that takes a
+// redactor imports redact to name its type, so it is set before that
+// package calls anything. It is the module's alone: nothing outside the
+// module imports this package.
+var Redactor = func(any) *Handle { return nil }
