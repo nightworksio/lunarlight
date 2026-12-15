@@ -138,8 +138,14 @@ export class MergeTrains {
     }
 }
 
-/** The enforcements of GitLab's merge trains that hold every merge request to the train. */
-const ENFORCED = new Set(['enforce_for_all_users', 'enforce_with_owner_override']);
+/**
+ * The enforcements of GitLab's merge trains that hold every merge request to the train, among which
+ * an enforcement GitLab leaves out is not.
+ */
+const ENFORCED: ReadonlySet<string | undefined> = new Set([
+    'enforce_for_all_users',
+    'enforce_with_owner_override',
+]);
 
 /** What a repository read whole holds. */
 interface DetailsFields {
@@ -370,17 +376,20 @@ function hubDetails(forge: Forge, found: Members): Details {
     });
 }
 
-/** The merge methods GitLab names known, of which `method` is the one a project takes. */
-const METHODS = new Set(['merge', 'rebase_merge', 'ff']);
+/**
+ * The merge methods GitLab names known, of which `method` is the one a project takes, among which a
+ * method GitLab leaves out is not.
+ */
+const METHODS: ReadonlySet<string | undefined> = new Set(['merge', 'rebase_merge', 'ff']);
 
 /** A project, as GitLab describes it. */
 function labDetails(found: Members): Details {
     const method = maybeText(found, 'merge_method');
-    const known = METHODS.has(method ?? '');
+    const known = METHODS.has(method);
     const is = (name: string): boolean | undefined => (known ? method === name : undefined);
     const squashOption = squashNamed(maybeText(found, 'squash_option'));
     const trains = maybeFlag(found, 'merge_trains_enabled');
-    const enforced = ENFORCED.has(maybeText(found, 'merge_train_enforcement') ?? '');
+    const enforced = ENFORCED.has(maybeText(found, 'merge_train_enforcement'));
     const namespace = maybe(found, 'namespace');
     const kind = namespace === undefined ? undefined : maybeText(members(namespace), 'kind');
     const visibility = maybeText(found, 'visibility');
