@@ -296,4 +296,4 @@ pub use state::{State, Which};
 pub use tag::{Tag, Tagging};
 pub use team::{Membership, Team, Teaming};
 pub use tree::{Entry, EntryKind};
-pub use variable::Variable;
+pub use variable::{GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions};

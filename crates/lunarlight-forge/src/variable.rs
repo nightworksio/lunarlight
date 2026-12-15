@@ -1,20 +1,146 @@
 //! A repository's CI variables: GitHub's Actions variables, GitLab's
 //! project variables and Forgejo's Actions variables, listed, read,
-//! written and removed.
+//! written and removed, and on GitLab kept masked, raw or protected as a
+//! caller asks.
 
 use std::fmt;
 
 use jiff::Timestamp;
-use lunarlight_http::Method;
+use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::answer::{at_any, json};
+use crate::answer::{at_any, json, written};
 use crate::api::{Forge, sized};
-use crate::error::Error;
+use crate::error::{Error, Kind};
 use crate::list::List;
 use crate::repository::{Repository, segment};
 use crate::single::{Acting, Get};
+
+/// The most variables a page of GitHub's lists, whatever a page asks for:
+/// GitHub lists no more, and a page that asks for more is read as a full
+/// page cut short.
+pub const GITHUB_VARIABLES_PAGE: usize = 30;
+
+/// How GitLab keeps a variable: whether it masks its value in a job's log,
+/// whether it reads it as it is rather than expanding the `$` in it, and
+/// whether it hands it only to the jobs of protected branches and tags.
+/// GitHub and Forgejo keep each variable alike, and take none of these.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct VariableOptions {
+    masked: bool,
+    raw: bool,
+    protected: bool,
+}
+
+impl VariableOptions {
+    /// None of them: a variable GitLab shows, expands and hands to every
+    /// job, as it keeps one by default.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            masked: false,
+            raw: false,
+            protected: false,
+        }
+    }
+
+    /// The same, its value masked in a job's log.
+    #[must_use]
+    pub const fn masked(self) -> Self {
+        Self {
+            masked: true,
+            ..self
+        }
+    }
+
+    /// The same, its value read as it is, a `$` in it not expanded.
+    #[must_use]
+    pub const fn raw(self) -> Self {
+        Self { raw: true, ..self }
+    }
+
+    /// The same, handed only to the jobs of protected branches and tags.
+    #[must_use]
+    pub const fn protected(self) -> Self {
+        Self {
+            protected: true,
+            ..self
+        }
+    }
+
+    /// Whether its value is masked in a job's log.
+    #[must_use]
+    pub const fn is_masked(&self) -> bool {
+        self.masked
+    }
+
+    /// Whether its value is read as it is.
+    #[must_use]
+    pub const fn is_raw(&self) -> bool {
+        self.raw
+    }
+
+    /// Whether it is handed only to the jobs of protected branches and
+    /// tags.
+    #[must_use]
+    pub const fn is_protected(&self) -> bool {
+        self.protected
+    }
+
+    /// `body`, a GitLab variable's, with these flags, where any are asked
+    /// for; else as it is, on any forge.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where any is asked for of GitHub or Forgejo.
+    pub(crate) fn flagging(self, forge: Forge, mut body: Value) -> Result<Value, Error> {
+        if self == Self::new() {
+            return Ok(body);
+        }
+        if forge != Forge::GitLab {
+            return Err(Error::new(Kind::Unsupported));
+        }
+        if let Some(fields) = body.as_object_mut() {
+            fields.insert("masked".to_owned(), Value::Bool(self.masked));
+            fields.insert("raw".to_owned(), Value::Bool(self.raw));
+            fields.insert("protected".to_owned(), Value::Bool(self.protected));
+        }
+        Ok(body)
+    }
+}
+
+/// The flow that makes something that must not be there yet, a variable,
+/// and reads only whether the forge did: refused as a
+/// [`Kind::Conflict`] where it is there, which each forge answers with
+/// `409`, and as an [`Acting`] is otherwise.
+///
+/// Its request is not said to be repeatable: sent again after it was
+/// made, it is refused.
+#[derive(Debug)]
+pub struct Making {
+    forge: Forge,
+    acting: Acting,
+}
+
+impl Flow for Making {
+    type Output = ();
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.acting.start()
+    }
+
+    /// # Errors
+    ///
+    /// [`Kind::Conflict`] where it is there, and as [`Acting`] says.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        if response.status == status::CONFLICT {
+            return written(self.forge, &response).map(|_| Step::Done(()));
+        }
+        self.acting.answer(response)
+    }
+}
 
 /// A CI variable: a name and the text a job reads under it.
 ///
@@ -163,7 +289,7 @@ fn one(forge: Forge, body: &[u8]) -> Result<Option<Variable>, Error> {
 
 impl Repository {
     /// Where its variables are, below it.
-    fn variables_at(&self) -> &'static str {
+    pub(crate) fn variables_at(&self) -> &'static str {
         match self.forge() {
             Forge::GitLab => "/variables",
             Forge::GitHub | Forge::Forgejo => "/actions/variables",
@@ -176,16 +302,24 @@ impl Repository {
     ///
     /// [`Kind::BadName`](crate::Kind::BadName) where `name` is empty, `.`
     /// or `..`, or longer than is read.
-    fn variable_at(&self, name: &str) -> Result<String, Error> {
+    pub(crate) fn variable_at(&self, name: &str) -> Result<String, Error> {
         Ok(format!("{}/{}", self.variables_at(), segment(name)?))
     }
 
-    /// The flow that lists its variables. GitHub lists at most 30 of them
-    /// on a page, whatever a page asks for, and leads to the next.
+    /// The flow that lists its variables. GitHub lists at most
+    /// [`GITHUB_VARIABLES_PAGE`] of them on a page, whatever a page asks
+    /// for, so its pages ask for no more.
     #[must_use]
     pub fn variables(&self) -> List<Variable> {
         let forge = self.forge();
-        let size = self.api().read_within().page_on(forge);
+        let size = match forge {
+            Forge::GitHub => self
+                .api()
+                .read_within()
+                .page_on(forge)
+                .min(GITHUB_VARIABLES_PAGE),
+            Forge::GitLab | Forge::Forgejo => self.api().read_within().page_on(forge),
+        };
         let tail = format!("{}?{}={size}", self.variables_at(), sized(forge));
         List::new(self, &tail, page)
     }
@@ -202,14 +336,32 @@ impl Repository {
         Ok(Get::new(self.forge(), self.get(&tail), one))
     }
 
-    /// The flow that makes the variable `name`, holding `value`. Each forge
-    /// refuses one that is there.
+    /// The flow that makes the variable `name`, holding `value`, kept as
+    /// each forge keeps one by default. Each forge refuses one that is
+    /// there.
     ///
     /// # Errors
     ///
     /// As [`variable`](Self::variable) says.
-    pub fn create_variable(&self, name: &str, value: &str) -> Result<Acting, Error> {
-        let (tail, body) = match self.forge() {
+    pub fn create_variable(&self, name: &str, value: &str) -> Result<Making, Error> {
+        self.create_variable_with(name, value, VariableOptions::new())
+    }
+
+    /// The flow that makes the variable `name`, holding `value`, kept as
+    /// `options` says on GitLab. Each forge refuses one that is there.
+    ///
+    /// # Errors
+    ///
+    /// As [`variable`](Self::variable) says, and [`Kind::Unsupported`]
+    /// where an option is asked for of GitHub or Forgejo.
+    pub fn create_variable_with(
+        &self,
+        name: &str,
+        value: &str,
+        options: VariableOptions,
+    ) -> Result<Making, Error> {
+        let forge = self.forge();
+        let (tail, body) = match forge {
             Forge::GitHub => (
                 self.variables_at().to_owned(),
                 json!({ "name": segment(name).map(|_| name)?, "value": value }),
@@ -220,8 +372,11 @@ impl Repository {
             ),
             Forge::Forgejo => (self.variable_at(name)?, json!({ "value": value })),
         };
-        let request = self.sealed(Method::Post, &tail, &body);
-        Ok(Acting::new(self.forge(), request))
+        let request = self.sealed(Method::Post, &tail, &options.flagging(forge, body)?);
+        Ok(Making {
+            forge,
+            acting: Acting::new(forge, request),
+        })
     }
 
     /// The flow that sets the variable `name`, which is there, to hold
@@ -231,13 +386,31 @@ impl Repository {
     ///
     /// As [`variable`](Self::variable) says.
     pub fn update_variable(&self, name: &str, value: &str) -> Result<Acting, Error> {
+        self.update_variable_with(name, value, VariableOptions::new())
+    }
+
+    /// The flow that sets the variable `name`, which is there, to hold
+    /// `value`, and on GitLab to be kept as `options` says.
+    ///
+    /// # Errors
+    ///
+    /// As [`variable`](Self::variable) says, and [`Kind::Unsupported`]
+    /// where an option is asked for of GitHub or Forgejo.
+    pub fn update_variable_with(
+        &self,
+        name: &str,
+        value: &str,
+        options: VariableOptions,
+    ) -> Result<Acting, Error> {
+        let forge = self.forge();
         let tail = self.variable_at(name)?;
-        let method = match self.forge() {
+        let method = match forge {
             Forge::GitHub => Method::Patch,
             Forge::GitLab | Forge::Forgejo => Method::Put,
         };
-        let request = self.sealed(method, &tail, &json!({ "value": value }));
-        Ok(Acting::new(self.forge(), request))
+        let body = options.flagging(forge, json!({ "value": value }))?;
+        let request = self.sealed(method, &tail, &body);
+        Ok(Acting::new(forge, request))
     }
 
     /// The flow that removes the variable `name`.

@@ -1,3 +1,4 @@
+use lunarlight_secret::withheld::Quoted;
 use serde_json::json;
 
 use super::*;
@@ -96,7 +97,7 @@ fn a_variable_shows_its_value_by_its_length_alone() {
 fn each_forge_lists_and_reads_its_variables_where_it_keeps_them() {
     assert_eq!(
         shown(&first(github().variables())).0,
-        "https://api.github.com/repos/a/b/actions/variables?per_page=100"
+        "https://api.github.com/repos/a/b/actions/variables?per_page=30"
     );
     assert_eq!(
         shown(&first(gitlab().variables())).0,
@@ -153,7 +154,7 @@ fn each_forge_lists_and_reads_its_variables_where_it_keeps_them() {
 }
 
 /// The method, the URL and the body a write asks with.
-fn written(flow: Acting) -> (String, String, serde_json::Value) {
+fn written<F: Flow>(flow: F) -> (String, String, serde_json::Value) {
     let request = first(flow);
     let (url, body) = shown(&request);
     (request.method.as_str().to_owned(), url, body)
@@ -164,7 +165,7 @@ fn each_forge_writes_its_variables_its_own_way() {
     let hub = "https://api.github.com/repos/a/b/actions/variables";
     let lab = "https://gitlab.com/api/v4/projects/g%2Fp/variables";
     let jo = "https://codeberg.org/api/v1/repos/a/b/actions/variables";
-    let writes = [
+    let made = [
         (
             github().create_variable("REGION", "eu"),
             (
@@ -185,6 +186,11 @@ fn each_forge_writes_its_variables_its_own_way() {
             forgejo().create_variable("REGION", "eu"),
             ("POST", format!("{jo}/REGION"), json!({ "value": "eu" })),
         ),
+    ];
+    for (flow, (method, url, body)) in made {
+        assert_eq!(written(flow.unwrap()), (method.to_owned(), url, body));
+    }
+    let writes = [
         (
             github().update_variable("REGION", "us"),
             ("PATCH", format!("{hub}/REGION"), json!({ "value": "us" })),
@@ -218,6 +224,97 @@ fn each_forge_writes_its_variables_its_own_way() {
     );
     let missing = answered(github().delete_variable("REGION").unwrap(), 404, "{}").unwrap_err();
     assert_eq!(missing.reason(), Kind::Missing);
-    let there = answered(github().create_variable("REGION", "eu").unwrap(), 409, "{}").unwrap_err();
-    assert_eq!(there.reason(), Kind::Answered);
+    let there = answered(
+        github().create_variable("REGION", "eu").unwrap(),
+        409,
+        r#"{"message": "Already exists - Variable already exists"}"#,
+    )
+    .unwrap_err();
+    assert_eq!(there.reason(), Kind::Conflict);
+    assert_eq!(
+        there.said().map(Quoted::as_str),
+        Some("Already exists - Variable already exists")
+    );
+    let made = answered(gitlab().create_variable("REGION", "eu").unwrap(), 201, "{}");
+    assert_eq!(made.unwrap(), ());
+    let refused = answered(gitlab().create_variable("REGION", "eu").unwrap(), 400, "{}");
+    assert_eq!(refused.unwrap_err().reason(), Kind::Answered);
+    let missing = answered(
+        forgejo().create_variable("REGION", "eu").unwrap(),
+        404,
+        "{}",
+    );
+    assert_eq!(missing.unwrap_err().reason(), Kind::Missing);
+}
+
+#[test]
+fn github_lists_no_more_than_thirty_variables_on_a_page() {
+    use crate::api::Limits;
+    let small = Api::github()
+        .limits(Limits::default().page(10))
+        .repository("a/b")
+        .unwrap();
+    assert_eq!(
+        shown(&first(small.variables())).0,
+        "https://api.github.com/repos/a/b/actions/variables?per_page=10"
+    );
+    assert_eq!(GITHUB_VARIABLES_PAGE, 30);
+}
+
+#[test]
+fn gitlab_keeps_a_variable_as_its_options_say() {
+    let lab = "https://gitlab.com/api/v4/projects/g%2Fp/variables";
+    let options = VariableOptions::new().masked().protected();
+    assert!(options.is_masked() && options.is_protected() && !options.is_raw());
+    assert!(VariableOptions::new().raw().is_raw());
+    assert_eq!(VariableOptions::default(), VariableOptions::new());
+    assert_eq!(
+        written(
+            gitlab()
+                .create_variable_with("TOKEN", "t", options)
+                .unwrap()
+        ),
+        (
+            "POST".to_owned(),
+            lab.to_owned(),
+            json!({ "key": "TOKEN", "value": "t", "masked": true, "raw": false, "protected": true })
+        )
+    );
+    assert_eq!(
+        written(
+            gitlab()
+                .update_variable_with("TOKEN", "u", VariableOptions::new().raw())
+                .unwrap()
+        ),
+        (
+            "PUT".to_owned(),
+            format!("{lab}/TOKEN"),
+            json!({ "value": "u", "masked": false, "raw": true, "protected": false })
+        )
+    );
+    assert_eq!(
+        written(
+            github()
+                .create_variable_with("A", "b", VariableOptions::new())
+                .unwrap()
+        )
+        .2,
+        json!({ "name": "A", "value": "b" })
+    );
+    for repository in [github(), forgejo()] {
+        assert_eq!(
+            repository
+                .create_variable_with("A", "b", options)
+                .unwrap_err()
+                .reason(),
+            Kind::Unsupported
+        );
+        assert_eq!(
+            repository
+                .update_variable_with("A", "b", options)
+                .unwrap_err()
+                .reason(),
+            Kind::Unsupported
+        );
+    }
 }
