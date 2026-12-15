@@ -314,7 +314,18 @@ fn an_answer_longer_than_is_read_is_too_long() {
     assert_eq!(refused.most(), Some(1));
     assert_eq!(
         refused.to_string(),
-        "GitHub Actions answered the request for an ID token with more than 1 bytes"
+        "GitHub Actions answered the request for an ID token with more than is read, which is 1 byte"
+    );
+    // An answer read within no limit names none.
+    let unbound = Response {
+        body: None,
+        ..answer(200, "{}")
+    };
+    let refused = asking.read(&unbound).unwrap_err();
+    assert_eq!(refused.most(), None);
+    assert_eq!(
+        refused.to_string(),
+        "GitHub Actions answered the request for an ID token with more than is read"
     );
 }
 

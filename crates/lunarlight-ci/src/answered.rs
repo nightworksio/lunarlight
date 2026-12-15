@@ -46,6 +46,17 @@ impl Answered {
         self.call.as_ref().and_then(CallError::most)
     }
 
+    /// What a message says of the limit an answer too long was read
+    /// within, as every component's error words it, or nothing where the
+    /// call read none.
+    pub(crate) fn clause(&self) -> String {
+        self.call
+            .as_ref()
+            .and_then(CallError::too_long)
+            .map(|long| long.clause().to_string())
+            .unwrap_or_default()
+    }
+
     /// What the service said of a refusal, with every credential withheld.
     pub(crate) fn said(&self) -> Option<&str> {
         self.call

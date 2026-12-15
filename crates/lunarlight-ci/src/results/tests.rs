@@ -492,7 +492,7 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
     );
     assert_eq!(
         refused.to_string(),
-        "the results service answered with more than 4 bytes"
+        "the results service answered with more than is read, which is 4 bytes"
     );
     let mut html = answer(200, "{}");
     html.headers

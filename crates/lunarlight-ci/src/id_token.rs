@@ -591,8 +591,8 @@ impl IdTokenError {
 
     /// The most bytes of an answer too long that were read: the limit that
     /// held as the client read it, which may be less than the request asked
-    /// for where an egress policy reads less. A message names it, or the
-    /// request's own where the answer names none.
+    /// for where an egress policy reads less, and nothing where the answer
+    /// names none. A message names it.
     #[must_use]
     pub fn most(&self) -> Option<usize> {
         self.answered.most()
@@ -666,8 +666,8 @@ impl fmt::Display for IdTokenError {
             }
             IdTokenKind::TooLong => write!(
                 f,
-                "{ci} answered the request for an ID token with more than {} bytes",
-                self.most().unwrap_or(MOST_ANSWER_BYTES)
+                "{ci} answered the request for an ID token with more than is read{}",
+                self.answered.clause()
             ),
             IdTokenKind::Unanswered => {
                 write!(f, "{ci} answered the request for an ID token with no token")
