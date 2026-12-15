@@ -8,7 +8,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_moth::App;
+use lunarlight_moth::{App, Hold};
 use lunarlight_port::Boxed;
 use lunarlight_store::{Kv, Sql};
 
@@ -95,7 +95,7 @@ pub trait AppSql: Sized {
         E: Error + Send + Sync + 'static;
 }
 
-impl<A: Send + Sync + 'static> AppSql for App<A> {
+impl<A: Send + Sync + 'static, Holding: Hold> AppSql for App<A, Holding> {
     fn migrate<S, K, C, T>(
         mut self,
         migrator: Migrator<S, K, C, T>,
