@@ -1,6 +1,7 @@
 /**
- * The CI run's own OIDC ID token, from what its CI hands the job, as the Rust crate `lunarlight-ci`
- * has it: the same requests, the same tokens and the same refusals by the same names.
+ * The CI run's own OIDC ID token, from what its CI hands the job, and a JSON value on one line of
+ * its log, as the Rust crate `lunarlight-ci` has them: the same requests, the same tokens, the same
+ * refusals by the same names and the same lines.
  *
  * - {@link idToken} reads which way the job's CI hands it its token from the variables the caller
  *   hands over, never the environment itself: held in a variable on GitLab CI, which the job's
@@ -13,6 +14,8 @@
  *   stored key.
  * - Each refusal is an {@link IdTokenError} whose kind is the same in every language. No token, no
  *   request token and no URL asked is shown by a request printed or quoted by an error.
+ * - {@link inertJson} writes a JSON value on one line of a log that no runner reads as a command,
+ *   which every JSON reader reads back as the same value.
  */
 
 export {
@@ -30,3 +33,4 @@ export {
 export { CIS, type Ci, type Variables, detect, title, variable } from './ci.ts';
 export { ID_TOKEN_KINDS, IdTokenError, type IdTokenKind } from './error.ts';
 export { type Ask, Asking, idToken, unreachable } from './id-token.ts';
+export { type Json, inertJson } from './json.ts';

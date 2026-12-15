@@ -4,7 +4,7 @@ import { failures } from '../../tools/vectors.ts';
 import { answer, places } from './answer.ts';
 import { CARRIED, cases } from './cases.ts';
 
-test('every vector of id-token/ is answered', async () => {
+test('every vector of id-token/ and json/ is answered', async () => {
     const all = cases();
     for (const part of CARRIED) {
         expect(

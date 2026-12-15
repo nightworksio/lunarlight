@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-ci",
-  "description": "The CI run's own OIDC ID token, asked of its CI or read from its variables, for a cloud that trusts the CI in place of a stored key",
+  "description": "The CI run's own OIDC ID token, asked of its CI or read from its variables, for a cloud that trusts the CI in place of a stored key, and a JSON value on one line of its log that no runner reads as a command",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",
@@ -30,6 +30,7 @@
     "@nightworksio/lunarlight-crypto": "workspace:^",
     "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-problem": "workspace:^",
-    "@nightworksio/lunarlight-secret": "workspace:^"
+    "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-shown": "workspace:^"
   }
 }
