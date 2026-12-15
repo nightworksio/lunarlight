@@ -40,6 +40,9 @@ export const admin: Family = {
         'member_access',
         'user_id',
         'token_self',
+        'workflow_permissions',
+        'actions_permissions',
+        'selected_actions',
     ],
     done: false,
 };
