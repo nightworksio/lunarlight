@@ -621,9 +621,7 @@ impl Target {
     /// into that thread and opens none.
     pub fn forum(self) -> Result<Self, Error> {
         let threaded = match &self.way {
-            Way::Webhook { url } => url.expose().split_once('?').is_some_and(|(_, query)| {
-                query.split('&').any(|pair| pair.starts_with("thread_id="))
-            }),
+            Way::Webhook { url } => crate::answer::names_thread(url.expose()),
             Way::Api { .. } | Way::Server { .. } | Way::Topic { .. } => false,
         };
         if self.vendor != Vendor::Discord || threaded {

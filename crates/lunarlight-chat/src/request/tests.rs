@@ -451,3 +451,28 @@ fn a_threaded_teams_bot_replies_in_the_first_message_s_thread() {
         "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/replyChains/1712345678901"
     );
 }
+
+#[test]
+fn a_later_discord_message_goes_into_the_thread_its_first_is_in() {
+    let bot = split(crate::testing::discord());
+    let thread = bot.cut(&post()).unwrap();
+    let posted = [Posted::kept_in_thread(Vendor::Discord, "333", "444").unwrap()];
+    let later = bot.request(&thread, 1, &posted).unwrap();
+    assert!(later.url.expose().ends_with("/channels/444/messages"));
+    let unthreaded = [Posted::kept(Vendor::Discord, "333").unwrap()];
+    let later = bot.request(&thread, 1, &unthreaded).unwrap();
+    assert!(!later.url.expose().contains("/channels/333/"));
+    let forum = split(Target::discord_forum(secret("hidden"), "222").unwrap());
+    let thread = forum.cut(&post()).unwrap();
+    let later = forum.request(&thread, 1, &posted).unwrap();
+    assert!(later.url.expose().ends_with("/channels/444/messages"));
+    let error = forum.request(&thread, 1, &[]).unwrap_err();
+    assert_eq!(error.reason(), Kind::Unthreaded);
+    let hook = split(
+        Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x?thread_id=444"))
+            .unwrap(),
+    );
+    let thread = hook.cut(&post()).unwrap();
+    let later = hook.request(&thread, 1, &posted).unwrap();
+    assert_eq!(later.url.expose().matches("thread_id=").count(), 1);
+}

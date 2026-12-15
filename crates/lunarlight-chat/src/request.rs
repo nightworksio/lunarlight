@@ -7,7 +7,7 @@ use lunarlight_http::{IdempotencyKey, Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::act::segment;
-use crate::answer::{MOST_ANSWER_BYTES, Posted};
+use crate::answer::{MOST_ANSWER_BYTES, Posted, names_thread};
 use crate::error::{Error, Kind};
 use crate::target::{Later, Target, Way};
 use crate::thread::Thread;
@@ -34,9 +34,10 @@ impl Target {
     /// A message after the first is a reply where the vendor threads: on
     /// Slack's Web API in the thread of the first (`thread_ts`), on Matrix
     /// in the thread the first opens and in reply to the one before it, on
-    /// Mastodon in reply to the one before it, in a Discord forum in the
-    /// thread the first opened, which Discord names by the first's id, and
-    /// from a [`threaded`](Self::threaded) Teams bot in the first's thread.
+    /// Mastodon in reply to the one before it, on Discord in the thread the
+    /// answer to the first names (the one a forum post opened, or the one
+    /// the first was posted into), and from a [`threaded`](Self::threaded)
+    /// Teams bot in the first's thread.
     /// Through a webhook, on Discord, a Teams bot, ntfy and Gotify, it is
     /// posted after the one before it. A Discord bot's first message to a
     /// forum starts the post's thread, and carries no nonce. A Matrix
@@ -52,7 +53,8 @@ impl Target {
     /// [`Kind::Unsupported`] where `thread` was cut for another vendor;
     /// [`Kind::NoPart`] where it has no message `index`;
     /// [`Kind::Unthreaded`] where the vendor threads and `posted` holds no
-    /// id of the message this one replies to; [`Kind::NoKey`] for Matrix,
+    /// id of the message this one replies to, or for a Discord forum post
+    /// no answer to its first message; [`Kind::NoKey`] for Matrix,
     /// where the post has no key.
     pub fn request(
         &self,
@@ -260,8 +262,18 @@ impl Target {
             (Way::Api { .. }, Vendor::Slack) => (Some(id(0)?), None),
             (Way::Api { .. }, Vendor::Matrix) => (Some(id(0)?), Some(id(earlier)?)),
             (Way::Server { .. }, Vendor::Mastodon) => (None, Some(id(earlier)?)),
-            // A forum post's thread is named by the id of its first message.
-            (_, Vendor::Discord) if self.forum => (Some(id(0)?), None),
+            // A webhook whose URL names a thread posts every message into it.
+            (Way::Webhook { url }, Vendor::Discord) if names_thread(url.expose()) => (None, None),
+            // A later message goes into the thread the first is in, or
+            // opened in a forum, which Discord names by the first's id.
+            (_, Vendor::Discord) => {
+                let first = posted.first().filter(|answer| answer.vendor() == vendor);
+                let thread = first.and_then(|first| self.thread_of(first));
+                if self.forum && thread.is_none() {
+                    return Err(Error::of(Kind::Unthreaded, vendor));
+                }
+                (thread.map(ToOwned::to_owned), None)
+            }
             (Way::Api { .. }, Vendor::Teams) if self.later == Later::InThread => {
                 (Some(id(0)?), None)
             }

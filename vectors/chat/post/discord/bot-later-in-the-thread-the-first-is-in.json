@@ -1,0 +1,77 @@
+{
+  "component": "chat",
+  "case": "post/discord/bot-later-in-the-thread-the-first-is-in",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "limits": {
+        "first": 10,
+        "rest": 60
+      }
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0",
+      "key": "7c4a8d09-ca37-4f8e-9d1c-6b1f0e2a3b4c"
+    },
+    "posted": [
+      {
+        "id": "1566200000000000010",
+        "thread": "1566200000000000011"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "embeds": [
+              {
+                "description": "## Added",
+                "title": "📦 widget v0.1.0",
+                "url": "https://example.org/widget/releases/tag/v0.1.0"
+              }
+            ],
+            "enforce_nonce": true,
+            "nonce": "848a63bcaaf06d0a858d1ab99"
+          },
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "method": "POST",
+          "repeatable": true,
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages"
+        },
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "content": "- the gate",
+            "enforce_nonce": true,
+            "nonce": "9912a36b71a6650c298956704"
+          },
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "method": "POST",
+          "repeatable": true,
+          "url": "https://discord.com/api/v10/channels/1566200000000000011/messages"
+        }
+      ],
+      "title": "📦 widget v0.1.0"
+    }
+  }
+}

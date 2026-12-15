@@ -2,7 +2,9 @@
 //! written as a request, as the head of `vectors.rs` says them. A case may
 //! also have `keys`, the key the caller chose for each message, in order,
 //! each written with `Target::request_keyed`; a message past them is
-//! written with `Target::request`. Where the text was posted as itself, its
+//! written with `Target::request`. Each of `posted` is the id a message
+//! was answered with, or `{ "id", "thread" }`, its id and the thread it is
+//! in, or `null` where none was. Where the text was posted as itself, its
 //! answer says why as `literal`, the Markdown refusal's name.
 //!
 //! No call is answered here yet: [`call`] answers none, and a call this
@@ -21,9 +23,26 @@ struct Posting {
     target: Aimed,
     post: Said,
     #[serde(default)]
-    posted: Vec<Option<String>>,
+    posted: Vec<Option<Answered>>,
     #[serde(default)]
     keys: Vec<String>,
+}
+
+/// The answer a message of a `post/` case was given: its id, or its id and
+/// the thread it is in.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Answered {
+    Id(String),
+    InThread(InThread),
+}
+
+/// A message's id and the thread it is in.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InThread {
+    id: String,
+    thread: String,
 }
 
 /// A `post/` case's answer.
@@ -44,8 +63,12 @@ pub(crate) fn posting(input: Json) -> Result<Json, Error> {
             None => target.request(&thread, index, &posted)?,
         };
         requests.push(written(&request));
-        if let Some(Some(id)) = input.posted.get(index) {
-            posted.push(Posted::kept(vendor, id)?);
+        match input.posted.get(index) {
+            Some(Some(Answered::Id(id))) => posted.push(Posted::kept(vendor, id)?),
+            Some(Some(Answered::InThread(InThread { id, thread }))) => {
+                posted.push(Posted::kept_in_thread(vendor, id, thread)?);
+            }
+            Some(None) | None => {}
         }
     }
     let mut answer = json!({ "title": thread.title(), "requests": requests });
