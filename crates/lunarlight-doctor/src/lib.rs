@@ -35,6 +35,11 @@
 //!   report, the same in both, made of what the finding is and not of the
 //!   line it is on, so a service that keeps findings across runs tells a
 //!   new one from one it has seen.
+//! - The four renderers for a CI, and the fingerprint, come with the `ci`
+//!   feature, which is on by default. A caller that runs checks and writes
+//!   the text or the JSON alone, such as a service answering its
+//!   readiness, turns the default off and builds none of them, nor the
+//!   CI's escapes, the digest and the URL encoder they are written with.
 //! - [`Shown`] and [`ShownLines`], the rule [`Text`] writes every value by,
 //!   for a tool that prints names or output it did not write itself: a
 //!   control character, or one that shows as nothing, is written as its
@@ -91,6 +96,8 @@ pub use finding::Finding;
 pub use location::Location;
 pub use lunarlight_port::Boxed;
 pub use lunarlight_shown::{Shown, ShownLines};
-pub use render::{CodeQuality, Github, Json, Markdown, Sarif, Text, VERSION};
+pub use render::{Json, Text, VERSION};
+#[cfg(feature = "ci")]
+pub use render::{CodeQuality, Github, Markdown, Sarif};
 pub use report::{Checked, ExitCodes, Report};
 pub use status::Status;

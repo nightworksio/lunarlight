@@ -6,7 +6,9 @@ use serde::Serialize;
 
 use crate::check::Check;
 use crate::finding::Finding;
-use crate::render::{CodeQuality, Github, Json, Markdown, Sarif, Text};
+use crate::render::{Json, Text};
+#[cfg(feature = "ci")]
+use crate::render::{CodeQuality, Github, Markdown, Sarif};
 use crate::status::Status;
 
 /// One line of a report: a check, named, and what it found.
@@ -81,11 +83,11 @@ impl ExitCodes {
 /// A report is made by running checks ([`run`](Self::run)), by adding what
 /// was found some other way ([`push`](Self::push)), or by both. It renders
 /// as lines for a person ([`text`](Self::text)), as JSON for a program
-/// ([`json`](Self::json)), and for a CI: as annotations on a GitHub Actions
-/// run ([`github`](Self::github)), as the Markdown of a step's summary
-/// ([`markdown`](Self::markdown)), as SARIF for code scanning
-/// ([`sarif`](Self::sarif)) and as GitLab's Code Quality report
-/// ([`code_quality`](Self::code_quality)). No renderer prints: each is a
+/// ([`json`](Self::json)), and, with the `ci` feature, for a CI: as
+/// annotations on a GitHub Actions run ([`github`](Self::github)), as the
+/// Markdown of a step's summary ([`markdown`](Self::markdown)), as SARIF
+/// for code scanning ([`sarif`](Self::sarif)) and as GitLab's Code Quality
+/// report ([`code_quality`](Self::code_quality)). No renderer prints: each is a
 /// `Display`, and where its output goes is the application's choice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
@@ -208,6 +210,7 @@ impl Report {
     /// The report as GitHub Actions workflow commands, one annotation for
     /// each check that did not simply hold.
     #[must_use]
+    #[cfg(feature = "ci")]
     pub const fn github(&self) -> Github<'_> {
         Github::of(self)
     }
@@ -215,6 +218,7 @@ impl Report {
     /// The report as the Markdown of a CI step's summary, within the size
     /// GitHub Actions takes for one.
     #[must_use]
+    #[cfg(feature = "ci")]
     pub const fn markdown(&self) -> Markdown<'_> {
         Markdown::of(self)
     }
@@ -222,6 +226,7 @@ impl Report {
     /// The report as a SARIF 2.1.0 log, a result for each check that did
     /// not simply hold.
     #[must_use]
+    #[cfg(feature = "ci")]
     pub const fn sarif(&self) -> Sarif<'_> {
         Sarif::of(self)
     }
@@ -229,6 +234,7 @@ impl Report {
     /// The report as GitLab's Code Quality report, an issue for each check
     /// that did not simply hold.
     #[must_use]
+    #[cfg(feature = "ci")]
     pub const fn code_quality(&self) -> CodeQuality<'_> {
         CodeQuality::of(self)
     }

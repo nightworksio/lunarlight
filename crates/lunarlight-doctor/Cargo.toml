@@ -10,6 +10,14 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
+default = ["ci"]
+# The four renderers for a CI: GitHub Actions' annotations, the Markdown of
+# a step's summary, SARIF 2.1.0 and GitLab's Code Quality report, with the
+# fingerprint the last two share. On by default, as a doctor run in a CI
+# writes them; a caller that only runs checks and writes the text or the
+# JSON, such as a service's readiness, leaves them out, and with them the
+# CI's escapes, the digest and the URL encoder they are written with.
+ci = ["dep:lunarlight-ci", "dep:lunarlight-crypto", "dep:lunarlight-http"]
 # A `lunarlight_problem::Problem` becomes a `Finding`, so a project that
 # raises its errors as problems reports them in this format without writing
 # them out twice. Off by default, so that taking this crate never brings in
@@ -19,14 +27,14 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # The escapes of a workflow command, the text a step's summary quotes and
 # the summary kept within its size.
-lunarlight-ci.workspace = true
+lunarlight-ci = { workspace = true, optional = true }
 # The fingerprint of a finding in SARIF and in a Code Quality report:
 # crypto's digest of its parts, framed as netstrings, as the TypeScript
 # twin takes it from its own crypto.
-lunarlight-crypto.workspace = true
+lunarlight-crypto = { workspace = true, optional = true }
 # A file's URI and the directory it is resolved against are percent-encoded
 # by http's one encoder, as every other part of a URL is.
-lunarlight-http.workspace = true
+lunarlight-http = { workspace = true, optional = true }
 # A check that knows the byte a finding is about turns it into the line and
 # the column of a `Location` with the same count every component keeps.
 lunarlight-lines.workspace = true
@@ -58,6 +66,16 @@ schemars.workspace = true
 lunarlight-schema.workspace = true
 # A future polled once, for the tests of checks that answer at once or never.
 lunarlight-testkit = { workspace = true, features = ["vectors"] }
+
+# Every vector holds the output of all six renderers, and the SARIF log is
+# held to its schema, so both need the renderers for a CI.
+[[test]]
+name = "sarif"
+required-features = ["ci"]
+
+[[test]]
+name = "vectors"
+required-features = ["ci"]
 
 [lints]
 workspace = true
