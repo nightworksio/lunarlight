@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-ordered-repositories-pushed",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "ordered_repositories": {
+        "organization": "acme",
+        "order": "pushed"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

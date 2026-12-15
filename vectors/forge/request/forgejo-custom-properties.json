@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-custom-properties",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "custom_properties": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

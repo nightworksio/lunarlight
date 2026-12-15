@@ -1,0 +1,46 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-ordered-repositories-pushed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "ordered_repositories": {
+        "organization": "acme",
+        "order": "pushed"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": {\"repositories\": {\"nodes\": [{\"id\": \"gid://gitlab/Project/9\", \"path\": \"ops\", \"fullPath\": \"acme/ops\", \"description\": \"\", \"webUrl\": \"https://gitlab.com/acme/ops\", \"visibility\": \"internal\", \"archived\": false, \"forkedFrom\": null, \"repository\": {\"rootRef\": \"main\"}, \"topics\": [], \"createdAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": null, \"lastActivityAt\": \"2026-01-04T00:00:00Z\"}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 9,
+          "name": "ops",
+          "path": "acme/ops",
+          "description": null,
+          "url": "https://gitlab.com/acme/ops",
+          "visibility": "internal",
+          "archived": false,
+          "fork": false,
+          "default_branch": "main",
+          "topics": [],
+          "created": "2026-01-01T00:00:00Z",
+          "updated": null,
+          "template": false,
+          "language": null,
+          "pushed": "2026-01-04T00:00:00Z"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/graphql"
+      ]
+    }
+  }
+}

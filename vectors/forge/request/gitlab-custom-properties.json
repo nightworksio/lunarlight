@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-custom-properties",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "custom_properties": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

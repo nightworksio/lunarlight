@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-ordered-repositories-by-name",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "ordered_repositories": {
+        "organization": "acme",
+        "order": "by_name",
+        "subgroups": true
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/graphql",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "query": "query($login: ID!, $first: Int!, $after: String, $subgroups: Boolean!, $sort: NamespaceProjectSort) { owner: namespace(fullPath: $login) { repositories: projects(first: $first, after: $after, includeSubgroups: $subgroups, sort: $sort) { nodes { id path fullPath description webUrl visibility archived forkedFrom { id } repository { rootRef } topics createdAt updatedAt lastActivityAt } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "login": "acme",
+          "first": 100,
+          "after": null,
+          "subgroups": true,
+          "sort": "FULL_PATH_ASC"
+        }
+      }
+    }
+  }
+}

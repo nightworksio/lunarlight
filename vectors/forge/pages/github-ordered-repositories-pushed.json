@@ -1,0 +1,65 @@
+{
+  "component": "forge",
+  "case": "pages/github-ordered-repositories-pushed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "ordered_repositories": {
+        "organization": "acme",
+        "order": "pushed"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": {\"repositories\": {\"nodes\": [{\"databaseId\": 1, \"name\": \"app\", \"nameWithOwner\": \"acme/app\", \"description\": \"The app\", \"url\": \"https://github.com/acme/app\", \"visibility\": \"PUBLIC\", \"isArchived\": false, \"isFork\": false, \"isTemplate\": true, \"primaryLanguage\": {\"name\": \"Rust\"}, \"defaultBranchRef\": {\"name\": \"main\"}, \"repositoryTopics\": {\"nodes\": [{\"topic\": {\"name\": \"rust\"}}]}, \"createdAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\", \"pushedAt\": \"2026-01-03T00:00:00Z\"}, {\"databaseId\": 2, \"name\": \"docs\", \"nameWithOwner\": \"acme/docs\", \"description\": null, \"url\": \"https://github.com/acme/docs\", \"visibility\": \"PRIVATE\", \"isArchived\": false, \"isFork\": false, \"defaultBranchRef\": null, \"repositoryTopics\": {\"nodes\": []}}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "name": "app",
+          "path": "acme/app",
+          "description": "The app",
+          "url": "https://github.com/acme/app",
+          "visibility": "public",
+          "archived": false,
+          "fork": false,
+          "default_branch": "main",
+          "topics": [
+            "rust"
+          ],
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "template": true,
+          "language": "Rust",
+          "pushed": "2026-01-03T00:00:00Z"
+        },
+        {
+          "id": 2,
+          "name": "docs",
+          "path": "acme/docs",
+          "description": null,
+          "url": "https://github.com/acme/docs",
+          "visibility": "private",
+          "archived": false,
+          "fork": false,
+          "default_branch": null,
+          "topics": [],
+          "created": null,
+          "updated": null,
+          "template": false,
+          "language": null,
+          "pushed": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/graphql"
+      ]
+    }
+  }
+}

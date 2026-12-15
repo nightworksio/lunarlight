@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-ordered-repositories-by-creation",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "ordered_repositories": {
+        "organization": "acme",
+        "order": "by_creation"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "component": "forge",
+  "case": "pages/github-custom-properties",
+  "input": {
+    "forge": "github",
+    "call": {
+      "custom_properties": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"repository_id\": 1, \"repository_name\": \"app\", \"repository_full_name\": \"acme/app\", \"properties\": [{\"property_name\": \"tier\", \"value\": \"gold\"}, {\"property_name\": \"teams\", \"value\": [\"core\", \"ops\"]}, {\"property_name\": \"unset\", \"value\": null}]}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "name": "app",
+          "path": "acme/app",
+          "properties": [
+            {
+              "name": "tier",
+              "values": [
+                "gold"
+              ]
+            },
+            {
+              "name": "teams",
+              "values": [
+                "core",
+                "ops"
+              ]
+            },
+            {
+              "name": "unset",
+              "values": []
+            }
+          ]
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/orgs/acme/properties/values?per_page=100"
+      ]
+    }
+  }
+}

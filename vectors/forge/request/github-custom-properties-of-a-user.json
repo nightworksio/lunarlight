@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-custom-properties-of-a-user",
+  "input": {
+    "forge": "github",
+    "call": {
+      "custom_properties": {
+        "user": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

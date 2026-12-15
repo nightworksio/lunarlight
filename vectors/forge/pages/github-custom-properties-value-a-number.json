@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/github-custom-properties-value-a-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "custom_properties": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"repository_id\": 1, \"repository_name\": \"a\", \"repository_full_name\": \"acme/a\", \"properties\": [{\"property_name\": \"n\", \"value\": 3}]}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

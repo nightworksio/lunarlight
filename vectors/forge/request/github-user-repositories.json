@@ -22,11 +22,15 @@
         "Content-Type: application/json"
       ],
       "body": {
-        "query": "query($login: String!, $first: Int!, $after: String) { owner: repositoryOwner(login: $login) { repositories(first: $first, after: $after, ownerAffiliations: [OWNER], orderBy: { field: NAME, direction: ASC }) { nodes { databaseId name nameWithOwner description url visibility isArchived isFork defaultBranchRef { name } repositoryTopics(first: 20) { nodes { topic { name } } } createdAt updatedAt } pageInfo { hasNextPage endCursor } } } }",
+        "query": "query($login: String!, $first: Int!, $after: String, $order: RepositoryOrder!) { owner: repositoryOwner(login: $login) { repositories(first: $first, after: $after, ownerAffiliations: [OWNER], orderBy: $order) { nodes { databaseId name nameWithOwner description url visibility isArchived isFork isTemplate primaryLanguage { name } defaultBranchRef { name } repositoryTopics(first: 20) { nodes { topic { name } } } createdAt updatedAt pushedAt } pageInfo { hasNextPage endCursor } } } }",
         "variables": {
           "login": "octo",
           "first": 30,
-          "after": null
+          "after": null,
+          "order": {
+            "field": "NAME",
+            "direction": "ASC"
+          }
         }
       }
     }

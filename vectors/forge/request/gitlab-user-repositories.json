@@ -19,12 +19,13 @@
         "Content-Type: application/json"
       ],
       "body": {
-        "query": "query($login: ID!, $first: Int!, $after: String, $subgroups: Boolean!) { owner: namespace(fullPath: $login) { repositories: projects(first: $first, after: $after, includeSubgroups: $subgroups) { nodes { id path fullPath description webUrl visibility archived forkedFrom { id } repository { rootRef } topics createdAt updatedAt } pageInfo { hasNextPage endCursor } } } }",
+        "query": "query($login: ID!, $first: Int!, $after: String, $subgroups: Boolean!, $sort: NamespaceProjectSort) { owner: namespace(fullPath: $login) { repositories: projects(first: $first, after: $after, includeSubgroups: $subgroups, sort: $sort) { nodes { id path fullPath description webUrl visibility archived forkedFrom { id } repository { rootRef } topics createdAt updatedAt lastActivityAt } pageInfo { hasNextPage endCursor } } } }",
         "variables": {
           "login": "root",
           "first": 100,
           "after": null,
-          "subgroups": false
+          "subgroups": false,
+          "sort": null
         }
       }
     }
