@@ -46,6 +46,9 @@ pub(crate) struct Head {
     pub(crate) mentions: Vec<Mention>,
     /// The post's marker, where the first message carries it.
     pub(crate) marker: Option<String>,
+    /// The post's route, where the first message carries it beside the
+    /// marker.
+    pub(crate) route: Option<String>,
     /// The name of the thread the first message opens, where the target
     /// is a Discord forum.
     pub(crate) thread: Option<String>,
@@ -166,6 +169,13 @@ impl Thread {
         self.head.thread.as_deref()
     }
 
+    /// Whether its first message carries the post's route beside its
+    /// marker.
+    #[must_use]
+    pub fn routed(&self) -> bool {
+        self.head.route.is_some()
+    }
+
     /// Whether its first message carries the post's marker, which only a
     /// target that reads its history back writes.
     #[must_use]
@@ -239,13 +249,17 @@ impl Target {
         let marker = post
             .marked_as()
             .filter(|_| self.carries_marker(post.link_url()));
+        let route = post.routed_as().filter(|_| marker.is_some());
         let link = post
             .link_url()
             .map(|url| {
-                // Discord and Mastodon carry the marker on the link alone.
+                // Discord and Mastodon carry the marker on the link alone,
+                // in place of its own fragment where the target says so.
                 let url = match (marker, vendor) {
                     (Some(marker), Vendor::Discord | Vendor::Mastodon) => {
-                        format!("{url}#{}-{marker}", self.marking)
+                        let page = url.split_once('#').map_or(url, |(page, _)| page);
+                        let routed = route.map(|route| format!("{route}.")).unwrap_or_default();
+                        format!("{page}#{}-{routed}{marker}", self.marking)
                     }
                     _ => url.to_owned(),
                 };
@@ -264,6 +278,7 @@ impl Target {
             time: post.at(),
             mentions,
             marker: marker.map(ToOwned::to_owned),
+            route: route.map(ToOwned::to_owned),
             thread,
             buttons,
         };
@@ -308,12 +323,13 @@ impl Target {
     /// Whether a post that leads to `link` carries its marker to this
     /// target where it reads it back: Slack's Web API in a message's
     /// metadata, Matrix in an event's content, a Discord bot and Mastodon
-    /// on a link with no fragment.
+    /// on a link with no fragment, or with one where the target
+    /// [replaces](Target::replacing_fragments) it.
     fn carries_marker(&self, link: Option<&str>) -> bool {
         match (&self.way, self.vendor) {
             (Way::Api { .. }, Vendor::Slack | Vendor::Matrix) => true,
             (Way::Api { .. }, Vendor::Discord) | (Way::Server { .. }, Vendor::Mastodon) => {
-                link.is_some_and(|link| !link.contains('#'))
+                link.is_some_and(|link| self.replacing || !link.contains('#'))
             }
             _ => false,
         }

@@ -281,6 +281,9 @@ pub struct Target {
     /// archived, where the caller says; the channel's own default where
     /// not.
     pub(crate) archive: Option<ArchiveAfter>,
+    /// Whether a post's marker takes the place of its link's own fragment,
+    /// where the marker is written on the link.
+    pub(crate) replacing: bool,
     /// The Slack workspace every Web API call names, where the app is
     /// installed across an organization.
     pub(crate) team: Option<String>,
@@ -300,6 +303,7 @@ impl Target {
             single: false,
             forum: false,
             archive: None,
+            replacing: false,
             team: None,
         }
     }
@@ -752,6 +756,25 @@ impl Target {
             marking: name.to_owned(),
             ..self
         })
+    }
+
+    /// The same target, a post's marker written on a link that has a
+    /// fragment of its own in its place: a Discord bot's and a Mastodon
+    /// post's marker is written as its link's fragment, and a link that
+    /// has one is otherwise posted as it is, unmarked. A fragment that
+    /// names a part of the page is lost, so the caller says it may be.
+    #[must_use]
+    pub fn replacing_fragments(self) -> Self {
+        Self {
+            replacing: true,
+            ..self
+        }
+    }
+
+    /// Whether a post's marker takes the place of its link's own fragment.
+    #[must_use]
+    pub const fn replaces_fragments(&self) -> bool {
+        self.replacing
     }
 
     /// The name each post is marked under.

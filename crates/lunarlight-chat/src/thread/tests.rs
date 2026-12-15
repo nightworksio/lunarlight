@@ -294,3 +294,28 @@ fn a_single_matrix_message_ends_its_text_and_its_html() {
     );
     assert!(part.size(Measure::Bytes) <= 30);
 }
+
+#[test]
+fn a_route_is_carried_beside_a_marker_alone() {
+    let bot = crate::testing::discord();
+    let routed = post("t", "x")
+        .link("https://example.org/r#part")
+        .unwrap()
+        .marker("m")
+        .unwrap()
+        .route("r")
+        .unwrap();
+    let thread = bot.cut(&routed).unwrap();
+    assert!(!thread.marked() && !thread.routed());
+    let replacing = bot.clone().replacing_fragments();
+    assert!(replacing.replaces_fragments() && !bot.replaces_fragments());
+    let thread = replacing.cut(&routed).unwrap();
+    assert!(thread.marked() && thread.routed());
+    let (link, _) = thread.head.link.as_ref().unwrap();
+    assert_eq!(link, "https://example.org/r#lunarlight-r.m");
+    let unmarked = post("t", "x").route("r").unwrap();
+    assert!(!crate::testing::slack().cut(&unmarked).unwrap().routed());
+    let marked = post("t", "x").marker("m").unwrap();
+    let thread = crate::testing::slack().cut(&marked).unwrap();
+    assert!(thread.marked() && !thread.routed());
+}

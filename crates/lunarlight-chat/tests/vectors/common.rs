@@ -8,9 +8,12 @@
 //! - `forum`: whether a Discord target posts into a forum, each post a
 //!   thread of its own;
 //! - `archive_after`: `hour`, `day`, `three_days` or `week`, how long a
-//!   thread a Discord bot opens is left before it is archived.
+//!   thread a Discord bot opens is left before it is archived;
+//! - `replacing_fragments`: whether a post's marker takes the place of its
+//!   link's own fragment.
 //!
 //! A `post` may also have:
+//! - `route`: written beside its marker;
 //! - `buttons`: each `{ "label", "url" }`, a link, or `{ "label", "id" }`,
 //!   an action, with `style`, `primary`, `secondary` (where it is left
 //!   out) or `danger`, and `value`, a JSON object written as text.
@@ -44,6 +47,8 @@ pub(crate) struct Aimed {
     #[serde(default)]
     forum: bool,
     archive_after: Option<String>,
+    #[serde(default)]
+    replacing_fragments: bool,
 }
 
 /// A mention a `post` names.
@@ -88,6 +93,7 @@ pub(crate) struct Said {
     time: Option<String>,
     key: Option<String>,
     marker: Option<String>,
+    route: Option<String>,
     #[serde(default)]
     mentions: Vec<Named>,
     #[serde(default)]
@@ -251,6 +257,9 @@ pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
     if aimed.forum {
         target = target.forum()?;
     }
+    if aimed.replacing_fragments {
+        target = target.replacing_fragments();
+    }
     if let Some(name) = &aimed.archive_after {
         let after = ArchiveAfter::ALL
             .into_iter()
@@ -283,6 +292,9 @@ pub(crate) fn post(said: &Said) -> Result<Post, Error> {
     }
     if let Some(marker) = &said.marker {
         post = post.marker(marker)?;
+    }
+    if let Some(route) = &said.route {
+        post = post.route(route)?;
     }
     for named in &said.mentions {
         let mention = match (&named.user, &named.role) {

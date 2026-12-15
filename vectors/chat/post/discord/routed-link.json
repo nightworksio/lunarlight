@@ -1,0 +1,49 @@
+{
+  "component": "chat",
+  "case": "post/discord/routed-link",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "marking": "org.example"
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "marker": "release-2",
+      "route": "stable",
+      "link": "https://example.org/r/2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "embeds": [
+              {
+                "description": "Now ready",
+                "title": "Release 2",
+                "url": "https://example.org/r/2#org.example-stable.release-2"
+              }
+            ]
+          },
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages"
+        }
+      ],
+      "title": "Release 2"
+    }
+  }
+}

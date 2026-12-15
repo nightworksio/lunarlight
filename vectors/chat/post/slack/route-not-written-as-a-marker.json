@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/slack/route-not-written-as-a-marker",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "marker": "release-2",
+      "route": "Stable.Route"
+    }
+  },
+  "expect": {
+    "error": "bad_marker"
+  }
+}

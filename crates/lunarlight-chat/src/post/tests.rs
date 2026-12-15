@@ -80,3 +80,17 @@ fn buttons_are_kept_in_the_order_given() {
     assert_eq!(post.buttons(), [read, go]);
     assert_eq!(Post::new("t", "x").unwrap().buttons(), []);
 }
+
+#[test]
+fn a_route_is_written_as_a_marker_is() {
+    let post = Post::new("t", "x").unwrap();
+    assert_eq!(post.routed_as(), None);
+    let post = post.route("stable_2-x").unwrap();
+    assert_eq!(post.routed_as(), Some("stable_2-x"));
+    let longest = "r".repeat(crate::MOST_MARKER_BYTES);
+    assert!(Post::new("t", "x").unwrap().route(&longest).is_ok());
+    for route in ["", "Stable", "a.b", "a b", &format!("{longest}r")] {
+        let error = Post::new("t", "x").unwrap().route(route).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadMarker, "{route}");
+    }
+}

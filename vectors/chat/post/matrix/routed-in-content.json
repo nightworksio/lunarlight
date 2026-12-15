@@ -1,0 +1,44 @@
+{
+  "component": "chat",
+  "case": "post/matrix/routed-in-content",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "marker": "release-2",
+      "route": "stable",
+      "key": "k-1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "body": "Release 2\n\nNow ready",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<h4>Release 2</h4>\n<p>Now ready</p>",
+            "lunarlight.marker": "release-2",
+            "lunarlight.route": "stable",
+            "m.mentions": {},
+            "msgtype": "m.text"
+          },
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "PUT",
+          "repeatable": true,
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/dbbd8e8ab0a31d39bb6434dea0bc3a3b"
+        }
+      ],
+      "title": "Release 2"
+    }
+  }
+}

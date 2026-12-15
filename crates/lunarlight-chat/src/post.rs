@@ -37,6 +37,7 @@ pub struct Post {
     key: Option<IdempotencyKey>,
     mentions: Vec<Mention>,
     marker: Option<String>,
+    route: Option<String>,
     buttons: Vec<Button>,
 }
 
@@ -65,6 +66,7 @@ impl Post {
             key: None,
             mentions: Vec::new(),
             marker: None,
+            route: None,
             buttons: Vec::new(),
         })
     }
@@ -177,6 +179,34 @@ impl Post {
             marker: Some(marker.to_owned()),
             ..self
         })
+    }
+
+    /// The same post, carrying `route` beside its marker: a second mark
+    /// that names where the post went, so that an application that posts
+    /// one thing along several routes to one channel tells its posts apart
+    /// when it reads them back. It is written only where the marker is: in
+    /// a Slack message's metadata as `route`, in a Matrix event's content
+    /// as the marking and `.route`, and in a link's fragment between the
+    /// marking and the marker, `{marking}-{route}.{marker}`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadMarker`] where `route` is not written as a
+    /// [`marker`](Self::marker) is.
+    pub fn route(self, route: &str) -> Result<Self, Error> {
+        if !crate::history::marker_value(route) {
+            return Err(Error::new(Kind::BadMarker));
+        }
+        Ok(Self {
+            route: Some(route.to_owned()),
+            ..self
+        })
+    }
+
+    /// The route it carries beside its marker, where it has one.
+    #[must_use]
+    pub fn routed_as(&self) -> Option<&str> {
+        self.route.as_deref()
     }
 
     /// The marker it carries, where it has one.

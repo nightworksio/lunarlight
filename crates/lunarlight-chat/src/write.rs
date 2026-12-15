@@ -130,7 +130,7 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
                 .marker
                 .as_deref()
                 .filter(|_| first)
-                .map(|marker| (event.as_str(), marker));
+                .map(|marker| (event.as_str(), marker, head.route.as_deref()));
             slack(
                 head,
                 (text, link),
@@ -163,20 +163,26 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
                 formatted
             };
             let member = format!("{}.marker", target.marking);
-            let marker = head
-                .marker
-                .as_deref()
-                .filter(|_| first)
-                .map(|marker| (member.as_str(), marker));
+            let routed = format!("{}.route", target.marking);
+            let marked: Vec<(&str, &str)> = [
+                head.marker
+                    .as_deref()
+                    .map(|marker| (member.as_str(), marker)),
+                head.route.as_deref().map(|route| (routed.as_str(), route)),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|_| first)
+            .collect();
             match writing {
-                Writing::Post(ids) => matrix(head, (&body, &formatted), marker, first, ids),
+                Writing::Post(ids) => matrix(head, (&body, &formatted), &marked, first, ids),
                 Writing::Edit(id) => {
                     let most = target
                         .limits
                         .most_message()
                         .or_else(|| target.most_message())
                         .unwrap_or(usize::MAX);
-                    matrix_edit(head, (&body, &formatted), marker, (first, id), most)
+                    matrix_edit(head, (&body, &formatted), &marked, (first, id), most)
                 }
             }
         }
@@ -269,6 +275,10 @@ fn section(text: &str) -> New<'_> {
     ])
 }
 
+/// What a Slack message's metadata holds: the event it is typed by, the
+/// post's marker, and its route where it has one.
+type Metadata<'a> = (&'a str, &'a str, Option<&'a str>);
+
 /// A Slack message: a header of the title, a section of the text, one of
 /// the link, one of the mentions and an `actions` block of the buttons for
 /// the first, a section of the text for a later one, and the
@@ -284,15 +294,15 @@ fn section(text: &str) -> New<'_> {
 /// (<https://docs.slack.dev/reference/methods/chat.update/>).
 ///
 /// A first message that carries the post's marker holds it in its
-/// metadata, typed by the event the marker's pair names, which
-/// `conversations.history` gives back
+/// metadata, with its route where it has one, typed by the event the
+/// marker's pair names, which `conversations.history` gives back
 /// (<https://docs.slack.dev/messaging/message-metadata/>).
 fn slack(
     head: &Head,
     (text, link): (&str, Option<&Message>),
     channel: Option<(&str, Option<&str>)>,
     writing: Writing<'_>,
-    (fallback, marker): (&str, Option<(&str, &str)>),
+    (fallback, marker): (&str, Option<Metadata<'_>>),
     first: bool,
 ) -> String {
     let mut blocks = Vec::new();
@@ -340,15 +350,16 @@ fn slack(
         ("text", New::String(fallback)),
         ("blocks", New::Array(blocks)),
     ]);
-    if let Some((event, marker)) = marker {
+    if let Some((event, marker, route)) = marker {
+        let mut payload = vec![("marker", New::String(marker))];
+        if let Some(route) = route {
+            payload.push(("route", New::String(route)));
+        }
         members.push((
             "metadata",
             New::Object(vec![
                 ("event_type", New::String(event)),
-                (
-                    "event_payload",
-                    New::Object(vec![("marker", New::String(marker))]),
-                ),
+                ("event_payload", New::Object(payload)),
             ]),
         ));
     }
@@ -560,11 +571,11 @@ pub(crate) fn card<'a>(
 /// to the one before it for a client that shows no threads.
 ///
 /// A first message that carries the post's marker holds it in its content,
-/// as the member the marker's pair names.
+/// as the member the marker's pair names, and its route beside it.
 fn matrix(
     head: &Head,
     (body, formatted): (&str, &str),
-    marker: Option<(&str, &str)>,
+    marked: &[(&str, &str)],
     first: bool,
     ids: &Ids,
 ) -> String {
@@ -581,9 +592,11 @@ fn matrix(
         ("formatted_body", New::String(formatted)),
         ("m.mentions", mentions),
     ];
-    if let Some((member, marker)) = marker {
-        members.push((member, New::String(marker)));
-    }
+    members.extend(
+        marked
+            .iter()
+            .map(|&(member, value)| (member, New::String(value))),
+    );
     if let (Some(root), Some(before)) = (&ids.root, &ids.before) {
         members.push((
             "m.relates_to",
@@ -620,11 +633,11 @@ const EDIT_FALLBACK: &str = "* ";
 fn matrix_edit(
     head: &Head,
     (body, formatted): (&str, &str),
-    marker: Option<(&str, &str)>,
+    marked: &[(&str, &str)],
     (first, id): (bool, &str),
     most: usize,
 ) -> String {
-    let content = matrix(head, (body, formatted), marker, first, &Ids::default());
+    let content = matrix(head, (body, formatted), marked, first, &Ids::default());
     let edit = |fallback: &str, formatted: Option<&str>| {
         let mut members = vec![
             ("msgtype", New::String("m.text")),

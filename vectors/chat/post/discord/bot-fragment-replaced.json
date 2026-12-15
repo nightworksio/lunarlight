@@ -1,0 +1,48 @@
+{
+  "component": "chat",
+  "case": "post/discord/bot-fragment-replaced",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "replacing_fragments": true
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "marker": "release-2",
+      "link": "https://example.org/r/2#changes"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "embeds": [
+              {
+                "description": "Now ready",
+                "title": "Release 2",
+                "url": "https://example.org/r/2#lunarlight-release-2"
+              }
+            ]
+          },
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages"
+        }
+      ],
+      "title": "Release 2"
+    }
+  }
+}
