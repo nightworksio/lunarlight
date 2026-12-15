@@ -40,7 +40,7 @@ import {
 } from '../src/index.ts';
 import { ci } from './family.ts';
 
-/** The places a refusal names beside its kind: http's, of a header. */
+/** The places a refusal names beside its kind, as the core's runner names them. */
 export { places } from '../../forge/test/answer.ts';
 
 /** What a flow of this package found, written as its case writes it. */
