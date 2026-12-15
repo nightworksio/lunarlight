@@ -87,10 +87,11 @@ impl FilesError {
     /// `path` holds more than `most` bytes.
     #[must_use]
     pub fn too_large(path: &Below, most: u64) -> Self {
+        let unit = if most == 1 { "byte" } else { "bytes" };
         Self::new(
             FilesErrorKind::TooLarge,
             path,
-            format_args!("the read takes at most {most} bytes"),
+            format_args!("the read takes at most {most} {unit}"),
         )
     }
 
@@ -168,6 +169,10 @@ mod tests {
         let error = FilesError::too_large(&path(), 64);
         assert_eq!(error.kind(), "too_large");
         assert_eq!(error.detail(), "the read takes at most 64 bytes");
+        assert_eq!(
+            FilesError::too_large(&path(), 1).detail(),
+            "the read takes at most 1 byte"
+        );
     }
 
     #[test]

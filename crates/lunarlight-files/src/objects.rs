@@ -95,9 +95,10 @@ impl ObjectsError {
     /// The object holds more than `most` bytes.
     #[must_use]
     pub fn too_large(most: u64) -> Self {
+        let unit = if most == 1 { "byte" } else { "bytes" };
         Self::new(
             FilesErrorKind::TooLarge,
-            format_args!("the read takes at most {most} bytes"),
+            format_args!("the read takes at most {most} {unit}"),
         )
     }
 
@@ -158,6 +159,10 @@ mod tests {
         let large = ObjectsError::too_large(4);
         assert_eq!(large.kind(), "too_large");
         assert_eq!(large.detail(), "the read takes at most 4 bytes");
+        assert_eq!(
+            ObjectsError::too_large(1).detail(),
+            "the read takes at most 1 byte"
+        );
         let bare = ObjectsError::new(FilesErrorKind::Escaped, "");
         assert_eq!(
             bare.to_string(),
