@@ -51,7 +51,9 @@ an edit is a list of byte ranges to replace.
   `New::compact` a whole value so, its members in the order given:
   a document a writer serves, hashes or signs is then the same bytes in
   every build and every language. `New::indented` lays the same value
-  out over lines, as a file kept beside code is written.
+  out over lines, as a file kept beside code is written. `number`
+  writes one double as ECMAScript writes it, for a format beside JSON
+  that every language must write the same digits in.
 - `rpc` writes a JSON-RPC call and reads its answer, and reads a
   server's requests and writes its replies, in 2.0 and in 1.0, one at a
   time or as a batch, with notifications and the standard errors: the
