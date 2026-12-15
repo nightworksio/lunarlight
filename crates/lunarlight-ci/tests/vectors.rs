@@ -29,6 +29,8 @@
 //!   that starts no command holds it.
 //! - `continuing/…`: `input` is `{ "line", "text" }`: `text` written to
 //!   continue a line that holds `line`.
+//! - `json/…`: `input` is `{ "value" }`, any JSON, its members in the order
+//!   of their keys, and `expect` the line of a log that holds it as JSON.
 //! - `log/…`: `input` is `{ "writes" }`, a list of `[text, ended]`, each
 //!   written in turn to one line of a log, `ended` where a line break is
 //!   written after it. `expect` is the list of what each wrote.
@@ -104,7 +106,7 @@ mod runner {
     };
     use lunarlight_ci::{
         Annotation, Ask, Asking, Found, IdTokenError, Inline, Job, Level, LogLine, PullRequest,
-        Summary, Variables, continuing, inert, masks, output,
+        Summary, Variables, continuing, inert, inert_json, masks, output,
     };
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
@@ -529,6 +531,7 @@ mod runner {
             ),
             "inert" => json!(inert(text(input, "text"))),
             "continuing" => json!(continuing(text(input, "line"), text(input, "text"))),
+            "json" => json!(inert_json(&input["value"])),
             "log" => {
                 let mut line = LogLine::default();
                 let written: Vec<String> = input["writes"]
