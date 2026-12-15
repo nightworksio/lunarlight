@@ -6,6 +6,7 @@
 import { type Forge, PullRequest, type Visibility } from '@nightworksio/lunarlight-forge';
 import {
     type Members,
+    hubRead,
     items,
     maybe,
     maybeFlag,
@@ -112,6 +113,20 @@ export class Detailed {
         const pull = PullRequest.read(forge, node);
         const found = members(node);
         return new Detailed(pull, forge === 'gitlab' ? lab(found) : hub(forge, found));
+    }
+
+    /**
+     * Reads `node` as a pull request as `forge`, GitHub or Forgejo, writes one, each member as what
+     * it is and nothing of what it says held to more: the shape the crate reads a search's item in
+     * before it asks whether it is a pull request, so an item of another shape refuses the page
+     * and one of this shape that is no pull request is passed over whatever it says.
+     *
+     * @internal
+     */
+    static shaped(forge: Forge, node: Node): void {
+        const found = members(node);
+        hubRead(forge, found);
+        hub(forge, found);
     }
 
     /**
@@ -289,9 +304,9 @@ function visibility(found: Members): Visibility | undefined {
         return visibilityNamed(said);
     }
     const flagged = maybeFlag(found, 'private');
-    return flagged === undefined
-        ? undefined
-        : visibilityFlagged(flagged, maybeFlag(found, 'internal') === true);
+    // Read whether or not the flags are asked, as the crate reads every member it names.
+    const internal = maybeFlag(found, 'internal') === true;
+    return flagged === undefined ? undefined : visibilityFlagged(flagged, internal);
 }
 
 /** The repository the branch `found` names `name` is in, where it names one. */

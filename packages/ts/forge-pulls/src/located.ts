@@ -107,13 +107,13 @@ function drafted(found: Detailed, draft: boolean): Detailed {
 
 /**
  * The pull request `node`, an issue GitHub's search or Forgejo's issue search lists, is, with the
- * repository it is in: nothing where it is no pull request. Each item is read as a pull request is,
- * as the Rust crate reads it, so an item of another shape refuses the page alike. Forgejo's search
- * tells a draft in its `pull_request` alone.
+ * repository it is in: nothing where it is no pull request. Each item is read in a pull request's
+ * shape, as the Rust crate reads it, so an item of another shape refuses the page alike; what an
+ * item says, its state and its times, is read of a pull request alone, so an issue that is none is
+ * passed over whatever it says. Forgejo's search tells a draft in its `pull_request` alone.
  */
 function found(forge: Forge, node: Node): Located<Detailed> | undefined {
     const issue = members(node);
-    const read = Detailed.read(forge, node);
     const holder = maybe(issue, 'repository');
     const held: Members | undefined = holder === undefined ? undefined : members(holder);
     const url = maybeText(issue, 'repository_url');
@@ -121,9 +121,10 @@ function found(forge: Forge, node: Node): Located<Detailed> | undefined {
     const id = held === undefined ? undefined : maybeNumber(held, 'id');
     const meta = maybe(issue, 'pull_request');
     if (meta === undefined) {
+        Detailed.shaped(forge, node);
         return undefined;
     }
-    const item = drafted(read, flag(members(meta), 'draft'));
+    const item = drafted(Detailed.read(forge, node), flag(members(meta), 'draft'));
     return new Located(named ?? (url === undefined ? undefined : pathOf(url)), id, item);
 }
 
