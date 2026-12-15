@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { KINDS } from '@nightworksio/lunarlight-forge';
 
-import { kindOf } from '../../forge/test/thrown.ts';
+import { kindOf, refused } from '../../forge/test/thrown.ts';
 import {
     Delivery,
     EVENT_KINDS,
@@ -89,7 +89,8 @@ describe('a webhook delivery', () => {
         expect(push.read(bytes)).toBeInstanceOf(Push);
         expect(push.read(bytes, new EventLimits().bytes(bytes.length))).toBeInstanceOf(Push);
         const short = new EventLimits().bytes(bytes.length - 1);
-        expect(kindOf(() => push.read(bytes, short))).toBe('too_long');
+        const tooLong = refused(() => push.read(bytes, short));
+        expect([tooLong.kind, tooLong.mostBytes]).toEqual(['too_long', bytes.length - 1]);
         expect(kindOf(() => push.read(body, short))).toBe('too_long');
         expect(kindOf(() => push.read(new Uint8Array([0xff])))).toBe('malformed');
         const ping = Delivery.fromHeaders([['X-GitHub-Event', 'ping']]);

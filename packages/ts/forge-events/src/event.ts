@@ -268,7 +268,7 @@ export class Delivery {
         const within = (): Node => {
             const most = limits.mostBytes();
             if (typeof body === 'string' ? longerThan(body, most) : body.length > most) {
-                throw new ForgeError('too_long');
+                throw new ForgeError('too_long', { mostBytes: most });
             }
             return root(bodyText(body));
         };
