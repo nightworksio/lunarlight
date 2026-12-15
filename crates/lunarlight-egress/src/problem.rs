@@ -1,5 +1,5 @@
-//! A host that is not one to reach, a policy that cannot be kept and a
-//! tunnel that is not opened, explained. A timeout of no time is `lunarlight-clock`'s, explained by
+//! A host that is not one to reach, a policy that cannot be kept, a proxy
+//! that is not reached and a tunnel that is not opened, explained. A timeout of no time is `lunarlight-clock`'s, explained by
 //! `lunarlight-problem`'s own `clock` feature.
 
 use lunarlight_problem::{Code, Explain, Problem};
@@ -9,6 +9,7 @@ use crate::hosts::NotAHost;
 use crate::list::{self, EntryFault};
 use crate::origins::NotAnOrigin;
 use crate::outward::Inward;
+use crate::proxy::{NotAProxy, ProxyFault};
 use crate::resolver::Unresolved;
 use crate::tunnel::Refused;
 
@@ -125,6 +126,35 @@ impl Explain for NotAnOrigin {
             "Write it as a URL begins, such as https://cdn.example or https://cdn.example:8443, without a user, a path or a wildcard; a name in another script in its ASCII form (xn--).",
         );
         detailed(problem, self.reason(), self.at())
+    }
+}
+
+/// What it means that a proxy was not reached.
+const UNPROXIED: &str =
+    "No connection goes through the proxy, so nothing was sent through it or told to it.";
+
+/// The same sentence as the error, which never names the URL nor anything
+/// it holds, with what to do about it.
+impl Explain for NotAProxy {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self.reason() {
+            ProxyFault::Unreadable => {
+                "Write the proxy as a URL, such as https://proxy.example:3128."
+            }
+            ProxyFault::Scheme => "Give a proxy at an http or an https URL.",
+            ProxyFault::InTheClear => {
+                "Reach the proxy at an https URL, take the user out of its URL, or let the policy send it in the clear if whoever reads the network to the proxy may read it."
+            }
+            ProxyFault::User => {
+                "Write the user without a colon, and the user and the password without control characters."
+            }
+        };
+        Problem::new(
+            code,
+            format!("The proxy is not reached: {self}."),
+            UNPROXIED,
+            todo,
+        )
     }
 }
 
@@ -319,6 +349,47 @@ mod tests {
             "Check the name, and that names can be looked up from here, then try again."
         );
         assert_eq!(problem.detail(), Some("the resolver timed out"));
+    }
+
+    #[test]
+    fn a_proxy_not_reached_says_why_and_what_to_do_and_nothing_of_its_url() {
+        let policy = crate::Policy::STANDARD;
+        let url = |text: &str| {
+            lunarlight_secret::SecretText::secret(lunarlight_secret::Secret::new(text.to_owned()))
+        };
+        let cases = [
+            (
+                "http://proxy example",
+                "its URL cannot be read",
+                "Write the proxy as a URL",
+            ),
+            (
+                "socks5://proxy.example",
+                "a tunnel is asked of an http or https proxy alone",
+                "Give a proxy at an http",
+            ),
+            (
+                "http://user:hunter2@proxy.example",
+                "its user would be sent in the clear, so it is reached over https or told no user",
+                "Reach the proxy at an https URL",
+            ),
+            (
+                "https://us%3Aer:hunter2@proxy.example",
+                "its user cannot be sent",
+                "Write the user without a colon",
+            ),
+        ];
+        for (text, said, todo) in cases {
+            let problem = policy.proxy_at(&url(text)).unwrap_err().explain(INWARD);
+            assert_eq!(problem.code(), INWARD);
+            assert_eq!(problem.what(), format!("The proxy is not reached: {said}."));
+            assert_eq!(
+                problem.means(),
+                "No connection goes through the proxy, so nothing was sent through it or told to it."
+            );
+            assert!(problem.todo().starts_with(todo), "{}", problem.todo());
+            assert!(!format!("{problem:?}").contains("hunter2"));
+        }
     }
 
     #[test]

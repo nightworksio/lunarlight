@@ -27,7 +27,9 @@ What is here:
   connection or a request is waited for, which is more than no time,
   `lunarlight_clock`'s, which every adapter holds its timers to,
   `Proxy`, with `ProxyCredentials`, whether a proxy reached in the
-  clear may be told who asks, which it is not by default, `Roots`,
+  clear may be told who asks, which it is not by default, and
+  `Policy::proxy_at`, a proxy's URL read as that says, a `ProxyAt`
+  or a `NotAProxy` with the `ProxyFault` that says why, `Roots`,
   `Pin`,
   `Identity`, the certificate a client shows,
   `Hosts`, the only hosts it may lead to, and `SpecialUse`, whether a
@@ -55,10 +57,10 @@ What is here:
 
 With the `problem` feature, which is off by default, an
 `Inward`, a tunnel's `Refused`, an `Unresolved`,
-a `NotAHost`, a `NotAnOrigin` and a `NoTimeout` each explain
-themselves as a `lunarlight_problem::Problem`, the last with that
-crate's own `clock` feature, as the errors of `lunarlight-clock`, below
-it, are explained there.
+a `NotAHost`, a `NotAnOrigin`, a `NotAProxy` and a `NoTimeout`
+each explain themselves as a `lunarlight_problem::Problem`, the last
+with that crate's own `clock` feature, as the errors of
+`lunarlight-clock`, below it, are explained there.
 
 This crate decides, and neither sends nor connects. A runtime adapter
 does: `lunarlight-egress-reqwest`, `-fetch` and `-spin` send, and
