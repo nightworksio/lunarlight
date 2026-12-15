@@ -87,7 +87,7 @@ fn a_comment_holding_the_text_already_is_left_and_none_is_made() {
 fn gitlab_keeps_a_note_and_passes_over_the_system_s() {
     let gitlab = Api::gitlab().repository("a/b").unwrap();
     let page = r#"[
-        {"id":1,"body":"x <!-- r -->","system":true,"created_at":"2026-01-01T00:00:00Z"},
+        {"id":1,"body":"x <!-- r -->","author":{"username":"bot"},"system":true,"created_at":"2026-01-01T00:00:00Z"},
         {"id":2,"body":"y\n\n<!-- r -->","author":{"username":"bot"},"created_at":"2026-01-01T00:00:00Z"}]"#;
     let note = r#"{"id":2,"body":"z\n\n<!-- r -->","created_at":"2026-01-01T00:00:00Z"}"#;
     let (urls, found) = asked(
@@ -102,8 +102,7 @@ fn gitlab_keeps_a_note_and_passes_over_the_system_s() {
         ]
     );
     assert_eq!(found.unwrap().unwrap().name(), "edited");
-    let system =
-        r#"[{"id":1,"body":"<!-- r -->","system":true,"created_at":"2026-01-01T00:00:00Z"}]"#;
+    let system = r#"[{"id":1,"body":"<!-- r -->","author":{"username":"bot"},"system":true,"created_at":"2026-01-01T00:00:00Z"}]"#;
     let (urls, found) = asked(
         gitlab.keep_comment(On::Issue(3), "bot", "r", "z").unwrap(),
         &[(200, system), (201, note)],

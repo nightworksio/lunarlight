@@ -97,15 +97,17 @@ pub struct Keeping {
 }
 
 impl Keeping {
-    /// Whether `comment` is the one kept.
+    /// Whether `comment` is the one kept: never a note GitLab's system
+    /// wrote of what was done, which names as its author whoever did it.
     ///
     /// A login is compared in any ASCII case: each forge reads it so, and
     /// may answer it in a case other than the caller wrote, which would
     /// have a comment made anew on every run.
     fn holds(&self, comment: &Comment) -> bool {
-        comment
-            .author()
-            .is_some_and(|by| by.login().eq_ignore_ascii_case(&self.author))
+        !comment.system()
+            && comment
+                .author()
+                .is_some_and(|by| by.login().eq_ignore_ascii_case(&self.author))
             && comment.body().contains(&self.marker)
     }
 
@@ -229,23 +231,14 @@ impl Repository {
         if blank(text) {
             return Err(Error::new(Kind::Empty));
         }
-        let number = match on {
+        match on {
             On::Issue(number) | On::Pull(number) => numbered(number)?,
         };
         if blank(author) || !marked(marker) {
             return Err(Error::new(Kind::BadName));
         }
         let size = self.api().read_within().page_on(self.forge());
-        let tail = match (self.forge(), on) {
-            (Forge::GitLab, On::Issue(_)) => {
-                format!("/issues/{number}/notes?sort=asc&order_by=created_at&per_page={size}")
-            }
-            (Forge::GitLab, On::Pull(_)) => format!(
-                "/merge_requests/{number}/notes?sort=asc&order_by=created_at&per_page={size}"
-            ),
-            (Forge::GitHub, _) => format!("/issues/{number}/comments?per_page={size}"),
-            (Forge::Forgejo, _) => format!("/issues/{number}/comments"),
-        };
+        let tail = comment::listed(self.forge(), on, size);
         let marker = format!("<!-- {marker} -->");
         Ok(Keeping {
             repository: self.clone(),

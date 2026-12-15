@@ -1,4 +1,5 @@
-//! A comment on an issue or a pull request, GitLab's note.
+//! A comment on an issue or a pull request, GitLab's note: written, and
+//! listed.
 
 use jiff::Timestamp;
 use lunarlight_http::Method;
@@ -6,11 +7,12 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::account::{Account, HubUser, LabUser};
-use crate::answer::{at, json, number};
+use crate::answer::{at, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::issue::blank;
-use crate::list::{End, Page};
+use crate::keep::On;
+use crate::list::{End, List, Page};
 use crate::repository::{Repository, numbered};
 use crate::single::Create;
 
@@ -22,6 +24,8 @@ pub struct Comment {
     author: Option<Account>,
     url: Option<String>,
     created: Timestamp,
+    updated: Option<Timestamp>,
+    system: bool,
 }
 
 impl Comment {
@@ -54,6 +58,22 @@ impl Comment {
     pub const fn created(&self) -> Timestamp {
         self.created
     }
+
+    /// When it last changed, where the forge says: later than when it was
+    /// written where it was edited.
+    #[must_use]
+    pub const fn updated(&self) -> Option<Timestamp> {
+        self.updated
+    }
+
+    /// Whether GitLab wrote it of what was done, such as an approval or a
+    /// push, as a note of the system: no person said it, though GitLab
+    /// names who did what it tells of as its author. GitHub and Forgejo
+    /// write none.
+    #[must_use]
+    pub const fn system(&self) -> bool {
+        self.system
+    }
 }
 
 /// A comment, as GitHub and Forgejo describe it.
@@ -65,6 +85,7 @@ struct HubComment {
     user: Option<HubUser>,
     html_url: Option<String>,
     created_at: String,
+    updated_at: Option<String>,
 }
 
 /// A note, as GitLab describes it.
@@ -75,6 +96,7 @@ struct LabNote {
     body: Option<String>,
     author: Option<LabUser>,
     created_at: String,
+    updated_at: Option<String>,
     #[serde(default)]
     system: bool,
 }
@@ -88,6 +110,8 @@ impl HubComment {
             author: self.user.map(Account::from),
             url: self.html_url,
             created: at(&self.created_at)?,
+            updated: at_any(self.updated_at.as_deref())?,
+            system: false,
         })
     }
 }
@@ -101,6 +125,8 @@ impl LabNote {
             author: self.author.map(Account::from),
             url: None,
             created: at(&self.created_at)?,
+            updated: at_any(self.updated_at.as_deref())?,
+            system: self.system,
         })
     }
 }
@@ -119,7 +145,8 @@ fn one(forge: Forge, body: &[u8]) -> Result<Option<Comment>, Error> {
 }
 
 /// A page of the comments on an issue or a pull request, oldest first,
-/// GitLab's notes the system wrote of what was done left out.
+/// GitLab's notes the system wrote of what was done among them, each
+/// marked so.
 ///
 /// Forgejo answers every comment in one page, as it pages none of them, and
 /// so it is the last.
@@ -130,7 +157,6 @@ pub(crate) fn page(forge: Forge, _below: &str, body: &[u8]) -> Result<Page<Comme
             let listed = notes.len();
             let items = notes
                 .into_iter()
-                .filter(|note| !note.system)
                 .map(LabNote::read)
                 .collect::<Result<_, _>>()?;
             (items, listed, End::Paged)
@@ -152,7 +178,45 @@ pub(crate) fn page(forge: Forge, _below: &str, body: &[u8]) -> Result<Page<Comme
     Ok(Page { items, listed, end })
 }
 
+/// The path below a repository of the comments on what `on` names, oldest
+/// first, a page of `size` at a time, where the forge pages them.
+pub(crate) fn listed(forge: Forge, on: On, size: usize) -> String {
+    match (forge, on) {
+        (Forge::GitLab, On::Issue(number)) => {
+            format!("/issues/{number}/notes?sort=asc&order_by=created_at&per_page={size}")
+        }
+        (Forge::GitLab, On::Pull(number)) => {
+            format!("/merge_requests/{number}/notes?sort=asc&order_by=created_at&per_page={size}")
+        }
+        (Forge::GitHub, On::Issue(number) | On::Pull(number)) => {
+            format!("/issues/{number}/comments?per_page={size}")
+        }
+        (Forge::Forgejo, On::Issue(number) | On::Pull(number)) => {
+            format!("/issues/{number}/comments")
+        }
+    }
+}
+
 impl Repository {
+    /// The flow that lists the comments on what `on` names, oldest first:
+    /// a pull request's are those on its conversation, as GitHub and
+    /// Forgejo keep them on the issue it shares its number with, not those
+    /// on lines of its changes. GitLab's notes of what was done are among
+    /// them, each [`system`](Comment::system). Nothing where there is no
+    /// such issue or pull request.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where the number is larger than
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub fn comments(&self, on: On) -> Result<List<Comment>, Error> {
+        match on {
+            On::Issue(number) | On::Pull(number) => numbered(number)?,
+        };
+        let size = self.api().read_within().page_on(self.forge());
+        Ok(List::below(self, &listed(self.forge(), on, size), page, ""))
+    }
+
     /// The flow that comments `text` on the issue `number`.
     ///
     /// # Errors

@@ -267,6 +267,7 @@ pub use event::{
 pub use file::{
     Change, Committed, Committing, File, MOST_CHANGED, MOST_FILE_PATH, ReadFile, Revision,
 };
+pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};
 pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
