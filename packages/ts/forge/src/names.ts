@@ -96,8 +96,9 @@ export function branchNamed(name: string): void {
         name.endsWith('.') ||
         name.includes('..') ||
         name.includes('@{') ||
-        /[ ~^:?*[\\]/u.test(name) ||
-        Array.from(name).some((char) => char < ' ' || char === '\u007f') ||
+        /[~^:?*[\\]/u.test(name) ||
+        // A control character, or a space, which sorts just after them.
+        Array.from(name).some((char) => char <= ' ' || char === '\u007f') ||
         name
             .split('/')
             .some((part) => part === '' || part.startsWith('.') || part.endsWith('.lock'));

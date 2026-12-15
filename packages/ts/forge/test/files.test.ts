@@ -243,6 +243,8 @@ describe('files on a branch', () => {
             '/a',
             'a/',
             'a//b',
+            // Longer than a name is read.
+            'a'.repeat(1025),
         ]) {
             expect(
                 kindOf(() => github.createBranch(name, SHA)),
