@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::convert::Infallible;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -9,22 +8,11 @@ use hyper::body::{Frame, Incoming};
 use hyper::server::conn::http2 as server;
 use hyper::service::service_fn;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom};
-use lunarlight_trace::{Endpoint, Kind, Scrub, Signal, Tracing, grpc};
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeScrub};
+use lunarlight_trace::{Endpoint, Kind, Signal, Tracing, grpc};
 use tokio::net::TcpListener;
 
 use super::*;
-
-/// A scrubber that keeps every text as it is.
-struct Kept;
-
-impl Scrub for Kept {
-    fn text<'t>(&self, text: &'t str) -> Cow<'t, str> {
-        Cow::Borrowed(text)
-    }
-
-    fn value(&self, _: &mut serde_json::Value) {}
-}
 
 /// What a collector was sent: each call's path, headers and body.
 type Seen = Arc<Mutex<Vec<(String, hyper::HeaderMap, Vec<u8>)>>>;
@@ -105,7 +93,7 @@ fn client() -> Grpc {
 /// A tracer of the service `notes` sending to `endpoint`.
 fn tracer(endpoint: Endpoint) -> lunarlight_trace::Tracer {
     let clock = FakeClock::at("2026-12-15T09:00:00Z".parse().unwrap());
-    Tracing::new("notes", endpoint, Kept).start(clock, FakeRandom::seeded(3))
+    Tracing::new("notes", endpoint, FakeScrub::shipped()).start(clock, FakeRandom::seeded(3))
 }
 
 #[tokio::test]

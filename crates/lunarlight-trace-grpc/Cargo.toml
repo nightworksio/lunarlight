@@ -32,7 +32,7 @@ hyper = { workspace = true, features = ["client", "http2", "server"] }
 # The exports a test sends, and the frames it reads.
 lunarlight-trace.workspace = true
 # The clock and the random bytes of the tracer a test sends through.
-lunarlight-testkit = { workspace = true, features = ["clock", "rand"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "rand", "trace"] }
 # The value the test's scrubber is handed.
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
