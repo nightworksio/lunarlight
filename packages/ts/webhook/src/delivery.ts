@@ -59,6 +59,20 @@ export interface Delivery {
     readonly clock: Clock;
     /** How it was sent, for a vendor that signs that: HubSpot and Twilio. */
     readonly sent?: Sent | undefined;
+    /**
+     * How far, in seconds, a signed time is accepted from now to either side, in place of the
+     * vendor's own: for a caller that takes a delivery late, from a queue, or holds its senders to
+     * less. It is taken in whole seconds, from none to {@link MOST_TOLERANCE}: one below none is
+     * none, and one past the bound is the bound. A scheme that signs no time is the same with any.
+     */
+    readonly tolerance?: number | undefined;
+    /**
+     * The most signatures the delivery may carry: one that carries more of those its scheme reads,
+     * those of another version passed over, is `malformed` before any is read. It is taken from one
+     * to {@link MOST_SIGNATURES}. Without it, the first {@link MOST_SIGNATURES} are tried and the
+     * rest passed over, as a receiver that does not know how many its senders send is asked to.
+     */
+    readonly mostSignatures?: number | undefined;
 }
 
 /**
@@ -86,10 +100,17 @@ export interface Claim {
 }
 
 /**
- * The most signatures of one delivery that are tried. A vendor sends one for each key it is
- * replacing, and everything past that only costs time.
+ * The most signatures of one delivery that are tried, and the most a caller may let one carry. A
+ * vendor sends one for each key it is replacing, and everything past that only costs time.
  */
-const MOST_SIGNATURES = 16;
+export const MOST_SIGNATURES = 16;
+
+/**
+ * The most seconds a caller may let a signed time differ from now, to either side: twenty minutes.
+ * A captured delivery is good for as long as its time is accepted, and is refused only by being
+ * remembered for that long; no vendor documents a window wider than a few minutes.
+ */
+export const MOST_TOLERANCE = 1200;
 
 /** What HubSpot decodes in the query before it signs it, and nothing else. */
 const DECODED = /%(?:3A|2F|3F|40|21|24|27|28|29|2A|2C|3B)/g;
@@ -112,10 +133,55 @@ export function one(headers: Received, name: string): string {
     return value;
 }
 
+/**
+ * `row` with the tolerance and the bound on its signatures `delivery` sets, each where it sets one.
+ *
+ * @throws `TypeError` where either is no number it can be.
+ */
+export function bounded(
+    row: Row,
+    { tolerance, mostSignatures }: Pick<Delivery, 'tolerance' | 'mostSignatures'>,
+): Row {
+    const time =
+        row.time && tolerance !== undefined
+            ? { ...row.time, tolerance: toleranceOf(tolerance) * 1000 }
+            : row.time;
+    const most = mostSignatures === undefined ? row.mostSignatures : mostOf(mostSignatures);
+    return { ...row, ...(time && { time }), ...(most !== undefined && { mostSignatures: most }) };
+}
+
+/**
+ * The tolerance `given` sets, in whole seconds from none to {@link MOST_TOLERANCE}.
+ *
+ * @throws `TypeError` where it is no number.
+ */
+export function toleranceOf(given: unknown): number {
+    if (typeof given !== 'number' || Number.isNaN(given)) {
+        throw new TypeError('a tolerance is a number of seconds, and this is none');
+    }
+    return Math.min(Math.max(Math.trunc(given), 0), MOST_TOLERANCE);
+}
+
+/**
+ * The bound on the signatures `given` sets, from one to {@link MOST_SIGNATURES}.
+ *
+ * @throws `TypeError` where it is no whole number of none or more.
+ */
+export function mostOf(given: unknown): number {
+    if (typeof given !== 'number' || !Number.isInteger(given) || given < 0) {
+        throw new TypeError('the most signatures is a whole number, and this is none');
+    }
+    return Math.min(Math.max(given, 1), MOST_SIGNATURES);
+}
+
 /** What `delivery` claims under `row`. */
 export function claimed(row: Row, { headers, body }: Delivery): Claim {
     const [header, text] = carried(row.carried, headers, body);
     const { time, written } = split(row.carried, text) ?? malformed(header);
+    // More than the caller's senders would send is refused before any is decoded or tried.
+    if (row.mostSignatures !== undefined && written.length > row.mostSignatures) {
+        malformed(header);
+    }
     const signatures = written
         .slice(0, MOST_SIGNATURES)
         .map((signature) => decoded(row.encoding, signature))

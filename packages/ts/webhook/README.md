@@ -28,6 +28,28 @@ hand over, once a signature holds and only where the vendor signs a time: a
 delivery a queue gets to later is judged by a clock stopped at when it was
 received, a `StoppedClock`.
 
+A delivery is held to its vendor's tolerance of a signed time, five minutes
+for most. `tolerance` sets your own, in seconds, from none to `MOST_TOLERANCE`
+(twenty minutes): one past it is the most, and a scheme that signs no time is
+the same with any. The first `MOST_SIGNATURES` (16) signatures a delivery
+carries are tried and the rest passed over, as a receiver that does not know
+how many its senders send is asked to; `mostSignatures` refuses one that
+carries more than you allow as `malformed`, before any is read.
+
+`once` remembers a delivery before you handle it, so its sender's next attempt
+is a replay. Where handling fails before anything it did was kept, `release`
+forgets it, through the store's `release(id)`, and the next attempt is
+accepted:
+
+```ts
+try {
+    await handle(verified);
+} catch (error) {
+    await release(verified, store);
+    throw error;
+}
+```
+
 A refusal is a `Refused`, whose `kind` is the same word in every language.
 Answer each the same way, such as with a 401, and keep the kind for your log.
 
@@ -131,6 +153,13 @@ bot (`cloud` is `public` unless it is `us_government`), signed with RS256
 alone, its times give or take five minutes. Its `serviceurl` claim,
 `SERVICE_URL`, is written in lower case, as the Bot Connector writes it.
 
+`botFrameworkEndorsement(jwks, channel)` names the keys of the set endorsed for
+the channel and the ids of those it publishes for other channels alone. A
+token refused as `unknown_key` whose `keyId`, as `screenIdToken` reads it, is
+one of those (`passesOver(keyId)`) is signed with a key the framework does
+not let the channel use, and fetching the set again changes nothing; any other
+may be signed with a key it has yet to publish.
+
 The Bot Connector sends one token with every activity while it lasts, about an
 hour, so the token's id is no delivery's: `once` would refuse every activity
 after the first. Tell a replay by the activity's own `id`.
@@ -147,34 +176,33 @@ await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
 ```
 
 From then on `verify`, `verifyToken`, `checkIdToken`, `screenIdToken`,
-`verifyBotFramework`, `once` and `sign` hand their work to the module, with
-the same arguments, answers and refusals, and they stay `async`: the module
-answers at once, and the package's own code waits on WebCrypto. A module that
-is missing, not started, built without the verifier, or of another version
-than this package (as its `versions()` says) is refused, and the package's own
-code answers: `whyNot()` says which of those it was, in words for a log, so a
-version that slipped is seen. The call made last decides, whichever settles
-first.
+`verifyBotFramework`, `botFrameworkEndorsement`, `once`, `release` and `sign`
+hand their work to the module, with the same arguments, answers and refusals,
+and they stay `async`: the module answers at once, and the package's own code
+waits on WebCrypto. A module that is missing, not started, built without the
+verifier, or of another version than this package (as its `versions()` says) is
+refused, and the package's own code answers: `whyNot()` says which of those it
+was, in words for a log, so a version that slipped is seen. The call made last
+decides, whichever settles first.
 
-Checking an ID token and signing are parts of the module a build may leave
-out: a Worker that verifies vendors' deliveries builds it with `webhook` and
-without `webhook-id-token` and `webhook-sign`, and carries no rules of an ID
-token and no signer. With such a module `verify` and the rest use it, and
-`checkIdToken`, `screenIdToken`, `verifyBotFramework` and `sign` answer with
-the package's own code, to the same tokens and headers;
-`whyNotCheckingIdTokens()` and `whyNotSigning()` say why. `screenIdToken`
-stays synchronous either way: it reads no key, and is answered before one is
-fetched.
+Checking an ID token and signing are parts of the module a build may leave out:
+a Worker that verifies vendors' deliveries builds it with `webhook` and without
+`webhook-id-token` and `webhook-sign`, and carries no rules of an ID token and
+no signer. With such a module `verify` and the rest use it, and `checkIdToken`,
+`screenIdToken`, `verifyBotFramework`, `botFrameworkEndorsement` and `sign`
+answer with the package's own code, to the same tokens and headers;
+`whyNotCheckingIdTokens()` and `whyNotSigning()` say why. `screenIdToken` stays
+synchronous either way: it reads no key, and is answered before one is fetched.
 
-`once` hands the module the delivery it verified. A `Verified` that the module
-did not make, such as one written out by hand or a token the package's own
-code checked, is accepted by the package's own code, which answers the same.
-An `until` that is no time is refused, as a `TypeError`, with or without the
-module. A time is one the Rust crate's clock names, from the year -9999 to the
-year 9999, with or without the module: a time a clock tells outside them, or
-one that is no time, is read as the earliest of them, which is outside every
-tolerance, and an `until` outside them as the nearest. A token that expires
-past them is accepted until the last of them. A token's times are whole
+`once` and `release` hand the module the delivery it verified. A `Verified` that
+the module did not make, such as one written out by hand or a token the
+package's own code checked, is accepted by the package's own code, which answers
+the same. An `until` that is no time is refused, as a `TypeError`, with or
+without the module. A time is one the Rust crate's clock names, from the year
+-9999 to the year 9999, with or without the module: a time a clock tells outside
+them, or one that is no time, is read as the earliest of them, which is outside
+every tolerance, and an `until` outside them as the nearest. A token that
+expires past them is accepted until the last of them. A token's times are whole
 seconds, and the time a clock tells is read as the whole second it is in,
 rounded down, before 1970 too. The module is handed the time with the request,
 so with it the clock is read once, as the request is made.

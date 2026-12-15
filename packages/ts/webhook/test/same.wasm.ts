@@ -7,7 +7,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { built } from '../../tools/module.ts';
-import { type Verified, Refused, once, useWasm, verify } from '../src/index.ts';
+import { type Verified, Refused, once, release, useWasm, verify } from '../src/index.ts';
 
 const module = await built('webhook');
 const secret = ['whsec', 'wasm', 'only'].join('_');
@@ -62,6 +62,40 @@ test('a delivery is verified, with its time, and accepted once, as without the m
         [(ours as Verified).id, new Date('2026-01-01T00:05:00Z')],
         [(ours as Verified).id, new Date('2026-01-01T00:05:00Z')],
     ]);
+});
+
+test('a delivery released through the module is accepted again, and a failure is unkept', async () => {
+    expect(await useWasm(module)).toBe(true);
+    const verified = await verify('stripe', {
+        ...(await stripe()),
+        keys: [{ secret: Secret.of(secret) }],
+        clock: new StoppedClock(NOW),
+    });
+    const held = new Set<string>();
+    const asked: string[] = [];
+    const seen = {
+        insert: (id: string) => Promise.resolve(!held.has(id) && Boolean(held.add(id))),
+        release: (id: string) => {
+            asked.push(id);
+            held.delete(id);
+            return Promise.resolve();
+        },
+    };
+    await once(verified, seen, NOW);
+    await expect(once(verified, seen, NOW)).rejects.toMatchObject({ kind: 'replayed' });
+    await expect(release(verified, seen)).resolves.toBeUndefined();
+    expect(await once(verified, seen, NOW)).toBe(verified);
+    expect(asked).toEqual([verified.id]);
+    const failing = {
+        release: () => Promise.reject(new TypeError(`postgres://app:${secret}@db is down`)),
+    };
+    const unkept = await release(verified, failing).catch((error: unknown) => error);
+    expect(unkept).toBeInstanceOf(Refused);
+    expect((unkept as Error).message).toBe(
+        'whether the delivery was accepted before could not be kept: TypeError: postgres://[REDACTED]@db is down',
+    );
+    // A store that cannot be asked fails as one that throws does.
+    await expect(release(verified, {} as typeof seen)).rejects.toMatchObject({ kind: 'unkept' });
 });
 
 test('a refusal is the same, its words included', async () => {

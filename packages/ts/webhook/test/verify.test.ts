@@ -6,7 +6,16 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { all } from '../src/delivery.ts';
-import { type Delivery, type Kind, type Vendor, Refused, vendors, verify } from '../src/index.ts';
+import {
+    type Delivery,
+    type Kind,
+    MOST_SIGNATURES,
+    MOST_TOLERANCE,
+    type Vendor,
+    Refused,
+    vendors,
+    verify,
+} from '../src/index.ts';
 import { KINDS, TIMING_NAMES, type Timing } from '../src/refused.ts';
 
 const body = new TextEncoder().encode('{"id":1}');
@@ -147,6 +156,94 @@ test('the clock is read once a signature holds, and only for a signed time', asy
     expect(await read(github, [['x-sig', await signature(body)]])).toEqual([true, 0]);
 });
 
+test("a caller's tolerance takes the vendor's place, in whole seconds within the most", async () => {
+    const at = now.getTime() / 1000;
+    const signed = await signature(new TextEncoder().encode(`${at}.{"id":1}`));
+    const headers: [string, string][] = [['s', `t=${at},v1=${signed}`]];
+    const stamped = { kind: 'stamped', header: 's' } as const;
+    const later = (seconds: number) => new StoppedClock(new Date(now.getTime() + seconds * 1000));
+    const until = (seconds: number) => new Date(now.getTime() + seconds * 1000);
+    await expect(
+        verify(stamped, await delivery({ headers, clock: later(400) })),
+    ).rejects.toMatchObject({ kind: 'outside_tolerance', timing: 'expired' });
+    for (const [tolerance, kept] of [
+        [600, 600],
+        [600.9, 600],
+        [1e9, MOST_TOLERANCE],
+        [Number.POSITIVE_INFINITY, MOST_TOLERANCE],
+    ] as const) {
+        expect(
+            await verify(stamped, await delivery({ headers, clock: later(400), tolerance })),
+        ).toMatchObject({ until: until(kept) });
+    }
+    for (const tolerance of [0, -5, Number.NEGATIVE_INFINITY]) {
+        expect(await verify(stamped, await delivery({ headers, tolerance }))).toMatchObject({
+            until: until(0),
+        });
+        await expect(
+            verify(stamped, await delivery({ headers, clock: later(1), tolerance })),
+        ).rejects.toMatchObject({ kind: 'outside_tolerance' });
+    }
+    await expect(
+        verify(stamped, await delivery({ headers, clock: later(-61), tolerance: 60 })),
+    ).rejects.toMatchObject({ kind: 'outside_tolerance', timing: 'issued_ahead' });
+    // A scheme that signs no time is the same with any.
+    const plain = await delivery({ tolerance: 0, clock: later(1e6) });
+    await expect(verify(github, plain)).resolves.toMatchObject({ until: null });
+    for (const tolerance of [Number.NaN, '600' as unknown as number]) {
+        await expect(verify(stamped, await delivery({ headers, tolerance }))).rejects.toThrow(
+            new TypeError('a tolerance is a number of seconds, and this is none'),
+        );
+    }
+});
+
+test("a caller's bound on the signatures refuses a delivery that carries more before any is read", async () => {
+    const at = now.getTime() / 1000;
+    const signed = await signature(new TextEncoder().encode(`${at}.{"id":1}`));
+    const wrong = '00'.repeat(32);
+    const stamped = { kind: 'stamped', header: 's' } as const;
+    const carrying = (...entries: string[]): [string, string][] => [
+        ['s', [`t=${at}`, ...entries].join(',')],
+    ];
+    const three = carrying(`v1=${wrong}`, `v1=${wrong}`, `v1=${signed}`);
+    await expect(verify(stamped, await delivery({ headers: three }))).resolves.toBeDefined();
+    await expect(
+        verify(stamped, await delivery({ headers: three, mostSignatures: 3 })),
+    ).resolves.toBeDefined();
+    await expect(
+        verify(stamped, await delivery({ headers: three, mostSignatures: 2 })),
+    ).rejects.toEqual(new Refused('malformed', 's'));
+    // One that is not even a signature counts against the bound before it is decoded.
+    const unread = carrying('v1=!', 'v1=!', `v1=${signed}`);
+    await expect(
+        verify(stamped, await delivery({ headers: unread, mostSignatures: 2 })),
+    ).rejects.toEqual(new Refused('malformed', 's'));
+    // Those of another version are passed over, and not counted.
+    const versions = carrying(`v0=${wrong}`, `v0=${wrong}`, `v1=${signed}`);
+    await expect(
+        verify(stamped, await delivery({ headers: versions, mostSignatures: 0 })),
+    ).resolves.toBeDefined();
+    await expect(
+        verify(stamped, await delivery({ headers: three, mostSignatures: 0 })),
+    ).rejects.toEqual(new Refused('malformed', 's'));
+    // Past the most, the bound is the most, and without one the rest are passed over.
+    const many = carrying(
+        ...Array.from({ length: MOST_SIGNATURES }, () => `v1=${wrong}`),
+        `v1=${signed}`,
+    );
+    await expect(
+        verify(stamped, await delivery({ headers: many, mostSignatures: 100 })),
+    ).rejects.toEqual(new Refused('malformed', 's'));
+    await expect(verify(stamped, await delivery({ headers: many }))).rejects.toMatchObject({
+        kind: 'wrong_signature',
+    });
+    for (const most of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '2' as unknown as number]) {
+        await expect(
+            verify(stamped, await delivery({ headers: three, mostSignatures: most })),
+        ).rejects.toThrow(new TypeError('the most signatures is a whole number, and this is none'));
+    }
+});
+
 test('a stamped scheme names its signatures by the label it is given', async () => {
     const at = now.getTime() / 1000;
     const signed = await signature(new TextEncoder().encode(`${at}.{"id":1}`));
@@ -207,6 +304,10 @@ test('a name that is no vendor verifies nothing', async () => {
 
 test('the catalogue and the refusals are the Rust crate’s, and say what it says', () => {
     const rust = tables('webhook');
+    expect([MOST_TOLERANCE, MOST_SIGNATURES]).toEqual([
+        rust['MOST_TOLERANCE'],
+        rust['MOST_SIGNATURES'],
+    ]);
     const refusals = rust['REFUSALS'] as [Kind, string][];
     expect([...vendors].sort()).toEqual((rust['VENDORS'] as string[]).toSorted());
     expect(KINDS).toEqual(refusals.map(([kind]) => kind));

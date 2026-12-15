@@ -10,12 +10,15 @@ import { afterEach, expect, test } from 'vitest';
 import {
     type Seen,
     type Verified,
+    BotFrameworkEndorsement,
     IdToken,
     PrivateKey,
     Refused,
     Unsigned,
+    botFrameworkEndorsement,
     checkIdToken,
     once,
+    release,
     screenIdToken,
     sign,
     useWasm,
@@ -26,6 +29,7 @@ import {
     whyNotCheckingIdTokens,
     whyNotSigning,
 } from '../src/index.ts';
+import { endorsement as ownEndorsement } from '../src/bot-framework.ts';
 import { checkIdToken as ownCheck, screenIdToken as ownScreen } from '../src/id-token.ts';
 import { sign as ownSign } from '../src/sign.ts';
 import { VERSION } from '../src/wasm.ts';
@@ -40,6 +44,7 @@ interface Asked {
     readonly secrets?: readonly string[];
     readonly body?: Uint8Array;
     readonly until?: string;
+    readonly released?: true;
 }
 
 /** A module that records what it is asked, and answers `proven`, or throws `failure`. */
@@ -95,7 +100,17 @@ function fake(
                 verified: () => verified,
             };
         },
-        once: (given: unknown, seen: Seen, until: string) => {
+        botFrameworkEndorsement: (jwks: string, channel: string) => {
+            asked.push({ request: { jwks: JSON.parse(jwks) as unknown, channel } });
+            answer();
+            return JSON.stringify({ endorsed: ['a', null], passed_over: ['b'] });
+        },
+        release: (given: unknown, seen: Pick<Seen, 'release'>) => {
+            asked.push({ released: true });
+            expect(given).toBe(handle);
+            return seen.release('acme:1');
+        },
+        once: (given: unknown, seen: Pick<Seen, 'insert'>, until: string) => {
             asked.push({ until });
             expect(given).toBe(handle);
             return seen.insert('acme:1', new Date(until)).then((fresh) => {
@@ -171,6 +186,10 @@ test('a delivery is handed over as the module reads it', async () => {
         clock: new StoppedClock(new Date(-1e15)),
     });
     await verify('github', { ...delivery, clock: new StoppedClock(new Date(1e15)) });
+    // A tolerance and a bound are handed over as the package's own code takes them.
+    await verify('stripe', { ...delivery, tolerance: 600.9, mostSignatures: 2 });
+    await verify('stripe', { ...delivery, tolerance: -1, mostSignatures: 0 });
+    await verify('stripe', { ...delivery, tolerance: 1e9, mostSignatures: 100 });
     expect(asked.map(({ request }) => request)).toEqual([
         {
             vendor: 'stripe',
@@ -204,9 +223,21 @@ test('a delivery is handed over as the module reads it', async () => {
             keys: [{ secret: 0, id: 'k' }],
             now: '-009999-01-02T01:59:59.000Z',
         },
+        ...[
+            [600, 2],
+            [0, 1],
+            [1200, 16],
+        ].map(([tolerance, most]) => ({
+            vendor: 'stripe',
+            headers: [['x', 'y']],
+            keys: [{ secret: 0, id: 'k' }],
+            now: '2026-01-01T00:00:00.000Z',
+            tolerance,
+            most_signatures: most,
+        })),
     ]);
     // Each key is handed beside the request, which names it by its place.
-    expect(asked.map(({ secrets }) => secrets)).toEqual(Array.from({ length: 5 }, () => ['s']));
+    expect(asked.map(({ secrets }) => secrets)).toEqual(Array.from({ length: 8 }, () => ['s']));
     expect(asked[0]?.body).toEqual(body);
     for (const edge of ['-009999-01-02T01:59:59.000Z', '9999-12-30T22:00:00.999Z']) {
         await verify('github', { ...delivery, clock: new StoppedClock(new Date(edge)) });
@@ -221,6 +252,14 @@ test('what is not a delivery is refused as without the module', async () => {
     await expect(verify('stripe', { ...delivery, body: 'a' as never })).rejects.toThrow(
         'the body of a delivery is verified as the bytes that were received',
     );
+    await expect(verify('stripe', { ...delivery, tolerance: Number.NaN })).rejects.toThrow(
+        new TypeError('a tolerance is a number of seconds, and this is none'),
+    );
+    for (const most of [-1, 1.5, Number.NaN]) {
+        await expect(verify('stripe', { ...delivery, mostSignatures: most })).rejects.toThrow(
+            new TypeError('the most signatures is a whole number, and this is none'),
+        );
+    }
     expect(asked).toEqual([]);
 });
 
@@ -508,7 +547,7 @@ test('once hands the module its own delivery, and accepts any other itself', asy
     await useWasm(module);
     const verified = await verify('stripe', delivery);
     const kept: [string, Date][] = [];
-    const seen: Seen = {
+    const seen: Pick<Seen, 'insert'> = {
         insert: (id, until) => {
             kept.push([id, until]);
             return Promise.resolve(kept.length === 1);
@@ -544,6 +583,47 @@ test('once hands the module its own delivery, and accepts any other itself', asy
     expect(asked).toHaveLength(before);
     await useWasm(undefined);
     expect(await once(verified, { insert: () => Promise.resolve(true) }, NOW)).toBe(verified);
+    expect(asked).toHaveLength(before);
+});
+
+test('release hands the module its own delivery, and releases any other itself', async () => {
+    const { module, asked } = fake();
+    await useWasm(module);
+    const verified = await verify('stripe', delivery);
+    const released: string[] = [];
+    const seen = {
+        release: (id: string) => {
+            released.push(id);
+            return Promise.resolve();
+        },
+    };
+    await release(verified, seen);
+    expect(released).toEqual(['acme:1']);
+    expect(asked.at(-1)).toEqual({ released: true });
+    // What the store threw is said as the package's own code says it, which the module keeps none of.
+    const failing = {
+        release: () => Promise.reject(new Error('redis://app:hunter2@cache is down')),
+    };
+    const unkept = await release(verified, failing).catch((error: unknown) => error);
+    expect(unkept).toMatchObject({ kind: 'unkept', name: 'Refused' });
+    expect((unkept as Error).message).toBe(
+        'whether the delivery was accepted before could not be kept: Error: redis://[REDACTED]@cache is down',
+    );
+    // A module that fails on its own is the package's failure, in its words.
+    await useWasm({
+        ...module,
+        release: () => Promise.reject(failed('request', 'the answer is not one')),
+    });
+    const again = await verify('stripe', delivery);
+    await expect(release(again, seen)).rejects.toThrow(new TypeError('the answer is not one'));
+    // A delivery the module did not verify, such as one written out by hand, is the package's own.
+    const own: Verified = { scheme: 'acme', proof: 'signed', id: 'acme:2', until: null };
+    const before = asked.length;
+    await release(own, seen);
+    await release({ ...own, id: null }, seen);
+    await useWasm(undefined);
+    await release(verified, seen);
+    expect(released).toEqual(['acme:1', 'acme:2', 'acme:1']);
     expect(asked).toHaveLength(before);
 });
 
@@ -638,6 +718,10 @@ test('a module that verifies and does not check ID tokens is used for the one, a
             'the module exports no checkBotFramework: it is not started, or was built without webhook-id-token',
         ],
         [
+            { ...module, botFrameworkEndorsement: undefined },
+            'the module exports no botFrameworkEndorsement: it is not started, or was built without webhook-id-token',
+        ],
+        [
             {
                 ...module,
                 versions: () =>
@@ -706,6 +790,33 @@ test('a Bot Framework delivery is handed over with its keys, its cloud and its b
     const cloud = 'moon' as 'public';
     await expect(verifyBotFramework({ ...delivery, cloud })).rejects.toThrow(TypeError);
     expect(asked).toHaveLength(2);
+});
+
+test("a key set's endorsement is handed over with its channel, and read back", async () => {
+    const { module, asked } = fake();
+    await useWasm(module);
+    const jwks = { keys: [{ kid: 'a', endorsements: ['msteams'] }] };
+    const answered = botFrameworkEndorsement(jwks, 'msteams');
+    expect(answered).toBeInstanceOf(BotFrameworkEndorsement);
+    expect(answered).toEqual(new BotFrameworkEndorsement(['a', null], ['b']));
+    expect(answered.passesOver('b')).toBe(true);
+    expect(answered.passesOver('a')).toBe(false);
+    botFrameworkEndorsement(undefined, 'skype');
+    expect(asked.map(({ request }) => request)).toEqual([
+        { jwks, channel: 'msteams' },
+        { jwks: null, channel: 'skype' },
+    ]);
+    const refusing = fake(undefined, failed('unusable_key', 'the key cannot be used'));
+    await useWasm(refusing.module);
+    expect(() => botFrameworkEndorsement(jwks, 'msteams')).toThrow(
+        expect.objectContaining({ kind: 'unusable_key', name: 'Refused' }),
+    );
+    // Without the module, the package answers on its own.
+    await useWasm(undefined);
+    expect(botFrameworkEndorsement(jwks, 'msteams')).toEqual(ownEndorsement(jwks, 'msteams'));
+    expect(() => botFrameworkEndorsement(null, 'msteams')).toThrow(
+        expect.objectContaining({ kind: 'unusable_key', name: 'Refused' }),
+    );
 });
 
 test('a delivery to sign is handed over as the module reads it, and its headers read back', async () => {

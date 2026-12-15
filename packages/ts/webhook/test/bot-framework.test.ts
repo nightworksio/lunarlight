@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { tables, vectorsOf } from '../../tools/files.ts';
 import { fields, list, text } from '../../tools/vectors.ts';
-import { cloudOf, endorsed } from '../src/bot-framework.ts';
+import { cloudOf, endorsed, endorsement } from '../src/bot-framework.ts';
 import {
     BOT_FRAMEWORK_CLOUDS,
     BOT_FRAMEWORK_LEEWAY,
@@ -89,6 +89,44 @@ describe('the keys endorsed for a channel', () => {
         const many = (count: number) => ({ keys: Array.from({ length: count }, () => ({})) });
         expect(endorsed(many(64), 'msteams').keys).toEqual([]);
         expect(() => endorsed(many(65), 'msteams')).toThrow(new Refused('unusable_key'));
+    });
+
+    test('leave out the ids of the keys published for other channels, each once', () => {
+        const sorted = endorsement(set, 'msteams');
+        // None of these keys is one crypto reads, so none is endorsed as a key to check with.
+        expect(sorted.endorsed).toEqual([]);
+        expect(sorted.passedOver).toEqual(['web', 'none', 'text', 'cased', 'numbered', 'bare']);
+        expect(sorted.passesOver('web')).toBe(true);
+        expect(sorted.passesOver('teams')).toBe(false);
+        expect(sorted.passesOver('elsewhere')).toBe(false);
+        const twice = {
+            keys: [key('web', ['webchat']), key('teams', ['msteams']), key('web', [])],
+        };
+        expect(endorsement(twice, 'msteams').passedOver).toEqual(['web']);
+        // An id an endorsed key has as well may be that key's, and is not left out.
+        const shared = { keys: [key('teams', ['webchat']), key('teams', ['msteams'])] };
+        expect(endorsement(shared, 'msteams').passedOver).toEqual([]);
+        expect(
+            endorsement({ keys: [{ endorsements: [] }, { kid: 7 }] }, 'msteams').passedOver,
+        ).toEqual([]);
+        for (const none of [[], {}, null, undefined]) {
+            expect(() => endorsement(none, 'msteams')).toThrow(new Refused('unusable_key'));
+        }
+    });
+
+    test('name the keys read for the channel by their ids, and one with none as null', () => {
+        const published = fields(given['jwks']);
+        const [first] = list(published['keys']);
+        const unnamed = Object.fromEntries(
+            Object.entries(fields(first)).filter(([name]) => name !== 'kid'),
+        );
+        const read = endorsement(
+            { keys: [first, unnamed, { ...fields(first), kty: 'moon', kid: 'moon' }] },
+            'msteams',
+        );
+        expect(read.endorsed).toEqual([fields(first)['kid'], null]);
+        expect(read.passedOver).toEqual([]);
+        expect(endorsement(published, 'emulator').endorsed).toEqual([]);
     });
 });
 

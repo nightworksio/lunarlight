@@ -32,6 +32,12 @@ vi.mock('../src/sign.ts', async (original) => ({
 vi.mock('../src/verified.ts', () => ({
     once: () => Promise.reject(new Error("the package's own once answered")),
 }));
+vi.mock('../src/bot-framework.ts', async (original) => ({
+    ...(await original<typeof import('../src/bot-framework.ts')>()),
+    endorsement: () => {
+        throw new Error("the package's own endorsement answered");
+    },
+}));
 
 /**
  * Whether a vector is of an ID token or of the Bot Framework's, which only a module that checks an

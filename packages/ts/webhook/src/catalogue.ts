@@ -14,6 +14,8 @@ export interface Row {
     readonly id?: string;
     /** The header that names the key and the algorithm, where a customer may choose them. */
     readonly settings?: string;
+    /** The most signatures a delivery may carry, where the caller bounds them. */
+    readonly mostSignatures?: number;
 }
 
 /** What proves a delivery. A `token` is the key itself, sent along. */

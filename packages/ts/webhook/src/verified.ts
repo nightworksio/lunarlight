@@ -43,6 +43,13 @@ export interface Seen {
      * two steps, two copies that arrive together are both new.
      */
     insert(id: string, until: Date): Promise<boolean>;
+
+    /**
+     * Forgets `id`, so that the next delivery that carries it is new: one whose handling failed,
+     * which its sender sends again. An id that is not remembered, or no longer, is forgotten
+     * already, and that is no error.
+     */
+    release(id: string): Promise<void>;
 }
 
 /**
@@ -52,14 +59,19 @@ export interface Seen {
  * For a vendor that signs no time, a captured delivery is refused for exactly as long as it
  * is remembered.
  *
- * A delivery is remembered before it is handled. A handler that fails has to try again on its
- * own: the vendor's next attempt is refused where its signed id, or all it signs, is the same.
+ * A delivery is remembered before it is handled. Where handling fails, {@link release} forgets it,
+ * so the vendor's next attempt is accepted; until then, that attempt is refused where its signed
+ * id, or all it signs, is the same.
  *
  * @throws {@link Refused} where the delivery was accepted before, where nothing says which
  * delivery it is, and where the store fails: a delivery that may be a replay is not accepted.
  * What a store fails with is the store's to log, because it may name a password.
  */
-export async function once(verified: Verified, seen: Seen, until: Date): Promise<Verified> {
+export async function once(
+    verified: Verified,
+    seen: Pick<Seen, 'insert'>,
+    until: Date,
+): Promise<Verified> {
     if (verified.id === null) {
         throw new Refused('unidentified');
     }
@@ -72,7 +84,27 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
     return verified;
 }
 
-async function insert(seen: Seen, id: string, until: Date): Promise<boolean> {
+/**
+ * Forgets the delivery in `seen`, which {@link once} remembered, so that the vendor's next attempt
+ * is accepted: for a delivery whose handling failed before anything it did was kept. One released
+ * after that is handled twice. A delivery that names no id was never remembered, and nothing is
+ * asked of the store.
+ *
+ * @throws {@link Refused} of kind `unkept` where the store fails: the delivery may still be
+ * remembered, and the vendor's next attempt refused as a replay.
+ */
+export async function release(verified: Verified, seen: Pick<Seen, 'release'>): Promise<void> {
+    if (verified.id === null) {
+        return;
+    }
+    try {
+        await seen.release(verified.id);
+    } catch (error) {
+        throw unkept(error);
+    }
+}
+
+async function insert(seen: Pick<Seen, 'insert'>, id: string, until: Date): Promise<boolean> {
     try {
         return await seen.insert(id, until);
     } catch (error) {

@@ -10,6 +10,7 @@ import {
     addressed,
     all,
     bodyHash,
+    bounded,
     claimed,
     content,
     exposed,
@@ -30,7 +31,8 @@ import type { Verified } from './verified.ts';
  * @throws {@link Refused}, which says why the delivery is refused.
  */
 export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promise<Verified> {
-    const [name, vendor] = row(scheme);
+    const [name, listed] = row(scheme);
+    const vendor = bounded(listed, delivery);
     // Read once, because what a caller can be iterated over may be so only once.
     const headers = Array.from(delivery.headers);
     const received = { ...delivery, headers, body: bytes(delivery.body) };

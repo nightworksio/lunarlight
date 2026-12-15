@@ -83,6 +83,7 @@ test('a refusal shows no key, with the package’s own code and with a module', 
         },
         verifyToken: () => undefined,
         once: () => undefined,
+        release: () => undefined,
     };
     for (const module of [undefined, refusing]) {
         expect(await useWasm(module)).toBe(module !== undefined);
@@ -115,6 +116,7 @@ test('a module is handed the keys beside the request, and the empty text for wha
         },
         verifyToken: () => undefined,
         once: () => undefined,
+        release: () => undefined,
     };
     expect(await useWasm(module)).toBe(true);
     const keys = [...delivery.keys, { secret: VALUE }] as unknown as Delivery['keys'];

@@ -2,7 +2,7 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
-import { type Seen, type Verified, once } from '../src/index.ts';
+import { type Seen, type Verified, once, release } from '../src/index.ts';
 
 const at = (second: number) => new Date(second * 1000);
 
@@ -22,6 +22,10 @@ function noted(): Seen & { readonly kept: Map<string, Date> } {
             kept.set(id, until);
             return Promise.resolve(fresh);
         },
+        release: (id) => {
+            kept.delete(id);
+            return Promise.resolve();
+        },
     };
 }
 
@@ -31,6 +35,33 @@ test('a delivery is accepted once', async () => {
     expect(await once(one, seen, at(10))).toBe(one);
     await expect(once(one, seen, at(10))).rejects.toMatchObject({ kind: 'replayed' });
     await expect(once(delivery('acme:2'), seen, at(10))).resolves.toBeDefined();
+});
+
+test('a delivery released is accepted again, and one with no id asks nothing', async () => {
+    const seen = noted();
+    const one = delivery('acme:1');
+    await once(one, seen, at(10));
+    await release(one, seen);
+    expect(await once(one, seen, at(10))).toBe(one);
+    // One forgotten already, or never remembered, is released all the same.
+    await release(delivery('acme:2'), seen);
+    expect(Array.from(seen.kept.keys())).toEqual(['acme:1']);
+    const asking = { release: () => Promise.reject(new Error('asked')) };
+    await expect(release(delivery(null), asking)).resolves.toBeUndefined();
+});
+
+test('a delivery that may still be remembered is said so, and what the store said is not shown', async () => {
+    const failing = {
+        release: () => Promise.reject(new Error('redis://app:hunter2@cache is down')),
+    };
+    const refused: unknown = await release(delivery('acme:1'), failing).catch(
+        (error: unknown) => error,
+    );
+    expect(refused).toMatchObject({ kind: 'unkept' });
+    expect((refused as Error).message).toBe(
+        'whether the delivery was accepted before could not be kept: Error: redis://[REDACTED]@cache is down',
+    );
+    expect(inspect(refused, { showHidden: true })).not.toContain('hunter2');
 });
 
 test('it is remembered for as long as its time is accepted', async () => {

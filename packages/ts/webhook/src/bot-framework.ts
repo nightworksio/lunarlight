@@ -86,14 +86,83 @@ export function cloudOf(given: BotFrameworkCloud = 'public'): BotFrameworkCloud 
 export function endorsed(jwks: unknown, channel: string): { readonly keys: unknown[] } {
     setOf(jwks);
     const listed = (jwks as { readonly keys: readonly unknown[] }).keys;
-    return {
-        keys: listed.filter((key) => {
-            // A key that is no object, which the set passes over, has no endorsements either.
-            const named = (key as { readonly endorsements?: unknown } | null | undefined)
-                ?.endorsements;
-            return Array.isArray(named) && named.includes(channel);
-        }),
-    };
+    return { keys: listed.filter((key) => endorses(key, channel)) };
+}
+
+/** Whether the key `key`, as the set lists it, is endorsed for `channel`. */
+function endorses(key: unknown, channel: string): boolean {
+    // A key that is no object, which the set passes over, has no endorsements either.
+    const named = (key as { readonly endorsements?: unknown } | null | undefined)?.endorsements;
+    return Array.isArray(named) && named.includes(channel);
+}
+
+/** The `kid` of the key `key`, as the set lists it, where it names one in text. */
+function idOf(key: unknown): string | undefined {
+    const id = (key as { readonly kid?: unknown } | null | undefined)?.kid;
+    return typeof id === 'string' ? id : undefined;
+}
+
+/**
+ * The keys of the Bot Framework's key set endorsed for one channel, and the ids of those it
+ * publishes that are not, as `botFrameworkEndorsement` answers them.
+ *
+ * A token signed with a key of neither is signed with one the framework does not publish, or not
+ * yet: the sign to fetch the set again, now and then. One signed with a key passed over is signed
+ * with one the framework publishes for other channels alone, and no fetch changes that.
+ */
+export class BotFrameworkEndorsement {
+    /**
+     * The `kid` of each key endorsed for the channel that was read, in the order the set lists
+     * them, `null` for one that names none: the keys a token from the channel is checked with.
+     */
+    readonly endorsed: readonly (string | null)[];
+    /**
+     * The `kid` of each key the set publishes that is not endorsed for the channel, each once, in
+     * the order the set lists them. An id that a key endorsed for the channel has as well is not
+     * among them, and a key with no id is not named.
+     */
+    readonly passedOver: readonly string[];
+
+    constructor(endorsed: readonly (string | null)[], passedOver: readonly string[]) {
+        this.endorsed = endorsed;
+        this.passedOver = passedOver;
+    }
+
+    /**
+     * Whether `keyId` names a key the set publishes for other channels alone: a token that names
+     * one, as `screenIdToken` reads its `keyId`, is `unknown_key` for the channel, and is not
+     * the sign to fetch the set again.
+     */
+    passesOver(keyId: string): boolean {
+        return this.passedOver.includes(keyId);
+    }
+}
+
+/**
+ * The keys of the framework's set `jwks`, as it publishes them, parsed, that are endorsed for the
+ * channel `channel`, as {@link endorsed} keeps them, and the ids of the keys it publishes for other
+ * channels alone, or for none.
+ *
+ * @throws `Refused` of kind `unusable_key` where the set is not one, as {@link endorsed} does.
+ */
+export function endorsement(jwks: unknown, channel: string): BotFrameworkEndorsement {
+    const kept = endorsed(jwks, channel);
+    const listed = (jwks as { readonly keys: readonly unknown[] }).keys;
+    // An id is named once, and not where a key endorsed for the channel has it too: the token that
+    // names it may be signed by that key.
+    const named = new Set(kept.keys.map(idOf));
+    const passedOver: string[] = [];
+    for (const key of listed) {
+        const id = idOf(key);
+        if (!endorses(key, channel) && id !== undefined && !named.has(id)) {
+            named.add(id);
+            passedOver.push(id);
+        }
+    }
+    const read = setOf(kept)
+        .keys()
+        .map((key) => key.id() ?? null);
+    return new BotFrameworkEndorsement(read, passedOver);
 }
 
 /**

@@ -15,6 +15,7 @@ import {
     type IdTokenScreen,
     type Scheme,
     type Verified,
+    botFrameworkEndorsement,
     checkIdToken,
     once,
     screenIdToken,
@@ -33,6 +34,8 @@ const KNOWN = [
     'body_base64',
     'keys',
     'now',
+    'tolerance',
+    'most_signatures',
     'method',
     'url',
 ];
@@ -42,9 +45,12 @@ export const places: Places = placesNamed('timing');
 
 /** What this package answers for the `input` of a vector. */
 export async function answer(input: Fields): Promise<unknown> {
-    fields(input, [...KNOWN, 'seen', 'openid', 'id_token', 'bot_framework', 'sign']);
+    fields(input, [...KNOWN, 'seen', 'openid', 'id_token', 'bot_framework', 'endorsement', 'sign']);
     if (input['sign'] !== undefined) {
         return signed(input['sign']);
+    }
+    if (input['endorsement'] !== undefined) {
+        return endorsement(input['endorsement']);
     }
     const answered =
         input['id_token'] !== undefined
@@ -164,6 +170,13 @@ async function framed(input: Fields): Promise<Verified> {
     return seenOnce(input, checked.verified, now);
 }
 
+/** The ids of the keys of a set endorsed for a channel, and of those passed over. */
+function endorsement(given: unknown): unknown {
+    const { jwks, channel } = fields(given, ['jwks', 'channel']);
+    const sorted = botFrameworkEndorsement(jwks, text(channel));
+    return { endorsed: sorted.endorsed, passed_over: sorted.passedOver };
+}
+
 /** `verified`, asked to be new where the input lists what was seen. */
 function seenOnce(input: Fields, verified: Verified, now: Date): Promise<Verified> | Verified {
     if (input['seen'] === undefined) {
@@ -185,6 +198,8 @@ async function delivered(input: Fields): Promise<Verified> {
         }),
         clock: new StoppedClock(now),
         sent: method === undefined || url === undefined ? undefined : { method, url },
+        tolerance: numberOf(input['tolerance']),
+        mostSignatures: numberOf(input['most_signatures']),
     });
     return seenOnce(input, verified, now);
 }
@@ -242,6 +257,14 @@ export function scheme(input: Fields): (typeof vendors)[number] | Scheme {
         return { kind, header, prefix: text(given['prefix']), hash, encoding };
     }
     throw new TypeError(`${JSON.stringify(given)} is no scheme`);
+}
+
+/** The number `value` is, or nothing where it is absent. */
+function numberOf(value: unknown): number | undefined {
+    if (value !== undefined && typeof value !== 'number') {
+        throw new TypeError(`${JSON.stringify(value)} is no number`);
+    }
+    return value;
 }
 
 /** The text `value` is, held as a secret, or nothing where it is absent. */

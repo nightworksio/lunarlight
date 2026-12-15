@@ -11,10 +11,16 @@ import {
     translated,
 } from '@nightworksio/lunarlight-handoff';
 
-import { type BotFrameworkDelivery, botFrameworkCheck, cloudOf } from './bot-framework.ts';
+import {
+    type BotFrameworkDelivery,
+    BotFrameworkEndorsement,
+    botFrameworkCheck,
+    cloudOf,
+    endorsement as ownEndorsement,
+} from './bot-framework.ts';
 import { type Scheme, type Vendor, row } from './catalogue.ts';
 import { instant, nearest } from './clock.ts';
-import { type Delivery, type Received, exposed } from './delivery.ts';
+import { type Delivery, type Received, exposed, mostOf, toleranceOf } from './delivery.ts';
 import {
     IdToken,
     type IdTokenCheck,
@@ -37,7 +43,13 @@ import {
     sign as ownSign,
     bodyOf,
 } from './sign.ts';
-import { type Seen, type Verified, once as ownOnce, unkept } from './verified.ts';
+import {
+    type Seen,
+    type Verified,
+    once as ownOnce,
+    release as ownRelease,
+    unkept,
+} from './verified.ts';
 import { verify as ownVerify } from './verify.ts';
 
 /**
@@ -56,7 +68,12 @@ interface Module {
     readonly versions: () => string;
     readonly verify: (request: string, body: Uint8Array, secrets: string[]) => Handle;
     readonly verifyToken: (request: string, secrets: string[]) => Handle;
-    readonly once: (verified: Handle, seen: Seen, until: string) => Promise<unknown>;
+    readonly once: (
+        verified: Handle,
+        seen: Pick<Seen, 'insert'>,
+        until: string,
+    ) => Promise<unknown>;
+    readonly release: (verified: Handle, seen: Pick<Seen, 'release'>) => Promise<unknown>;
 }
 
 /**
@@ -68,6 +85,7 @@ interface IdTokens {
     readonly checkIdToken: (request: string, secrets: string[]) => Checked;
     readonly screenIdToken: (request: string, secrets: string[]) => string;
     readonly checkBotFramework: (request: string, secrets: string[]) => Checked;
+    readonly botFrameworkEndorsement: (jwks: string, channel: string) => string;
 }
 
 /**
@@ -90,13 +108,14 @@ interface Checked {
     verified(): Handle;
 }
 
-const taken = handoff<Module>('webhook', VERSION, ['verify', 'verifyToken', 'once']);
+const taken = handoff<Module>('webhook', VERSION, ['verify', 'verifyToken', 'once', 'release']);
 
 /** The module that checks an ID token, which a module that verifies may not be: see {@link IdTokens}. */
 const checking = handoff<IdTokens>('webhook-id-token', VERSION, [
     'checkIdToken',
     'screenIdToken',
     'checkBotFramework',
+    'botFrameworkEndorsement',
 ]);
 
 /** The module that signs, which a module that verifies may not be: see {@link Signing}. */
@@ -172,6 +191,10 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
         // The keys, each handed to the module beside the request and to nothing else.
         keys: delivery.keys.map((key) => ({ secret: lent(exposed(key), secrets), id: key.id })),
         now: told(delivery.clock),
+        // Each bound as the package's own code takes it, so the module is handed one it reads.
+        tolerance: delivery.tolerance === undefined ? undefined : toleranceOf(delivery.tolerance),
+        most_signatures:
+            delivery.mostSignatures === undefined ? undefined : mostOf(delivery.mostSignatures),
         method: delivery.sent?.method,
         url: delivery.sent?.url,
     };
@@ -317,6 +340,29 @@ export async function verifyBotFramework(delivery: BotFrameworkDelivery): Promis
     return tokenOf(through(() => asked.checkBotFramework(JSON.stringify(request), secrets)));
 }
 
+/**
+ * The keys of the Bot Framework's set `jwks`, as it publishes them, parsed, that are endorsed for
+ * the channel `channel`, such as `msteams`, and the ids of those it publishes for other channels
+ * alone: a token signed with one of them is `unknown_key` to {@link verifyBotFramework}, as one
+ * signed with a key the framework does not publish is, and {@link BotFrameworkEndorsement.passesOver}
+ * tells the two apart by the `keyId` {@link screenIdToken} reads.
+ *
+ * @throws {@link Refused} of kind `unusable_key` where the set is not one.
+ */
+export function botFrameworkEndorsement(jwks: unknown, channel: string): BotFrameworkEndorsement {
+    const asked = checking.module();
+    if (asked === undefined) {
+        return ownEndorsement(jwks, channel);
+    }
+    // Keys that are not there are none, which is what JSON says with `null`.
+    const written = JSON.stringify(jwks ?? null);
+    const named = JSON.parse(through(() => asked.botFrameworkEndorsement(written, channel))) as {
+        readonly endorsed: readonly (string | null)[];
+        readonly passed_over: readonly string[];
+    };
+    return new BotFrameworkEndorsement(named.endorsed, named.passed_over);
+}
+
 /** The token the module checked, as the package's own {@link IdToken}. */
 function tokenOf(checked: Checked): IdToken {
     const said = JSON.parse(checked.said()) as {
@@ -395,15 +441,20 @@ function stated(given: IdTokenScreen, secrets: string[]): object {
  * For a vendor that signs no time, a captured delivery is refused for exactly as long as it
  * is remembered.
  *
- * A delivery is remembered before it is handled. A handler that fails has to try again on its
- * own: the vendor's next attempt is refused where its signed id, or all it signs, is the same.
+ * A delivery is remembered before it is handled. Where handling fails, {@link release} forgets it,
+ * so the vendor's next attempt is accepted; until then, that attempt is refused where its signed
+ * id, or all it signs, is the same.
  *
  * @throws {@link Refused} where the delivery was accepted before, where nothing says which
  * delivery it is, and where the store fails: a delivery that may be a replay is not accepted.
  * What a store fails with is the store's to log, because it may name a password.
  * @throws `TypeError` where `until` is no time.
  */
-export async function once(verified: Verified, seen: Seen, until: Date): Promise<Verified> {
+export async function once(
+    verified: Verified,
+    seen: Pick<Seen, 'insert'>,
+    until: Date,
+): Promise<Verified> {
     const last = until.getTime();
     if (Number.isNaN(last)) {
         throw new TypeError('a delivery is remembered until a time, and this is none');
@@ -419,7 +470,7 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
     // The module keeps nothing of what a store threw, so the package keeps it here, withheld, and
     // says it as its own code does.
     let failed: Refused | undefined;
-    const watched: Seen = {
+    const watched: Pick<Seen, 'insert'> = {
         insert: async (id, at) => {
             try {
                 return await seen.insert(id, at);
@@ -435,6 +486,42 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
         throw failed ?? translated(error, refusal);
     }
     return verified;
+}
+
+/**
+ * Forgets the delivery in `seen`, which {@link once} remembered, so that the vendor's next attempt
+ * is accepted: for a delivery whose handling failed before anything it did was kept. One released
+ * after that is handled twice. A delivery that names no id was never remembered, and nothing is
+ * asked of the store.
+ *
+ * @throws {@link Refused} of kind `unkept` where the store fails: the delivery may still be
+ * remembered, and the vendor's next attempt refused as a replay. What a store fails with is the
+ * store's to log, because it may name a password.
+ */
+export async function release(verified: Verified, seen: Pick<Seen, 'release'>): Promise<void> {
+    const module = taken.module();
+    const handle = handles.get(verified);
+    if (module === undefined || handle === undefined) {
+        // One the module did not verify is the package's own to release, as it answers the same.
+        return ownRelease(verified, seen);
+    }
+    // The module keeps nothing of what a store threw, so the package keeps it here, withheld.
+    let failed: Refused | undefined;
+    const watched: Pick<Seen, 'release'> = {
+        release: async (id) => {
+            try {
+                await seen.release(id);
+            } catch (error) {
+                failed = unkept(error);
+                throw error;
+            }
+        },
+    };
+    try {
+        await module.release(handle, watched);
+    } catch (error) {
+        throw failed ?? translated(error, refusal);
+    }
 }
 
 /** The place of `value` in `secrets`, to which it is added: how a request names a credential. */
