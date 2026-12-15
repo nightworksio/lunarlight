@@ -9,6 +9,7 @@ use super::*;
 use crate::extract::{Body, Holds, Part, Path, Query, Text};
 use crate::json::Json;
 use crate::log::{Line, kept};
+use crate::testing::answered;
 
 /// The application's context in these tests: a greeting it holds, and how
 /// many times a handler ran.
@@ -33,14 +34,6 @@ fn app() -> App<Context> {
         greeting: "hello",
         ran: AtomicUsize::new(0),
     })
-}
-
-/// The answer of `app` to `request`, which its handlers answer at once.
-fn answered(app: &App<Context>, request: Request<Vec<u8>>) -> Response {
-    let Poll::Ready(response) = poll_once(app.answer(request)) else {
-        panic!("a handler that answers at once answers when it is first polled");
-    };
-    response
 }
 
 /// A request of `method` to `uri` with `body`.

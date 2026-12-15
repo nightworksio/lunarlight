@@ -5,20 +5,11 @@ use std::task::Poll;
 
 use http::header::{AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER};
 use http::{Method, Request, StatusCode};
-use lunarlight_http::{HostName, Listening};
 use lunarlight_port::poll_once;
 use serde_json::Value;
 
-use crate::{App, Cors, Peer, Response};
-
-/// The answer of `app` to `request`, which its handlers and its store
-/// answer at once.
-fn answered<C: Send + Sync + 'static>(app: &App<C>, request: Request<Vec<u8>>) -> Response {
-    let Poll::Ready(response) = poll_once(app.answer(request)) else {
-        panic!("an application whose handlers and store answer at once answers when first polled");
-    };
-    response
-}
+use crate::testing::{answered, kind, listening};
+use crate::{App, Cors, Peer};
 
 /// A request of `method` for `/notes`, with `headers`.
 fn request(method: Method, headers: &[(&str, &str)]) -> Request<Vec<u8>> {
@@ -35,12 +26,6 @@ fn from(mut request: Request<Vec<u8>>, address: [u8; 4]) -> Request<Vec<u8>> {
         .extensions_mut()
         .insert(Peer::new(IpAddr::V4(Ipv4Addr::from(address))));
     request
-}
-
-/// The kind of the problem document `response` holds.
-fn kind(response: &Response) -> String {
-    let document: Value = serde_json::from_slice(response.body()).unwrap();
-    document["kind"].as_str().unwrap().to_owned()
 }
 
 /// An application of notes, which counts how often its handlers ran, and
@@ -60,14 +45,6 @@ fn notes(ran: &Arc<AtomicUsize>) -> App<()> {
         .unwrap()
         .route(Method::OPTIONS, "/notes", counted(ran))
         .unwrap()
-}
-
-/// Where the tests' application listens: `notes.example` and loopback's
-/// names, at 443, over TLS.
-fn listening() -> Listening {
-    Listening::here(443)
-        .encrypted()
-        .named(HostName::new("notes.example").unwrap())
 }
 
 /// The policy that lets `https://app.example` put notes with a JSON body.

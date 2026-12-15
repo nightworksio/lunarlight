@@ -103,6 +103,9 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# The checks the health routes' tests mount: one that answers what it is
+# made with and counts how often it was asked, and one that never answers.
+lunarlight-doctor = { workspace = true, default-features = false, features = ["testing"] }
 # The time the tests' deliveries are judged at, and the zone their jobs'
 # schedules are read in.
 jiff.workspace = true

@@ -8,18 +8,10 @@ use lunarlight_http::HttpError;
 use lunarlight_port::poll_once;
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Received, WebSocket};
-use serde_json::Value;
 
 use super::*;
+use crate::testing::{answered, kind};
 use crate::{App, Held};
-
-/// The answer of `app` to `request`, which its handlers answer at once.
-fn answered<K: crate::Hold>(app: &App<(), K>, request: Request<Vec<u8>>) -> Response {
-    let Poll::Ready(response) = poll_once(app.answer(request)) else {
-        panic!("an application whose handlers answer at once answers when first polled");
-    };
-    response
-}
 
 /// A request of `method` for `/socket`, with `headers`.
 fn asked(method: Method, headers: &[(&str, &str)]) -> Request<Vec<u8>> {
@@ -59,12 +51,6 @@ fn handshake<'a>(
     }
     headers.extend_from_slice(more);
     headers
-}
-
-/// The kind of the problem document `response` holds.
-fn kind(response: &Response) -> String {
-    let document: Value = serde_json::from_slice(response.body()).unwrap();
-    document["kind"].as_str().unwrap().to_owned()
 }
 
 /// What the tests' sockets were sent, and what they were closed with.

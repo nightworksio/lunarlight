@@ -9,10 +9,10 @@ use lunarlight_testkit::{FakeClock, FakeSeen};
 use lunarlight_webhook::{ProofKind, SeenError, vendors};
 
 use super::*;
-use crate::answer::Response;
 use crate::app::App;
 use crate::extract::Text;
 use crate::log::{Line, kept};
+use crate::testing::answered;
 
 /// The delivery the tests send, and its signature by GitHub's scheme
 /// under [`SECRET`]: a hex HMAC-SHA256 of the body.
@@ -49,14 +49,6 @@ fn delivery(uri: &str, signature: Option<&str>, body: &str) -> Request<Vec<u8>> 
         request = request.header("x-hub-signature-256", signature);
     }
     request.body(body.as_bytes().to_vec()).unwrap()
-}
-
-/// The answer of `app` to `request`, which it answers at once.
-fn answered<C: Send + Sync + 'static>(app: &App<C>, request: Request<Vec<u8>>) -> Response {
-    let Poll::Ready(response) = poll_once(app.answer(request)) else {
-        panic!("a delivery checked by fakes is answered when it is first polled");
-    };
-    response
 }
 
 #[test]

@@ -7,22 +7,10 @@ use std::task::Poll;
 
 use http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, CONTENT_TYPE};
 use http::{Method, Request, StatusCode};
-use lunarlight_http::{HostName, Listening};
 use lunarlight_port::poll_once;
-use serde_json::Value;
 
+use crate::testing::{answered, kind, listening};
 use crate::{App, Connection, Cors, Held, Response, Unheld};
-
-/// The answer of `app` to `request`, which its handlers answer at once.
-fn answered<C: Send + Sync + 'static, K: crate::Hold>(
-    app: &App<C, K>,
-    request: Request<Vec<u8>>,
-) -> Response {
-    let Poll::Ready(response) = poll_once(app.answer(request)) else {
-        panic!("an application whose handlers answer at once answers when first polled");
-    };
-    response
-}
 
 /// A request of `method` for `path`, sent to `notes.example`, with
 /// `headers`.
@@ -45,20 +33,6 @@ const HANDSHAKE: [(&str, &str); 4] = [
     ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ=="),
     ("sec-websocket-version", "13"),
 ];
-
-/// The kind of the problem document `response` holds.
-fn kind(response: &Response) -> String {
-    let document: Value = serde_json::from_slice(response.body()).unwrap();
-    document["kind"].as_str().unwrap().to_owned()
-}
-
-/// Where the tests' application listens: `notes.example`, at 443, over
-/// TLS.
-fn listening() -> Listening {
-    Listening::here(443)
-        .encrypted()
-        .named(HostName::new("notes.example").unwrap())
-}
 
 /// An application whose `/socket` upgrades to a WebSocket and whose
 /// `/events` streams events, each counting how often it ran.

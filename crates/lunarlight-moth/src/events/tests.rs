@@ -6,18 +6,10 @@ use http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use http::{Request, StatusCode};
 use lunarlight_port::poll_once;
 use lunarlight_testkit::FakeTimer;
-use serde_json::Value;
 
 use super::*;
+use crate::testing::{answered, kind};
 use crate::{App, Held};
-
-/// The answer of `app` to `request`, which its handlers answer at once.
-fn answered<K: crate::Hold>(app: &App<(), K>, request: Request<Vec<u8>>) -> crate::Response {
-    let Poll::Ready(response) = poll_once(app.answer(request)) else {
-        panic!("an application whose handlers answer at once answers when first polled");
-    };
-    response
-}
 
 /// A `GET` of `/events` with `headers`.
 fn asked(headers: &[(&str, &str)]) -> Request<Vec<u8>> {
@@ -26,12 +18,6 @@ fn asked(headers: &[(&str, &str)]) -> Request<Vec<u8>> {
         request = request.header(*name, *value);
     }
     request.body(Vec::new()).unwrap()
-}
-
-/// The kind of the problem document `response` holds.
-fn kind(response: &crate::Response) -> String {
-    let document: Value = serde_json::from_slice(response.body()).unwrap();
-    document["kind"].as_str().unwrap().to_owned()
 }
 
 /// The stream `response` holds.

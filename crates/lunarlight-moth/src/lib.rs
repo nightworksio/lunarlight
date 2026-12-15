@@ -362,6 +362,8 @@ mod refusal;
 mod router;
 mod start;
 mod taken;
+#[cfg(test)]
+mod testing;
 mod unserved;
 #[cfg(feature = "socket")]
 mod upgrade;

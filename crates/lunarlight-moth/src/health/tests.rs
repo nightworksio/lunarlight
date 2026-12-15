@@ -1,10 +1,9 @@
-use std::future::{Future, pending, ready};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::task::Poll;
 
 use http::header::CONTENT_TYPE;
 use http::{Method, Request};
 use lunarlight_doctor::Finding;
+use lunarlight_doctor::testing::{Fixed, Never};
 use lunarlight_port::poll_once;
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
@@ -12,63 +11,18 @@ use serde_json::{Value, json};
 use super::*;
 use crate::incoming::Incoming;
 use crate::log::{Level, Line, kept};
+use crate::testing::answered;
 
-/// A check that answers the finding it was made with, and counts how often
-/// it was asked.
-struct Fixed {
-    id: &'static str,
-    finding: Finding,
-    asked: Arc<AtomicUsize>,
+/// The check `id`, which finds `finding`, and how often it was asked.
+fn counted(id: &'static str, finding: Finding) -> (Fixed, Arc<AtomicUsize>) {
+    let check = Fixed::new(id, "What a test checks", finding);
+    let asked = check.counter();
+    (check, asked)
 }
 
-impl Fixed {
-    /// The check `id`, which finds `finding`, and how often it was asked.
-    fn new(id: &'static str, finding: Finding) -> (Self, Arc<AtomicUsize>) {
-        let asked = Arc::new(AtomicUsize::new(0));
-        let check = Self {
-            id,
-            finding,
-            asked: Arc::clone(&asked),
-        };
-        (check, asked)
-    }
-
-    /// The check `id`, which finds `finding`.
-    fn finding(id: &'static str, finding: Finding) -> Self {
-        Self::new(id, finding).0
-    }
-}
-
-impl Check for Fixed {
-    fn id(&self) -> &str {
-        self.id
-    }
-
-    fn title(&self) -> &'static str {
-        "What a test checks"
-    }
-
-    fn run(&self) -> impl Future<Output = Finding> + Send {
-        self.asked.fetch_add(1, Ordering::SeqCst);
-        ready(self.finding.clone())
-    }
-}
-
-/// A check that never answers.
-struct Never;
-
-impl Check for Never {
-    fn id(&self) -> &'static str {
-        "never"
-    }
-
-    fn title(&self) -> &'static str {
-        "What never answers"
-    }
-
-    fn run(&self) -> impl Future<Output = Finding> + Send {
-        pending()
-    }
+/// The check `id`, which finds `finding`.
+fn fixed(id: &'static str, finding: Finding) -> Fixed {
+    Fixed::new(id, "What a test checks", finding)
 }
 
 /// A guard of the tests' own: a request that says `x-operator: yes`, and
@@ -87,19 +41,19 @@ impl<C> Extract<C> for Operator {
 }
 
 fn ok(id: &'static str) -> Fixed {
-    Fixed::finding(id, Finding::ok("It holds."))
+    fixed(id, Finding::ok("It holds."))
 }
 
 fn warned(id: &'static str) -> Fixed {
-    Fixed::finding(id, Finding::warn("It is slow.", "means", "todo"))
+    fixed(id, Finding::warn("It is slow.", "means", "todo"))
 }
 
 fn failed(id: &'static str) -> Fixed {
-    Fixed::finding(id, Finding::fail("It is down.", "means", "todo"))
+    fixed(id, Finding::fail("It is down.", "means", "todo"))
 }
 
 fn skipped(id: &'static str) -> Fixed {
-    Fixed::finding(id, Finding::skip("Not set."))
+    fixed(id, Finding::skip("Not set."))
 }
 
 /// A `GET` of `uri`, with `x-operator: yes` where `operator`.
@@ -109,14 +63,6 @@ fn get(uri: &str, operator: bool) -> Request<Vec<u8>> {
         request = request.header("x-operator", "yes");
     }
     request.body(Vec::new()).unwrap()
-}
-
-/// The answer of `app` to `request`, whose checks answer at once.
-fn answered(app: &App<()>, request: Request<Vec<u8>>) -> Response {
-    let Poll::Ready(response) = poll_once(app.answer(request)) else {
-        panic!("a check that answers at once answers when it is first polled");
-    };
-    response
 }
 
 /// An application of `health`'s three routes, writing its lines to what it
@@ -166,7 +112,7 @@ fn reported(health: &Health) -> (u16, Value) {
 
 #[test]
 fn liveness_answers_that_it_is_up_whatever_its_checks_find() {
-    let (check, asked) = Fixed::new("store", Finding::fail("down", "means", "todo"));
+    let (check, asked) = counted("store", Finding::fail("down", "means", "todo"));
     let (app, _) = mounted(&Health::new("doctor").ready(check));
     let response = answered(&app, get("/livez", false));
     assert_eq!(
@@ -257,8 +203,8 @@ fn readiness_names_each_check_that_did_not_hold_in_the_log_alone() {
 
 #[test]
 fn readiness_asks_its_own_checks_alone_and_each_time_it_is_asked() {
-    let (store, store_asked) = Fixed::new("store", Finding::ok("It answers."));
-    let (config, config_asked) = Fixed::new("config", Finding::fail("off", "means", "todo"));
+    let (store, store_asked) = counted("store", Finding::ok("It answers."));
+    let (config, config_asked) = counted("config", Finding::fail("off", "means", "todo"));
     let health = Health::new("doctor").ready(store).reported(config);
     let (app, _) = mounted(&health);
     for _ in 0..2 {
@@ -281,7 +227,7 @@ fn readiness_waits_for_a_check_that_has_not_answered() {
 
 #[test]
 fn the_report_is_refused_to_a_request_its_guard_refuses_and_runs_no_check() {
-    let (check, asked) = Fixed::new("store", Finding::ok("It answers."));
+    let (check, asked) = counted("store", Finding::ok("It answers."));
     let (app, _) = mounted(&Health::new("doctor").ready(check));
     let refused = answered(&app, get("/doctor", false));
     assert_eq!((refused.status().as_u16(), refused.body().len()), (401, 0));
@@ -353,7 +299,7 @@ fn the_report_prints_no_credential_its_evidence_holds() {
             "password",
             SecretText::secret(Secret::new(password.to_owned())),
         );
-    let health = Health::new("doctor").ready(Fixed::finding("store", finding));
+    let health = Health::new("doctor").ready(fixed("store", finding));
     let (app, _) = mounted(&health);
     let response = answered(&app, get("/doctor", true));
     let body = std::str::from_utf8(response.body()).unwrap();
