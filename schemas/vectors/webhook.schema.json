@@ -40,6 +40,11 @@
         },
         {
           "required": [
+            "endorsement"
+          ]
+        },
+        {
+          "required": [
             "sign"
           ]
         }
