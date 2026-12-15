@@ -8,6 +8,7 @@ import {
     fromBase64 as strict,
     fromHex as digits,
     hex as lower,
+    isLowerHex as lowerOnly,
 } from '@nightworksio/lunarlight-bytes';
 
 /** `bytes` in standard base64 (RFC 4648, section 4) with its padding. */
@@ -44,5 +45,5 @@ export function fromHex(text: string): Bytes | undefined {
  * empty text is, as it holds no other; a caller that wants a length asks for it beside.
  */
 export function isLowerHex(text: string): boolean {
-    return /^[0-9a-f]*$/u.test(text);
+    return lowerOnly(text);
 }
