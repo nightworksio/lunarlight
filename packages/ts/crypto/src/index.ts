@@ -9,7 +9,10 @@
  *   read is refused when it is made, with a {@link KeyError} that names why and never the key,
  *   which {@link CryptoError.unread} makes a crypto error. {@link Key} owns either, read once from a
  *   secret's text by the algorithm it signs under, and {@link PublicKey.raw} reads a public key
- *   from the bytes a peer hands over beside its kind.
+ *   from the bytes a peer hands over beside its kind. {@link Ed25519Pkcs8} reads an Ed25519 key's
+ *   seed, and the public key it carries, out of whatever PKCS#8 it came in, for an implementation
+ *   that imports the seed alone after {@link ED25519_PKCS8_PREFIX}, as a P-256 scalar alone is
+ *   imported after {@link P256_UNPAIRED_PKCS8_PREFIX}.
  * - {@link AgreementPublicKey} and {@link AgreementPrivateKey}, the halves of an ECDH key pair on
  *   P-256, {@link AuthSecret} and {@link Subscription}, what Web Push hands a sender, the bounds
  *   of RFC 8188's coding and of a push message in it, as the crate names them, {@link readCoded},
@@ -112,6 +115,7 @@ export { KeyError, type Reason } from './error.ts';
 export { DIGEST_HASHES, type DigestHash, digestBy, digestHashNamed } from './hash.ts';
 export { Jwk, JwkSet, Limits } from './jwk.ts';
 export { Key } from './key.ts';
+export { ED25519_PKCS8_PREFIX, Ed25519Pkcs8, P256_UNPAIRED_PKCS8_PREFIX } from './pkcs8.ts';
 export {
     Compact,
     JwsError,
