@@ -662,7 +662,35 @@ fn each_ci_names_its_run_its_attempt_and_what_started_it() {
             job.ci()
         );
         assert_eq!((job.workflow(), job.event_file()), (None, None));
+        assert_eq!(job.job_id(), None, "{:?}", job.ci());
     }
+}
+
+#[test]
+fn gitlab_names_each_job_by_an_id_of_its_own_beside_its_retries() {
+    let first = job(&[
+        ("GITLAB_CI", "true"),
+        ("CI_PIPELINE_ID", "77"),
+        ("CI_JOB_ID", "1201"),
+    ]);
+    assert_eq!(
+        (first.run_id(), first.job_id(), first.run_attempt()),
+        (Some("77"), Some("1201"), None)
+    );
+    let retried = job(&[
+        ("GITLAB_CI", "true"),
+        ("CI_PIPELINE_ID", "77"),
+        ("CI_JOB_ID", "1207"),
+        ("CI_JOB_RETRY_COUNT", "1"),
+    ]);
+    assert_eq!(
+        (retried.run_id(), retried.job_id(), retried.run_attempt()),
+        (Some("77"), Some("1207"), Some(2))
+    );
+    let unset = job(&[("GITLAB_CI", "true"), ("CI_JOB_ID", "")]);
+    assert_eq!(unset.job_id(), None);
+    let github = job(&[("GITHUB_ACTIONS", "true"), ("CI_JOB_ID", "1201")]);
+    assert_eq!(github.job_id(), None);
 }
 
 #[test]

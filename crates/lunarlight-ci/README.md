@@ -20,12 +20,13 @@ set an output or stop every command after it. Here both are values:
   repository, the ref and the commit, the default branch, the
   `PullRequest` and whether it comes from a fork, the link to the run
   and the files a step writes to; the forge's API, the
-  `WorkflowRef`, the run's id and attempt and what started it. A
-  caller that knows its CI reads the variables as that CI's
-  (`Job::of`), and `Variables::required` names a variable it
-  cannot go on without. Nothing here reads the environment or a file:
-  the caller hands over the variables, its own text lent or given, and
-  the event a GitHub-style runner names (`Job::with_event`).
+  `WorkflowRef`, the run's id and attempt, the job's own id on
+  GitLab, and what started it. A caller that knows its CI reads the
+  variables as that CI's (`Job::of`), and `Variables::required`
+  names a variable it cannot go on without. Nothing here reads the
+  environment or a file: the caller hands over the variables, its own
+  text lent or given, and the event a GitHub-style runner names
+  (`Job::with_event`).
 - Workflow commands written as the runner reads them: an
   `Annotation`, the `masks` of a secret, and an `output` between
   delimiters, each of which nothing it holds can end early.

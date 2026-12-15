@@ -366,6 +366,7 @@ pub struct Job {
     workflow: Option<WorkflowRef>,
     run_id: Option<String>,
     run_attempt: Option<u64>,
+    id: Option<String>,
     event_name: Option<String>,
     event_file: Option<String>,
 }
@@ -401,6 +402,7 @@ impl Job {
             workflow: None,
             run_id: None,
             run_attempt: None,
+            id: None,
             event_name: None,
             event_file: None,
         };
@@ -623,11 +625,28 @@ impl Job {
     /// Which time the job runs, from 1, so that what a run keeps of
     /// itself is told apart from an earlier attempt's. GitLab and
     /// Buildkite count the retries from 0, and the attempt is that count
-    /// plus 1, so it means the same on every CI. `CircleCI` and Jenkins
-    /// count none.
+    /// plus 1, so it means the same on every CI. GitLab counts them from
+    /// its release 19.3 on, and names [`job_id`](Self::job_id) on every
+    /// release. `CircleCI` and Jenkins count none.
     #[must_use]
     pub const fn run_attempt(&self) -> Option<u64> {
         self.run_attempt
+    }
+
+    /// The id of this one job of the run, as GitLab names it in
+    /// `CI_JOB_ID`: no other job on its instance has it, a job of the same
+    /// pipeline included, and a retry runs as a job with an id of its own.
+    ///
+    /// It is what tells one job's attempt from every other's on GitLab,
+    /// where the attempt alone does not: two jobs of one pipeline run
+    /// their first attempt at once, and a GitLab before 19.3 counts no
+    /// retries. A count is not an id, so it is not
+    /// [`run_attempt`](Self::run_attempt); and an id is not a number to
+    /// add to, so it is kept as written. The CIs whose variables name no
+    /// job's attempt by an id of its own have none.
+    #[must_use]
+    pub fn job_id(&self) -> Option<&str> {
+        self.id.as_deref()
     }
 
     /// What started the run, as the CI names it: GitHub's event, such as
@@ -689,7 +708,7 @@ fn github(job: &mut Job, variables: &Variables<'_>) {
 }
 
 /// GitLab CI, which names a merge request's projects, a fork where they
-/// differ, and counts a job's retries from 0.
+/// differ, each job by an id of its own, and counts a job's retries from 0.
 fn gitlab(job: &mut Job, variables: &Variables<'_>) {
     let get = |name: &str| variables.get(name).map(str::to_owned);
     let fork = variables
@@ -710,6 +729,7 @@ fn gitlab(job: &mut Job, variables: &Variables<'_>) {
     job.api_url = get("CI_API_V4_URL");
     job.run_id = get("CI_PIPELINE_ID");
     job.run_attempt = retried(variables.get("CI_JOB_RETRY_COUNT"));
+    job.id = get("CI_JOB_ID");
     job.event_name = get("CI_PIPELINE_SOURCE");
 }
 
