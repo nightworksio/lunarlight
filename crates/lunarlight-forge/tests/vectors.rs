@@ -233,9 +233,11 @@
 //! than that is not kept, as a client that reads within that limit drops
 //! it. A body of `null` is one longer than a limit the case does not name.
 //!
-//! An error is `{ "error" }`, its kind, as `Kind::name` writes it, and for
+//! An error is `{ "error" }`, its kind, as `Kind::name` writes it; for
 //! an answer longer than is read where the limit is named, `most_bytes`
-//! too: the most bytes of it that were read.
+//! too: the most bytes of it that were read; and where the forge said why
+//! it refused, `said`, what it said as a refusal keeps it, anything that
+//! reads as a credential withheld.
 
 #[cfg(test)]
 #[path = "vectors/admin.rs"]
@@ -554,9 +556,15 @@ mod runner {
                 let input: Input = serde_json::from_value(vector.input).unwrap();
                 let mut answer = match answer(&vector.case, input) {
                     Ok(answer) => json!({ "ok": answer }),
-                    Err(refused) => refused.answer(|error| match error.most() {
-                        Some(most) => json!({ "error": error.kind(), "most_bytes": most }),
-                        None => json!({ "error": error.kind() }),
+                    Err(refused) => refused.answer(|error| {
+                        let mut written = json!({ "error": error.kind() });
+                        if let Some(most) = error.most() {
+                            written["most_bytes"] = json!(most);
+                        }
+                        if let Some(said) = error.said() {
+                            written["said"] = json!(said.as_str());
+                        }
+                        written
                     }),
                 };
                 headed(&vector.expect, &mut answer);
