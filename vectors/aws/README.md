@@ -122,7 +122,9 @@ stage empty or longer than 256, which is checked first, and those of
 
 ## `secret_answer`: Secrets Manager's answer read
 
-`status` and `body`, the body as text. `expect.ok` holds `arn`, `name`,
+`status` and `body`, the body as text, or `null` where it was longer than
+was read, beside `most_bytes`, the most bytes of it that were read.
+`expect.ok` holds `arn`, `name`,
 `version_id`, `version_stages` (a list, empty where there is none), `text`,
 the `SecretString`, and `binary_base64`, the `SecretBinary` written again in
 base64 with padding, each `null` where the answer has none. A member that is
@@ -134,8 +136,9 @@ any depth, holds `ARN`, `Name`, `VersionId`, `SecretString` or
 `SecretBinary` as anything but a string or `VersionStages` as anything but
 a list of strings, a `SecretBinary` that is not base64, or neither value;
 every other member, such as `CreatedDate`, is passed over;
-and `too_long`, for a body longer than 512 KiB, which no case holds, as it
-would be a file of that size.
+and `too_long`, for a body longer than was read or than 512 KiB, with
+`most_bytes` beside it: the least of the two, the limit that held. No case
+holds a body longer than 512 KiB, as it would be a file of that size.
 
 ## `secret_values`: the named values a secret holds
 
@@ -237,7 +240,9 @@ answer to `HEAD` has no body. Any status from 200 to 299 is a success.
 The kinds are `refused`, for any other status, with `status` beside it,
 `code` where the body names one, and `said` where it says something; and
 `too_large`, for an object of `get` longer than `most`, or longer than
-was read.
+was read, with `most_bytes` beside it: the least of `most` and what was
+read, the limit that held. A body that is `null` was read within no
+limit of its own, so its case's `most` is the one that held.
 
 ## Where the cases come from
 
