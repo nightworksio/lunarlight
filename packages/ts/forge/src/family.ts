@@ -14,7 +14,8 @@
  * - Asking: `get`, `send`, `put`, `patch`, `remove` and `act` make a request below a repository or
  *   an owner, as the core's own calls make them, and `pageSize` is how many items a page of a
  *   listing asks for; `bodyOf` writes a body as the Rust crate does; `numbered`, `segment`,
- *   `escaped` and `queried` put a number or a name into a path or a query as the core does.
+ *   `escaped` and `queried` put a number or a name into a path or a query as the core does, and
+ *   `fullSha` tells a commit's full id, which a write that names a head is held to.
  * - Flows: `Get`, `Create` and `Acting` read one item, make one, or ask for one thing; a `Listing`
  *   is made of a page reader, of a weigher a poll reads back (`Listing.weighing`), or of a GraphQL
  *   connection (`Listing.graphed`, its pages read by `connectionIn` and `graphedOf`); `weighed` and
@@ -41,6 +42,7 @@ export {
     written,
 } from './answer.ts';
 export { bodyOf, type Members as SentMembers, type Sent } from './body.ts';
+export { fullSha } from './branch.ts';
 export { permissions } from './app.ts';
 export { type Reader } from './flow.ts';
 export { pageOf, sizedBy, stateOf } from './forge.ts';
