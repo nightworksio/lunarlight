@@ -1,20 +1,25 @@
 // The packages a forge's registry holds: an owner's on GitHub and Forgejo, which name the
-// repository each is linked to, and a project's or a group's on GitLab.
+// repository each is linked to, and a project's or a group's on GitLab; listed, or read back by a
+// poll.
 
+import { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import type { Page } from './account.ts';
+import type { Page, Weighed } from './account.ts';
+import type { Api } from './api.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 import { Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import { queried, segment } from './names.ts';
+import { type Visibility, named } from './owned.ts';
 import type { Owner } from './owner.ts';
 import {
     type Members,
     atAny,
     items,
     maybe,
+    maybeNumber,
     maybeText,
     members,
     number,
@@ -32,6 +37,8 @@ interface PackageFields {
     readonly version: string | undefined;
     readonly tags: readonly string[];
     readonly repository: string | undefined;
+    readonly repositoryId: number | undefined;
+    readonly visibility: Visibility | undefined;
     readonly url: string | undefined;
     readonly created: Moment | undefined;
     readonly updated: Moment | undefined;
@@ -93,6 +100,23 @@ export class Package {
     }
 
     /**
+     * The id of the repository it is linked to, where the forge names one: GitHub's and Forgejo's,
+     * and on GitLab its project's, which stays the same where the repository is renamed or moved.
+     */
+    repositoryId(): number | undefined {
+        return this.#of.repositoryId;
+    }
+
+    /**
+     * Who may see it, where the forge says: GitHub's package's own visibility, and on Forgejo its
+     * owner's, which a package takes, a `limited` owner's seen by anyone signed in, as internal.
+     * GitLab's is its project's, which it does not name.
+     */
+    visibility(): Visibility | undefined {
+        return this.#of.visibility;
+    }
+
+    /**
      * Its web page as the forge names it: a URL on GitHub and Forgejo, and on GitLab its path on
      * the instance's web host, which is all GitLab names.
      */
@@ -111,10 +135,33 @@ export class Package {
     }
 }
 
-/** The full path of the repository a package names as its `repository`, where it names one. */
-function linked(found: Members): string | undefined {
+/**
+ * The full path and the id of the repository a package names as its `repository`, where it names
+ * one.
+ */
+function linked(found: Members): {
+    repository: string | undefined;
+    repositoryId: number | undefined;
+} {
     const repository = maybe(found, 'repository');
-    return repository === undefined ? undefined : text(members(repository), 'full_name');
+    if (repository === undefined) {
+        return { repository: undefined, repositoryId: undefined };
+    }
+    const named = members(repository);
+    return { repository: text(named, 'full_name'), repositoryId: maybeNumber(named, 'id') };
+}
+
+/** What Forgejo calls an owner seen by anyone signed in. */
+const LIMITED = 'limited';
+
+/** Who may see a Forgejo package: its owner's visibility, a `limited` owner's as internal. */
+function joVisibility(found: Members): Visibility | undefined {
+    const owner = maybe(found, 'owner');
+    const said = owner === undefined ? undefined : maybeText(members(owner), 'visibility');
+    if (said === undefined) {
+        return undefined;
+    }
+    return said === LIMITED ? 'internal' : named(said);
 }
 
 /** A package, as GitHub lists an owner's. */
@@ -125,12 +172,14 @@ function hubPackage(node: Node): Package {
         name: text(found, 'name'),
         kind: text(found, 'package_type'),
         url: maybeText(found, 'html_url'),
-        repository: linked(found),
+        ...linked(found),
+        visibility: maybeText(found, 'visibility'),
         created: maybeText(found, 'created_at'),
         updated: maybeText(found, 'updated_at'),
     };
     return Package.of({
         ...read,
+        visibility: read.visibility === undefined ? undefined : named(read.visibility),
         version: undefined,
         tags: [],
         created: atAny(read.created),
@@ -148,10 +197,17 @@ function labPackage(node: Node): Package {
         version: maybeText(found, 'version'),
         kind: text(found, 'package_type'),
         repository: maybeText(found, 'project_path'),
+        repositoryId: maybeNumber(found, 'project_id'),
         created: maybeText(found, 'created_at'),
         url: links === undefined ? undefined : maybeText(members(links), 'web_path'),
     };
-    return Package.of({ ...read, tags: [], created: atAny(read.created), updated: undefined });
+    return Package.of({
+        ...read,
+        visibility: undefined,
+        tags: [],
+        created: atAny(read.created),
+        updated: undefined,
+    });
 }
 
 /** A package's version, as Forgejo lists an owner's. */
@@ -163,17 +219,44 @@ function joPackage(node: Node): Package {
         version: maybeText(found, 'version'),
         kind: text(found, 'type'),
         url: maybeText(found, 'html_url'),
-        repository: linked(found),
+        ...linked(found),
+        visibility: joVisibility(found),
         created: maybeText(found, 'created_at'),
     };
     return Package.of({ ...read, tags: [], created: atAny(read.created), updated: undefined });
 }
 
-/** The packages one page of `forge`'s lists, and how many. */
-function page(forge: Forge, body: string): Page<Package> {
-    const listed = items(root(body));
-    const read = { github: hubPackage, gitlab: labPackage, forgejo: joPackage }[forge];
-    return [listed.map(read), listed.length];
+/**
+ * A package as a poll weighs it: by its id and when it was published, which never changes, so one
+ * the poll before read is known by its id.
+ */
+function weighedPackage(found: Package): Weighed<Package> {
+    return [new Stamped(String(found.id()), found.created()?.epochNanoseconds), found];
+}
+
+/** How a package of `forge` is read from one item of a page. */
+type ReadOne = (forge: Forge, node: Node) => Package;
+
+/** A package of `forge`'s registry as it lists it. */
+function anyPackage(forge: Forge, node: Node): Package {
+    return { github: hubPackage, gitlab: labPackage, forgejo: joPackage }[forge](node);
+}
+
+/**
+ * The listing of `first`, below `api`, each item of a page read by `one`, that a poll reads back:
+ * on GitHub, which says nothing of the order it lists an owner's packages or a package's versions
+ * in, whole, and with no validators, as a first page that did not change says nothing of those past
+ * it; GitLab, asked so, and Forgejo list each the newest first, so a poll reads them back to one the
+ * poll before had read.
+ */
+function polled(api: Api, first: string, one: ReadOne): Listing<Package> {
+    const page = (forge: Forge, body: string): Page<Package> => {
+        const listed = items(root(body));
+        return [listed.map((node) => one(forge, node)), listed.length];
+    };
+    const weigh = (forge: Forge, body: string): readonly Weighed<Package>[] =>
+        items(root(body)).map((node) => weighedPackage(one(forge, node)));
+    return new Listing(api, first, page, { weigh, byMade: api.forge() === 'github' });
 }
 
 /** A version of the GitHub package `name` of the type `kind`, as GitHub lists them. */
@@ -198,6 +281,8 @@ function hubVersion(kind: string, name: string, node: Node): Package {
         version: read.version,
         tags: read.tags,
         repository: undefined,
+        repositoryId: undefined,
+        visibility: undefined,
         url: read.url,
         created: atAny(read.created),
         updated: atAny(read.updated),
@@ -233,7 +318,7 @@ export function packages(owner: Owner, kind?: string): Listing<Package> {
         const below = `${owner.api().base()}/packages/${segment(owner.login())}`;
         first = `${below}?limit=${size}${typed(kind, 'type')}`;
     }
-    return new Listing(owner.api(), first, page);
+    return polled(owner.api(), first, anyPackage);
 }
 
 /**
@@ -250,11 +335,8 @@ export function packageVersions(owner: Owner, kind: string, name: string): Listi
     }
     const size = String(owner.api().readWithin().pageOn('github'));
     const below = `${owner.url()}/packages/${segment(kind)}/${segment(name)}`;
-    const read = (_: Forge, body: string): Page<Package> => {
-        const listed = items(root(body));
-        return [listed.map((node) => hubVersion(kind, name, node)), listed.length];
-    };
-    return new Listing(owner.api(), `${below}/versions?per_page=${size}`, read);
+    const one = (_: Forge, node: Node): Package => hubVersion(kind, name, node);
+    return polled(owner.api(), `${below}/versions?per_page=${size}`, one);
 }
 
 /**
@@ -270,5 +352,5 @@ export function projectPackages(repository: Repository, kind?: string): Listing<
     const size = String(repository.api().readWithin().pageOn('gitlab'));
     const query = `order_by=created_at&sort=desc&per_page=${size}`;
     const first = `${repository.url()}/packages?${query}${typed(kind, 'package_type')}`;
-    return new Listing(repository.api(), first, page);
+    return polled(repository.api(), first, anyPackage);
 }

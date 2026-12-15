@@ -122,6 +122,24 @@ test("a package's version that says nothing of its type is of the kind it was as
     ]);
 });
 
+test("a Forgejo package is seen as its owner is, a limited owner's by anyone signed in", () => {
+    const owned = (owner: object) => ({
+        id: 7,
+        type: 'npm',
+        name: 'app',
+        version: '1.0.0',
+        owner,
+        created_at: '2026-01-01T00:00:00Z',
+    });
+    const body = JSON.stringify([
+        owned({ visibility: 'limited' }),
+        owned({ visibility: 'private' }),
+        owned({}),
+    ]);
+    const packages = found('forgejo', { packages: { organization: 'acme' } }, body, '[]');
+    expect(packages.map((one) => one['visibility'])).toEqual(['internal', 'private', null]);
+});
+
 test('an issue is in the repository GitLab names before the last # of its full reference, and GitHub beside it', () => {
     const project = (references: object | undefined) => {
         const issue = {

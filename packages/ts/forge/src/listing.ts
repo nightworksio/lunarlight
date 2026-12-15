@@ -126,9 +126,11 @@ export interface Graph<T> {
 
 /**
  * How a poll reads a listing back: `weigh` weighs each item a page lists; `since` names the query
- * parameter that asks for the items changed since a moment, where the listing has one; and
+ * parameter that asks for the items changed since a moment, where the listing has one;
  * `byChange` is the query that asks for them by when each last changed, newest first, where the
- * forge lists them otherwise unless it is asked so.
+ * forge lists them otherwise unless it is asked so; and `byMade` says the listing is read whole at
+ * every poll and with no validators, as one whose items are not listed by when each last changed
+ * is, as GitHub's packages are.
  *
  * @internal
  */
@@ -136,6 +138,7 @@ export interface Polling<T> {
     readonly weigh: Weigher<T>;
     readonly since?: string | undefined;
     readonly byChange?: string | undefined;
+    readonly byMade?: boolean | undefined;
 }
 
 /**
@@ -259,7 +262,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * vulnerabilities, which GitLab lists by when each was detected, read to the end at every poll.
      *
      * @throws {ForgeError} `unsupported` where it is not a listing of issues, pull requests,
-     *   commits, releases, an owner's activity or a repository's alerts
+     *   commits, releases, an owner's activity, a repository's alerts or packages
      * @throws {RangeError} where `mostPages` is no whole number of none or more
      */
     readBack(cursor: Cursor, mostPages: number): Poll<T> {
@@ -274,9 +277,13 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         const listing = this.#with(
             byChange === undefined ? this.#first : `${this.#first}&${byChange}`,
         );
-        // Forgejo lists issues, the one listing with a `since`, by when each was made, and GitLab
-        // its vulnerabilities, the one listing of a GraphQL connection, by when each was detected.
-        const byMade = graph || (since !== undefined && this.forge() === 'forgejo');
+        // Forgejo lists issues, the one listing with a `since`, by when each was made, GitLab its
+        // vulnerabilities, the one listing of a GraphQL connection, by when each was detected, and
+        // a listing that says so, as GitHub's packages, in no order a poll can stop at.
+        const byMade =
+            graph ||
+            this.#polling?.byMade === true ||
+            (since !== undefined && this.forge() === 'forgejo');
         const mark = cursor.mark;
         if (since === undefined || mark === undefined) {
             return new Poll(listing, cursor, mostPages, byMade, !byMade);

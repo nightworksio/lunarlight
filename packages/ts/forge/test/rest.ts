@@ -257,6 +257,8 @@ export function restWritten(found: unknown): unknown {
             version: found.version() ?? null,
             tags: found.tags(),
             repository: found.repository() ?? null,
+            repository_id: found.repositoryId() ?? null,
+            visibility: found.visibility() ?? null,
             url: found.url() ?? null,
             created: time(found.created()),
             updated: time(found.updated()),
