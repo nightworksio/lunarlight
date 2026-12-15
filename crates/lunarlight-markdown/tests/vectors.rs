@@ -56,12 +56,19 @@
 //!   number in the spec and its Markdown, and `expect` is `{ "ok": [ … ] }`,
 //!   the HTML the spec shows for each. An answer meets it where it and the
 //!   spec's HTML read as the same HTML, as WHATWG's tokenizer reads them:
-//!   the same tags, each with the same attributes in the same order and
+//!   the same tags, each with the same attributes in any order and
 //!   their values as they read, each element ended by a tag where the
 //!   other's is and implied where the other's is, and the same text,
 //!   comments and document types as they read, every character of the
 //!   text, white space and line ends included. So `&quot;` and `"` in text
-//!   are one answer, and `<p>a</p>` and `<p>a` are not.
+//!   are one answer, and so are `<input a="" b="">` and `<input b="" a="">`,
+//!   but `<p>a</p>` and `<p>a` are not.
+//! - `html/render/gfm-spec/…`: the examples of GFM's extensions in one
+//!   section of the GFM spec, at the version
+//!   `html/render/gfm-spec/convert.py` names and under the licence in
+//!   `html/render/gfm-spec/LICENSE.txt`. `input` is that of
+//!   `html/render/spec/` with `"syntax": ["gfm"]`, and an answer meets
+//!   `expect` as it does there.
 //!
 //! A range is `[start, end]`, in bytes from 0. `limits` is
 //! `{ "bytes", "depth" }`; without it, the default limits hold. An error
@@ -435,7 +442,7 @@ mod runner {
             html::text(&input.text, input.limits()).map(Json::from)
         } else if case.starts_with("html/line/") {
             html::line(&input.text, input.limits()).map(Json::from)
-        } else if case.starts_with("html/render/spec/") {
+        } else if spec(case) {
             let examples = input
                 .examples
                 .as_deref()
@@ -620,9 +627,15 @@ mod runner {
         loop {
             let token = match reader.read() {
                 Ok(Event::Start(element)) => {
+                    let mut attributes: Vec<_> = element
+                        .attributes()
+                        .iter()
+                        .map(|attribute| (attribute.name(), attribute.value()))
+                        .collect();
+                    attributes.sort_unstable();
                     let mut tag = format!("<{}", element.name());
-                    for attribute in element.attributes() {
-                        let _ = write!(tag, " {}={:?}", attribute.name(), attribute.value());
+                    for (name, value) in attributes {
+                        let _ = write!(tag, " {name}={value:?}");
                     }
                     tag + ">"
                 }
@@ -653,10 +666,16 @@ mod runner {
         Json::from(read)
     }
 
+    /// Whether `case` holds the examples of a spec, whose answers are
+    /// compared as they read.
+    fn spec(case: &str) -> bool {
+        case.starts_with("html/render/spec/") || case.starts_with("html/render/gfm-spec/")
+    }
+
     /// `expect` as it is compared: the HTML of a spec's examples as it
     /// reads, and every other as it is.
     fn compared(case: &str, expect: Json) -> Json {
-        if !case.starts_with("html/render/spec/") {
+        if !spec(case) {
             return expect;
         }
         let read = expect["ok"]

@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "html/render/gfm-spec/strikethrough-extension",
+  "input": {
+    "syntax": ["gfm"],
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 491, "text": "~~Hi~~ Hello, world!\n"},
+      {"example": 492, "text": "This ~~has a\n\nnew paragraph~~.\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p><del>Hi</del> Hello, world!</p>\n",
+      "<p>This ~~has a</p>\n<p>new paragraph~~.</p>\n"
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "html/render/gfm-spec/disallowed-raw-html-extension",
+  "input": {
+    "syntax": ["gfm"],
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 652, "text": "<strong> <title> <style> <em>\n\n<blockquote>\n  <xmp> is disallowed.  <XMP> is also disallowed.\n</blockquote>\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p><strong> &lt;title> &lt;style> <em></p>\n<blockquote>\n  &lt;xmp> is disallowed.  &lt;XMP> is also disallowed.\n</blockquote>\n"
+    ]
+  }
+}

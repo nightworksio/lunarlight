@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "html/render/gfm-spec/task-list-items-extension",
+  "input": {
+    "syntax": ["gfm"],
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 279, "text": "- [ ] foo\n- [x] bar\n"},
+      {"example": 280, "text": "- [x] foo\n  - [ ] bar\n  - [x] baz\n- [ ] bim\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<ul>\n<li><input disabled=\"\" type=\"checkbox\"> foo</li>\n<li><input checked=\"\" disabled=\"\" type=\"checkbox\"> bar</li>\n</ul>\n",
+      "<ul>\n<li><input checked=\"\" disabled=\"\" type=\"checkbox\"> foo\n<ul>\n<li><input disabled=\"\" type=\"checkbox\"> bar</li>\n<li><input checked=\"\" disabled=\"\" type=\"checkbox\"> baz</li>\n</ul>\n</li>\n<li><input disabled=\"\" type=\"checkbox\"> bim</li>\n</ul>\n"
+    ]
+  }
+}

@@ -246,6 +246,11 @@ validator, and is written from the row.
 | `xml` | the head of `crates/lunarlight-xml/tests/vectors.rs` | the directories: `html/escape/` or `html/text/` |
 | `yaml` | [`yaml/README.md`](yaml/README.md) | the directories: `read/`, `stream/`, `suite/`, `where/`, `node/`, `edit/set/` or `edit/put/` |
 
+The examples of the CommonMark spec in `markdown/html/render/spec/` and of
+the GFM spec in `markdown/html/render/gfm-spec/` are under CC-BY-SA 4.0, as
+the `LICENSE.txt` beside each says, unlike the rest of `markdown/`: a copy
+of them, changed or not, stays under that licence.
+
 A component that needs data of its own to answer, such as the IANA registry
 for `locale` or CLDR's plural rules for `messageformat`, reads it from the
 crate's `data/` directory, and its README says so.

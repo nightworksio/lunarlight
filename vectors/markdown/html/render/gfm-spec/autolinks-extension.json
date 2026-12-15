@@ -1,0 +1,35 @@
+{
+  "component": "markdown",
+  "case": "html/render/gfm-spec/autolinks-extension",
+  "input": {
+    "syntax": ["gfm"],
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 621, "text": "www.commonmark.org\n"},
+      {"example": 622, "text": "Visit www.commonmark.org/help for more information.\n"},
+      {"example": 623, "text": "Visit www.commonmark.org.\n\nVisit www.commonmark.org/a.b.\n"},
+      {"example": 624, "text": "www.google.com/search?q=Markup+(business)\n\nwww.google.com/search?q=Markup+(business)))\n\n(www.google.com/search?q=Markup+(business))\n\n(www.google.com/search?q=Markup+(business)\n"},
+      {"example": 625, "text": "www.google.com/search?q=(business))+ok\n"},
+      {"example": 626, "text": "www.google.com/search?q=commonmark&hl=en\n\nwww.google.com/search?q=commonmark&hl;\n"},
+      {"example": 627, "text": "www.commonmark.org/he<lp\n"},
+      {"example": 629, "text": "foo@bar.baz\n"},
+      {"example": 630, "text": "hello@mail+xyz.example isn't valid, but hello+xyz@mail.example is.\n"},
+      {"example": 631, "text": "a.b-c_d@a.b\n\na.b-c_d@a.b.\n\na.b-c_d@a.b-\n\na.b-c_d@a.b_\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p><a href=\"http://www.commonmark.org\">www.commonmark.org</a></p>\n",
+      "<p>Visit <a href=\"http://www.commonmark.org/help\">www.commonmark.org/help</a> for more information.</p>\n",
+      "<p>Visit <a href=\"http://www.commonmark.org\">www.commonmark.org</a>.</p>\n<p>Visit <a href=\"http://www.commonmark.org/a.b\">www.commonmark.org/a.b</a>.</p>\n",
+      "<p><a href=\"http://www.google.com/search?q=Markup+(business)\">www.google.com/search?q=Markup+(business)</a></p>\n<p><a href=\"http://www.google.com/search?q=Markup+(business)\">www.google.com/search?q=Markup+(business)</a>))</p>\n<p>(<a href=\"http://www.google.com/search?q=Markup+(business)\">www.google.com/search?q=Markup+(business)</a>)</p>\n<p>(<a href=\"http://www.google.com/search?q=Markup+(business)\">www.google.com/search?q=Markup+(business)</a></p>\n",
+      "<p><a href=\"http://www.google.com/search?q=(business))+ok\">www.google.com/search?q=(business))+ok</a></p>\n",
+      "<p><a href=\"http://www.google.com/search?q=commonmark&amp;hl=en\">www.google.com/search?q=commonmark&amp;hl=en</a></p>\n<p><a href=\"http://www.google.com/search?q=commonmark\">www.google.com/search?q=commonmark</a>&amp;hl;</p>\n",
+      "<p><a href=\"http://www.commonmark.org/he\">www.commonmark.org/he</a>&lt;lp</p>\n",
+      "<p><a href=\"mailto:foo@bar.baz\">foo@bar.baz</a></p>\n",
+      "<p>hello@mail+xyz.example isn't valid, but <a href=\"mailto:hello+xyz@mail.example\">hello+xyz@mail.example</a> is.</p>\n",
+      "<p><a href=\"mailto:a.b-c_d@a.b\">a.b-c_d@a.b</a></p>\n<p><a href=\"mailto:a.b-c_d@a.b\">a.b-c_d@a.b</a>.</p>\n<p>a.b-c_d@a.b-</p>\n<p>a.b-c_d@a.b_</p>\n"
+    ]
+  }
+}
