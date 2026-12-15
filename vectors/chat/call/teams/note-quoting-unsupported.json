@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "call/teams/note-quoting-unsupported",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "message": "1:1fJ-x_Yz0aBcD",
+    "markdown": "Shipped in **2.1**: see <https://example.org/2.1>",
+    "noting": "quoting"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

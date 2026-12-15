@@ -1,0 +1,39 @@
+{
+  "component": "chat",
+  "case": "call/discord/note-quoting-in-a-thread",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "message": "1566200000000000031",
+    "thread": "1566200000000000030",
+    "markdown": "Shipped in **2.1**: see <https://example.org/2.1>",
+    "noting": "quoting"
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "allowed_mentions": {
+          "parse": []
+        },
+        "content": "Shipped in **2\\.1**\\: see <https://example.org/2.1>",
+        "message_reference": {
+          "fail_if_not_exists": false,
+          "message_id": "1566200000000000031"
+        }
+      },
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "Content-Type: application/json; charset=utf-8",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://discord.com/api/v10/channels/1566200000000000030/messages"
+    }
+  }
+}

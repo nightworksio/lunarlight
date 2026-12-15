@@ -34,13 +34,18 @@
 //!   `body`, its answer, and `expect` `{ "ok": {} }` for `give` and
 //!   `take`, `{ "ok": { "roles" } }` for `list`, each `{ "id", "name" }`,
 //!   and `{ "ok": { "id", "name" } }` for `create`.
+//! - `note`: `input` is `{ "call", "target", "message", "markdown",
+//!   "noting" }`, with `thread` as an `act/` case has it, `key` where the
+//!   note is sent under one, and `other`, a vendor, where the message is
+//!   that vendor's; `noting` is `in_thread`, `in_thread_and_channel` or
+//!   `quoting`, and `expect` the request that says the note.
 
-use lunarlight_chat::{Act, Choice, Error, Posted, Registered, Role, Target};
+use lunarlight_chat::{Act, Choice, Error, Noting, Posted, Registered, Role, Target};
 use lunarlight_http::IdempotencyKey;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
-use crate::common::{Aimed, Said, post, response, target, written};
+use crate::common::{self, Aimed, Said, post, response, target, written};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -78,6 +83,20 @@ struct Threading {
     #[serde(default)]
     headers: Vec<(String, String)>,
     body: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Noted {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    message: String,
+    thread: Option<String>,
+    markdown: String,
+    noting: String,
+    key: Option<String>,
+    other: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -360,6 +379,26 @@ pub(crate) fn refused(error: &Error) -> Json {
     expected
 }
 
+/// A `note` call's request.
+fn noting(input: &Json) -> Result<Json, Error> {
+    let input = Noted::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let message = match &input.other {
+        Some(vendor) => Posted::kept(common::vendor(vendor), &input.message)?,
+        None => message(&target, &input.message, input.thread.as_deref())?,
+    };
+    let noting = Noting::ALL
+        .into_iter()
+        .find(|noting| noting.name() == input.noting)
+        .unwrap_or_else(|| panic!("no noting {}", input.noting));
+    let key = input
+        .key
+        .as_deref()
+        .map(|key| IdempotencyKey::new(key).unwrap());
+    let request = target.note(&message, &input.markdown, noting, key.as_ref())?;
+    Ok(written(&request))
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
@@ -367,6 +406,7 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "crosspost" | "thread" => Some(outcome(threading(name, input))),
         "commands" => Some(outcome(commands(input))),
         "role" => Some(outcome(roling(input))),
+        "note" => Some(outcome(noting(input))),
         _ => None,
     }
 }

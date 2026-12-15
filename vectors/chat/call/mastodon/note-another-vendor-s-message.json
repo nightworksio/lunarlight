@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "call/mastodon/note-another-vendor-s-message",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "language": "en",
+        "warning": "release notes"
+      }
+    },
+    "message": "109372843234",
+    "markdown": "Shipped in **2.1**: see <https://example.org/2.1>",
+    "noting": "in_thread",
+    "other": "slack"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

@@ -133,6 +133,7 @@ pub use inbox::{
 };
 pub use limits::{Limits, MOST_PARTS};
 pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};
+pub use note::Noting;
 pub use pinned::PAGE_PINS;
 pub use post::Post;
 pub use target::{

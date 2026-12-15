@@ -1,0 +1,39 @@
+{
+  "component": "chat",
+  "case": "call/matrix/note-quoting",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "message": "$YUwRidLecu:matrix.example",
+    "markdown": "Shipped in **2.1**: see <https://example.org/2.1>",
+    "noting": "quoting"
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "body": "Shipped in 2.1: see https://example.org/2.1",
+        "format": "org.matrix.custom.html",
+        "formatted_body": "<p>Shipped in <strong>2.1</strong>: see <a href=\"https://example.org/2.1\">https://example.org/2.1</a></p>",
+        "m.mentions": {},
+        "m.relates_to": {
+          "m.in_reply_to": {
+            "event_id": "$YUwRidLecu:matrix.example"
+          }
+        },
+        "msgtype": "m.notice"
+      },
+      "headers": [
+        "Authorization: Bearer syt_test_token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "method": "PUT",
+      "repeatable": true,
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/c6360d0413f831e114af5fbc7d1127cd"
+    }
+  }
+}

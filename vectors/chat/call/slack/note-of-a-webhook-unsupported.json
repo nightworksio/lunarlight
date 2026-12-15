@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/slack/note-of-a-webhook-unsupported",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T000/B000/XXXX"
+    },
+    "message": "1503435956.000247",
+    "markdown": "Shipped in **2.1**: see <https://example.org/2.1>",
+    "noting": "in_thread"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

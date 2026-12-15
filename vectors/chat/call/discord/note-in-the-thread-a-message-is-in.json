@@ -1,0 +1,35 @@
+{
+  "component": "chat",
+  "case": "call/discord/note-in-the-thread-a-message-is-in",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "message": "1566200000000000031",
+    "thread": "1566200000000000030",
+    "markdown": "Shipped in **2.1**: see <https://example.org/2.1>",
+    "noting": "in_thread"
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "allowed_mentions": {
+          "parse": []
+        },
+        "content": "Shipped in **2\\.1**\\: see <https://example.org/2.1>"
+      },
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "Content-Type: application/json; charset=utf-8",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://discord.com/api/v10/channels/1566200000000000030/messages"
+    }
+  }
+}

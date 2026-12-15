@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "call/discord/note-of-a-webhook-unsupported",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/123/abc"
+    },
+    "message": "1566200000000000020",
+    "thread": "1566200000000000020",
+    "markdown": "Shipped in **2.1**: see <https://example.org/2.1>",
+    "noting": "in_thread"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

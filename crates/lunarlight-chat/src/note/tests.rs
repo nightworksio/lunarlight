@@ -1,0 +1,218 @@
+use serde_json::{Value as Json, json};
+
+use super::*;
+use crate::testing::{discord, mastodon, matrix, secret, slack};
+
+const MESSAGE: &str = "1566200000000000020";
+const THREAD: &str = "1566200000000000030";
+const SLACK_TS: &str = "1503435956.000247";
+const EVENT: &str = "$event:m.example";
+
+fn key(text: &str) -> IdempotencyKey {
+    IdempotencyKey::new(text).unwrap()
+}
+
+/// The method, the URL and the body of `request`.
+fn sent(request: &Request) -> (Method, String, Json) {
+    (
+        request.method,
+        request.url.expose().to_string(),
+        serde_json::from_slice(&request.body).unwrap(),
+    )
+}
+
+fn teams() -> Target {
+    Target::teams_bot(
+        "https://smba.trafficmanager.net/teams/",
+        secret("hidden"),
+        "19:abc@thread.tacv2",
+    )
+    .unwrap()
+}
+
+#[test]
+fn each_way_is_named() {
+    let names: Vec<&str> = Noting::ALL.iter().map(|noting| noting.name()).collect();
+    assert_eq!(names, ["in_thread", "in_thread_and_channel", "quoting"]);
+}
+
+#[test]
+fn slack_notes_in_the_thread_and_the_channel_too_where_asked() {
+    let message = Posted::kept(Vendor::Slack, SLACK_TS).unwrap();
+    let (method, url, body) = sent(
+        &slack()
+            .note(&message, "Shipped", Noting::InThread, None)
+            .unwrap(),
+    );
+    assert_eq!(method, Method::Post);
+    assert_eq!(url, "https://slack.com/api/chat.postMessage");
+    assert_eq!(body["thread_ts"], SLACK_TS);
+    assert_eq!(body["text"], "Shipped");
+    assert_eq!(body.get("reply_broadcast"), None);
+    let (_, _, body) = sent(
+        &slack()
+            .note(&message, "Shipped", Noting::InThreadAndChannel, None)
+            .unwrap(),
+    );
+    assert_eq!(body["reply_broadcast"], true);
+    let error = slack()
+        .note(&message, "Shipped", Noting::Quoting, None)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+}
+
+#[test]
+fn a_discord_bot_notes_in_the_thread_the_message_is_in_or_opened() {
+    let opened = Posted::kept_in_thread(Vendor::Discord, MESSAGE, MESSAGE).unwrap();
+    let request = discord()
+        .note(&opened, "Shipped", Noting::InThread, Some(&key("note-1")))
+        .unwrap();
+    let (_, url, body) = sent(&request);
+    assert_eq!(
+        url,
+        format!("https://discord.com/api/v10/channels/{MESSAGE}/messages")
+    );
+    assert_eq!(body["content"], "Shipped");
+    assert_eq!(body["allowed_mentions"], json!({ "parse": [] }));
+    assert_eq!(body["nonce"], "note-1");
+    assert_eq!(body["enforce_nonce"], true);
+    assert!(request.repeatable);
+    let inside = Posted::kept_in_thread(Vendor::Discord, "1566200000000000031", THREAD).unwrap();
+    let (_, url, _) = sent(
+        &discord()
+            .note(&inside, "Shipped", Noting::InThread, None)
+            .unwrap(),
+    );
+    assert_eq!(
+        url,
+        format!("https://discord.com/api/v10/channels/{THREAD}/messages")
+    );
+    let forum = Target::discord_forum(secret("hidden"), "222").unwrap();
+    let post = Posted::kept(Vendor::Discord, THREAD).unwrap();
+    let (_, url, _) = sent(
+        &forum
+            .note(&post, "Shipped", Noting::InThread, None)
+            .unwrap(),
+    );
+    assert_eq!(
+        url,
+        format!("https://discord.com/api/v10/channels/{THREAD}/messages")
+    );
+}
+
+#[test]
+fn a_discord_bot_quotes_a_message_in_its_own_channel() {
+    let message = Posted::kept(Vendor::Discord, MESSAGE).unwrap();
+    let (_, url, body) = sent(
+        &discord()
+            .note(&message, "Shipped", Noting::Quoting, None)
+            .unwrap(),
+    );
+    assert_eq!(url, "https://discord.com/api/v10/channels/222/messages");
+    assert_eq!(
+        body["message_reference"],
+        json!({ "message_id": MESSAGE, "fail_if_not_exists": false })
+    );
+    assert_eq!(body.get("nonce"), None);
+    let error = discord()
+        .note(&message, "Shipped", Noting::InThread, None)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unthreaded);
+    let error = discord()
+        .note(&message, "Shipped", Noting::InThreadAndChannel, None)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+    let hook = Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x")).unwrap();
+    let error = hook
+        .note(&message, "Shipped", Noting::InThread, None)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+}
+
+#[test]
+fn matrix_notes_in_the_thread_under_a_key_or_one_drawn_from_the_note() {
+    let message = Posted::kept(Vendor::Matrix, EVENT).unwrap();
+    let keyed = matrix()
+        .note(&message, "Shipped", Noting::InThread, Some(&key("note 1")))
+        .unwrap();
+    let (method, url, body) = sent(&keyed);
+    assert_eq!(method, Method::Put);
+    assert!(url.ends_with("/send/m.room.message/note%201"), "{url}");
+    assert!(keyed.repeatable);
+    assert_eq!(body["msgtype"], "m.notice");
+    assert_eq!(body["m.relates_to"]["rel_type"], "m.thread");
+    assert_eq!(body["m.relates_to"]["event_id"], EVENT);
+    assert_eq!(body["m.mentions"], json!({}));
+    let drawn = |markdown: &str| {
+        sent(
+            &matrix()
+                .note(&message, markdown, Noting::InThread, None)
+                .unwrap(),
+        )
+        .1
+    };
+    assert_eq!(drawn("Shipped"), drawn("Shipped"));
+    assert_ne!(drawn("Shipped"), drawn("Rolled back"));
+    let (_, _, body) = sent(
+        &matrix()
+            .note(&message, "Shipped", Noting::Quoting, None)
+            .unwrap(),
+    );
+    assert_eq!(
+        body["m.relates_to"],
+        json!({ "m.in_reply_to": { "event_id": EVENT } })
+    );
+}
+
+#[test]
+fn teams_replies_in_the_chain_and_mastodon_to_the_status() {
+    let message = Posted::kept(Vendor::Teams, "1:abc").unwrap();
+    let (_, url, body) = sent(
+        &teams()
+            .note(&message, "Shipped", Noting::InThread, None)
+            .unwrap(),
+    );
+    assert_eq!(
+        url,
+        "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/replyChains/1%3Aabc"
+    );
+    assert_eq!(body["type"], "message");
+    let card = &body["attachments"][0]["content"];
+    assert_eq!(card["type"], "AdaptiveCard");
+    assert_eq!(card["body"][0]["text"], "Shipped");
+    let status = Posted::kept(Vendor::Mastodon, "109372843234").unwrap();
+    let request = mastodon()
+        .note(&status, "Shipped", Noting::InThread, Some(&key("note-1")))
+        .unwrap();
+    let (_, url, body) = sent(&request);
+    assert_eq!(url, "https://social.example/api/v1/statuses");
+    assert_eq!(body["in_reply_to_id"], "109372843234");
+    assert!(request.repeatable);
+    let error = mastodon()
+        .note(&status, "Shipped", Noting::Quoting, None)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+}
+
+#[test]
+fn a_note_is_one_message_ended_where_the_rest_was_cut_off() {
+    let message = Posted::kept(Vendor::Slack, SLACK_TS).unwrap();
+    let long = "word ".repeat(1000);
+    let (_, _, body) = sent(
+        &slack()
+            .note(&message, &long, Noting::InThread, None)
+            .unwrap(),
+    );
+    let text = body["text"].as_str().unwrap();
+    assert!(text.ends_with('…'), "{text}");
+    assert!(text.chars().count() <= crate::vendor::MOST_SLACK_SECTION_CHARS);
+}
+
+#[test]
+fn a_note_about_another_vendor_s_message_is_refused() {
+    let message = Posted::kept(Vendor::Slack, SLACK_TS).unwrap();
+    let error = discord()
+        .note(&message, "Shipped", Noting::Quoting, None)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::BadId);
+}
