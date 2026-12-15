@@ -6,7 +6,7 @@ use std::io;
 
 use lunarlight_aws_lambda::{Failure, Runtime, RuntimeError, Stopped, step, unstarted};
 use lunarlight_clock::{SystemClock, Timeout};
-use lunarlight_egress::{Egress, Policy};
+use lunarlight_egress::{Egress, Outward, Policy};
 use lunarlight_egress_reqwest::{BuildError, ReqwestHttp, SystemResolver, client};
 use lunarlight_http::Http;
 use lunarlight_moth::Then;
@@ -98,7 +98,7 @@ where
         total: WAITED,
         ..Policy::STANDARD
     };
-    let api = client(waiting.internal_allowed()).map_err(Ended::NoClient)?;
+    let api = client(waiting.outward(Outward::InternalAllowed)).map_err(Ended::NoClient)?;
     let host = client(policy)
         .map_err(|error| Failure::new(UNSTARTED, error.to_string()))
         .and_then(|http| {

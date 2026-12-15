@@ -219,7 +219,10 @@ fn a_function_that_cannot_be_hosted_did_not_start_where_lambda_cannot_be_told() 
             Policy::STANDARD,
             "the variable AWS_ACCESS_KEY_ID is not set",
         ),
-        (Policy::STANDARD.names_unchecked(), unchecked.as_str()),
+        (
+            Policy::STANDARD.outward(Outward::NamesUnchecked),
+            unchecked.as_str(),
+        ),
     ];
     for (policy, why) in cases {
         let ended = serve(nowhere, policy, |_: LambdaHost| async {
