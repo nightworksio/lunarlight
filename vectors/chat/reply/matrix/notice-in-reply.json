@@ -24,7 +24,8 @@
       "token": "syt_test_token",
       "place": "!abcdefg:matrix.example"
     },
-    "markdown": "Latest release is ready"
+    "markdown": "Latest release is ready",
+    "seen": "everyone"
   },
   "expect": {
     "ok": [

@@ -50,7 +50,10 @@ impl Target {
     /// is working, and each other follows it, through the interaction's
     /// webhook, which needs none either. A Matrix answer is a notice in
     /// reply to the command, in its thread where it was given in one, under
-    /// a transaction id drawn from the command, and may be sent again. A
+    /// a transaction id drawn from the command, and may be sent again.
+    /// Matrix shows no answer to one member alone, so one seen by the
+    /// asker alone opens a thread under the command, where it does not
+    /// fill the room. A
     /// Teams answer replies to the activity, through the service it named,
     /// with the bot's token, which goes to the target's own service origin
     /// alone. A Matrix or Teams answer is held to the target's
@@ -85,7 +88,7 @@ impl Target {
                     .most_message()
                     .unwrap_or(MOST_MATRIX_CONTENT_BYTES);
                 profile.chunk_fitting(markdown, |message: &Message, _: Part| {
-                    matrix(message, event, thread.as_deref()).len() <= most
+                    matrix(message, event, thread.as_deref(), seen).len() <= most
                 })
             }
             // The Bot Framework counts a message in bytes of UTF-16, two to
@@ -183,7 +186,7 @@ impl Target {
                     .half_hex();
                 let url = format!("{}/send/{MATRIX_MESSAGE}/{txn}", room_url(base, room));
                 let request = Request::new(Method::Put, SecretText::plain(url)).repeatable();
-                Ok(self.sent(request, Some(matrix(part, event, thread.as_deref()))))
+                Ok(self.sent(request, Some(matrix(part, event, thread.as_deref(), seen))))
             }
             To::Teams {
                 service,
@@ -221,16 +224,24 @@ impl Target {
 
 /// A Matrix answer, `part`, as a notice in reply to the command `event`, in
 /// the thread `thread` names where it was given in one, mentioning no one.
-fn matrix(part: &Message, event: &str, thread: Option<&str>) -> String {
+/// One given outside a thread and seen as `seen` says by the asker alone
+/// opens a thread under it, replying to it as a client that shows no
+/// threads falls back to
+/// (<https://spec.matrix.org/latest/client-server-api/#fallback-for-unthreaded-clients>).
+fn matrix(part: &Message, event: &str, thread: Option<&str>, seen: Seen) -> String {
     let replied = New::Object(vec![("event_id", New::String(event))]);
-    let relation = match thread {
-        Some(root) => New::Object(vec![
+    let threaded = |root, falling_back| {
+        New::Object(vec![
             ("rel_type", New::String(MATRIX_THREAD)),
             ("event_id", New::String(root)),
-            ("is_falling_back", New::Bool(false)),
-            ("m.in_reply_to", replied),
-        ]),
-        None => New::Object(vec![("m.in_reply_to", replied)]),
+            ("is_falling_back", New::Bool(falling_back)),
+            ("m.in_reply_to", replied.clone()),
+        ])
+    };
+    let relation = match (thread, seen) {
+        (Some(root), _) => threaded(root, false),
+        (None, Seen::Asker) => threaded(event, true),
+        (None, Seen::Everyone) => New::Object(vec![("m.in_reply_to", replied.clone())]),
     };
     let mut members = vec![
         ("msgtype", New::String(NOTICE)),
