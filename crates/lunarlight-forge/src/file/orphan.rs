@@ -26,7 +26,7 @@ use serde_json::{Value, json};
 use super::{Change, Changed, Committed, HubSha, PLAIN, checked_change, committed, encoded};
 use crate::answer::{checked, json, written};
 use crate::api::Forge;
-use crate::branch::HEADS;
+use crate::branch::{HEADS, branch_name};
 use crate::error::{Error, Kind};
 use crate::repository::Repository;
 
@@ -240,11 +240,15 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// As [`commit_files`](Self::commit_files) is refused, and
-    /// [`Kind::Conflict`] where the change replaces or removes a file,
-    /// which a branch with no history holds none of.
+    /// As [`commit_files`](Self::commit_files) is refused;
+    /// [`Kind::BadName`] where `name` is no name git gives a branch, as
+    /// `git check-ref-format --branch` holds one, which GitHub would refuse
+    /// as it refuses a branch that is there; and [`Kind::Conflict`] where
+    /// the change replaces or removes a file, which a branch with no
+    /// history holds none of.
     pub fn create_orphan_branch(&self, name: &str, change: &Change) -> Result<Orphaning, Error> {
         let first = checked_change(name, change)?;
+        branch_name(name)?;
         if change
             .files
             .iter()

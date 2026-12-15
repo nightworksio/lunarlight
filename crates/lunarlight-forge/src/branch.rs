@@ -121,6 +121,39 @@ fn made(forge: Forge, body: &[u8]) -> Result<Option<Branch>, Error> {
     }))
 }
 
+/// `name`, a branch to be made, where git names a branch so, as `git
+/// check-ref-format --branch` holds one: a forge refuses another, and
+/// GitHub refuses it as it refuses a branch that is there, so a caller
+/// that makes the branch where it is not there would take the refusal for
+/// another's having made it.
+///
+/// # Errors
+///
+/// [`Kind::BadName`] where it is empty, `.` or `..`, or longer than
+/// [`MOST_NAME`](crate::MOST_NAME); where it starts with `-`, is `@` or
+/// `HEAD`, or ends with `.`; where it holds `..`, `@{`, a control
+/// character, a space or any of `~^:?*[\`; or where a name between its
+/// `/`s is empty, starts with `.` or ends with `.lock`.
+pub(crate) fn branch_name(name: &str) -> Result<(), Error> {
+    segment(name)?;
+    let refused = name.starts_with('-')
+        || matches!(name, "@" | "HEAD")
+        || name.ends_with('.')
+        || name.contains("..")
+        || name.contains("@{")
+        || name
+            .bytes()
+            .any(|byte| byte.is_ascii_control() || b" ~^:?*[\\".contains(&byte))
+        || name.split('/').any(|part| {
+            // Compared as git compares it, case and all.
+            part.is_empty() || part.starts_with('.') || part.as_bytes().ends_with(b".lock")
+        });
+    if refused {
+        return Err(Error::new(Kind::BadName));
+    }
+    Ok(())
+}
+
 /// Whether `sha` is written as a commit's full object id: 40 hexadecimal
 /// digits for SHA-1, 64 for SHA-256, in lower case as git writes them.
 pub(crate) fn full_sha(sha: &str) -> bool {
@@ -149,12 +182,13 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadName`] where `name` is empty, `.` or `..`, or longer than
-    /// is read, or `from` is not a full sha in lower case. Sent, it is
+    /// [`Kind::BadName`] where `name` is no name git gives a branch, as
+    /// `git check-ref-format --branch` holds one, or is longer than is
+    /// read, or `from` is not a full sha in lower case. Sent, it is
     /// refused as a [`Kind::Conflict`] where the branch is there, and a
     /// [`Kind::Missing`] where the commit or the repository is not.
     pub fn create_branch(&self, name: &str, from: &str) -> Result<Create<Branch>, Error> {
-        segment(name)?;
+        branch_name(name)?;
         if !full_sha(from) {
             return Err(Error::new(Kind::BadName));
         }
@@ -245,11 +279,11 @@ mod tests {
         assert_eq!(there.unwrap_err().reason(), Kind::Conflict);
 
         let gitlab = Api::gitlab().repository("a/b").unwrap();
-        let (url, _) = shown(&first(gitlab.create_branch("a b", SHA).unwrap()));
+        let (url, _) = shown(&first(gitlab.create_branch("a+b/c", SHA).unwrap()));
         assert_eq!(
             url,
             format!(
-                "https://gitlab.com/api/v4/projects/a%2Fb/repository/branches?branch=a+b&ref={SHA}"
+                "https://gitlab.com/api/v4/projects/a%2Fb/repository/branches?branch=a%2Bb%2Fc&ref={SHA}"
             )
         );
         let there = answered(gitlab.create_branch("a", SHA).unwrap(), 400, "");
@@ -288,5 +322,53 @@ mod tests {
             github.create_branch("", SHA).unwrap_err().reason(),
             Kind::BadName
         );
+    }
+
+    #[test]
+    fn a_branch_is_made_with_a_name_git_gives_a_branch_alone() {
+        let github = Api::github().repository("a/b").unwrap();
+        for name in [
+            "state",
+            "feature/x",
+            "a+b/c",
+            "v1.2",
+            "x@y",
+            "a-",
+            "a.lockx",
+            "Zoë",
+        ] {
+            assert!(github.create_branch(name, SHA).is_ok(), "{name}");
+        }
+        for name in [
+            "state.lock",
+            "a.lock/b",
+            "a..b",
+            "x~1",
+            "x^",
+            "a:b",
+            "a b",
+            "a?",
+            "a*",
+            "a[b",
+            "a\\b",
+            "a\tb",
+            "a\u{7f}b",
+            "a@{b",
+            "@",
+            "HEAD",
+            "-x",
+            "a.",
+            ".a",
+            "a/.b",
+            "/a",
+            "a/",
+            "a//b",
+        ] {
+            let refused = github.create_branch(name, SHA).unwrap_err();
+            assert_eq!(refused.reason(), Kind::BadName, "{name:?}");
+        }
+        // A branch is read by any name, as one made elsewhere may be named
+        // so.
+        assert!(github.branch("state.lock").is_ok());
     }
 }

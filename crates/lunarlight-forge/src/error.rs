@@ -27,7 +27,8 @@ pub enum Kind {
     /// takes, none of them empty, `.` or `..`, or it is longer than is read.
     BadRepository,
     /// A tag, a branch or a commit named in a path is empty, `.` or `..`, or
-    /// longer than is read, or a number asked for is larger than
+    /// longer than is read; a branch to be made has a name git gives no
+    /// branch; or a number asked for is larger than
     /// [`MOST_NUMBER`](crate::MOST_NUMBER).
     BadName,
     /// A file's path is empty, starts or ends with `/`, holds an empty,

@@ -275,6 +275,11 @@ fn a_change_a_branch_with_no_history_cannot_take_is_refused_before_anything_is_a
             Kind::Empty
         );
         assert_eq!(refused("..", &two()), Kind::BadName);
+        // GitHub refuses a name git gives no branch as it refuses a branch
+        // that is there, so it is refused before.
+        for name in ["state.lock", "a..b", "x~1", "a b", "a//b"] {
+            assert_eq!(refused(name, &two()), Kind::BadName, "{name}");
+        }
         assert_eq!(
             refused("state", &Change::new("m").create("/a", "1")),
             Kind::BadPath
