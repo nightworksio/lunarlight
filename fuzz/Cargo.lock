@@ -790,6 +790,7 @@ dependencies = [
 name = "lunarlight-ci"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-crypto",
  "lunarlight-gitconfig",
  "lunarlight-http",
@@ -843,6 +844,7 @@ dependencies = [
  "base64",
  "hmac",
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-named",

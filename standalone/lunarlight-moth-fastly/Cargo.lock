@@ -566,6 +566,7 @@ dependencies = [
  "base64",
  "hmac",
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-named",
