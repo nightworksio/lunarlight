@@ -2,12 +2,13 @@
 //
 // Each package's dependencies are judged against the table that places every component in its
 // layer, as the architecture crate's test writes it into its `tables.json` for the packages: the
-// layers in order, the layer of each component, the
-// component each adapter carries out, and the components of its own layer each component may need.
-// A package may need a component in a lower layer or one of those, and the packages that are no
-// component and have no crate, which every package may need, at the version of the workspace. An adapter is in the layer of the component it carries out, and needs that
-// component. Nothing from outside Lunarlight is needed when a package runs: what it is built and
-// tested with is the root's.
+// layers in order, the layer of each component, the component each adapter carries out, and the
+// components of its own layer each component may need. A package may need a component in a lower
+// layer or one of those, and the packages that are no component and have no crate, which every
+// package may need, at the version of the workspace. An adapter is in the layer of the component it
+// carries out, and needs that component, and so does a package that holds one family of a
+// component's calls, which has no crate of its own either. Nothing from outside Lunarlight is
+// needed when a package runs: what it is built and tested with is the root's.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -23,6 +24,18 @@ const here = join(import.meta.dirname, '..');
  * package may need it.
  */
 const BELOW_EVERY_LAYER = ['bytes', 'handoff'];
+
+/**
+ * The packages that each hold one family of a component's calls, by the package, with the component:
+ * its crate is one, and its package is cut so that a caller takes only the calls it makes. Each is
+ * placed as an adapter of its component is, in its layer, and needs it.
+ */
+const FAMILIES: Readonly<Record<string, string>> = {
+    'forge-admin': 'forge',
+    'forge-ci': 'forge',
+    'forge-contents': 'forge',
+    'forge-pulls': 'forge',
+};
 
 /** The version every package of the workspace is needed at. */
 const WORKSPACE = 'workspace:^';
@@ -59,7 +72,8 @@ export function layers(table: Omit<Table, 'SIBLINGS'>): Map<string, number> {
     return placed;
 }
 
-const table = tables('arch') as unknown as Table;
+const read = tables('arch') as unknown as Table;
+const table: Table = { ...read, ADAPTERS: { ...read.ADAPTERS, ...FAMILIES } };
 const placed = layers(table);
 const adapted = new Map(Object.entries(table.ADAPTERS));
 
@@ -255,6 +269,20 @@ const requirements: readonly [string, string, string, unknown, string | undefine
         '@nightworksio/lunarlight-crypto',
         '^0.1.0',
         'a component moves with the one that needs it',
+    ],
+    [
+        'the component a family of its calls is cut from',
+        'forge-pulls',
+        '@nightworksio/lunarlight-forge',
+        WORKSPACE,
+        undefined,
+    ],
+    [
+        'a family of the calls of a component in its own layer',
+        'gateway',
+        '@nightworksio/lunarlight-forge-pulls',
+        WORKSPACE,
+        'forge-pulls is not in a layer below gateway',
     ],
     [
         'what no layer places',
