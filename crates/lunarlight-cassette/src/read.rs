@@ -73,6 +73,7 @@ impl ReadError {
 impl fmt::Display for ReadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::TooLong { limit: 1 } => f.write_str("the cassette is longer than 1 byte"),
             Self::TooLong { limit } => write!(f, "the cassette is longer than {limit} bytes"),
             Self::NotJson => f.write_str("the cassette is not JSON"),
             Self::Version { found: Some(found) } => write!(

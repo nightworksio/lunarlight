@@ -67,6 +67,7 @@ impl Body {
 impl fmt::Debug for Body {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Held { bytes, .. } if bytes.len() == 1 => f.write_str("1 byte"),
             Self::Held { bytes, .. } => write!(f, "{} bytes", bytes.len()),
             Self::Omitted(why) => f.write_str(why.name()),
         }
@@ -131,6 +132,7 @@ mod tests {
     #[test]
     fn a_body_is_shown_by_its_length() {
         assert_eq!(format!("{:?}", Body::new("hunter2")), "7 bytes");
+        assert_eq!(format!("{:?}", Body::new("h")), "1 byte");
         assert_eq!(
             format!("{:?}", Body::Omitted(OmittedKind::TooLong)),
             "too_long"

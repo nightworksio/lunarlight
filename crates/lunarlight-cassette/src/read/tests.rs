@@ -78,6 +78,12 @@ fn a_file_is_read_within_its_limits() {
         error.to_string(),
         format!("the cassette is longer than {} bytes", cassette.len())
     );
+    assert_eq!(
+        Cassette::from_json("{}", Limits::new().bytes(1))
+            .unwrap_err()
+            .to_string(),
+        "the cassette is longer than 1 byte"
+    );
     // The length is checked before the text is read: what is not JSON is
     // refused for its length where it is too long.
     let error = Cassette::from_json("not json", Limits::new().bytes(7)).unwrap_err();
