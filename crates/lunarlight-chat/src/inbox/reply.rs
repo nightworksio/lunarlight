@@ -22,7 +22,7 @@ use crate::target::{DISCORD_API, Target, Way};
 use crate::vendor::{
     MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS,
 };
-use crate::write::{MATRIX_HTML, MATRIX_THREAD};
+use crate::write::{CARD_VERSION, MATRIX_HTML, MATRIX_THREAD, block, card};
 
 /// The most messages an answer is cut into: the five a Slack response URL
 /// takes in its thirty minutes
@@ -53,13 +53,14 @@ impl Target {
     /// a transaction id drawn from the command, and may be sent again.
     /// Matrix shows no answer to one member alone, so one seen by the
     /// asker alone opens a thread under the command, where it does not
-    /// fill the room. A
-    /// Teams answer replies to the activity, through the service it named,
-    /// with the bot's token, which goes to the target's own service origin
-    /// alone. A Matrix or Teams answer is held to the target's
+    /// fill the room. A Teams answer replies to the activity, through the
+    /// service it named, with the bot's token, which goes to the target's
+    /// own service origin alone, as an Adaptive Card of its text, as a
+    /// post to Teams is written, so that its Markdown is shown as a post's
+    /// is. A Matrix or Teams answer is held to the target's
     /// [`Limits::message`](crate::Limits::message) where it is set, as a
     /// post is, and a Teams answer is counted in bytes of UTF-16, as the
-    /// Bot Framework counts it.
+    /// Bot Framework counts it, card and all.
     ///
     /// # Errors
     ///
@@ -256,13 +257,13 @@ fn matrix(part: &Message, event: &str, thread: Option<&str>, seen: Seen) -> Stri
     New::Object(members).compact()
 }
 
-/// A Teams answer, `part`, as a message in Markdown in reply to the
-/// activity `activity`.
+/// A Teams answer, `part`, as a message in reply to the activity
+/// `activity` that carries one Adaptive Card of its text.
 fn teams(part: &Message, activity: &str) -> String {
+    let card = card(vec![block(part.body())], None, Vec::new(), CARD_VERSION);
     New::Object(vec![
         ("type", New::String("message")),
-        ("text", New::String(part.body())),
-        ("textFormat", New::String("markdown")),
+        ("attachments", New::Array(vec![card])),
         ("replyToId", New::String(activity)),
     ])
     .compact()

@@ -490,7 +490,10 @@ fn a_discord_interaction_is_read_with_its_subcommands_and_options() {
     body["type"] = json!(5);
     assert!(matches!(read(&body), Some(Interaction::Other)));
     body["type"] = json!(4);
-    assert!(read(&body).is_none(), "typing into a command it names none of");
+    assert!(
+        read(&body).is_none(),
+        "typing into a command it names none of"
+    );
     body["type"] = json!(2);
     body["application_id"] = json!("1566100000000000002");
     assert!(matches!(read(&body), Some(Interaction::Other)));
@@ -900,7 +903,20 @@ fn an_answer_to_teams_carries_the_bot_s_token_to_its_own_origin_alone() {
     let sent: Json = serde_json::from_slice(&requests[0].body).unwrap();
     assert_eq!(
         sent,
-        json!({ "type": "message", "text": "Ready", "textFormat": "markdown", "replyToId": "1700000000001" })
+        json!({
+            "type": "message",
+            "attachments": [{
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": null,
+                "content": {
+                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                    "type": "AdaptiveCard",
+                    "version": "1.0",
+                    "body": [{ "type": "TextBlock", "text": "Ready", "wrap": true }]
+                }
+            }],
+            "replyToId": "1700000000001"
+        })
     );
     let hooked = Target::teams_webhook(secret("https://h.example/x")).unwrap();
     let error = hooked.answer(asked.reply(), "Ready", Seen::Asker);
@@ -952,6 +968,6 @@ fn a_url_lies_under_a_base_past_a_slash_and_in_printable_ascii() {
     assert_eq!(under("https://b.example/x", base), None);
 }
 
-mod fields;
 mod answers;
+mod fields;
 mod refusal;

@@ -23,7 +23,7 @@ const CARD_SCHEMA: &str = "http://adaptivecards.io/schemas/adaptive-card.json";
 /// The Adaptive Card version a card names: the lowest that holds a
 /// `TextBlock` with `size`, `weight` and `wrap`, none of them newer than
 /// 1.0 (<https://adaptivecards.io/explorer/TextBlock.html>).
-const CARD_VERSION: &str = "1.0";
+pub(crate) const CARD_VERSION: &str = "1.0";
 /// The format of a Matrix message's HTML.
 pub(crate) const MATRIX_HTML: &str = "org.matrix.custom.html";
 /// The relation of a Matrix message in a thread to the message it started
@@ -459,7 +459,7 @@ fn discord(target: &Target, head: &Head, text: &str, writing: Writing<'_>, first
 }
 
 /// A text block of an Adaptive Card that wraps.
-fn block(text: &str) -> New<'_> {
+pub(crate) fn block(text: &str) -> New<'_> {
     New::Object(vec![
         ("type", New::String("TextBlock")),
         ("text", New::String(text)),

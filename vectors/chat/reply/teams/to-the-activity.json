@@ -58,8 +58,24 @@
         ],
         "body": {
           "type": "message",
-          "text": "Latest release is ready",
-          "textFormat": "markdown",
+          "attachments": [
+            {
+              "contentType": "application/vnd.microsoft.card.adaptive",
+              "contentUrl": null,
+              "content": {
+                "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                "type": "AdaptiveCard",
+                "version": "1.0",
+                "body": [
+                  {
+                    "type": "TextBlock",
+                    "text": "Latest release is ready",
+                    "wrap": true
+                  }
+                ]
+              }
+            }
+          ],
           "replyToId": "1700000000001"
         },
         "repeatable": false
