@@ -91,19 +91,21 @@ pub(crate) fn write(
 ) -> Result<(), FilesError> {
     let here = walked(directory, path, Some(kept))?;
     meanwhile();
-    let (staged, mut file) = created(&here, path)?;
-    let written = file
-        .write_all(contents)
-        .and_then(|()| file.sync_all())
-        .and_then(|()| {
-            drop(file);
-            std::fs::rename(&staged, here.join(path.name()))
-        });
+    let (staged, file) = created(&here, path)?;
+    let written =
+        synced(file, contents).and_then(|()| std::fs::rename(&staged, here.join(path.name())));
     written.map_err(|error| {
         // The write's own error is the one to report.
         let _ = std::fs::remove_file(&staged);
         failed(FilesErrorKind::Refused, path, error)
     })
+}
+
+/// `contents` written whole into `file` and on to the disk, and the file
+/// closed as it is taken: Windows renames no file that is still open.
+fn synced(mut file: File, contents: &[u8]) -> std::io::Result<()> {
+    file.write_all(contents)?;
+    file.sync_all()
 }
 
 /// The file `path` is written to first, made new under a hidden name in
