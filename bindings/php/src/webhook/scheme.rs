@@ -168,12 +168,12 @@ pub(super) fn bounded_of(vendor: &Zval) -> PhpResult<(Made, Bounds)> {
 #[php_impl]
 impl Scheme {
     /// The most seconds a caller may let a signed time be from now, to
-    /// either side: twenty minutes.
-    const MOST_TOLERANCE: i64 = 1200;
+    /// either side: twenty minutes, the engine's own.
+    const MOST_TOLERANCE: i64 = bridge::MOST_TOLERANCE;
 
     /// The most signatures of one delivery that are tried, and the most a
-    /// caller may let one carry.
-    const MOST_SIGNATURES: i64 = 16;
+    /// caller may let one carry: the engine's own.
+    const MOST_SIGNATURES: usize = bridge::MOST_SIGNATURES;
 
     /// The scheme of a vendor of the catalogue, by its case of `Vendor` or
     /// the case's value.
