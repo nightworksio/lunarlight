@@ -287,15 +287,13 @@ export class Dialogue {
     #size(): number | undefined {
         for (const line of this.#offered) {
             // The bound is the word after `SIZE`, digits with a sign or not; zeros in front of
-            // them say nothing.
-            const digits = /^SIZE \+?0*(\d+)(?: |$)/.exec(line)?.[1];
+            // them say nothing, and are read off as the number is read. Matching them apart from
+            // the digits would make a long run of zeros take as long as its square.
+            const digits = /^SIZE \+?(\d+)(?: |$)/.exec(line)?.[1];
+            const bound = digits === undefined ? undefined : BigInt(digits);
             // Zero names no bound, and beyond 64 bits a bound is no number the Rust crate reads.
-            if (
-                digits !== undefined &&
-                digits !== '0' &&
-                BigInt(digits) <= 0xff_ff_ff_ff_ff_ff_ff_ffn
-            ) {
-                return Math.min(Number(digits), Number.MAX_SAFE_INTEGER);
+            if (bound !== undefined && bound !== 0n && bound <= 0xff_ff_ff_ff_ff_ff_ff_ffn) {
+                return Math.min(Number(bound), Number.MAX_SAFE_INTEGER);
             }
         }
         return undefined;
