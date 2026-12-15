@@ -129,13 +129,13 @@ export class SpanRecord {
     /** When it began, in nanoseconds since the Unix epoch. */
     readonly start: bigint;
     /** When it ended, in nanoseconds since the Unix epoch. */
-    end: bigint;
+    end = 0n;
     /** What it says of itself, as the redactor left it. */
-    readonly attributes: Attribute[];
+    readonly attributes: Attribute[] = [];
     /** How many attributes were set past the most a span keeps. */
-    dropped: number;
+    dropped = 0;
     /** How its work went. */
-    status: Status;
+    status: Status = Status.UNSET;
 
     private constructor(
         name: string,
@@ -150,10 +150,6 @@ export class SpanRecord {
         this.parent = parent?.spanId;
         this.parentIsRemote = parent?.remote ?? false;
         this.start = start;
-        this.end = 0n;
-        this.attributes = [];
-        this.dropped = 0;
-        this.status = Status.UNSET;
     }
 
     /**

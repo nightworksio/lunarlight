@@ -74,9 +74,9 @@ export function unframed(body: Uint8Array): Uint8Array | undefined {
  */
 export function grpcStatus(status: string | undefined): number {
     const digits = status === undefined ? undefined : trimmedWhite(status);
-    if (digits === undefined || !/^\+?[0-9]+$/u.test(digits)) {
+    if (digits === undefined || !/^\+?\d+$/u.test(digits)) {
         return GRPC_UNKNOWN;
     }
     const read = Number(digits);
-    return read <= 0xffff_ffff ? read : GRPC_UNKNOWN;
+    return read <= 0xff_ff_ff_ff ? read : GRPC_UNKNOWN;
 }

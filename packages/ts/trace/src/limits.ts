@@ -14,27 +14,16 @@ import { counted } from '@nightworksio/lunarlight-bytes';
  * Each method that changes a limit gives a limits of its own, and leaves this one as it is.
  */
 export class Limits {
-    #records: number;
-    #batch: number;
-    #attributes: number;
-    #value: number;
-    #wait: number;
-    #series: number;
-
-    /**
-     * The limits a tracer has unless it is given its own, those an OTLP batch exporter has by
-     * default: 2048 records held, 512 of them sent at once, 128 attributes to a record, and what was
-     * held sent once it has waited five seconds; a text of at most 4 KiB; and 2000 sets of
-     * attributes to a metric, the most an OpenTelemetry SDK keeps by default.
-     */
-    constructor() {
-        this.#records = 2048;
-        this.#batch = 512;
-        this.#attributes = 128;
-        this.#value = 4096;
-        this.#wait = 5000;
-        this.#series = 2000;
-    }
+    // The limits a tracer has unless it is given its own, those an OTLP batch exporter has by
+    // default: 2048 records held, 512 of them sent at once, 128 attributes to a record, and what was
+    // held sent once it has waited five seconds; a text of at most 4 KiB; and 2000 sets of
+    // attributes to a metric, the most an OpenTelemetry SDK keeps by default.
+    #records = 2048;
+    #batch = 512;
+    #attributes = 128;
+    #value = 4096;
+    #wait = 5000;
+    #series = 2000;
 
     /**
      * The same, holding at most `records` spans or log records that have ended and are not sent

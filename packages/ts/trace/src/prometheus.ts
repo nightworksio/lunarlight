@@ -10,7 +10,7 @@
 // infinite as Prometheus spells it.
 
 import type { Attribute } from './attribute.ts';
-import type { Metric } from './metric.ts';
+import type { Data, Metric } from './metric.ts';
 
 /** The media type of what {@link prometheusText} writes. */
 export const PROMETHEUS = 'text/plain; version=0.0.4; charset=utf-8';
@@ -21,41 +21,60 @@ export const PROMETHEUS = 'text/plain; version=0.0.4; charset=utf-8';
  * over are cumulative, as a meter's `cumulative` reads them whatever its temporality.
  */
 export function prometheusText(metrics: readonly Metric[]): string {
-    let out = '';
-    for (const metric of metrics) {
-        const base = name(metric.name);
-        const data = metric.data;
-        if (data.kind === 'sum') {
-            const total = base.endsWith('_total') ? base : `${base}_total`;
-            const [named, kind] = data.monotonic ? [total, 'counter'] : [base, 'gauge'];
-            out += head(named, metric.description, kind);
-            for (const point of data.points) {
-                const value = point.value;
-                const shown = value.kind === 'int' ? value.value.toString() : double(value.value);
-                out += `${named}${labels(point.attributes)} ${shown}\n`;
-            }
-        } else {
-            out += head(base, metric.description, 'histogram');
-            for (const point of data.points) {
-                const counted = point.counted;
-                let below = 0n;
-                const bounds = [...point.bounds.map(double), '+Inf'];
-                counted.buckets.forEach((bucket, at) => {
-                    below += bucket;
-                    out += `${base}_bucket${labels(point.attributes, bounds[at])} ${below.toString()}\n`;
-                });
-                out += `${base}_sum${labels(point.attributes)} ${double(counted.sum)}\n`;
-                out += `${base}_count${labels(point.attributes)} ${counted.count.toString()}\n`;
-            }
-        }
+    return metrics.map(lines).join('');
+}
+
+/** The lines of one metric. */
+function lines(metric: Metric): string {
+    const base = name(metric.name);
+    const data = metric.data;
+    return data.kind === 'sum'
+        ? sumLines(base, metric.description, data)
+        : histogramLines(base, metric.description, data);
+}
+
+/** The lines of a sum named `base`: a counter where it only ever grows, else a gauge. */
+function sumLines(base: string, description: string, data: Extract<Data, { kind: 'sum' }>): string {
+    const total = base.endsWith('_total') ? base : `${base}_total`;
+    const [named, kind] = data.monotonic ? [total, 'counter'] : [base, 'gauge'];
+    let out = head(named, description, kind);
+    for (const point of data.points) {
+        const value = point.value;
+        const shown = value.kind === 'int' ? value.value.toString() : double(value.value);
+        out += `${named}${labels(point.attributes)} ${shown}\n`;
+    }
+    return out;
+}
+
+/** The lines of a histogram named `base`: each bucket, its sum and its count, for each point. */
+function histogramLines(
+    base: string,
+    description: string,
+    data: Extract<Data, { kind: 'histogram' }>,
+): string {
+    let out = head(base, description, 'histogram');
+    for (const point of data.points) {
+        const counted = point.counted;
+        let below = 0n;
+        const bounds = [...point.bounds.map(double), '+Inf'];
+        counted.buckets.forEach((bucket, at) => {
+            below += bucket;
+            out += `${base}_bucket${labels(point.attributes, bounds[at])} ${below.toString()}\n`;
+        });
+        out += `${base}_sum${labels(point.attributes)} ${double(counted.sum)}\n`;
+        out += `${base}_count${labels(point.attributes)} ${counted.count.toString()}\n`;
     }
     return out;
 }
 
 /** The lines that say what a metric is: its help, where it has any, and its type. */
 function head(name: string, description: string, kind: string): string {
-    const help = description.replaceAll('\\', '\\\\').replaceAll('\n', '\\n');
-    return `${description === '' ? '' : `# HELP ${name} ${help}\n`}# TYPE ${name} ${kind}\n`;
+    const type = `# TYPE ${name} ${kind}\n`;
+    if (description === '') {
+        return type;
+    }
+    const help = description.replaceAll('\\', String.raw`\\`).replaceAll('\n', String.raw`\n`);
+    return `# HELP ${name} ${help}\n${type}`;
 }
 
 /**
@@ -83,9 +102,9 @@ function labels(attributes: readonly Attribute[], le?: string): string {
     }
     const written = joined.map(([key, value]) => {
         const escaped = value
-            .replaceAll('\\', '\\\\')
-            .replaceAll('"', '\\"')
-            .replaceAll('\n', '\\n');
+            .replaceAll('\\', String.raw`\\`)
+            .replaceAll('"', String.raw`\"`)
+            .replaceAll('\n', String.raw`\n`);
         return `${key}="${escaped}"`;
     });
     return `{${written.join(',')}}`;
@@ -99,18 +118,18 @@ function shown(attribute: Attribute): string {
 
 /** `text` as a metric's name: each character but a letter, a digit, `_` and `:` written as `_`, and a `_` before a digit that begins it. */
 function name(text: string): string {
-    return written(text, /[A-Za-z0-9_:]/u);
+    return written(text, /[\w:]/u);
 }
 
 /** `text` as a label's name: each character but a letter, a digit and `_` written as `_`, and a `_` before a digit that begins it. */
 function label(text: string): string {
-    return written(text, /[A-Za-z0-9_]/u);
+    return written(text, /\w/u);
 }
 
 /** `text`, each character `taken` does not take written as `_`, with a `_` before a digit that begins it. */
 function written(text: string, taken: RegExp): string {
     const out = Array.from(text, (character) => (taken.test(character) ? character : '_')).join('');
-    return /^[0-9]/u.test(out) ? `_${out}` : out;
+    return /^\d/u.test(out) ? `_${out}` : out;
 }
 
 /** The double `value` as Prometheus reads it. */

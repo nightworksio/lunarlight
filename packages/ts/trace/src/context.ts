@@ -104,31 +104,18 @@ export class TraceState {
      */
     static read(values: Iterable<string>): TraceState {
         const members: (readonly [string, string])[] = [];
-        for (const value of values) {
-            for (const listed of value.split(',')) {
-                const member = trimmed(listed, ' \t');
-                if (member === '') {
-                    continue;
-                }
-                const equals = member.indexOf('=');
-                if (equals < 0) {
-                    throw new TraceStateError('member');
-                }
-                const [key, given] = [member.slice(0, equals), member.slice(equals + 1)];
-                if (!isKey(key)) {
-                    throw new TraceStateError('key');
-                }
-                if (!isValue(given)) {
-                    throw new TraceStateError('value');
-                }
-                if (members.some(([kept]) => kept === key)) {
-                    throw new TraceStateError('repeated');
-                }
-                if (members.length === MOST_MEMBERS) {
-                    throw new TraceStateError('too_many');
-                }
-                members.push([key, given]);
+        for (const listed of [...values].flatMap((value) => value.split(','))) {
+            const member = readMember(listed);
+            if (member === undefined) {
+                continue;
             }
+            if (members.some(([kept]) => kept === member[0])) {
+                throw new TraceStateError('repeated');
+            }
+            if (members.length === MOST_MEMBERS) {
+                throw new TraceStateError('too_many');
+            }
+            members.push(member);
         }
         const state = new TraceState();
         state.#members = members;
@@ -154,6 +141,32 @@ export class TraceState {
     toJSON(): string[] {
         return this.#members.map(([key]) => key);
     }
+}
+
+/**
+ * The key and the value of one member a `tracestate` lists, the space and the tab around it passed
+ * over; nothing for a member that is nothing else.
+ *
+ * @throws {@link TraceStateError} where it has no `=`, or its key or its value is not of the form W3C
+ *     Trace Context writes it in
+ */
+function readMember(listed: string): readonly [string, string] | undefined {
+    const member = trimmed(listed, ' \t');
+    if (member === '') {
+        return undefined;
+    }
+    const equals = member.indexOf('=');
+    if (equals < 0) {
+        throw new TraceStateError('member');
+    }
+    const [key, given] = [member.slice(0, equals), member.slice(equals + 1)];
+    if (!isKey(key)) {
+        throw new TraceStateError('key');
+    }
+    if (!isValue(given)) {
+        throw new TraceStateError('value');
+    }
+    return [key, given];
 }
 
 inspectedAs(TraceState, 'TraceState', (state) => state.toJSON());

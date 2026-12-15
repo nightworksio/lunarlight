@@ -68,7 +68,7 @@ export class Endpoint {
      * The collector at `url`, the whole address what is held is posted to as OTLP in JSON, as
      * `https://collector.example/v1/traces`. The whole of it is held as a secret.
      */
-    static json(url: string | Secret | SecretText): Endpoint {
+    static json(url: Address): Endpoint {
         return new Endpoint(SecretText.of(url), 'json', []);
     }
 
@@ -77,7 +77,7 @@ export class Endpoint {
      * protobuf: the encoding every collector takes, and the smaller. The whole of it is held as a
      * secret.
      */
-    static protobuf(url: string | Secret | SecretText): Endpoint {
+    static protobuf(url: Address): Endpoint {
         return new Endpoint(SecretText.of(url), 'protobuf', []);
     }
 
@@ -86,7 +86,7 @@ export class Endpoint {
      * of the service that takes `signal`: a request that only a client of HTTP/2 that hands back an
      * answer's trailers sends. The whole address is held as a secret.
      */
-    static grpc(origin: string | Secret | SecretText, signal: Signal): Endpoint {
+    static grpc(origin: Address, signal: Signal): Endpoint {
         return new Endpoint(SecretText.of(origin).and(grpcPath(signal)), 'grpc', []);
     }
 
@@ -138,6 +138,9 @@ export class Endpoint {
 
 inspectedAs(Endpoint, 'Endpoint', (endpoint) => endpoint.toJSON());
 
+/** A collector's address, which is held as a secret whatever it is handed as. */
+export type Address = string | Secret | SecretText;
+
 /**
  * The host `url` names: what stands after its scheme and before its path, its query or its fragment,
  * without what comes before an `@`, which is a user and may be a password, or its port. Empty where
@@ -146,13 +149,15 @@ inspectedAs(Endpoint, 'Endpoint', (endpoint) => endpoint.toJSON());
 function hostOf(url: string): string {
     const scheme = url.indexOf('://');
     const rest = scheme < 0 ? url : url.slice(scheme + 3);
-    const authority = rest.replace(/[/?#].*$/su, '');
+    const ends = rest.search(/[/?#]/u);
+    const authority = ends < 0 ? rest : rest.slice(0, ends);
     const host = authority.slice(authority.lastIndexOf('@') + 1);
     if (host.startsWith('[')) {
         const close = host.indexOf(']');
         return close < 0 ? host : host.slice(0, close + 1);
     }
-    return host.replace(/:.*$/su, '');
+    const port = host.indexOf(':');
+    return port < 0 ? host : host.slice(0, port);
 }
 
 /** What came of a tracer's spans, a logger's records or a meter's points so far. */
@@ -362,7 +367,7 @@ function jsonRejected(signal: Signal, body: Uint8Array): bigint {
     }
     // A count past what 64 bits hold cannot be read, and says none.
     const count =
-        typeof rejected === 'string' && /^\+?[0-9]+$/u.test(rejected) ? BigInt(rejected) : 0n;
+        typeof rejected === 'string' && /^\+?\d+$/u.test(rejected) ? BigInt(rejected) : 0n;
     return count > MOST_U64 ? 0n : count;
 }
 

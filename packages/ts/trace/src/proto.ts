@@ -497,36 +497,40 @@ function fields(bytes: Uint8Array): [number, Read][] {
     let at = 0;
     for (;;) {
         const tag = varintAt(bytes, at);
-        if (tag === undefined || tag[0] >> 3n > 0xffff_ffffn) {
+        if (tag === undefined || tag[0] >> 3n > 0xff_ff_ff_ffn) {
             return read;
         }
-        at = tag[1];
-        const number = Number(tag[0] >> 3n);
-        const wire = Number(tag[0] & 7n);
-        if (wire === VARINT) {
-            const value = varintAt(bytes, at);
-            if (value === undefined) {
-                return read;
-            }
-            at = value[1];
-            read.push([number, { wire: 'varint', value: value[0] }]);
-        } else if (wire === LENGTH) {
-            const length = varintAt(bytes, at);
-            if (length === undefined || length[0] > BigInt(bytes.length - length[1])) {
-                return read;
-            }
-            at = length[1] + Number(length[0]);
-            read.push([number, { wire: 'length', bytes: bytes.subarray(length[1], at) }]);
-        } else if (
-            (wire === FIXED64 || wire === FIXED32) &&
-            at + (wire === FIXED64 ? 8 : 4) <= bytes.length
-        ) {
-            at += wire === FIXED64 ? 8 : 4;
-            read.push([number, { wire: 'other' }]);
-        } else {
+        const field = fieldAt(bytes, tag[1], Number(tag[0] & 7n));
+        if (field === undefined) {
             return read;
         }
+        read.push([Number(tag[0] >> 3n), field[0]]);
+        at = field[1];
     }
+}
+
+/**
+ * The value of wire type `wire` that begins at `at` in `bytes`, and where what follows it begins;
+ * none where it runs past them or is of a wire type no field of OTLP's is.
+ */
+function fieldAt(bytes: Uint8Array, at: number, wire: number): [Read, number] | undefined {
+    if (wire === VARINT) {
+        const value = varintAt(bytes, at);
+        return value === undefined ? undefined : [{ wire: 'varint', value: value[0] }, value[1]];
+    }
+    if (wire === LENGTH) {
+        const length = varintAt(bytes, at);
+        if (length === undefined || length[0] > BigInt(bytes.length - length[1])) {
+            return undefined;
+        }
+        const end = length[1] + Number(length[0]);
+        return [{ wire: 'length', bytes: bytes.subarray(length[1], end) }, end];
+    }
+    if (wire !== FIXED64 && wire !== FIXED32) {
+        return undefined;
+    }
+    const end = at + (wire === FIXED64 ? 8 : 4);
+    return end <= bytes.length ? [{ wire: 'other' }, end] : undefined;
 }
 
 /**

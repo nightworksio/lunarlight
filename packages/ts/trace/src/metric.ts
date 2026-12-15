@@ -532,7 +532,8 @@ export class Meter {
                     if (sum === undefined) {
                         return [];
                     }
-                    const value = sum > MOST_I64 ? MOST_I64 : sum;
+                    // Math.min takes no bigint, so the most is kept by a comparison.
+                    const value = sum > MOST_I64 ? MOST_I64 : sum; // NOSONAR(S7766)
                     return [
                         {
                             attributes: series.attributes,
@@ -674,8 +675,12 @@ inspectedAs(Histogram, 'Histogram', (histogram) => histogram.toJSON());
  * @throws RangeError where it is no whole number from 0 to what 64 bits hold
  */
 function whole(value: number | bigint): bigint {
-    const read =
-        typeof value === 'bigint' ? value : Number.isSafeInteger(value) ? BigInt(value) : -1n;
+    let read = -1n;
+    if (typeof value === 'bigint') {
+        read = value;
+    } else if (Number.isSafeInteger(value)) {
+        read = BigInt(value);
+    }
     if (read < 0n || read > MOST_U64) {
         throw new RangeError(
             `a counter adds a whole number from 0 to ${MOST_U64.toString()}, not ${String(value)}`,
