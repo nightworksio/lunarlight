@@ -337,6 +337,26 @@ test('a commit GitLab names no author or committer of was written by no one it n
     ).toBe('');
 });
 
+test('a commit says whether its signature was verified where the forge says', () => {
+    const commit = (verification: string) =>
+        Commit.one(
+            'github',
+            `{"sha":"s","commit":{"message":"m"${verification}},"parents":[]}`,
+        ).verified();
+    expect([
+        commit(',"verification":{"verified":true,"reason":"valid"}'),
+        commit(',"verification":{"verified":false,"reason":"unsigned"}'),
+        commit(',"verification":null'),
+        commit(''),
+        Commit.one('gitlab', '{"id":"s","message":"m"}').verified(),
+    ]).toEqual([true, false, undefined, undefined, undefined]);
+    for (const verification of [',"verification":{"verified":"yes"}', ',"verification":{}']) {
+        expect(() => commit(verification), verification).toThrow(
+            expect.objectContaining({ kind: 'malformed' }),
+        );
+    }
+});
+
 test('a GitHub pull request is a draft where it says so', () => {
     const pull = (draft: boolean) =>
         PullRequest.one(

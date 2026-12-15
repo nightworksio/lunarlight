@@ -22,6 +22,7 @@ import {
     listed,
     malformed,
     maybe,
+    maybeNumber,
     maybeText,
     members,
     needed,
@@ -56,6 +57,7 @@ const PASSING_RUN: ReadonlySet<string> = new Set(['success', 'neutral', 'skipped
 
 /** One check of a commit. */
 export class Check {
+    readonly #id: number | undefined;
     readonly #name: string;
     readonly #kind: CheckKind;
     readonly #state: CheckState;
@@ -65,6 +67,7 @@ export class Check {
     readonly #allowedToFail: boolean;
 
     private constructor(
+        id: number | undefined,
         name: string,
         kind: CheckKind,
         state: CheckState,
@@ -73,6 +76,7 @@ export class Check {
         description: string | undefined,
         allowedToFail: boolean,
     ) {
+        this.#id = id;
         this.#name = name;
         this.#kind = kind;
         this.#state = state;
@@ -91,6 +95,7 @@ export class Check {
         const runs = items(needed(members(root(body)), 'check_runs'));
         const checks = runs.map((node) => {
             const found = members(node);
+            const id = maybeNumber(found, 'id');
             const name = text(found, 'name');
             const status = text(found, 'status');
             const conclusion = maybeText(found, 'conclusion');
@@ -98,7 +103,7 @@ export class Check {
             const output = maybe(found, 'output');
             const title = output === undefined ? undefined : maybeText(members(output), 'title');
             const state = runState(status, conclusion);
-            return new Check(name, 'run', state, conclusion ?? status, url, title, false);
+            return new Check(id, name, 'run', state, conclusion ?? status, url, title, false);
         });
         return [checks, runs.length];
     }
@@ -120,15 +125,25 @@ export class Check {
         }
         const checks = nodes.map((node) => {
             const found = members(node);
+            const id = maybeNumber(found, 'id');
             const name = text(found, gitlab ? 'name' : 'context');
             const said = text(found, stateIn(forge, found));
             const allowed = gitlab && flag(found, 'allow_failure');
             const description = maybeText(found, 'description');
             const url = maybeText(found, 'target_url');
             const state = statusState(forge, said, allowed);
-            return new Check(name, 'status', state, said, url, description, allowed);
+            return new Check(id, name, 'status', state, said, url, description, allowed);
         });
         return [checks, nodes.length];
+    }
+
+    /**
+     * Its id on the forge, where it names one: a check run's, a status's, a GitLab job's, which a
+     * caller tells one of a commit's checks from another of the same name by, such as a
+     * pipeline's own from those of another pipeline on the commit.
+     */
+    id(): number | undefined {
+        return this.#id;
     }
 
     /** Its name: a check run's, a status's context, a GitLab job's name. A branch requires a check by this name. */

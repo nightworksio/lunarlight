@@ -6,7 +6,18 @@ import type { Node } from '@nightworksio/lunarlight-json';
 
 import { Account, Person, type Weighed, weighed } from './account.ts';
 import type { Forge } from './forge.ts';
-import { atAny, listed, maybe, maybeText, members, needed, root, text, texts } from './read.ts';
+import {
+    atAny,
+    listed,
+    maybe,
+    maybeText,
+    members,
+    needFlag,
+    needed,
+    root,
+    text,
+    texts,
+} from './read.ts';
 
 /** What a commit holds. */
 interface CommitFields {
@@ -17,6 +28,8 @@ interface CommitFields {
     readonly login: string | undefined;
     readonly parents: readonly string[];
     readonly url: string | undefined;
+    /** Whether its signature was verified, where the forge says; a push's commits never say. */
+    readonly verified?: boolean | undefined;
 }
 
 /** A commit, as any of the forges describes it. */
@@ -55,6 +68,7 @@ export class Commit {
                 login: undefined,
                 parents: read.parents,
                 url: read.url,
+                verified: undefined,
             });
         }
         const found = members(node);
@@ -64,10 +78,13 @@ export class Commit {
         const message = text(git, 'message');
         const author = hubPerson(maybe(git, 'author'));
         const committer = hubPerson(maybe(git, 'committer'));
+        const verification = maybe(git, 'verification');
+        const verified =
+            verification === undefined ? undefined : needFlag(members(verification), 'verified');
         // The account GitHub matched is read whole, as an account is, though its login alone is kept.
         const login = Account.maybe(forge, maybe(found, 'author'))?.login();
         const parents = listed(found, 'parents').map((parent) => text(members(parent), 'sha'));
-        return new Commit({ sha, message, author, committer, login, parents, url });
+        return new Commit({ sha, message, author, committer, login, parents, url, verified });
     }
 
     /** @internal */
@@ -134,6 +151,17 @@ export class Commit {
     /** Its web page, where the forge names one. */
     url(): string | undefined {
         return this.#of.url;
+    }
+
+    /**
+     * Whether the forge verified its signature, as GitHub and Forgejo say where they read it:
+     * `false` where it is unsigned, or signed by a key the forge does not tie to its author, as a
+     * commit GitHub made through its own API is signed by GitHub's. GitLab says nothing of it in a
+     * commit, nor Forgejo in a listing of commits, which is asked not to work it out for each, nor
+     * any forge in a push's commits.
+     */
+    verified(): boolean | undefined {
+        return this.#of.verified;
     }
 }
 

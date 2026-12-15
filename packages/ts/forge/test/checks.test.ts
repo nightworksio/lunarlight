@@ -70,6 +70,31 @@ describe('what CI said', () => {
         expect(CHECK_KINDS).toEqual(['run', 'status']);
     });
 
+    test('a check is numbered by the id its forge gives it, where it gives one', () => {
+        const [[run]] = Check.runs('{"check_runs":[{"id":4,"name":"x","status":"queued"}]}');
+        const [[status]] = Check.statuses(
+            'github',
+            '{"statuses":[{"id":5,"context":"x","state":"success"}]}',
+        );
+        const [[job, unnumbered]] = Check.statuses(
+            'gitlab',
+            '[{"id":6,"name":"x","status":"success"},{"name":"y","status":"success"}]',
+        );
+        expect([run?.id(), status?.id(), job?.id(), unnumbered?.id()]).toEqual([
+            4,
+            5,
+            6,
+            undefined,
+        ]);
+        for (const id of ['-1', '9007199254740992', '"4"']) {
+            const body = `{"check_runs":[{"id":${id},"name":"x","status":"queued"}]}`;
+            expect(
+                kindOf(() => Check.runs(body)),
+                id,
+            ).toBe('malformed');
+        }
+    });
+
     test('every flow is run with any client', async () => {
         const checks = await Api.github()
             .repository('a/b')
