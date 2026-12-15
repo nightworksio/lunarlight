@@ -123,7 +123,10 @@ in `vectors/redact/`.
 
 With the `problem` feature, which is off by default, a `RuleError`, a
 `TooMany` and a `Leak` each explain themselves as a
-`lunarlight_problem::Problem`.
+`lunarlight_problem::Problem`. With the `trace` feature, also off by
+default, a `Redactor` is a `lunarlight_trace::Scrub`: what every
+attribute of a span, a log record and a metric passes through before it
+is kept.
 
 ## Lunarlight
 
