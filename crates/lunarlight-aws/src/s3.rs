@@ -403,10 +403,7 @@ impl S3Error {
     /// and the bound [`object`] was given.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        match self.long {
-            Some(long) => long.most(),
-            None => None,
-        }
+        TooLong::most_of(self.long)
     }
 }
 

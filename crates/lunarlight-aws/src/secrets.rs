@@ -522,10 +522,7 @@ impl SecretsError {
     /// it and [`MOST_ANSWER_BYTES`].
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        match self.long {
-            Some(long) => long.most(),
-            None => None,
-        }
+        TooLong::most_of(self.long)
     }
 }
 
