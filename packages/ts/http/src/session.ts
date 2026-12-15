@@ -10,11 +10,17 @@
 // cookie the service sets in its `Jar`, and `signed` wraps a `Flow` so that each request it asks
 // for carries the session, and one refused for it is sent once more after the session is opened
 // again. It sends nothing itself, so it runs on any client, as any flow does.
+//
+// A session signed in to again is a new one. The cookies the sign-in before it set are let go from
+// the jar first, so the new sign-in does not carry the id the service refused, and a service that
+// keeps the id a sign-in arrives with cannot bind the new sign-in to it: whoever learnt that id, or
+// planted it, holds nothing. Every cookie that then rides as the session is one the new sign-in set.
 
 import { Secret, SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { type Flow, type HttpRequest, type Step, replacing } from './flow.ts';
 import type { Jar } from './jar.ts';
+import type { SetCookie } from './cookie.ts';
 import { type HttpResponse, cookiesSetBy, headerOf, succeeded } from './response.ts';
 
 /**
@@ -116,6 +122,11 @@ export class Session {
      * not open it once more.
      */
     #opened: object = {};
+    /**
+     * The cookies the sign-in that opened it set, which the jar kept: the session's id, let go when
+     * it is signed in to again.
+     */
+    #signed: readonly SetCookie[] = [];
 
     private constructor(
         jar: Jar,
@@ -193,11 +204,23 @@ export class Session {
 
     /**
      * The session forgotten, so the next request opens it again: a client that signs out, or holds
-     * a session it knows to be spent. The jar's cookies are the jar's to clear.
+     * a session it knows to be spent.
+     *
+     * Its token goes, and the cookies its sign-in set are let go from the jar, whatever value a later
+     * answer gave them: neither the next sign-in nor any request after it carries the session it
+     * replaces. Every other cookie is the jar's to clear.
      */
     forget(): void {
         this.#token = undefined;
         this.#open = false;
+        const signed = this.#signed;
+        this.#signed = [];
+        const url = this.#signIn?.url.expose();
+        if (url !== undefined) {
+            for (const cookie of signed) {
+                this.#jar.letGo(url, cookie);
+            }
+        }
     }
 
     /**
@@ -262,7 +285,7 @@ export class Session {
                         return { act: 'send', request: sending(was.pending, was.again) };
                     }
                     case 'sending': {
-                        const kept = this.#keep(was.request, response);
+                        this.#keep(was.request, response);
                         if (response.status !== this.#refused || was.again) {
                             return passed(response);
                         }
@@ -275,7 +298,7 @@ export class Session {
                             this.forget();
                             return { act: 'send', request: begin(was.request, true) };
                         }
-                        this.#openedBy(response, kept);
+                        this.#openedBy(response, []);
                         return { act: 'send', request: sending(was.request, true) };
                     }
                     case 'idle':
@@ -300,22 +323,30 @@ export class Session {
         return carried;
     }
 
-    /** Every cookie `response` sets kept for the URL `request` was sent to, and whether one was. */
-    #keep(request: HttpRequest, response: HttpResponse): boolean {
-        const set = cookiesSetBy(response).length;
-        return set > this.#jar.store(request.url.expose(), response).length;
+    /** Every cookie `response` sets kept for the URL `request` was sent to, and those the jar kept. */
+    #keep(request: HttpRequest, response: HttpResponse): SetCookie[] {
+        const url = request.url.expose();
+        return cookiesSetBy(response).filter((cookie) => {
+            try {
+                this.#jar.set(url, cookie);
+                return true;
+            } catch {
+                return false;
+            }
+        });
     }
 
     /**
      * The session `response` opens, kept: the token it holds, read as the session is carried, or a
-     * cookie the jar kept where it rides in cookies, as `kept` says.
+     * cookie the jar kept where it rides in cookies. `kept` are the cookies of it the jar kept: those
+     * a sign-in set, and none where a refusal hands the session.
      *
      * @throws {SessionError} of kind `unopened` where it holds none
      */
-    #openedBy(response: HttpResponse, kept: boolean): void {
+    #openedBy(response: HttpResponse, kept: readonly SetCookie[]): void {
         const carrying = this.#carrying;
         if (carrying.by === 'cookies') {
-            if (!kept) {
+            if (kept.length === 0) {
                 throw new SessionError('unopened', response.status);
             }
             this.#token = undefined;
@@ -329,6 +360,7 @@ export class Session {
         }
         this.#open = true;
         this.#opened = {};
+        this.#signed = kept;
     }
 }
 

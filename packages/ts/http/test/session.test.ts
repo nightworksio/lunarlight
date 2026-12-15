@@ -105,11 +105,75 @@ test('a request refused for its session is sent again once signed in again', () 
             line(LOGIN),
             line('GET https://api.example/a', 'SESSION=s1'),
             line('GET https://api.example/b', 'SESSION=s1'),
-            line(LOGIN, 'SESSION=s1'),
+            // The cookie the refused session rode in is let go before the sign-in again, which
+            // carries none of it.
+            line(LOGIN),
             line('GET https://api.example/b', 'SESSION=s2'),
         ],
         found: [200, 200],
     });
+});
+
+test('a session signed in to again keeps the cookies no sign-in set', () => {
+    const session = Session.signingIn(jar(), signIn());
+    const { sent } = ran(
+        session.signed(each('https://api.example/a', 'https://api.example/b')),
+        'X-Token',
+        [
+            answer(204, ['Set-Cookie', 'SESSION=s1']),
+            answer(200, ['Set-Cookie', 'lang=nl']),
+            answer(401),
+            answer(204, ['Set-Cookie', 'SESSION=s2']),
+            answer(200),
+        ],
+    );
+    expect(sent.slice(3)).toEqual([
+        line(LOGIN, 'lang=nl'),
+        line('GET https://api.example/b', 'lang=nl; SESSION=s2'),
+    ]);
+});
+
+test('a session cookie a later answer renews is let go all the same', () => {
+    const session = Session.signingIn(jar(), signIn());
+    const { sent } = ran(
+        session.signed(each('https://api.example/a', 'https://api.example/b')),
+        'X-Token',
+        [
+            answer(204, ['Set-Cookie', 'SESSION=s1']),
+            // The service renews the id under the same name, domain and path.
+            answer(200, ['Set-Cookie', 'SESSION=s1b']),
+            answer(401),
+            answer(204, ['Set-Cookie', 'SESSION=s2']),
+            answer(200),
+        ],
+    );
+    expect(sent.slice(2)).toEqual([
+        line('GET https://api.example/b', 'SESSION=s1b'),
+        line(LOGIN),
+        line('GET https://api.example/b', 'SESSION=s2'),
+    ]);
+});
+
+test('a session forgotten lets go of the cookies its sign-in set', () => {
+    const session = Session.signingIn(jar(), signIn());
+    ran(session.signed(each('https://api.example/a')), 'X-Token', [
+        answer(204, ['Set-Cookie', 'SESSION=s1; Path=/; Secure; HttpOnly']),
+        answer(200),
+    ]);
+    expect(session.jar().len()).toBe(1);
+    session.forget();
+    expect(session.jar().isEmpty()).toBe(true);
+});
+
+test('a handed session forgotten leaves the jar as it is', () => {
+    const session = Session.handed(jar(), 'X-Session-Id');
+    ran(session.signed(each('https://api.example/a')), 'X-Session-Id', [
+        answer(409, ['X-Session-Id', 'h1'], ['Set-Cookie', 'lang=nl']),
+        answer(200),
+    ]);
+    session.forget();
+    expect(session.isOpen()).toBe(false);
+    expect(session.jar().len()).toBe(1);
 });
 
 test('a request refused once more after signing in again is the flow’s to read', () => {
@@ -166,8 +230,9 @@ test('a session carried in a header is read from the sign-in’s answer', () => 
         sent: [
             line(LOGIN),
             line('GET https://api.example/a', 'lang=nl', 't1'),
-            line(LOGIN, 'lang=nl'),
-            line('GET https://api.example/a', 'lang=nl', 't2'),
+            // A cookie the sign-in set beside its token is the session's, and goes with it.
+            line(LOGIN),
+            line('GET https://api.example/a', null, 't2'),
         ],
         found: [200],
     });
@@ -285,7 +350,7 @@ test('a session forgotten is signed in to before the next request', () => {
         answer(204, ['Set-Cookie', 'SESSION=s2']),
         answer(200),
     ]);
-    expect([sent[0]?.[0], sent[1]?.[1]]).toEqual([LOGIN, 'SESSION=s2']);
+    expect([sent[0], sent[1]?.[1]]).toEqual([line(LOGIN), 'SESSION=s2']);
     session.jar().clear();
     expect(session.jar().isEmpty()).toBe(true);
 });

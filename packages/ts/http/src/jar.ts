@@ -105,6 +105,27 @@ interface Kept {
     used: number;
 }
 
+/**
+ * What a cookie is held under: what its limit is counted by, its domain, and whether it goes to that
+ * domain alone.
+ */
+interface HeldUnder {
+    readonly key: string;
+    readonly domain: string;
+    readonly hostOnly: boolean;
+}
+
+/**
+ * Whether `kept` is the cookie of `name` held under `key`, `hostOnly` and `path`: one a cookie set
+ * the same way takes the place of. The key is the domain by host and the origin, which names the
+ * host, by origin: one of the same key is of the same domain.
+ */
+function isSame(kept: Kept, key: string, name: string, hostOnly: boolean, path: string): boolean {
+    return (
+        kept.key === key && kept.name === name && kept.hostOnly === hostOnly && kept.path === path
+    );
+}
+
 /** Where a request goes, as a cookie is matched against it. */
 interface Place {
     readonly origin: string;
@@ -201,13 +222,8 @@ export class Jar {
         const written = cookie.domainNamed();
         checkedText(name, value, written === undefined ? [path] : [path, written]);
         const named = written === '' ? undefined : written;
-        const widened = this.#widened(place.host, named);
-        // In origin scope a cookie is held to the origin that set it.
+        const { key, domain, hostOnly } = this.#heldUnder(place, written);
         const byHost = this.#scope === 'host';
-        const wide = byHost ? widened : undefined;
-        const domain = wide ?? place.host;
-        const hostOnly = wide === undefined;
-        const key = byHost ? domain : place.origin;
         const secure = cookie.isSecure();
         if (secure && !place.secure) {
             throw new JarError('secure');
@@ -235,15 +251,7 @@ export class Jar {
             throw new JarError('prefix');
         }
         const expires = expiry(cookie, now);
-        // The key is the domain by host and the origin, which names the host, by origin: one of the
-        // same key is of the same domain.
-        const same = this.#cookies.find(
-            (old) =>
-                old.key === key &&
-                old.name === name &&
-                old.hostOnly === hostOnly &&
-                old.path === path,
-        );
+        const same = this.#cookies.find((old) => isSame(old, key, name, hostOnly, path));
         const tick = ++this.#tick;
         const created = same?.created ?? tick;
         this.#cookies = this.#cookies.filter((kept) => kept !== same);
@@ -263,6 +271,48 @@ export class Jar {
             used: tick,
         });
         this.#bounded(key);
+    }
+
+    /**
+     * The cookie of `cookie`'s name, domain and path that an answer to a request sent to `url` set,
+     * let go, where the jar holds it: a session's id, which a session signed in to again lets go of.
+     *
+     * None of the rules `set` keeps a cookie by is asked, as a `Max-Age` of 0 would ask them: they
+     * guard what is kept, and one would keep a plain cookie set over `http` beside a `Secure` one of
+     * its name, which is a session's id all the same.
+     *
+     * @internal
+     */
+    letGo(url: string, cookie: SetCookie): void {
+        const place = placeOf(url);
+        if (place === undefined) {
+            return;
+        }
+        let held: HeldUnder;
+        try {
+            held = this.#heldUnder(place, cookie.domainNamed());
+        } catch {
+            return;
+        }
+        const { key, hostOnly } = held;
+        const path = cookie.pathNamed() ?? defaultPath(place.path);
+        const name = cookie.name();
+        this.#cookies = this.#cookies.filter((old) => !isSame(old, key, name, hostOnly, path));
+    }
+
+    /**
+     * What a cookie set from `place` with the domain `written`, where it names one that is not empty,
+     * is held under: what its limit is counted by, its domain, and whether it goes to that domain
+     * alone. A `JarError` of the kind `public_suffix` or `domain` where the domain is not one the
+     * host may set a cookie for.
+     */
+    #heldUnder(place: Place, written: string | undefined): HeldUnder {
+        const widened = this.#widened(place.host, written === '' ? undefined : written);
+        // In origin scope a cookie is held to the origin that set it.
+        const byHost = this.#scope === 'host';
+        const wide = byHost ? widened : undefined;
+        const domain = wide ?? place.host;
+        return { key: byHost ? domain : place.origin, domain, hostOnly: wide === undefined };
     }
 
     /**

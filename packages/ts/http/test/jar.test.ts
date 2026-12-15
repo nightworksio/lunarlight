@@ -275,3 +275,28 @@ test('a host is an address by its last label or its brackets alone', () => {
     expect(refused(jar, 'https://1a.b.example./', 'a=1; Domain=b.example.')).toBeUndefined();
     expect(refused(jar, 'https://[::ffff:1.2.3.4]/', 'a=1; Domain=3.4]')).toBe('domain');
 });
+
+test('a cookie let go is the one of its name, domain and path, whatever its value', () => {
+    const jar = new Jar(clock()).scope('host');
+    jar.set(LOGIN, cookie('SID=one'));
+    jar.set(LOGIN, cookie('SID=two; Path=/'));
+    jar.set(LOGIN, cookie('lang=nl'));
+    jar.letGo(LOGIN, cookie('SID=renewed'));
+    expect(sent(jar, LOGIN)).toBe('lang=nl; SID=two');
+    // Where the jar would refuse the cookie, it holds none of it to let go.
+    jar.letGo('ftp://127.0.0.1/', cookie('SID=two; Path=/'));
+    jar.letGo(LOGIN, cookie('SID=two; Path=/; Domain=other.example'));
+    expect(jar.len()).toBe(2);
+});
+
+test('a plain cookie beside a secure one of its name is let go all the same', () => {
+    const jar = new Jar(clock()).scope('host');
+    jar.set('http://api.example/api/login', cookie('SID=plain'));
+    jar.set('https://api.example/', cookie('SID=secure; Secure'));
+    // Taking it away as a server would is refused here, as RFC 6265bis has plain `http` leave a
+    // cookie beside a secure one alone.
+    expect(refused(jar, 'http://api.example/api/login', 'SID=plain; Max-Age=0')).toBe('overwrite');
+    jar.letGo('http://api.example/api/login', cookie('SID=plain'));
+    expect(sent(jar, 'http://api.example/api/x')).toBeUndefined();
+    expect(jar.len()).toBe(1);
+});
