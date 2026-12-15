@@ -36,6 +36,7 @@ import { type Queueing, dequeue, enqueue } from './queue.ts';
 import { type QueueEntry, queue } from './queued.ts';
 import { type Tag, type Tagging, tag, tags } from './tag.ts';
 import {
+    type Making,
     type Variable,
     createVariable,
     deleteVariable,
@@ -614,7 +615,8 @@ export class Repository {
     /**
      * The flow that lists its CI variables: GitHub's and Forgejo's Actions variables, GitLab's
      * project variables. GitHub lists at most 30 of them on a page, whatever a page asks for, and
-     * leads to the next.
+     * leads to the next. How many there are in all is the listing's `total` where GitHub says, by
+     * its `total_count`, and GitLab, by its `X-Total`.
      */
     variables(): Listing<Variable> {
         return variables(this);
@@ -630,12 +632,12 @@ export class Repository {
     }
 
     /**
-     * The flow that makes the variable `name`, holding `value`, sent as a `Secret` body. Each forge
-     * refuses one that is there.
+     * The flow that makes the variable `name`, holding `value`, sent as a `Secret` body. One that is
+     * there is refused as `conflict` where the forge answers `409`, as GitHub and Forgejo do.
      *
      * @throws {ForgeError} as {@link Repository.variable} says
      */
-    createVariable(name: string, value: string): Acting {
+    createVariable(name: string, value: string): Making {
         return createVariable(this, name, value);
     }
 

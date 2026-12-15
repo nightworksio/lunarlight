@@ -2,18 +2,54 @@
 // Forgejo's Actions variables, listed, read, written and removed.
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
+import type { HttpRequest, HttpResponse, Step } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Page } from './account.ts';
+import { written } from './answer.ts';
 import { type Members, bodyOf } from './body.ts';
 import { Acting, Get } from './flow.ts';
 import { type Forge, sizedBy } from './forge.ts';
-import { Listing } from './listing.ts';
+import { type End, Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import { segment } from './names.ts';
-import { atAny, items, maybeText, members, needed, root, text } from './read.ts';
+import { atAny, items, maybeNumber, maybeText, members, needed, root, text } from './read.ts';
 import type { Repository } from './repository.ts';
+
+/** How many variables GitHub lists on a page at most, whatever a page asks for. */
+export const GITHUB_VARIABLES_PAGE = 30;
+
+/**
+ * The flow that makes something that must not be there yet, a variable, and reads only whether the
+ * forge did: refused as `conflict` where it is there, which each forge answers with `409`, and as
+ * an `Acting` is otherwise.
+ *
+ * Its request is not said to be repeatable: sent again after it was made, it is refused.
+ */
+export class Making extends Acting {
+    readonly #forge: Forge;
+
+    /**
+     * The flow that sends `request`, which makes what must not be there yet.
+     *
+     * @internal
+     */
+    constructor(forge: Forge, request: HttpRequest) {
+        super(forge, request);
+        this.#forge = forge;
+    }
+
+    /**
+     * @throws {ForgeError} `conflict` where it is there, and as `Acting` throws otherwise
+     */
+    override answer(response: HttpResponse): Step<undefined> {
+        if (response.status === 409) {
+            written(this.#forge, response);
+        }
+        return super.answer(response);
+    }
+}
 
 /**
  * A CI variable: a name and the text a job reads under it.
@@ -100,12 +136,25 @@ export class Variable {
 
 inspectedAs(Variable, 'Variable', (one) => one.toJSON());
 
-/** The variables one page of `forge`'s lists, and how many: GitHub's as its `variables`. */
-function page(forge: Forge, body: string): Page<Variable> {
+/**
+ * The variables one page of `forge`'s lists, and how many: GitHub's as its `variables`, with how
+ * many it lists in all where the page says, its `total_count`. GitLab says it in its `X-Total`,
+ * which the listing reads.
+ */
+function page(
+    forge: Forge,
+    body: string,
+): Page<Variable> | readonly [readonly Variable[], number, End, number] {
     const node = root(body);
-    const held = forge === 'github' ? needed(members(node), 'variables') : node;
-    const listed = items(held);
-    return [listed.map((one) => Variable.read(forge, one)), listed.length];
+    if (forge !== 'github') {
+        const listed = items(node);
+        return [listed.map((one) => Variable.read(forge, one)), listed.length];
+    }
+    const found = members(node);
+    const listed = items(needed(found, 'variables'));
+    const read = listed.map((one) => Variable.read(forge, one));
+    const total = maybeNumber(found, 'total_count');
+    return total === undefined ? [read, listed.length] : [read, listed.length, 'paged', total];
 }
 
 /** The variable `forge` answered with. */
@@ -127,16 +176,15 @@ function variableAt(repository: Repository, name: string): string {
     return `${variablesAt(repository)}/${segment(name)}`;
 }
 
-/** The flow that sends `sent`, which holds a variable's value, to `tail` below `repository`. */
+/** The request that sends `sent`, which holds a variable's value, to `tail` below `repository`. */
 function sealed(
     repository: Repository,
     method: 'POST' | 'PUT' | 'PATCH',
     tail: string,
     sent: Members,
-): Acting {
+): HttpRequest {
     const body = Secret.of(bodyOf(sent));
-    const request = repository.api().request(method, repository.url() + tail, body);
-    return new Acting(repository.forge(), request);
+    return repository.api().request(method, repository.url() + tail, body);
 }
 
 /**
@@ -146,7 +194,8 @@ function sealed(
  */
 export function variables(repository: Repository): Listing<Variable> {
     const forge = repository.forge();
-    const size = String(repository.api().readWithin().pageOn(forge));
+    const asked = repository.api().readWithin().pageOn(forge);
+    const size = String(forge === 'github' ? Math.min(asked, GITHUB_VARIABLES_PAGE) : asked);
     const first = `${repository.url()}${variablesAt(repository)}?${sizedBy(forge)}=${size}`;
     return new Listing(repository.api(), first, page);
 }
@@ -166,14 +215,18 @@ export function variable(repository: Repository, name: string): Get<Variable> {
  *
  * @internal
  */
-export function createVariable(repository: Repository, name: string, value: string): Acting {
+export function createVariable(repository: Repository, name: string, value: string): Making {
     const forge = repository.forge();
     if (forge === 'forgejo') {
-        return sealed(repository, 'POST', variableAt(repository, name), { value });
+        return new Making(
+            forge,
+            sealed(repository, 'POST', variableAt(repository, name), { value }),
+        );
     }
     segment(name);
     const named = forge === 'gitlab' ? 'key' : 'name';
-    return sealed(repository, 'POST', variablesAt(repository), { [named]: name, value });
+    const request = sealed(repository, 'POST', variablesAt(repository), { [named]: name, value });
+    return new Making(forge, request);
 }
 
 /**
@@ -183,7 +236,8 @@ export function createVariable(repository: Repository, name: string, value: stri
  */
 export function updateVariable(repository: Repository, name: string, value: string): Acting {
     const method = repository.forge() === 'github' ? 'PATCH' : 'PUT';
-    return sealed(repository, method, variableAt(repository, name), { value });
+    const request = sealed(repository, method, variableAt(repository, name), { value });
+    return new Acting(repository.forge(), request);
 }
 
 /**
