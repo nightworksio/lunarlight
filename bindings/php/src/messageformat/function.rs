@@ -233,10 +233,10 @@ fn called(answered: ext_php_rs::error::Result<Zval>) -> PhpResult<Result<Zval, S
     }
     // What the function threw is pending, and the engine throws it as it
     // is once the call returns: what it answered beside is not read.
-    if ExecutorGlobals::has_exception() {
-        return Err(failure::thrown());
+    match answered {
+        Ok(answer) if !ExecutorGlobals::has_exception() => Ok(Ok(answer)),
+        _ => Err(failure::thrown()),
     }
-    answered.map(Ok).map_err(|_| failure::thrown())
 }
 
 /// An input the bridge handed out, in PHP: `['value' => …, 'options' =>
@@ -359,11 +359,13 @@ fn options(options: &Zval) -> PhpResult<Json> {
 /// What a selector answered, as the bridge reads it: the keys it matches,
 /// best first, and those it finds bad, neither of them null.
 fn selection(answer: &Zval) -> PhpResult<Json> {
-    let answer = answer.array().ok_or_else(|| type_error(UNSELECTED))?;
+    // `select` is declared to answer an array, so PHP refuses anything
+    // else before it gets here; an array without its matches is refused
+    // in the same words.
+    let unselected = || type_error(UNSELECTED);
+    let answer = answer.array().ok_or_else(unselected)?;
     only(answer, &SELECTION, "a selection")?;
-    let matches = answer
-        .get("matches")
-        .ok_or_else(|| type_error(UNSELECTED))?;
+    let matches = answer.get("matches").ok_or_else(unselected)?;
     let matches = keys(matches)?;
     let bad = answer.get("bad").map(keys).transpose()?.unwrap_or_default();
     Ok(json!({ "matches": matches, "bad": bad }))
