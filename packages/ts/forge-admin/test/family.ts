@@ -48,6 +48,10 @@ export const admin: Family = {
         'ordered_repositories',
         'custom_properties',
         'relisted_repositories',
+        'hooks',
+        'integrations',
+        'hook_config',
+        'create_hook',
     ],
     done: false,
 };

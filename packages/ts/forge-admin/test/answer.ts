@@ -6,6 +6,7 @@ import { answerWith } from '../../forge/test/answer.ts';
 import type { Answer } from '../../tools/vectors.ts';
 import { access } from './access.ts';
 import { apps } from './apps.ts';
+import { hookCalls } from './hooks.ts';
 import { repositories } from './repositories.ts';
 import { settings } from './settings.ts';
 import { teamCalls } from './teams.ts';
@@ -14,4 +15,11 @@ import { teamCalls } from './teams.ts';
 export { places } from '../../forge/test/answer.ts';
 
 /** What this package answers for `input`, by what it does. */
-export const answer: Answer = answerWith(apps, access, settings, teamCalls, repositories);
+export const answer: Answer = answerWith(
+    apps,
+    access,
+    settings,
+    teamCalls,
+    repositories,
+    hookCalls,
+);

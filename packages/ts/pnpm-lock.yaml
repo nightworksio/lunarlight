@@ -454,6 +454,9 @@ importers:
       '@nightworksio/lunarlight-forge':
         specifier: workspace:^
         version: link:../forge
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
 
   forge-ci:
     dependencies:
