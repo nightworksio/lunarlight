@@ -20,8 +20,9 @@ mod sql_kv {
     const REPLACED: &str = "UPDATE lunarlight_kv SET value = $3, version = $4 WHERE store = $1 AND name = $2 AND epoch = $5 AND version = $6";
     const DELETED: &str =
         "DELETE FROM lunarlight_kv WHERE store = ?1 AND name = ?2 AND epoch = ?3 AND version = ?4";
-    const LISTED: &str =
-        "SELECT name, value FROM lunarlight_kv WHERE store = ?1 AND name > ?2 AND name < ?3";
+    const LISTED: &str = "SELECT name, value FROM lunarlight_kv WHERE store = ?1 AND name > ?2 AND name < ?3 ORDER BY name";
+    const KEYS: &str =
+        "SELECT name FROM lunarlight_kv WHERE store = $1 AND name > $2 AND name < $3 ORDER BY name";
 
     fn done<F: Future>(future: F) -> F::Output {
         answered(future).unwrap()
@@ -242,6 +243,38 @@ mod sql_kv {
         assert_eq!(
             bound(&sql),
             [vec![text("sessions"), text("jobs~"), text("jobs~\u{7f}")]]
+        );
+    }
+
+    #[test]
+    fn the_keys_are_read_as_names_alone_in_their_order() {
+        let sql = ScriptedSql::new(Dialect::Postgres)
+            .answering([(
+                KEYS,
+                rows(vec![
+                    vec![text("jobs~_41~")],
+                    vec![text("jobs~a_2fb~")],
+                    vec![text("jobs~x~y~")],
+                ]),
+            )])
+            .answering([(KEYS, rows(vec![vec![text("a~"), b"v".to_vec().into()]]))])
+            .failing([KEYS], StoreError::unavailable("no answer in 5s"));
+        let kv = SqlKv::new(&sql, "sessions");
+        let keys = done(kv.keys(&["jobs".to_owned()])).unwrap();
+        let other = vec!["jobs".to_owned(), "x".to_owned(), "y".to_owned()];
+        assert_eq!(keys, [key(), other]);
+        let refused = done(kv.keys(&[])).unwrap_err();
+        assert_eq!(refused.reason(), "a row of lunarlight_kv is not a name");
+        let failed = done(kv.keys(&[])).unwrap_err();
+        assert_eq!(failed.failed(), FailedKind::Unavailable);
+        sql.finish().unwrap();
+        assert_eq!(
+            bound(&sql),
+            [
+                vec![text("sessions"), text("jobs~"), text("jobs~\u{7f}")],
+                vec![text("sessions"), text(""), text("\u{7f}")],
+                vec![text("sessions"), text(""), text("\u{7f}")],
+            ]
         );
     }
 

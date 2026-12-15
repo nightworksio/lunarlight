@@ -160,6 +160,27 @@ impl<S: Sql> SqlKv<S> {
         format!("store = {} AND name = {}", self.at(1), self.at(2))
     }
 
+    /// The rows under `prefix`, each as its `columns`, in the order of
+    /// their names, which the table's key keeps them in: so a list and the
+    /// keys alone answer in one order, which a database is otherwise free to
+    /// choose for each statement.
+    async fn under(&self, columns: &str, prefix: &[String]) -> Result<Vec<Vec<Value>>, StoreError> {
+        let under = names::prefix(prefix);
+        let past = format!("{under}{PAST}");
+        let read = format!(
+            "SELECT {columns} FROM lunarlight_kv WHERE store = {} AND name > {} AND name < {} ORDER BY name",
+            self.at(1),
+            self.at(2),
+            self.at(3)
+        );
+        let params = vec![self.store.as_str().into(), under.into(), past.into()];
+        let answers = self
+            .sql
+            .transaction(vec![Statement::query(read, params)])
+            .await?;
+        Ok(Answer::first(answers).rows)
+    }
+
     /// Makes `key` with `value` where it holds none, and answers the new
     /// versionstamp, or `None` where it holds one.
     async fn made(
@@ -268,21 +289,8 @@ impl<S: Sql> Kv for SqlKv<S> {
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
-        let under = names::prefix(prefix);
-        let past = format!("{under}{PAST}");
-        let listed = format!(
-            "SELECT name, value FROM lunarlight_kv WHERE store = {} AND name > {} AND name < {}",
-            self.at(1),
-            self.at(2),
-            self.at(3)
-        );
-        let params = vec![self.store.as_str().into(), under.into(), past.into()];
-        let answers = self
-            .sql
-            .transaction(vec![Statement::query(listed, params)])
-            .await?;
         let mut pairs = Vec::new();
-        for row in Answer::first(answers).rows {
+        for row in self.under("name, value", prefix).await? {
             let Ok([Value::Text(name), Value::Bytes(value)]) = <[Value; 2]>::try_from(row) else {
                 return Err(unlike("a name and a value"));
             };
@@ -292,6 +300,18 @@ impl<S: Sql> Kv for SqlKv<S> {
             }
         }
         Ok(pairs)
+    }
+
+    /// The names alone are read, and no value is sent.
+    async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        let mut keys = Vec::new();
+        for row in self.under("name", prefix).await? {
+            let Ok([Value::Text(name)]) = <[Value; 1]>::try_from(row) else {
+                return Err(unlike("a name"));
+            };
+            keys.extend(names::read(&name));
+        }
+        Ok(keys)
     }
 }
 
