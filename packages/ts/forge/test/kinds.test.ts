@@ -11,18 +11,13 @@ import {
     Account,
     Api,
     Commit,
-    Delivery,
-    EventLimits,
     Issue,
     Limits,
     NewIssue,
     NewRelease,
-    PullEvent,
     PullRequest,
-    Push,
     Required,
     Variable,
-    WorkflowRun,
 } from '../src/index.ts';
 import { root } from '../src/read.ts';
 import { answer } from './answer.ts';
@@ -226,16 +221,6 @@ function asked(forge: string, call: object, ...bodies: string[]): string[] {
     return answered.asked;
 }
 
-/** The delivery of the event `forge` names `name`, as the header only it sends names it. */
-function delivered(forge: 'github' | 'gitlab' | 'forgejo', name: string): Delivery {
-    const header = {
-        github: 'X-GitHub-Event',
-        gitlab: 'X-Gitlab-Event',
-        forgejo: 'X-Forgejo-Event',
-    };
-    return Delivery.fromHeaders([[header[forge], name]]);
-}
-
 /** A flow's answers, one after another, and a `500` once they are spent. */
 function answering(...answers: HttpResponse[]): () => HttpResponse {
     return () => answers.shift() ?? response(500);
@@ -421,71 +406,6 @@ test('a GitHub pull request is a draft where it says so', () => {
             `{"number":1,"title":"t","html_url":"u","state":"open","created_at":"2026-01-01T00:00:00Z","draft":${String(draft)}}`,
         ).draft();
     expect([pull(true), pull(false)]).toEqual([true, false]);
-});
-
-test('a push is cut short by the commits GitHub lists alone, and made from all zeros alone', () => {
-    const pushed = (before: string, count: number) =>
-        JSON.stringify({
-            ref: 'refs/heads/main',
-            before,
-            after: SHA,
-            commits: Array.from({ length: count }, (_, at) => ({
-                id: `c${String(at)}`,
-                message: 'm',
-            })),
-            repository: { full_name: 'acme/app' },
-        });
-    const read = (forge: 'github' | 'forgejo', body: string, limits: EventLimits) =>
-        delivered(forge, 'push').read(body, limits) as Push;
-    const zeros = '0'.repeat(40);
-    const limits = new EventLimits().commits(2).githubPushed(2);
-    expect(read('forgejo', pushed(zeros, 2), limits).cutShort()).toBe(false);
-    expect(read('github', pushed(zeros, 2), limits).cutShort()).toBe(true);
-    expect(read('github', pushed(zeros, 2), new EventLimits().commits(2)).cutShort()).toBe(false);
-    expect(read('github', pushed(zeros, 1), limits).created()).toBe(true);
-    expect(read('github', pushed(`1${'0'.repeat(39)}`, 1), limits).created()).toBe(false);
-});
-
-test("GitLab's merge request event is a draft where it says so", () => {
-    const event = (draft: boolean) =>
-        delivered('gitlab', 'Merge Request Hook').read(
-            JSON.stringify({
-                project: { path_with_namespace: 'acme/app' },
-                object_attributes: {
-                    iid: 1,
-                    title: 't',
-                    url: 'u',
-                    state: 'opened',
-                    action: 'open',
-                    draft,
-                    created_at: '2026-01-01 00:00:00 UTC',
-                },
-            }),
-        ) as PullEvent;
-    expect([event(true).pull().draft(), event(false).pull().draft()]).toEqual([true, false]);
-});
-
-test("a run's state and workflow are read as each forge writes them", () => {
-    const run = (forge: 'github' | 'gitlab' | 'forgejo', name: string, body: object) =>
-        delivered(forge, name).read(JSON.stringify(body)) as WorkflowRun;
-    const project = { path_with_namespace: 'acme/app' };
-    expect(
-        run('gitlab', 'Pipeline Hook', {
-            object_attributes: { id: 1, status: 'manual' },
-            project,
-        }).state(),
-    ).toBe('pending');
-    const repository = { full_name: 'acme/app' };
-    const forgejo = run('forgejo', 'workflow_run_success', {
-        run: { id: 1, status: 'skipped', repository },
-    });
-    expect([forgejo.state(), forgejo.said()]).toEqual(['passed', 'skipped']);
-    const github = run('github', 'workflow_run', {
-        workflow_run: { id: 1, name: 'CI run', status: 'completed', conclusion: 'success' },
-        workflow: { name: 'CI' },
-        repository,
-    });
-    expect([github.workflow(), github.state()]).toEqual(['CI run', 'passed']);
 });
 
 test('a tag is followed through its tag objects as far as a listing is read, and no further', async () => {

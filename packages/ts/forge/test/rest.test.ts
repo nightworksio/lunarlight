@@ -13,7 +13,6 @@ import {
     DEPLOYMENT_STATES,
     type HttpRequest,
     type HttpResponse,
-    ISSUE_ACTIONS,
     MOST_GITLAB_NAMES,
     MOST_NUMBER,
     MOST_PATH,
@@ -279,5 +278,4 @@ test('the names of each set are those every language holds', () => {
     expect(ALERT_TOOLS).toContain('secret_scanning');
     expect(SEVERITIES).toContain('note');
     expect(DEPLOYMENT_STATES).toContain('in_progress');
-    expect(ISSUE_ACTIONS).toEqual(['opened', 'edited', 'closed', 'reopened', 'deleted', 'other']);
 });

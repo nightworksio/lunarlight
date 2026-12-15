@@ -68,13 +68,8 @@
  *   {@link Api.installationToken} asks for an {@link InstallationToken}, narrowed by a
  *   {@link Narrowing}, which {@link InstallationToken.within} holds GitHub's answer to; and
  *   {@link Api.revokeInstallationToken} revokes the token with itself.
- * - {@link Delivery} is a webhook delivery as its headers name it, the forge that sent it and its
- *   event: by `X-Forgejo-Event`, `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` in that
- *   order, as Forgejo and Gitea send GitHub's header too. Its body is read into one model, a
- *   {@link Push} with its commits, the paths they changed and whether the forge cut them short, a
- *   {@link ReleaseEvent}, a {@link PullEvent}, a {@link WorkflowRun} or an {@link IssueEvent},
- *   within {@link EventLimits}. Whether the delivery came from the forge is the `webhook`
- *   package's to verify, by the scheme of the forge the headers name, before its body is read.
+ * - A webhook delivery, named by its headers and read from its body into these items, is
+ *   `@nightworksio/lunarlight-forge-events`'s.
  *
  * Every answer is read as strictly as the Rust crate reads it, and every time is a {@link Moment}
  * to the nanosecond. A refusal is a {@link ForgeError} of the kind it has in every language: a
@@ -126,25 +121,6 @@ export {
 export { ENTRY_KINDS, Entry, type EntryKind } from './tree.ts';
 export { type Context, ForgeError, KINDS, type Kind } from './error.ts';
 export {
-    EVENT_KINDS,
-    GITHUB_PUSHED,
-    MOST_EVENT_BYTES,
-    MOST_PUSHED,
-    PULL_ACTIONS,
-    RELEASE_ACTIONS,
-    Delivery,
-    type Event,
-    type EventKind,
-    EventLimits,
-    type PullAction,
-    PullEvent,
-    Push,
-    PushedCommit,
-    type ReleaseAction,
-    ReleaseEvent,
-} from './event.ts';
-export { WorkflowRun } from './run.ts';
-export {
     AGENT,
     CODEBERG_API,
     FORGEJO_PAGE,
@@ -182,7 +158,6 @@ export {
     type DeploymentState,
     DeploymentStatus,
 } from './deployment.ts';
-export { ISSUE_ACTIONS, type IssueAction, IssueEvent } from './issue-event.ts';
 export { Milestone } from './milestone.ts';
 export { OWNER_KINDS, Owner, type OwnerKind } from './owner.ts';
 export { Package } from './package.ts';
