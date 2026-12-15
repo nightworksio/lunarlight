@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/orphan-branch-of-no-file",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": []
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

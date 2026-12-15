@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-orphan-branch-file-there",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty\": true}"
+      },
+      {
+        "status": 422,
+        "headers": [],
+        "body": "{\"message\": \"repository file already exists [path: a]\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "conflict",
+    "said": "repository file already exists [path: a]"
+  }
+}

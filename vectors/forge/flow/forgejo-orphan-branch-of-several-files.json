@@ -1,0 +1,69 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-orphan-branch-of-several-files",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty\": true}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"files\": [], \"commit\": {\"sha\": \"c1\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "c1"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/contents",
+          "body": {
+            "branch": "state",
+            "message": "Start",
+            "files": [
+              {
+                "operation": "create",
+                "path": "a",
+                "content": "MQ=="
+              },
+              {
+                "operation": "create",
+                "path": "dir/b",
+                "content": "Mg=="
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

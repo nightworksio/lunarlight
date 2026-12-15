@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-orphan-branch-repository-not-read",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

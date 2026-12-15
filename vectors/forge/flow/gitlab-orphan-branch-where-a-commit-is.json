@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-orphan-branch-where-a-commit-is",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty_repo\": false}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

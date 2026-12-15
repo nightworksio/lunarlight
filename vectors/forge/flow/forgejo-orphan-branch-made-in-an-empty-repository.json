@@ -1,0 +1,54 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-orphan-branch-made-in-an-empty-repository",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty\": true}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"content\": null, \"commit\": {\"sha\": \"c1\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "c1"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/contents/a",
+          "body": {
+            "message": "Start",
+            "branch": "state",
+            "content": "MQ=="
+          }
+        }
+      ]
+    }
+  }
+}

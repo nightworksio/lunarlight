@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-orphan-branch-file-there",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty_repo\": true}"
+      },
+      {
+        "status": 400,
+        "headers": [],
+        "body": "{\"message\": \"A file with this name already exists\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "conflict",
+    "said": "A file with this name already exists"
+  }
+}

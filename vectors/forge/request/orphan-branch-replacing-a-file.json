@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "request/orphan-branch-replacing-a-file",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

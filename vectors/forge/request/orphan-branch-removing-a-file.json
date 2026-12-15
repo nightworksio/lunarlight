@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/orphan-branch-removing-a-file",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "delete": "b",
+            "revision": "r1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

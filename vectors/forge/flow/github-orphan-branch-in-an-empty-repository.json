@@ -1,0 +1,34 @@
+{
+  "component": "forge",
+  "case": "flow/github-orphan-branch-in-an-empty-repository",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 409,
+        "headers": [],
+        "body": "{\"message\": \"Git Repository is empty.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "Git Repository is empty."
+  }
+}

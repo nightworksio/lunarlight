@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-orphan-branch-of-no-project",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"404 Project Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}
