@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::{HttpError, TooLong, UnansweredKind};
 
 /// What went wrong.
 ///
@@ -191,7 +191,7 @@ impl fmt::Display for Kind {
 pub struct Error {
     kind: Kind,
     status: Option<u16>,
-    most: Option<usize>,
+    long: Option<TooLong>,
     origin: Option<String>,
     unanswered: Option<HttpError>,
 }
@@ -202,18 +202,9 @@ impl Error {
         Self {
             kind,
             status: None,
-            most: None,
+            long: None,
             origin: None,
             unanswered: None,
-        }
-    }
-
-    /// A body longer than is read: [`Kind::TooLong`], naming `most`, the
-    /// most bytes of it that were read, the limit that held.
-    pub(crate) fn too_long(most: usize) -> Self {
-        Self {
-            most: Some(most),
-            ..Self::new(Kind::TooLong)
         }
     }
 
@@ -275,7 +266,10 @@ impl Error {
     /// for where an egress policy reads less.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        self.most
+        match self.long {
+            Some(long) => long.most(),
+            None => None,
+        }
     }
 
     /// The origin a redirect, a page, an upload or a token service led to,
@@ -304,14 +298,24 @@ impl From<HttpError> for Error {
     }
 }
 
+/// An answer longer than is read, named by the limit that held.
+impl From<TooLong> for Error {
+    fn from(long: TooLong) -> Self {
+        Self {
+            long: Some(long),
+            ..Self::new(Kind::TooLong)
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(error) = &self.unanswered {
             return write!(f, "{}: {error}", self.kind);
         }
         fmt::Display::fmt(&self.kind, f)?;
-        if let Some(most) = self.most {
-            write!(f, ", which is {most} bytes")?;
+        if let Some(long) = self.long {
+            write!(f, "{}", long.clause())?;
         }
         if let Some(status) = self.status {
             write!(f, " ({status})")?;

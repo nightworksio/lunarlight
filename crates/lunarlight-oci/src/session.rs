@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::base::{has_login, origin_of};
-use lunarlight_http::{Credential, Method, Request, Response, status};
+use lunarlight_http::{Credential, Method, Request, Response, TooLong, status};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use url::Url;
@@ -354,7 +354,7 @@ impl Session {
         let body = response
             .body
             .as_deref()
-            .ok_or_else(|| Error::too_long(response.most))?;
+            .ok_or_else(|| Error::from(TooLong::new(response.most)))?;
         let issued: Issued = crate::read::json(body)?;
         let name = self
             .registry

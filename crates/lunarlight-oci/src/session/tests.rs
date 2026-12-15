@@ -388,7 +388,19 @@ fn a_body_longer_than_was_read_names_the_limit_that_held() {
     let cut = response(200, &[], "{}").within(1);
     let refused = crate::read::read_body(&cut).unwrap_err();
     assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, Some(1)));
+    assert!(
+        refused.to_string().ends_with(", which is 1 byte"),
+        "{refused}"
+    );
     assert_eq!(Error::new(Kind::TooLong).most(), None);
+    // A body read within no limit names none.
+    let unbound = Response {
+        body: None,
+        ..response(200, &[], "{}")
+    };
+    let refused = crate::read::read_body(&unbound).unwrap_err();
+    assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, None));
+    assert!(!refused.to_string().contains("which is"), "{refused}");
 }
 
 #[test]

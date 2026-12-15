@@ -5,7 +5,7 @@ use std::fmt;
 
 use jiff::Timestamp;
 use lunarlight_http::base::{has_login, origin_of};
-use lunarlight_http::{Flow, Method, Request, Response, Step, status};
+use lunarlight_http::{Flow, Method, Request, Response, Step, TooLong, status};
 use lunarlight_secret::SecretText;
 use lunarlight_version::Tag;
 use serde::Deserialize;
@@ -212,7 +212,7 @@ pub(crate) fn read_body(response: &Response) -> Result<&[u8], Error> {
     response
         .body
         .as_deref()
-        .ok_or_else(|| Error::too_long(response.most))
+        .ok_or_else(|| TooLong::new(response.most).into())
 }
 
 /// `body` read whole as a `T`, where it is one JSON value in which no

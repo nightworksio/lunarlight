@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use lunarlight_http::TooLong;
 use serde::{Deserialize, Serialize};
 
 use crate::digest::Digest;
@@ -336,7 +337,7 @@ impl Manifest {
     ) -> Result<Self, Error> {
         let most = registry.read_within().most_manifest();
         if body.len() > most {
-            return Err(Error::too_long(most));
+            return Err(TooLong::new(most).into());
         }
         Self::of(body, content_type, registry)
     }
