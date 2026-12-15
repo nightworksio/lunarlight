@@ -20,6 +20,7 @@ use super::{
 };
 use crate::error::{Error, Kind};
 use crate::history::{at, text_at};
+use crate::target::TEAMS_THREAD;
 use crate::vendor::Vendor;
 
 /// The type of an activity that carries a member's message.
@@ -37,10 +38,6 @@ const MENTION: &str = "mention";
 /// The type of a conversation between a member and the bot alone, where a
 /// message is to the bot without naming it.
 const PERSONAL: &str = "personal";
-/// What a channel's conversation names a thread in it by, before the id of
-/// the thread's first message
-/// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/conversations/send-proactive-messages>).
-const THREAD: &str = ";messageid=";
 
 /// What the activity `body` asks, where its token vouched for the service
 /// URL `vouched` and the activity names the same, on `origin`. An activity
@@ -79,7 +76,7 @@ pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<I
                 .and_then(|tenant| text_at(&tenant, "id")),
         ),
         parent: place
-            .split_once(THREAD)
+            .split_once(TEAMS_THREAD)
             .and_then(|(channel, _)| given(Some(channel)))
             .map(ToOwned::to_owned),
         member: id_of(at(&root, "from").and_then(|from| text_at(&from, "aadObjectId"))),

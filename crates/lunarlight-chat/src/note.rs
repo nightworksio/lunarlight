@@ -90,7 +90,8 @@ impl Target {
     /// [`Kind::Unsupported`] where the target notes nothing this way: a
     /// webhook, ntfy, Gotify; a way the vendor has not:
     /// a channel beside the thread but on Slack, a quote but on Discord's
-    /// bot and Matrix;
+    /// bot and Matrix, a thread for a Teams bot whose conversation names a
+    /// message as `;messageid=`, a reply chain already;
     /// [`Kind::BadId`] where `message` is another vendor's or has no id;
     /// [`Kind::Unthreaded`] for a Discord note in a thread where `message`
     /// names none; [`Kind::Markdown`] and [`Kind::TooNarrow`] as a post's
@@ -106,8 +107,10 @@ impl Target {
         let unsupported = || Error::of(Kind::Unsupported, vendor);
         let id = self.aimed(message)?;
         let way = match (&self.way, vendor, noting) {
+            // A bot whose conversation is a reply chain already opens none
+            // under a message of its own, as `threaded` says.
+            (Way::Api { .. }, Vendor::Teams, Noting::InThread) if !self.in_reply_chain() => noting,
             (Way::Api { .. }, Vendor::Slack, Noting::InThread | Noting::InThreadAndChannel)
-            | (Way::Api { .. }, Vendor::Teams, Noting::InThread)
             | (
                 Way::Api { .. },
                 Vendor::Discord | Vendor::Matrix,

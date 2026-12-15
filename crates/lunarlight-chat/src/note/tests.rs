@@ -186,6 +186,21 @@ fn teams_replies_in_the_chain_and_mastodon_to_the_status() {
 }
 
 #[test]
+fn a_teams_bot_in_a_reply_chain_already_notes_in_no_chain_of_its_own() {
+    let chained = Target::teams_bot(
+        "https://smba.trafficmanager.net/teams/",
+        secret("hidden"),
+        "19:abc@thread.tacv2;messageid=1700000000000",
+    )
+    .unwrap();
+    let message = Posted::kept(Vendor::Teams, "1:abc").unwrap();
+    let error = chained
+        .note(&message, "Shipped", Noting::InThread, None)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+}
+
+#[test]
 fn a_note_is_one_message_ended_where_the_rest_was_cut_off() {
     let message = Posted::kept(Vendor::Slack, SLACK_TS).unwrap();
     let long = "word ".repeat(1000);

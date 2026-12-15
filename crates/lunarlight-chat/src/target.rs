@@ -24,6 +24,10 @@ pub const MOST_NTFY_TOPIC_BYTES: usize = 64;
 /// The most digits of a Discord id, a snowflake: a 64-bit number
 /// (<https://discord.com/developers/docs/reference#snowflakes>).
 pub(crate) const SNOWFLAKE_DIGITS: usize = 20;
+/// What a Teams channel's conversation names a thread in it by, before the
+/// id of the thread's first message
+/// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/conversations/send-proactive-messages>).
+pub(crate) const TEAMS_THREAD: &str = ";messageid=";
 
 /// The `User-Agent` a Discord bot names where the caller names none: Discord
 /// refuses a bot's request without one of this form
@@ -672,11 +676,7 @@ impl Target {
     /// conversation names a message as `;messageid=`, which posts into
     /// that message's thread already.
     pub fn threaded(self) -> Result<Self, Error> {
-        let replying = match &self.way {
-            Way::Api { place, .. } => place.contains(";messageid="),
-            Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => false,
-        };
-        if !self.is_teams_bot() || replying {
+        if !self.is_teams_bot() || self.in_reply_chain() {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         }
         Ok(Self {
@@ -843,6 +843,16 @@ impl Target {
     #[must_use]
     pub const fn is_webhook(&self) -> bool {
         matches!(self.way, Way::Webhook { .. })
+    }
+
+    /// Whether it is a Teams bot whose conversation names a message as
+    /// [`TEAMS_THREAD`], so that it posts into that message's reply chain
+    /// already, and opens none of its own.
+    pub(crate) fn in_reply_chain(&self) -> bool {
+        match &self.way {
+            Way::Api { place, .. } => self.is_teams_bot() && place.contains(TEAMS_THREAD),
+            Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => false,
+        }
     }
 
     /// Whether it is a Teams bot, which posts through the Bot Framework.
