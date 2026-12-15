@@ -455,6 +455,169 @@ export class Toml {
         throw this.#refusal('duplicate_key', index, [...path, ...within]);
     }
 
+    /**
+     * Writes the table at `fromPath` of the file `from`, a table a header opens or an item of an
+     * array of tables, into this file at `path`, with its own bytes: its header, its comments, its
+     * blank lines, its layout and the order of its keys, and every section of a table within it, so
+     * that a preset another file holds is taken over as its author wrote it.
+     *
+     * Each header of what is taken is written again with its key path at `path` in place of its key
+     * path at `fromPath`, and every other character of it stays. Its own header is `[path]` where it
+     * goes as a table, and `[[path]]` where it goes as an item of an array of tables: over an item,
+     * onto an array of tables, or, where the file has nothing at `path`, as the item it was in
+     * `from`.
+     *
+     * - Over a table a header opens, or one only named on the way to another's header, or over an
+     *   item of an array of tables, it replaces that table in place: the table's sections are taken
+     *   out and what is spliced written where the first of them started.
+     * - Onto an array of tables it is the array's last item, after the run of sections of the last
+     *   item and the tables within it.
+     * - Where the file has nothing at `path`, it goes where {@link Toml.put} writes a table, after a
+     *   blank line. Over any other value, a table dotted keys write among them, that value is taken
+     *   out as {@link Toml.remove} takes it first.
+     *
+     * A last line with no line end is given the file's.
+     *
+     * @throws {ConfigError} `no_path` and `mismatch` as for {@link Toml.set}, about `from` and in its
+     * text, where `from` has no table at `fromPath`, and `mismatch` where what it names is no table
+     * a header opens and no item of an array of tables. As for {@link Toml.set} about this file
+     * where `path` is empty or steps into a value of another kind, and `mismatch` where it is within
+     * an inline table, a table dotted keys write or an array, which no header can open. The bounds
+     * of the limits this file was read within over the file it would make, and a refusal of what it
+     * would make as {@link Toml.read} refuses a file, at its place in that text.
+     */
+    splice(path: readonly string[], from: Toml, fromPath: readonly string[]): void {
+        const source = from.#found(fromPath);
+        const fromHow = from.#document.table(source)?.how;
+        if (fromHow !== 'header' && fromHow !== 'item') {
+            throw from.#refusal('mismatch', source, fromPath);
+        }
+        const document = this.#document;
+        const walk = document.walk(path);
+        let item = fromHow === 'item';
+        let keys: string[];
+        let over: number | undefined;
+        let at: number;
+        if ('missing' in walk) {
+            if (!this.#headedTable(walk.missing)) {
+                throw this.#refusal('mismatch', walk.missing, path);
+            }
+            keys = [...document.headerPath(walk.missing), ...path.slice(walk.depth)];
+            at = this.#headerAt(walk.missing);
+        } else {
+            const node = this.#found(path);
+            const held = document.node(node);
+            const how = held.table?.how;
+            keys = document.headerPath(node);
+            if (how === 'header' || how === 'implicit' || how === 'item') {
+                item = how === 'item';
+                over = node;
+                at = document.runs(node)[0]?.[0] ?? this.#text.length;
+            } else if (held.shape === 'tables') {
+                item = true;
+                at = document.regionEnd(node);
+            } else {
+                if (held.parent === undefined || !this.#headedTable(held.parent)) {
+                    throw this.#refusal('mismatch', node, path);
+                }
+                const taken = Toml.read(this.#text, this.#limits);
+                taken.#cut(node);
+                taken.splice(path, from, fromPath);
+                this.#become(taken.#text);
+                return;
+            }
+        }
+        const spliced = from.#takenOut(source, keys, item, lineEnd(this.#text));
+        if (over === undefined) {
+            this.#become(this.#headed(at, spliced));
+            return;
+        }
+        // Every character the table's sections hold is at or after the first of them, so what
+        // comes before it is as it was.
+        let text = this.#text.slice(0, at) + spliced;
+        let kept = at;
+        for (const [start, end] of document.removal([over])) {
+            text += this.#text.slice(kept, Math.max(start, kept));
+            kept = Math.max(kept, end);
+        }
+        this.#become(text + this.#text.slice(kept));
+    }
+
+    /**
+     * Whether the table `index` is one a header can open a table within: the file's own, a
+     * header's, an item, or one only named on the way.
+     */
+    #headedTable(index: number): boolean {
+        const how = this.#document.table(index)?.how;
+        return how === 'root' || how === 'header' || how === 'item' || how === 'implicit';
+    }
+
+    /**
+     * The text of every section within the table `source`, each run of them in the order the file
+     * writes them, with each header's key path to `source` written as `keys`, and its own header as
+     * `[keys]`, or `[[keys]]` where it is an `item`. A run that ends the text with no line end is
+     * given `end`.
+     */
+    #takenOut(source: number, keys: readonly string[], item: boolean, end: string): string {
+        const document = this.#document;
+        const text = this.#text;
+        const named = dottedKey(keys);
+        const table = document.tableAt(source);
+        // A header names an item by its array of tables, which is the node each header within the
+        // item names on its way.
+        const by = table.how === 'item' ? document.parentOf(source) : source;
+        const { names } = document.node(by);
+        let out = '';
+        for (const [start, stop] of this.#ordered(source, item)) {
+            let kept = start;
+            for (const [from, to] of names.filter(([at]) => at >= start && at < stop)) {
+                const line = text.lastIndexOf('\n', from - 1) + 1;
+                let written: [number, number];
+                let replaced = named;
+                if (line === table.header) {
+                    const open = line + spaces(text, line);
+                    const count = text.startsWith('[[', open) ? 2 : 1;
+                    written = [open, to + spaces(text, to) + count];
+                    replaced = item ? `[[${named}]]` : `[${named}]`;
+                } else {
+                    const open = line + spaces(text, line);
+                    const brackets = text.startsWith('[[', open) ? 2 : 1;
+                    written = [open + brackets + spaces(text, open + brackets), to];
+                }
+                out += text.slice(kept, Math.max(written[0], kept)) + replaced;
+                kept = Math.max(kept, written[1]);
+            }
+            out += text.slice(kept, stop);
+            if (!out.endsWith('\n')) {
+                out += end;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The runs of the sections within the table `source`, as {@link Toml.splice} writes them: in the
+     * order the file writes them, but for an `item` its own section first, since a section of a
+     * table within an item before the item's own header would be read as within the item before
+     * it.
+     */
+    #ordered(source: number, item: boolean): [number, number][] {
+        const runs = this.#document.runs(source);
+        const { header, last } = this.#document.tableAt(source);
+        if (!item || header === undefined || runs[0]?.[0] === header) {
+            return runs;
+        }
+        const ordered: [number, number][] = [[header, last]];
+        for (const [start, end] of runs) {
+            if (start <= header && header < end) {
+                ordered.push([start, header], [last, end]);
+            } else {
+                ordered.push([start, end]);
+            }
+        }
+        return ordered.filter(([start, end]) => start < end);
+    }
+
     /** The table `path` names, the file's own for the empty path. @throws {ConfigError} why it names none */
     #tableNamed(path: readonly string[]): number {
         return path.length === 0 ? 0 : this.#found(path);
@@ -628,4 +791,13 @@ export class Toml {
         const before = this.#text.slice(this.#document.start, at);
         return before === '' || before.endsWith('\n') ? '' : lineEnd(this.#text);
     }
+}
+
+/** How many spaces and tabs `text` holds from `at` on. */
+function spaces(text: string, at: number): number {
+    let end = at;
+    while (text[end] === ' ' || text[end] === '\t') {
+        end += 1;
+    }
+    return end - at;
 }

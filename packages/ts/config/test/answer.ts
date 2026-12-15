@@ -324,11 +324,12 @@ const EDITS = new Set([
     'remove',
     'rename',
     'clear',
+    'splice',
 ]);
 
 /**
  * A TOML file read, a value of it got, set, put, pushed, inserted, inserted at an index, taken out,
- * renamed or cleared; or a TOML reader's refusal, or a program's of a setting, which is always answered as
+ * renamed, cleared or spliced from another; or a TOML reader's refusal, or a program's of a setting, which is always answered as
  * one.
  */
 function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
@@ -339,7 +340,9 @@ function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
             key,
             typed,
             index,
-        } = fields(input, ['text', 'path', 'key', 'typed', 'index']);
+            from,
+            from_path: fromPath,
+        } = fields(input, ['text', 'path', 'key', 'typed', 'index', 'from', 'from_path']);
         const file = Toml.read(text(written), limits);
         const named = () => list(steps).map(text);
         switch (how) {
@@ -365,6 +368,9 @@ function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
                 break;
             case 'clear':
                 file.clear(named());
+                break;
+            case 'splice':
+                file.splice(named(), Toml.read(text(from)), list(fromPath).map(text));
                 break;
             case 'insert':
                 file.insert(named(), text(key), tomlTyped(typed));

@@ -189,6 +189,30 @@ export class Document {
     }
 
     /**
+     * The ranges of every section of a table within the table `index`, a header's or an item, its
+     * own among them: each run of them the file writes one after another, from the first header's
+     * line to the last line that writes in the last, with the comments and the blank lines between
+     * them. In the order the file writes them.
+     */
+    runs(index: number): [number, number][] {
+        const runs: [number, number][] = [];
+        let open = false;
+        for (const section of this.sections) {
+            const table = this.tableAt(section);
+            const run = runs.at(-1);
+            if (!this.within(section, index)) {
+                open = false;
+            } else if (open && run !== undefined) {
+                run[1] = table.last;
+            } else {
+                runs.push([table.header ?? table.last, table.last]);
+                open = true;
+            }
+        }
+        return runs;
+    }
+
+    /**
      * Every value set in the file that is no table and no item of an array, in the order the file
      * sets them: its key path, and its value where it is one this package reads.
      */
