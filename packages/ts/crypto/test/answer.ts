@@ -1,6 +1,6 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`,
 // `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-// `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/`, `hex/`, `jwk-write/` and `password/`, here
+// `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/`, `hex/`, `jwk-write/`, `password/` and `coded-read/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
@@ -32,6 +32,7 @@ import {
     fromBase64url,
     fromCose,
     pem,
+    readCoded,
     fromHttp,
     fromJws,
     httpNameOf,
@@ -71,6 +72,18 @@ export async function answer(input: Fields): Promise<unknown> {
         fields(input, ['case', 'text']);
         const read = fromHex(text(input['text']));
         return read === undefined ? null : base64(read);
+    }
+    if (path.startsWith('coded-read/')) {
+        fields(input, ['case', 'sealed']);
+        const read = readCoded(bytes(input['sealed']));
+        return read === undefined
+            ? null
+            : {
+                  salt: base64(read.salt),
+                  record_size: read.coding.recordSize,
+                  key_id: base64(read.coding.keyId),
+                  records: base64(read.records),
+              };
     }
     if (path.startsWith('hex/lower/')) {
         fields(input, ['case', 'text']);

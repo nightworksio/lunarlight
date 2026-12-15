@@ -137,8 +137,12 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   private halves are shown as `PrivateKey` is. `SALT_LENGTH`,
   `FEWEST_RECORD_BYTES`, `PUSH_RECORD_SIZE` and `MOST_PUSH_BYTES` are the
   bounds of RFC 8188's coding and of a push message in it, as the crate
-  names them. Agreeing a secret and sealing
-  a push message with them are `@nightworksio/lunarlight-crypto-rustcrypto`'s.
+  names them. `readCoded` reads a coded body's header as a `Coded`: its
+  salt, its `Coding` (the record size and the key id) and its records, or
+  nothing where the header is cut short or names a record size below 18,
+  so that every implementation of the ports reads it alike. Agreeing a
+  secret and sealing a push message with them are
+  `@nightworksio/lunarlight-crypto-rustcrypto`'s.
 - `VapidKey` is an application server's VAPID key (RFC 8292): a key on
   P-256 read from any form `PrivateKey` reads, with the public point it
   carries, or from the base64url pair a Web Push library hands out.

@@ -9,8 +9,9 @@
  *   read is refused when it is made, with a {@link KeyError} that names why and never the key.
  * - {@link AgreementPublicKey} and {@link AgreementPrivateKey}, the halves of an ECDH key pair on
  *   P-256, {@link AuthSecret} and {@link Subscription}, what Web Push hands a sender, the bounds
- *   of RFC 8188's coding and of a push message in it, as the crate names them, and
- *   {@link CryptoError}, why the adapter did not agree or seal.
+ *   of RFC 8188's coding and of a push message in it, as the crate names them, {@link readCoded},
+ *   which reads a coded body's header as a {@link Coded} so that every implementation of the ports
+ *   reads it alike, and {@link CryptoError}, why the adapter did not agree or seal.
  * - {@link JwkSet}, the keys an issuer publishes, which passes over a member it cannot read, and
  *   {@link Compact}, a JSON Web Signature read within bounds, with its algorithm checked, its key
  *   looked up in a set and its signature checked through the implementation of the ports a caller
@@ -95,6 +96,7 @@ export {
     SALT_LENGTH,
     Subscription,
 } from './agreement.ts';
+export { type Coded, type Coding, readCoded } from './coded.ts';
 export { base64url, fromBase64url } from './base64url.ts';
 export { base64, fromBase64, fromHex, hex, isLowerHex } from './encoding.ts';
 export * as der from './reading.ts';
