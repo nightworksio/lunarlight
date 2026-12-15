@@ -42,8 +42,8 @@ pub enum Layer {
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`,
     /// the runtime adapters of `egress`, `store` and `files`, `trace-grpc`,
-    /// the native adapter of `trace`, and `native`, what the native
-    /// adapters share.
+    /// the native client `trace` sends gRPC through, and `native`, what the
+    /// native adapters share.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,

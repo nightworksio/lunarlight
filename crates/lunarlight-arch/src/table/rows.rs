@@ -380,13 +380,14 @@ pub(super) const ROWS: &[Component] = &[
             "lunarlight-egress",
         )
     },
-    // OTLP over gRPC for a native process: a client of HTTP/2, over tokio,
-    // that hands an answer's trailers back, through which `trace` sends
-    // what it writes for gRPC. Its TLS is `native`'s, which every native
-    // adapter shares.
+    // OTLP over gRPC for a native process: a client of `http`'s port in
+    // HTTP/2, over tokio, that hands an answer's trailers back, through
+    // which `trace` sends what it writes for gRPC. It names no crate it
+    // adapts: `trace` sends through the port and is not named. Its TLS is
+    // `native`'s, which every native adapter shares.
     Component {
         siblings: &["lunarlight-native"],
-        ..adapter("lunarlight-trace-grpc", Layer::Edges, "lunarlight-trace")
+        ..Row::new("lunarlight-trace-grpc", Layer::Edges, Role::Host)
     },
     // What the native adapters share, so it is written once: the TLS a
     // client speaks and the system resolver. It adapts no one component,

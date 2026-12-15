@@ -85,6 +85,7 @@
     "store": "Edges",
     "testkit": "Proof",
     "token": "Engines",
+    "trace": "Values",
     "units": "Base",
     "url": "Values",
     "version": "Values",
@@ -159,6 +160,11 @@
     "sse": [
       "problem",
       "http"
+    ],
+    "trace": [
+      "problem",
+      "http",
+      "json"
     ],
     "units": [
       "named"

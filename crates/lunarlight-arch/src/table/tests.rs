@@ -19,7 +19,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 76);
+    assert_eq!(core.len(), 77);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core
@@ -175,6 +175,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
     assert_eq!(
         hosts,
         [
+            "lunarlight-trace-grpc",
             "lunarlight-native",
             "lunarlight-moth-tokio",
             "lunarlight-moth-workers",
@@ -191,7 +192,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-redact-probe",
             "lunarlight-check",
         ],
-        "every other crate that is not core adapts a component, is what the native adapters share, or is one of Moth's hosts"
+        "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, or is one of Moth's hosts"
     );
     let by_hand: Vec<&str> = COMPONENTS
         .iter()
@@ -488,7 +489,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
         [
             ("lunarlight-moth", &["http", "serde", "serde_json"][..]),
             ("lunarlight-moth-auth", &["http"][..]),
-            ("lunarlight-moth-otel", &["http", "serde_json"][..]),
+            ("lunarlight-moth-otel", &["http"][..]),
             (
                 "lunarlight-moth-tokio",
                 &["http", "hyper", "hyper-util", "tokio"][..]
