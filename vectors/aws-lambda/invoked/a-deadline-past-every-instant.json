@@ -19,7 +19,8 @@
     "ok": {
       "next": "unanswerable",
       "id": "request-1",
-      "failure": "Runtime.UnreadableInvocation"
+      "failure": "Runtime.UnreadableInvocation",
+      "message": "the invocation's deadline is not a moment in milliseconds"
     }
   }
 }

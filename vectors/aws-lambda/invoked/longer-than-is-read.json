@@ -16,7 +16,8 @@
     "ok": {
       "next": "unanswerable",
       "id": "request-1",
-      "failure": "Runtime.UnreadableInvocation"
+      "failure": "Runtime.UnreadableInvocation",
+      "message": "the invocation's event is longer than is read, which is 10 bytes"
     }
   }
 }
