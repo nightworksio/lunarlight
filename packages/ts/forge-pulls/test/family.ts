@@ -1,0 +1,31 @@
+// The family of calls this package answers among the vectors of `vectors/forge/`, as the core's
+// `test/families.ts` reads it: the calls of pull requests and the merge queue.
+
+import type { Family } from '../../forge/test/families.ts';
+
+/**
+ * The calls of pull requests and the merge queue: the calls this package answers, and the words
+ * its vectors' names hold.
+ */
+export const pulls: Family = {
+    name: 'pulls',
+    words: [
+        '-pull-',
+        '-pulls-',
+        '-merge-',
+        '-update-branch-',
+        '-approve-',
+        '-reviews-',
+        '-label-events-',
+        '-comments-',
+        '-pushes-',
+        '-trains-',
+        '-car-',
+        '-enqueue-',
+        '-dequeue-',
+        '-queue-',
+        '-open-pulls-',
+    ],
+    calls: [],
+    done: false,
+};

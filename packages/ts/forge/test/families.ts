@@ -11,6 +11,7 @@
 // and so does every other package, until it names that call. So no case is answered twice, and
 // none is passed over by every package once each family is done.
 
+import { pulls } from '../../forge-pulls/test/family.ts';
 import { vectorsOf } from '../../tools/files.ts';
 import { type Fields, type Vector, kinded } from '../../tools/vectors.ts';
 import { CORE_CALLS } from './answer.ts';
@@ -28,7 +29,7 @@ export interface Family {
 }
 
 /** Every family, in the order a case's name is held to their words. */
-export const FAMILIES: readonly Family[] = [];
+export const FAMILIES: readonly Family[] = [pulls];
 
 /** The call `vector` makes, by the key of its object, where it makes one. */
 function callOf(vector: Vector): string | undefined {

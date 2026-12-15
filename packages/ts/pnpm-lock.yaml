@@ -449,6 +449,12 @@ importers:
         specifier: workspace:^
         version: link:../units
 
+  forge-pulls:
+    dependencies:
+      '@nightworksio/lunarlight-forge':
+        specifier: workspace:^
+        version: link:../forge
+
   gateway:
     dependencies:
       '@nightworksio/lunarlight-backoff':

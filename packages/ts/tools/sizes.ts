@@ -109,6 +109,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // GraphQL mutations and GitLab's query of vulnerabilities written out whole, an owner's
     // packages and activity, and a webhook's issue event, each read as the Rust crate reads it.
     forge: 30_600,
+    // Each family of the forge's calls, a package of its own: its calls, each a free function of the
+    // core's repository, owner or API, and what each finds; the flows, the readers and the core's
+    // items are `forge`'s.
+    'forge-pulls': 100,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 7_200,
     // The reader of a glob into its steps, the matcher that walks a path once, the sweep that
