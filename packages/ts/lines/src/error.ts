@@ -21,7 +21,7 @@ export class LinesError extends Error {
     static pastEnd(offset: number, length: number): LinesError {
         return new LinesError(
             'past_end',
-            `byte ${offset} is past the end of a text of ${length} bytes`,
+            `byte ${offset} is past the end of a text of ${length} ${length === 1 ? 'byte' : 'bytes'}`,
         );
     }
 

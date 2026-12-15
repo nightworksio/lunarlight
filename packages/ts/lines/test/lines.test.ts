@@ -143,6 +143,9 @@ test('an offset past the end has no position and is on the last line', () => {
         expect(() => lines.position(6, unit)).toThrow(
             'byte 6 is past the end of a text of 5 bytes',
         );
+        expect(() => new Lines('a').position(2, unit)).toThrow(
+            'byte 2 is past the end of a text of 1 byte',
+        );
         expect(answered(() => lines.position(6, unit))).toBe('past_end');
     }
     expect(lines.lineOf(6)).toBe(2);

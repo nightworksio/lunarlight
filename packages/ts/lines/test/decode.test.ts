@@ -259,7 +259,12 @@ test('each refusal says why and where without the bytes', () => {
         [
             () => new Decoding(1).decode(bytes('ab')),
             'too_large',
-            'there are more than 1 bytes, which is more than is read',
+            'there is more than 1 byte, which is more than is read',
+        ],
+        [
+            () => new Decoding(2).decode(bytes('abc')),
+            'too_large',
+            'there are more than 2 bytes, which is more than is read',
         ],
         [
             () => new Decoding(64).decode(bytes('a\n', [0xff])),

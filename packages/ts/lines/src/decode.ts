@@ -75,7 +75,9 @@ export class DecodeError extends Error {
         return new DecodeError(
             'too_large',
             undefined,
-            `there are more than ${most} bytes, which is more than is read`,
+            most === 1
+                ? 'there is more than 1 byte, which is more than is read'
+                : `there are more than ${most} bytes, which is more than is read`,
         );
     }
 
