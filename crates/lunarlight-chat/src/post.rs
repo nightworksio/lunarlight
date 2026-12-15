@@ -39,6 +39,7 @@ pub struct Post {
     marker: Option<String>,
     route: Option<String>,
     buttons: Vec<Button>,
+    footer: Option<String>,
 }
 
 impl Post {
@@ -68,6 +69,7 @@ impl Post {
             marker: None,
             route: None,
             buttons: Vec::new(),
+            footer: None,
         })
     }
 
@@ -157,6 +159,25 @@ impl Post {
     #[must_use]
     pub fn buttons(&self) -> &[Button] {
         &self.buttons
+    }
+
+    /// The same post, its first message ending with `markdown` after its
+    /// mentions: a line such as how to answer it, written in the vendor's
+    /// markup as the text is, and pinging no one. It is never cut: a
+    /// footer its first message has no room for is refused when the post
+    /// is cut.
+    #[must_use]
+    pub fn footer(self, markdown: &str) -> Self {
+        Self {
+            footer: Some(markdown.to_owned()),
+            ..self
+        }
+    }
+
+    /// The Markdown its first message ends with, where it has a footer.
+    #[must_use]
+    pub fn footer_text(&self) -> Option<&str> {
+        self.footer.as_deref()
     }
 
     /// The same post, carrying `marker` where the target can read it back

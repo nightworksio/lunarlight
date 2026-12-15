@@ -1,0 +1,49 @@
+{
+  "component": "chat",
+  "case": "post/gotify/footer-after-the-link",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123",
+      "priority": 8
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** of [main](https://ci.example/main) passed.",
+      "link": "https://ci.example/run/1",
+      "footer": "Answer with `/ack 12`, or see [the run](https://ci.example/run/1). @here"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "extras": {
+              "client::display": {
+                "contentType": "text/markdown"
+              },
+              "client::notification": {
+                "click": {
+                  "url": "https://ci.example/run/1"
+                }
+              }
+            },
+            "message": "The **build** of main (<https://ci.example/main>) passed\\.\n\n<https://ci.example/run/1>\n\nAnswer with `/ack 12`\\, or see the run (<https://ci.example/run/1>)\\. @​here",
+            "priority": 8,
+            "title": "Deploy done"
+          },
+          "headers": [
+            "X-Gotify-Key: AbCdEf.123",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://gotify.example/message"
+        }
+      ],
+      "title": "Deploy done"
+    }
+  }
+}

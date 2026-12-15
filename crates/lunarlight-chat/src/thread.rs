@@ -38,6 +38,9 @@ pub(crate) struct Head {
     /// The link, as it is given and as it is written in the vendor's
     /// markup.
     pub(crate) link: Option<(String, Message)>,
+    /// What the first message ends with after its mentions, in the
+    /// vendor's markup, where the post has a footer.
+    pub(crate) footer: Option<Message>,
     /// The colour, as `0xRRGGBB`.
     pub(crate) color: Option<u32>,
     /// The time of what is told.
@@ -307,11 +310,17 @@ impl Target {
             })
             .transpose()
             .map_err(|error| Error::unreadable(&error, vendor))?;
+        let footer = post
+            .footer_text()
+            .map(|markdown| profile.convert(markdown))
+            .transpose()
+            .map_err(|error| Error::unreadable(&error, vendor))?;
         let head = Head {
             vendor,
             title: profile.literal(&plain),
             plain,
             link,
+            footer,
             color: post.color_value(),
             time: post.at(),
             marker: marker.map(ToOwned::to_owned),
@@ -320,15 +329,7 @@ impl Target {
             buttons,
         };
         let key = post.idempotency_key().cloned();
-        // The first message pings as many as its room holds beside a text,
-        // and the text is cut to fit beside them.
-        let room = (0..=mentions.len())
-            .rev()
-            .find(|&count| {
-                let pinged: Vec<Mention> = mentions.iter().take(count).cloned().collect();
-                self.fits(&head, &Text::pinging(&pinged), true)
-            })
-            .unwrap_or(0);
+        let room = self.first_pinged(&head, &mentions);
         let rest: Vec<Mention> = mentions.iter().skip(room).cloned().collect();
         let firsts: Vec<Mention> = mentions.into_iter().take(room).collect();
         // One message alone keeps the room its `…` takes, and anything after
@@ -376,6 +377,19 @@ impl Target {
             return Err(Error::of(Kind::TooManyParts, vendor).sized(parts.len(), most));
         }
         Ok(Thread { head, parts, key })
+    }
+
+    /// How many of `mentions`, from the first, the first message pings: as
+    /// many as its room holds beside a text, which is cut to fit beside
+    /// them.
+    fn first_pinged(&self, head: &Head, mentions: &[Mention]) -> usize {
+        (0..=mentions.len())
+            .rev()
+            .find(|&count| {
+                let pinged: Vec<Mention> = mentions.iter().take(count).cloned().collect();
+                self.fits(head, &Text::pinging(&pinged), true)
+            })
+            .unwrap_or(0)
     }
 
     /// The messages of mentions alone that ping `rest` after the text, each
@@ -443,16 +457,17 @@ impl Target {
         }
         let mentioned = write::mentioned(vendor, part.mentions());
         let fields = match vendor {
-            // The link and the mentions are each a section of their own,
-            // held to a section's bound.
+            // The link, the mentions and the footer are each a section of
+            // their own, held to a section's bound.
             Vendor::Slack => {
                 let most = self.limits.most_rest().unwrap_or(MOST_SLACK_SECTION_CHARS);
+                let within_section = |piece: Option<&Message>| {
+                    piece.is_none_or(|piece| piece.size(Measure::Chars) <= most)
+                };
                 Measure::Chars.count(&mentioned) <= most
                     && (!first
-                        || head
-                            .link
-                            .as_ref()
-                            .is_none_or(|(_, link)| link.size(Measure::Chars) <= most))
+                        || (within_section(head.link.as_ref().map(|(_, link)| link))
+                            && within_section(head.footer.as_ref())))
             }
             // The title and the description of an embed are counted
             // together, and the mentions are the message's content, each
@@ -470,7 +485,14 @@ impl Target {
                         .count()
                         <= MOST_DISCORD_ALLOWED_MENTIONS
                 };
-                Measure::Chars.count(&mentioned) <= most
+                // The first message's content is its mentions and its
+                // footer.
+                let content = if first {
+                    write::parted(&[&mentioned, write::footer(head, first)], write::BREAK)
+                } else {
+                    mentioned
+                };
+                Measure::Chars.count(&content) <= most
                     && counted(Whom::User)
                     && counted(Whom::Role)
                     && (!first

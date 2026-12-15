@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "post/slack/footer-never-cut",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T/B/made-up",
+      "limits": {
+        "first": 40,
+        "rest": 20
+      }
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "Ready for review, @here.",
+      "mentions": [
+        {
+          "user": "U0123ABCD"
+        },
+        {
+          "user": "W0456EFGH"
+        },
+        {
+          "role": "S0789IJKL"
+        },
+        {
+          "user": "U0123ABCD"
+        }
+      ],
+      "footer": "Answer with `/ack 12`, or see [the run](https://ci.example/run/1). @here"
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

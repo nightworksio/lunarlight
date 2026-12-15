@@ -1,0 +1,80 @@
+{
+  "component": "chat",
+  "case": "post/slack/footer-after-the-mentions",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T/B/made-up"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "Ready for review, @here.",
+      "mentions": [
+        {
+          "user": "U0123ABCD"
+        },
+        {
+          "user": "W0456EFGH"
+        },
+        {
+          "role": "S0789IJKL"
+        },
+        {
+          "user": "U0123ABCD"
+        }
+      ],
+      "footer": "Answer with `/ack 12`, or see [the run](https://ci.example/run/1). @here"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "blocks": [
+              {
+                "text": {
+                  "emoji": true,
+                  "text": "Release 2.0",
+                  "type": "plain_text"
+                },
+                "type": "header"
+              },
+              {
+                "text": {
+                  "text": "Ready for review, @​here.",
+                  "type": "mrkdwn"
+                },
+                "type": "section"
+              },
+              {
+                "text": {
+                  "text": "<@U0123ABCD> <@W0456EFGH> <!subteam^S0789IJKL>",
+                  "type": "mrkdwn"
+                },
+                "type": "section"
+              },
+              {
+                "text": {
+                  "text": "Answer with `/ack 12`, or see <https://ci.example/run/1|the run>. @​here",
+                  "type": "mrkdwn"
+                },
+                "type": "section"
+              }
+            ],
+            "text": "Release 2.0\n\nReady for review, @​here.\n\n<@U0123ABCD> <@W0456EFGH> <!subteam^S0789IJKL>\n\nAnswer with `/ack 12`, or see <https://ci.example/run/1|the run>. @​here",
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://hooks.slack.com/services/T/B/made-up"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}

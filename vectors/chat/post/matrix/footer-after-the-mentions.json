@@ -1,0 +1,54 @@
+{
+  "component": "chat",
+  "case": "post/matrix/footer-after-the-mentions",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "Ready, @room.",
+      "key": "k-1",
+      "mentions": [
+        {
+          "user": "@ann:example.org"
+        },
+        {
+          "user": "@bob.l:matrix.example"
+        }
+      ],
+      "footer": "Answer with `/ack 12`, or see [the run](https://ci.example/run/1). @here"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "body": "Release 2.0\n\nReady, @​room.\n\n@ann:example.org @bob.l:matrix.example\n\nAnswer with /ack 12, or see the run (https://ci.example/run/1). @​here",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<h4>Release 2.0</h4>\n<p>Ready, @​room.</p>\n<p><a href=\"https://matrix.to/#/@ann:example.org\">@ann:example.org</a> <a href=\"https://matrix.to/#/@bob.l:matrix.example\">@bob.l:matrix.example</a></p>\n<p>Answer with <code>/ack 12</code>, or see the run (<a href=\"https://ci.example/run/1\">https://ci.example/run/1</a>). @​here</p>",
+            "m.mentions": {
+              "user_ids": [
+                "@ann:example.org",
+                "@bob.l:matrix.example"
+              ]
+            },
+            "msgtype": "m.text"
+          },
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "PUT",
+          "repeatable": true,
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/dbbd8e8ab0a31d39bb6434dea0bc3a3b"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}

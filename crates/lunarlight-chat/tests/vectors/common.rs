@@ -17,6 +17,7 @@
 //!
 //! A `post` may also have:
 //! - `route`: written beside its marker;
+//! - `footer`: Markdown its first message ends with;
 //! - `buttons`: each `{ "label", "url" }`, a link, or `{ "label", "id" }`,
 //!   an action, with `style`, `primary`, `secondary` (where it is left
 //!   out) or `danger`, and `value`, a JSON object written as text.
@@ -98,6 +99,7 @@ pub(crate) struct Said {
     key: Option<String>,
     marker: Option<String>,
     route: Option<String>,
+    footer: Option<String>,
     #[serde(default)]
     mentions: Vec<Named>,
     #[serde(default)]
@@ -311,6 +313,9 @@ pub(crate) fn post(said: &Said) -> Result<Post, Error> {
             Some(name) => mention.named(name),
             None => mention,
         });
+    }
+    if let Some(footer) = &said.footer {
+        post = post.footer(footer);
     }
     for pressed in &said.buttons {
         post = post.button(button(pressed)?);

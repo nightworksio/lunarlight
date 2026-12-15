@@ -37,7 +37,7 @@ const NONCE: usize = crate::vendor::MOST_DISCORD_NONCE_CHARS;
 const MARKDOWN: &str = "text/markdown";
 /// What a message's text is parted from the title and the link by, where
 /// they share one text.
-const BREAK: &str = "\n\n";
+pub(crate) const BREAK: &str = "\n\n";
 
 /// What a message names beside its own words: the first message of its
 /// thread and the one straight before it, where it is a reply, and the key
@@ -125,6 +125,7 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
         Vendor::Slack => {
             let fallback = joined(first, title, text, link.map(Message::body), BREAK);
             let fallback = with_mentions(&fallback, head.vendor, part, BREAK);
+            let fallback = parted(&[&fallback, footer(head, first)], BREAK);
             let event = target.marking.replace('.', "_");
             let marker = head
                 .marker
@@ -145,6 +146,7 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
         Vendor::Matrix => {
             let body = joined(first, title, text, link.map(Message::body), BREAK);
             let body = with_mentions(&body, head.vendor, part, BREAK);
+            let body = parted(&[&body, footer(head, first)], BREAK);
             let heading = format!(
                 "<h4>{}</h4>",
                 head.title.html().unwrap_or_default().trim_end()
@@ -162,6 +164,14 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
             } else {
                 parted(&[&formatted, &format!("<p>{}</p>", pills.join(" "))], "\n")
             };
+            let ending = head
+                .footer
+                .as_ref()
+                .filter(|_| first)
+                .and_then(Message::html)
+                .map(str::trim_end)
+                .unwrap_or_default();
+            let formatted = parted(&[&formatted, ending], "\n");
             let member = format!("{}.marker", target.marking);
             let routed = format!("{}.route", target.marking);
             let marked: Vec<(&str, &str)> = [
@@ -194,6 +204,7 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
                 head.link.as_ref().map(|(url, _)| url.as_str()),
                 BREAK,
             );
+            let status = parted(&[&status, footer(head, first)], BREAK);
             mastodon(target, &status, writing)
         }
         Vendor::Ntfy => ntfy(target, head, &notice(head, part, first), first),
@@ -202,12 +213,13 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
 }
 
 /// The message of an ntfy or a Gotify notice of `part`, the first of its
-/// thread where `first`: its text, and the link after it in the first; the
-/// title, where that leaves nothing, since a notice of no message is
-/// refused by Gotify and said as `triggered` by ntfy.
+/// thread where `first`: its text, and the link and the footer after it in
+/// the first; the title, where that leaves nothing, since a notice of no
+/// message is refused by Gotify and said as `triggered` by ntfy.
 pub(crate) fn notice(head: &Head, part: &Text, first: bool) -> String {
     let link = head.link.as_ref().map(|(_, written)| written.body());
     let message = joined(first, "", part.body(), link, BREAK);
+    let message = parted(&[&message, footer(head, first)], BREAK);
     if message.is_empty() {
         head.title.body().to_owned()
     } else {
@@ -231,8 +243,18 @@ fn with_mentions(text: &str, vendor: Vendor, part: &Text, between: &str) -> Stri
     parted(&[text, &mentioned(vendor, part.mentions())], between)
 }
 
+/// What the first message of a thread headed by `head` ends with, where
+/// `first` and the post has a footer, in the vendor's markup; nothing
+/// otherwise.
+pub(crate) fn footer(head: &Head, first: bool) -> &str {
+    head.footer
+        .as_ref()
+        .filter(|_| first)
+        .map_or("", Message::body)
+}
+
 /// Each of `pieces` that is not empty, parted by `between`.
-fn parted(pieces: &[&str], between: &str) -> String {
+pub(crate) fn parted(pieces: &[&str], between: &str) -> String {
     pieces
         .iter()
         .filter(|piece| !piece.is_empty())
@@ -283,10 +305,11 @@ fn section(text: &str) -> New<'_> {
 type Metadata<'a> = (&'a str, &'a str, Option<&'a str>);
 
 /// A Slack message: a header of the title, a section of the text, one of
-/// the link and an `actions` block of the buttons for the first, a section
-/// of the text for a later one, one of the mentions where it pings anyone,
-/// and the text the notification shows beside them. The links it holds are
-/// not unfurled, so that it shows nothing it does not say
+/// the link, and after the mentions one of the footer and an `actions`
+/// block of the buttons for the first, a section of the text for a later
+/// one, one of the mentions where it pings anyone, and the text the
+/// notification shows beside them. The links it holds are not unfurled, so
+/// that it shows nothing it does not say
 /// (<https://docs.slack.dev/reference/methods/chat.postMessage/>).
 ///
 /// A message of an app installed across an organization names the
@@ -332,6 +355,10 @@ fn slack(
     if !mentioned.is_empty() {
         blocks.push(section(&mentioned));
     }
+    let ending = footer(head, first);
+    if !ending.is_empty() {
+        blocks.push(section(ending));
+    }
     if let Some(actions) = button::slack(&head.buttons).filter(|_| first) {
         blocks.push(actions);
     }
@@ -376,10 +403,10 @@ fn slack(
 }
 
 /// A Discord message: an embed of the title, the text, the link, the colour
-/// and the time for the first, with its mentions as its content and the
-/// post's buttons as its `components`, the text and its mentions as content
-/// for a later one. Each may ping the users and the roles it mentions
-/// itself and no one else, whatever its text holds
+/// and the time for the first, with its mentions and the post's footer
+/// as its content and the post's buttons as its `components`, the text and
+/// its mentions as content for a later one. Each may ping the users and the
+/// roles it mentions itself and no one else, whatever its text holds
 /// (<https://discord.com/developers/docs/resources/message#allowed-mentions-object>).
 /// A bot's message carries a nonce, so that one sent twice is taken once.
 ///
@@ -402,10 +429,11 @@ fn discord(target: &Target, head: &Head, part: &Text, writing: Writing<'_>, firs
     let mentions = part.mentions();
     let mentioned = mentioned(Vendor::Discord, mentions);
     let content = parted(&[text, &mentioned], BREAK);
+    let leading = parted(&[&mentioned, footer(head, first)], BREAK);
     let edit = matches!(writing, Writing::Edit(_));
     let mut members = Vec::new();
-    if first && (edit || !mentioned.is_empty()) {
-        members.push(("content", New::String(&mentioned)));
+    if first && (edit || !leading.is_empty()) {
+        members.push(("content", New::String(&leading)));
     }
     if first {
         let mut embed = vec![("title", New::String(&head.plain))];
@@ -475,9 +503,10 @@ pub(crate) fn block(text: &str) -> New<'_> {
 
 /// A Teams message: one Adaptive Card of the title, large and bold, the
 /// text and the link, with the buttons as its actions, for the first, of
-/// the text for a later one, and the mentions where it pings anyone, in the
-/// message activity a Workflows webhook takes. A mention is `<at>` and its
-/// name in the card's text, and an entity naming whom it pings (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format#mention-support-within-adaptive-cards>).
+/// the text for a later one, and the mentions where it pings anyone, the
+/// first's footer last, in the message activity a Workflows webhook takes.
+/// A mention is `<at>` and its name in the card's text, and an entity
+/// naming whom it pings (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format#mention-support-within-adaptive-cards>).
 fn teams(head: &Head, part: &Text, link: Option<&Message>, first: bool) -> String {
     let text = part.body();
     let mut body = Vec::new();
@@ -522,6 +551,10 @@ fn teams(head: &Head, part: &Text, link: Option<&Message>, first: bool) -> Strin
         .collect();
     if !entities.is_empty() {
         body.push(block(&mentioned));
+    }
+    let ending = footer(head, first);
+    if !ending.is_empty() {
+        body.push(block(ending));
     }
     let none: &[Button] = &[];
     let buttons = if first { head.buttons.as_slice() } else { none };
@@ -569,8 +602,9 @@ pub(crate) fn card<'a>(
     ])
 }
 
-/// A Matrix message: its plain body and its HTML, mentioning the users it
-/// names itself, as pills and in its `m.mentions`, and no one else
+/// A Matrix message: its plain body and its HTML, the first's ending with
+/// the post's footer, mentioning the users it names itself, as pills and
+/// in its `m.mentions`, and no one else
 /// (<https://spec.matrix.org/latest/client-server-api/#user-and-room-mentions>),
 /// and for a later one its place in the thread the first opened, a reply
 /// to the one before it for a client that shows no threads.
@@ -798,6 +832,7 @@ pub(crate) fn counted(target: &Target, head: &Head, part: &Text, first: bool) ->
     let statuses = &target.statuses;
     let url = statuses.url_length();
     let text = joined(first, head.title.body(), part.body(), None, BREAK);
+    let text = parted(&[&text, footer(head, first)], BREAK);
     let addresses = ["http://", "https://"]
         .iter()
         .map(|scheme| text.to_ascii_lowercase().matches(scheme).count())

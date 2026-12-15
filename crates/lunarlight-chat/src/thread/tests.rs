@@ -358,3 +358,21 @@ fn a_discord_message_pings_at_most_a_hundred_users_and_a_hundred_roles() {
     let error = crate::testing::discord().cut(&post).unwrap_err();
     assert_eq!(error.reason(), Kind::TooManyMentions);
 }
+
+#[test]
+fn a_footer_ends_the_first_message_and_is_never_cut() {
+    let target = slack();
+    let post = post("t", "x\n\ny").footer("Answer *now*.");
+    let thread = target.cut(&post).unwrap();
+    let footer = thread.head.footer.as_ref().unwrap();
+    assert_eq!(footer.body(), "Answer _now_.");
+    let narrow = slack().limits(Limits::new().rest(8));
+    let error = narrow.cut(&post).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+    let discord = crate::testing::discord().limits(Limits::new().rest(12));
+    let mentioned = post.clone().mention(crate::Mention::user("123456"));
+    let error = discord.cut(&mentioned).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+    let wide = crate::testing::discord().limits(Limits::new().rest(30));
+    assert!(wide.cut(&mentioned).is_ok());
+}

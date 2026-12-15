@@ -94,3 +94,11 @@ fn a_route_is_written_as_a_marker_is() {
         assert_eq!(error.reason(), Kind::BadMarker, "{route}");
     }
 }
+
+#[test]
+fn a_footer_is_kept_as_it_is_given() {
+    let post = Post::new("t", "x").unwrap();
+    assert_eq!(post.footer_text(), None);
+    let post = post.footer("Answer with `/ack`.");
+    assert_eq!(post.footer_text(), Some("Answer with `/ack`."));
+}
