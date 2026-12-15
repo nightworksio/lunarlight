@@ -66,37 +66,15 @@
 
 #[cfg(test)]
 mod runner {
-    use std::borrow::Cow;
-
     use jiff::Timestamp;
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_testkit::{FakeClock, FakeRandom};
+    use lunarlight_testkit::{FakeClock, FakeRandom, FakeScrub};
     use lunarlight_trace::{
-        Endpoint, Kind, Limits, Logging, Metering, Scrub, Severity, SpanContext, Status,
-        Temporality, TraceState, Tracing, Value, read_traceparent,
+        Endpoint, Kind, Limits, Logging, Metering, Severity, SpanContext, Status, Temporality,
+        TraceState, Tracing, Value, read_traceparent,
     };
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
-
-    /// What a redactor of the rules that ship tells of the cases: an
-    /// attribute whose key is a credential's, whole.
-    struct Shipped;
-
-    impl Scrub for Shipped {
-        fn text<'t>(&self, text: &'t str) -> Cow<'t, str> {
-            Cow::Borrowed(text)
-        }
-
-        fn value(&self, value: &mut Json) {
-            if let Json::Object(members) = value {
-                for (key, member) in members.iter_mut() {
-                    if ["password", "token"].contains(&key.as_str()) {
-                        *member = json!("[REDACTED]");
-                    }
-                }
-            }
-        }
-    }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -335,7 +313,7 @@ mod runner {
             }
             drawn.extend(bytes(&span.span_id));
         }
-        let mut tracing = Tracing::new(&input.service, endpoint(case), Shipped);
+        let mut tracing = Tracing::new(&input.service, endpoint(case), FakeScrub::shipped());
         for attribute in &input.resource {
             tracing = tracing.resource(&attribute.key, attribute.value());
         }
@@ -383,7 +361,7 @@ mod runner {
             limits = limits.series(series);
         }
         let clock = FakeClock::at(instant(&input.start));
-        let meter = Metering::new(&input.service, Shipped, temporality)
+        let meter = Metering::new(&input.service, FakeScrub::shipped(), temporality)
             .limits(limits)
             .start(clock.clone());
         for instrument in &input.instruments {
@@ -442,7 +420,8 @@ mod runner {
     fn logs(case: &str, input: Json) -> Json {
         let input: Logs = serde_json::from_value(input).unwrap();
         let clock = FakeClock::default();
-        let logger = Logging::new(&input.service, endpoint(case), Shipped).start(clock.clone());
+        let logger =
+            Logging::new(&input.service, endpoint(case), FakeScrub::shipped()).start(clock.clone());
         for record in &input.records {
             let severity = Severity::ALL
                 .into_iter()

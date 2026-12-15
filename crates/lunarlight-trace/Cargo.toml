@@ -44,7 +44,7 @@ jiff.workspace = true
 # The fakes: a clock, random bytes, and a collector that answers what a
 # test scripted; every vector answered, and the names the twins read from
 # tables.json.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "tables", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "tables", "trace", "vectors"] }
 # A vector's input read.
 serde = { workspace = true, features = ["derive", "std"] }
 
