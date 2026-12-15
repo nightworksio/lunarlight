@@ -120,7 +120,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.
     'forge-admin': 6_000,
-    'forge-ci': 3_700,
+    // Raised for a commit's checks asked again by the validators of each page of their listings.
+    'forge-ci': 4_200,
     'forge-contents': 3_700,
     // A webhook delivery named by its headers and its push, release, pull request, run or issue read
     // from its body; the items it holds and their readers are `forge`'s.

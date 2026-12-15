@@ -8,11 +8,9 @@ import { account, time } from '../../forge/test/item.ts';
 import type { Answer } from '../../tools/vectors.ts';
 import {
     type Check,
-    CheckValidators,
     type Commit,
     type Flow,
     type Listed,
-    type Rechecked,
     type Repository,
     type Required,
     Validators,
@@ -20,13 +18,16 @@ import {
 import {
     ChangedFile,
     CheckSuite,
+    CheckValidators,
     CommitStatus,
     Compared,
     Job,
     JobQuery,
     Run,
+    type Rechecked,
     RunQuery,
     changedFiles,
+    checksRelisted,
     checkSuites,
     compare,
     job,
@@ -188,7 +189,10 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
                 validatorsOf(held['runs']),
                 validatorsOf(held['statuses']),
             );
-            return writtenAs(asked.checks(text(held['sha'])).relisted(validators), rechecked);
+            return writtenAs(
+                checksRelisted(asked.checks(text(held['sha'])), validators),
+                rechecked,
+            );
         }
         case 'verified':
             return writtenAs(asked.commit(text(value)), verified);
