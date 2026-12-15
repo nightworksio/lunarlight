@@ -222,7 +222,7 @@ mod limits {
     use std::sync::Mutex;
     use std::time::Duration;
 
-    use lunarlight_store::{Limit, Limiter, Rate, StoreError};
+    use lunarlight_store::{Kv, Limit, Limiter, Pair, Rate, Stamped, StoreError, Versionstamp};
     use lunarlight_testkit::{FakeClock, FakeKv};
 
     use super::*;
@@ -249,6 +249,39 @@ mod limits {
         fn fail(&self) {
             self.kv.fail_next(StoreError::unavailable("the store is down"));
         }
+    }
+
+    /// A store whose every write loses to another writer's, as a bucket
+    /// raced by requests sent at once does.
+    #[derive(Default)]
+    struct Raced(FakeKv);
+
+    impl Kv for Raced {
+        async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+            self.0.get(key).await
+        }
+
+        fn set_if(
+            &self,
+            _: &[String],
+            _: Vec<u8>,
+            _: Option<Versionstamp>,
+        ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+            std::future::ready(Ok(None))
+        }
+
+        async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+            self.0.delete_if(key, expected).await
+        }
+
+        async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+            self.0.list(prefix).await
+        }
+    }
+
+    /// Whoever sends a request, as one subject.
+    fn everyone() -> impl Fn(&http::request::Parts) -> Option<String> + Send + Sync + 'static {
+        |_| Some(String::new())
     }
 
     /// A limit of `burst` requests, and one more each second.
@@ -350,11 +383,10 @@ mod limits {
     fn where_an_open_limit_fails_beside_a_closed_one_the_closed_one_alone_holds_the_request() {
         let ran = Arc::new(AtomicUsize::new(0));
         let kept = Kept::default();
-        let everyone = |_: &http::request::Parts| Some(String::new());
         let limits = kept
             .limits()
-            .limit(per_second("courtesy", 100), Fails::Open, everyone)
-            .limit(per_second("sign-in", 1), Fails::Closed, everyone);
+            .limit(per_second("courtesy", 100), Fails::Open, everyone())
+            .limit(per_second("sign-in", 1), Fails::Closed, everyone());
         let app = notes(&ran).rate_limits(limits);
         // The store fails as the first limit is read: the second is asked
         // alone, and counts the request once.
@@ -364,6 +396,63 @@ mod limits {
         assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(kind(&refused), "rate_limited");
         assert_eq!(ran.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_bucket_raced_by_requests_sent_at_once_refuses_the_request_though_its_limit_fails_open() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let limiter = Limiter::new(Raced::default(), FakeClock::default(), vec!["limits".to_owned()]);
+        let limits = RateLimits::new(limiter).limit(per_second("courtesy", 100), Fails::Open, everyone());
+        let app = notes(&ran).rate_limits(limits);
+        let refused = answered(&app, request(Method::GET, &[]));
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(kind(&refused), "rate_limited");
+        assert!(!refused.headers().contains_key(RETRY_AFTER));
+        assert_eq!(ran.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn a_bucket_that_cannot_be_read_refuses_the_request_though_its_limit_fails_open() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let kept = Kept::default();
+        let key = ["limits", "courtesy", ""].map(str::to_owned);
+        let Poll::Ready(written) = poll_once(kept.kv.set_if(&key, b"no bucket".to_vec(), None)) else {
+            panic!("a store in memory answers at once");
+        };
+        assert!(written.unwrap().is_some());
+        let limits = kept.limits().limit(per_second("courtesy", 100), Fails::Open, everyone());
+        let app = notes(&ran).rate_limits(limits);
+        let refused = answered(&app, request(Method::GET, &[]));
+        assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(kind(&refused), "limit_unkept");
+        assert_eq!(ran.load(Ordering::SeqCst), 0);
+    }
+
+    #[cfg(feature = "problem")]
+    #[test]
+    fn a_limit_not_kept_answers_without_what_its_store_said_and_logs_it() {
+        lunarlight_problem::codes! {
+            index: "https://notes.example/errors",
+            UNKEPT = "NOTES-503" { status: 503, title: "Unkept", docs: "A limit was not kept." },
+        }
+        let ran = Arc::new(AtomicUsize::new(0));
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let kept = Kept::default();
+        let limits = kept.limits().limit(per_second("sign-in", 5), Fails::Closed, everyone());
+        let blank = logged(&ran, &lines).rate_limits(limits);
+        let limits = kept.limits().limit(per_second("sign-in", 5), Fails::Closed, everyone());
+        let coded = notes(&ran)
+            .codes(|refusal: &crate::Refusal| (refusal.kind() == "limit_unkept").then_some(UNKEPT))
+            .rate_limits(limits);
+        for app in [&blank, &coded] {
+            kept.fail();
+            let refused = answered(app, request(Method::GET, &[]));
+            assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+            let document = String::from_utf8(refused.body().clone()).unwrap();
+            assert!(!document.contains("the store is down"), "{document}");
+        }
+        let lines = lines.lock().unwrap();
+        assert!(lines.iter().any(|line| line.contains("the store is down")), "{lines:?}");
     }
 
     #[test]

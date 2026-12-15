@@ -157,11 +157,18 @@ impl RateLimits {
     /// and is refused where they fail again. What a chain took is given
     /// back where it fails, so a request asked twice is counted once.
     ///
+    /// A store that does not answer is the only failure a limit's
+    /// [`Fails`] decides. A bucket every try lost to other writers was
+    /// raced by requests sent at once, as a flood is, so the request is
+    /// refused as past a limit; and a bucket that cannot be read or
+    /// written will not be by trying again, so the request is refused as
+    /// a limit that could not be kept.
+    ///
     /// # Errors
     ///
-    /// [`Refusal::RateLimited`] where a limit refuses it, and
-    /// [`Refusal::LimitUnkept`] where a limit that fails closed could not
-    /// be kept.
+    /// [`Refusal::RateLimited`] where a limit refuses it, or every try at
+    /// its bucket lost to other writers, and [`Refusal::LimitUnkept`]
+    /// where a limit could not be kept.
     pub(crate) async fn admit(
         &self,
         asked: &Asked,
@@ -177,7 +184,8 @@ impl RateLimits {
         }
         let fault = match self.held(&holding).await {
             Ok(held) => return held,
-            Err(fault) => fault,
+            Err(RecordError::Store(fault)) => fault,
+            Err(fault) => return Err(unkept(fault)),
         };
         let closed: Vec<(&Guarded, &str)> = holding
             .iter()
@@ -185,7 +193,7 @@ impl RateLimits {
             .filter(|(guarded, _)| guarded.fails == Fails::Closed)
             .collect();
         if closed.len() == holding.len() {
-            return Err(Refusal::LimitUnkept { fault });
+            return Err(Refusal::LimitUnkept { fault: fault.into() });
         }
         logs.write(
             Level::Warning,
@@ -197,7 +205,7 @@ impl RateLimits {
         }
         match self.held(&closed).await {
             Ok(held) => held,
-            Err(fault) => Err(Refusal::LimitUnkept { fault }),
+            Err(fault) => Err(unkept(fault)),
         }
     }
 
@@ -219,12 +227,24 @@ impl RateLimits {
         let limit = verdict
             .limit()
             .and_then(|place| chain.get(place))
-            .map(|(guarded, _)| guarded.limit.name().to_owned())
-            .unwrap_or_default();
+            .map(|(guarded, _)| guarded.limit.name().to_owned());
         Ok(Err(Refusal::RateLimited {
             limit,
             wait: verdict.wait(),
         }))
+    }
+}
+
+/// The refusal of a request whose limits failed as `fault` says, where the
+/// limit's [`Fails`] does not decide it: past a limit where every try lost
+/// to other writers, and a limit not kept otherwise.
+fn unkept(fault: RecordError) -> Refusal {
+    match fault {
+        RecordError::Contended { .. } => Refusal::RateLimited {
+            limit: None,
+            wait: None,
+        },
+        fault => Refusal::LimitUnkept { fault },
     }
 }
 

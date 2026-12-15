@@ -153,7 +153,7 @@ impl Refusal {
             Self::RateLimited { .. } => (
                 "The request is past a rate limit of the application's.",
                 UNDONE,
-                "Send it again once the wait the answer's Retry-After names has passed.",
+                "Send it again later, once the wait the answer's Retry-After names, where it names one, has passed.",
             ),
             #[cfg(feature = "limit")]
             Self::LimitUnkept { .. } => (
@@ -343,7 +343,7 @@ mod tests {
     #[test]
     fn a_rate_limits_refusal_names_its_wait_and_a_store_that_failed_none() {
         let limited = Refusal::RateLimited {
-            limit: "sign-in".to_owned(),
+            limit: Some("sign-in".to_owned()),
             wait: Some(Duration::from_millis(1500)),
         }
         .explain(REFUSED);

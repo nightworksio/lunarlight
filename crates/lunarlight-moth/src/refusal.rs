@@ -123,19 +123,22 @@ pub enum Refusal {
         /// What of it is not let in.
         refused: CorsRefused,
     },
-    /// The request is past a rate limit of the application's. `429`, with
-    /// a `Retry-After` of the wait in whole seconds, rounded up, where it
-    /// will ever go.
+    /// The request is past a rate limit of the application's, or came
+    /// with so many others for the same bucket at once that every try at
+    /// it lost to them. `429`, with a `Retry-After` of the wait in whole
+    /// seconds, rounded up, where a limit refused it and it will ever go.
     #[cfg(feature = "limit")]
     RateLimited {
-        /// The limit's name, which the application gave it.
-        limit: String,
+        /// The name the application gave the limit that refused it, and
+        /// `None` where the request lost every try at its bucket.
+        limit: Option<String>,
         /// How long until the request would go, and `None` where it costs
         /// more than the limit holds when full.
         wait: Option<Duration>,
     },
-    /// The store of the application's rate limits did not answer, and a
-    /// limit that holds the request fails closed. `503`.
+    /// A rate limit that holds the request could not be kept: its store
+    /// did not answer and the limit fails closed, or its bucket could not
+    /// be read or written. `503`.
     #[cfg(feature = "limit")]
     LimitUnkept {
         /// Why, as the store says.
@@ -345,13 +348,17 @@ impl fmt::Display for Refusal {
                 f.write_str("the request's preflight asks for what the application does not let in")
             }
             #[cfg(feature = "limit")]
-            Self::RateLimited { limit, .. } => {
+            Self::RateLimited { limit: Some(limit), .. } => {
                 write!(f, "the request is past the rate limit `{limit}`")
             }
             #[cfg(feature = "limit")]
-            Self::LimitUnkept { .. } => f.write_str(
-                "the store of the rate limits did not answer, and a limit that holds the request refuses it then",
+            Self::RateLimited { limit: None, .. } => f.write_str(
+                "the request came with so many others at once that the rate limits could not count it",
             ),
+            #[cfg(feature = "limit")]
+            Self::LimitUnkept { .. } => {
+                f.write_str("a rate limit that holds the request could not be kept")
+            }
             Self::Feature { refused } => fmt::Display::fmt(refused, f),
         }
     }
@@ -568,15 +575,27 @@ mod tests {
         use std::time::Duration;
 
         let limited = |wait| Refusal::RateLimited {
-            limit: "sign-in".to_owned(),
+            limit: Some("sign-in".to_owned()),
             wait,
         };
-        each_says([(
-            limited(None),
-            "rate_limited",
-            429,
-            "the request is past the rate limit `sign-in`",
-        )]);
+        let raced = Refusal::RateLimited {
+            limit: None,
+            wait: None,
+        };
+        each_says([
+            (
+                limited(None),
+                "rate_limited",
+                429,
+                "the request is past the rate limit `sign-in`",
+            ),
+            (
+                raced,
+                "rate_limited",
+                429,
+                "the request came with so many others at once that the rate limits could not count it",
+            ),
+        ]);
         assert_eq!(limited(Some(Duration::from_millis(300))).retry_after(), Some(1));
         assert_eq!(limited(Some(Duration::from_secs(2))).retry_after(), Some(2));
         assert_eq!(limited(Some(Duration::from_millis(2001))).retry_after(), Some(3));
@@ -588,7 +607,7 @@ mod tests {
         assert_eq!(unkept.status().as_u16(), 503);
         assert_eq!(
             unkept.to_string(),
-            "the store of the rate limits did not answer, and a limit that holds the request refuses it then"
+            "a rate limit that holds the request could not be kept"
         );
         assert!(unkept.detailed().starts_with(&format!("{unkept} (")), "{}", unkept.detailed());
         assert_eq!(unkept.retry_after(), None);
