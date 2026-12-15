@@ -251,6 +251,27 @@ fn a_stream_produced_by_its_handler_writes_what_it_produced_and_ends() {
 }
 
 #[test]
+fn another_publisher_of_a_stream_holds_it_open_until_it_is_dropped_too() {
+    let timer = FakeTimer::default();
+    let app = App::new(())
+        .events("/events", |stream: EventStream| async move {
+            stream.produced(1, |publisher| async move {
+                let _sent = publisher.send(&Frame::message("first")).await;
+            })
+        })
+        .unwrap();
+    let events = events(answered(&app, asked(&[])));
+    let kept = events.publisher();
+    let mut writing = events.writing(timer.clone());
+    assert_eq!(next(&timer, &mut writing).unwrap(), "data: first\n\n");
+    kept.try_send(&Frame::message("later")).unwrap();
+    assert_eq!(next(&timer, &mut writing).unwrap(), "data: later\n\n");
+    drop(kept);
+    assert_eq!(next(&timer, &mut writing), None);
+    assert!(timer.waits().is_empty(), "no heartbeat was due");
+}
+
+#[test]
 fn a_reconnecting_client_names_the_event_it_read_last() {
     let seen: Arc<Mutex<Vec<Option<String>>>> = Arc::default();
     let app = {

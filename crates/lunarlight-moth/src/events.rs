@@ -200,12 +200,7 @@ impl fmt::Debug for Publisher {
 
 impl Clone for Publisher {
     fn clone(&self) -> Self {
-        let mut state = self.shared.state();
-        state.publishers = state.publishers.saturating_add(1);
-        drop(state);
-        Self {
-            shared: Arc::clone(&self.shared),
-        }
+        Self::of(&self.shared)
     }
 }
 
@@ -226,6 +221,17 @@ impl Drop for Publisher {
 }
 
 impl Publisher {
+    /// Another publisher of the stream `shared` is of, which it counts, so
+    /// that the stream ends only once this one is dropped too.
+    fn of(shared: &Arc<Shared>) -> Self {
+        let mut state = shared.state();
+        state.publishers = state.publishers.saturating_add(1);
+        drop(state);
+        Self {
+            shared: Arc::clone(shared),
+        }
+    }
+
     /// Publishes `event`, once its stream has room for it: a client that
     /// reads slowly holds back the publisher that waits for it, and nothing
     /// more is kept for it.
@@ -404,6 +410,16 @@ impl Events {
     #[must_use]
     pub const fn every(&self) -> Duration {
         self.heartbeat
+    }
+
+    /// Another publisher of it, beside those its handler keeps: what a host
+    /// keeps that holds the stream for others to write to, as a Durable
+    /// Object holds a room's streams for what is said in the room. The
+    /// stream is held open while this one is kept too, and ends once each
+    /// publisher is dropped.
+    #[must_use]
+    pub fn publisher(&self) -> Publisher {
+        Publisher::of(&self.shared)
     }
 
     /// The bytes its host writes, each piece once its client may be sent

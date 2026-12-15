@@ -347,6 +347,8 @@ on for each part below):
   without a frame, so that a proxy keeps an idle stream open. The host
   gives the timer. The stream ends where its publishers are all dropped,
   and its publisher is told the client is gone where the host drops it.
+  `Events::publisher` hands one more, which a host that holds the stream
+  for others to write to keeps, as a Durable Object keeps a room's.
 - **WebSockets.** The handler takes an `Upgrade`, which is a `GET` with
   `Upgrade: websocket`, `Connection: upgrade`, a version of 13 and a key
   of sixteen bytes in base64; one that asks for no upgrade is refused
