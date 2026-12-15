@@ -67,10 +67,7 @@ impl Key {
     /// The name of the secret the key was read from, where it has one.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
-        match self {
-            Self::Shared(key) => key.name(),
-            Self::Private(key) => key.name(),
-        }
+        self.signing().name()
     }
 }
 
