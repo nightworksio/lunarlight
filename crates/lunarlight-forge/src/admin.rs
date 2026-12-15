@@ -11,7 +11,7 @@ use lunarlight_http::{Method, Request};
 use serde::Deserialize;
 
 use crate::answer::json;
-use crate::api::Forge;
+use crate::api::{Forge, github_alone};
 use crate::error::{Error, Kind};
 use crate::owner::{Owner, OwnerKind};
 use crate::repository::Repository;
@@ -251,11 +251,7 @@ impl Repository {
     ///
     /// [`Kind::Unsupported`] where it is not.
     fn actions_settings(&self) -> Result<(), Error> {
-        if self.forge() == Forge::GitHub {
-            Ok(())
-        } else {
-            Err(Error::new(Kind::Unsupported))
-        }
+        github_alone(self.forge())
     }
 
     /// The flow that reads what the token its workflows are handed may do

@@ -68,6 +68,20 @@ pub const fn public_api(forge: Forge) -> &'static str {
     }
 }
 
+/// Whether `forge` is GitHub, where what is asked is GitHub's alone: a
+/// sealed secret, an app, an Actions setting.
+///
+/// # Errors
+///
+/// [`Kind::Unsupported`] where it is not.
+pub(crate) fn github_alone(forge: Forge) -> Result<(), Error> {
+    if forge == Forge::GitHub {
+        Ok(())
+    } else {
+        Err(Error::new(Kind::Unsupported))
+    }
+}
+
 /// How many items a page of `forge`'s asks for where the caller sets no
 /// other.
 #[must_use]

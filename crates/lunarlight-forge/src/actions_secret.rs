@@ -19,7 +19,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::answer::{at_any, json};
-use crate::api::{Forge, sized};
+use crate::api::{Forge, github_alone, sized};
 use crate::error::{Error, Kind};
 use crate::list::List;
 use crate::repository::{Repository, segment};
@@ -204,11 +204,7 @@ impl Repository {
     /// Whether it is on GitHub, the one forge whose secret's value is
     /// sealed by its caller.
     fn sealing(&self) -> Result<(), Error> {
-        if self.forge() == Forge::GitHub {
-            Ok(())
-        } else {
-            Err(Error::new(Kind::Unsupported))
-        }
+        github_alone(self.forge())
     }
 
     /// The flow that reads the public key its GitHub secrets are sealed to:

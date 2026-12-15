@@ -21,7 +21,7 @@ use serde_json::{Map, Value};
 
 use crate::account::{Account, HubUser};
 use crate::answer::{Counted, at, at_any, checked, json, number};
-use crate::api::{Api, Forge};
+use crate::api::{Api, Forge, github_alone};
 use crate::error::{Error, Kind};
 use crate::repository::{MOST_NAME, numbered, segment};
 use crate::single::Create;
@@ -719,11 +719,7 @@ impl Api {
     ///
     /// [`Kind::Unsupported`] where it is not.
     pub(crate) fn apps(&self) -> Result<(), Error> {
-        if self.forge() == Forge::GitHub {
-            Ok(())
-        } else {
-            Err(Error::new(Kind::Unsupported))
-        }
+        github_alone(self.forge())
     }
 
     /// The flow that looks up the app's installation where `installed`
