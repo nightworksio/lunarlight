@@ -1,0 +1,14 @@
+{
+  "component": "ci",
+  "case": "json/deeper-than-a-given-limit",
+  "input": {
+    "text": "[[1]]",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 1
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}
