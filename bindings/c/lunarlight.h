@@ -1449,6 +1449,17 @@ enum LunarlightStatus lunarlight_verified_once(const struct LunarlightVerified *
                                                struct LunarlightTask **task,
                                                struct LunarlightFailure *failure);
 
+// Forgets the delivery in the host's store, which `lunarlight_verified_once`
+// remembered, so that its sender's next attempt is accepted, which the
+// store is asked as a question: `DONE` with JSON `null` written to `out`
+// once it is forgotten, or `ASKS` with the task that waits for the store
+// written to `task`. A delivery that names no id was never remembered,
+// and is `DONE` with nothing asked. The delivery is lent and not given.
+enum LunarlightStatus lunarlight_verified_release(const struct LunarlightVerified *verified,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightTask **task,
+                                                  struct LunarlightFailure *failure);
+
 // Frees `verified`. A null `verified` is nothing to free.
 void lunarlight_verified_free(struct LunarlightVerified *verified);
 
@@ -1526,6 +1537,20 @@ enum LunarlightStatus lunarlight_webhook_check_bot_framework(const uint8_t *requ
                                                              struct LunarlightSecrets secrets,
                                                              struct LunarlightIdToken **out,
                                                              struct LunarlightFailure *failure);
+
+// The ids of the keys of the Bot Framework's key set at `jwks`, as it
+// publishes them, endorsed for the channel named at `channel`, and of
+// those passed over, as JSON: `{ "endorsed", "passed_over" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_bot_framework_endorsement(const uint8_t *jwks,
+                                                                   size_t jwks_len,
+                                                                   const uint8_t *channel,
+                                                                   size_t channel_len,
+                                                                   struct LunarlightBuffer *out,
+                                                                   struct LunarlightFailure *failure);
 
 // What it says, as JSON: `{ "issuer", "subject", "proven" }`.
 enum LunarlightStatus lunarlight_id_token_said(const struct LunarlightIdToken *token,

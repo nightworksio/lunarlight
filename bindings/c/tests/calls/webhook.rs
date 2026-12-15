@@ -1,5 +1,6 @@
 //! `webhook`: what the vectors do not ask of a delivery, its once-only
-//! task, an ID token and signing, answered as the bridge answers it.
+//! task and its release, an ID token, the Bot Framework's endorsements and
+//! signing, answered as the bridge answers it.
 
 use std::ptr;
 
@@ -9,14 +10,15 @@ use lunarlight_c::secret::LunarlightSecrets;
 #[cfg(feature = "webhook-id-token")]
 use lunarlight_c::webhook::id_token::{
     lunarlight_id_token_claim, lunarlight_id_token_said, lunarlight_id_token_verified,
-    lunarlight_webhook_check_bot_framework, lunarlight_webhook_is_token_algorithm,
+    lunarlight_webhook_bot_framework_endorsement, lunarlight_webhook_check_bot_framework,
+    lunarlight_webhook_is_token_algorithm,
 };
 #[cfg(feature = "webhook-sign")]
 use lunarlight_c::webhook::sign::lunarlight_webhook_refused_to_sign;
 use lunarlight_c::webhook::{
     lunarlight_verified_free, lunarlight_verified_once, lunarlight_verified_proven,
-    lunarlight_webhook_check_jwks, lunarlight_webhook_refused, lunarlight_webhook_timing,
-    lunarlight_webhook_verify,
+    lunarlight_verified_release, lunarlight_webhook_check_jwks, lunarlight_webhook_refused,
+    lunarlight_webhook_timing, lunarlight_webhook_verify,
 };
 use serde_json::json;
 
@@ -128,6 +130,69 @@ fn a_delivery_accepted_once_answers_what_it_proves_and_stays_the_host_s() {
     let proven: serde_json::Value = serde_json::from_str(&accepted.proven()).unwrap();
     assert_eq!(proven["proof"], "signed");
     assert_eq!(proven["scheme"], "standard_webhooks");
+}
+
+/// The delivery of the vector at `text`, verified through the C ABI and
+/// through the bridge.
+fn delivered(text: &str) -> (super::surface::webhook::Verified, bridge::Verified) {
+    let vector: serde_json::Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
+    let input = &vector["input"];
+    let key = input["keys"][0]["secret"].as_str().unwrap();
+    let request = json!({
+        "vendor": input["vendor"],
+        "headers": input["headers"],
+        "keys": [{ "secret": 0 }],
+        "now": input["now"],
+    })
+    .to_string();
+    let body = input["body"].as_str().unwrap().as_bytes();
+    let (lent, held) = (
+        Secret::new(key.as_bytes(), None),
+        Held::new(key.as_bytes(), None),
+    );
+    (
+        verify(&request, body, &[&lent]).unwrap(),
+        bridge::verify(&request, body, &[&held]).unwrap(),
+    )
+}
+
+#[test]
+fn a_delivery_is_released_as_the_bridge_releases_it() {
+    let text = include_str!("../../../../vectors/webhook/standard-webhooks/seen-before.json");
+    let (verified, bridged) = delivered(text);
+    for answer in [
+        r#"{ "ok": null }"#,
+        r#"{ "error": "unkept" }"#,
+        r#"{ "ok": 1 }"#,
+    ] {
+        let (Step::Asks(task), lunarlight_bridge::Step::Asks(bridged_task)) =
+            (verified.release(), bridged.release())
+        else {
+            panic!("a delivery with an id is released by the host's store");
+        };
+        assert_eq!(task.question(), bridged_task.question());
+        let question: serde_json::Value = serde_json::from_str(task.question()).unwrap();
+        assert_eq!(
+            (&question["port"], &question["call"]),
+            (&json!("seen"), &json!("release"))
+        );
+        let (Step::Done(released), lunarlight_bridge::Step::Done(bridged_released)) =
+            (task.answer(answer), bridged_task.answer(answer))
+        else {
+            panic!("the store is asked once");
+        };
+        assert_eq!(released, bridged_released, "{answer}");
+    }
+    let text = include_str!("../../../../vectors/webhook/gitlab-token/accepted.json");
+    let (unnamed, _) = delivered(text);
+    let Step::Done(released) = unnamed.release() else {
+        panic!("a delivery that names no id asks nothing");
+    };
+    assert_eq!(released, Ok(()));
+    let mut task = Out::uninit();
+    let none =
+        called(|out, failure| lunarlight_verified_release(None, out, Some(&mut task), failure));
+    assert_eq!(said(&declined(none)), ("request", "the delivery is null"));
 }
 
 #[test]
@@ -296,4 +361,44 @@ fn the_bot_framework_s_token_is_checked_as_the_bridge_checks_it() {
         }
     });
     assert_eq!(said(&lost), ("request", NOWHERE));
+}
+
+#[cfg(feature = "webhook-id-token")]
+#[test]
+fn the_bot_framework_s_endorsements_are_the_bridge_s() {
+    use super::surface::webhook::bot_framework_endorsement;
+
+    let text = include_str!(
+        "../../../../vectors/webhook/bot-framework/endorsement-names-the-keys-passed-over-once.json"
+    );
+    let vector: serde_json::Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
+    let jwks = vector["input"]["endorsement"]["jwks"].to_string();
+    for (jwks, channel) in [
+        (jwks.as_bytes(), "msteams"),
+        (jwks.as_bytes(), "webchat"),
+        (jwks.as_bytes(), "nowhere"),
+        (&b"[]"[..], "msteams"),
+        (NOT_UTF8, "msteams"),
+    ] {
+        assert_eq!(
+            bot_framework_endorsement(jwks, channel),
+            bridge::bot_framework_endorsement(jwks, channel),
+            "{channel}"
+        );
+    }
+    let lost = called(|out, failure| {
+        // SAFETY: the key set is lent for the call; the channel is not
+        // UTF-8.
+        unsafe {
+            lunarlight_webhook_bot_framework_endorsement(
+                b"{}".as_ptr(),
+                2,
+                NOT_UTF8.as_ptr(),
+                NOT_UTF8.len(),
+                out,
+                failure,
+            )
+        }
+    });
+    assert_eq!(said(&declined(lost)), ("request", "the text is not UTF-8"));
 }

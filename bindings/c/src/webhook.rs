@@ -9,9 +9,11 @@
 //! A verified delivery is accepted once through the question loop:
 //! `lunarlight_verified_once` answers `ASKS` with a task where it asks the
 //! host's store whether it has seen the delivery, and
-//! `lunarlight_task_answer` takes the task on. An ID token is checked in a
-//! build with `webhook-id-token`, and a delivery signed in a build with
-//! `webhook-sign`, in [`id_token`] and [`sign`].
+//! `lunarlight_task_answer` takes the task on; `lunarlight_verified_release`
+//! asks the store, as a question too, to forget one whose handling failed.
+//! An ID token is checked in a build with `webhook-id-token`, and a
+//! delivery signed in a build with `webhook-sign`, in [`id_token`] and
+//! [`sign`].
 
 #[cfg(feature = "webhook-id-token")]
 pub mod id_token;
@@ -152,6 +154,27 @@ pub unsafe extern "C" fn lunarlight_verified_once(
         let until = unsafe { text(until, until_len) }?;
         task::stepped(out, task, || {
             verified.0.once(until).map(|kept| kept.proven())
+        })
+    })
+}
+
+/// Forgets the delivery in the host's store, which `lunarlight_verified_once`
+/// remembered, so that its sender's next attempt is accepted, which the
+/// store is asked as a question: `DONE` with JSON `null` written to `out`
+/// once it is forgotten, or `ASKS` with the task that waits for the store
+/// written to `task`. A delivery that names no id was never remembered,
+/// and is `DONE` with nothing asked. The delivery is lent and not given.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_verified_release(
+    verified: Option<&LunarlightVerified>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let verified = held(verified, "the delivery")?;
+        task::stepped(out, task, || {
+            verified.0.release().map(|()| "null".to_owned())
         })
     })
 }

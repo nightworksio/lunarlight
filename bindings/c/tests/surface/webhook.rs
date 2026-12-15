@@ -5,15 +5,15 @@ use std::rc::Rc;
 #[cfg(feature = "webhook-id-token")]
 use lunarlight_c::webhook::id_token::{
     LunarlightIdToken, lunarlight_id_token_free, lunarlight_id_token_verified,
-    lunarlight_webhook_check_bot_framework, lunarlight_webhook_check_id_token,
-    lunarlight_webhook_screen_id_token,
+    lunarlight_webhook_bot_framework_endorsement, lunarlight_webhook_check_bot_framework,
+    lunarlight_webhook_check_id_token, lunarlight_webhook_screen_id_token,
 };
 #[cfg(feature = "webhook-sign")]
 use lunarlight_c::webhook::sign::lunarlight_webhook_sign;
 use lunarlight_c::webhook::{
     LunarlightVerified, lunarlight_verified_free, lunarlight_verified_once,
-    lunarlight_verified_proven, lunarlight_webhook_vendors, lunarlight_webhook_verify,
-    lunarlight_webhook_verify_token,
+    lunarlight_verified_proven, lunarlight_verified_release, lunarlight_webhook_vendors,
+    lunarlight_webhook_verify, lunarlight_webhook_verify_token,
 };
 
 use super::secret::{Secret, handles, lent};
@@ -56,6 +56,13 @@ impl Verified {
                 assert_eq!(proven, accepted.proven(), "once answers what it proves");
                 accepted
             },
+        )
+    }
+
+    pub fn release(&self) -> Step<()> {
+        stepped(
+            |out, task, failure| lunarlight_verified_release(self.0.lent(), out, task, failure),
+            |released| assert_eq!(released, "null", "a release answers null"),
         )
     }
 }
@@ -148,6 +155,24 @@ pub fn check_bot_framework(request: &str, secrets: &[&Secret]) -> Result<IdToken
         }
     })
     .map(|made| IdToken(Owned::new(made, lunarlight_id_token_free)))
+}
+
+#[cfg(feature = "webhook-id-token")]
+pub fn bot_framework_endorsement(jwks: &[u8], channel: &str) -> Result<String, Failure> {
+    called(|out, failure| {
+        // SAFETY: the key set and the channel are lent for the call.
+        unsafe {
+            lunarlight_webhook_bot_framework_endorsement(
+                jwks.as_ptr(),
+                jwks.len(),
+                channel.as_ptr(),
+                channel.len(),
+                out,
+                failure,
+            )
+        }
+    })
+    .map(text)
 }
 
 #[cfg(feature = "webhook-id-token")]

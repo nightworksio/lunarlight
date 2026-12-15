@@ -12,8 +12,8 @@ use lunarlight_bridge::webhook::{self, IdToken};
 
 use super::LunarlightVerified;
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, called,
-    handed, held, secrets, text, told,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
+    called, handed, held, secrets, text, told,
 };
 use crate::secret::LunarlightSecrets;
 
@@ -112,6 +112,31 @@ pub unsafe extern "C" fn lunarlight_webhook_check_bot_framework(
         let secrets = unsafe { self::secrets(secrets) }?;
         let token = webhook::check_bot_framework(request, &secrets)?;
         handed(out, LunarlightIdToken(token))
+    })
+}
+
+/// The ids of the keys of the Bot Framework's key set at `jwks`, as it
+/// publishes them, endorsed for the channel named at `channel`, and of
+/// those passed over, as JSON: `{ "endorsed", "passed_over" }`.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_webhook_bot_framework_endorsement(
+    jwks: *const u8,
+    jwks_len: usize,
+    channel: *const u8,
+    channel_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `jwks_len` bytes at `jwks`.
+        let jwks = unsafe { bytes(jwks, jwks_len) }?;
+        // SAFETY: the caller lends `channel_len` bytes at `channel`.
+        let channel = unsafe { text(channel, channel_len) }?;
+        answered(out, webhook::bot_framework_endorsement(jwks, channel)?)
     })
 }
 
