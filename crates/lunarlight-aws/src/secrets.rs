@@ -18,7 +18,7 @@ use std::fmt;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use lunarlight_http::{Method, Request, Response};
+use lunarlight_http::{Method, Request, Response, TooLong};
 use lunarlight_json::{Document, New, Node, Options, Value, parse_object};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
@@ -312,7 +312,8 @@ fn answered(response: &Response) -> Result<SecretValue, SecretsError> {
         return Err(refusal(response.status, body));
     }
     let malformed = || SecretsError::new(SecretsKind::Malformed);
-    let body = body.ok_or_else(|| SecretsError::too_long(response.most.min(MOST_ANSWER_BYTES)))?;
+    let body =
+        body.ok_or_else(|| SecretsError::from(TooLong::new(response.most.min(MOST_ANSWER_BYTES))))?;
     let document = object(body).ok_or_else(malformed)?;
     let root = document.root();
     let read = |name: &str| text(&root, name);
@@ -455,7 +456,7 @@ pub struct SecretsError {
     code: Option<String>,
     said: Option<Quoted>,
     name: Option<String>,
-    most: Option<usize>,
+    long: Option<TooLong>,
 }
 
 impl SecretsError {
@@ -466,16 +467,7 @@ impl SecretsError {
             code: None,
             said: None,
             name: None,
-            most: None,
-        }
-    }
-
-    /// An answer longer than is read: [`SecretsKind::TooLong`], naming
-    /// `most`, the most bytes of it that were read, the limit that held.
-    fn too_long(most: usize) -> Self {
-        Self {
-            most: Some(most),
-            ..Self::new(SecretsKind::TooLong)
+            long: None,
         }
     }
 
@@ -530,7 +522,20 @@ impl SecretsError {
     /// it and [`MOST_ANSWER_BYTES`].
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        self.most
+        match self.long {
+            Some(long) => long.most(),
+            None => None,
+        }
+    }
+}
+
+/// An answer longer than is read, named by the limit that held.
+impl From<TooLong> for SecretsError {
+    fn from(long: TooLong) -> Self {
+        Self {
+            long: Some(long),
+            ..Self::new(SecretsKind::TooLong)
+        }
     }
 }
 
@@ -555,10 +560,10 @@ impl fmt::Display for SecretsError {
             }
             SecretsKind::TooLong => {
                 f.write_str("Secrets Manager's answer is longer than is read")?;
-                if let Some(most) = self.most {
-                    write!(f, ", which is {most} bytes")?;
+                match self.long {
+                    Some(long) => write!(f, "{}", long.clause()),
+                    None => Ok(()),
                 }
-                Ok(())
             }
             SecretsKind::Malformed => {
                 f.write_str("Secrets Manager's answer is not a secret's value as it writes one")

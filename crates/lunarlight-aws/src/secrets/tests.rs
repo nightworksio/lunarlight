@@ -300,7 +300,7 @@ fn an_answer_longer_than_is_read_is_too_long() {
     );
     assert_eq!(
         refused.to_string(),
-        "Secrets Manager's answer is longer than is read, which is 1 bytes"
+        "Secrets Manager's answer is longer than is read, which is 1 byte"
     );
     // One dropped by a client that reads more than this crate does names
     // this crate's limit.

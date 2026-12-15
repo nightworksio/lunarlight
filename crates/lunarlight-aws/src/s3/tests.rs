@@ -133,12 +133,15 @@ fn an_object_is_read_whole_within_its_bound() {
     // A body dropped below the bound names the limit that held.
     let cut = object(answer(200, "kept").within(2), 4).unwrap_err();
     assert_eq!(cut.most(), Some(2));
-    // A bound past what a usize holds is no limit of its own.
+    // A bound past what a usize holds, on a body read within no limit,
+    // names none.
     let mut whole = answer(200, "");
     whole.body = None;
+    let unbound = object(whole, u64::MAX).unwrap_err();
+    assert_eq!(unbound.most(), None);
     assert_eq!(
-        object(whole, u64::MAX).unwrap_err().most(),
-        Some(usize::MAX)
+        unbound.to_string(),
+        "the object holds more than the read takes"
     );
     assert_eq!(object(answer(403, ""), 4).unwrap_err().most(), None);
 }

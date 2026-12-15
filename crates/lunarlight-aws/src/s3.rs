@@ -22,7 +22,7 @@
 
 use std::fmt;
 
-use lunarlight_http::{Method, Request, Response, status};
+use lunarlight_http::{Method, Request, Response, TooLong, status};
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 
@@ -215,7 +215,7 @@ pub fn object(response: Response, most: u64) -> Result<Option<Vec<u8>>, S3Error>
         Some(body) if fits(&body) => Ok(Some(body)),
         _ => {
             let bound = usize::try_from(most).unwrap_or(usize::MAX);
-            Err(S3Error::too_large(response.most.min(bound)))
+            Err(TooLong::new(response.most.min(bound)).into())
         }
     }
 }
@@ -352,7 +352,7 @@ pub struct S3Error {
     status: Option<u16>,
     code: Option<String>,
     said: Option<Quoted>,
-    most: Option<usize>,
+    long: Option<TooLong>,
 }
 
 impl S3Error {
@@ -362,16 +362,7 @@ impl S3Error {
             status: None,
             code: None,
             said: None,
-            most: None,
-        }
-    }
-
-    /// An object larger than the read: [`S3Kind::TooLarge`], naming `most`,
-    /// the most bytes of it that were read, the limit that held.
-    fn too_large(most: usize) -> Self {
-        Self {
-            most: Some(most),
-            ..Self::new(S3Kind::TooLarge)
+            long: None,
         }
     }
 
@@ -412,7 +403,20 @@ impl S3Error {
     /// and the bound [`object`] was given.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        self.most
+        match self.long {
+            Some(long) => long.most(),
+            None => None,
+        }
+    }
+}
+
+/// An object larger than the read, named by the limit that held.
+impl From<TooLong> for S3Error {
+    fn from(long: TooLong) -> Self {
+        Self {
+            long: Some(long),
+            ..Self::new(S3Kind::TooLarge)
+        }
     }
 }
 
@@ -440,10 +444,10 @@ impl fmt::Display for S3Error {
             }
             S3Kind::TooLarge => {
                 f.write_str("the object holds more than the read takes")?;
-                if let Some(most) = self.most {
-                    write!(f, ", which is {most} bytes")?;
+                match self.long {
+                    Some(long) => write!(f, "{}", long.clause()),
+                    None => Ok(()),
                 }
-                Ok(())
             }
         }
     }
