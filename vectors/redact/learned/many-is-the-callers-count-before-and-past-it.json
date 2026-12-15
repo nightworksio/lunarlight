@@ -1,0 +1,46 @@
+{
+  "component": "redact",
+  "case": "learned/many-is-the-callers-count-before-and-past-it",
+  "input": {
+    "learned": {
+      "shortest": 8,
+      "many": 2
+    },
+    "steps": [
+      {
+        "many": null
+      },
+      {
+        "keep": {
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB30"
+        }
+      },
+      {
+        "keep": {
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB31"
+        }
+      },
+      {
+        "keep": {
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB32"
+        }
+      },
+      {
+        "crowded": null
+      },
+      {
+        "many": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      2,
+      null,
+      null,
+      null,
+      3,
+      2
+    ]
+  }
+}

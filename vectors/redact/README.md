@@ -194,6 +194,7 @@ holds `shortest`, the fewest characters a value is removed at, and for some
 | `sent` | Holds each `secret` of a list of `plain` and `secret` pieces until `retained` after now; one whose expiry is known, and each of its lines, as `keep_until` holds it. | null |
 | `at` | Sets the clock. | null |
 | `crowded` | How many are held where more than `many` are, said once each time it becomes so. | a number or null |
+| `many` | How many values are many: `many`, or 4096 where `learned` leaves it out, which `tables.json` holds as `CROWDED`. | a number |
 | `text` | Redacts a text. | `text` and `report` |
 
 A secret's `expires` is when it stops being good, as the secret itself carries

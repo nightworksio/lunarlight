@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "learned/many-is-4096-unless-the-caller-says",
+  "input": {
+    "learned": {
+      "shortest": 8
+    },
+    "steps": [
+      {
+        "many": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      4096
+    ]
+  }
+}
