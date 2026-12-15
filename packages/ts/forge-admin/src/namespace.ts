@@ -1,7 +1,7 @@
 // Whether a GitLab namespace is a user's or a group's.
 //
-// GitLab names a user and a group from one set of paths, so a path a file names, such as an owner in
-// a CODEOWNERS file, may be either; one request of its namespace says which.
+// GitLab names a user and a group from one set of paths, so a path a file names, such as an owner
+// in a CODEOWNERS file, may be either; one request of its namespace says which.
 
 import { type Api, type Forge, ForgeError, Get } from '@nightworksio/lunarlight-forge';
 import { escaped, malformed, members, root, text } from '@nightworksio/lunarlight-forge/family';

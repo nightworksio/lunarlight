@@ -55,7 +55,9 @@ export function listed<T>(
     );
 }
 
-/** The owner `value` names, `{ "organization" }` or `{ "user" }`, or nothing where it names none. */
+/**
+ * The owner `value` names, `{ "organization" }` or `{ "user" }`, or nothing where it names none.
+ */
 export function ownerOf(asked: Repository, value: unknown): Owner | undefined {
     const { organization, user } = fields(value);
     const [org, named] = [optional(organization), optional(user)];

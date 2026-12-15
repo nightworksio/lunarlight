@@ -74,9 +74,9 @@ export function gitlabAccess(level: number): AccessLevel {
 
 /**
  * The level a GitHub or Forgejo role named `said` is, in any ASCII case: GitHub's `admin`,
- * `maintain`, `write`, `triage` and `read`, GitHub's older `push` and `pull`, and Forgejo's `owner`,
- * `admin`, `write` and `read`. Any other name, such as a custom role's, is none, so a role a forge
- * adds is never read as more than it is.
+ * `maintain`, `write`, `triage` and `read`, GitHub's older `push` and `pull`, and Forgejo's
+ * `owner`, `admin`, `write` and `read`. Any other name, such as a custom role's, is none, so a
+ * role a forge adds is never read as more than it is.
  */
 function roleNamed(said: string): AccessLevel {
     const small = said.replaceAll(/[A-Z]/gu, (letter) => letter.toLowerCase());
@@ -273,8 +273,8 @@ export function memberAccess(repository: Repository, id: number): Get<Permission
  * of that username, which it matches without regard to case, and GitHub's and Forgejo's user or
  * organization of that login. Nothing where there is none.
  *
- * @throws {ForgeError} `bad_name` where `login` is empty, `.` or `..`, longer than is read, or holds
- *   a `/`
+ * @throws {ForgeError} `bad_name` where `login` is empty, `.` or `..`, longer than is read, or
+ *   holds a `/`
  */
 export function userId(api: Api, login: string): Get<number> {
     const named = loginSegment(api, login);
