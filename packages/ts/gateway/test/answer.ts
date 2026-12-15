@@ -46,6 +46,7 @@ const SETTINGS = [
     'gateway',
     'resume_from',
     'api',
+    'agent',
 ];
 
 const STEPS = [
@@ -279,6 +280,9 @@ function slackSession(
     }
     if (settings['api'] !== undefined) {
         chosen = chosen.api(text(settings['api']));
+    }
+    if (settings['agent'] !== undefined) {
+        chosen = chosen.agent(text(settings['agent']));
     }
     const session = new slack.Session(
         Secret.of(optional(settings['token']) ?? 'slack-app-token'),

@@ -17,6 +17,7 @@ import {
     type Unanswered,
     httpRequest,
     refusedBeforeSending,
+    unwritable,
 } from '@nightworksio/lunarlight-http';
 import { quoted } from '@nightworksio/lunarlight-json';
 import {
@@ -88,6 +89,7 @@ const MOST_U32 = 0xff_ff_ff_ff;
 /** The settings a session reads. */
 interface Held {
     readonly api: string;
+    readonly agent: string | undefined;
     readonly domains: readonly string[];
     readonly backoff: Backoff;
     readonly hello: number;
@@ -103,9 +105,13 @@ function base(api: string): string {
 /** The settings as a session reads them, which no caller reads. */
 let held: (settings: Settings) => Held;
 
-/** Where a session asks for a connection, where it connects, how long it waits, and how much it reads. */
+/**
+ * Where a session asks for a connection, who it says asks, where it connects, how long it waits, and
+ * how much it reads.
+ */
 export class Settings {
     #api = base(API);
+    #agent: string | undefined;
     #domains: readonly string[] = [DOMAIN];
     #backoff: Backoff = Backoff.STANDARD;
     #hello = HELLO_WITHIN;
@@ -115,6 +121,7 @@ export class Settings {
     static {
         held = (settings) => ({
             api: settings.#api,
+            agent: settings.#agent,
             domains: settings.#domains,
             backoff: settings.#backoff,
             hello: settings.#hello,
@@ -127,6 +134,22 @@ export class Settings {
     api(api: string): Settings {
         return this.#with((settings) => {
             settings.#api = base(api);
+        });
+    }
+
+    /**
+     * The same, the request for a connection saying it is sent by `agent` in its `User-Agent`, as an
+     * app names itself in each request it sends Slack's Web API, so that Slack can tell its requests
+     * apart from others' when it looks into them. A {@link GatewayError} of `bad_agent` where
+     * `agent` is empty, or holds a character that is not printable ASCII, a space or a tab, or a
+     * space or a tab at an end: the header would not carry it as it is written.
+     */
+    agent(agent: string): Settings {
+        if (agent === '' || unwritable('User-Agent', agent) !== undefined) {
+            throw new GatewayError('bad_agent');
+        }
+        return this.#with((settings) => {
+            settings.#agent = agent;
         });
     }
 
@@ -177,6 +200,7 @@ export class Settings {
     #with(change: (settings: Settings) => void): Settings {
         const settings = new Settings();
         settings.#api = this.#api;
+        settings.#agent = this.#agent;
         settings.#domains = this.#domains;
         settings.#backoff = this.#backoff;
         settings.#hello = this.#hello;
@@ -380,13 +404,18 @@ export class Session {
         return this.#state.at === 'idle' ? this.#ask() : [];
     }
 
-    /** The request that asks Slack for a connection: a `POST` to `apps.connections.open`, with the app-level token as its bearer. */
+    /**
+     * The request that asks Slack for a connection: a `POST` to `apps.connections.open`, naming who
+     * sends it where the settings name an agent, with the app-level token as its bearer.
+     */
     opening(): HttpRequest {
+        const { agent } = this.#settings;
         return httpRequest({
             method: 'POST',
             url: SecretText.of(`${this.#settings.api}${OPEN}`),
             headers: [
                 ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
+                ...(agent === undefined ? [] : [['User-Agent', SecretText.of(agent)] as const]),
                 ['Authorization', this.#token.under('Bearer')],
             ],
             mostBytes: MOST_ANSWER_BYTES,

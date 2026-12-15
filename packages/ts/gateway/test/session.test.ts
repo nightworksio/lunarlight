@@ -412,6 +412,22 @@ describe('a Slack session', () => {
         ).toBe('https://p.example/apps.connections.open');
     });
 
+    test('asks for a connection naming the agent the settings name', () => {
+        const named = new slack.Session(
+            Secret.of('xapp-1'),
+            new slack.Settings().agent('acme-bot/1.2'),
+        ).opening();
+        expect(named.headers.map(([name, value]) => [name, String(value)])).toEqual([
+            ['Content-Type', 'application/x-www-form-urlencoded'],
+            ['User-Agent', 'acme-bot/1.2'],
+            ['Authorization', 'Bearer [REDACTED]'],
+        ]);
+        for (const refused of ['', 'a\r\nX-Injected: yes', 'b\u00f6t', 'bot ', ' bot', '\u0000']) {
+            expect(kindOf(() => new slack.Settings().agent(refused))).toBe('bad_agent');
+        }
+        expect(() => new slack.Settings().agent('a\tb')).not.toThrow();
+    });
+
     test('is set up within what Rust holds', () => {
         const settings = new slack.Settings();
         expect(() => settings.helloWithin(1.5)).toThrow('the wait for a greeting is a count');
