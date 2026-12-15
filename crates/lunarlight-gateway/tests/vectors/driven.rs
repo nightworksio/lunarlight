@@ -26,7 +26,10 @@
 //! "finished" } }`: each event the driver answered with, with its `at_ms`
 //! and one key more, `dispatch` (the event's name), `hello` (how many
 //! connections Slack said the app holds), `envelope` (its id),
-//! `unreadable` (the kind) or `stop` (as an effect's); what was done over
+//! `unreadable` (the kind), `lost` or `stop` (each as an effect's, a
+//! `lost` with the causes only a driver sees too: `unopened` and
+//! `broke_off`, each with `unanswered`, the kind of the socket's failure,
+//! and `silent`); what was done over
 //! the sockets, `open` and the URL without its query, `T: …` with tokens
 //! redacted, `B: n bytes`, `PING` and `CLOSE` with its code; the longest
 //! message each opening reads; when it ended; and whether every script was
@@ -47,7 +50,7 @@ use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::runner::{
-    Answer, Settings, at, discord_made, present, slack_answer, slack_made, stopped,
+    Answer, Settings, at, discord_made, lost, present, slack_answer, slack_made, stopped,
 };
 
 #[derive(Deserialize)]
@@ -233,6 +236,9 @@ pub(crate) fn answer(platform: &str, input: Json) -> Json {
                     Ok(discord::Event::Unreadable(error)) => {
                         run.note("unreadable", json!(error.kind()));
                     }
+                    Ok(discord::Event::Lost { cause, wait }) => {
+                        run.note("lost", lost(&cause, wait));
+                    }
                     Ok(other) => panic!("an event the runner does not know: {other:?}"),
                     Err(stop) => {
                         run.stopped(&stop);
@@ -269,6 +275,11 @@ pub(crate) fn answer(platform: &str, input: Json) -> Json {
                     }
                     Ok(slack::Event::Unreadable(error)) => {
                         run.note("unreadable", json!(error.kind()));
+                    }
+                    Ok(slack::Event::Lost { link, cause, wait }) => {
+                        let mut shown = lost(&cause, wait);
+                        shown["link"] = json!(link.map(slack::Link::get));
+                        run.note("lost", shown);
                     }
                     Ok(other) => panic!("an event the runner does not know: {other:?}"),
                     Err(stop) => {

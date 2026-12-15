@@ -59,6 +59,22 @@ fn hello(event: Result<Event, Error>) -> Option<u64> {
     }
 }
 
+/// Which connection was lost, why, and the wait, where `event` says one
+/// was.
+fn lost(event: Result<Event, Error>) -> (Option<u64>, Lost, Duration) {
+    match event {
+        Ok(Event::Lost { link, cause, wait }) => (link.map(Link::get), cause, wait),
+        other => panic!("no lost connection: {other:?}"),
+    }
+}
+
+/// The kind of what went unanswered, where `cause` holds it.
+fn unanswered(cause: &Lost) -> Option<UnansweredKind> {
+    cause
+        .unanswered()
+        .map(lunarlight_http::HttpError::unanswered)
+}
+
 fn envelope(event: Result<Event, Error>) -> Envelope {
     match event {
         Ok(Event::Envelope(envelope)) => envelope,
@@ -101,6 +117,10 @@ fn an_address_that_could_not_be_had_is_asked_for_again_after_the_wait() {
     let socket = ScriptedWebSocket::default().receives(text(HELLO)).silent();
     let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
     let mut driven = carried(&held, &sockets, &http);
+    let (link, cause, wait) = lost(held.ran(driven.next()));
+    assert_eq!((link, cause.kind(), wait), (None, "unanswered", SECOND));
+    assert!(unanswered(&cause).is_some());
+    assert_eq!(held.seconds(), 0);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     assert_eq!(held.seconds(), 1);
     assert_eq!(http.finish(), Ok(()));
@@ -167,6 +187,10 @@ fn a_disconnect_closes_the_connection_and_asks_for_another() {
         .opening(NEXT, new);
     let mut driven = carried(&held, &sockets, &http);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
+    assert_eq!(
+        lost(held.ran(driven.next())),
+        (Some(1), Lost::Asked, SECOND)
+    );
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     assert_eq!(sockets.transcript(), [OPENED, "CLOSE 1000", OPENED]);
     assert_eq!(held.seconds(), 1);
@@ -187,6 +211,11 @@ fn a_silent_connection_is_pinged_and_then_given_up() {
         .opening(NEXT, new);
     let mut driven = carried(&held, &sockets, &http).silence(SECOND * 5);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
+    assert_eq!(
+        lost(held.ran(driven.next())),
+        (Some(1), Lost::Silent, SECOND)
+    );
+    assert_eq!(held.seconds(), 10);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     assert_eq!(sockets.transcript(), [OPENED, "PING", "CLOSE 1000", OPENED]);
     assert_eq!(held.seconds(), 11);
@@ -220,8 +249,14 @@ fn a_socket_that_cannot_be_opened_or_breaks_off_is_a_lost_connection() {
         .silent(ADDRESS);
     let http = opening(http, ADDRESS);
     let mut driven = carried(&held, &sockets, &http);
+    let (link, cause, wait) = lost(held.ran(driven.next()));
+    assert_eq!((link, cause.kind(), wait), (Some(1), "unopened", SECOND));
+    assert_eq!(unanswered(&cause), Some(UnansweredKind::Unconnected));
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     assert_eq!(held.seconds(), 1);
+    let (link, cause, wait) = lost(held.ran(driven.next()));
+    assert_eq!((link, cause.kind(), wait), (Some(2), "broke_off", SECOND));
+    assert_eq!(unanswered(&cause), Some(UnansweredKind::Broken));
     assert_eq!(held.within(driven.next(), SECOND * 5), None);
     assert_eq!(sockets.transcript(), [OPENED, OPENED, OPENED]);
     assert_eq!(http.finish(), Ok(()));
@@ -266,6 +301,8 @@ fn an_acknowledgement_needs_a_connection_and_one_that_fails_loses_it() {
     assert_eq!(payload.unwrap_err().reason(), Reason::Payload);
     let broken = held.ran(driven.acknowledge("e-1", None));
     assert_eq!(broken.unwrap_err().reason(), Reason::NotReady);
+    let (link, cause, wait) = lost(held.ran(driven.next()));
+    assert_eq!((link, cause.kind(), wait), (Some(1), "broke_off", SECOND));
     assert_eq!(held.within(driven.next(), SECOND * 2), None);
     assert_eq!(
         sockets.transcript(),

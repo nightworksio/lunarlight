@@ -13,6 +13,7 @@ use lunarlight_socket::WebSockets;
 use super::{Dispatch, Effect, RESUMING_CLOSE, Resumable, Session};
 use crate::driven::{Carried, Driver, Platform, Step, Turn};
 use crate::error::Error;
+use crate::lost::Lost;
 
 /// What a driven session hands its caller.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +21,16 @@ use crate::error::Error;
 pub enum Event {
     /// Discord dispatched this event.
     Dispatch(Dispatch),
+    /// The connection was lost, or could not be opened, as `cause` says,
+    /// and the session connects again once `wait` is over. A caller that
+    /// checks whether the bot can reach Discord at all takes the first as
+    /// its answer; one that serves on reports it and goes on.
+    Lost {
+        /// Why.
+        cause: Lost,
+        /// How long the session waits before it connects again.
+        wait: Duration,
+    },
     /// A frame was not read, as the error says, and the session is as it
     /// was: a binary frame, which Discord in JSON sends none of, is not
     /// JSON either.
@@ -144,6 +155,7 @@ impl<R> Platform for Session<R> {
             Effect::Send(frame) => Step::Send((), frame),
             Effect::Close(code) => Step::Close((), code),
             Effect::Dispatch(dispatch) => Step::Event(Event::Dispatch(dispatch)),
+            Effect::Lost { cause, wait } => Step::Event(Event::Lost { cause, wait }),
             Effect::Stop(error) => Step::Stop(error),
         }
     }
@@ -170,8 +182,14 @@ impl<R: Random> Carried for Session<R> {
         Self::received(self, now, frame)
     }
 
-    fn closed(&mut self, now: Timestamp, (): (), code: Option<u16>) -> Vec<Effect> {
-        Self::closed(self, now, code)
+    fn closed(&mut self, now: Timestamp, (): (), lost: Lost) -> Vec<Effect> {
+        let mut effects = Self::closed(self, now, lost.code());
+        for effect in &mut effects {
+            if let Effect::Lost { cause, .. } = effect {
+                cause.clone_from(&lost);
+            }
+        }
+        effects
     }
 
     fn stop(&mut self) -> Vec<Effect> {

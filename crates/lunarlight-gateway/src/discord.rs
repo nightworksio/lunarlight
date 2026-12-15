@@ -35,6 +35,7 @@ use crate::address::{under, wss};
 use crate::error::{Error, Reason};
 use crate::frame::{self, Limits, count, member, optional, quoted, quoted_secret, text};
 use crate::later;
+use crate::lost::Lost;
 
 /// Where a session connects where it was told nowhere else: version 10 of
 /// the Gateway, in JSON, uncompressed. A bot that asks Discord's `GET
@@ -386,6 +387,15 @@ pub enum Effect {
     /// Discord dispatched this event. `READY` and `RESUMED` say the session
     /// was taken up.
     Dispatch(Dispatch),
+    /// The connection was lost, as `cause` says, and the session connects
+    /// again once `wait` is over: when [`deadline`](Session::deadline)
+    /// names.
+    Lost {
+        /// Why.
+        cause: Lost,
+        /// How long the session waits before it connects again.
+        wait: Duration,
+    },
     /// The session stopped, and reconnecting cannot help.
     Stop(Error),
 }
@@ -578,17 +588,25 @@ impl<R: Random> Session<R> {
                 }
                 Vec::new()
             }
-            RECONNECT => self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO),
+            RECONNECT => {
+                self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO, Lost::Asked)
+            }
             INVALID_SESSION => {
                 let resumable = data.is_some_and(|node| node.value() == Value::Bool(true));
                 if resumable && self.id.is_some() {
-                    self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO)
+                    self.reconnect(
+                        now,
+                        true,
+                        Some(RESUMING_CLOSE),
+                        Duration::ZERO,
+                        Lost::Invalid,
+                    )
                 } else {
                     let afresh = AFRESH_FROM.saturating_add(
                         draw(&self.random)
                             .map_or(AFRESH_SPREAD, |drawn| share(AFRESH_SPREAD, drawn)),
                     );
-                    self.reconnect(now, false, Some(ENDING_CLOSE), afresh)
+                    self.reconnect(now, false, Some(ENDING_CLOSE), afresh, Lost::Invalid)
                 }
             }
             DISPATCH => self.dispatched(name.unwrap_or_default(), sequence, data.as_ref()),
@@ -613,9 +631,9 @@ impl<R: Random> Session<R> {
                 vec![Effect::Stop(Error::closed(code))]
             }
             Some(code) if UNRESUMABLE.contains(&code) => {
-                self.reconnect(now, false, None, Duration::ZERO)
+                self.reconnect(now, false, None, Duration::ZERO, Lost::Closed(Some(code)))
             }
-            _ => self.reconnect(now, true, None, Duration::ZERO),
+            _ => self.reconnect(now, true, None, Duration::ZERO, Lost::Closed(code)),
         }
     }
 
@@ -626,12 +644,22 @@ impl<R: Random> Session<R> {
     pub fn tick(&mut self, now: Timestamp) -> Vec<Effect> {
         match self.state.clone() {
             State::Waiting(until) if until <= now => self.connect(now),
-            State::Greeting(until) if until <= now => {
-                self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO)
-            }
+            State::Greeting(until) if until <= now => self.reconnect(
+                now,
+                true,
+                Some(RESUMING_CLOSE),
+                Duration::ZERO,
+                Lost::Ungreeted,
+            ),
             State::Open(beat) if beat.next <= now => {
                 if !beat.acknowledged {
-                    return self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO);
+                    return self.reconnect(
+                        now,
+                        true,
+                        Some(RESUMING_CLOSE),
+                        Duration::ZERO,
+                        Lost::Unacknowledged,
+                    );
                 }
                 self.state = State::Open(Beat {
                     next: later(now, beat.every),
@@ -862,13 +890,15 @@ impl<R: Random> Session<R> {
     /// Closes the connection with `close` where it is the session's to
     /// close, and connects again after a wait of at least `floor`: taking
     /// the session up again where `resume` and Discord gave it one, and
-    /// afresh otherwise.
+    /// afresh otherwise. The caller is told the connection was lost for
+    /// `cause`, and how long the session waits.
     fn reconnect(
         &mut self,
         now: Timestamp,
         resume: bool,
         close: Option<u16>,
         floor: Duration,
+        cause: Lost,
     ) -> Vec<Effect> {
         self.resuming = resume && self.id.is_some();
         if !self.resuming {
@@ -883,7 +913,11 @@ impl<R: Random> Session<R> {
             .max(floor);
         self.failures = self.failures.saturating_add(1);
         self.state = State::Waiting(later(now, wait));
-        close.map(Effect::Close).into_iter().collect()
+        close
+            .map(Effect::Close)
+            .into_iter()
+            .chain([Effect::Lost { cause, wait }])
+            .collect()
     }
 }
 

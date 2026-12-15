@@ -38,7 +38,8 @@
 //!   `{ "op", "d" }`, a payload the caller sends, `suspend` (`true`) ends
 //!   the session here and keeps it on Discord's side, and `resumable`
 //!   (`true`) asks what another session needs to take it up. For Slack `closed` is
-//!   `true`, and a step with `frame` or `closed` may name the connection
+//!   `true` for a connection lost with no close code, or the code it closed
+//!   with, and a step with `frame` or `closed` may name the connection
 //!   it concerns by its number as `link`, the last one the session opened
 //!   where it names none; `answer` is what the request for a connection
 //!   came to,
@@ -67,6 +68,14 @@
 //!   for Slack `{ "link", "frame" }`;
 //! - `close`, the close code to close the connection with, and for Slack
 //!   `{ "link", "code" }`;
+//! - `lost`, `{ "cause", "wait_ms" }`, a connection lost, or for Slack one
+//!   asked for and not had, with the wait before the next: `code` (a close
+//!   code or `null`) where the cause is `closed`, and `status` and `said`
+//!   (a code or `null`) where it is `unaddressed`, Slack's answer without
+//!   an address; and for Slack `link`, the connection's number, `null`
+//!   where none was had. A cause is one of `closed`, `ungreeted`,
+//!   `unacknowledged`, `asked`, `invalid`, `unanswered` (with `unanswered`,
+//!   the kind of what went unanswered) and `unaddressed`;
 //! - `stop`, `{ "kind" }` with `code` where Discord closed the connection,
 //!   and `status` and `said` where Slack refused, each only where it is;
 //! - for Discord, `dispatch`, `{ "name", "sequence", "data" }`, the data as
@@ -99,8 +108,9 @@ mod runner {
     use std::time::Duration;
 
     use jiff::Timestamp;
-    use lunarlight_gateway::{Backoff, Error, Limits, discord, slack};
+    use lunarlight_gateway::{Backoff, Error, Limits, Lost, discord, slack};
     use lunarlight_http::{Headers, HostName, HttpError, Response, UnansweredKind};
+    use lunarlight_secret::withheld::Quoted;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::FakeRandom;
     use lunarlight_testkit::vectors::{Bounds, Vector};
@@ -277,6 +287,27 @@ mod runner {
         }
     }
 
+    /// A connection lost for `cause`, and the `wait` before the next.
+    pub(crate) fn lost(cause: &Lost, wait: Duration) -> Json {
+        let mut shown = json!({
+            "cause": cause.kind(),
+            "wait_ms": u64::try_from(wait.as_millis()).unwrap(),
+        });
+        match cause {
+            Lost::Closed(code) => shown["code"] = json!(code),
+            Lost::Unaddressed { status, said } => {
+                shown["status"] = json!(status);
+                shown["said"] = json!(said.as_ref().map(Quoted::as_str));
+            }
+            other => {
+                if let Some(error) = other.unanswered() {
+                    shown["unanswered"] = json!(error.kind());
+                }
+            }
+        }
+        shown
+    }
+
     fn discord_effect(effect: &discord::Effect) -> Json {
         match effect {
             discord::Effect::Connect(url) => json!({ "connect": url }),
@@ -287,6 +318,7 @@ mod runner {
                 "sequence": dispatch.sequence(),
                 "data": serde_json::from_str::<Json>(dispatch.data()).unwrap(),
             }}),
+            discord::Effect::Lost { cause, wait } => json!({ "lost": lost(cause, *wait) }),
             discord::Effect::Stop(error) => stopped(error),
             other => panic!("an effect the runner does not know: {other:?}"),
         }
@@ -326,6 +358,11 @@ mod runner {
                 "retry_attempt": envelope.retry_attempt(),
                 "retry_reason": envelope.retry_reason(),
             }}),
+            slack::Effect::Lost { link, cause, wait } => {
+                let mut shown = lost(cause, *wait);
+                shown["link"] = json!(link.map(slack::Link::get));
+                json!({ "lost": shown })
+            }
             slack::Effect::Stop(error) => stopped(error),
             other => panic!("an effect the runner does not know: {other:?}"),
         }
@@ -480,8 +517,9 @@ mod runner {
                     Ok(session.stop())
                 } else if let Some(frame) = &step.frame {
                     session.received(now, link, frame)
-                } else if step.closed.is_some() {
-                    Ok(session.closed(now, link))
+                } else if let Some(closed) = &step.closed {
+                    let code = closed.as_u64().map(|code| u16::try_from(code).unwrap());
+                    Ok(session.closed(now, link, code))
                 } else if let Some(answer) = &step.answer {
                     Ok(session.answered(now, &slack_answer(answer)))
                 } else if let Some(acknowledged) = &step.acknowledge {

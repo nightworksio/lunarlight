@@ -24,6 +24,7 @@ use lunarlight_http::{
 };
 use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse};
 use lunarlight_rand::{Random, draw};
+use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_slack::{Refusal, is_code};
 
@@ -35,6 +36,7 @@ use crate::address::{under, wss};
 use crate::error::{Error, Reason};
 use crate::frame::{self, Limits, count, member, optional, quoted, text};
 use crate::later;
+use crate::lost::Lost;
 
 /// Where Slack's Web API is, with no `/` at its end, which the request for
 /// a connection goes to where the session is told nowhere else.
@@ -335,6 +337,19 @@ pub enum Effect {
     },
     /// Slack delivered this envelope, which the caller acknowledges.
     Envelope(Envelope),
+    /// The connection `link` was lost, or the one asked for was not had
+    /// where `link` is none, as `cause` says, and the session asks for
+    /// another once `wait` is over: when [`deadline`](Session::deadline)
+    /// names. A connection lost while another takes over from it, or while
+    /// the session is after one already, is not waited for, and not told.
+    Lost {
+        /// The connection lost, or none for one that was asked for.
+        link: Option<Link>,
+        /// Why.
+        cause: Lost,
+        /// How long the session waits before it asks again.
+        wait: Duration,
+    },
     /// The session stopped, and asking again cannot help.
     Stop(Error),
 }
@@ -509,10 +524,7 @@ impl<R: Random> Session<R> {
                 }]
             }
             Opened::Stop(error) => self.stopped(Some(error)),
-            Opened::Again(named) => {
-                self.wait(now, named);
-                Vec::new()
-            }
+            Opened::Again(named, cause) => vec![self.wait(now, named, None, cause)],
         }
     }
 
@@ -552,8 +564,11 @@ impl<R: Random> Session<R> {
                 if reason == Some(LINK_DISABLED) {
                     return Ok(self.stopped(Some(Error::new(Reason::Disabled))));
                 }
-                self.ended(now, link);
-                Ok(vec![Effect::Close { link, code: CLOSE }])
+                let lost = self.ended(now, link, Lost::Asked);
+                Ok([Effect::Close { link, code: CLOSE }]
+                    .into_iter()
+                    .chain(lost)
+                    .collect())
             }
             (Some(kind), Some(id)) => Ok(vec![Effect::Envelope(enveloped(&root, kind, id)?)]),
             _ => Ok(Vec::new()),
@@ -593,16 +608,18 @@ impl<R: Random> Session<R> {
         }])
     }
 
-    /// What to do now that the connection `link` closed, was lost or never
-    /// opened: go on over the one that was to take over from it, or ask
-    /// for another after a wait. Slack keeps nothing of a connection, so how
-    /// it closed changes nothing.
+    /// What to do now that the connection `link` closed with `code`, or
+    /// was lost or never opened with none: go on over the one that was to
+    /// take over from it, or ask for another after a wait. Slack keeps
+    /// nothing of a connection, so how it closed changes nothing but what
+    /// the session says it was lost for.
     ///
     /// The end of a connection the session closed itself, or no longer
     /// holds, changes nothing.
-    pub fn closed(&mut self, now: Timestamp, link: Link) -> Vec<Effect> {
-        self.ended(now, link);
-        Vec::new()
+    pub fn closed(&mut self, now: Timestamp, link: Link, code: Option<u16>) -> Vec<Effect> {
+        self.ended(now, link, Lost::Closed(code))
+            .into_iter()
+            .collect()
     }
 
     /// What to do now that the time is `now`: close a connection Slack did
@@ -613,11 +630,12 @@ impl<R: Random> Session<R> {
         let mut effects = Vec::new();
         for socket in [self.fresh, self.live].into_iter().flatten() {
             if socket.greeting.is_some_and(|until| until <= now) {
-                self.ended(now, socket.link);
+                let lost = self.ended(now, socket.link, Lost::Ungreeted);
                 effects.push(Effect::Close {
                     link: socket.link,
                     code: CLOSE,
                 });
+                effects.extend(lost);
             }
         }
         if self.renewal().is_some_and(|renew| renew <= now) {
@@ -684,19 +702,20 @@ impl<R: Random> Session<R> {
         effects
     }
 
-    /// The connection `link` ended at `now`: the one that was to take over
-    /// from it does, where it was the one the session holds, and the
-    /// session asks for another after a wait where none is left to take
-    /// over and it is not after one already.
-    fn ended(&mut self, now: Timestamp, link: Link) {
+    /// The connection `link` ended at `now`, for `cause`: the one that was
+    /// to take over from it does, where it was the one the session holds,
+    /// and the session asks for another after a wait where none is left to
+    /// take over and it is not after one already, which it says.
+    fn ended(&mut self, now: Timestamp, link: Link, cause: Lost) -> Option<Effect> {
         if self.live.is_some_and(|live| live.link == link) {
             self.live = self.fresh.take();
-            if self.live.is_none() && self.state == State::Settled {
-                self.wait(now, None);
-            }
+            (self.live.is_none() && self.state == State::Settled)
+                .then(|| self.wait(now, None, Some(link), cause))
         } else if self.fresh.is_some_and(|fresh| fresh.link == link) {
             self.fresh = None;
-            self.wait(now, None);
+            Some(self.wait(now, None, Some(link), cause))
+        } else {
+            None
         }
     }
 
@@ -717,8 +736,15 @@ impl<R: Random> Session<R> {
     }
 
     /// Waits before asking again: as long as Slack `named`, where that is
-    /// longer than the session's own wait.
-    fn wait(&mut self, now: Timestamp, named: Option<Duration>) {
+    /// longer than the session's own wait; and says so, with the connection
+    /// `link` lost for `cause`.
+    fn wait(
+        &mut self,
+        now: Timestamp,
+        named: Option<Duration>,
+        link: Option<Link>,
+        cause: Lost,
+    ) -> Effect {
         let own = self
             .settings
             .backoff
@@ -726,6 +752,7 @@ impl<R: Random> Session<R> {
         self.failures = self.failures.saturating_add(1);
         let wait = named.map_or(own, |named| named.max(own));
         self.state = State::Waiting(later(now, wait));
+        Effect::Lost { link, cause, wait }
     }
 
     /// What `answer` says of the connection asked for.
@@ -737,14 +764,20 @@ impl<R: Random> Session<R> {
             Err(error) if error.unanswered().refused_before_sending() => {
                 return Opened::Stop(Error::new(Reason::Unreachable));
             }
-            Err(_) => return Opened::Again(None),
+            Err(error) => return Opened::Again(None, Lost::Unanswered(error.clone())),
+        };
+        let unaddressed = |said: Option<&str>| Lost::Unaddressed {
+            status: response.status,
+            said: said.map(Quoted::new),
         };
         match response.status {
             status::UNAUTHORIZED | status::FORBIDDEN => {
                 return Opened::Stop(Error::refused(response.status, None));
             }
-            status::TOO_MANY_REQUESTS => return Opened::Again(response.retry_after()),
-            _ if !response.succeeded() => return Opened::Again(None),
+            status::TOO_MANY_REQUESTS => {
+                return Opened::Again(response.retry_after(), unaddressed(None));
+            }
+            _ if !response.succeeded() => return Opened::Again(None, unaddressed(None)),
             _ => {}
         }
         let Some(document) = response
@@ -755,7 +788,7 @@ impl<R: Random> Session<R> {
                 frame::read(body, Limits::default().bytes(MOST_ANSWER_BYTES).depth(16)).ok()
             })
         else {
-            return Opened::Again(None);
+            return Opened::Again(None, unaddressed(None));
         };
         let root = document.root();
         let ok = member(&root, "ok").map(|node| node.value());
@@ -767,15 +800,17 @@ impl<R: Random> Session<R> {
                 Some((code, Refusal::Token)) => {
                     Opened::Stop(Error::refused(response.status, Some(code)))
                 }
-                Some((_, Refusal::RateLimited)) => Opened::Again(response.retry_after()),
-                _ => Opened::Again(None),
+                Some((code, Refusal::RateLimited)) => {
+                    Opened::Again(response.retry_after(), unaddressed(Some(code)))
+                }
+                _ => Opened::Again(None, unaddressed(code)),
             };
         }
         let Some((address, url)) = member(&root, "url")
             .and_then(|node| node.as_str())
             .and_then(|address| Some((address, wss(address).ok()?)))
         else {
-            return Opened::Again(None);
+            return Opened::Again(None, unaddressed(None));
         };
         if !under(&url, &self.settings.domains) {
             return Opened::Stop(Error::new(Reason::Outside));
@@ -802,9 +837,9 @@ enum Opened {
     At(SecretText),
     /// A refusal that asking again cannot help.
     Stop(Error),
-    /// Nothing yet: ask again, after at least the wait Slack named, where
-    /// it named one.
-    Again(Option<Duration>),
+    /// Nothing yet, for this cause: ask again, after at least the wait
+    /// Slack named, where it named one.
+    Again(Option<Duration>, Lost),
 }
 
 /// The envelope `root` is, of `kind`, by `id`.

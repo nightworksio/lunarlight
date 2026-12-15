@@ -34,7 +34,8 @@ test that hands it frames.
 
 A session is told the time with each call, and answers with the effects
 to carry out, in their order: a WebSocket to open, a frame to send, a
-connection to close, an event for the caller, or a stop. The caller
+connection to close, an event for the caller, a lost connection with
+the wait before the next, or a stop. The caller
 opens and closes the WebSocket, hands over each text frame it receives
 and the close code it ended with, and calls `tick` at the time
 `deadline` names, which is when the next beat is due, when a connection
@@ -53,9 +54,14 @@ answers the caller with the next event. A socket that cannot be opened
 or breaks off is a lost connection to the session, and one that says
 nothing for `SILENCE` is pinged and given up after as long again, so
 a connection that died without a word is found without waiting for the
-session's next deadline. Nothing is spawned and no runtime is named, so
-a driven session runs in a threaded server, in a Worker's Durable
-Object and in a test on fake time alike.
+session's next deadline. Each wait before connecting again is handed to
+the caller with what led to it, a `Lost`, and how long it is: the
+socket's failure where it could not be opened or broke off, the close
+code, or the platform's own word, so a check of whether a bot can reach
+its platform answers at once with why not, and a server's log holds the
+cause of each wait. Nothing is spawned and no runtime is named, so a
+driven session runs in a threaded server, in a Worker's Durable Object
+and in a test on fake time alike.
 
 ## Waits
 

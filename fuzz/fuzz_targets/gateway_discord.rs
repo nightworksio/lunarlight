@@ -255,6 +255,26 @@ fuzz_target!(|input: Input| {
                         "the data is JSON as Discord wrote it"
                     );
                 }
+                Effect::Lost { cause, wait } => {
+                    // A socket's own failure is the driver's to say, and
+                    // Slack's answers are Slack's.
+                    assert!(
+                        ![
+                            "unopened",
+                            "broke_off",
+                            "silent",
+                            "unanswered",
+                            "unaddressed"
+                        ]
+                        .contains(&cause.kind()),
+                        "{cause:?}"
+                    );
+                    assert_eq!(
+                        session.deadline(),
+                        Some(now.checked_add(*wait).unwrap()),
+                        "it connects again once the wait is over"
+                    );
+                }
                 Effect::Stop(_) => stopped = true,
                 _ => {}
             }

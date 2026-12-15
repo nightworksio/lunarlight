@@ -4,6 +4,14 @@ use super::*;
 
 const TOKEN: &str = "bot.token-1";
 
+/// The connection lost for `cause`, with a wait of `millis`.
+fn lost(cause: Lost, millis: u64) -> Effect {
+    Effect::Lost {
+        cause,
+        wait: Duration::from_millis(millis),
+    }
+}
+
 fn at(millis: i64) -> Timestamp {
     Timestamp::from_millisecond(millis).unwrap()
 }
@@ -181,7 +189,10 @@ fn a_beat_carries_the_last_sequence_and_an_unacknowledged_beat_reconnects() {
     assert!(matches!(again.as_slice(), [Effect::Send(_)]));
     assert_eq!(
         session.tick(at(123_750)),
-        [Effect::Close(RESUMING_CLOSE)],
+        [
+            Effect::Close(RESUMING_CLOSE),
+            lost(Lost::Unacknowledged, 1_000)
+        ],
         "Discord did not acknowledge the last"
     );
     assert_eq!(session.deadline(), Some(at(124_750)));
@@ -241,7 +252,7 @@ fn a_session_told_to_reconnect_resumes_where_discord_said() {
     let mut session = held();
     assert_eq!(
         received(&mut session, 20, &serde_json::json!({ "op": 7 })),
-        [Effect::Close(RESUMING_CLOSE)]
+        [Effect::Close(RESUMING_CLOSE), lost(Lost::Asked, 1_000)]
     );
     assert_eq!(
         session.received(at(21), r#"{"op": 0, "t": "LATE", "s": 9}"#),
@@ -288,7 +299,7 @@ fn an_invalid_session_identifies_afresh_after_a_wait_unless_discord_says_it_resu
             20,
             &serde_json::json!({ "op": 9, "d": false })
         ),
-        [Effect::Close(ENDING_CLOSE)]
+        [Effect::Close(ENDING_CLOSE), lost(Lost::Invalid, 1_000)]
     );
     assert_eq!(id(&session), None);
     assert_eq!(session.sequence(), None);
@@ -306,7 +317,7 @@ fn an_invalid_session_identifies_afresh_after_a_wait_unless_discord_says_it_resu
             1_300,
             &serde_json::json!({ "op": 9, "d": true })
         ),
-        [Effect::Close(RESUMING_CLOSE)]
+        [Effect::Close(RESUMING_CLOSE), lost(Lost::Invalid, 500)]
     );
     assert_eq!(id(&session), Some("session"));
 
@@ -317,12 +328,15 @@ fn an_invalid_session_identifies_afresh_after_a_wait_unless_discord_says_it_resu
         Some(at(5_020)),
         "the longest, with no draw"
     );
-    let mut lost = fresh();
-    lost.start(at(0));
-    assert_eq!(lost.closed(at(0), None), []);
-    assert_eq!(lost.url(), GATEWAY);
-    lost.tick(at(1_000));
-    assert_eq!(sent(&hello(&mut lost, 1_010)[0])["op"], 2);
+    let mut unopened = fresh();
+    unopened.start(at(0));
+    assert_eq!(
+        unopened.closed(at(0), None),
+        [lost(Lost::Closed(None), 1_000)]
+    );
+    assert_eq!(unopened.url(), GATEWAY);
+    unopened.tick(at(1_000));
+    assert_eq!(sent(&hello(&mut unopened, 1_010)[0])["op"], 2);
     let mut unready = fresh();
     unready.start(at(0));
     hello(&mut unready, 0);
@@ -342,7 +356,10 @@ fn a_close_reconnecting_cannot_help_stops_and_any_other_resumes() {
     }
     for code in [Some(4000), Some(1006), None] {
         let mut session = held();
-        assert_eq!(session.closed(at(20), code), []);
+        assert_eq!(
+            session.closed(at(20), code),
+            [lost(Lost::Closed(code), 1_000)]
+        );
         assert_eq!(session.url(), "wss://resume.discord.gg/?v=10&encoding=json");
     }
 }
@@ -351,7 +368,11 @@ fn a_close_reconnecting_cannot_help_stops_and_any_other_resumes() {
 fn a_session_that_cannot_be_taken_up_again_starts_afresh() {
     for code in UNRESUMABLE {
         let mut session = held();
-        assert_eq!(session.closed(at(20), Some(code)), [], "{code}");
+        assert_eq!(
+            session.closed(at(20), Some(code)),
+            [lost(Lost::Closed(Some(code)), 1_000)],
+            "{code}"
+        );
         assert_eq!(session.url(), GATEWAY);
         session.tick(at(10_000));
         assert_eq!(sent(&hello(&mut session, 10_100)[0])["op"], 2);
@@ -583,7 +604,7 @@ fn a_connection_not_greeted_in_time_is_closed_and_taken_up_again_after_a_wait() 
     let mut session = held();
     assert_eq!(
         session.closed(at(20), Some(1006)),
-        [],
+        [lost(Lost::Closed(Some(1006)), 1_000)],
         "a connection lost resumes"
     );
     assert_eq!(session.deadline(), Some(at(1_020)));
@@ -597,7 +618,7 @@ fn a_connection_not_greeted_in_time_is_closed_and_taken_up_again_after_a_wait() 
     assert_eq!(session.tick(at(21_019)), []);
     assert_eq!(
         session.tick(at(21_020)),
-        [Effect::Close(RESUMING_CLOSE)],
+        [Effect::Close(RESUMING_CLOSE), lost(Lost::Ungreeted, 2_000)],
         "the session is kept on Discord's side"
     );
     assert_eq!(session.deadline(), Some(at(23_020)), "the wait doubled");
@@ -726,7 +747,7 @@ fn a_resumption_outside_the_domains_is_taken_up_at_the_gateway() {
             20,
             &serde_json::json!({ "op": 9, "d": false })
         ),
-        [Effect::Close(ENDING_CLOSE)]
+        [Effect::Close(ENDING_CLOSE), lost(Lost::Invalid, 5_000)]
     );
     assert_eq!(refused.resumable(), None);
     let mut idle = fresh();

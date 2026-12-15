@@ -1,4 +1,4 @@
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
 use lunarlight_testkit::{
@@ -47,6 +47,14 @@ fn carried<'a>(
     sockets: &'a ScriptedWebSockets,
 ) -> Driven<FakeRandom, &'a ScriptedWebSockets, &'a FakeClock, &'a FakeTimer> {
     Driven::new(session(), sockets, &held.clock, &held.timer)
+}
+
+/// Why the connection was lost, and the wait, where `event` says it was.
+fn lost(event: Result<Event, Error>) -> (Lost, Duration) {
+    match event {
+        Ok(Event::Lost { cause, wait }) => (cause, wait),
+        other => panic!("no lost connection: {other:?}"),
+    }
 }
 
 fn named(event: Result<Event, Error>) -> String {
@@ -106,6 +114,20 @@ fn a_socket_that_cannot_be_opened_is_a_lost_connection_opened_again_after_the_wa
         .unreached(GATEWAY)
         .opening(GATEWAY, greeted());
     let mut driven = carried(&held, &sockets);
+    let (cause, wait) = lost(held.ran(driven.next()));
+    assert_eq!(
+        cause.unanswered().map(HttpError::unanswered),
+        Some(UnansweredKind::Unconnected)
+    );
+    assert_eq!(
+        (cause.kind(), wait, held.seconds()),
+        ("unopened", SECOND, 0)
+    );
+    assert!(
+        cause
+            .to_string()
+            .starts_with("the connection could not be opened: ")
+    );
     assert_eq!(named(held.ran(driven.next())), "READY");
     assert_eq!(held.seconds(), 1);
     assert_eq!(sockets.opened().len(), 2);
@@ -161,6 +183,10 @@ fn a_close_that_keeps_the_session_resumes_it_where_discord_said() {
         .opening(RESUMED, second);
     let mut driven = carried(&held, &sockets);
     assert_eq!(named(held.ran(driven.next())), "READY");
+    assert_eq!(
+        lost(held.ran(driven.next())),
+        (Lost::Closed(Some(4000)), SECOND)
+    );
     assert_eq!(named(held.ran(driven.next())), "RESUMED");
     assert_eq!(held.seconds(), 1);
     assert_eq!(sockets.finish(), Ok(()));
@@ -175,7 +201,9 @@ fn a_silent_socket_is_pinged_then_given_up_and_closed_so_the_session_is_kept() {
         .silent(RESUMED);
     let mut driven = carried(&held, &sockets).silence(SECOND * 5);
     assert_eq!(named(held.ran(driven.next())), "READY");
-    assert_eq!(held.within(driven.next(), SECOND * 11), None);
+    assert_eq!(lost(held.ran(driven.next())), (Lost::Silent, SECOND));
+    assert_eq!(held.seconds(), 10);
+    assert_eq!(held.within(driven.next(), SECOND), None);
     assert_eq!(
         sockets.transcript()[2..],
         [
@@ -216,6 +244,12 @@ fn a_socket_that_breaks_off_or_fails_a_send_is_a_lost_connection() {
         .silent(RESUMED);
     let mut driven = carried(&held, &sockets);
     assert_eq!(named(held.ran(driven.next())), "READY");
+    let (cause, wait) = lost(held.ran(driven.next()));
+    assert_eq!((cause.kind(), wait), ("broke_off", SECOND));
+    assert_eq!(
+        cause.unanswered().map(HttpError::unanswered),
+        Some(UnansweredKind::Broken)
+    );
     assert_eq!(held.within(driven.next(), SECOND * 2), None);
     assert_eq!(
         sockets.transcript()[2..],
@@ -231,6 +265,7 @@ fn a_socket_that_breaks_off_or_fails_a_send_is_a_lost_connection() {
     assert_eq!(named(held.ran(driven.next())), "READY");
     let refused = held.ran(driven.send(3, r#"{"status":"idle"}"#));
     assert_eq!(refused.unwrap_err().reason(), Reason::NotReady);
+    assert_eq!(lost(held.ran(driven.next())).0.kind(), "broke_off");
     assert_eq!(held.within(driven.next(), SECOND * 2), None);
     assert_eq!(
         sockets.transcript()[2..],
@@ -251,6 +286,7 @@ fn a_socket_that_breaks_off_or_fails_a_send_is_a_lost_connection() {
         .opening(GATEWAY, socket)
         .silent(GATEWAY);
     let mut driven = carried(&held, &sockets);
+    assert_eq!(lost(held.ran(driven.next())).0.kind(), "broke_off");
     assert_eq!(held.within(driven.next(), SECOND * 10), None);
     let identified = sockets.transcript();
     assert!(identified[1].starts_with(r#"T: {"op":2,"#));

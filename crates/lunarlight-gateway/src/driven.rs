@@ -18,6 +18,7 @@ use lunarlight_socket::{Boxed, DynWebSocket, Handshake, Received, WebSocket as _
 
 use crate::error::{Error, Reason};
 use crate::later;
+use crate::lost::Lost;
 
 /// How long a driver hears nothing on a socket before it pings it, and then
 /// how long again before it takes the connection as lost, unless it is told
@@ -83,9 +84,11 @@ pub(crate) trait Carried: Platform {
         frame: &str,
     ) -> Result<Vec<Self::Effect>, Error>;
 
-    /// The effects of the socket of `key` ending, with `code` where it
-    /// closed with one.
-    fn closed(&mut self, now: Timestamp, key: Self::Key, code: Option<u16>) -> Vec<Self::Effect>;
+    /// The effects of the socket of `key` ending, as `lost` says: with its
+    /// close code where it closed with one, which is all the session is
+    /// told, and the session's word for why it waits taken over by what
+    /// the driver saw, which the session cannot.
+    fn closed(&mut self, now: Timestamp, key: Self::Key, lost: Lost) -> Vec<Self::Effect>;
 
     /// The closes of ending the session, on the platform's side too.
     fn stop(&mut self) -> Vec<Self::Effect>;
@@ -263,14 +266,17 @@ where
                 let now = self.clock.now();
                 match opened {
                     Ok(socket) => self.links.push(Linked::new(key, socket, now)),
-                    Err(_) => self.effects.extend(self.session.closed(now, key, None)),
+                    Err(error) => {
+                        let effects = self.session.closed(now, key, Lost::Unopened(error));
+                        self.effects.extend(effects);
+                    }
                 }
             }
             Step::Send(key, frame) => {
                 if let Some(linked) = self.linked(key)
-                    && linked.socket.send(frame).await.is_err()
+                    && let Err(error) = linked.socket.send(frame).await
                 {
-                    self.lost(key).await;
+                    self.lost(key, Lost::BrokeOff(error)).await;
                 }
             }
             Step::Close(key, code) => self.close(key, code).await,
@@ -308,7 +314,7 @@ where
             }
         }
         if let Some(key) = silent {
-            self.lost(key).await;
+            self.lost(key, Lost::Silent).await;
             return Ok(None);
         }
         let until = until(self.session.deadline(), now, &self.links, self.silence);
@@ -336,11 +342,13 @@ where
             }
             Ok(Received::Closed(code)) => {
                 self.links.retain(|linked| linked.key != key);
-                self.effects.extend(self.session.closed(now, key, code));
+                self.effects
+                    .extend(self.session.closed(now, key, Lost::Closed(code)));
             }
-            Err(_) => {
+            Err(error) => {
                 self.links.retain(|linked| linked.key != key);
-                self.effects.extend(self.session.closed(now, key, None));
+                self.effects
+                    .extend(self.session.closed(now, key, Lost::BrokeOff(error)));
             }
             Ok(_) => self.heard(key, now),
         }
@@ -368,12 +376,12 @@ where
         }
     }
 
-    /// The socket of `key` taken as lost: closed with the platform's code
-    /// for that, and the session told.
-    async fn lost(&mut self, key: S::Key) {
+    /// The socket of `key` taken as lost, as `lost` says: closed with the
+    /// platform's code for that, and the session told.
+    async fn lost(&mut self, key: S::Key, lost: Lost) {
         self.close(key, S::LOST).await;
         let now = self.clock.now();
-        self.effects.extend(self.session.closed(now, key, None));
+        self.effects.extend(self.session.closed(now, key, lost));
     }
 }
 

@@ -137,7 +137,8 @@ enum Step {
     /// A frame over the connection of this number, counted from the
     /// newest the session opened, which is 0.
     Frame(u8, String),
-    Closed(u8),
+    /// The end of the connection of this number, with this close code.
+    Closed(u8, Option<u16>),
     Tick,
     Acknowledge(String, Option<String>),
     Stop,
@@ -186,7 +187,7 @@ fuzz_target!(|input: Input| {
         .iter()
         .filter_map(|(_, step)| match step {
             Step::Frame(_, frame) => Some(Some(frame.clone())),
-            Step::Closed(_) => Some(None),
+            Step::Closed(..) => Some(None),
             _ => None,
         })
         .collect();
@@ -227,10 +228,10 @@ fuzz_target!(|input: Input| {
                     }
                 }
             }
-            Step::Closed(back) => {
+            Step::Closed(back, code) => {
                 let link = link(back, newest);
                 open.retain(|open| *open != link.get());
-                session.closed(now, link)
+                session.closed(now, link, code)
             }
             Step::Tick => session.tick(now),
             Step::Acknowledge(id, payload) => match session.acknowledge(&id, payload.as_deref()) {
@@ -298,6 +299,22 @@ fuzz_target!(|input: Input| {
                         is_json(envelope.payload()),
                         "the payload is JSON as Slack wrote it"
                     );
+                }
+                Effect::Lost { link, cause, wait } => {
+                    assert!(link.is_none_or(|link| link.get() <= newest), "{link:?}");
+                    // A socket's own failure is the driver's to say.
+                    assert!(
+                        ![
+                            "unopened",
+                            "broke_off",
+                            "silent",
+                            "unacknowledged",
+                            "invalid"
+                        ]
+                        .contains(&cause.kind()),
+                        "{cause:?}"
+                    );
+                    assert!(session.deadline().is_some(), "it waits {wait:?}");
                 }
                 Effect::Stop(_) => stopped = true,
                 _ => {}

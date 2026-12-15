@@ -13,6 +13,7 @@ use lunarlight_socket::WebSockets;
 use super::{CLOSE, Effect, Envelope, Link, Session};
 use crate::driven::{Carried, Driver, Platform, Step, Turn};
 use crate::error::Error;
+use crate::lost::Lost;
 
 /// What a driven session hands its caller.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +31,19 @@ pub enum Event {
     /// A frame was not read, as the error says, and the session is as it
     /// was: a binary frame, which Slack sends none of, is not JSON either.
     Unreadable(Error),
+    /// The connection `link` was lost, or could not be opened, or the one
+    /// asked for was not had where `link` is none, as `cause` says, and the
+    /// session asks for another once `wait` is over. A caller that checks
+    /// whether the app can reach Slack at all takes the first as its
+    /// answer; one that serves on reports it and goes on.
+    Lost {
+        /// The connection lost, or none for one that was asked for.
+        link: Option<Link>,
+        /// Why.
+        cause: Lost,
+        /// How long the session waits before it asks again.
+        wait: Duration,
+    },
 }
 
 /// A [`Session`] carried over the sockets a [`WebSockets`] opens and the
@@ -161,6 +175,7 @@ impl<R> Platform for Session<R> {
             Effect::Close { link, code } => Step::Close(link, code),
             Effect::Hello { connections } => Step::Event(Event::Hello { connections }),
             Effect::Envelope(envelope) => Step::Event(Event::Envelope(envelope)),
+            Effect::Lost { link, cause, wait } => Step::Event(Event::Lost { link, cause, wait }),
             Effect::Stop(error) => Step::Stop(error),
         }
     }
@@ -171,8 +186,7 @@ impl<R> Platform for Session<R> {
 }
 
 /// Slack's session starts with no time, as asking for an address waits for
-/// nothing, and is told no close code, which changes nothing of what it
-/// does next.
+/// nothing.
 impl<R: Random> Carried for Session<R> {
     fn start(&mut self, _: Timestamp) -> Vec<Effect> {
         Self::start(self)
@@ -190,8 +204,14 @@ impl<R: Random> Carried for Session<R> {
         Self::received(self, now, link, frame)
     }
 
-    fn closed(&mut self, now: Timestamp, link: Link, _: Option<u16>) -> Vec<Effect> {
-        Self::closed(self, now, link)
+    fn closed(&mut self, now: Timestamp, link: Link, lost: Lost) -> Vec<Effect> {
+        let mut effects = Self::closed(self, now, link, lost.code());
+        for effect in &mut effects {
+            if let Effect::Lost { cause, .. } = effect {
+                cause.clone_from(&lost);
+            }
+        }
+        effects
     }
 
     fn stop(&mut self) -> Vec<Effect> {
