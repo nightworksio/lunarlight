@@ -47,6 +47,12 @@ const MOST_LABEL_BYTES = 63;
 /** The seconds of a day. */
 const DAY = 86_400;
 
+/**
+ * How many bytes of the SHA-256 of a key's bits its identifier keeps: RFC 7093's 160 bits, as long
+ * as an identifier of RFC 5280's is.
+ */
+const IDENTIFIER_BYTES = 20;
+
 /** The contents of the object identifiers written here. */
 const COMMON_NAME = Uint8Array.of(0x55, 0x04, 0x03);
 const BASIC_CONSTRAINTS = Uint8Array.of(0x55, 0x1d, 0x13);
@@ -218,7 +224,8 @@ interface Asked {
  * Unix epoch to `99991231235959Z` by default, since nothing renews a certificate that is pinned;
  * and the extensions: no authority, critical; a digital signature and, for RSA, a key's
  * encipherment, critical; the purposes, a server's by default; the names in their order; and the
- * key's identifier, the SHA-1 of its `BIT STRING`'s bytes.
+ * key's identifier, the first 20 bytes of the SHA-256 of its `BIT STRING`'s bytes, as RFC 7093's
+ * first method derives one.
  */
 export class SelfSigned {
     readonly #asked: Asked;
@@ -385,7 +392,10 @@ export class SelfSigned {
         }
         const names = asked.names.map((name) => writtenOf(name)[0]);
         written.push(extension(SUBJECT_ALT_NAME, unnamed, write(SEQUENCE, ...names)));
-        const identifier = await digestBy('SHA-1', subjectKey(spki));
+        const identifier = (await digestBy('SHA-256', subjectKey(spki))).subarray(
+            0,
+            IDENTIFIER_BYTES,
+        );
         written.push(extension(SUBJECT_KEY_IDENTIFIER, false, write(OCTET_STRING, identifier)));
         return write(SEQUENCE, ...written);
     }

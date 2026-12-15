@@ -277,10 +277,10 @@ test('a refusal is named and says why', () => {
     }
 });
 
-test('the key’s identifier is the SHA-1 of its bits', async () => {
+test('the key’s identifier is the first 20 bytes of the SHA-256 of its bits', async () => {
     const made = await SelfSigned.of([LOCALHOST]).sign(fake(), publicOf, ED);
     const identifier = whole(made.extension('2.5.29.14')?.value(), OCTET_STRING);
     const bits = ED_PUBLIC.toSpki().subarray(-32);
-    const expected = new Uint8Array(await crypto.subtle.digest('SHA-1', bits));
+    const expected = new Uint8Array(await crypto.subtle.digest('SHA-256', bits)).subarray(0, 20);
     expect(identifier).toEqual(expected);
 });
