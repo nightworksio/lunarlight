@@ -254,6 +254,7 @@ pub use check::{Check, CheckKind, CheckState, Checking, Required, Requiring};
 pub use comment::Comment;
 pub use commit::{Commit, Person};
 pub use deployment::{Deployment, DeploymentState, DeploymentStatus};
+pub use details::{Details, MergeMethods, MergeTrains, SquashOption};
 pub use error::{Error, Kind};
 pub use event::{
     Delivery, Event, EventKind, EventLimits, GITHUB_PUSHED, IssueAction, IssueEvent,
