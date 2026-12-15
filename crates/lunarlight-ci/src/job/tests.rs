@@ -465,3 +465,200 @@ fn jenkins_builds_a_tag_else_the_branch_a_change_comes_from_else_its_branch() {
     assert_eq!(fork(&[("CHANGE_FORK", "someone")]), Some(true));
     assert_eq!(fork(&[]), None);
 }
+
+#[test]
+fn a_required_variable_is_its_value_or_an_error_that_names_it() {
+    let variables = variables(&[("A", "x"), ("B", "")]);
+    assert_eq!(variables.required("A"), Ok("x"));
+    for name in ["B", "C"] {
+        let unset = variables.required(name).unwrap_err();
+        assert_eq!(unset.name(), name);
+        assert_eq!(unset.to_string(), format!("{name} is not set"));
+    }
+}
+
+#[test]
+fn a_job_is_read_as_the_ci_it_is_said_to_be_whatever_marks_it() {
+    let marked = variables(&[("GITHUB_ACTIONS", "true"), ("GITHUB_RUN_ID", "9")]);
+    let as_gitea = Job::of(Ci::GiteaActions, &marked);
+    assert_eq!(
+        (as_gitea.ci(), as_gitea.run_id()),
+        (Ci::GiteaActions, Some("9"))
+    );
+    // A GitHub-style runner that does not say it is one.
+    let unmarked = variables(&[("GITHUB_REPOSITORY", "acme/app"), ("GITHUB_RUN_ID", "9")]);
+    assert_eq!(Job::read(&unmarked), None);
+    let job = Job::of(Ci::GithubActions, &unmarked);
+    assert_eq!(job.repository(), Some("acme/app"));
+    assert_eq!(
+        job.url(),
+        Some("https://github.com/acme/app/actions/runs/9")
+    );
+    assert_eq!(
+        Job::read(&marked),
+        Some(Job::of(Ci::GithubActions, &marked))
+    );
+}
+
+#[test]
+fn a_github_style_run_names_its_api_workflow_run_and_event() {
+    let job = job(&[
+        ("GITHUB_ACTIONS", "true"),
+        ("GITHUB_API_URL", "https://api.github.com"),
+        (
+            "GITHUB_WORKFLOW_REF",
+            "acme/app/.github/workflows/build.yml@refs/pull/7/merge",
+        ),
+        ("GITHUB_RUN_ID", "1234"),
+        ("GITHUB_RUN_ATTEMPT", "2"),
+        ("GITHUB_EVENT_NAME", "pull_request"),
+        (
+            "GITHUB_EVENT_PATH",
+            "/home/runner/work/_temp/_github_workflow/event.json",
+        ),
+    ]);
+    assert_eq!(job.api_url(), Some("https://api.github.com"));
+    let workflow = job.workflow().unwrap();
+    assert_eq!(
+        (workflow.repository(), workflow.path(), workflow.reference()),
+        (
+            "acme/app",
+            ".github/workflows/build.yml",
+            "refs/pull/7/merge"
+        )
+    );
+    assert_eq!((job.run_id(), job.run_attempt()), (Some("1234"), Some(2)));
+    assert_eq!(job.event_name(), Some("pull_request"));
+    assert_eq!(
+        job.event_file(),
+        Some("/home/runner/work/_temp/_github_workflow/event.json")
+    );
+}
+
+#[test]
+fn a_workflow_ref_not_in_its_form_names_no_workflow() {
+    for written in [
+        "acme/app/.github/workflows/build.yml",
+        "acme/app/.github/workflows/build.yml@main",
+        "acme/app@refs/heads/main",
+        "acme/app/@refs/heads/main",
+        "/app/build.yml@refs/heads/main",
+        "acme//build.yml@refs/heads/main",
+        "acme/app/build.yml@refs/",
+    ] {
+        let job = job(&[("GITHUB_ACTIONS", "true"), ("GITHUB_WORKFLOW_REF", written)]);
+        assert_eq!(job.workflow(), None, "{written}");
+    }
+    // The first `@refs/` ends the path, which may hold an `@` of its own.
+    let job = job(&[
+        ("FORGEJO_ACTIONS", "true"),
+        ("GITHUB_WORKFLOW_REF", "acme/app/a@b.yml@refs/tags/v1@x"),
+    ]);
+    let workflow = job.workflow().unwrap();
+    assert_eq!(
+        (workflow.repository(), workflow.path(), workflow.reference()),
+        ("acme/app", "a@b.yml", "refs/tags/v1@x")
+    );
+}
+
+#[test]
+fn each_ci_names_its_run_its_attempt_and_what_started_it() {
+    for (pairs, run, attempt, event, api) in [
+        (
+            vec![
+                ("GITLAB_CI", "true"),
+                ("CI_PIPELINE_ID", "77"),
+                ("CI_JOB_RETRY_COUNT", "0"),
+                ("CI_PIPELINE_SOURCE", "merge_request_event"),
+                ("CI_API_V4_URL", "https://gitlab.example/api/v4"),
+            ],
+            Some("77"),
+            Some(1),
+            Some("merge_request_event"),
+            Some("https://gitlab.example/api/v4"),
+        ),
+        (
+            vec![
+                ("BUILDKITE", "true"),
+                ("BUILDKITE_BUILD_ID", "0190-ab"),
+                ("BUILDKITE_RETRY_COUNT", "2"),
+                ("BUILDKITE_SOURCE", "webhook"),
+            ],
+            Some("0190-ab"),
+            Some(3),
+            Some("webhook"),
+            None,
+        ),
+        (
+            vec![("CIRCLECI", "true"), ("CIRCLE_WORKFLOW_ID", "w-1")],
+            Some("w-1"),
+            None,
+            None,
+            None,
+        ),
+        (
+            vec![
+                ("TF_BUILD", "True"),
+                ("BUILD_BUILDID", "512"),
+                ("SYSTEM_JOBATTEMPT", "1"),
+                ("BUILD_REASON", "IndividualCI"),
+            ],
+            Some("512"),
+            Some(1),
+            Some("IndividualCI"),
+            None,
+        ),
+        (
+            vec![
+                ("BITBUCKET_BUILD_NUMBER", "3"),
+                ("BITBUCKET_PIPELINE_UUID", "{a-b}"),
+                ("BITBUCKET_STEP_RUN_NUMBER", "4"),
+            ],
+            Some("{a-b}"),
+            Some(4),
+            None,
+            None,
+        ),
+        (
+            vec![("BUILD_TAG", "jenkins-app-8"), ("BUILD_NUMBER", "8")],
+            Some("8"),
+            None,
+            None,
+            None,
+        ),
+    ] {
+        let job = job(&pairs);
+        assert_eq!(
+            (
+                job.run_id(),
+                job.run_attempt(),
+                job.event_name(),
+                job.api_url()
+            ),
+            (run, attempt, event, api),
+            "{:?}",
+            job.ci()
+        );
+        assert_eq!((job.workflow(), job.event_file()), (None, None));
+    }
+}
+
+#[test]
+fn an_attempt_is_a_whole_number_from_one_every_language_holds() {
+    let github = |written: &str| {
+        job(&[("GITHUB_ACTIONS", "true"), ("GITHUB_RUN_ATTEMPT", written)]).run_attempt()
+    };
+    let gitlab = |written: &str| {
+        job(&[("GITLAB_CI", "true"), ("CI_JOB_RETRY_COUNT", written)]).run_attempt()
+    };
+    assert_eq!(github("1"), Some(1));
+    assert_eq!(github("9007199254740991"), Some(9_007_199_254_740_991));
+    for refused in ["0", "01", "+1", "-1", "1.0", " 1", "9007199254740992", "x"] {
+        assert_eq!(github(refused), None, "{refused}");
+    }
+    assert_eq!(gitlab("0"), Some(1));
+    assert_eq!(gitlab("9007199254740990"), Some(9_007_199_254_740_991));
+    for refused in ["00", "01", "-1", "9007199254740991", "18446744073709551615"] {
+        assert_eq!(gitlab(refused), None, "{refused}");
+    }
+}

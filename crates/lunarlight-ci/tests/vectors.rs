@@ -4,15 +4,19 @@
 //!
 //! A case's kind is the first directory of its case.
 //!
-//! - `job/…`: `input` is `{ "variables", "event" }`: the job's variables, an
-//!   object of a text by its name, and the text of the event a GitHub-style
-//!   runner names, which may be left out. `expect` is `{ "ok": { "in_ci",
-//!   "job" } }`: whether the variables say the job runs in any CI, and
-//!   `null` where no CI here is told, or else `{ "ci", "repository", "ref",
-//!   "branch", "tag", "commit", "default_branch", "pull_request", "url",
-//!   "pipeline", "output_file", "environment_file", "summary_file" }`,
+//! - `job/…`: `input` is `{ "variables", "event", "as" }`: the job's
+//!   variables, an object of a text by its name; the text of the event a
+//!   GitHub-style runner names, which may be left out; and the CI the
+//!   variables are read as, whatever says which CI it is, left out where
+//!   the CI is told from them. `expect` is `{ "ok": { "in_ci", "job" } }`:
+//!   whether the variables say the job runs in any CI, and `null` where no
+//!   CI here is told, or else `{ "ci", "repository", "ref", "branch",
+//!   "tag", "commit", "default_branch", "pull_request", "url", "pipeline",
+//!   "output_file", "environment_file", "summary_file", "api_url",
+//!   "workflow", "run_id", "run_attempt", "event_name", "event_file" }`,
 //!   each `null` where the CI says nothing of it. `pull_request` is
-//!   `{ "number", "target", "fork" }`, `fork` `true`, `false` or `null`. A
+//!   `{ "number", "target", "fork" }`, `fork` `true`, `false` or `null`;
+//!   `workflow` is `{ "repository", "path", "reference" }`. A
 //!   CI is `github_actions`, `forgejo_actions`, `gitea_actions`,
 //!   `gitlab_ci`, `buildkite`, `circleci`, `azure_pipelines`,
 //!   `bitbucket_pipelines` or `jenkins`.
@@ -138,7 +142,17 @@ mod runner {
             .map(|(name, value)| (name.clone(), value.as_str().unwrap().to_owned()))
             .collect();
         let in_ci = variables.in_ci();
-        let Some(mut job) = Job::read(&variables) else {
+        let read = match input["as"].as_str() {
+            Some(name) => {
+                let ci = lunarlight_ci::Ci::ALL
+                    .into_iter()
+                    .find(|ci| ci.name() == name)
+                    .unwrap_or_else(|| panic!("{name} is no CI"));
+                Some(Job::of(ci, &variables))
+            }
+            None => Job::read(&variables),
+        };
+        let Some(mut job) = read else {
             return json!({ "in_ci": in_ci, "job": null });
         };
         if let Some(event) = input["event"].as_str() {
@@ -161,6 +175,16 @@ mod runner {
             "output_file": job.output_file(),
             "environment_file": job.environment_file(),
             "summary_file": job.summary_file(),
+            "api_url": job.api_url(),
+            "workflow": job.workflow().map(|workflow| json!({
+                "repository": workflow.repository(),
+                "path": workflow.path(),
+                "reference": workflow.reference(),
+            })),
+            "run_id": job.run_id(),
+            "run_attempt": job.run_attempt(),
+            "event_name": job.event_name(),
+            "event_file": job.event_file(),
         } })
     }
 

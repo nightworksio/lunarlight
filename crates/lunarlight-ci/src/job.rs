@@ -8,9 +8,9 @@ use lunarlight_gitconfig::Remote;
 use lunarlight_http::percent::{self, Kept};
 use serde_json::Value;
 
-/// The largest number of a pull request that is read: the largest integer
-/// every language holds exactly, so that every implementation reads the
-/// same numbers.
+/// The largest number of a pull request, and the largest attempt, that is
+/// read: the largest integer every language holds exactly, so that every
+/// implementation reads the same numbers.
 const MOST_NUMBER: u64 = (1 << 53) - 1;
 
 /// The environment variables a CI set for a job, as the caller read them.
@@ -34,6 +34,19 @@ impl Variables {
             .get(name)
             .map(String::as_str)
             .filter(|value| !value.is_empty())
+    }
+
+    /// The value of the variable `name`, for a caller that cannot go on
+    /// without it.
+    ///
+    /// # Errors
+    ///
+    /// [`Unset`], which names the variable, where it is not set or is set
+    /// to nothing.
+    pub fn required(&self, name: &str) -> Result<&str, Unset> {
+        self.get(name).ok_or_else(|| Unset {
+            name: name.to_owned(),
+        })
     }
 
     /// Whether the variable `name` is set to `true`, which is how each CI
@@ -71,6 +84,30 @@ impl fmt::Debug for Variables {
             .finish()
     }
 }
+
+/// A variable a caller needs is not set: it names the variable, never a
+/// value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unset {
+    name: String,
+}
+
+impl Unset {
+    /// The name of the variable.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// `GITHUB_TOKEN is not set`.
+impl fmt::Display for Unset {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} is not set", self.name)
+    }
+}
+
+impl std::error::Error for Unset {}
 
 /// A CI this crate reads the variables of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -209,6 +246,55 @@ impl PullRequest {
     }
 }
 
+/// The workflow a GitHub-style run is of, as `GITHUB_WORKFLOW_REF` names
+/// it: `owner/repository/.github/workflows/build.yml@refs/heads/main`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkflowRef {
+    repository: String,
+    path: String,
+    reference: String,
+}
+
+impl WorkflowRef {
+    /// `owner/repository/<path>@refs/…`, split at its first `@refs/`,
+    /// which no repository's name holds; nothing where it is not in that
+    /// form.
+    fn read(written: &str) -> Option<Self> {
+        let (named, reference) = written.split_once("@refs/")?;
+        let mut parts = named.splitn(3, '/');
+        let (owner, repository, path) = (parts.next()?, parts.next()?, parts.next()?);
+        if owner.is_empty() || repository.is_empty() || path.is_empty() || reference.is_empty() {
+            return None;
+        }
+        Some(Self {
+            repository: format!("{owner}/{repository}"),
+            path: path.to_owned(),
+            reference: format!("refs/{reference}"),
+        })
+    }
+
+    /// The repository the workflow file is in, as `owner/name`: the
+    /// caller's own, or another's whose reusable workflow it calls.
+    #[must_use]
+    pub fn repository(&self) -> &str {
+        &self.repository
+    }
+
+    /// The path of the workflow file in its repository, such as
+    /// `.github/workflows/build.yml`.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// The full ref the workflow file was read at, such as
+    /// `refs/heads/main`.
+    #[must_use]
+    pub fn reference(&self) -> &str {
+        &self.reference
+    }
+}
+
 /// What a job's CI says of the run it is in, each where it says it.
 ///
 /// ```
@@ -251,6 +337,12 @@ pub struct Job {
     output_file: Option<String>,
     environment_file: Option<String>,
     summary_file: Option<String>,
+    api_url: Option<String>,
+    workflow: Option<WorkflowRef>,
+    run_id: Option<String>,
+    run_attempt: Option<u64>,
+    event_name: Option<String>,
+    event_file: Option<String>,
 }
 
 impl Job {
@@ -258,7 +350,15 @@ impl Job {
     /// runs it.
     #[must_use]
     pub fn read(variables: &Variables) -> Option<Self> {
-        let ci = Ci::detect(variables)?;
+        Ci::detect(variables).map(|ci| Self::of(ci, variables))
+    }
+
+    /// What the job's variables say of its run on `ci`, read as that CI
+    /// writes them, whatever says which CI it is: for a caller that knows,
+    /// or a runner that sets another CI's variables, as a self-hosted one
+    /// may, or a test.
+    #[must_use]
+    pub fn of(ci: Ci, variables: &Variables) -> Self {
         let get = |name: &str| variables.get(name).map(str::to_owned);
         let mut job = Self {
             ci,
@@ -272,28 +372,18 @@ impl Job {
             output_file: None,
             environment_file: None,
             summary_file: None,
+            api_url: None,
+            workflow: None,
+            run_id: None,
+            run_attempt: None,
+            event_name: None,
+            event_file: None,
         };
         match ci {
             Ci::GithubActions | Ci::ForgejoActions | Ci::GiteaActions => {
                 github(&mut job, variables);
             }
-            Ci::GitlabCi => {
-                let fork = variables
-                    .get("CI_MERGE_REQUEST_SOURCE_PROJECT_ID")
-                    .zip(variables.get("CI_MERGE_REQUEST_PROJECT_ID"))
-                    .map(|(source, target)| source != target);
-                job.repository = get("CI_PROJECT_PATH");
-                job.reference = reference(variables, "CI_COMMIT_TAG", "CI_COMMIT_REF_NAME");
-                job.commit = get("CI_COMMIT_SHA");
-                job.default_branch = get("CI_DEFAULT_BRANCH");
-                job.pull_request = pull(
-                    variables.get("CI_MERGE_REQUEST_IID"),
-                    get("CI_MERGE_REQUEST_TARGET_BRANCH_NAME"),
-                    fork,
-                );
-                job.url = get("CI_PIPELINE_URL");
-                job.pipeline = get("CI_PIPELINE_NAME");
-            }
+            Ci::GitlabCi => gitlab(&mut job, variables),
             Ci::Buildkite => {
                 let number = variables
                     .get("BUILDKITE_PULL_REQUEST")
@@ -309,6 +399,9 @@ impl Job {
                 job.pull_request = pull(number, get("BUILDKITE_PULL_REQUEST_BASE_BRANCH"), None);
                 job.url = get("BUILDKITE_BUILD_URL");
                 job.pipeline = get("BUILDKITE_PIPELINE_NAME");
+                job.run_id = get("BUILDKITE_BUILD_ID");
+                job.run_attempt = retried(variables.get("BUILDKITE_RETRY_COUNT"));
+                job.event_name = get("BUILDKITE_SOURCE");
             }
             Ci::Circleci => {
                 let number = variables
@@ -325,6 +418,7 @@ impl Job {
                 job.pull_request = pull(number, None, None);
                 job.url = get("CIRCLE_BUILD_URL");
                 job.pipeline = get("CIRCLE_JOB");
+                job.run_id = get("CIRCLE_WORKFLOW_ID");
             }
             Ci::AzurePipelines => azure(&mut job, variables),
             Ci::BitbucketPipelines => {
@@ -343,10 +437,12 @@ impl Job {
                     .map(|(repository, number)| {
                         format!("https://bitbucket.org/{repository}/pipelines/results/{number}")
                     });
+                job.run_id = get("BITBUCKET_PIPELINE_UUID");
+                job.run_attempt = attempt(variables.get("BITBUCKET_STEP_RUN_NUMBER"));
             }
             Ci::Jenkins => jenkins(&mut job, variables),
         }
-        Some(job)
+        job
     }
 
     /// The job, with what the event that started its workflow says: the
@@ -473,6 +569,58 @@ impl Job {
     pub fn summary_file(&self) -> Option<&str> {
         self.summary_file.as_deref()
     }
+
+    /// The root of the forge's REST API, such as
+    /// `https://api.github.com`, which a GitHub Enterprise Server, Forgejo,
+    /// Gitea or a GitLab of one's own puts elsewhere: `GITHUB_API_URL`, and
+    /// GitLab's `CI_API_V4_URL`.
+    #[must_use]
+    pub fn api_url(&self) -> Option<&str> {
+        self.api_url.as_deref()
+    }
+
+    /// The workflow file the run is of, its repository and the ref it was
+    /// read at, as GitHub, Forgejo and Gitea name it.
+    #[must_use]
+    pub const fn workflow(&self) -> Option<&WorkflowRef> {
+        self.workflow.as_ref()
+    }
+
+    /// The id of the run, which stays the same when a job of it runs
+    /// again: GitHub's run, GitLab's pipeline, Buildkite's build,
+    /// `CircleCI`'s workflow, Azure's build, Bitbucket's pipeline and
+    /// Jenkins' build number.
+    #[must_use]
+    pub fn run_id(&self) -> Option<&str> {
+        self.run_id.as_deref()
+    }
+
+    /// Which time the job runs, from 1, so that what a run keeps of
+    /// itself is told apart from an earlier attempt's. GitLab and
+    /// Buildkite count the retries from 0, and the attempt is that count
+    /// plus 1, so it means the same on every CI. `CircleCI` and Jenkins
+    /// count none.
+    #[must_use]
+    pub const fn run_attempt(&self) -> Option<u64> {
+        self.run_attempt
+    }
+
+    /// What started the run, as the CI names it: GitHub's event, such as
+    /// `push` or `pull_request`; GitLab's pipeline source, such as
+    /// `merge_request_event`; Buildkite's source, such as `webhook`; and
+    /// Azure's build reason, such as `PullRequest`.
+    #[must_use]
+    pub fn event_name(&self) -> Option<&str> {
+        self.event_name.as_deref()
+    }
+
+    /// The path of the file that holds the event that started the run, as
+    /// GitHub, Forgejo and Gitea write it, whose text
+    /// [`with_event`](Self::with_event) reads.
+    #[must_use]
+    pub fn event_file(&self) -> Option<&str> {
+        self.event_file.as_deref()
+    }
 }
 
 /// GitHub Actions, and Forgejo and Gitea, which set its variables.
@@ -495,6 +643,14 @@ fn github(job: &mut Job, variables: &Variables) {
     job.output_file = get("GITHUB_OUTPUT");
     job.environment_file = get("GITHUB_ENV");
     job.summary_file = get("GITHUB_STEP_SUMMARY");
+    job.api_url = get("GITHUB_API_URL");
+    job.workflow = variables
+        .get("GITHUB_WORKFLOW_REF")
+        .and_then(WorkflowRef::read);
+    job.run_id = get("GITHUB_RUN_ID");
+    job.run_attempt = attempt(variables.get("GITHUB_RUN_ATTEMPT"));
+    job.event_name = get("GITHUB_EVENT_NAME");
+    job.event_file = get("GITHUB_EVENT_PATH");
     if job.ci == Ci::GithubActions {
         let server = variables
             .get("GITHUB_SERVER_URL")
@@ -505,6 +661,31 @@ fn github(job: &mut Job, variables: &Variables) {
             .zip(variables.get("GITHUB_RUN_ID"))
             .map(|(repository, run)| format!("{server}/{repository}/actions/runs/{run}"));
     }
+}
+
+/// GitLab CI, which names a merge request's projects, a fork where they
+/// differ, and counts a job's retries from 0.
+fn gitlab(job: &mut Job, variables: &Variables) {
+    let get = |name: &str| variables.get(name).map(str::to_owned);
+    let fork = variables
+        .get("CI_MERGE_REQUEST_SOURCE_PROJECT_ID")
+        .zip(variables.get("CI_MERGE_REQUEST_PROJECT_ID"))
+        .map(|(source, target)| source != target);
+    job.repository = get("CI_PROJECT_PATH");
+    job.reference = reference(variables, "CI_COMMIT_TAG", "CI_COMMIT_REF_NAME");
+    job.commit = get("CI_COMMIT_SHA");
+    job.default_branch = get("CI_DEFAULT_BRANCH");
+    job.pull_request = pull(
+        variables.get("CI_MERGE_REQUEST_IID"),
+        get("CI_MERGE_REQUEST_TARGET_BRANCH_NAME"),
+        fork,
+    );
+    job.url = get("CI_PIPELINE_URL");
+    job.pipeline = get("CI_PIPELINE_NAME");
+    job.api_url = get("CI_API_V4_URL");
+    job.run_id = get("CI_PIPELINE_ID");
+    job.run_attempt = retried(variables.get("CI_JOB_RETRY_COUNT"));
+    job.event_name = get("CI_PIPELINE_SOURCE");
 }
 
 fn azure(job: &mut Job, variables: &Variables) {
@@ -548,6 +729,9 @@ fn azure(job: &mut Job, variables: &Variables) {
         _ => None,
     };
     job.pipeline = get("BUILD_DEFINITIONNAME");
+    job.run_id = get("BUILD_BUILDID");
+    job.run_attempt = attempt(variables.get("SYSTEM_JOBATTEMPT"));
+    job.event_name = get("BUILD_REASON");
 }
 
 /// Jenkins: the repository is the path its remote's URL names on its
@@ -586,6 +770,7 @@ fn jenkins(job: &mut Job, variables: &Variables) {
     job.pull_request = pull(variables.get("CHANGE_ID"), get("CHANGE_TARGET"), fork);
     job.url = get("BUILD_URL");
     job.pipeline = get("JOB_NAME");
+    job.run_id = get("BUILD_NUMBER");
 }
 
 /// The ref of the tag `tag` names, or else of the branch `branch` names.
@@ -621,6 +806,31 @@ fn pull(written: Option<&str>, target: Option<String>, fork: Option<bool>) -> Op
         target,
         fork,
     })
+}
+
+/// A count `written` in digits alone, with no zero before it but the one
+/// that is 0, up to [`MOST_NUMBER`].
+fn count(written: Option<&str>) -> Option<u64> {
+    let written = written?;
+    if (written.starts_with('0') && written != "0")
+        || !written.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return None;
+    }
+    written.parse().ok().filter(|count| *count <= MOST_NUMBER)
+}
+
+/// The attempt a CI counts from 1.
+fn attempt(written: Option<&str>) -> Option<u64> {
+    count(written).filter(|attempt| *attempt >= 1)
+}
+
+/// The attempt of a CI that counts the retries from 0: one more than
+/// their count.
+fn retried(written: Option<&str>) -> Option<u64> {
+    count(written)
+        .and_then(|retries| retries.checked_add(1))
+        .filter(|attempt| *attempt <= MOST_NUMBER)
 }
 
 /// Whether the pull request of an event comes from a fork. An event that

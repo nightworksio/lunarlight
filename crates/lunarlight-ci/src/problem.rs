@@ -5,6 +5,7 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::command::OutputError;
 use crate::id_token::{IdTokenError, IdTokenKind};
+use crate::job::Unset;
 use crate::results::{ResultsError, ResultsKind};
 use crate::workflow::{UsesError, WorkflowError, WorkflowKind};
 
@@ -23,6 +24,19 @@ impl Explain for OutputError {
             "A step's output could not be written.",
             "Nothing was written, so no later step reads it.",
             todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// The error names the variable, which is no secret, and holds no value.
+impl Explain for Unset {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A variable the job needs is not set.",
+            "Nothing that needs it is done.",
+            "Set the variable for the job, as its CI's documentation says, or run the job where its CI sets it.",
         )
         .with_detail(&self.to_string())
     }
@@ -204,6 +218,12 @@ mod tests {
                 .todo()
                 .starts_with("Ask again")
         );
+
+        let unset = none.required("GITHUB_RUN_ID").unwrap_err();
+        let problem = unset.explain(NO_OUTPUT);
+        assert_eq!(problem.what(), "A variable the job needs is not set.");
+        assert!(problem.todo().starts_with("Set the variable"));
+        assert_eq!(problem.detail(), Some("GITHUB_RUN_ID is not set"));
 
         let uses = Uses::read("").unwrap_err().explain(NO_OUTPUT);
         assert_eq!(uses.what(), "A uses: names nothing a runner runs.");

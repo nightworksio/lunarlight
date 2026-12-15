@@ -17,9 +17,13 @@
 //!   Pipelines, Bitbucket Pipelines and Jenkins: the [`Ci`], the
 //!   repository, the ref and the commit, the default branch, the
 //!   [`PullRequest`] and whether it comes from a fork, the link to the run
-//!   and the files a step writes to. Nothing here reads the environment or
-//!   a file: the caller hands over the variables, and the event a
-//!   GitHub-style runner names ([`Job::with_event`]).
+//!   and the files a step writes to; the forge's API, the
+//!   [`WorkflowRef`], the run's id and attempt and what started it. A
+//!   caller that knows its CI reads the variables as that CI's
+//!   ([`Job::of`]), and [`Variables::required`] names a variable it
+//!   cannot go on without. Nothing here reads the environment or a file:
+//!   the caller hands over the variables, and the event a GitHub-style
+//!   runner names ([`Job::with_event`]).
 //! - Workflow commands written as the runner reads them: an
 //!   [`Annotation`], the [`masks`] of a secret, and an [`output`] between
 //!   delimiters, each of which nothing it holds can end early.
@@ -63,7 +67,7 @@
 //! them.
 //!
 //! With the `problem` feature, which is off by default, [`OutputError`],
-//! [`IdTokenError`], [`ResultsError`](results::ResultsError),
+//! [`Unset`], [`IdTokenError`], [`ResultsError`](results::ResultsError),
 //! [`UsesError`](workflow::UsesError) and
 //! [`WorkflowError`](workflow::WorkflowError) each explain themselves as a
 //! `lunarlight_problem::Problem`.
@@ -92,6 +96,6 @@ pub use id_token::{
     Asking, BITBUCKET_TOKEN, CIRCLECI_TOKENS, Found, GITHUB_REQUEST_TOKEN, GITHUB_REQUEST_URL,
     IdTokenError, IdTokenKind, MOST_ID_TOKEN_BYTES, id_token,
 };
-pub use job::{Ci, Job, PullRequest, Variables};
+pub use job::{Ci, Job, PullRequest, Unset, Variables, WorkflowRef};
 pub use log::{LogLine, continuing, inert, inert_json};
 pub use summary::{Inline, LeftOut, STEP_SUMMARY, Summary};

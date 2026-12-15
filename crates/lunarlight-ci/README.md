@@ -19,9 +19,13 @@ set an output or stop every command after it. Here both are values:
   Pipelines, Bitbucket Pipelines and Jenkins: the `Ci`, the
   repository, the ref and the commit, the default branch, the
   `PullRequest` and whether it comes from a fork, the link to the run
-  and the files a step writes to. Nothing here reads the environment or
-  a file: the caller hands over the variables, and the event a
-  GitHub-style runner names (`Job::with_event`).
+  and the files a step writes to; the forge's API, the
+  `WorkflowRef`, the run's id and attempt and what started it. A
+  caller that knows its CI reads the variables as that CI's
+  (`Job::of`), and `Variables::required` names a variable it
+  cannot go on without. Nothing here reads the environment or a file:
+  the caller hands over the variables, and the event a GitHub-style
+  runner names (`Job::with_event`).
 - Workflow commands written as the runner reads them: an
   `Annotation`, the `masks` of a secret, and an `output` between
   delimiters, each of which nothing it holds can end early.
@@ -65,7 +69,7 @@ The answers are in `vectors/ci/`, for every implementation that reads
 them.
 
 With the `problem` feature, which is off by default, `OutputError`,
-`IdTokenError`, `ResultsError`,
+`Unset`, `IdTokenError`, `ResultsError`,
 `UsesError` and
 `WorkflowError` each explain themselves as a
 `lunarlight_problem::Problem`.
