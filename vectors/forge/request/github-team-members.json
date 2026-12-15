@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/github-team-members",
+  "input": {
+    "forge": "github",
+    "call": {
+      "team_members": {
+        "organization": "acme",
+        "team": {
+          "id": 1,
+          "name": "Core",
+          "slug": "core team"
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/orgs/acme/teams/core%20team/members?per_page=100",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-namespace-not-there",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "namespace": "gone"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

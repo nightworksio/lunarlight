@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "pages/github-teams",
+  "input": {
+    "forge": "github",
+    "call": {
+      "teams": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"name\": \"Core Team\", \"slug\": \"core-team\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "name": "Core Team",
+          "slug": "core-team"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/orgs/acme/teams?per_page=100"
+      ]
+    }
+  }
+}

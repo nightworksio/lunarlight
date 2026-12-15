@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-namespace",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "namespace": "acme/ops"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/namespaces/acme%2Fops",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

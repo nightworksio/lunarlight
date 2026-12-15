@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-team-members",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "team_members": {
+        "organization": "acme",
+        "team": {
+          "id": 3,
+          "name": "Owners",
+          "slug": "Owners"
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/teams/3/members?limit=50",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

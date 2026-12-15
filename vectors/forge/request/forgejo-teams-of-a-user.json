@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-teams-of-a-user",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "teams": {
+        "user": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

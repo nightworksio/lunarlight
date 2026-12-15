@@ -1,0 +1,41 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-team-members",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "team_members": {
+        "organization": "acme",
+        "team": {
+          "id": 2,
+          "name": "Ops",
+          "slug": "acme/ops"
+        }
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 7, \"username\": \"ana\"}, {\"id\": 8, \"username\": \"group_2_bot_abc\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "login": "ana",
+          "bot": false
+        },
+        {
+          "login": "group_2_bot_abc",
+          "bot": true
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/groups/2/members?per_page=100"
+      ]
+    }
+  }
+}

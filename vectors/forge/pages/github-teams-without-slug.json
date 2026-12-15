@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/github-teams-without-slug",
+  "input": {
+    "forge": "github",
+    "call": {
+      "teams": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"name\": \"Core\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

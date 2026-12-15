@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-team-members-by-path",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "team_members": {
+        "organization": "acme",
+        "team": {
+          "id": null,
+          "name": "Ops",
+          "slug": "acme/ops"
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/groups/acme%2Fops/members?per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

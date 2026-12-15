@@ -1,0 +1,34 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-teams-of-no-group",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "teams": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 404,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": null,
+        "whole": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/groups/acme",
+          "body": null
+        }
+      ]
+    }
+  }
+}

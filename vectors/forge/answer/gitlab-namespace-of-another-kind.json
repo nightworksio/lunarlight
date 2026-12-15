@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-namespace-of-another-kind",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "namespace": "x"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 3, \"kind\": \"project\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

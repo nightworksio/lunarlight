@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-namespace",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "namespace": "acme"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

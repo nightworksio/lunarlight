@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-namespace-of-a-group",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "namespace": "acme/ops"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 2, \"kind\": \"group\", \"full_path\": \"acme/ops\"}"
+  },
+  "expect": {
+    "ok": "group"
+  }
+}

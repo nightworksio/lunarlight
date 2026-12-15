@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "pages/github-team-members",
+  "input": {
+    "forge": "github",
+    "call": {
+      "team_members": {
+        "organization": "acme",
+        "team": {
+          "id": 1,
+          "name": "Core",
+          "slug": "core"
+        }
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"login\": \"octo\", \"id\": 1, \"type\": \"User\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "login": "octo",
+          "bot": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/orgs/acme/teams/core/members?per_page=100"
+      ]
+    }
+  }
+}

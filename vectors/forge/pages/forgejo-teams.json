@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-teams",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "teams": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 3, \"name\": \"Owners\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 3,
+          "name": "Owners",
+          "slug": "Owners"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/orgs/acme/teams?limit=50",
+        "https://codeberg.org/api/v1/orgs/acme/teams?limit=50&page=2"
+      ]
+    }
+  }
+}

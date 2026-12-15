@@ -1,0 +1,55 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-teams",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "teams": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"id\": 1, \"name\": \"Acme\", \"path\": \"acme\", \"full_path\": \"acme\"}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[{\"id\": 2, \"name\": \"Ops\", \"full_path\": \"acme/ops\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          {
+            "id": 1,
+            "name": "Acme",
+            "slug": "acme"
+          },
+          {
+            "id": 2,
+            "name": "Ops",
+            "slug": "acme/ops"
+          }
+        ],
+        "whole": true
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/groups/acme",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/groups/acme/descendant_groups?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

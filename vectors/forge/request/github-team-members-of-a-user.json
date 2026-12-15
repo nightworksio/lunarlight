@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "request/github-team-members-of-a-user",
+  "input": {
+    "forge": "github",
+    "call": {
+      "team_members": {
+        "user": "acme",
+        "team": {
+          "id": 2,
+          "name": "Ops",
+          "slug": "acme/ops"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

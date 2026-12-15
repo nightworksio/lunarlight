@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-namespace",
+  "input": {
+    "forge": "github",
+    "call": {
+      "namespace": "acme"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

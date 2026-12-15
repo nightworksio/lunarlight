@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-team-members-of-no-id",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "team_members": {
+        "organization": "acme",
+        "team": {
+          "id": null,
+          "name": "Owners",
+          "slug": "Owners"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

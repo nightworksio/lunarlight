@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-namespace-of-a-user",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "namespace": "ana"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 1, \"kind\": \"user\", \"full_path\": \"ana\"}"
+  },
+  "expect": {
+    "ok": "user"
+  }
+}

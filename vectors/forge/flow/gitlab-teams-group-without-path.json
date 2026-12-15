@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-teams-group-without-path",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "teams": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"id\": 1, \"name\": \"Acme\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

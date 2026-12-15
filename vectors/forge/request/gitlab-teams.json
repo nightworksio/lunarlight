@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-teams",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "teams": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/groups/acme",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

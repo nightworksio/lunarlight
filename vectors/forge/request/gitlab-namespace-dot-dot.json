@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-namespace-dot-dot",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "namespace": "acme/.."
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}
