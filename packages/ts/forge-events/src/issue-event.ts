@@ -10,7 +10,7 @@ import {
     needed,
     number,
     text,
-} from '@nightworksio/lunarlight-forge/family';
+} from '@nightworksio/lunarlight-forge/family/read';
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import { hookAt, hookAtAny, hubRepository, labProject } from './delivered.ts';

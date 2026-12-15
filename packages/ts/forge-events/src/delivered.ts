@@ -1,7 +1,13 @@
 // What every webhook delivery's body is read with, past the core's readers: a time as GitLab writes
 // most of the times in its webhooks, and the repository a delivery names, each forge's way.
 
-import { type Members, at, members, needed, text } from '@nightworksio/lunarlight-forge/family';
+import {
+    type Members,
+    at,
+    members,
+    needed,
+    text,
+} from '@nightworksio/lunarlight-forge/family/read';
 import type { Moment } from '@nightworksio/lunarlight-forge';
 
 /**
