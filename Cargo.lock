@@ -1886,6 +1886,7 @@ dependencies = [
  "lunarlight-socket",
  "lunarlight-statement",
  "lunarlight-testkit",
+ "lunarlight-trace",
  "lunarlight-webhook",
  "serde",
  "serde_json",

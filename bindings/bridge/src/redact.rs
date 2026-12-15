@@ -339,6 +339,12 @@ impl Redactor {
         builder(rules, secrets)?.build().map(Self).map_err(failed)
     }
 
+    /// The engine's redactor, which a trace's texts pass through.
+    #[cfg(feature = "trace")]
+    pub(crate) const fn engine(&self) -> &lunarlight_redact::Redactor {
+        &self.0
+    }
+
     /// `text` without what the rules match, and the report:
     /// `{ "text", "report" }`.
     #[must_use]

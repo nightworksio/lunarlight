@@ -51,6 +51,10 @@ name, so a binding carries the components it chooses:
   a token, a value a redactor knows or a header that carries one;
 - `statement`: detecting and reading a bank's export, and its
   self-check;
+- `trace`: a span's context read from a request and carried on, and a
+  tracer, a meter and a logger that keep what they are told, each text
+  through a redactor, until the host sends it to its collector as OTLP,
+  with a meter's metrics written as Prometheus' text beside;
 - `webhook`: verifying a delivery or a pushed token, and accepting either
   once;
 - `webhook-id-token`: `webhook`, and checking an ID token against the

@@ -49,6 +49,10 @@
 //!   a token, a value a redactor knows or a header that carries one;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
+//! - `trace`: a span's context read from a request and carried on, and a
+//!   tracer, a meter and a logger that keep what they are told, each text
+//!   through a redactor, until the host sends it to its collector as OTLP,
+//!   with a meter's metrics written as Prometheus' text beside;
 //! - `webhook`: verifying a delivery or a pushed token, and accepting either
 //!   once;
 //! - `webhook-id-token`: `webhook`, and checking an ID token against the
@@ -161,6 +165,8 @@ pub mod statement;
     feature = "webhook"
 ))]
 mod task;
+#[cfg(feature = "trace")]
+pub mod trace;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 
@@ -208,6 +214,8 @@ const CARRIED: &[&str] = &[
     "secret",
     #[cfg(feature = "statement")]
     "statement",
+    #[cfg(feature = "trace")]
+    "trace",
     #[cfg(feature = "webhook")]
     "webhook",
     #[cfg(feature = "webhook-id-token")]
@@ -260,6 +268,7 @@ mod tests {
                 "redact": version,
                 "secret": version,
                 "statement": version,
+                "trace": version,
                 "webhook": version,
                 "webhook-id-token": version,
                 "webhook-sign": version,

@@ -32,7 +32,7 @@ base = ["secret"]
 edges = ["egress"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 proof = ["cassette", "doctor"]
-values = ["locale", "problem"]
+values = ["locale", "problem", "trace"]
 cassette = [
   # The rules of a scrub are a redactor's, read as `redact` reads them, and
   # the host's clock is read as `redact` reads it.
@@ -82,6 +82,19 @@ secret = [
   "dep:lunarlight-secret",
 ]
 statement = ["dep:lunarlight-statement"]
+# Every text a span, a metric or a record is told passes through a
+# redactor, as `redact` makes one; the collector's address and its headers
+# are secret handles.
+trace = [
+  "redact",
+  "secret",
+  # The answer a collector gave, and the way it went unanswered.
+  "dep:lunarlight-http",
+  # The random bytes a host hands, from which a span's ids are drawn.
+  "dep:lunarlight-rand",
+  "dep:lunarlight-trace",
+  "lunarlight-redact/trace",
+]
 webhook = [
   # A key, a token and what a token is checked against are secret handles.
   "secret",
@@ -148,6 +161,7 @@ lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }
+lunarlight-trace = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"] }
 # A value is read as deep as a package hands one over, which is deeper than

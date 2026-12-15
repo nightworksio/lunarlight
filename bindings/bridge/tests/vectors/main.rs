@@ -28,6 +28,7 @@
         feature = "problem",
         feature = "redact",
         feature = "statement",
+        feature = "trace",
         feature = "webhook"
     )
 ))]
@@ -51,5 +52,7 @@ mod problem;
 mod redact;
 #[cfg(test)]
 mod statement;
+#[cfg(test)]
+mod trace;
 #[cfg(test)]
 mod webhook;
