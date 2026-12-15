@@ -329,7 +329,7 @@ which is taken when; each box earns its place by P8's rule.
       `lunarlight_json`'s `Options`, so a caller whose JSON is larger than
       the default 1 MiB writes it on one line too, in the crate and its
       TypeScript twin, with vectors. A `#` in a string stays written as
-      `#`: it is what keeps a runner from reading `##vso[...]` and
+      `\u0023`: it is what keeps a runner from reading `##vso[...]` and
       the like as a command, and whatever reads the line as JSON reads
       `#` back.
 - [ ] **P9.119 `redact`: what a learner holds, read back.** (agent:
