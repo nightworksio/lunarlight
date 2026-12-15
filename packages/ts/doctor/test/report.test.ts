@@ -136,6 +136,9 @@ test("an application's object is kept as it was written, without its space", () 
     expect(sarif.endsWith(`,"properties":{"extension":${object}}}]}`)).toBe(true);
     expect(JSON.parse(report.sarif(undefined, undefined, true))).toEqual(JSON.parse(sarif));
     expect(report.codeQuality()).toBe('[]');
+    // A key of no characters ends where it begins, and the space after it is taken out.
+    report.setExtension('{"": "a b", "c" : 1}');
+    expect(report.extension).toBe('{"":"a b","c":1}');
 });
 
 test("an application's object that is no object, or says a key twice, is refused", () => {
