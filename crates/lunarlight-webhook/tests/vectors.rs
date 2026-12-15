@@ -24,8 +24,8 @@ mod runner {
     use lunarlight_testkit::vectors::{Vector, described, without_seams};
     use lunarlight_testkit::{FakeClock, FakeSeen, answered};
     use lunarlight_webhook::{
-        Encoding, Hash, Key, Keys, Refused, Scheme, Seen, Sent, Verified, openid, vendors, verify,
-        verify_sent,
+        Encoding, Hash, Key, Keys, MOST_SIGNATURES, Refused, Scheme, Seen, Sent, Verified, openid,
+        vendors, verify, verify_sent,
     };
     use serde_json::{Value, json};
 
@@ -53,14 +53,26 @@ mod runner {
     }
 
     /// The scheme an input names or describes, with the tolerance and the
-    /// bound on its signatures the input sets.
+    /// bound on its signatures the input sets: each a number, taken whole
+    /// with its fraction dropped, and as the nearer end of its bounds
+    /// where it is outside them, however far, as the README says.
     fn scheme(input: &Value) -> Scheme<'_> {
         let mut scheme = described_scheme(input);
-        if let Some(seconds) = input["tolerance"].as_i64() {
-            scheme = scheme.tolerance(SignedDuration::from_secs(seconds));
+        if let Some(seconds) = input["tolerance"].as_f64() {
+            let longest = if seconds < 0.0 {
+                SignedDuration::MIN
+            } else {
+                SignedDuration::MAX
+            };
+            let tolerance = SignedDuration::try_from_secs_f64(seconds).unwrap_or(longest);
+            scheme = scheme.tolerance(tolerance);
         }
-        if let Some(most) = input["most_signatures"].as_u64() {
-            scheme = scheme.most_signatures(usize::try_from(most).unwrap());
+        if let Some(most) = input["most_signatures"].as_f64() {
+            let whole = (1..=MOST_SIGNATURES)
+                .rev()
+                .find(|&count| most >= f64::from(u32::try_from(count).unwrap()))
+                .unwrap_or(0);
+            scheme = scheme.most_signatures(whole);
         }
         scheme
     }
