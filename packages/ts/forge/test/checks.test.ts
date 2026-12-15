@@ -245,3 +245,12 @@ describe('what CI said', () => {
         }
     });
 });
+
+test("a run's and a status's states are read for the forge's families as a check's are", () => {
+    expect([
+        Check.stateOfRun('completed', 'success'),
+        Check.stateOfRun('in_progress', undefined),
+        Check.stateOfStatus('gitlab', 'manual', true),
+        Check.stateOfStatus('github', 'error', false),
+    ]).toEqual(['passed', 'pending', 'passed', 'failed']);
+});

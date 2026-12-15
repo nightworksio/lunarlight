@@ -147,6 +147,26 @@ export class Check {
         return this.#id;
     }
 
+    /**
+     * The state of a GitHub check run, or of a workflow run, a job or a check suite, that is
+     * `status`, and `conclusion` where it is done, as a check's is read: for the forge's families.
+     *
+     * @internal
+     */
+    static stateOfRun(status: string, conclusion: string | undefined): CheckState {
+        return runState(status, conclusion);
+    }
+
+    /**
+     * The state of a status, a pipeline or a job that `forge` says is `said`, which may fail where
+     * `allowed`, as a check's is read: for the forge's families.
+     *
+     * @internal
+     */
+    static stateOfStatus(forge: Forge, said: string, allowed: boolean): CheckState {
+        return statusState(forge, said, allowed);
+    }
+
     /** Its name: a check run's, a status's context, a GitLab job's name. A branch requires a check by this name. */
     name(): string {
         return this.#name;
