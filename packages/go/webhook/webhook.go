@@ -542,8 +542,9 @@ func (v *Verified) Release(seen Seen) error {
 // [MostTolerance]: one below none is none, and one past the bound the
 // bound. MostSignatures, where it is set, refuses a delivery that carries
 // more signatures than it as [Malformed], before any is checked, from one
-// to [MostSignatures]; where it is nil, the first [MostSignatures] are
-// tried and the rest passed over.
+// to [MostSignatures]: one below one is one, and one past the bound the
+// bound. Where it is nil, the first [MostSignatures] are tried and the
+// rest passed over.
 type Delivery struct {
 	Body           []byte
 	Headers        []Header

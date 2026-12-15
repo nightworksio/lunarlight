@@ -3,8 +3,10 @@ package webhook_test
 import (
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -161,6 +163,52 @@ func seconds(given any) *time.Duration {
 	return &held
 }
 
+// tolerance is the tolerance a vector writes, a number of seconds, as a
+// duration holds it: as the longest or the shortest there is where it is
+// past them, which the package takes as its bound or as none.
+func tolerance(given any) *time.Duration {
+	written, ok := number(given)
+	if !ok {
+		return nil
+	}
+	held := time.Duration(math.MaxInt64)
+	if written < 0 {
+		held = time.Duration(math.MinInt64)
+	}
+	if math.Abs(written) < float64(math.MaxInt64/int64(time.Second)) {
+		held = time.Duration(written * float64(time.Second))
+	}
+	return &held
+}
+
+// most is the bound on the signatures a vector writes, a number, as an int
+// holds it: its fraction dropped, and as the largest or the smallest int
+// where it is past them, which the package takes as its bound or as one.
+func most(given any) *int {
+	written, ok := number(given)
+	if !ok {
+		return nil
+	}
+	held := math.MaxInt
+	if written < 0 {
+		held = math.MinInt
+	}
+	if math.Abs(written) < math.MaxInt32 {
+		held = int(written)
+	}
+	return &held
+}
+
+// number is the number a vector writes, whole or not, however large.
+func number(given any) (float64, bool) {
+	written, ok := given.(json.Number)
+	if !ok {
+		return 0, false
+	}
+	value, err := written.Float64()
+	return value, err == nil
+}
+
 // rules is the rules of an ID token a vector writes.
 func rules(given map[string]any, now time.Time) (webhook.IDTokenRules, error) {
 	issuers, okIssuers := vectors.Texts(given["issuers"])
@@ -266,11 +314,7 @@ func delivered(given map[string]any) (*webhook.Verified, error) {
 	delivery := webhook.Delivery{
 		Body: body, Headers: headers(given["headers"]), Keys: keys, Now: now,
 		Vendor: text(given, "vendor"), Method: text(given, "method"), URL: text(given, "url"),
-		Tolerance: seconds(given["tolerance"]),
-	}
-	if most, ok := vectors.Int(given["most_signatures"]); ok {
-		bound := int(most)
-		delivery.MostSignatures = &bound
+		Tolerance: tolerance(given["tolerance"]), MostSignatures: most(given["most_signatures"]),
 	}
 	if written, ok := given["scheme"]; ok {
 		if delivery.Scheme, err = scheme(written); err != nil {
