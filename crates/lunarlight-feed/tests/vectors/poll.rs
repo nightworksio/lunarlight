@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 use crate::runner::text;
 
 /// One page a feed's server answers with: `body` `null` where it is
-/// longer than the request reads.
+/// longer than the request reads, of which `most_bytes` were read.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Page {
@@ -18,6 +18,7 @@ struct Page {
     #[serde(default)]
     headers: Vec<(String, String)>,
     body: Option<String>,
+    most_bytes: Option<usize>,
 }
 
 /// What a `poll/` case reads.
@@ -79,10 +80,14 @@ pub(crate) fn answer(input: Json) -> Json {
         let headers = Headers::received(page.headers);
         let response = match page.body {
             Some(body) => Response::new(page.status, headers, body),
-            None => Response::new(page.status, headers, " ").within(0),
+            None => Response {
+                body: None,
+                most: page.most_bytes.unwrap(),
+                ..Response::new(page.status, headers, "")
+            },
         };
         match poll.answer(response) {
-            Err(error) => return json!({ "error": name(&error) }),
+            Err(error) => return refused(&error),
             Ok(Step::Send(next)) => asked.push(url(&next)),
             Ok(Step::Done(found)) => {
                 let mut found = written(&found);
@@ -95,6 +100,10 @@ pub(crate) fn answer(input: Json) -> Json {
     panic!("the poll asked for more than was answered: {asked:?}");
 }
 
-fn name(error: &PollError) -> &'static str {
-    error.kind()
+/// A poll's error as a vector expects it.
+fn refused(error: &PollError) -> Json {
+    match error {
+        PollError::Unread(error) => crate::runner::refused(error.reason()),
+        other => json!({ "error": other.kind() }),
+    }
 }

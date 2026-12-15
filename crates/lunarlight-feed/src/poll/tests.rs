@@ -216,7 +216,10 @@ fn a_page_refused_too_long_or_no_feed_is_refused() {
     );
     let tight = Limits::default().bytes(64).depth(8);
     let poll = Poll::new(ADDRESS, Cursor::default(), 4).options(Options::new().limits(tight));
-    let long = Response::new(200, Headers::new(), " ").within(0);
+    let long = Response {
+        body: None,
+        ..Response::new(200, Headers::new(), "")
+    };
     let mut asking = Poll::new(ADDRESS, Cursor::default(), 4).options(Options::new().limits(tight));
     assert_eq!(asking.start().most, Some(64));
     let (found, _) = polled(poll, vec![long]);
@@ -224,6 +227,14 @@ fn a_page_refused_too_long_or_no_feed_is_refused() {
     assert_eq!(refused.kind(), "too_large");
     assert!(
         matches!(refused, PollError::Unread(error) if error.reason() == Kind::TooLarge { limit: 64 })
+    );
+    // A page cut shorter than the request asked, as an egress policy cuts
+    // it, names the limit that held.
+    let poll = Poll::new(ADDRESS, Cursor::default(), 4).options(Options::new().limits(tight));
+    let cut = Response::new(200, Headers::new(), " ".repeat(40)).within(32);
+    let (found, _) = polled(poll, vec![cut]);
+    assert!(
+        matches!(found.unwrap_err(), PollError::Unread(error) if error.reason() == Kind::TooLarge { limit: 32 })
     );
     let poll = Poll::new(ADDRESS, Cursor::default(), 4);
     let (found, _) = polled(poll, vec![ok("<html/>")]);

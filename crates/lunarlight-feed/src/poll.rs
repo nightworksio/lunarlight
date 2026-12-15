@@ -299,8 +299,11 @@ impl Flow for Poll {
         if !response.succeeded() {
             return Err(PollError::Refused(response.status));
         }
-        let most = self.options.limits.most_bytes();
         let Some(body) = &response.body else {
+            // The limit that held: the client's where it read less than the
+            // request asked, as an egress policy does, and the options'
+            // where it read more.
+            let most = response.most.min(self.options.limits.most_bytes());
             return Err(PollError::Unread(Error::new(
                 Kind::TooLarge { limit: most },
                 "",

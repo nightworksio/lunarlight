@@ -15,7 +15,8 @@
 //! it, trimmed, read against no base and whatever its scheme. A text is `{
 //! "markup", "value" }`, a time is RFC 3339 in UTC with a `Z` and with as
 //! many digits of a second as it has, and a field that is missing is
-//! `null`. An error is its kind.
+//! `null`. An error is its kind, and for `too_large` `most_bytes` beside
+//! it, the most bytes that were read: the limit that held.
 //!
 //! A case whose `input` holds `answers` in place of `text`, each below
 //! `poll/`, is a feed read back by a poll. `input` is `{
@@ -27,7 +28,8 @@
 //! of each page as above, which may be left out; and each page the server
 //! answers in turn, `{ "status", "headers", "body" }`, `headers` `[name,
 //! value]` pairs, which may be left out, and `body` `null` where it is
-//! longer than the request reads. `expect` is `{ "ok": { "found", "cut",
+//! longer than the request reads, beside `most_bytes`, the most bytes of
+//! it that were read. `expect` is `{ "ok": { "found", "cut",
 //! "changed", "cursor", "head", "date", "asked", "conditional" } }`: each
 //! entry found as `[id, written_link]`, whether the read was cut, whether
 //! the feed changed, the cursor the next poll reads with, its mark in
@@ -37,7 +39,8 @@
 //! answered by its `Date`, an RFC 3339 time as `Timestamp` writes it, or
 //! `null`, the URL of every page asked for, and the headers the address is
 //! asked only for a change with, `[name, value]` pairs. An error is the
-//! kind of a page that is no feed, or `refused`.
+//! kind of a page that is no feed, as above, or `refused`. A page too long
+//! names the least of the most bytes read of it and the limits' bytes.
 
 #[cfg(test)]
 #[path = "vectors/poll.rs"]
@@ -46,7 +49,7 @@ mod poll;
 #[cfg(test)]
 mod runner {
     use jiff::Timestamp;
-    use lunarlight_feed::{Entry, Feed, Limits, Options, Text, read};
+    use lunarlight_feed::{Entry, Feed, Kind, Limits, Options, Text, read};
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -82,7 +85,16 @@ mod runner {
     fn answer(input: &Input) -> Json {
         match read(input.text.as_bytes(), &input.options()) {
             Ok(feed) => json!({ "ok": shown(&feed) }),
-            Err(error) => json!({ "error": error.kind() }),
+            Err(error) => refused(error.reason()),
+        }
+    }
+
+    /// An error as a vector expects it: its kind, and for a text too long
+    /// the most bytes that were read.
+    pub(crate) fn refused(kind: Kind) -> Json {
+        match kind {
+            Kind::TooLarge { limit } => json!({ "error": kind.name(), "most_bytes": limit }),
+            kind => json!({ "error": kind.name() }),
         }
     }
 

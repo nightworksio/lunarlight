@@ -66,6 +66,7 @@ impl fmt::Display for Kind {
             Self::Encoding => f.write_str("the text is not UTF-8"),
             Self::Xml(kind) => write!(f, "the XML is not whole: {kind}"),
             Self::Json(kind) => write!(f, "the JSON is not whole: {kind}"),
+            Self::TooLarge { limit: 1 } => f.write_str("the text is longer than 1 byte"),
             Self::TooLarge { limit } => write!(f, "the text is longer than {limit} bytes"),
             Self::TooDeep { limit } => write!(f, "the text nests deeper than {limit}"),
             Self::TooMany { limit } => write!(f, "the feed holds more than {limit} entries"),
