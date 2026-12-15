@@ -2,9 +2,10 @@
 // inside workerd, as the Rust crate's `tests/vectors.rs` describes it.
 
 import { exposedBody, type HttpRequest, type HttpResponse } from '@nightworksio/lunarlight-http';
+import { Limits } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import { type Ask, Asking, idToken, inertJson } from '../src/index.ts';
 
 /** The places a refusal names beside its kind: the most bytes read of an answer too long. */
@@ -14,7 +15,8 @@ export { mostBytesPlaces as places } from '../../tools/vectors.ts';
 export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
     if (kind === 'json') {
-        return inertJson(text(fields(rest, ['text'])['text'])) ?? null;
+        const read = fields(rest, ['text', 'limits']);
+        return inertJson(text(read['text']), within(read['limits'])) ?? null;
     }
     if (kind !== 'id-token') {
         throw new TypeError(`no kind of case ${String(kind)}`);
@@ -40,6 +42,15 @@ export function answer(input: Fields): unknown {
             .read(response(fields(read['answer'], ['status', 'headers', 'body', 'most_bytes'])))
             .expose(),
     };
+}
+
+/** `json`'s limits a `json/` vector sets, and its default ones where it sets none. */
+function within(limits: unknown): Limits {
+    if (limits === undefined) {
+        return new Limits();
+    }
+    const { bytes, depth } = fields(limits, ['bytes', 'depth']);
+    return new Limits(number(bytes), number(depth));
 }
 
 /** The job's variables `read` holds. */

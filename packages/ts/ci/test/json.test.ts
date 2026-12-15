@@ -1,6 +1,8 @@
 // JSON on one line of a log: no command, the same value read back, and each number as it was written.
 import { expect, test } from 'vitest';
 
+import { Limits } from '@nightworksio/lunarlight-json';
+
 import { inertJson } from '../src/index.ts';
 
 test('a text is one line that starts no command and reads back as itself', () => {
@@ -35,4 +37,14 @@ test('what is no JSON is written as nothing', () => {
         expect(inertJson(refused)).toBeUndefined();
     }
     expect(inertJson(' "::add-mask::s" ')).toBe('"::add-mask::s"');
+});
+
+test("JSON past the default limits is written within a caller's", () => {
+    const text = `{"note": "##vso[x]",${' '.repeat(1024 * 1024)}"n": 1}`;
+    expect(inertJson(text)).toBeUndefined();
+    expect(inertJson(text, new Limits(2 * 1024 * 1024))).toBe(
+        '{"note":"\\u0023\\u0023vso[x]","n":1}',
+    );
+    expect(inertJson('[[1]]', new Limits().depth(1))).toBeUndefined();
+    expect(inertJson('[1]', new Limits().depth(1))).toBe('[1]');
 });

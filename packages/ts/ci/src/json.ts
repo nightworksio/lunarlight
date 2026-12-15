@@ -1,6 +1,6 @@
 // JSON on one line of a CI's log, which no runner reads as a command, as the Rust crate writes it.
 
-import { parse } from '@nightworksio/lunarlight-json';
+import { Limits, parse } from '@nightworksio/lunarlight-json';
 import { isInvisible } from '@nightworksio/lunarlight-shown';
 
 /** The control characters, which a log acts on. */
@@ -19,7 +19,10 @@ function actedOn(character: string): boolean {
 
 /**
  * The JSON `text` on one line of a log, which no runner reads as a command and every JSON reader
- * reads as `text`, or nothing where `text` is no JSON within `json`'s default limits.
+ * reads as `text`, or nothing where `text` is no JSON within `limits`, `json`'s default ones where
+ * they are left out. A tool's findings can be larger than the megabyte `json` reads by default, and
+ * the caller that knows how large they may be says so, so they are written on one line too: the
+ * Rust crate's `inert_json_within`.
  *
  * The white space between its tokens is left out, and a string holds a line break only as its
  * escape, so it is one line, and it starts with `{`, `[`, `"`, a digit, `-` or a literal: never with
@@ -31,15 +34,17 @@ function actedOn(character: string): boolean {
  *
  * Every other token is written as it is: a number keeps its spelling, so `1.0`, `-0`, `1e21` and an
  * integer past any double read as they were written, and the line is the Rust crate's for the same
- * text.
+ * text. Nothing but the limits is the caller's to choose: a `#` in a string is written as `\u0023`
+ * however large the text, as it is what keeps a runner from reading `##vso[...]`, `##[error]` and
+ * the like in a string as a command, and whatever reads the line as JSON reads `#` back from it.
  *
  * ```ts
  * inertJson('{ "note": "x ##vso[task.complete]" }'); // '{"note":"x \\u0023\\u0023vso[task.complete]"}'
  * ```
  */
-export function inertJson(text: string): string | undefined {
+export function inertJson(text: string, limits: Limits = new Limits()): string | undefined {
     try {
-        parse(text);
+        parse(text, limits);
     } catch {
         return undefined;
     }
