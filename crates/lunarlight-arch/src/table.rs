@@ -507,7 +507,7 @@ pub const SPEC: Spec<Layer> = Spec {
         Part {
             layer: Layer::Edges,
             label: "L3 edges",
-            files: &[".docs/spec/l3.md"],
+            files: &[".docs/spec/l3.md", ".docs/spec/l3-storage.md"],
         },
         Part {
             layer: Layer::Proof,
