@@ -10,7 +10,7 @@ name: red
 on:
   # zizmor: ignore[dangerous-triggers] the job checks out main, never the run's head, and reads only the API
   workflow_run:
-    workflows: [ci, php, security, kit, sonar, fuzz, whole, pins, codeql, release]
+    workflows: [ci, php, python, security, kit, sonar, fuzz, whole, pins, codeql, release]
     types: [completed]
     branches: [main]
   schedule:
