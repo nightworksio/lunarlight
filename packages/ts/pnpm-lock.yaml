@@ -451,6 +451,9 @@ importers:
 
   forge-admin:
     dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
       '@nightworksio/lunarlight-forge':
         specifier: workspace:^
         version: link:../forge

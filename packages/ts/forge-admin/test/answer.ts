@@ -8,6 +8,7 @@ import { access } from './access.ts';
 import { apps } from './apps.ts';
 import { hookCalls } from './hooks.ts';
 import { repositories } from './repositories.ts';
+import { secretCalls } from './secrets.ts';
 import { settings } from './settings.ts';
 import { teamCalls } from './teams.ts';
 
@@ -22,4 +23,5 @@ export const answer: Answer = answerWith(
     teamCalls,
     repositories,
     hookCalls,
+    secretCalls,
 );
