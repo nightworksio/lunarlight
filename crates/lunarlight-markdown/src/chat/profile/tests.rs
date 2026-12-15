@@ -16,6 +16,7 @@ fn a_new_profile_writes_plainly_with_every_sigil_broken_and_no_limit() {
     assert_eq!(profile.mention_prefixes(), Vec::<String>::new());
     assert_eq!(profile.measure(), Measure::Chars);
     assert_eq!((profile.first, profile.rest), (usize::MAX, usize::MAX));
+    assert_eq!(profile.cuts(), LastResort::Refuse);
     assert_eq!(profile.limits, Limits::default());
 }
 
@@ -37,6 +38,7 @@ fn each_setting_changes_its_own_and_keeps_the_rest() {
         .mentions("https://b.example/")
         .length(Measure::Bytes, 100)
         .first(40)
+        .last_resort(LastResort::Cut)
         .limits(limits);
     assert_eq!(profile.heading, Heading::Hashes(2));
     assert_eq!(
@@ -59,6 +61,7 @@ fn each_setting_changes_its_own_and_keeps_the_rest() {
     );
     assert_eq!(profile.measure(), Measure::Bytes);
     assert_eq!((profile.first, profile.rest), (40, 100));
+    assert_eq!(profile.cuts(), LastResort::Cut);
     assert_eq!(profile.limits, limits);
     assert_eq!(profile.escape(), Escape::Backslash);
     assert_eq!(profile.links(), Links::Shown);
@@ -67,6 +70,13 @@ fn each_setting_changes_its_own_and_keeps_the_rest() {
         (later.first, later.rest, later.measure),
         (7, 7, Measure::Utf16)
     );
+}
+
+#[test]
+fn each_last_resort_is_named_once() {
+    let names: Vec<&str> = LastResort::ALL.iter().map(|last| last.name()).collect();
+    assert_eq!(names, ["refuse", "cut"]);
+    assert_eq!(LastResort::default(), LastResort::Refuse);
 }
 
 #[test]

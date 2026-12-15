@@ -1,0 +1,30 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/last-resort-character-wider-than-a-part",
+  "input": {
+    "text": "a \ud83d\udc68 b",
+    "profile": {
+      "length": {
+        "measure": "utf16",
+        "most": 1
+      },
+      "last_resort": "cut"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "a",
+        "html": null
+      },
+      {
+        "body": "\ud83d\udc68",
+        "html": null
+      },
+      {
+        "body": "b",
+        "html": null
+      }
+    ]
+  }
+}

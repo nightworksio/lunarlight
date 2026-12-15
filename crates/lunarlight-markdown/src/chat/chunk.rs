@@ -8,6 +8,13 @@
 //! it: between the blocks it holds, then at a line, a word and a grapheme.
 //! The pieces that fit are then packed, as many to a part as fit.
 //!
+//! A piece that is never cut, a grapheme or a link, and that does not fit
+//! by itself is refused, or, where the profile cuts as a last resort, cut
+//! after all: written without the elements around it, its link written as
+//! text, then between its characters. A piece written without the elements
+//! around it starts and ends outside those its neighbours are in, so a
+//! part that holds it closes theirs before it and opens them again after.
+//!
 //! What fits is a test of the written message, so it is measured as the
 //! target receives it, its escapes, marks and HTML included. The profile's
 //! lengths are the test where the caller gives none; a caller whose target
@@ -17,7 +24,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::events::{self, Block, End, Event, Tag};
-use super::profile::{Message, Part, Profile};
+use super::profile::{LastResort, Message, Part, Profile};
 use crate::{Error, Kind};
 
 /// Whether a message fits as the part it is to be.
@@ -41,13 +48,15 @@ struct Piece {
     at: usize,
 }
 
-/// Where a piece is cut, coarsest first.
+/// Where a piece is cut, coarsest first. Between characters only as a last
+/// resort, so it is none of [`LEVELS`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Level {
     Blocks,
     Lines,
     Words,
     Graphemes,
+    Characters,
 }
 
 const LEVELS: [Level; 4] = [Level::Blocks, Level::Lines, Level::Words, Level::Graphemes];
@@ -94,11 +103,21 @@ fn render<'e>(
     events: impl Iterator<Item = &'e Event>,
     after: &[Open],
 ) -> Message {
+    super::write(profile, framed(before, events, after).iter())
+}
+
+/// `events`, opening the elements of `before` and closing those of
+/// `after`, with what a cut leaves at their edges taken off.
+fn framed<'e>(
+    before: &[Open],
+    events: impl Iterator<Item = &'e Event>,
+    after: &[Open],
+) -> Vec<Event> {
     let mut all = reopen(before);
     all.extend(events.cloned());
     all.extend(after.iter().rev().map(|open| Event::End(open.tag.end())));
     trimmed(&mut all);
-    super::write(profile, all.iter())
+    all
 }
 
 /// `events` with what a cut leaves at the edges of a part taken off: the
@@ -142,12 +161,25 @@ fn edge(event: Option<&mut Event>, trim: fn(&str) -> &str) {
     }
 }
 
-/// `pieces`, which follow each other, as one message.
+/// `pieces`, which follow each other, as one message. A piece starts
+/// within the elements the one before it ends in, but for one written
+/// without them as a last resort: there the elements of the one before are
+/// closed, and those of the next opened, so each run reads whole.
 fn run(profile: &Profile, pieces: &[Piece]) -> Message {
-    let before = pieces.first().map_or(&[][..], |piece| &piece.before);
-    let after = pieces.last().map_or(&[][..], |piece| &piece.after);
-    let events = pieces.iter().flat_map(|piece| &piece.events);
-    render(profile, before, events, after)
+    let mut all = Vec::new();
+    let mut from = 0;
+    for (index, piece) in pieces.iter().enumerate() {
+        let next = pieces.get(index.saturating_add(1));
+        if next.is_some_and(|next| next.before == piece.after) {
+            continue;
+        }
+        let joined = pieces.get(from..=index).unwrap_or_default();
+        let before = joined.first().map_or(&[][..], |piece| &piece.before);
+        let events = joined.iter().flat_map(|piece| &piece.events);
+        all.extend(framed(before, events, &piece.after));
+        from = index.saturating_add(1);
+    }
+    super::write(profile, all.iter())
 }
 
 /// The steps that open `open` again. A numbered list goes on from the item
@@ -236,13 +268,116 @@ fn pieces(
             .into_iter()
             .map(|level| cut(&piece, level))
             .find(|finer| finer.len() > 1);
-        let Some(finer) = finer else {
+        if let Some(finer) = finer {
+            pending.extend(finer.into_iter().rev());
+        } else if profile.last == LastResort::Cut {
+            match last_resort(&piece) {
+                Some(resorted) => pending.extend(resorted.into_iter().rev()),
+                None => pieces.push(piece),
+            }
+        } else {
             let kind = Kind::TooNarrow { limit };
             return Err(Error::new(kind, markdown, piece.at));
-        };
-        pending.extend(finer.into_iter().rev());
+        }
     }
     Ok(pieces)
+}
+
+/// `piece`, which is never cut and does not fit, made into what may fit, by
+/// the first of the last resorts that changes it: left out where it shows
+/// nothing but spaces and line ends, as a rule does, which a part's own
+/// end stands for; written without the elements around it; its link
+/// written as text; or cut between its characters. None where it is one
+/// character no part holds, which is then a part of its own. Each resort
+/// leaves what the ones before it made, so a piece goes through each of
+/// them at most once.
+fn last_resort(piece: &Piece) -> Option<Vec<Piece>> {
+    let blank = |event: &Event| shown(event).chars().all(|c| c == ' ' || c == '\n');
+    let linked = |event: &Event| matches!(event, Event::Start(Tag::Link(_)));
+    if piece
+        .events
+        .iter()
+        .all(|event| blank(event) && !linked(event))
+    {
+        return Some(Vec::new());
+    }
+    let unwrapped = bare(piece);
+    if unwrapped != *piece {
+        return Some(vec![unwrapped]);
+    }
+    if let Some(unlinked) = unlinked(piece) {
+        return Some(vec![unlinked]);
+    }
+    let characters = at_text(piece, &places(piece, Level::Characters));
+    (characters.len() > 1).then_some(characters)
+}
+
+/// `piece` written as a paragraph of its own, with no other element open
+/// around it or in it but a link: its marks, its quote, its list item, its
+/// heading and its fence left out. Inline code is written as text, and a
+/// rule as nothing.
+fn bare(piece: &Piece) -> Piece {
+    let paragraph = vec![Open {
+        tag: Tag::Paragraph,
+        items: 0,
+    }];
+    let events = piece
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            Event::Code(code) => Some(Event::Text(code.clone())),
+            Event::Start(Tag::Link(_)) | Event::End(End::Link) | Event::Text(_) | Event::Break => {
+                Some(event.clone())
+            }
+            Event::Start(_) | Event::End(_) | Event::Rule => None,
+        })
+        .collect();
+    Piece {
+        before: paragraph.clone(),
+        events,
+        after: paragraph,
+        at: piece.at,
+    }
+}
+
+/// `piece` with each link in it written as its text, a space and its
+/// target, as plain text, or as its target alone where its text is
+/// nothing or the target itself. The target is the one the link was
+/// written with, encoded past what could end it, so it reads as text what
+/// the link would have led to, and is never decoded into something else.
+/// None where `piece` holds no link.
+fn unlinked(piece: &Piece) -> Option<Piece> {
+    let mut linked = false;
+    let mut events = Vec::with_capacity(piece.events.len());
+    let mut link: Option<(&str, String)> = None;
+    for event in &piece.events {
+        match event {
+            Event::Start(Tag::Link(url)) => {
+                linked = true;
+                link = Some((url, String::new()));
+            }
+            Event::End(End::Link) => {
+                let Some((url, text)) = link.take() else {
+                    continue;
+                };
+                if text.is_empty() {
+                    events.push(Event::Text(url.to_owned()));
+                } else if text != url {
+                    events.push(Event::Text(format!(" {url}")));
+                }
+            }
+            event => {
+                if let Some((_, text)) = &mut link {
+                    text.push_str(shown(event));
+                }
+                events.push(event.clone());
+            }
+        }
+    }
+    linked.then(|| Piece {
+        events,
+        ..piece.clone()
+    })
 }
 
 /// Takes the language off `piece` where it is a whole code block that
@@ -381,8 +516,9 @@ fn shown(event: &Event) -> &str {
 }
 
 /// The places of `level` in what `piece` shows, in bytes from its start:
-/// after a line's end, after the spaces before a word, or between two
-/// graphemes. A place is always between two graphemes, never at the start
+/// after a line's end, after the spaces before a word, between two
+/// graphemes, or, as a last resort, between two characters. A place is
+/// always between two graphemes but at that last level, never at the start
 /// or the end, and never within a link.
 fn places(piece: &Piece, level: Level) -> Vec<usize> {
     let mut text = String::new();
@@ -399,8 +535,12 @@ fn places(piece: &Piece, level: Level) -> Vec<usize> {
         }
     }
     let bytes = text.as_bytes();
-    text.grapheme_indices(true)
-        .map(|(at, _)| at)
+    let starts: Vec<usize> = match level {
+        Level::Characters => text.char_indices().map(|(at, _)| at).collect(),
+        _ => text.grapheme_indices(true).map(|(at, _)| at).collect(),
+    };
+    starts
+        .into_iter()
         .filter(|&at| at > 0)
         .filter(|&at| !links.iter().any(|&(start, end)| start < at && at < end))
         .filter(|&at| {
@@ -408,7 +548,7 @@ fn places(piece: &Piece, level: Level) -> Vec<usize> {
             match level {
                 Level::Lines => before == Some(b'\n'),
                 Level::Words => before == Some(b' ') && bytes.get(at) != Some(&b' '),
-                Level::Blocks | Level::Graphemes => true,
+                Level::Blocks | Level::Graphemes | Level::Characters => true,
             }
         })
         .collect()

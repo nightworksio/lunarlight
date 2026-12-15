@@ -476,3 +476,132 @@ fn the_profile_s_own_test_is_its_lengths() {
             .unwrap()
     );
 }
+
+fn cut_anyway(markdown: &str, profile: &Profile) -> Vec<String> {
+    let profile = profile.clone().last_resort(LastResort::Cut);
+    let parts = profile.chunk(markdown).unwrap();
+    for (index, part) in parts.iter().enumerate() {
+        assert_eq!(
+            inert(part, &profile),
+            Ok(()),
+            "part {index} of {markdown:?}"
+        );
+    }
+    parts.into_iter().map(|part| part.body).collect()
+}
+
+/// A paragraph that holds `character` alone, as a last resort writes one
+/// that no part holds.
+fn alone(profile: &Profile, character: char) -> Message {
+    let paragraph = [Open {
+        tag: Tag::Paragraph,
+        items: 0,
+    }];
+    let text = [Event::Text(character.to_string())];
+    render(profile, &paragraph, text.iter(), &paragraph)
+}
+
+#[test]
+fn a_link_no_part_holds_is_written_as_its_text_and_its_target() {
+    let markdown = "see [the notes](https://example.org/n) now";
+    assert_eq!(
+        cut_anyway(markdown, &room(plain(), 21, 21)),
+        ["see the notes", "https://example.org/n", "now"]
+    );
+    // A target longer than a part is cut as any text is, and a link whose
+    // text is its target is written once.
+    assert_eq!(
+        cut_anyway("<https://example.org/n>", &room(plain(), 12, 12)),
+        ["https://exam", "ple.org/n"]
+    );
+    assert_eq!(
+        cut_anyway("![](https://x.example/a)", &room(backslash(), 12, 12)),
+        ["https\\:\\/\\/x", "\\.example\\/a"]
+    );
+}
+
+#[test]
+fn a_piece_no_part_holds_is_written_without_what_is_open_around_it() {
+    let family = "👨\u{200d}👩\u{200d}👧";
+    assert_eq!(
+        cut_anyway(&format!("**a {family} b**"), &room(backslash(), 5, 5)),
+        ["**a**", family, "**b**"]
+    );
+    assert_eq!(
+        cut_anyway(&format!("```rust\n{family}\n```"), &room(backslash(), 5, 5)),
+        [family]
+    );
+    assert_eq!(
+        cut_anyway(&format!("> a {family} b"), &room(plain(), 5, 5)),
+        ["> a", family, "> b"]
+    );
+    assert_eq!(
+        cut_anyway(&format!("3. a\n4. {family}\n5. b"), &room(plain(), 5, 5)),
+        ["3. a", family, "5. b"]
+    );
+    assert_eq!(cut_anyway("`ab`", &room(backslash(), 2, 2)), ["ab"]);
+    assert_eq!(
+        cut_anyway("a\n\n---\n\nb", &room(plain(), 1, 1)),
+        ["a", "b"]
+    );
+}
+
+#[test]
+fn a_grapheme_no_part_holds_is_cut_between_its_characters() {
+    assert_eq!(
+        cut_anyway("👨\u{200d}👩\u{200d}👧", &room(plain(), 3, 3)),
+        ["👨\u{200d}👩", "\u{200d}👧"]
+    );
+    let error = room(plain(), 3, 3)
+        .chunk("👨\u{200d}👩\u{200d}👧")
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(3) });
+}
+
+#[test]
+fn a_character_no_part_holds_is_a_part_of_its_own() {
+    assert_eq!(
+        cut_anyway("a*b", &room(backslash(), 1, 1)),
+        ["a", "\\*", "b"]
+    );
+    assert_eq!(cut_anyway("@", &room(plain(), 1, 1)), ["@\u{200B}"]);
+    let parts = room(plain(), 0, 0)
+        .last_resort(LastResort::Cut)
+        .chunk_fitting("ab", |_, _| false)
+        .unwrap();
+    assert_eq!(bodies(&parts), ["a", "b"]);
+}
+
+#[test]
+fn under_the_last_resort_every_part_fits_but_a_character_of_its_own() {
+    let mut seed = Seeded::new(0x5EED_1A57_2E50_2777);
+    for _ in 0..300 {
+        let markdown = crate::chat::tests::hostile(&mut seed, 16);
+        let limit = usize::try_from(seed.number() % 24).unwrap();
+        for profile in all() {
+            let profile = room(profile, limit, limit).last_resort(LastResort::Cut);
+            let Ok(parts) = profile.chunk(&markdown) else {
+                assert!(profile.convert(&markdown).is_err(), "{markdown:?}");
+                continue;
+            };
+            assert_ne!(parts.len(), 0);
+            // What the text shows, its references read and its targets
+            // encoded, holds each character a part may hold alone.
+            let blocks = events::read(&markdown, &profile).unwrap();
+            let shows: String = blocks
+                .iter()
+                .flat_map(|block| &block.events)
+                .map(|event| match event {
+                    Event::Start(Tag::Link(url)) => url.as_str(),
+                    event => shown(event),
+                })
+                .collect();
+            for part in &parts {
+                assert_eq!(inert(part, &profile), Ok(()), "{markdown:?}");
+                let fits = part.size(profile.measure) <= limit;
+                let one = || shows.chars().any(|c| alone(&profile, c) == *part);
+                assert!(fits || one(), "{markdown:?} {limit} {part:?}");
+            }
+        }
+    }
+}

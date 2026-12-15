@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/last-resort-refuse-is-the-default",
+  "input": {
+    "text": "[x](https://example.org/a-long-way)",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 8
+      },
+      "last_resort": "refuse"
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

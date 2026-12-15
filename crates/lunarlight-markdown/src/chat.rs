@@ -8,7 +8,9 @@
 //! in that markup, [`Profile::literal`] writes a text that is to be shown
 //! as it is, and [`Profile::chunk`] cuts a long text into messages, each
 //! measured as it is written, or, with [`Profile::chunk_fitting`], as the
-//! caller's own test measures it.
+//! caller's own test measures it. A piece it never cuts, a grapheme or a
+//! link, that no part holds is refused, or cut after all where the
+//! profile's [`LastResort`] says so.
 //!
 //! What is written is inert, whoever wrote the Markdown: it mentions no
 //! one and leads nowhere it does not show. Raw HTML is shown as its text, a
@@ -37,7 +39,7 @@ mod profile;
 /// How a target counts the length of a message, as `lunarlight-lines`
 /// counts a text's, so a caller names it from the crate it configures.
 pub use lunarlight_lines::Measure;
-pub use profile::{Escape, Fences, Heading, Links, Message, Part, Profile};
+pub use profile::{Escape, Fences, Heading, LastResort, Links, Message, Part, Profile};
 
 use escape::{backslashed, entities, neutralised};
 use events::Event;

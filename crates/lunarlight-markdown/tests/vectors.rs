@@ -60,11 +60,13 @@
 //! - `length`: `{ "measure", "most" }`, the measure one of `"chars"`,
 //!   `"bytes"`, `"utf16"` and `"graphemes"`. `first`: the most the first
 //!   part may be.
+//! - `last_resort`: `"refuse"` or `"cut"`, what is done with a piece that
+//!   is never cut and fits no part, the first where it is left out.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_markdown::chat::{
-        Escape, Fences, Heading, Links, Measure, Message, Part, Profile,
+        Escape, Fences, Heading, LastResort, Links, Measure, Message, Part, Profile,
     };
     use lunarlight_markdown::mdast::Node;
     use lunarlight_markdown::{
@@ -134,6 +136,14 @@ mod runner {
         mentions: Vec<String>,
         length: Option<Length>,
         first: Option<usize>,
+        last_resort: Option<Resort>,
+    }
+
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(rename_all = "lowercase")]
+    enum Resort {
+        Refuse,
+        Cut,
     }
 
     #[derive(Deserialize, Clone, Copy)]
@@ -263,7 +273,11 @@ mod runner {
             if let Some(most) = self.first {
                 profile = profile.first(most);
             }
-            profile
+            match self.last_resort {
+                Some(Resort::Cut) => profile.last_resort(LastResort::Cut),
+                Some(Resort::Refuse) => profile.last_resort(LastResort::Refuse),
+                None => profile,
+            }
         }
     }
 

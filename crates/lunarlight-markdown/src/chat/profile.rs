@@ -5,6 +5,44 @@ use lunarlight_lines::Measure;
 
 use crate::{Error, Limits};
 
+/// What [`Profile::chunk`] does with a piece it never cuts, a grapheme or
+/// a link with what is written around it, where that piece is longer than
+/// a part may be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum LastResort {
+    /// The text is refused as [`Kind::TooNarrow`](crate::Kind::TooNarrow),
+    /// so that a caller that would rather not send a text cut where it
+    /// reads badly is told, and can send it some other way.
+    #[default]
+    Refuse,
+    /// The piece is cut after all, for a caller that has to send the text
+    /// whatever it looks like. The first of these that fits is taken: the
+    /// piece written without the elements open around it, as a paragraph
+    /// of its own, its marks, quote, list item and fence left out for that
+    /// piece alone; a link written as its text, a space and its target,
+    /// as plain text the profile escapes and cut as text is, its target as
+    /// encoded as a link's, never decoded; a grapheme cut between its
+    /// characters. A character that no part holds even then is a part of
+    /// its own: the one way a part is longer than the profile allows.
+    Cut,
+}
+
+impl LastResort {
+    /// Every last resort, in the order they are declared.
+    pub const ALL: [Self; 2] = [Self::Refuse, Self::Cut];
+
+    /// Its name, in `snake_case`, the same in every language: what a
+    /// vector and a setting name it by.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Refuse => "refuse",
+            Self::Cut => "cut",
+        }
+    }
+}
+
 /// How text is escaped, and inline code written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Escape {
@@ -183,6 +221,7 @@ pub struct Profile {
     pub(crate) measure: Measure,
     pub(crate) first: usize,
     pub(crate) rest: usize,
+    pub(crate) last: LastResort,
     pub(crate) limits: Limits,
 }
 
@@ -195,7 +234,8 @@ impl Profile {
     /// A target that escapes as `escape` says and writes links as `links`
     /// says, with no marks, headings as plain text, code unfenced, `- `
     /// before a list item, `☑` and `☐` for a task done and to do, `───`
-    /// for a rule, every sigil broken, and no limit on a message's length.
+    /// for a rule, every sigil broken, no limit on a message's length, and
+    /// a text refused where a piece that is never cut is longer than a part.
     #[must_use]
     pub fn new(escape: Escape, links: Links) -> Self {
         Self {
@@ -214,6 +254,7 @@ impl Profile {
             measure: Measure::Chars,
             first: usize::MAX,
             rest: usize::MAX,
+            last: LastResort::Refuse,
             limits: Limits::default(),
         }
     }
@@ -333,6 +374,13 @@ impl Profile {
         }
     }
 
+    /// With a piece that is never cut, where it is longer than a part may
+    /// be, dealt with as `last` says.
+    #[must_use]
+    pub fn last_resort(self, last: LastResort) -> Self {
+        Self { last, ..self }
+    }
+
     /// With `limits` on the Markdown read in place of the default ones.
     #[must_use]
     pub fn limits(self, limits: Limits) -> Self {
@@ -375,6 +423,13 @@ impl Profile {
         self.measure
     }
 
+    /// What it does with a piece that is never cut, where that piece is
+    /// longer than a part may be.
+    #[must_use]
+    pub const fn cuts(&self) -> LastResort {
+        self.last
+    }
+
     /// `markdown` as one message in this markup.
     ///
     /// # Errors
@@ -411,13 +466,17 @@ impl Profile {
     /// code block keeps its language only where every line of it fits with
     /// the language named. There is always at least one part.
     ///
+    /// A grapheme or a link, with what has to be written around it, that
+    /// is longer than a part may be is dealt with as the profile's
+    /// [`last_resort`](Self::last_resort) says: the text is refused, or the
+    /// piece is cut after all, as [`LastResort::Cut`] tells.
+    ///
     /// # Errors
     ///
-    /// What [`convert`](Self::convert) refuses, and
-    /// [`Kind::TooNarrow`](crate::Kind::TooNarrow) where a piece that is
-    /// never cut, a grapheme or a link with what has to be written around
-    /// it, is longer than a part may be. The error is at the start of the
-    /// block that holds it.
+    /// What [`convert`](Self::convert) refuses, and, unless the profile
+    /// cuts as a last resort, [`Kind::TooNarrow`](crate::Kind::TooNarrow)
+    /// where a piece that is never cut is longer than a part may be. The
+    /// error is at the start of the block that holds it.
     pub fn chunk(&self, markdown: &str) -> Result<Vec<Message>, Error> {
         let limit = super::chunk::narrowest(self);
         super::chunk::chunk(
@@ -462,7 +521,8 @@ impl Profile {
     ///
     /// What [`chunk`](Self::chunk) refuses, its
     /// [`Kind::TooNarrow`](crate::Kind::TooNarrow) with no limit, as only
-    /// `fits` knows what fits.
+    /// `fits` knows what fits. Under [`LastResort::Cut`], a character that
+    /// `fits` holds for in no part is a part of its own.
     pub fn chunk_fitting(
         &self,
         markdown: &str,

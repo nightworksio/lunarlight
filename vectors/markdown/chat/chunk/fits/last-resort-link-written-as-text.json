@@ -1,0 +1,27 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/fits/last-resort-link-written-as-text",
+  "input": {
+    "text": "see [it](https://example.org/n)",
+    "profile": {
+      "last_resort": "cut"
+    },
+    "fits": {
+      "measure": "bytes",
+      "first": 24,
+      "rest": 24
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "see it",
+        "html": null
+      },
+      {
+        "body": "https://example.org/n",
+        "html": null
+      }
+    ]
+  }
+}

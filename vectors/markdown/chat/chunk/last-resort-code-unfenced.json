@@ -1,0 +1,24 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/last-resort-code-unfenced",
+  "input": {
+    "text": "```rust\n\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\n```",
+    "profile": {
+      "escape": "backslash",
+      "fences": "labelled",
+      "length": {
+        "measure": "utf16",
+        "most": 8
+      },
+      "last_resort": "cut"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+        "html": null
+      }
+    ]
+  }
+}

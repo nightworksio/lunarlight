@@ -2,7 +2,9 @@
 //! and every part it cuts fits: the first within the room of the first,
 //! each later one within the room of the rest, as the profile's measure
 //! counts them. There is always a part, and a text is refused only for a
-//! piece that cannot be cut, or for what `convert` refuses.
+//! piece that cannot be cut, or for what `convert` refuses. Where the
+//! profile cuts as a last resort, no piece is refused, and a part that
+//! does not fit shows one character alone.
 
 #![no_main]
 
@@ -11,7 +13,7 @@ mod profiles;
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_markdown::Kind;
-use lunarlight_markdown::chat::Measure;
+use lunarlight_markdown::chat::{Escape, LastResort, Measure, Message};
 
 fuzz_target!(|data: &[u8]| {
     let [choice, measure, first, rest, text @ ..] = data else {
@@ -19,6 +21,11 @@ fuzz_target!(|data: &[u8]| {
     };
     let Ok(text) = std::str::from_utf8(text) else {
         return;
+    };
+    let last = if measure & 4 == 0 {
+        LastResort::Refuse
+    } else {
+        LastResort::Cut
     };
     let measure = [
         Measure::Chars,
@@ -31,29 +38,63 @@ fuzz_target!(|data: &[u8]| {
     let (first, rest) = (usize::from(*first) + 1, usize::from(*rest) + 1);
     let profile = profiles::profile(*choice)
         .length(measure, rest)
-        .first(first);
+        .first(first)
+        .last_resort(last);
     match profile.chunk(text) {
         Ok(parts) => {
             assert!(!parts.is_empty());
             for (index, part) in parts.iter().enumerate() {
                 let room = if index == 0 { first } else { rest };
-                assert!(part.size(measure) <= room, "part {index}: {part:?}");
+                let alone = last == LastResort::Cut && one(part, profile.escape());
+                assert!(
+                    part.size(measure) <= room || alone,
+                    "part {index}: {part:?}"
+                );
                 assert_eq!(part.html().is_some(), profile.writes_html());
             }
         }
         Err(error) => {
+            let narrow =
+                last == LastResort::Refuse && matches!(error.reason(), Kind::TooNarrow { .. });
             assert!(
-                matches!(
-                    error.reason(),
-                    Kind::TooNarrow { .. }
-                        | Kind::TooLarge { .. }
-                        | Kind::TooDeep { .. }
-                        | Kind::OpenBlock
-                        | Kind::LooseUnderline
-                ),
+                narrow
+                    || matches!(
+                        error.reason(),
+                        Kind::TooLarge { .. }
+                            | Kind::TooDeep { .. }
+                            | Kind::OpenBlock
+                            | Kind::LooseUnderline
+                    ),
                 "{error:?}"
             );
             assert!(error.at() <= text.len(), "{error:?}");
         }
     }
 });
+
+/// Whether `part` shows one character at most: its body and its HTML, each
+/// read with what the writer adds around a character taken off, the
+/// paragraph's tags, the break after a sigil, a backslash before a mark,
+/// and an entity for what it stands for.
+fn one(part: &Message, escape: Escape) -> bool {
+    let shows = |text: &str| {
+        let text = text
+            .replace("<p>", "")
+            .replace("</p>", "")
+            .replace('\u{200B}', "")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&amp;", "&");
+        let mut count = 0_usize;
+        let mut characters = text.chars();
+        while let Some(character) = characters.next() {
+            if character == '\\' && escape == Escape::Backslash {
+                characters.next();
+            }
+            count += 1;
+        }
+        count
+    };
+    shows(part.body()) <= 1 && part.html().is_none_or(|html| shows(html) <= 1)
+}
