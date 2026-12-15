@@ -15,6 +15,7 @@
     "body": "{\"message\": \"rebase failed because of conflict\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "rebase failed because of conflict"
   }
 }

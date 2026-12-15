@@ -15,6 +15,7 @@
     "body": "{\"message\": \"Pull Request is not mergeable\"}"
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "Pull Request is not mergeable"
   }
 }

@@ -73,6 +73,7 @@
     ]
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "Update is not a fast forward"
   }
 }

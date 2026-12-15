@@ -20,6 +20,7 @@
     ]
   },
   "expect": {
-    "error": "rate_limited"
+    "error": "rate_limited",
+    "said": "Resource not accessible by integration; API rate limit already exceeded for user ID 1."
   }
 }

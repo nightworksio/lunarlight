@@ -15,6 +15,7 @@
     "body": "{\"message\": \"expected head sha didn't match current head ref.\"}"
   },
   "expect": {
-    "error": "answered"
+    "error": "answered",
+    "said": "expected head sha didn't match current head ref."
   }
 }

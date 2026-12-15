@@ -18,6 +18,7 @@
     ]
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "Field 'nope' doesn't exist on type 'Query'"
   }
 }

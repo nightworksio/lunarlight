@@ -11,6 +11,7 @@
     "body": "{\"message\": \"Bad credentials\"}"
   },
   "expect": {
-    "error": "unauthorized"
+    "error": "unauthorized",
+    "said": "Bad credentials"
   }
 }

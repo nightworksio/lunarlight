@@ -20,6 +20,7 @@
     ]
   },
   "expect": {
-    "error": "rate_limited"
+    "error": "rate_limited",
+    "said": "Too many requests"
   }
 }

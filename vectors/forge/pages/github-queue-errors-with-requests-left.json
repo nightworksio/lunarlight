@@ -20,6 +20,7 @@
     ]
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "Could not resolve to a Repository with the name 'acme/app'."
   }
 }

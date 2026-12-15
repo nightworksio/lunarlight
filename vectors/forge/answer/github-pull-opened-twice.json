@@ -15,6 +15,7 @@
     "body": "{\"message\": \"Validation Failed\", \"errors\": [{\"message\": \"A pull request already exists for acme:deps.\"}]}"
   },
   "expect": {
-    "error": "answered"
+    "error": "answered",
+    "said": "Validation Failed"
   }
 }

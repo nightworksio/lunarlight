@@ -11,6 +11,7 @@
     "body": "{\"message\": \"403 Forbidden  - Job is not retryable\"}"
   },
   "expect": {
-    "error": "forbidden"
+    "error": "forbidden",
+    "said": "403 Forbidden  - Job is not retryable"
   }
 }

@@ -21,6 +21,7 @@
     "body": "{\"message\": \"sha does not match\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "sha does not match"
   }
 }

@@ -25,6 +25,7 @@
     ]
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "Field 'discussions' doesn't exist on type 'Repository'"
   }
 }

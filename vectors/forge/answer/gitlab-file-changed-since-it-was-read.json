@@ -21,6 +21,7 @@
     "body": "{\"message\": \"You are attempting to update a file that has changed since you started editing it.\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "You are attempting to update a file that has changed since you started editing it."
   }
 }

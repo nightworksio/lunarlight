@@ -20,6 +20,7 @@
     "body": "{\"message\": \"A file with this name already exists\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "A file with this name already exists"
   }
 }

@@ -21,6 +21,7 @@
     ]
   },
   "expect": {
-    "error": "rate_limited"
+    "error": "rate_limited",
+    "said": "API rate limit exceeded"
   }
 }

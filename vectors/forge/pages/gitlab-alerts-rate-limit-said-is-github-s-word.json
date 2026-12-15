@@ -14,6 +14,7 @@
     ]
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "secondary rate limit"
   }
 }

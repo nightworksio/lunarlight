@@ -15,6 +15,7 @@
     "body": "{\"message\": \"Please try again later\"}"
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "Please try again later"
   }
 }

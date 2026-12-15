@@ -15,6 +15,7 @@
     "body": "{\"message\": \"404 Not found\"}"
   },
   "expect": {
-    "error": "missing"
+    "error": "missing",
+    "said": "404 Not found"
   }
 }

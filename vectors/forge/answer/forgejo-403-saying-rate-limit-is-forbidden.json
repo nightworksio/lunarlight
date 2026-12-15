@@ -11,6 +11,7 @@
     "body": "{\"message\": \"rate limit\"}"
   },
   "expect": {
-    "error": "forbidden"
+    "error": "forbidden",
+    "said": "rate limit"
   }
 }

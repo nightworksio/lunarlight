@@ -15,6 +15,7 @@
     "body": "{\"message\": \"head out of date\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "head out of date"
   }
 }

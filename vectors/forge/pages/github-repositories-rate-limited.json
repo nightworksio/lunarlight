@@ -30,6 +30,7 @@
     ]
   },
   "expect": {
-    "error": "rate_limited"
+    "error": "rate_limited",
+    "said": "API rate limit already exceeded for user ID 1."
   }
 }

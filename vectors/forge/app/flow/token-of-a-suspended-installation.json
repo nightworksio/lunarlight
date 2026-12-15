@@ -20,6 +20,7 @@
     ]
   },
   "expect": {
-    "error": "forbidden"
+    "error": "forbidden",
+    "said": "This installation has been suspended"
   }
 }

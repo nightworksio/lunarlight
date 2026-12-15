@@ -38,6 +38,7 @@
     ]
   },
   "expect": {
-    "error": "forbidden"
+    "error": "forbidden",
+    "said": "Resource not accessible by integration"
   }
 }

@@ -20,6 +20,7 @@
     ]
   },
   "expect": {
-    "error": "unauthorized"
+    "error": "unauthorized",
+    "said": "'Expiration time' claim ('exp') is too far in the future"
   }
 }

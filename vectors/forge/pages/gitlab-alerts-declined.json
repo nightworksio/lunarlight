@@ -14,6 +14,7 @@
     ]
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "Field 'vulnerabilities' doesn't exist on type 'Project'"
   }
 }

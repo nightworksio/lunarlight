@@ -33,6 +33,7 @@
     ]
   },
   "expect": {
-    "error": "answered"
+    "error": "answered",
+    "said": "There is at least one repository that does not exist or is not accessible to the parent installation."
   }
 }

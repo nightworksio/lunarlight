@@ -15,6 +15,7 @@
     "body": "{\"message\": \"Branch cannot be merged\"}"
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "Branch cannot be merged"
   }
 }

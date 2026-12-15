@@ -15,6 +15,7 @@
     "body": "{\"message\": \"merge conflict between base and head\", \"documentation_url\": \"https://docs.github.com/rest\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "merge conflict between base and head"
   }
 }

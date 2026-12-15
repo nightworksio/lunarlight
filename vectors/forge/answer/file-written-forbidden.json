@@ -20,6 +20,7 @@
     "body": "{\"message\": \"403 Forbidden\"}"
   },
   "expect": {
-    "error": "forbidden"
+    "error": "forbidden",
+    "said": "403 Forbidden"
   }
 }

@@ -14,6 +14,7 @@
     ]
   },
   "expect": {
-    "error": "rate_limited"
+    "error": "rate_limited",
+    "said": "You have exceeded a secondary rate limit. Please wait a few minutes before you try again."
   }
 }

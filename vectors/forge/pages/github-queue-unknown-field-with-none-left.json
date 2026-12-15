@@ -20,6 +20,7 @@
     ]
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "Field 'x' doesn't exist on type 'MergeQueue'"
   }
 }

@@ -19,6 +19,7 @@
     "body": "{\"message\": \"Validation Failed\", \"errors\": [{\"message\": \"Hook already exists on this repository\"}]}"
   },
   "expect": {
-    "error": "answered"
+    "error": "answered",
+    "said": "Validation Failed"
   }
 }

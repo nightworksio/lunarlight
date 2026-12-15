@@ -33,6 +33,7 @@
     ]
   },
   "expect": {
-    "error": "missing"
+    "error": "missing",
+    "said": "Branch not found"
   }
 }

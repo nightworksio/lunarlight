@@ -13,6 +13,7 @@
     "body": "{\"message\": \"404 Project Not Found\"}"
   },
   "expect": {
-    "error": "answered"
+    "error": "answered",
+    "said": "404 Project Not Found"
   }
 }

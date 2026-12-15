@@ -20,6 +20,7 @@
     "body": "{\"message\": \"repository file already exists [path: a]\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "repository file already exists [path: a]"
   }
 }

@@ -11,6 +11,7 @@
     "body": "{\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/actions/workflow-jobs#re-run-a-job-from-a-workflow-run\",\"status\":\"404\"}"
   },
   "expect": {
-    "error": "missing"
+    "error": "missing",
+    "said": "Not Found"
   }
 }

@@ -14,6 +14,7 @@
     "body": "{\"message\": \"Reference already exists\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "Reference already exists"
   }
 }

@@ -23,6 +23,7 @@
     ]
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "Pull request is not mergeable"
   }
 }

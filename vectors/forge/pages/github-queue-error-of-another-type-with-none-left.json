@@ -24,6 +24,7 @@
     ]
   },
   "expect": {
-    "error": "declined"
+    "error": "declined",
+    "said": "Resource not accessible by integration"
   }
 }

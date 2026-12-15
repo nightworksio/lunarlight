@@ -20,6 +20,7 @@
     "body": "{\"message\": \"API rate limit exceeded for user.\"}"
   },
   "expect": {
-    "error": "rate_limited"
+    "error": "rate_limited",
+    "said": "API rate limit exceeded for user."
   }
 }

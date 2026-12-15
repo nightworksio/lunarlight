@@ -15,6 +15,7 @@
     "body": "{\"message\": \"Head branch was modified. Review and try the merge again.\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "Head branch was modified. Review and try the merge again."
   }
 }

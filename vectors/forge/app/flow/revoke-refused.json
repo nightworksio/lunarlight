@@ -18,6 +18,7 @@
     ]
   },
   "expect": {
-    "error": "unauthorized"
+    "error": "unauthorized",
+    "said": "Bad credentials"
   }
 }

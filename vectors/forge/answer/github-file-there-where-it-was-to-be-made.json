@@ -20,6 +20,7 @@
     "body": "{\"message\": \"Invalid request.\\n\\n\\\"sha\\\" wasn't supplied.\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "Invalid request.\n\n\"sha\" wasn't supplied."
   }
 }

@@ -15,6 +15,7 @@
     "body": "{\"message\": \"SHA does not match HEAD of source branch\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "SHA does not match HEAD of source branch"
   }
 }

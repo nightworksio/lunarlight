@@ -21,6 +21,7 @@
     "body": "{\"message\": \"a does not match r1\"}"
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "said": "a does not match r1"
   }
 }
