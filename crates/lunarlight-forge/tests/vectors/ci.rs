@@ -28,6 +28,13 @@
 //!   "allowed_to_fail", "created", "updated" }`, `creator` an account.
 //! - `pipeline_checks` `{ "sha", "pipeline" }`, a GitLab pipeline's id;
 //!   each check is written as `checks` writes one, with its `id` beside.
+//! - `checks_relisted` `{ "sha", "runs", "statuses" }`: a commit's checks,
+//!   as `checks` asks them, asked again by the validators of each page of
+//!   GitHub's check runs and of the statuses, each `{ "etag",
+//!   "last_modified" }` as `relisted` writes them. What it finds is
+//!   written `"unchanged"`, or `{ "found", "whole", "runs", "statuses" }`,
+//!   each check written as `pipeline_checks` writes one and the validators
+//!   of each page read as they are given.
 //! - `verified`: a commit's sha, read as `commit` reads it; what it finds
 //!   is written `{ "sha", "verified" }`, `verified` `null` where the forge
 //!   says nothing of the commit's signature.
@@ -38,14 +45,14 @@
 //!   "path", "previous", "status", "said" }`.
 
 use lunarlight_forge::{
-    ChangedFile, Check, CheckSuite, Commit, CommitStatus, CompareStatus, Compared, Error, Job,
-    JobQuery, Repository, Run, RunQuery,
+    ChangedFile, Check, CheckSuite, CheckValidators, Commit, CommitStatus, CompareStatus, Compared,
+    Error, Job, JobQuery, Rechecked, Repository, Run, RunQuery, Validators,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};
 
-use crate::call::{Made, got, listed, polled};
+use crate::call::{Made, got, listed, made, polled};
 use crate::item::{account, check, time};
 
 #[derive(Deserialize)]
@@ -72,6 +79,22 @@ struct Jobs {
 struct Pipelined {
     sha: String,
     pipeline: u64,
+}
+
+/// The validators of a page, as a case writes them.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Given {
+    etag: Option<String>,
+    last_modified: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Rechecks {
+    sha: String,
+    runs: Vec<Given>,
+    statuses: Vec<Given>,
 }
 
 #[derive(Deserialize)]
@@ -119,6 +142,7 @@ pub(crate) fn flow(
                 .pipeline_checks(&asked.sha, asked.pipeline)
                 .map(|flow| listed(flow, identified))
         }
+        "checks_relisted" => rechecked(repository, &read(value)),
         "verified" => {
             let sha: String = read(value);
             repository.commit(&sha).map(|flow| got(flow, verified))
@@ -134,6 +158,36 @@ pub(crate) fn flow(
             .map(|list| listed(list, changed)),
         _ => return None,
     })
+}
+
+/// The checks `asked` names, asked again by their pages' validators.
+fn rechecked(repository: &Repository, asked: &Rechecks) -> Result<Made, Error> {
+    let given = |pages: &[Given]| -> Vec<Validators> {
+        pages
+            .iter()
+            .map(|page| Validators::given(page.etag.as_deref(), page.last_modified.as_deref()))
+            .collect()
+    };
+    let validators = CheckValidators::new(given(&asked.runs), given(&asked.statuses));
+    let rechecking = repository.checks(&asked.sha)?.relisted(validators)?;
+    Ok(made(rechecking, |found: &Option<Rechecked>| {
+        let written = |pages: &[Validators]| -> Vec<Json> {
+            pages
+                .iter()
+                .map(|page| json!({ "etag": page.etag(), "last_modified": page.last_modified() }))
+                .collect()
+        };
+        match found {
+            None => Json::Null,
+            Some(Rechecked::Unchanged) => json!("unchanged"),
+            Some(Rechecked::Listed { listed, validators }) => json!({
+                "found": listed.items().iter().map(identified).collect::<Vec<_>>(),
+                "whole": listed.whole(),
+                "runs": written(validators.runs()),
+                "statuses": written(validators.statuses()),
+            }),
+        }
+    }))
 }
 
 /// `value`, read as the input of a call.

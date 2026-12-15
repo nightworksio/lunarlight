@@ -1,0 +1,69 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-checks-relisted-with-no-validators",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "checks_relisted": {
+        "sha": "c1",
+        "runs": [],
+        "statuses": []
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "W/\"g1\""
+          ]
+        ],
+        "body": "[{\"id\": 93, \"name\": \"rspec\", \"status\": \"failed\", \"allow_failure\": true, \"target_url\": \"https://gitlab.com/acme/app/-/jobs/93\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          {
+            "name": "rspec",
+            "kind": "status",
+            "state": "failed",
+            "said": "failed",
+            "url": "https://gitlab.com/acme/app/-/jobs/93",
+            "description": null,
+            "allowed_to_fail": true,
+            "id": 93
+          }
+        ],
+        "whole": true,
+        "runs": [],
+        "statuses": [
+          {
+            "etag": "W/\"g1\"",
+            "last_modified": null
+          }
+        ]
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits/c1/statuses?per_page=100",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

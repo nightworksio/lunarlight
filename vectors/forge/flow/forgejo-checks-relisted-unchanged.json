@@ -1,0 +1,77 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-checks-relisted-unchanged",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "checks_relisted": {
+        "sha": "c1",
+        "runs": [],
+        "statuses": [
+          {
+            "etag": "\"f1\"",
+            "last_modified": null
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"f2\""
+          ]
+        ],
+        "body": "{\"statuses\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": "unchanged",
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/commits/c1/status?limit=50",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"f1\""
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/commits/c1/status?limit=50&page=2",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

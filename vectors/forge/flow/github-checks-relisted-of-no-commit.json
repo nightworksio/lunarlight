@@ -1,0 +1,61 @@
+{
+  "component": "forge",
+  "case": "flow/github-checks-relisted-of-no-commit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "checks_relisted": {
+        "sha": "c1",
+        "runs": [
+          {
+            "etag": "\"r1\"",
+            "last_modified": null
+          }
+        ],
+        "statuses": [
+          {
+            "etag": "\"s1\"",
+            "last_modified": null
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"No commit found for SHA: c1\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=100",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"r1\""
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

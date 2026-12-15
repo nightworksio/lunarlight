@@ -1,0 +1,147 @@
+{
+  "component": "forge",
+  "case": "flow/github-checks-relisted-unchanged",
+  "input": {
+    "forge": "github",
+    "call": {
+      "checks_relisted": {
+        "sha": "c1",
+        "runs": [
+          {
+            "etag": "\"r1\"",
+            "last_modified": null
+          }
+        ],
+        "statuses": [
+          {
+            "etag": "\"s1\"",
+            "last_modified": null
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"r2\""
+          ]
+        ],
+        "body": "{\"check_runs\": []}"
+      },
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"s2\""
+          ]
+        ],
+        "body": "{\"statuses\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": "unchanged",
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=100",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"r1\""
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=100&page=2",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/commits/c1/status?per_page=100",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"s1\""
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/commits/c1/status?per_page=100&page=2",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

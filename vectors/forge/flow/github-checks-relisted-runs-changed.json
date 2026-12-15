@@ -1,0 +1,131 @@
+{
+  "component": "forge",
+  "case": "flow/github-checks-relisted-runs-changed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "checks_relisted": {
+        "sha": "c1",
+        "runs": [
+          {
+            "etag": "\"r1\"",
+            "last_modified": null
+          }
+        ],
+        "statuses": [
+          {
+            "etag": "\"s1\"",
+            "last_modified": null
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"r2\""
+          ]
+        ],
+        "body": "{\"check_runs\": [{\"id\": 4, \"name\": \"build\", \"status\": \"completed\", \"conclusion\": \"success\", \"html_url\": \"https://github.com/acme/app/runs/4\"}]}"
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"s2\""
+          ]
+        ],
+        "body": "{\"state\": \"success\", \"statuses\": [{\"id\": 9, \"context\": \"ci/lint\", \"state\": \"success\", \"target_url\": \"https://ci.example/9\", \"description\": \"ok\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          {
+            "name": "build",
+            "kind": "run",
+            "state": "passed",
+            "said": "success",
+            "url": "https://github.com/acme/app/runs/4",
+            "description": null,
+            "allowed_to_fail": false,
+            "id": 4
+          },
+          {
+            "name": "ci/lint",
+            "kind": "status",
+            "state": "passed",
+            "said": "success",
+            "url": "https://ci.example/9",
+            "description": "ok",
+            "allowed_to_fail": false,
+            "id": 9
+          }
+        ],
+        "whole": true,
+        "runs": [
+          {
+            "etag": "\"r2\"",
+            "last_modified": null
+          }
+        ],
+        "statuses": [
+          {
+            "etag": "\"s2\"",
+            "last_modified": null
+          }
+        ]
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=100",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"r1\""
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/commits/c1/status?per_page=100",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}
