@@ -349,3 +349,11 @@ which is taken when; each box earns its place by P8's rule.
       written as a `const jiff::SignedDuration` beside the
       `std::time::Duration`, or in its place if every caller takes jiff's,
       as the kit writes a span of time elsewhere.
+- [ ] **P9.121 `ci`: a job's variables lent, and GitLab's job named by
+      its id.** (agent: `lunarlight-extractor`, S) `Variables<'a>` is
+      collected from owned or borrowed pairs, so a caller that holds its
+      environment as a map lends its text and none is copied; and
+      `Job::job_id` is GitLab's `CI_JOB_ID`, the one id that tells a job's
+      attempt from every other's, beside `run_attempt`, which counts
+      retries from `CI_JOB_RETRY_COUNT` on GitLab 19.3 and later alone.
+      Rust alone, as `Job` is, with vectors.
