@@ -225,7 +225,8 @@ func texts(t *testing.T, tables map[string]any, key string) []string {
 func TestTheConstantsAreTheCrates(t *testing.T) {
 	tables := vectors.Tables(t, "secret")
 	if tables["REDACTED"] != secret.Redacted || tables["REDACTED_PREFIX"] != secret.RedactedPrefix ||
-		tables["NAMED"] != secret.Named || tables["JWT"] != secret.JWT {
+		tables["NAMED"] != secret.Named || tables["JWT"] != secret.JWT ||
+		tables["STAND_IN"] != secret.StandIn {
 		t.Fatalf("a redaction or the JWT pattern differs from the crate's")
 	}
 	for key, own := range map[string][]string{

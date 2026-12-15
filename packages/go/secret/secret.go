@@ -24,6 +24,13 @@ const RedactedPrefix = "[REDACTED"
 // `]`: [RedactedPrefix] and a `:`.
 const Named = RedactedPrefix + ":"
 
+// StandIn is the value a stand-in holds ([NewStandIn]): plain enough for
+// every rule a credential is held to (printable ASCII, no white space, a
+// token of RFC 6750's Bearer and a field-value of RFC 9110), and plainly no
+// credential, so a request written with it is written as a real one is
+// and could reach nothing.
+const StandIn = "stand-in"
+
 // Redaction is how a secret named name is shown: `[REDACTED:NAME]`, with
 // the name as it is. A secret with no name is shown as [Redacted]. It is
 // what [Secret.Redacted] answers, for a caller that writes a redaction by a
@@ -72,6 +79,16 @@ func New(value string) Secret {
 // wherever the value would be, so it is never a part of the secret itself.
 func NewNamed(name, value string) Secret {
 	return Secret{name: name, named: true, value: held(value)}
+}
+
+// NewStandIn is a stand-in for the secret name, for what writes a request
+// it never sends, such as a dry run or a preview: its value is [StandIn],
+// so a header written from it is written as one from the real secret
+// would be, where an empty value would leave a header that cannot be
+// written (`Bearer ` and nothing). It is shown by its name, as the real
+// secret is.
+func NewStandIn(name string) Secret {
+	return NewNamed(name, StandIn)
 }
 
 // Name is what the configuration calls the secret, and whether it has a

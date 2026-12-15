@@ -38,6 +38,9 @@ that writes or finds one. A secret issued for a time, such as a token
 minted for an hour, carries when it stops being good, which is no secret:
 `WithExpires(at)` gives it, `Expires()` answers it, and `ExpiredAt(now)`
 is true from that instant on, and never for a secret issued for no time.
+`NewStandIn(name)` holds the place of a secret in a request that is written
+and never sent, a dry run's: its value, `StandIn`, is one every header takes
+and no credential, and it is shown by the name as the real secret would be.
 `SameAs` compares the expiry too.
 
 `IsSecret` is the one rule for a setting's name that holds a credential,

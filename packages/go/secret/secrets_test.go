@@ -233,3 +233,18 @@ func TestSecretsAreTheSameByTheirExpiryToo(t *testing.T) {
 		}
 	}
 }
+
+func TestAStandInHoldsAValueThatIsNoCredentialAndShowsItsName(t *testing.T) {
+	standIn := secret.NewStandIn("FORGE_TOKEN")
+	if !standIn.SameAs(secret.NewNamed("FORGE_TOKEN", secret.StandIn)) || standIn.Expose() != secret.StandIn {
+		t.Fatalf("a stand-in holds %q under its name", secret.StandIn)
+	}
+	if shown := standIn.String(); shown != "[REDACTED:FORGE_TOKEN]" {
+		t.Fatalf("a stand-in is shown as %q", shown)
+	}
+	for _, character := range secret.StandIn {
+		if character <= ' ' || character > '~' {
+			t.Fatalf("%q is not a printable ASCII character with no white space", character)
+		}
+	}
+}
