@@ -6,6 +6,7 @@ use std::time::Duration;
 use lunarlight_http::{Credential, HttpError, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
+use crate::Limits;
 use crate::answer::{Usage, word};
 
 /// What went wrong.
@@ -197,6 +198,7 @@ pub struct Error {
     said: Option<Box<Quoted>>,
     place: Option<Box<Place>>,
     stopped: Option<Box<Stopped>>,
+    most: Option<usize>,
     unanswered: Option<Box<HttpError>>,
 }
 
@@ -226,7 +228,28 @@ impl Error {
             said: None,
             place: None,
             stopped: None,
+            most: None,
             unanswered: None,
+        }
+    }
+
+    /// An answer longer than is read: [`Kind::TooLong`], naming `most`,
+    /// the most bytes of it that were read, the limit that held: a
+    /// response's own where its body was too long to be kept, and the
+    /// limits' where it was kept and is longer than they read.
+    pub(crate) fn too_long(most: usize) -> Self {
+        Self {
+            most: Some(most),
+            ..Self::new(Kind::TooLong)
+        }
+    }
+
+    /// Why a text could not be read as JSON within `limits`: one too long
+    /// names the most bytes they read.
+    pub(crate) fn read(kind: Kind, limits: &Limits) -> Self {
+        match kind {
+            Kind::TooLong => Self::too_long(limits.most_answer()),
+            kind => Self::new(kind),
         }
     }
 
@@ -300,6 +323,14 @@ impl Error {
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
         self.status
+    }
+
+    /// The most bytes of an answer that were read, where it was longer:
+    /// the limit that held, which may be less than the request asked for
+    /// where an egress policy reads less.
+    #[must_use]
+    pub const fn most(&self) -> Option<usize> {
+        self.most
     }
 
     /// How long the provider asked to be left alone, by its `Retry-After`,
@@ -384,6 +415,9 @@ impl fmt::Display for Error {
             return write!(f, "{}: {error}", self.kind);
         }
         fmt::Display::fmt(&self.kind, f)?;
+        if let Some(most) = self.most {
+            write!(f, ", which is {most} bytes")?;
+        }
         if let Some(status) = self.status {
             write!(f, " ({status})")?;
         }

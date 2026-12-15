@@ -133,7 +133,8 @@ impl Call {
 /// # Errors
 ///
 /// The refusal it is where it did not succeed, as [`refusal::refused`]
-/// tells it; [`Kind::TooLong`] where it is longer than was read;
+/// tells it; [`Kind::TooLong`] where it is longer than was read, naming
+/// the limit that held;
 /// [`Kind::Malformed`] where it is not JSON, or holds a key twice;
 /// [`Kind::TooDeep`] where it nests deeper than is read.
 pub(crate) fn envelope(response: &Response, limits: &Limits) -> Result<serde_json::Value, Error> {
@@ -143,9 +144,9 @@ pub(crate) fn envelope(response: &Response, limits: &Limits) -> Result<serde_jso
     let body = response
         .body
         .as_deref()
-        .ok_or_else(|| Error::new(Kind::TooLong))?;
+        .ok_or_else(|| Error::too_long(response.most))?;
     let text = std::str::from_utf8(body).map_err(|_| Error::new(Kind::Malformed))?;
-    json(text, limits).map_err(Error::new)
+    json(text, limits).map_err(|kind| Error::read(kind, limits))
 }
 
 impl Flow for Call {

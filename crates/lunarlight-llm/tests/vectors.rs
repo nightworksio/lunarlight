@@ -125,6 +125,7 @@ mod runner {
         #[serde(default)]
         headers: Vec<(String, String)>,
         body: Json,
+        most_bytes: Option<usize>,
     }
 
     /// The ask of an `answer/` case that writes none.
@@ -378,7 +379,13 @@ mod runner {
     fn response(answered: Answered) -> Response {
         let headers = Headers::received(answered.headers);
         match answered.body {
-            Json::Null => Response::new(answered.status, headers, " ").within(0),
+            Json::Null => Response {
+                body: None,
+                most: answered
+                    .most_bytes
+                    .expect("a body longer than is read names the most bytes read"),
+                ..Response::new(answered.status, headers, "")
+            },
             Json::String(text) => Response::new(answered.status, headers, text),
             body => Response::new(answered.status, headers, body.to_string()),
         }
@@ -462,9 +469,9 @@ mod runner {
         }
     }
 
-    /// An error as a vector expects it: its kind, and the places it names,
+    /// An error as a vector expects it: its kind, the places it names,
     /// the root's pointer, which is empty, left out, as a place is never
-    /// empty.
+    /// empty, and the most bytes that were read of an answer too long.
     fn refused(error: &Error) -> Json {
         let mut expected = json!({ "error": error.kind() });
         if let Some(wait) = error.wait() {
@@ -475,6 +482,9 @@ mod runner {
         }
         if let Some(keyword) = error.keyword() {
             expected["keyword"] = json!(keyword);
+        }
+        if let Some(most) = error.most() {
+            expected["most_bytes"] = json!(most);
         }
         expected
     }

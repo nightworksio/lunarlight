@@ -259,8 +259,20 @@ fn an_image_is_written_each_provider_s_way() {
 #[test]
 fn an_answer_longer_than_is_read_or_not_utf8_is_refused() {
     let call = Api::gemini().call(&ask()).unwrap();
-    let cut = Response::new(200, Headers::new(), "{}").within(0);
-    assert_eq!(call.read(&cut).unwrap_err().reason(), Kind::TooLong);
+    let cut = Response::new(200, Headers::new(), "{}").within(1);
+    let refused = call.read(&cut).unwrap_err();
+    assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, Some(1)));
+    assert_eq!(
+        refused.to_string(),
+        "the provider's answer is longer than is read, which is 1 bytes"
+    );
+    // A body kept whole but longer than the limits read names theirs.
+    let small = Api::gemini()
+        .limits(crate::Limits::default().answer(1))
+        .call(&ask())
+        .unwrap();
+    let over = Response::new(200, Headers::new(), "{}");
+    assert_eq!(small.read(&over).unwrap_err().most(), Some(1));
     let bytes = Response::new(200, Headers::new(), vec![0xff, 0xfe]);
     assert_eq!(call.read(&bytes).unwrap_err().reason(), Kind::Malformed);
     let deep = Api::gemini()

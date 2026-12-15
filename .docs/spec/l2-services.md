@@ -621,7 +621,8 @@ whose work is another service's requests and answers; the others are in
   provider, a prompt too long, a rejected request, a failure on the
   provider's side, a refusal by the model or its safety layer, an answer
   cut off, not JSON or off the schema (with its pointer and keyword), and
-  an answer too long, too deep or malformed. What an error quotes is
+  an answer too long (with the limit that held, `Error::most`), too deep
+  or malformed. What an error quotes is
   withheld and bounded, and the place of an answer off its schema is made
   only of the schema's property names and indexes, never a key the model
   wrote.

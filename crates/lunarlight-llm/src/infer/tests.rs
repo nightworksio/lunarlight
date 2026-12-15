@@ -114,13 +114,8 @@ fn an_inference_shows_no_prompt() {
 fn what_a_binding_handed_back_is_read_within_the_limits() {
     let small = Api::spin().limits(Limits::new().answer(8));
     let inference = small.infer(&ask("m")).unwrap();
-    assert_eq!(
-        inference
-            .read(br#"{"priority":"high"}"#)
-            .unwrap_err()
-            .reason(),
-        Kind::TooLong
-    );
+    let refused = inference.read(br#"{"priority":"high"}"#).unwrap_err();
+    assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, Some(8)));
     let exact = Api::spin()
         .limits(Limits::new().answer(19))
         .infer(&ask("m"))

@@ -218,12 +218,13 @@ impl Inference {
     /// What `answered` says, read as its host writes it.
     fn said(&self, answered: &[u8]) -> Result<Said, Error> {
         if answered.len() > self.limits.most_answer() {
-            return Err(Error::new(Kind::TooLong));
+            return Err(Error::too_long(self.limits.most_answer()));
         }
         let text = std::str::from_utf8(answered).map_err(|_| Error::new(Kind::Malformed))?;
         match self.inputs {
             Inputs::Json(_) => {
-                let envelope = json(text, &self.limits).map_err(Error::new)?;
+                let envelope =
+                    json(text, &self.limits).map_err(|kind| Error::read(kind, &self.limits))?;
                 workers::said(envelope, self.format, &self.limits)
             }
             Inputs::Prompt(_) => Ok(spin::said(text)),
