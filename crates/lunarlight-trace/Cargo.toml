@@ -1,0 +1,50 @@
+[package]
+name = "lunarlight-trace"
+description = "Traces, metrics and logs as OpenTelemetry carries them: W3C Trace Context, OTLP in JSON and protobuf, and Prometheus text, each attribute through a redactor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# Every error explains itself as a `lunarlight_problem::Problem`. Off by
+# default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-http/problem"]
+
+[dependencies]
+# The time each span begins and ends at, a log record is written at and a
+# metric's points are read at.
+lunarlight-clock.workspace = true
+# The request an export is sent as, the port it is sent through, the
+# headers a trace is read from and carried on in, and a client that carries
+# a trace on to every request it sends.
+lunarlight-http.workspace = true
+# The one way a string is quoted in JSON, and a double written as
+# ECMAScript writes it, which an export and Prometheus text are written
+# with.
+lunarlight-json.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The source of random bytes each trace's and span's id is drawn from.
+lunarlight-rand.workspace = true
+# The collector's address and headers, each of which may carry a
+# credential.
+lunarlight-secret.workspace = true
+# The value an attribute is handed to the redactor as, and a collector's
+# answer in JSON read.
+serde_json.workspace = true
+
+[dev-dependencies]
+# The instants the vectors' spans begin and end at.
+jiff.workspace = true
+# The fakes: a clock, random bytes, and a collector that answers what a
+# test scripted; every vector answered, and the names the twins read from
+# tables.json.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "tables", "vectors"] }
+# A vector's input read.
+serde = { workspace = true, features = ["derive", "std"] }
+
+[lints]
+workspace = true

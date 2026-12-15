@@ -140,6 +140,9 @@ pub use lunarlight_socket as socket;
 #[cfg(feature = "sse")]
 pub use lunarlight_sse as sse;
 
+#[cfg(feature = "trace")]
+pub use lunarlight_trace as trace;
+
 #[cfg(feature = "version")]
 pub use lunarlight_version as version;
 

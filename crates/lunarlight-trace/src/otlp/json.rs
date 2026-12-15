@@ -1,0 +1,168 @@
+//! What a service says of its work written as an OTLP export in JSON, as
+//! OTLP over HTTP carries it.
+//!
+//! Ids are written as hexadecimal digits and the enums as their numbers,
+//! as OTLP's JSON has them, and a 64-bit integer as its digits in a string,
+//! as proto3's JSON writes one. A field that holds its default is left
+//! out. A double is written as ECMAScript writes it, and one that is no
+//! number as the name proto3's JSON gives it, in a string.
+
+use std::fmt::Write as _;
+
+use lunarlight_json::quote_into;
+
+use crate::attribute::{Attribute, Value, unfinite};
+use crate::otlp::{Resource, Scope};
+use crate::span::{SpanRecord, Status};
+
+/// The flag of a span's flags that says whether its parent's remoteness is
+/// known, which it always is here.
+pub(crate) const KNOWS_REMOTE: u32 = 0x100;
+
+/// The flag of a span's flags that says its parent is another service's.
+pub(crate) const REMOTE: u32 = 0x200;
+
+/// `spans` of the service `resource` says, written down by `scope`, as one
+/// export of traces: one resource, one scope, and the spans in their order.
+#[must_use]
+pub fn traces(resource: &Resource, scope: &Scope, spans: &[SpanRecord]) -> String {
+    let mut out = String::from(r#"{"resourceSpans":[{"#);
+    write_resource(&mut out, resource);
+    out.push_str(r#","scopeSpans":[{"#);
+    write_scope(&mut out, scope);
+    out.push_str(r#","spans":["#);
+    for (place, span) in spans.iter().enumerate() {
+        if place > 0 {
+            out.push(',');
+        }
+        write_span(&mut out, span);
+    }
+    out.push_str("]}]}]}");
+    out
+}
+
+/// `"resource":{…}`, written onto the end of `out`.
+pub(crate) fn write_resource(out: &mut String, resource: &Resource) {
+    out.push_str(r#""resource":{"attributes":"#);
+    attributes(out, resource.attributes());
+    out.push('}');
+}
+
+/// `"scope":{…}`, written onto the end of `out`.
+pub(crate) fn write_scope(out: &mut String, scope: &Scope) {
+    out.push_str(r#""scope":{"name":"#);
+    quote_into(out, scope.name());
+    if let Some(version) = scope.version_said() {
+        out.push_str(r#","version":"#);
+        quote_into(out, version);
+    }
+    out.push('}');
+}
+
+/// The flags OTLP writes of `span`: the trace's own, and whether its
+/// parent is another service's, which is always known here.
+pub(crate) fn span_flags(span: &SpanRecord) -> u32 {
+    let mut flags = KNOWS_REMOTE | u32::from(span.context().flags());
+    if span.parent_is_remote() {
+        flags |= REMOTE;
+    }
+    flags
+}
+
+/// `span`, written onto the end of `out`.
+fn write_span(out: &mut String, span: &SpanRecord) {
+    let context = span.context();
+    let _ = write!(
+        out,
+        r#"{{"traceId":"{}","spanId":"{}""#,
+        context.trace_id(),
+        context.span_id()
+    );
+    if !context.state().is_empty() {
+        out.push_str(r#","traceState":"#);
+        quote_into(out, &context.state().to_string());
+    }
+    if let Some(parent) = span.parent() {
+        let _ = write!(out, r#","parentSpanId":"{parent}""#);
+    }
+    let _ = write!(out, r#","flags":{},"name":"#, span_flags(span));
+    quote_into(out, span.name());
+    let _ = write!(
+        out,
+        r#","kind":{},"startTimeUnixNano":"{}","endTimeUnixNano":"{}""#,
+        span.kind().number(),
+        span.start(),
+        span.end()
+    );
+    if !span.attributes().is_empty() {
+        out.push_str(r#","attributes":"#);
+        attributes(out, span.attributes());
+    }
+    if span.dropped() > 0 {
+        let _ = write!(out, r#","droppedAttributesCount":{}"#, span.dropped());
+    }
+    match span.status() {
+        Status::Unset => {}
+        Status::Error(words) if !words.is_empty() => {
+            out.push_str(r#","status":{"message":"#);
+            quote_into(out, words);
+            let _ = write!(out, r#","code":{}}}"#, span.status().number());
+        }
+        status => {
+            let _ = write!(out, r#","status":{{"code":{}}}"#, status.number());
+        }
+    }
+    out.push('}');
+}
+
+/// `list`, written onto the end of `out` as OTLP's list of key and value.
+pub(crate) fn attributes(out: &mut String, list: &[Attribute]) {
+    out.push('[');
+    for (place, attribute) in list.iter().enumerate() {
+        if place > 0 {
+            out.push(',');
+        }
+        out.push_str(r#"{"key":"#);
+        quote_into(out, attribute.key());
+        out.push_str(r#","value":"#);
+        value(out, attribute.value());
+        out.push('}');
+    }
+    out.push(']');
+}
+
+/// `value`, written onto the end of `out` as OTLP's `AnyValue`.
+pub(crate) fn value(out: &mut String, value: &Value) {
+    match value {
+        Value::Text(text) => {
+            out.push_str(r#"{"stringValue":"#);
+            quote_into(out, text);
+            out.push('}');
+        }
+        Value::Bool(value) => {
+            let _ = write!(out, r#"{{"boolValue":{value}}}"#);
+        }
+        Value::Int(value) => {
+            let _ = write!(out, r#"{{"intValue":"{value}"}}"#);
+        }
+        Value::Double(value) => {
+            out.push_str(r#"{"doubleValue":"#);
+            double(out, *value);
+            out.push('}');
+        }
+    }
+}
+
+/// The double `value`, written onto the end of `out`: its digits, or the
+/// name proto3's JSON gives one that is no number, in a string.
+pub(crate) fn double(out: &mut String, value: f64) {
+    match lunarlight_json::number(value) {
+        Some(digits) => out.push_str(&digits),
+        None => {
+            let _ = write!(out, r#""{}""#, unfinite(value));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

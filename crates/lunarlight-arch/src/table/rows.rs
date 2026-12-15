@@ -194,6 +194,19 @@ pub(super) const ROWS: &[Component] = &[
         siblings: &[PROBLEM, "lunarlight-json", "lunarlight-http"],
         ..core("lunarlight-schema", Layer::Values)
     },
+    // Traces, metrics and logs as OpenTelemetry carries them, each
+    // attribute through a redactor it names by a trait of its own, so that
+    // `redact`, above it, is one. It converts its errors behind the same
+    // feature; an export is a request of `http`'s, sent through its port,
+    // and a trace is read from a request's headers and carried on in them;
+    // and it quotes a string and writes a double as `json` does. Those are
+    // sideways edges SPEC 2.2 lists: neither `http` nor `json` names a crate
+    // of its layer but `problem`, which names none, so no circle can close
+    // through them.
+    Component {
+        siblings: &[PROBLEM, "lunarlight-http", "lunarlight-json"],
+        ..core("lunarlight-trace", Layer::Values)
+    },
     // Signing, verifying and sealing in pure Rust. The libraries it does
     // them with stay out of `crypto`, and out of the list of what a core
     // crate of the layer may name. It needs no runtime and no C compiler,

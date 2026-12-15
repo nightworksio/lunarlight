@@ -1,0 +1,111 @@
+# lunarlight-trace
+
+Layer 1, values: traces as OpenTelemetry carries them, each attribute
+through a redactor first, so that nothing a service says of its work
+carries a credential.
+
+The crate reaches no runtime, and builds for both wasm32 targets: what
+it holds leaves through the host's own client, a value of the
+`lunarlight_http::Http` port, and its clock and random bytes are the
+host's, through the ports of `lunarlight-clock` and `lunarlight-rand`.
+It names `lunarlight-http`, beside it, whose request an export is sent
+as and whose headers a trace is read from and carried on in, and
+`lunarlight-json`, the one way a string is quoted and a double is
+written in JSON; neither names a component of its layer but
+`lunarlight-problem`, which names none.
+
+## A service traced
+
+`Tracing` says how a service traces its work: its name, the collector
+its spans are sent to, and the redactor every text of a span passes
+through, a `Scrub`. Given the host's clock and random bytes, it starts
+a `Tracer`, which begins a `Span` for each piece of work, keeps it
+once it ends, and sends what it keeps through any client.
+
+```rust
+use lunarlight_http::{Headers, Method, Response};
+use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
+use lunarlight_trace::{Endpoint, Kind, Scrub, Tracing};
+
+/// A redactor that takes the one value this service knows is secret.
+struct Knowing;
+
+impl Scrub for Knowing {
+    fn text<'t>(&self, text: &'t str) -> std::borrow::Cow<'t, str> {
+        text.replace("hunter2", "[REDACTED]").into()
+    }
+
+    fn value(&self, value: &mut serde_json::Value) {
+        if let Some(object) = value.as_object_mut() {
+            for member in object.values_mut() {
+                if let Some(text) = member.as_str() {
+                    *member = self.text(text).into_owned().into();
+                }
+            }
+        }
+    }
+}
+
+const COLLECTOR: &str = "https://collector.example/v1/traces";
+let tracing = Tracing::new("notes", Endpoint::json(COLLECTOR), Knowing);
+let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+let tracer = tracing.start(clock, FakeRandom::seeded(7));
+
+let mut span = tracer.begin("read the note", Kind::Internal, None).ok_or("no bytes")?;
+span.set("note.owner", "hunter2");
+span.end();
+assert_eq!(tracer.pending(), 1);
+
+let took = Response::new(200, Headers::new(), "{}");
+let collector = ScriptedHttp::default().answering(Method::Post, COLLECTOR, took);
+assert_eq!(answered(tracer.flush(&collector))??, 1);
+let sent = String::from_utf8(collector.sent()[0].body.clone())?;
+assert!(sent.contains(r#""name":"read the note""#));
+assert!(!sent.contains("hunter2"));
+```
+
+## What is here
+
+- `SpanContext`: where a span stands in its trace, read from a
+  request's `traceparent` and `tracestate` with
+  `SpanContext::received`, and carried on to a request it sends with
+  `SpanContext::carried_by`, as W3C Trace Context has it; each read on
+  its own with `read_traceparent` and `TraceState::read`, and their
+  ids a `TraceId` and a `SpanId`.
+- `Tracing` and `Limits`: what a service traces with, and how much
+  it keeps, and `Tracer`, which begins each `Span` and keeps it,
+  once it ends, in a queue of a bounded length: a span that ends while
+  the queue is full is dropped and counted, as a request is never
+  slowed for its trace.
+- `Span`, of a `Kind`, which says what it is by attributes, each a
+  `Value`, and how it went by a `Status`. Each text it is told
+  passes through the redactor as it is told: an attribute as the member
+  of an object, so that a credential's key takes its value whole, and a
+  name and the words of a status as text. It is kept as a
+  `SpanRecord`, each of whose `Attribute`s has passed through one.
+- `Tracer::take`: what is held, written as the request that sends it
+  to the `Endpoint`, OTLP over HTTP; `Tracer::settle`, what its
+  answer says came of it, in `Counts`; and `Tracer::flush`, both
+  over a client of `lunarlight_http::Http`, an egress policy's among
+  them. `Tracer::due` says when a flush is worth it. What is written
+  is of one `Resource`, the service, and one `Scope`, the library
+  that wrote it down, and `otlp::json` writes it.
+
+With the `problem` feature, which is off by default, an
+`ExportError`, a `TraceparentError` and a `TraceStateError` each
+explain themselves as a `lunarlight_problem::Problem`.
+
+## Sending what is held
+
+The crate reaches no runtime, so nothing here sends in its own time:
+`Tracer::flush`, or `Tracer::take` and `Tracer::settle`, send by
+hand, where the host can do work that answers no one. Records that the
+collector does not take are counted as failed and not sent again, and
+`ExportError::may_pass` says whether to wait before the next.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

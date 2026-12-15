@@ -75,6 +75,7 @@ values = [
   "schema",
   "socket",
   "sse",
+  "trace",
   "version",
   "xml",
   "yaml",
@@ -271,6 +272,7 @@ problem = [
   "lunarlight-statement?/problem",
   "lunarlight-store?/problem",
   "lunarlight-token?/problem",
+  "lunarlight-trace?/problem",
   "lunarlight-version?/problem",
   "lunarlight-webauthn?/problem",
   "lunarlight-webhook?/problem",
@@ -307,6 +309,7 @@ store-postgres = ["dep:lunarlight-store-postgres"]
 store-spin = ["dep:lunarlight-store-spin"]
 store-sqlite = ["dep:lunarlight-store-sqlite"]
 token = ["dep:lunarlight-token"]
+trace = ["dep:lunarlight-trace"]
 units = ["dep:lunarlight-units"]
 version = ["dep:lunarlight-version"]
 webauthn = ["dep:lunarlight-webauthn"]
@@ -394,6 +397,7 @@ lunarlight-store-forge = { workspace = true, optional = true }
 lunarlight-store-js = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
+lunarlight-trace = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-version = { workspace = true, optional = true }
 lunarlight-webauthn = { workspace = true, optional = true }
