@@ -7,7 +7,7 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::problem;
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, text, told,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, place, text, told,
 };
 
 /// The document of the problem the JSON at `problem` writes, and the exit
@@ -24,9 +24,10 @@ pub unsafe extern "C" fn lunarlight_problem_document(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `problem_len` bytes at `problem`.
         let problem = unsafe { text(problem, problem_len) }?;
-        answered(out, problem::document(problem)?)
+        Ok(answered(out, problem::document(problem)?))
     })
 }
 
@@ -44,9 +45,10 @@ pub unsafe extern "C" fn lunarlight_problem_folded(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `problems_len` bytes at `problems`.
         let problems = unsafe { text(problems, problems_len) }?;
-        answered(out, problem::folded(problems)?)
+        Ok(answered(out, problem::folded(problems)?))
     })
 }
 
@@ -64,9 +66,10 @@ pub unsafe extern "C" fn lunarlight_problem_explained(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `declared_len` bytes at `declared`.
         let declared = unsafe { text(declared, declared_len) }?;
-        told(out, problem::explained(declared)?)
+        Ok(told(out, problem::explained(declared)?))
     })
 }
 
@@ -84,8 +87,9 @@ pub unsafe extern "C" fn lunarlight_problem_retry(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `retry_len` bytes at `retry`.
         let retry = unsafe { text(retry, retry_len) }?;
-        answered(out, problem::retry(retry)?)
+        Ok(answered(out, problem::retry(retry)?))
     })
 }

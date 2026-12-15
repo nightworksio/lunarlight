@@ -12,7 +12,8 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::egress::Egress;
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, called, handed, held, secrets, text,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, called, handed, held, place, secrets,
+    text,
 };
 use crate::secret::LunarlightSecrets;
 use crate::task::{self, LunarlightTask};
@@ -33,9 +34,10 @@ pub unsafe extern "C" fn lunarlight_egress_new(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `policy_len` bytes at `policy`.
         let policy = unsafe { text(policy, policy_len) }?;
-        handed(out, LunarlightEgress(Egress::new(policy)?))
+        Ok(handed(out, LunarlightEgress(Egress::new(policy)?)))
     })
 }
 
@@ -56,6 +58,8 @@ pub unsafe extern "C" fn lunarlight_egress_dialing(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
+        let task = place(task)?;
         let egress = held(egress, "the policy")?;
         // SAFETY: the caller lends `dial_len` bytes at `dial`.
         let dial = unsafe { text(dial, dial_len) }?;
@@ -84,6 +88,8 @@ pub unsafe extern "C" fn lunarlight_egress_opening(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
+        let task = place(task)?;
         let egress = held(egress, "the policy")?;
         // SAFETY: the caller lends `handshake_len` bytes at `handshake`.
         let handshake = unsafe { text(handshake, handshake_len) }?;

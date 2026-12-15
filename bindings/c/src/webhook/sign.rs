@@ -9,7 +9,7 @@ use std::ptr;
 use lunarlight_bridge::webhook;
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, refused,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, place, refused,
     secrets, text,
 };
 use crate::secret::LunarlightSecrets;
@@ -32,13 +32,14 @@ pub unsafe extern "C" fn lunarlight_webhook_sign(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
         // SAFETY: the caller lends `body_len` bytes at `body`.
         let body = unsafe { bytes(body, body_len) }?;
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
-        answered(out, webhook::sign(request, body, &secrets)?)
+        Ok(answered(out, webhook::sign(request, body, &secrets)?))
     })
 }
 

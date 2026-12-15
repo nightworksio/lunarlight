@@ -16,7 +16,7 @@ use lunarlight_bridge::secret::Secret;
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
-    called, handed, held, text_or_none, told,
+    called, handed, held, place, text_or_none, told,
 };
 
 /// A secret's value, with the name its configuration gives it where it has
@@ -52,11 +52,12 @@ pub unsafe extern "C" fn lunarlight_secret_new(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `value_len` bytes at `value`.
         let value = unsafe { bytes(value, value_len) }?;
         // SAFETY: the caller lends `name_len` bytes at `name`, or no name.
         let name = unsafe { text_or_none(name, name_len) }?;
-        handed(out, LunarlightSecret(Secret::new(value, name)))
+        Ok(handed(out, LunarlightSecret(Secret::new(value, name))))
     })
 }
 
@@ -73,11 +74,12 @@ pub extern "C" fn lunarlight_secret_with_expires(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let secret = held(secret, "the secret")?;
-        handed(
+        Ok(handed(
             out,
             LunarlightSecret(secret.0.clone().with_expires(expires)),
-        )
+        ))
     })
 }
 
@@ -90,8 +92,9 @@ pub extern "C" fn lunarlight_secret_name(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let secret = held(secret, "the secret")?;
-        answered_or_none(out, secret.0.name())
+        Ok(answered_or_none(out, secret.0.name()))
     })
 }
 
@@ -105,8 +108,9 @@ pub extern "C" fn lunarlight_secret_expose(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let secret = held(secret, "the secret")?;
-        answered(out, secret.0.expose())
+        Ok(answered(out, secret.0.expose()))
     })
 }
 
@@ -119,8 +123,9 @@ pub extern "C" fn lunarlight_secret_redacted(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let secret = held(secret, "the secret")?;
-        answered(out, secret.0.redacted())
+        Ok(answered(out, secret.0.redacted()))
     })
 }
 
@@ -135,9 +140,10 @@ pub extern "C" fn lunarlight_secret_same(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let secret = held(secret, "the secret")?;
         let other = held(other, "the other secret")?;
-        told(out, secret.0.same(&other.0))
+        Ok(told(out, secret.0.same(&other.0)))
     })
 }
 

@@ -8,7 +8,7 @@ use lunarlight_bridge::statement;
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
-    called, text,
+    called, place, text,
 };
 
 /// The format the bytes at `bytes` are in, by its name, without reading the
@@ -25,9 +25,10 @@ pub unsafe extern "C" fn lunarlight_statement_detect(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
         let bytes = unsafe { self::bytes(bytes, bytes_len) }?;
-        answered_or_none(out, statement::detect(bytes))
+        Ok(answered_or_none(out, statement::detect(bytes)))
     })
 }
 
@@ -37,7 +38,10 @@ pub extern "C" fn lunarlight_statement_formats(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || answered(out, statement::formats()))
+    called(failure, || {
+        let out = place(out)?;
+        Ok(answered(out, statement::formats()))
+    })
 }
 
 /// The format the text at `name` names, by the name it has in every
@@ -54,9 +58,10 @@ pub unsafe extern "C" fn lunarlight_statement_format(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `name_len` bytes at `name`.
         let name = unsafe { text(name, name_len) }?;
-        answered(out, statement::format(name)?)
+        Ok(answered(out, statement::format(name)?))
     })
 }
 
@@ -97,10 +102,11 @@ pub unsafe extern "C" fn lunarlight_statement_read(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
         let bytes = unsafe { self::bytes(bytes, bytes_len) }?;
         // SAFETY: the caller lends `options_len` bytes at `options`.
         let options = unsafe { text(options, options_len) }?;
-        answered(out, statement::read_statements(bytes, options)?)
+        Ok(answered(out, statement::read_statements(bytes, options)?))
     })
 }

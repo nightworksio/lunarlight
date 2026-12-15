@@ -12,7 +12,7 @@ use lunarlight_c::messageformat::{
 use serde_json::{Value, json};
 
 use super::surface::messageformat::{Message, PluralForms, PluralRules};
-use super::surface::{Step, called};
+use super::surface::{Out, Step, called};
 use super::{NOT_UTF8, NOWHERE, answered, declined, said};
 
 /// A request that names the function `shop:price`, written as a C caller
@@ -114,10 +114,18 @@ fn a_message_written_with_nowhere_for_its_task_or_of_no_text_is_refused() {
         }
     });
     assert_eq!(said(&declined(nowhere)), ("request", NOWHERE));
+    let mut task = Out::uninit();
     let unread = called(|out, failure| {
         // SAFETY: the request is lent for the call.
         unsafe {
-            lunarlight_message_format(message.0.lent(), NOT_UTF8.as_ptr(), 2, out, None, failure)
+            lunarlight_message_format(
+                message.0.lent(),
+                NOT_UTF8.as_ptr(),
+                2,
+                out,
+                Some(&mut task),
+                failure,
+            )
         }
     });
     assert_eq!(

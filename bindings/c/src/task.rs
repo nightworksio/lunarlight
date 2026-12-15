@@ -22,20 +22,19 @@ use crate::abi::{
 pub struct LunarlightTask(Task<String>);
 
 /// What the step `step` makes comes to: the answer handed over where `out`
-/// points, or the task written where `task` points.
+/// points, or the task written where `task` points, each of which [`place`]
+/// found before the step was taken.
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `request` where `out` or `task` is null, and the
-/// step's own.
+/// The step's own.
 pub(crate) fn stepped(
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
-    task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
+    out: &mut MaybeUninit<LunarlightBuffer>,
+    task: &mut MaybeUninit<Option<Box<LunarlightTask>>>,
     step: impl FnOnce() -> Step<String>,
 ) -> Result<LunarlightStatus, Failure> {
-    let (out, task) = (place(out)?, place(task)?);
     match step() {
-        Step::Done(done) => answered(Some(out), done?),
+        Step::Done(done) => Ok(answered(out, done?)),
         Step::Asks(asks) => {
             task.write(Some(Box::new(LunarlightTask(asks))));
             Ok(LunarlightStatus::Asks)
@@ -51,7 +50,11 @@ pub extern "C" fn lunarlight_task_question(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        told(out, LunarlightStr::of(held(task, "the task")?.0.question()))
+        let out = place(out)?;
+        Ok(told(
+            out,
+            LunarlightStr::of(held(task, "the task")?.0.question()),
+        ))
     })
 }
 
@@ -75,6 +78,8 @@ pub unsafe extern "C" fn lunarlight_task_answer(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
+        let next = place(next)?;
         let LunarlightTask(task) = *held(task, "the task")?;
         // SAFETY: the caller lends `answer_len` bytes at `answer`.
         let answer = unsafe { text(answer, answer_len) }?;

@@ -13,7 +13,7 @@ use lunarlight_bridge::webhook::{self, IdToken};
 use super::LunarlightVerified;
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
-    called, handed, held, secrets, text, told,
+    called, handed, held, place, secrets, text, told,
 };
 use crate::secret::LunarlightSecrets;
 
@@ -35,9 +35,10 @@ pub unsafe extern "C" fn lunarlight_webhook_is_token_algorithm(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `name_len` bytes at `name`.
         let name = unsafe { text(name, name_len) }?;
-        told(out, webhook::is_token_algorithm(name))
+        Ok(told(out, webhook::is_token_algorithm(name)))
     })
 }
 
@@ -56,12 +57,13 @@ pub unsafe extern "C" fn lunarlight_webhook_check_id_token(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
         let token = webhook::check_id_token(request, &secrets)?;
-        handed(out, LunarlightIdToken(token))
+        Ok(handed(out, LunarlightIdToken(token)))
     })
 }
 
@@ -81,11 +83,12 @@ pub unsafe extern "C" fn lunarlight_webhook_screen_id_token(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
-        answered(out, webhook::screen_id_token(request, &secrets)?)
+        Ok(answered(out, webhook::screen_id_token(request, &secrets)?))
     })
 }
 
@@ -106,12 +109,13 @@ pub unsafe extern "C" fn lunarlight_webhook_check_bot_framework(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
         let token = webhook::check_bot_framework(request, &secrets)?;
-        handed(out, LunarlightIdToken(token))
+        Ok(handed(out, LunarlightIdToken(token)))
     })
 }
 
@@ -132,11 +136,15 @@ pub unsafe extern "C" fn lunarlight_webhook_bot_framework_endorsement(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `jwks_len` bytes at `jwks`.
         let jwks = unsafe { bytes(jwks, jwks_len) }?;
         // SAFETY: the caller lends `channel_len` bytes at `channel`.
         let channel = unsafe { text(channel, channel_len) }?;
-        answered(out, webhook::bot_framework_endorsement(jwks, channel)?)
+        Ok(answered(
+            out,
+            webhook::bot_framework_endorsement(jwks, channel)?,
+        ))
     })
 }
 
@@ -148,7 +156,8 @@ pub extern "C" fn lunarlight_id_token_said(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        answered(out, held(token, "the token")?.0.said())
+        let out = place(out)?;
+        Ok(answered(out, held(token, "the token")?.0.said()))
     })
 }
 
@@ -167,10 +176,11 @@ pub unsafe extern "C" fn lunarlight_id_token_claim(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let token = held(token, "the token")?;
         // SAFETY: the caller lends `name_len` bytes at `name`.
         let name = unsafe { text(name, name_len) }?;
-        answered_or_none(out, token.0.claim(name))
+        Ok(answered_or_none(out, token.0.claim(name)))
     })
 }
 
@@ -182,8 +192,9 @@ pub extern "C" fn lunarlight_id_token_verified(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let verified = held(token, "the token")?.0.verified();
-        handed(out, LunarlightVerified(verified))
+        Ok(handed(out, LunarlightVerified(verified)))
     })
 }
 

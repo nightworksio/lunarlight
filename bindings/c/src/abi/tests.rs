@@ -177,23 +177,22 @@ fn numbers_are_read_only_from_where_a_number_may_start() {
 fn an_answer_that_is_absent_is_a_buffer_of_nothing() {
     let mut out = MaybeUninit::uninit();
     assert_eq!(
-        answered_or_none(Some(&mut out), None::<Vec<u8>>),
-        Ok(LunarlightStatus::Done)
+        answered_or_none(&mut out, None::<Vec<u8>>),
+        LunarlightStatus::Done
     );
     // SAFETY: a call that is done wrote its answer.
     let none = unsafe { out.assume_init_read() };
     assert!(none.ptr.is_null());
     assert_eq!(none.len, 0);
     assert_eq!(
-        answered_or_none(Some(&mut out), Some("hi")),
-        Ok(LunarlightStatus::Done)
+        answered_or_none(&mut out, Some("hi")),
+        LunarlightStatus::Done
     );
     // SAFETY: a call that is done wrote its answer.
     let some = unsafe { out.assume_init() };
     assert_eq!(some.len, 2);
     // SAFETY: the buffer is the library's, and is freed once.
     unsafe { lunarlight_buffer_free(some.ptr, some.len) };
-    assert!(answered_or_none(None, Some("hi")).is_err());
 }
 
 #[test]
@@ -237,8 +236,21 @@ fn a_handle_that_is_not_there_is_named_where_it_is_refused() {
     );
     assert_eq!(held(Some(7), "the number"), Ok(7));
     let mut out = MaybeUninit::uninit();
-    assert_eq!(handed(Some(&mut out), 5_u8), Ok(LunarlightStatus::Done));
+    assert_eq!(handed(&mut out, 5_u8), LunarlightStatus::Done);
     // SAFETY: a call that is done wrote its answer.
     assert_eq!(unsafe { out.assume_init() }.as_deref(), Some(&5));
-    assert!(handed(None, 5_u8).is_err());
+}
+
+#[test]
+fn an_answer_with_nowhere_to_go_is_refused() {
+    let refused = place(None::<&mut MaybeUninit<u8>>).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        (
+            Failure::REQUEST,
+            "the pointer the answer is written to is null"
+        )
+    );
+    let mut out = MaybeUninit::<u8>::uninit();
+    assert!(place(Some(&mut out)).is_ok());
 }

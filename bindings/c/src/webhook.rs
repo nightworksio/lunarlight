@@ -26,7 +26,7 @@ use lunarlight_bridge::webhook::{self, Verified};
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed, held,
-    refused, secrets, text,
+    place, refused, secrets, text,
 };
 use crate::secret::LunarlightSecrets;
 use crate::task::{self, LunarlightTask};
@@ -40,7 +40,10 @@ pub extern "C" fn lunarlight_webhook_vendors(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || answered(out, webhook::vendors()))
+    called(failure, || {
+        let out = place(out)?;
+        Ok(answered(out, webhook::vendors()))
+    })
 }
 
 /// Verifies the delivery the JSON at `request` describes, whose body is the
@@ -61,6 +64,7 @@ pub unsafe extern "C" fn lunarlight_webhook_verify(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
         // SAFETY: the caller lends `body_len` bytes at `body`.
@@ -68,7 +72,7 @@ pub unsafe extern "C" fn lunarlight_webhook_verify(
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
         let verified = webhook::verify(request, body, &secrets)?;
-        handed(out, LunarlightVerified(verified))
+        Ok(handed(out, LunarlightVerified(verified)))
     })
 }
 
@@ -87,12 +91,13 @@ pub unsafe extern "C" fn lunarlight_webhook_verify_token(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
         // SAFETY: the caller lends the handles `secrets` points to.
         let secrets = unsafe { self::secrets(secrets) }?;
         let verified = webhook::verify_token(request, &secrets)?;
-        handed(out, LunarlightVerified(verified))
+        Ok(handed(out, LunarlightVerified(verified)))
     })
 }
 
@@ -124,7 +129,8 @@ pub extern "C" fn lunarlight_verified_proven(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        answered(out, held(verified, "the delivery")?.0.proven())
+        let out = place(out)?;
+        Ok(answered(out, held(verified, "the delivery")?.0.proven()))
     })
 }
 
@@ -149,6 +155,8 @@ pub unsafe extern "C" fn lunarlight_verified_once(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
+        let task = place(task)?;
         let verified = held(verified, "the delivery")?;
         // SAFETY: the caller lends `until_len` bytes at `until`.
         let until = unsafe { text(until, until_len) }?;
@@ -172,6 +180,8 @@ pub extern "C" fn lunarlight_verified_release(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
+        let task = place(task)?;
         let verified = held(verified, "the delivery")?;
         task::stepped(out, task, || {
             verified.0.release().map(|()| "null".to_owned())
@@ -228,8 +238,9 @@ pub unsafe extern "C" fn lunarlight_webhook_timing(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `name_len` bytes at `name`.
         let name = unsafe { text(name, name_len) }?;
-        answered(out, webhook::timing(name)?)
+        Ok(answered(out, webhook::timing(name)?))
     })
 }

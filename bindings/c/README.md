@@ -125,7 +125,9 @@ bytes are readable for their length and not written while the call
 reads them, an out-parameter is writable, and a handle is one the
 library handed over and has not freed. A buffer, a failure and a handle
 are freed once, and used no more. A null pointer where an answer is
-needed is a failure of kind `request`, and never read.
+needed is a failure of kind `request`, and never read: the call refuses
+it before it reads or does anything else, so a stream, a replay or a
+handle it was lent is as it was.
 
 ## Vectors
 

@@ -15,8 +15,8 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::cassette::{Cassette, Recorder, Replay};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, secrets,
-    text,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, place,
+    secrets, text,
 };
 use crate::redact::learned::LunarlightTold;
 use crate::secret::LunarlightSecrets;
@@ -49,11 +49,15 @@ pub unsafe extern "C" fn lunarlight_cassette_read(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { self::text(text, text_len) }?;
         // SAFETY: the caller lends `limits_len` bytes at `limits`.
         let limits = unsafe { self::text(limits, limits_len) }?;
-        handed(out, LunarlightCassette(Cassette::read(text, limits)?))
+        Ok(handed(
+            out,
+            LunarlightCassette(Cassette::read(text, limits)?),
+        ))
     })
 }
 
@@ -65,7 +69,8 @@ pub extern "C" fn lunarlight_cassette_exchanges(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        answered(out, held(cassette, "the cassette")?.0.exchanges())
+        let out = place(out)?;
+        Ok(answered(out, held(cassette, "the cassette")?.0.exchanges()))
     })
 }
 
@@ -77,7 +82,8 @@ pub extern "C" fn lunarlight_cassette_written(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        answered(out, held(cassette, "the cassette")?.0.written()?)
+        let out = place(out)?;
+        Ok(answered(out, held(cassette, "the cassette")?.0.written()?))
     })
 }
 
@@ -99,13 +105,14 @@ pub unsafe extern "C" fn lunarlight_cassette_scrubbed(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let cassette = held(cassette, "the cassette")?;
         // SAFETY: the caller lends `scrub_len` bytes at `scrub`.
         let scrub = unsafe { text(scrub, scrub_len) }?;
         // SAFETY: the caller lends the handles of `secrets`.
         let secrets = unsafe { self::secrets(secrets) }?;
         let scrubbed = cassette.0.scrubbed(scrub, &secrets)?;
-        handed(out, LunarlightCassette(scrubbed))
+        Ok(handed(out, LunarlightCassette(scrubbed)))
     })
 }
 
@@ -130,10 +137,14 @@ pub unsafe extern "C" fn lunarlight_replay_new(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let cassette = held(cassette, "the cassette")?;
         // SAFETY: the caller lends `rules_len` bytes at `rules`.
         let rules = unsafe { text(rules, rules_len) }?;
-        handed(out, LunarlightReplay(Replay::new(&cassette.0, rules)?))
+        Ok(handed(
+            out,
+            LunarlightReplay(Replay::new(&cassette.0, rules)?),
+        ))
     })
 }
 
@@ -154,12 +165,13 @@ pub unsafe extern "C" fn lunarlight_replay_send(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let replay = held(replay, "the replay")?;
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
         // SAFETY: the caller lends the handles of `secrets`.
         let secrets = unsafe { self::secrets(secrets) }?;
-        answered(out, replay.0.send(request, &secrets)?)
+        Ok(answered(out, replay.0.send(request, &secrets)?))
     })
 }
 
@@ -201,13 +213,14 @@ pub unsafe extern "C" fn lunarlight_recorder_new(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `recording_len` bytes at `recording`.
         let recording = unsafe { text(recording, recording_len) }?;
         // SAFETY: the caller lends the handles of `secrets`.
         let secrets = unsafe { self::secrets(secrets) }?;
         let told = held(told, "the clock")?.0.clone();
         let recorder = Recorder::new(recording, &secrets, move || told.now())?;
-        handed(out, LunarlightRecorder(recorder))
+        Ok(handed(out, LunarlightRecorder(recorder)))
     })
 }
 
@@ -233,6 +246,8 @@ pub unsafe extern "C" fn lunarlight_recorder_send(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
+        let task = place(task)?;
         let recorder = held(recorder, "the recorder")?;
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
@@ -250,8 +265,9 @@ pub extern "C" fn lunarlight_recorder_cassette(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let cassette = held(recorder, "the recorder")?.0.cassette()?;
-        handed(out, LunarlightCassette(cassette))
+        Ok(handed(out, LunarlightCassette(cassette)))
     })
 }
 

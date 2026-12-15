@@ -12,7 +12,7 @@ use lunarlight_bridge::doctor::Report;
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called, handed,
-    held, secrets, text, text_or_none, told,
+    held, place, secrets, text, text_or_none, told,
 };
 use crate::secret::LunarlightSecrets;
 
@@ -35,11 +35,15 @@ pub unsafe extern "C" fn lunarlight_report_new(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `report_len` bytes at `report`.
         let report = unsafe { text(report, report_len) }?;
         // SAFETY: the caller lends the handles of `secrets`.
         let secrets = unsafe { self::secrets(secrets) }?;
-        handed(out, LunarlightReport(Report::new(report, &secrets)?))
+        Ok(handed(
+            out,
+            LunarlightReport(Report::new(report, &secrets)?),
+        ))
     })
 }
 
@@ -52,8 +56,9 @@ pub extern "C" fn lunarlight_report_status(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let status = held(report, "the report")?.0.status();
-        told(out, LunarlightStr::of(status))
+        Ok(told(out, LunarlightStr::of(status)))
     })
 }
 
@@ -68,7 +73,11 @@ pub extern "C" fn lunarlight_report_exit_code(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        told(out, held(report, "the report")?.0.exit_code(warn, fail))
+        let out = place(out)?;
+        Ok(told(
+            out,
+            held(report, "the report")?.0.exit_code(warn, fail),
+        ))
     })
 }
 
@@ -134,13 +143,14 @@ pub unsafe extern "C" fn lunarlight_report_sarif(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let report = held(report, "the report")?;
         // SAFETY: the caller lends `unplaced_len` bytes at `unplaced`, or
         // none.
         let unplaced = unsafe { text_or_none(unplaced, unplaced_len) }?;
         // SAFETY: the caller lends `root_len` bytes at `root`, or none.
         let root = unsafe { text_or_none(root, root_len) }?;
-        answered(out, report.0.sarif(unplaced, root))
+        Ok(answered(out, report.0.sarif(unplaced, root)))
     })
 }
 
@@ -160,11 +170,12 @@ pub unsafe extern "C" fn lunarlight_report_code_quality(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let report = held(report, "the report")?;
         // SAFETY: the caller lends `unplaced_len` bytes at `unplaced`, or
         // none.
         let unplaced = unsafe { text_or_none(unplaced, unplaced_len) }?;
-        answered(out, report.0.code_quality(unplaced))
+        Ok(answered(out, report.0.code_quality(unplaced)))
     })
 }
 
@@ -176,7 +187,8 @@ fn rendered(
     render: impl FnOnce(&Report) -> String,
 ) -> LunarlightStatus {
     called(failure, || {
-        answered(out, render(&held(report, "the report")?.0))
+        let out = place(out)?;
+        Ok(answered(out, render(&held(report, "the report")?.0)))
     })
 }
 

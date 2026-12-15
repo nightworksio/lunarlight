@@ -38,9 +38,10 @@ pub unsafe extern "C" fn lunarlight_tag_parse(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { bytes(text, text_len) }?;
-        handed(out, LunarlightTag(Tag::parse(text)?))
+        Ok(handed(out, LunarlightTag(Tag::parse(text)?)))
     })
 }
 
@@ -51,7 +52,10 @@ pub extern "C" fn lunarlight_tag_text(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || answered(out, held(tag, "the tag")?.0.text()))
+    called(failure, || {
+        let out = place(out)?;
+        Ok(answered(out, held(tag, "the tag")?.0.text()))
+    })
 }
 
 /// Its parts, as JSON.
@@ -61,7 +65,10 @@ pub extern "C" fn lunarlight_tag_parts(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || answered(out, held(tag, "the tag")?.0.parts()))
+    called(failure, || {
+        let out = place(out)?;
+        Ok(answered(out, held(tag, "the tag")?.0.parts()))
+    })
 }
 
 /// The one form of the tags that mean the same (RFC 5646, 4.5).
@@ -72,8 +79,9 @@ pub extern "C" fn lunarlight_tag_canonical(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let canonical = held(tag, "the tag")?.0.canonical();
-        handed(out, LunarlightTag(canonical))
+        Ok(handed(out, LunarlightTag(canonical)))
     })
 }
 
@@ -99,8 +107,9 @@ pub extern "C" fn lunarlight_tag_maximize(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let maximized = held(tag, "the tag")?.0.maximize()?;
-        handed(out, LunarlightTag(maximized))
+        Ok(handed(out, LunarlightTag(maximized)))
     })
 }
 
@@ -112,8 +121,9 @@ pub extern "C" fn lunarlight_tag_minimize(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let minimized = held(tag, "the tag")?.0.minimize()?;
-        handed(out, LunarlightTag(minimized))
+        Ok(handed(out, LunarlightTag(minimized)))
     })
 }
 
@@ -125,7 +135,11 @@ pub extern "C" fn lunarlight_tag_english_name(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        answered_or_none(out, held(tag, "the tag")?.0.english_name())
+        let out = place(out)?;
+        Ok(answered_or_none(
+            out,
+            held(tag, "the tag")?.0.english_name(),
+        ))
     })
 }
 
@@ -137,7 +151,8 @@ pub extern "C" fn lunarlight_tag_own_name(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        answered_or_none(out, held(tag, "the tag")?.0.own_name())
+        let out = place(out)?;
+        Ok(answered_or_none(out, held(tag, "the tag")?.0.own_name()))
     })
 }
 
@@ -155,12 +170,13 @@ pub unsafe extern "C" fn lunarlight_tag_named(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `name_len` bytes at `name`.
         let name = unsafe { bytes(name, name_len) }?;
-        told(
+        Ok(told(
             out,
             Tag::named(name).map(|tag| Box::new(LunarlightTag(tag))),
-        )
+        ))
     })
 }
 
@@ -172,8 +188,9 @@ pub extern "C" fn lunarlight_tag_direction(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let direction = held(tag, "the tag")?.0.direction();
-        told(out, LunarlightStr::of(direction))
+        Ok(told(out, LunarlightStr::of(direction)))
     })
 }
 
@@ -196,9 +213,10 @@ pub unsafe extern "C" fn lunarlight_locale_is_iso_639_1(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `code_len` bytes at `code`.
         let code = unsafe { bytes(code, code_len) }?;
-        told(out, locale::is_iso_639_1(code))
+        Ok(told(out, locale::is_iso_639_1(code)))
     })
 }
 
@@ -215,9 +233,10 @@ pub unsafe extern "C" fn lunarlight_range_parse(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { bytes(text, text_len) }?;
-        handed(out, LunarlightRange(Range::parse(text)?))
+        Ok(handed(out, LunarlightRange(Range::parse(text)?)))
     })
 }
 
@@ -229,8 +248,9 @@ pub extern "C" fn lunarlight_range_of(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let range = Range::of(&held(tag, "the tag")?.0);
-        handed(out, LunarlightRange(range))
+        Ok(handed(out, LunarlightRange(range)))
     })
 }
 
@@ -242,7 +262,8 @@ pub extern "C" fn lunarlight_range_text(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        answered(out, held(range, "the range")?.0.text())
+        let out = place(out)?;
+        Ok(answered(out, held(range, "the range")?.0.text()))
     })
 }
 
@@ -255,8 +276,9 @@ pub extern "C" fn lunarlight_range_matches(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let range = held(range, "the range")?;
-        told(out, range.0.matches(&held(tag, "the tag")?.0))
+        Ok(told(out, range.0.matches(&held(tag, "the tag")?.0)))
     })
 }
 
@@ -280,9 +302,10 @@ pub unsafe extern "C" fn lunarlight_locale_shortened(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { self::text(text, text_len) }?;
-        answered(out, locale::shortened(text))
+        Ok(answered(out, locale::shortened(text)))
     })
 }
 
@@ -302,11 +325,12 @@ pub unsafe extern "C" fn lunarlight_locale_filter(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `ranges_len` bytes at `ranges`.
         let ranges = unsafe { text(ranges, ranges_len) }?;
         // SAFETY: the caller lends `available_len` bytes at `available`.
         let available = unsafe { text(available, available_len) }?;
-        answered(out, locale::filter(ranges, available)?)
+        Ok(answered(out, locale::filter(ranges, available)?))
     })
 }
 
@@ -327,11 +351,12 @@ pub unsafe extern "C" fn lunarlight_locale_lookup(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `ranges_len` bytes at `ranges`.
         let ranges = unsafe { text(ranges, ranges_len) }?;
         // SAFETY: the caller lends `available_len` bytes at `available`.
         let available = unsafe { text(available, available_len) }?;
-        answered(out, locale::lookup(ranges, available)?)
+        Ok(answered(out, locale::lookup(ranges, available)?))
     })
 }
 
@@ -349,9 +374,10 @@ pub unsafe extern "C" fn lunarlight_locale_fallbacks(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `tags_len` bytes at `tags`.
         let tags = unsafe { text(tags, tags_len) }?;
-        answered(out, locale::fallbacks(tags)?)
+        Ok(answered(out, locale::fallbacks(tags)?))
     })
 }
 
@@ -369,9 +395,13 @@ pub unsafe extern "C" fn lunarlight_accept_language_read(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `header_len` bytes at `header`.
         let header = unsafe { bytes(header, header_len) }?;
-        handed(out, LunarlightAcceptLanguage(AcceptLanguage::read(header)))
+        Ok(handed(
+            out,
+            LunarlightAcceptLanguage(AcceptLanguage::read(header)),
+        ))
     })
 }
 
@@ -383,7 +413,8 @@ pub extern "C" fn lunarlight_accept_language_ranges(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        answered(out, held(accept, "the header")?.0.ranges())
+        let out = place(out)?;
+        Ok(answered(out, held(accept, "the header")?.0.ranges()))
     })
 }
 
@@ -395,7 +426,8 @@ pub extern "C" fn lunarlight_accept_language_refused(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        answered(out, held(accept, "the header")?.0.refused())
+        let out = place(out)?;
+        Ok(answered(out, held(accept, "the header")?.0.refused()))
     })
 }
 
@@ -414,10 +446,11 @@ pub unsafe extern "C" fn lunarlight_accept_language_lookup(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let accept = held(accept, "the header")?;
         // SAFETY: the caller lends `available_len` bytes at `available`.
         let available = unsafe { text(available, available_len) }?;
-        answered(out, accept.0.lookup(available)?)
+        Ok(answered(out, accept.0.lookup(available)?))
     })
 }
 
@@ -443,11 +476,15 @@ pub unsafe extern "C" fn lunarlight_locale_read_spelled(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `spelling_len` bytes at `spelling`.
         let spelling = unsafe { self::text(spelling, spelling_len) }?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { bytes(text, text_len) }?;
-        handed(out, LunarlightTag(locale::read_spelled(spelling, text)?))
+        Ok(handed(
+            out,
+            LunarlightTag(locale::read_spelled(spelling, text)?),
+        ))
     })
 }
 
@@ -466,9 +503,10 @@ pub unsafe extern "C" fn lunarlight_locale_read_any_spelled(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
+        let spelling = place(spelling)?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { bytes(text, text_len) }?;
-        let (out, spelling) = (place(out)?, place(spelling)?);
         let (tag, named) = locale::read_any_spelled(text)?;
         spelling.write(LunarlightStr::of(named));
         out.write(Some(Box::new(LunarlightTag(tag))));
@@ -490,10 +528,11 @@ pub unsafe extern "C" fn lunarlight_locale_write_spelled(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         // SAFETY: the caller lends `spelling_len` bytes at `spelling`.
         let spelling = unsafe { text(spelling, spelling_len) }?;
         let tag = held(tag, "the tag")?;
-        answered(out, locale::write_spelled(spelling, &tag.0)?)
+        Ok(answered(out, locale::write_spelled(spelling, &tag.0)?))
     })
 }
 

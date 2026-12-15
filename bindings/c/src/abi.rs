@@ -403,11 +403,7 @@ pub(crate) fn place<T>(out: Option<&mut MaybeUninit<T>>) -> Result<&mut MaybeUni
     out.ok_or_else(|| missing("the pointer the answer is written to"))
 }
 
-/// Writes `value` where `out` points.
-///
-/// # Errors
-///
-/// As [`place`].
+/// Writes `value` where `out` points, which [`place`] found.
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
@@ -417,33 +413,22 @@ pub(crate) fn place<T>(out: Option<&mut MaybeUninit<T>>) -> Result<&mut MaybeUni
     feature = "statement",
     feature = "webhook"
 ))]
-pub(crate) fn told<T>(
-    out: Option<&mut MaybeUninit<T>>,
-    value: T,
-) -> Result<LunarlightStatus, Failure> {
-    place(out)?.write(value);
-    Ok(LunarlightStatus::Done)
+pub(crate) fn told<T>(out: &mut MaybeUninit<T>, value: T) -> LunarlightStatus {
+    out.write(value);
+    LunarlightStatus::Done
 }
 
-/// Hands `bytes` over where `out` points.
-///
-/// # Errors
-///
-/// As [`place`].
+/// Hands `bytes` over where `out` points, which [`place`] found.
 pub(crate) fn answered(
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    out: &mut MaybeUninit<LunarlightBuffer>,
     bytes: impl Into<Vec<u8>>,
-) -> Result<LunarlightStatus, Failure> {
-    place(out)?.write(LunarlightBuffer::of(bytes.into()));
-    Ok(LunarlightStatus::Done)
+) -> LunarlightStatus {
+    out.write(LunarlightBuffer::of(bytes.into()));
+    LunarlightStatus::Done
 }
 
-/// Hands `bytes` over where `out` points, or the buffer that holds nothing
-/// where there are none.
-///
-/// # Errors
-///
-/// As [`place`].
+/// Hands `bytes` over where `out` points, which [`place`] found, or the
+/// buffer that holds nothing where there are none.
 #[cfg(any(
     feature = "locale",
     feature = "secret",
@@ -451,9 +436,9 @@ pub(crate) fn answered(
     feature = "webhook-id-token"
 ))]
 pub(crate) fn answered_or_none(
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    out: &mut MaybeUninit<LunarlightBuffer>,
     bytes: Option<impl Into<Vec<u8>>>,
-) -> Result<LunarlightStatus, Failure> {
+) -> LunarlightStatus {
     match bytes {
         Some(bytes) => answered(out, bytes),
         None => told(out, LunarlightBuffer::NONE),
@@ -477,21 +462,19 @@ pub(crate) unsafe fn refused(
     engine: impl FnOnce(&str, &str) -> Result<Failure, Failure>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let refusal = place(refusal)?;
         // SAFETY: this function's caller lends `kind_len` bytes at `kind`.
         let kind = unsafe { text(kind, kind_len) }?;
         // SAFETY: this function's caller lends `about_len` bytes at `about`.
         let about = unsafe { text(about, about_len) }?;
         let made = engine(kind, about)?;
-        place(refusal)?.write(LunarlightFailure::of(&made));
+        refusal.write(LunarlightFailure::of(&made));
         Ok(LunarlightStatus::Done)
     })
 }
 
-/// Hands `handle` over where `out` points, for the host to free.
-///
-/// # Errors
-///
-/// As [`place`].
+/// Hands `handle` over where `out` points, which [`place`] found, for the
+/// host to free.
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
@@ -499,10 +482,7 @@ pub(crate) unsafe fn refused(
     feature = "secret",
     feature = "webhook"
 ))]
-pub(crate) fn handed<H>(
-    out: Option<&mut MaybeUninit<Option<Box<H>>>>,
-    handle: H,
-) -> Result<LunarlightStatus, Failure> {
+pub(crate) fn handed<H>(out: &mut MaybeUninit<Option<Box<H>>>, handle: H) -> LunarlightStatus {
     told(out, Some(Box::new(handle)))
 }
 
@@ -517,12 +497,13 @@ pub extern "C" fn lunarlight_buffer_new(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
+        let out = place(out)?;
         let mut held = Vec::new();
         held.try_reserve_exact(len).map_err(|_| {
             Failure::new(Failure::REQUEST, "no buffer of that many bytes can be made")
         })?;
         held.resize(len, 0);
-        answered(out, held)
+        Ok(answered(out, held))
     })
 }
 
