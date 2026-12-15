@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-selected-actions",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "selected_actions": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

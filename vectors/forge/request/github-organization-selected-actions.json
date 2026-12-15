@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/github-organization-selected-actions",
+  "input": {
+    "forge": "github",
+    "call": {
+      "selected_actions": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/orgs/acme/actions/permissions/selected-actions",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

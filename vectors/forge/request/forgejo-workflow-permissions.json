@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-workflow-permissions",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "workflow_permissions": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-workflow-permissions",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "workflow_permissions": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

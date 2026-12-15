@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/github-actions-permissions-of-an-unknown-kind",
+  "input": {
+    "forge": "github",
+    "call": {
+      "actions_permissions": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"enabled\": true, \"allowed_actions\": \"verified_only\"}"
+  },
+  "expect": {
+    "ok": {
+      "enabled": true,
+      "selected_repositories": false,
+      "allowed": null,
+      "said": "verified_only",
+      "sha_pinning_required": false
+    }
+  }
+}

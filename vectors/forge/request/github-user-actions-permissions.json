@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-user-actions-permissions",
+  "input": {
+    "forge": "github",
+    "call": {
+      "actions_permissions": {
+        "user": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

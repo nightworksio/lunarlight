@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-workflow-permissions",
+  "input": {
+    "forge": "github",
+    "call": {
+      "workflow_permissions": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"default_workflow_permissions\": \"read\", \"can_approve_pull_request_reviews\": true}"
+  },
+  "expect": {
+    "ok": {
+      "writes": false,
+      "approves": true
+    }
+  }
+}

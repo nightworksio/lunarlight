@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-actions-permissions",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "actions_permissions": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

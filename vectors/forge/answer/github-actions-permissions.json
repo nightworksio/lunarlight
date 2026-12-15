@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/github-actions-permissions",
+  "input": {
+    "forge": "github",
+    "call": {
+      "actions_permissions": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"enabled\": true, \"allowed_actions\": \"selected\", \"selected_actions_url\": \"https://api.github.com/x\", \"sha_pinning_required\": true}"
+  },
+  "expect": {
+    "ok": {
+      "enabled": true,
+      "selected_repositories": false,
+      "allowed": "selected",
+      "said": "selected",
+      "sha_pinning_required": true
+    }
+  }
+}

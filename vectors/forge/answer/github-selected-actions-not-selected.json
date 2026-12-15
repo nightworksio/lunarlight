@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-selected-actions-not-selected",
+  "input": {
+    "forge": "github",
+    "call": {
+      "selected_actions": {}
+    },
+    "status": 409,
+    "headers": [],
+    "body": "{\"message\": \"allowed_actions is not set to selected\"}"
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

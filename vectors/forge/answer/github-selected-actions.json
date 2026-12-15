@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "answer/github-selected-actions",
+  "input": {
+    "forge": "github",
+    "call": {
+      "selected_actions": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"github_owned_allowed\": true, \"verified_allowed\": false, \"patterns_allowed\": [\"acme/*\", \"docker/login-action@v3\"]}"
+  },
+  "expect": {
+    "ok": {
+      "github_owned": true,
+      "verified": false,
+      "patterns": [
+        "acme/*",
+        "docker/login-action@v3"
+      ]
+    }
+  }
+}

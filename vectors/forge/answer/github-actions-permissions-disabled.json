@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/github-actions-permissions-disabled",
+  "input": {
+    "forge": "github",
+    "call": {
+      "actions_permissions": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"enabled\": false}"
+  },
+  "expect": {
+    "ok": {
+      "enabled": false,
+      "selected_repositories": false,
+      "allowed": null,
+      "said": null,
+      "sha_pinning_required": false
+    }
+  }
+}

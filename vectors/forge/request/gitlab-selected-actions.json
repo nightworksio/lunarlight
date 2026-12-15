@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-selected-actions",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "selected_actions": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

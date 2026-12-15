@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-actions-permissions-unsaid",
+  "input": {
+    "forge": "github",
+    "call": {
+      "actions_permissions": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"allowed_actions\": \"all\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

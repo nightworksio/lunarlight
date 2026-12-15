@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "answer/github-organization-actions-permissions",
+  "input": {
+    "forge": "github",
+    "call": {
+      "actions_permissions": {
+        "organization": "acme"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"enabled_repositories\": \"selected\", \"allowed_actions\": \"local_only\"}"
+  },
+  "expect": {
+    "ok": {
+      "enabled": true,
+      "selected_repositories": true,
+      "allowed": "local_only",
+      "said": "local_only",
+      "sha_pinning_required": false
+    }
+  }
+}

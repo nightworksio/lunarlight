@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-actions-permissions",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "actions_permissions": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

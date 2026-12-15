@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-workflow-permissions-unsaid",
+  "input": {
+    "forge": "github",
+    "call": {
+      "workflow_permissions": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"can_approve_pull_request_reviews\": true}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

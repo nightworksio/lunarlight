@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "answer/github-organization-actions-permissions-none",
+  "input": {
+    "forge": "github",
+    "call": {
+      "actions_permissions": {
+        "organization": "acme"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"enabled_repositories\": \"none\"}"
+  },
+  "expect": {
+    "ok": {
+      "enabled": false,
+      "selected_repositories": false,
+      "allowed": null,
+      "said": null,
+      "sha_pinning_required": false
+    }
+  }
+}
