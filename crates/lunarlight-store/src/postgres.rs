@@ -30,6 +30,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use jiff::SignedDuration;
 use lunarlight_secret::REDACTED;
 
 use crate::scan::{Lexeme, Tokens};
@@ -43,6 +44,14 @@ use crate::{Column, Dialect, Said, Statement, StoreError, Unreadable};
 /// others to it too, so that a timeout made for one wait can be given to
 /// any.
 pub const MOST_TIMEOUT: Duration = Duration::from_millis(2_147_483_647);
+
+/// [`MOST_TIMEOUT`] as a span of time on a clock, for a caller that holds
+/// its deadlines as `jiff` times: a lease, a lock or a job that is to end
+/// before the database gives up on it. A wait is written as a
+/// [`Duration`], as `lunarlight_clock`'s `Timeout` holds one, and a span
+/// between two times as a [`SignedDuration`], so both are kept, the same
+/// length.
+pub const MOST_TIMEOUT_SIGNED: SignedDuration = SignedDuration::from_millis(2_147_483_647);
 
 /// The classes of SQLSTATE whose errors are about the moment and not about
 /// the statement: a connection, a conflict with another transaction,

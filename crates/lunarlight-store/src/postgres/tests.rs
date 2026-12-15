@@ -240,4 +240,9 @@ fn the_longest_timeout_is_the_longest_statement_timeout_postgres_holds() {
         MOST_TIMEOUT.as_millis(),
         u128::from(i32::MAX.unsigned_abs())
     );
+    assert_eq!(MOST_TIMEOUT_SIGNED.as_millis(), i128::from(i32::MAX));
+    assert_eq!(
+        SignedDuration::try_from(MOST_TIMEOUT).ok(),
+        Some(MOST_TIMEOUT_SIGNED)
+    );
 }

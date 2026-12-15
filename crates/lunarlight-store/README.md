@@ -41,8 +41,11 @@ What is here:
   what may quote a value, with what the server said kept beside them,
   and the server's message before them where a backend is asked to
   quote it and it names no row's data; how many parameters a statement
-  has, counted in its text; and the refusal of a column of a type no
-  value holds, for every backend over Postgres to read alike.
+  has, counted in its text; the refusal of a column of a type no value
+  holds; and the longest timeout Postgres holds, as a wait
+  (`postgres::MOST_TIMEOUT`) and as a span of time on a clock
+  (`postgres::MOST_TIMEOUT_SIGNED`), for every backend over Postgres
+  to read alike.
 - `scan`, one reading of a text of SQL in either `Dialect`: where
   each statement ends, where it names a parameter, `$n` in both and
   `?n` in SQLite's, and what is text that ends nothing and names none,
