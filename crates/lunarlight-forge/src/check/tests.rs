@@ -369,3 +369,98 @@ fn gitlab_requires_a_pipeline_and_forgejo_its_contexts() {
     let (_, found) = asked(forgejo.required_checks("main").unwrap(), &[(200, off)]);
     assert_eq!(found.unwrap(), Some(Required::default()));
 }
+
+#[test]
+fn a_branch_names_its_head_its_protection_and_its_merge_queue() {
+    let github = Api::github().repository("a/b").unwrap();
+    let branch = r#"{"name":"main","commit":{"sha":"c1"},"protected":true}"#;
+    let rules = r#"[{"type":"required_status_checks"},
+        {"type":"merge_queue","parameters":{"merge_method":"SQUASH","grouping_strategy":"ALLGREEN"}},
+        {"type":"merge_queue","parameters":{"merge_method":"MERGE"}},
+        {"type":"pull_request","parameters":[1]}]"#;
+    let (_, found) = asked(
+        github.required_checks("main").unwrap(),
+        &[(200, branch), (200, rules)],
+    );
+    let required = found.unwrap().unwrap();
+    assert_eq!(
+        (
+            required.head(),
+            required.protected(),
+            required.merge_queue(),
+            required.merge_queue_method()
+        ),
+        (Some("c1"), true, true, Some(MergeMethod::Squash))
+    );
+    assert_eq!(required.checks(), [""; 0]);
+    for (said, method) in [
+        ("MERGE", Some(MergeMethod::Merge)),
+        ("REBASE", Some(MergeMethod::Rebase)),
+        ("FAST_FORWARD", None),
+    ] {
+        assert_eq!(queued_by(said), method, "{said}");
+    }
+    let unsaid = r#"[{"type":"merge_queue"}]"#;
+    let (_, found) = asked(
+        github.required_checks("main").unwrap(),
+        &[(200, "{}"), (200, unsaid)],
+    );
+    let required = found.unwrap().unwrap();
+    assert_eq!(
+        (
+            required.head(),
+            required.protected(),
+            required.merge_queue(),
+            required.merge_queue_method()
+        ),
+        (None, false, true, None)
+    );
+    for refused in [
+        r#"[{"type":"merge_queue","parameters":[]}]"#,
+        r#"[{"type":"merge_queue","parameters":{"merge_method":1}}]"#,
+        r#"[{"type":"required_status_checks","parameters":{}}]"#,
+    ] {
+        let (_, found) = asked(
+            github.required_checks("main").unwrap(),
+            &[(200, "{}"), (200, refused)],
+        );
+        assert_eq!(found.unwrap_err().reason(), Kind::Malformed, "{refused}");
+    }
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    let (_, found) = asked(
+        gitlab.required_checks("main").unwrap(),
+        &[
+            (
+                200,
+                r#"{"name":"main","commit":{"id":"c2"},"protected":true}"#,
+            ),
+            (200, r#"{"merge_trains_enabled":true}"#),
+        ],
+    );
+    let required = found.unwrap().unwrap();
+    assert_eq!(
+        (
+            required.head(),
+            required.protected(),
+            required.merge_queue(),
+            required.pipeline()
+        ),
+        (Some("c2"), true, true, false)
+    );
+    let (_, found) = asked(gitlab.required_checks("main").unwrap(), &[(200, "[]")]);
+    assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    let (_, found) = asked(
+        forgejo.required_checks("main").unwrap(),
+        &[(200, r#"{"commit":{"id":"c3"},"protected":false}"#)],
+    );
+    let required = found.unwrap().unwrap();
+    assert_eq!(
+        (
+            required.head(),
+            required.protected(),
+            required.merge_queue()
+        ),
+        (Some("c3"), false, false)
+    );
+}

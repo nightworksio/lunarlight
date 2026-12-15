@@ -10,6 +10,7 @@ use crate::answer::{Counted, Object, checked, json};
 use crate::api::Forge;
 use crate::error::Error;
 use crate::list::{List, Listed};
+use crate::merging::MergeMethod;
 use crate::repository::{Repository, numbered, segment};
 
 mod rechecking;
@@ -387,11 +388,16 @@ impl Flow for Checking {
     }
 }
 
-/// What a branch requires before a pull request into it is merged.
+/// What a branch requires before a pull request into it is merged, and
+/// what it is when read.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Required {
     checks: Vec<String>,
     pipeline: bool,
+    head: Option<String>,
+    protected: bool,
+    merge_queue: bool,
+    merge_queue_method: Option<MergeMethod>,
 }
 
 impl Required {
@@ -411,12 +417,66 @@ impl Required {
     pub const fn pipeline(&self) -> bool {
         self.pipeline
     }
+
+    /// The commit the branch's head was at when it was read, where the
+    /// forge names it, so that a caller that merges after it can tell the
+    /// branch moved on.
+    #[must_use]
+    pub fn head(&self) -> Option<&str> {
+        self.head.as_deref()
+    }
+
+    /// Whether the forge says the branch is protected, as it says with the
+    /// branch.
+    #[must_use]
+    pub const fn protected(&self) -> bool {
+        self.protected
+    }
+
+    /// Whether a pull request into the branch is merged through a queue:
+    /// GitHub's where a ruleset's `merge_queue` rule applies to it,
+    /// GitLab's where its project runs merge trains. Forgejo has no merge
+    /// queue.
+    #[must_use]
+    pub const fn merge_queue(&self) -> bool {
+        self.merge_queue
+    }
+
+    /// How GitHub's merge queue merges what it holds, where its rule says
+    /// so in a way read here.
+    #[must_use]
+    pub const fn merge_queue_method(&self) -> Option<MergeMethod> {
+        self.merge_queue_method
+    }
 }
 
-/// A branch, as GitHub describes the protection it has.
+/// A branch, as GitHub describes the protection it has and its head.
 #[derive(Deserialize)]
 struct HubProtected {
     protection: Option<HubProtection>,
+    #[serde(default)]
+    protected: bool,
+    commit: Option<HubHead>,
+}
+
+/// A branch's head, as GitHub names it.
+#[derive(Deserialize)]
+struct HubHead {
+    sha: String,
+}
+
+/// A branch's head, as GitLab and Forgejo name it.
+#[derive(Deserialize)]
+struct LabHead {
+    id: String,
+}
+
+/// A branch, as GitLab describes it.
+#[derive(Deserialize)]
+struct LabBranch {
+    #[serde(default)]
+    protected: bool,
+    commit: Option<LabHead>,
 }
 
 #[derive(Deserialize)]
@@ -446,20 +506,33 @@ struct HubRule {
 }
 
 /// What a rule is set with: the checks a rule of required status checks
-/// names, where they are, and anything for a rule of another type, whose
-/// parameters are not read. A member of the checks written twice reads as
-/// no checks, as a value would keep only the last of them.
+/// names and the method a rule of a merge queue merges by, where they are,
+/// and anything for a rule of another type, whose parameters are not read.
+/// A member written twice reads as neither, as a value would keep only the
+/// last of them.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum HubParameters {
-    Checks(Object<HubRuleChecks>),
+    Read(Object<HubRuleParameters>),
     Other(IgnoredAny),
 }
 
-/// The checks a GitHub rule of required status checks names.
+/// What a GitHub rule of required status checks or of a merge queue is
+/// set with.
 #[derive(Deserialize)]
-struct HubRuleChecks {
-    required_status_checks: Vec<HubContext>,
+struct HubRuleParameters {
+    required_status_checks: Option<Vec<HubContext>>,
+    merge_method: Option<String>,
+}
+
+/// What one of GitHub's rules of a branch requires, of those read.
+#[derive(Debug)]
+enum Rule {
+    /// The check of this name must pass.
+    Check(String),
+    /// Pull requests are merged through a queue, by this method where it
+    /// says.
+    Queue(Option<MergeMethod>),
 }
 
 /// A branch, as Forgejo describes the protection it has.
@@ -468,6 +541,9 @@ struct ForgejoProtected {
     #[serde(default)]
     enable_status_check: bool,
     status_check_contexts: Option<Vec<String>>,
+    #[serde(default)]
+    protected: bool,
+    commit: Option<LabHead>,
 }
 
 /// A GitLab project, as far as what it requires of a merge request.
@@ -475,29 +551,62 @@ struct ForgejoProtected {
 struct LabProject {
     #[serde(default)]
     only_allow_merge_if_pipeline_succeeds: bool,
+    #[serde(default)]
+    merge_trains_enabled: bool,
 }
 
-/// A page of the rules GitHub applies to a branch: the checks they require,
-/// and how many rules it lists.
-fn rules(_forge: Forge, body: &[u8]) -> Result<(Vec<String>, usize), Error> {
+/// A page of the rules GitHub applies to a branch: what they require, and
+/// how many rules it lists. A rule of required status checks that names
+/// no parameters requires no check; one of a merge queue that names none
+/// merges by a method it does not say.
+fn rules(_forge: Forge, body: &[u8]) -> Result<(Vec<Rule>, usize), Error> {
     let rules: Vec<HubRule> = json(body)?;
     let listed = rules.len();
-    let mut checks = Vec::new();
+    let mut read = Vec::new();
     for rule in rules {
-        if rule.kind != "required_status_checks" {
-            continue;
-        }
-        let Some(HubParameters::Checks(Object(named))) = rule.parameters else {
-            return Err(Error::new(crate::Kind::Malformed));
+        let parameters = match rule.parameters {
+            None => None,
+            Some(HubParameters::Read(Object(parameters))) => Some(parameters),
+            Some(HubParameters::Other(_)) if is_read(&rule.kind) => {
+                return Err(Error::new(crate::Kind::Malformed));
+            }
+            Some(HubParameters::Other(_)) => continue,
         };
-        checks.extend(
-            named
-                .required_status_checks
-                .into_iter()
-                .map(|check| check.context),
-        );
+        match rule.kind.as_str() {
+            "required_status_checks" => {
+                let checks = match parameters {
+                    None => Vec::new(),
+                    Some(parameters) => parameters
+                        .required_status_checks
+                        .ok_or_else(|| Error::new(crate::Kind::Malformed))?,
+                };
+                read.extend(checks.into_iter().map(|check| Rule::Check(check.context)));
+            }
+            "merge_queue" => read.push(Rule::Queue(
+                parameters
+                    .and_then(|parameters| parameters.merge_method)
+                    .and_then(|method| queued_by(&method)),
+            )),
+            _ => {}
+        }
     }
-    Ok((checks, listed))
+    Ok((read, listed))
+}
+
+/// Whether the parameters of a rule of type `kind` are read.
+fn is_read(kind: &str) -> bool {
+    matches!(kind, "required_status_checks" | "merge_queue")
+}
+
+/// The method GitHub's merge queue names `said`, where it is one of those
+/// it names.
+fn queued_by(said: &str) -> Option<MergeMethod> {
+    match said {
+        "MERGE" => Some(MergeMethod::Merge),
+        "SQUASH" => Some(MergeMethod::Squash),
+        "REBASE" => Some(MergeMethod::Rebase),
+        _ => None,
+    }
 }
 
 /// Where the flow of what a branch requires stands.
@@ -523,7 +632,7 @@ enum Asking {
 pub struct Requiring {
     repository: Repository,
     branch: Request,
-    rules: List<String>,
+    rules: List<Rule>,
     stage: Asking,
     required: Required,
     /// The names in `required`, so that a name is looked up in time that
@@ -574,6 +683,8 @@ impl Flow for Requiring {
                 match forge {
                     Forge::GitHub => {
                         let branch: HubProtected = json(body)?;
+                        self.required.head = branch.commit.map(|commit| commit.sha);
+                        self.required.protected = branch.protected;
                         if let Some(required) = branch
                             .protection
                             .and_then(|protection| protection.required_status_checks)
@@ -585,11 +696,16 @@ impl Flow for Requiring {
                         Ok(Step::Send(self.rules.start()))
                     }
                     Forge::GitLab => {
+                        let branch: LabBranch = json(body)?;
+                        self.required.head = branch.commit.map(|commit| commit.id);
+                        self.required.protected = branch.protected;
                         self.stage = Asking::Project;
                         Ok(Step::Send(self.repository.get("")))
                     }
                     Forge::Forgejo => {
                         let branch: ForgejoProtected = json(body)?;
+                        self.required.head = branch.commit.map(|commit| commit.id);
+                        self.required.protected = branch.protected;
                         if branch.enable_status_check {
                             self.add(branch.status_check_contexts.unwrap_or_default());
                         }
@@ -604,13 +720,23 @@ impl Flow for Requiring {
                 }
                 Step::Done(listed) => {
                     // A GitHub that keeps no rulesets has no such listing.
-                    self.add(listed.map(Listed::into_items).unwrap_or_default());
+                    for rule in listed.map(Listed::into_items).unwrap_or_default() {
+                        match rule {
+                            Rule::Check(name) => self.add([name]),
+                            Rule::Queue(method) => {
+                                self.required.merge_queue = true;
+                                self.required.merge_queue_method =
+                                    self.required.merge_queue_method.or(method);
+                            }
+                        }
+                    }
                     Ok(self.done())
                 }
             },
             Asking::Project => {
                 let project: LabProject = json(checked(forge, &response)?)?;
                 self.required.pipeline = project.only_allow_merge_if_pipeline_succeeds;
+                self.required.merge_queue = project.merge_trains_enabled;
                 Ok(self.done())
             }
         }
