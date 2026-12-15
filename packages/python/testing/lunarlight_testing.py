@@ -1,5 +1,6 @@
-"""What every package's vectors runner shares: the vectors read as every
-implementation reads them, and every case answered before the run fails.
+"""What every package's tests share: the vectors read as every
+implementation reads them, every case answered before the run fails, and a
+zone that names no offset, which every package refuses a moment in.
 
 It reads ``vectors/<component>/`` and a crate's ``tables.json`` from the
 repository the packages sit in, when the test runs, as the Rust runners
@@ -16,6 +17,7 @@ import binascii
 import json
 import traceback
 from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Any
 
@@ -184,3 +186,17 @@ def vector(text: str, component: str, case: str) -> tuple[Any, Any]:
     if held.get("component") != component or held.get("case") != case:
         raise AssertionError(f"{case}: filed as {component}/{case}, says {held.get('component')}/{held.get('case')}")
     return held["input"], held["expect"]
+
+
+class Offsetless(tzinfo):
+    """A zone that names no offset from UTC, which leaves a moment in it as
+    naive as no zone does: every package refuses one as no instant."""
+
+    def utcoffset(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+    def dst(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+    def tzname(self, dt: datetime | None) -> str | None:
+        return None
