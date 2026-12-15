@@ -10,20 +10,14 @@ import {
     type Which,
 } from '@nightworksio/lunarlight-forge';
 import { get, numbered } from '@nightworksio/lunarlight-forge/family/ask';
-import { type Page, pageSize } from '@nightworksio/lunarlight-forge/family/listing';
-import { items, root } from '@nightworksio/lunarlight-forge/family/read';
+import { pageSize } from '@nightworksio/lunarlight-forge/family/listing';
+import { root } from '@nightworksio/lunarlight-forge/family/read';
 
 import { groupUrl } from './group.ts';
 
 /** The milestone `forge` answered with by itself, as each forge answers one asked for by its id. */
 function byId(forge: Forge, body: string): Milestone {
     return Milestone.read(forge, root(body));
-}
-
-/** The milestones one page of `forge`'s lists, and how many. */
-function page(forge: Forge, body: string): Page<Milestone> {
-    const listed = items(root(body));
-    return [listed.map((node) => Milestone.read(forge, node)), listed.length];
 }
 
 /**
@@ -50,7 +44,7 @@ export function groupMilestones(group: Owner, which: Which): Listing<Milestone> 
         which === 'open'
             ? `/milestones?state=active&per_page=${size}`
             : `/milestones?per_page=${size}`;
-    return new Listing(group.api(), groupUrl(group, tail), page);
+    return new Listing(group.api(), groupUrl(group, tail), Milestone.page);
 }
 
 /**

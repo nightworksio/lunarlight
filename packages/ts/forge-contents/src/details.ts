@@ -19,6 +19,7 @@ import {
     maybe,
     maybeFlag,
     maybeText,
+    maybeTexts,
     members,
     number,
     root,
@@ -263,12 +264,6 @@ export class Details {
     }
 }
 
-/** The list of texts `name` of `found` holds, and none where it is not written or is `null`. */
-function textsOf(found: Members, name: string): string[] {
-    const member = maybe(found, name);
-    return member === undefined ? [] : items(member).map(textIn);
-}
-
 /** `name`'s UTF-8, each byte one code unit, so texts compare as their bytes do. */
 function bytesOf(name: string): string {
     return String.fromCharCode(...utf8(name));
@@ -340,7 +335,7 @@ function hubDetails(forge: Forge, found: Members): Details {
         url: text(found, 'html_url'),
         private: maybeFlag(found, 'private'),
         internal: flag(found, 'internal'),
-        topics: textsOf(found, 'topics'),
+        topics: maybeTexts(found, 'topics'),
         properties: propertiesOf(found),
         archived: flag(found, 'archived'),
         fork: flag(found, 'fork'),
@@ -395,7 +390,7 @@ function labDetails(found: Members): Details {
         path: text(found, 'path_with_namespace'),
         url: text(found, 'web_url'),
         visibility: visibility === undefined ? 'private' : visibilityNamed(visibility),
-        topics: textsOf(found, 'topics'),
+        topics: maybeTexts(found, 'topics'),
         properties: [],
         archived: flag(found, 'archived'),
         fork: maybe(found, 'forked_from_project') !== undefined,
