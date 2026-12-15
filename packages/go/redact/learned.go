@@ -171,6 +171,21 @@ func (l *Learned) Sent(text secret.Text) error {
 	})
 }
 
+// Many is how many values are many: CrowdedPast's count, or 4096, for a
+// caller to warn as it nears it, before Crowded says it is past.
+func (l *Learned) Many() (int, error) {
+	var many uint32
+	err := l.run(func(f *native.Frame) error {
+		if _, err := f.Call("lunarlight_learned_many", f.Handle(l.handle), f.OutSize()); err != nil {
+			return err
+		}
+		var err error
+		many, err = f.ReadSize()
+		return err
+	})
+	return int(many), err
+}
+
 // Crowded is how many values are held, and true, where more are held than
 // are many, told once each time it becomes so.
 func (l *Learned) Crowded() (int, bool, error) {

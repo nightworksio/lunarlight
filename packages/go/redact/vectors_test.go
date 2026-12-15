@@ -293,6 +293,8 @@ func step(learned *redact.Learned, now *time.Time, what string, one any) (any, e
 			return nil, err
 		}
 		return count, err
+	case "many":
+		return learned.Many()
 	case "text":
 		redactor, err := learned.Redactor()
 		if err != nil {
