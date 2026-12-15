@@ -1,11 +1,10 @@
 // What each entry of a package adds to a bundle, minified and gzipped, against what it may add.
-import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
 import { build } from 'esbuild';
 
-import { components } from './files.ts';
+import { components, entriesOf } from './files.ts';
 
 /**
  * In bytes, by entry: `component` for a package's `.`, and `component/x` for its `./x`. A budget is
@@ -333,28 +332,15 @@ const BUDGETS: Readonly<Record<string, number>> = {
 
 const here = join(import.meta.dirname, '..');
 
-/**
- * Every entry `component`'s package exports, by its name in {@link BUDGETS}, with the source it is
- * built from: `.` from `src/index.ts`, and `./x` from `src/x.ts`. A subpath is an entry a caller
- * imports alone, so it is held to a budget of its own.
- */
-function entriesOf(component: string): [string, string][] {
-    const manifest = JSON.parse(readFileSync(join(here, component, 'package.json'), 'utf8')) as {
-        readonly exports?: Readonly<Record<string, unknown>>;
-    };
-    return Object.keys(manifest.exports ?? { '.': {} }).map((path): [string, string] => {
-        const sub = path.slice(2);
-        return path === '.'
-            ? [component, join(component, 'src/index.ts')]
-            : [`${component}/${sub}`, join(component, `src/${sub}.ts`)];
-    });
-}
-
-// The components named on the command line, each with every entry it exports, or every one.
+// The components named on the command line, each with every entry it exports, or every one, each
+// by its name in `BUDGETS`: a subpath is an entry a caller imports alone, so it is held to a budget
+// of its own.
 const asked = process.argv.slice(2);
 const chosen = components
     .filter((one) => asked.length === 0 || asked.includes(one))
-    .flatMap(entriesOf);
+    .flatMap((one) =>
+        entriesOf(one).map(([path, source]): [string, string] => [`${one}${path}`, source]),
+    );
 // Built side by side, and told in the order they were named.
 const sizes = await Promise.all(chosen.map(([, source]) => sizeOf(source)));
 for (const [at, [entry]] of chosen.entries()) {

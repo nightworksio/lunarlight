@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 
 import { build } from 'esbuild';
 
-import { components, repository, vectorsOf } from './files.ts';
+import { components, entriesOf, repository, vectorsOf } from './files.ts';
 import { sent, type Vector } from './vectors.ts';
 
 interface Worker {
@@ -26,6 +26,22 @@ const miniflare = execFileSync(join(repository, '.github/scripts/miniflare.sh'),
 const { Miniflare } = createRequire(join(miniflare, 'from.js'))('miniflare') as {
     Miniflare: new (options: object) => Worker;
 };
+
+const here = join(import.meta.dirname, '..');
+
+/**
+ * The source of every entry of every package, by what it is imported as: a package that depends on
+ * another runs with its source, as its tests do, through any subpath that package exports as well
+ * as its `.`.
+ */
+const sources = new Map(
+    components.flatMap((one) =>
+        entriesOf(one).map(([path, source]): [string, string] => [
+            `@nightworksio/lunarlight-${one}${path}`,
+            join(here, source),
+        ]),
+    ),
+);
 
 // The components named on the command line, or every one.
 const asked = process.argv.slice(2);
@@ -70,18 +86,24 @@ async function bundled(component: string): Promise<string | undefined> {
                         return Response.json(await failures(vectors, runner.answer, places));
                     },
                 };`,
-            resolveDir: join(import.meta.dirname, '..'),
+            resolveDir: here,
         },
         bundle: true,
         format: 'esm',
         platform: 'neutral',
-        // A package that depends on another runs with its source, as its tests do.
-        alias: Object.fromEntries(
-            components.map((one) => [
-                `@nightworksio/lunarlight-${one}`,
-                join(import.meta.dirname, '..', one, 'src/index.ts'),
-            ]),
-        ),
+        // Each entry is resolved by its whole name: esbuild's `alias` of a package's name would put a
+        // subpath of it below the file the name is aliased to.
+        plugins: [
+            {
+                name: 'sources',
+                setup(built) {
+                    built.onResolve({ filter: /^@nightworksio\/lunarlight-/ }, ({ path }) => {
+                        const source = sources.get(path);
+                        return source === undefined ? undefined : { path: source };
+                    });
+                },
+            },
+        ],
         write: false,
     });
     return bundle.outputFiles[0]?.text;
@@ -92,7 +114,7 @@ async function bundled(component: string): Promise<string | undefined> {
  * them where it has no vectors, or where a vector names a file that a Worker cannot read.
  */
 async function casesOf(component: string): Promise<Vector[]> {
-    const named = join(import.meta.dirname, '..', component, 'test/workerd.ts');
+    const named = join(here, component, 'test/workerd.ts');
     if (!existsSync(named)) {
         return vectorsOf(component);
     }

@@ -21,6 +21,21 @@ export const components: readonly string[] = globSync('*/package.json', { cwd: h
     .sort();
 
 /**
+ * Every entry `component`'s package exports, each as the path below the package's name it is
+ * imported by, `''` for its `.` and `/x` for its `./x`, with the source it is built from, under the
+ * packages: `.` from `src/index.ts`, and `./x` from `src/x.ts`.
+ */
+export function entriesOf(component: string): [string, string][] {
+    const manifest = JSON.parse(readFileSync(join(here, component, 'package.json'), 'utf8')) as {
+        readonly exports?: Readonly<Record<string, unknown>>;
+    };
+    return Object.keys(manifest.exports ?? { '.': {} }).map((path): [string, string] => [
+        path.slice(1),
+        join(component, path === '.' ? 'src/index.ts' : `src/${path.slice(2)}.ts`),
+    ]);
+}
+
+/**
  * The file that marks a directory of vectors the crate alone answers, which says why: a binding or
  * a twin passes over every vector below it.
  */
