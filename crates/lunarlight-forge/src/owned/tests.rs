@@ -1,10 +1,11 @@
-use lunarlight_http::{Flow, Step};
+use lunarlight_http::{Flow, Step, Validators};
 use lunarlight_testkit::exchange::response;
 use serde_json::Value;
 
 use super::*;
 use crate::api::{Api, Limits};
 use crate::error::Kind;
+use crate::relisted::Relisted;
 use crate::testing::{asked, first, shown};
 
 /// A page of GitHub's repositories holding `nodes`, ending at `cursor`
@@ -439,5 +440,37 @@ fn a_github_organization_lists_its_repositories_custom_properties() {
             owner.custom_properties().unwrap_err().reason(),
             Kind::Unsupported
         );
+    }
+}
+
+#[test]
+fn forgejo_s_repositories_are_asked_again_by_each_page_s_validators() {
+    let owner = Api::codeberg().organization("ana").unwrap();
+    let given = vec![Validators::given(Some("\"1\""), None)];
+    let mut flow = owner.repositories().relisted(given.clone()).unwrap();
+    let first = flow.start();
+    assert_eq!(
+        first.url.expose().as_str(),
+        "https://codeberg.org/api/v1/orgs/ana/repos?limit=50"
+    );
+    let condition = first.headers.get("If-None-Match");
+    assert_eq!(
+        condition.map(|value| value.expose().to_string()).as_deref(),
+        Some("\"1\"")
+    );
+    let Step::Send(next) = flow.answer(response(304, &[], "")).unwrap() else {
+        panic!("a page past the validators is asked");
+    };
+    assert!(next.url.expose().ends_with("&page=2"));
+    let Step::Done(found) = flow.answer(response(200, &[], "[]")).unwrap() else {
+        panic!("an empty page ends the listing");
+    };
+    assert!(matches!(found, Some(Relisted::Unchanged)));
+    for graphed in [
+        Api::github().organization("acme").unwrap(),
+        Api::gitlab().organization("group").unwrap(),
+    ] {
+        let refused = graphed.repositories().relisted(given.clone()).unwrap_err();
+        assert_eq!(refused.reason(), Kind::Unsupported);
     }
 }

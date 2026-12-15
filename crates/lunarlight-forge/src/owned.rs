@@ -585,7 +585,9 @@ impl Owner {
     /// GitLab's a group's or a user's projects, in one query each page too,
     /// in the order GitLab lists them, a subgroup's left out unless it is
     /// asked [`with_subgroups`](List::with_subgroups); and Forgejo's
-    /// through its REST API, which offers no GraphQL.
+    /// through its REST API, which offers no GraphQL, page by numbered
+    /// page, so a caller that kept each page's validators asks it again
+    /// [`relisted`](List::relisted), which GraphQL's listings are not.
     #[must_use]
     pub fn repositories(&self) -> List<OwnedRepository> {
         let api = self.api();
