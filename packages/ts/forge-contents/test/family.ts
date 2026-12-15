@@ -22,6 +22,7 @@ export const contents: Family = {
         '-directory-',
         '-raw-',
         '-file-at-',
+        '-orphan-branch',
     ],
     calls: [
         'details',
@@ -39,6 +40,7 @@ export const contents: Family = {
         'directory',
         'raw',
         'file_at',
+        'create_orphan_branch',
     ],
     done: true,
 };

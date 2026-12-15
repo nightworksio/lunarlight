@@ -8,7 +8,6 @@ import { type Sent, bodyOf } from './body.ts';
 import { Branch, HEADS, fullSha } from './branch.ts';
 import { Check, Checking, Requiring } from './check.ts';
 import { type Change, Committing, ReadFile, checkedChange } from './files.ts';
-import { Orphaning } from './orphan.ts';
 import { Entry } from './tree.ts';
 import { ForgeError } from './error.ts';
 import { type Forge, type Which, sizedBy, stateOf } from './forge.ts';
@@ -367,29 +366,6 @@ export class Repository {
      */
     commitFiles(branch: string, change: Change): Committing {
         return new Committing(this, branch, checkedChange(branch, change));
-    }
-
-    /**
-     * The flow that makes the branch `name` with no history, its first commit `change`, each of
-     * whose files is made where none is: for a caller that keeps what it writes on a branch of its
-     * own, apart from the repository's files and workflows.
-     *
-     * GitHub makes it through its Git data API: a blob of each file, a tree of them alone, a commit
-     * with no parent, and the branch made at it, which GitHub refuses where it is there, so of two
-     * flows that make one branch one alone makes it. GitLab and Forgejo make a branch with its
-     * first commit only in a repository that holds none, through GitLab's commits API and
-     * Forgejo's contents API, and the repository is read first to know it holds none; in one that
-     * holds a commit, neither API makes a branch with no history.
-     *
-     * @throws {ForgeError} as {@link Repository.commitFiles} does, and `conflict` where the change
-     *   replaces or removes a file, which a branch with no history holds none of
-     */
-    createOrphanBranch(name: string, change: Change): Orphaning {
-        checkedChange(name, change);
-        if (change.files().some(({ word }) => word !== 'create')) {
-            throw new ForgeError('conflict');
-        }
-        return new Orphaning(this, name, change);
     }
 
     /**

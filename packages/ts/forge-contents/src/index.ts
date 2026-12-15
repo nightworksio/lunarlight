@@ -14,4 +14,5 @@ export * from './file.ts';
 export * from './image.ts';
 export * from './issue.ts';
 export * from './milestone.ts';
+export * from './orphan.ts';
 export * from './raw.ts';

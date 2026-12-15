@@ -13,24 +13,30 @@
 // commit only in a repository that has none, which its repository says it is: GitLab's project by
 // `empty_repo` (https://docs.gitlab.com/api/projects/) and Forgejo's repository by `empty`.
 
-import { base64 } from '@nightworksio/lunarlight-bytes';
 import {
+    type Change,
+    Committed,
     type Flow,
+    ForgeError,
     type HttpRequest,
     type HttpResponse,
+    type Repository,
     type Send,
     type Step,
     run,
-} from '@nightworksio/lunarlight-http';
-import { Secret } from '@nightworksio/lunarlight-secret';
-
-import { checked, written } from './answer.ts';
-import { type Members, bodyOf } from './body.ts';
-import { HEADS } from './branch.ts';
-import { ForgeError } from './error.ts';
-import { type Change, Committed, PLAIN, committed, shaOf, whole } from './files.ts';
-import { members, needFlag, root } from './read.ts';
-import type { Repository } from './repository.ts';
+} from '@nightworksio/lunarlight-forge';
+import { checked, written } from '@nightworksio/lunarlight-forge/family/answer';
+import { type SentMembers, get, send } from '@nightworksio/lunarlight-forge/family/ask';
+import {
+    HEADS,
+    PLAIN,
+    blobRequest,
+    checkedChange,
+    committed,
+    shaOf,
+    whole,
+} from '@nightworksio/lunarlight-forge/family/files';
+import { members, needFlag, root } from '@nightworksio/lunarlight-forge/family/read';
 
 /**
  * Where a branch made with no history stands: on GitHub each blob made, the tree, the commit with
@@ -46,7 +52,7 @@ type Stage = 'read' | 'whole' | 'blob' | 'tree' | 'commit' | 'made';
  *
  * Of two flows that make one branch, one alone makes it. GitHub refuses the reference of the other,
  * a `conflict`. On GitLab and Forgejo the other's commit is written on the branch the first made,
- * each of its files compared as {@link Repository.commitFiles} compares one, so it is refused as a
+ * each of its files compared as `Repository.commitFiles` compares one, so it is refused as a
  * conflict where a file it makes is there.
  *
  * Its requests are not said to be repeatable: sent twice, the branch is there the second time.
@@ -62,10 +68,19 @@ export class Orphaning implements Flow<Committed> {
     // run begins.
     #tree!: string;
     #commit!: string;
-    #entries: Members[] = [];
+    #entries: SentMembers[] = [];
 
-    /** @internal */
+    /**
+     * @throws {ForgeError} as `Repository.commitFiles` does, and `conflict` where `change` replaces
+     *   or removes a file, which a branch with no history holds none of
+     *
+     * @internal
+     */
     constructor(repository: Repository, branch: string, change: Change) {
+        checkedChange(branch, change);
+        if (change.files().some(({ word }) => word !== 'create')) {
+            throw new ForgeError('conflict');
+        }
         this.#repository = repository;
         this.#branch = branch;
         this.#change = change;
@@ -138,35 +153,54 @@ export class Orphaning implements Flow<Committed> {
 
     /** The request the stage the flow stands at sends. */
     #request(): HttpRequest {
-        const files = this.#change.files();
+        const repository = this.#repository;
         switch (this.#stage) {
             case 'read':
-                return this.#repository.api().request('GET', this.#repository.url());
+                return get(repository, '');
             case 'whole':
-                return whole(this.#repository, this.#branch, this.#change);
+                return whole(repository, this.#branch, this.#change);
             case 'blob': {
                 // Every file a branch with no history is made of is made, with its content.
+                const files = this.#change.files();
                 const { content } = files[this.#at] as { readonly content: Uint8Array };
-                const body = { content: base64(content), encoding: 'base64' };
-                return this.#post('/git/blobs', Secret.of(bodyOf(body)));
+                return blobRequest(repository, content);
             }
             case 'tree':
-                return this.#post('/git/trees', bodyOf({ tree: this.#entries }));
+                return send(repository, '/git/trees', { tree: this.#entries });
             case 'commit':
-                return this.#post(
-                    '/git/commits',
-                    bodyOf({ message: this.#change.message(), tree: this.#tree, parents: [] }),
-                );
+                return send(repository, '/git/commits', {
+                    message: this.#change.message(),
+                    tree: this.#tree,
+                    parents: [],
+                });
             default:
-                return this.#post(
-                    '/git/refs',
-                    bodyOf({ ref: HEADS + this.#branch, sha: this.#commit }),
-                );
+                return send(repository, '/git/refs', {
+                    ref: HEADS + this.#branch,
+                    sha: this.#commit,
+                });
         }
     }
+}
 
-    /** A request sending `body` to `tail` below the repository. */
-    #post(tail: string, body: string | Secret): HttpRequest {
-        return this.#repository.api().request('POST', this.#repository.url() + tail, body);
-    }
+/**
+ * The flow that makes the branch `name` of `repository` with no history, its first commit `change`,
+ * each of whose files is made where none is: for a caller that keeps what it writes on a branch of
+ * its own, apart from the repository's files and workflows.
+ *
+ * GitHub makes it through its Git data API: a blob of each file, a tree of them alone, a commit with
+ * no parent, and the branch made at it, which GitHub refuses where it is there, so of two flows that
+ * make one branch one alone makes it. GitLab and Forgejo make a branch with its first commit only in
+ * a repository that holds none, through GitLab's commits API and Forgejo's contents API, and the
+ * repository is read first to know it holds none; in one that holds a commit, neither API makes a
+ * branch with no history.
+ *
+ * @throws {ForgeError} as `Repository.commitFiles` does, and `conflict` where the change replaces
+ *   or removes a file, which a branch with no history holds none of
+ */
+export function createOrphanBranch(
+    repository: Repository,
+    name: string,
+    change: Change,
+): Orphaning {
+    return new Orphaning(repository, name, change);
 }

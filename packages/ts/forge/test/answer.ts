@@ -177,7 +177,6 @@ const CALLS = [
     'comment_on_pull',
     'file',
     'commit_files',
-    'create_orphan_branch',
     'branch',
     'create_branch',
     'tree',
@@ -658,8 +657,6 @@ function flow(asked: Repository, call: unknown, known: Known): Flow<unknown> {
         }
         case 'commit_files':
             return asked.commitFiles(...changing(value));
-        case 'create_orphan_branch':
-            return asked.createOrphanBranch(...changing(value));
         case 'branch':
             return asked.branch(text(value));
         case 'create_branch': {
@@ -709,7 +706,7 @@ function keepComment(asked: Repository, value: unknown): Flow<unknown> {
 }
 
 /** The branch `value` names, and the change it names. */
-function changing(value: unknown): [string, Change] {
+export function changing(value: unknown): [string, Change] {
     const { branch, message, files } = fields(value, ['branch', 'message', 'files']);
     let change = Change.new(text(message));
     for (const file of list(files)) {

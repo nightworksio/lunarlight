@@ -127,8 +127,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // a number or a name put into a path or a query, with where the CI variables are, which brings
     // the reader of a variable.
     'forge/family/ask': 4_100,
-    // A file's path taken as the core takes it, and what asks for a file's bytes alone.
-    'forge/family/files': 2_600,
+    // A file's path taken as the core takes it, what asks for a file's bytes alone, and a commit of
+    // files written as the core writes one: a change checked, its one request where a forge takes
+    // it whole, a blob made, and what a forge answers it made.
+    'forge/family/files': 3_900,
     // A GraphQL request and its readers, a connection's pages, a node written as its JSON and a
     // tag's message.
     'forge/family/graphql': 4_700,
@@ -143,7 +145,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'forge-admin': 6_000,
     // Raised for a commit's checks asked again by the validators of each page of their listings.
     'forge-ci': 4_200,
-    'forge-contents': 3_700,
+    // Raised for a branch made with no history, its first commit through GitHub's Git data API or
+    // in an empty repository through GitLab's and Forgejo's.
+    'forge-contents': 4_400,
     // A webhook delivery named by its headers and its push, release, pull request, run or issue read
     // from its body; the items it holds and their readers are `forge`'s.
     'forge-events': 4_200,

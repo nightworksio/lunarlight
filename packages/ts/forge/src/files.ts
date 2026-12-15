@@ -613,12 +613,7 @@ export class Committing implements Flow<Committed> {
             case 'blob': {
                 // A blob is written of a file with content alone.
                 const { content } = this.#file() as { readonly content: Uint8Array };
-                return this.#post(
-                    'POST',
-                    '/git/blobs',
-                    { content: base64(content), encoding: 'base64' },
-                    true,
-                );
+                return blobRequest(this.#repository, content);
             }
             case 'tree':
                 return this.#post('POST', '/git/trees', {
@@ -658,17 +653,13 @@ export class Committing implements Flow<Committed> {
         return this.#repository.api().request('GET', this.#repository.url() + tail);
     }
 
-    /** A request sending `body` with `method` to `tail` below the repository, sealed where it holds a file's bytes. */
+    /** A request sending `body` with `method` to `tail` below the repository. */
     #post(
         method: 'POST' | 'PATCH',
         tail: string,
         body: Readonly<Record<string, Sent>>,
-        sealed = false,
     ): HttpRequest {
-        const sent = bodyOf(body);
-        return this.#repository
-            .api()
-            .request(method, this.#repository.url() + tail, sealed ? Secret.of(sent) : sent);
+        return this.#repository.api().request(method, this.#repository.url() + tail, bodyOf(body));
     }
 
     /**
@@ -773,6 +764,19 @@ export function whole(repository: Repository, branch: string, change: Change): H
         body['sha'] = revision.asStr();
     }
     return sealed(repository, method, `/contents/${pathSegments(path)}`, body);
+}
+
+/**
+ * The request that makes a blob of `content` in `repository` through GitHub's Git data API, sealed,
+ * as it holds what a file holds.
+ *
+ * @internal
+ */
+export function blobRequest(repository: Repository, content: Uint8Array): HttpRequest {
+    return sealed(repository, 'POST', '/git/blobs', {
+        content: base64(content),
+        encoding: 'base64',
+    });
 }
 
 /** A request sending `body` as JSON with `method` to `tail` below `repository`, sealed, as it holds what a file holds. */

@@ -18,7 +18,7 @@ import {
 } from '@nightworksio/lunarlight-forge';
 import { root } from '@nightworksio/lunarlight-forge/family/read';
 
-import { answerWith, written } from '../../forge/test/answer.ts';
+import { answerWith, changing, written } from '../../forge/test/answer.ts';
 import { relisted, writing } from '../../forge/test/extra/core.ts';
 import { time, whichOf } from '../../forge/test/item.ts';
 import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
@@ -29,6 +29,7 @@ import {
     ImageTag,
     IssueCounts,
     type RawRead,
+    createOrphanBranch,
     details,
     directory,
     fileAt,
@@ -193,6 +194,8 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             );
             return writing(reading, tagged);
         }
+        case 'create_orphan_branch':
+            return createOrphanBranch(asked, ...changing(value));
         default:
             throw new TypeError('the family names no such call');
     }
