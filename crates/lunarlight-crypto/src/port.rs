@@ -193,6 +193,13 @@ lunarlight_port::port! {
     /// info names ChaCha20-Poly1305, so one key never seals under two
     /// algorithms, and a value opens with the one it was sealed with alone.
     ///
+    /// Every implementation carries both ciphers, so a caller has nothing to
+    /// ask before it seals: an implementation over a host's library hands
+    /// the one the host lacks to one that carries it, as the WebCrypto one
+    /// hands ChaCha20-Poly1305, which WebCrypto does not have, to the
+    /// `RustCrypto` it holds. What is left to refuse is the host's, and is
+    /// answered when it seals.
+    ///
     /// A reference to a sealer, a `Box` of one and an `Arc` of one are each a
     /// sealer.
     pub trait Sealer: Sync {
@@ -200,7 +207,11 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`CryptoError::Unsealable`] where nothing can be sealed here.
+        /// [`CryptoError::Unsealable`] where nothing can be sealed here: the
+        /// host has no random bytes for the nonce, or an implementation
+        /// over the host's own library finds none, or one that refuses the
+        /// key it derives. It is never the cipher, which every
+        /// implementation carries.
         fn seal(&self, key: &SharedKey, sealing: Sealing<'_>, plain: &[u8]) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send => seal_boxed;
 
         /// What `sealed` holds, sealed under `key` as `sealing` says. It is
@@ -211,7 +222,8 @@ lunarlight_port::port! {
         ///
         /// [`CryptoError::Unsealed`] where it was sealed under another key, for
         /// another purpose, bound to other data, with another cipher, or
-        /// changed since.
+        /// changed since, and where an implementation over the host's own
+        /// library finds none to open it with.
         fn open(&self, key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send => open_boxed;
     }
 
