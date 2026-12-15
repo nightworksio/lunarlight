@@ -1,7 +1,10 @@
-//! What a Slack token may do and what its channel is, read before a post
-//! goes to it: the scopes the token was granted, whether its app is
+//! What a token may do and what its channel is, read before a post goes
+//! to it: the scopes a Slack token was granted, whether its app is
 //! installed across an Enterprise Grid organization, and whether the
-//! channel is private or open, archived, and shared beyond its workspace.
+//! channel is private or open, archived, and shared beyond its workspace;
+//! and the permissions a Discord bot holds in its channel, resolved from
+//! the server's roles and the channel's overwrites as Discord resolves
+//! them.
 //!
 //! An application that checks its setup asks once what its token lacks,
 //! rather than learning it from the first refusal. One that tells one
@@ -11,12 +14,13 @@
 //! one takes no post at all.
 
 use lunarlight_http::{Request, Response};
+use lunarlight_json::Node;
 
 use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, member, object};
 use crate::error::{Error, Kind};
-use crate::history::{Account, flag};
-use crate::target::{Target, Way};
+use crate::history::{Account, MOST_PAGE_BYTES, at, flag, number, text_at};
+use crate::target::{Target, Way, snowflake};
 use crate::vendor::Vendor;
 
 /// The most bytes of the scopes a Slack token names that are read: many
@@ -213,6 +217,368 @@ impl Target {
             }
         }
         Ok(Conversation { said })
+    }
+}
+
+/// A permission Discord grants in a channel that a bot's posts, acts and
+/// reads need
+/// (<https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags>).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum Permission {
+    /// `VIEW_CHANNEL`: to see the channel at all; without it a bot holds
+    /// nothing else there.
+    ViewChannel,
+    /// `SEND_MESSAGES`: to post in the channel and to open a forum's post.
+    SendMessages,
+    /// `SEND_MESSAGES_IN_THREADS`: to post in a thread, which Send
+    /// Messages does not grant.
+    SendMessagesInThreads,
+    /// `CREATE_PUBLIC_THREADS`: to open a thread from a message.
+    CreatePublicThreads,
+    /// `MANAGE_THREADS`: to rename, archive and lock a thread, and to pin
+    /// a forum's post.
+    ManageThreads,
+    /// `MANAGE_MESSAGES`: to crosspost another's message and to delete
+    /// it.
+    ManageMessages,
+    /// `PIN_MESSAGES`: to pin and unpin a message.
+    PinMessages,
+    /// `READ_MESSAGE_HISTORY`: to read the channel's earlier messages and
+    /// its pins.
+    ReadMessageHistory,
+    /// `EMBED_LINKS`: for a link a bot posts to show as an embed.
+    EmbedLinks,
+    /// `MENTION_EVERYONE`: to ping `@everyone`, `@here` and a role that is
+    /// not mentionable.
+    MentionEveryone,
+    /// `MANAGE_ROLES`: to give and take a server's roles below the bot's
+    /// own.
+    ManageRoles,
+}
+
+impl Permission {
+    /// Every permission.
+    pub const ALL: [Self; 11] = [
+        Self::ViewChannel,
+        Self::SendMessages,
+        Self::SendMessagesInThreads,
+        Self::CreatePublicThreads,
+        Self::ManageThreads,
+        Self::ManageMessages,
+        Self::PinMessages,
+        Self::ReadMessageHistory,
+        Self::EmbedLinks,
+        Self::MentionEveryone,
+        Self::ManageRoles,
+    ];
+
+    /// The permission's name, in `snake_case`, as a vector writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::ViewChannel => "view_channel",
+            Self::SendMessages => "send_messages",
+            Self::SendMessagesInThreads => "send_messages_in_threads",
+            Self::CreatePublicThreads => "create_public_threads",
+            Self::ManageThreads => "manage_threads",
+            Self::ManageMessages => "manage_messages",
+            Self::PinMessages => "pin_messages",
+            Self::ReadMessageHistory => "read_message_history",
+            Self::EmbedLinks => "embed_links",
+            Self::MentionEveryone => "mention_everyone",
+            Self::ManageRoles => "manage_roles",
+        }
+    }
+
+    /// Its bit in a set of Discord's permissions.
+    #[must_use]
+    pub const fn bit(self) -> u64 {
+        1 << match self {
+            Self::ViewChannel => 10,
+            Self::SendMessages => 11,
+            Self::SendMessagesInThreads => 38,
+            Self::CreatePublicThreads => 35,
+            Self::ManageThreads => 34,
+            Self::ManageMessages => 13,
+            Self::PinMessages => 51,
+            Self::ReadMessageHistory => 16,
+            Self::EmbedLinks => 14,
+            Self::MentionEveryone => 17,
+            Self::ManageRoles => 28,
+        }
+    }
+}
+
+/// `ADMINISTRATOR`, which grants every permission and passes over every
+/// overwrite.
+const ADMINISTRATOR: u64 = 1 << 3;
+/// The permissions that need Send Messages, which a bot denied it holds
+/// none of: `MENTION_EVERYONE`, `SEND_TTS_MESSAGES`, `EMBED_LINKS` and
+/// `ATTACH_FILES`
+/// (<https://discord.com/developers/docs/topics/permissions#implicit-permissions>).
+const SENDING: u64 = (1 << 17) | (1 << 12) | (1 << 14) | (1 << 15);
+/// The channel types of a thread, whose permissions are its parent's
+/// (<https://discord.com/developers/docs/resources/channel#channel-object-channel-types>).
+const DISCORD_THREADS: [u64; 3] = [10, 11, 12];
+/// The type of an overwrite of one member's permissions; `0` is a role's
+/// (<https://discord.com/developers/docs/resources/channel#overwrite-object>).
+const MEMBER_OVERWRITE: u64 = 1;
+
+/// The permissions a Discord bot holds in its target's channel, resolved
+/// as Discord resolves them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Permissions {
+    /// Discord's bits of them; every bit for the server's owner and an
+    /// administrator.
+    bits: u64,
+}
+
+impl Permissions {
+    /// Whether the bot holds `permission` in the channel.
+    #[must_use]
+    pub const fn holds(&self, permission: Permission) -> bool {
+        self.bits & permission.bit() != 0
+    }
+
+    /// Discord's bits of every permission it holds there, for one that
+    /// [`Permission`] does not name; every bit for the server's owner and
+    /// a member with `ADMINISTRATOR`.
+    #[must_use]
+    pub const fn bits(&self) -> u64 {
+        self.bits
+    }
+}
+
+/// An overwrite of a channel's: whose, and what it grants and takes away
+/// (<https://discord.com/developers/docs/resources/channel#overwrite-object>).
+struct Overwrite {
+    id: String,
+    member: bool,
+    allow: u64,
+    deny: u64,
+}
+
+/// The channel a permissions' answer names, as far as they need it.
+struct Channel {
+    guild: Option<String>,
+    thread: bool,
+    overwrites: Vec<Overwrite>,
+}
+
+/// The server a permissions' answer names: its owner, and each role's
+/// id and permissions.
+struct Server {
+    owner: Option<String>,
+    roles: Vec<(String, u64)>,
+}
+
+/// `permissions` with an overwrite laid over them: what it takes away,
+/// `deny`, then what it grants, `allow`.
+const fn laid(permissions: u64, (allow, deny): (u64, u64)) -> u64 {
+    (permissions & !deny) | allow
+}
+
+/// Discord's permissions written in the member `name` of `node`, a string
+/// of decimal digits.
+fn bits(node: &Node<'_>, name: &str) -> Option<u64> {
+    let text = text_at(node, name)?;
+    if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
+}
+
+/// The overwrite `node` writes, of a role or of one member.
+fn overwrite(node: &Node<'_>) -> Option<Overwrite> {
+    let member = match number(node, "type")? {
+        0 => false,
+        MEMBER_OVERWRITE => true,
+        _ => return None,
+    };
+    Some(Overwrite {
+        id: text_at(node, "id")?.to_owned(),
+        member,
+        allow: bits(node, "allow")?,
+        deny: bits(node, "deny")?,
+    })
+}
+
+/// The channel the answer `root` names.
+fn read_channel(root: &Node<'_>) -> Option<Channel> {
+    let overwrites = match at(root, "permission_overwrites") {
+        None => Vec::new(),
+        Some(list) => list
+            .children()
+            .map(|node| overwrite(&node))
+            .collect::<Option<_>>()?,
+    };
+    Some(Channel {
+        guild: text_at(root, "guild_id").map(str::to_owned),
+        thread: DISCORD_THREADS.contains(&number(root, "type")?),
+        overwrites,
+    })
+}
+
+/// The server the answer `root` names.
+fn read_server(root: &Node<'_>) -> Option<Server> {
+    let roles = at(root, "roles")?
+        .children()
+        .map(|role| {
+            Some((
+                text_at(&role, "id")?.to_owned(),
+                bits(&role, "permissions")?,
+            ))
+        })
+        .collect::<Option<_>>()?;
+    Some(Server {
+        owner: text_at(root, "owner_id").map(str::to_owned),
+        roles,
+    })
+}
+
+/// The ids of the roles the member the answer `root` names holds.
+fn read_held(root: &Node<'_>) -> Option<Vec<String>> {
+    at(root, "roles")?
+        .children()
+        .map(|id| id.as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The permissions the member `bot`, holding the roles `held`, has in the
+/// channel `channel` of the server `server` whose id is `guild`, as
+/// Discord resolves them
+/// (<https://discord.com/developers/docs/topics/permissions#permission-overwrites>):
+/// every one for the server's owner; else `@everyone`'s and those of each
+/// role held together, every one where they hold `ADMINISTRATOR`; else
+/// the channel's overwrites laid over them, `@everyone`'s, those of the
+/// roles held together, then the member's own. Without View Channel
+/// nothing is left, and without Send Messages nothing that needs it.
+/// Nothing where the server has no `@everyone` role, whose id is its own.
+fn resolved(
+    bot: &str,
+    held: &[String],
+    guild: &str,
+    server: &Server,
+    channel: &Channel,
+) -> Option<u64> {
+    if server.owner.as_deref() == Some(bot) {
+        return Some(u64::MAX);
+    }
+    let role = |id: &str| {
+        server
+            .roles
+            .iter()
+            .find(|role| role.0 == id)
+            .map(|role| role.1)
+    };
+    // A role the member holds that the server no longer lists grants
+    // nothing, as a role deleted grants nothing.
+    let base = held
+        .iter()
+        .fold(role(guild)?, |base, id| base | role(id).unwrap_or(0));
+    if base & ADMINISTRATOR != 0 {
+        return Some(u64::MAX);
+    }
+    let of = |member: bool, id: &str| {
+        channel
+            .overwrites
+            .iter()
+            .find(|overwrite| overwrite.member == member && overwrite.id == id)
+            .map_or((0, 0), |overwrite| (overwrite.allow, overwrite.deny))
+    };
+    let roles = held.iter().fold((0, 0), |(allow, deny), id| {
+        let (granted, taken) = of(false, id);
+        (allow | granted, deny | taken)
+    });
+    let permissions = laid(laid(laid(base, of(false, guild)), roles), of(true, bot));
+    if permissions & Permission::ViewChannel.bit() == 0 {
+        return Some(0);
+    }
+    if permissions & Permission::SendMessages.bit() == 0 {
+        return Some(permissions & !SENDING);
+    }
+    Some(permissions)
+}
+
+impl Target {
+    /// The requests that ask what a Discord bot, the account `account`,
+    /// may do in the target's channel, of the server `guild`, in the order
+    /// [`read_permissions`](Self::read_permissions) takes their answers:
+    /// the channel, with its overwrites; the server, with its owner and
+    /// its roles; and the bot as the server's member, with the roles it
+    /// holds. Each reads at most [`MOST_PAGE_BYTES`] of its answer.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for any target but a Discord bot;
+    /// [`Kind::BadId`] where `account` is another vendor's or not written
+    /// as Discord writes a user's id, or `guild` not as it writes a
+    /// server's.
+    pub fn permissions(&self, account: &Account, guild: &str) -> Result<[Request; 3], Error> {
+        let (base, place) = self.permitting(account, guild)?;
+        let guild = segment(guild);
+        let bot = segment(account.id());
+        Ok([
+            self.reading(format!("{base}/channels/{place}"), MOST_PAGE_BYTES),
+            self.reading(format!("{base}/guilds/{guild}"), MOST_PAGE_BYTES),
+            self.reading(
+                format!("{base}/guilds/{guild}/members/{bot}"),
+                MOST_PAGE_BYTES,
+            ),
+        ])
+    }
+
+    /// The permissions the Discord bot `account` holds in the target's
+    /// channel of the server `guild`, from `answers`, those to the
+    /// requests [`permissions`](Self::permissions) wrote, in their order.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`permissions`](Self::permissions); [`Kind::BadId`] where
+    /// the channel is not in the server `guild`; [`Kind::Unsupported`]
+    /// where the channel is a thread, whose permissions are its parent
+    /// channel's, which a target of the parent asks; a refusal where an
+    /// answer is one, as [`read`](Self::read) says it; and
+    /// [`Kind::Refused`] where an answer is longer than
+    /// [`MOST_PAGE_BYTES`] or does not say what is asked of it, the
+    /// server's `@everyone` role among it.
+    pub fn read_permissions(
+        &self,
+        account: &Account,
+        guild: &str,
+        answers: [&Response; 3],
+    ) -> Result<Permissions, Error> {
+        self.permitting(account, guild)?;
+        let [channel, server, member] = answers;
+        let vendor = self.vendor;
+        let read = self.listing(channel, read_channel)?;
+        if read.guild.as_deref() != Some(guild) {
+            return Err(Error::of(Kind::BadId, vendor));
+        }
+        if read.thread {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        }
+        let listed = self.listing(server, read_server)?;
+        let held = self.listing(member, read_held)?;
+        resolved(account.id(), &held, guild, &listed, &read)
+            .map(|bits| Permissions { bits })
+            .ok_or_else(|| {
+                Error::of(Kind::Refused, vendor).answered(server.status, None, None, None)
+            })
+    }
+
+    /// The base of a Discord bot's API and its channel, where the target
+    /// is one, `account` its bot and `guild` a server's id.
+    fn permitting(&self, account: &Account, guild: &str) -> Result<(&str, &str), Error> {
+        let vendor = self.vendor;
+        let (Way::Api { base, place, .. }, Vendor::Discord) = (&self.way, vendor) else {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        };
+        if account.vendor() != vendor || !snowflake(account.id()) || !snowflake(guild) {
+            return Err(Error::of(Kind::BadId, vendor));
+        }
+        Ok((base, place))
     }
 }
 

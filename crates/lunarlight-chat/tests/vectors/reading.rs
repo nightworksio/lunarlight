@@ -41,8 +41,17 @@
 //!   "status", "headers", "body" }`, its answer, and `expect` `{ "ok": {
 //!   "private", "archived", "shared", "externally_shared",
 //!   "pending_externally_shared", "org_shared" } }`.
+//! - `permissions`: `input` is `{ "call", "target", "account", "guild" }`,
+//!   and `expect` `{ "ok": [ … ] }`, the three requests that ask what the
+//!   Discord bot `account` may do in the target's channel of the server
+//!   `guild`; with `answers`, three `{ "status", "headers", "body" }` in
+//!   their order, `expect` is `{ "ok": { "bits", "holds" } }`: Discord's
+//!   bits of the permissions it holds there, written in decimal as
+//!   Discord writes them, and the name of each permission
+//!   [`Permission`](lunarlight_chat::Permission) names that it holds, in
+//!   the order of `Permission::ALL`.
 
-use lunarlight_chat::{Account, Cursor, Error, Found, Page, Pins, Posted, Vendor};
+use lunarlight_chat::{Account, Cursor, Error, Found, Page, Permission, Pins, Posted, Vendor};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -325,6 +334,50 @@ fn conversation(input: &Json) -> Result<Json, Error> {
     }))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Permitting {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    account: String,
+    guild: String,
+    answers: Option<[Answer; 3]>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Answer {
+    status: u16,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+}
+
+/// A `permissions` call's answer.
+fn permissions(input: &Json) -> Result<Json, Error> {
+    let input = Permitting::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let account = Account::kept(target.vendor(), &input.account)?;
+    let Some(answers) = input.answers else {
+        let asked: Vec<Json> = target
+            .permissions(&account, &input.guild)?
+            .iter()
+            .map(written)
+            .collect();
+        return Ok(json!(asked));
+    };
+    let [channel, server, member] =
+        answers.map(|answer| response(answer.status, answer.headers, answer.body));
+    let held = target.read_permissions(&account, &input.guild, [&channel, &server, &member])?;
+    let holds: Vec<&str> = Permission::ALL
+        .into_iter()
+        .filter(|permission| held.holds(*permission))
+        .map(Permission::name)
+        .collect();
+    Ok(json!({ "bits": held.bits().to_string(), "holds": holds }))
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
@@ -334,6 +387,7 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "replies" => Some(outcome(replies(input))),
         "pinned" => Some(outcome(pinned(input))),
         "conversation" => Some(outcome(conversation(input))),
+        "permissions" => Some(outcome(permissions(input))),
         _ => None,
     }
 }

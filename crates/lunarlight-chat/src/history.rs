@@ -857,7 +857,7 @@ pub(crate) fn flag(node: &Node<'_>, name: &str) -> Option<bool> {
 
 /// The member `name` of the object `node`, where it is a whole number
 /// that is not negative.
-fn number(node: &Node<'_>, name: &str) -> Option<u64> {
+pub(crate) fn number(node: &Node<'_>, name: &str) -> Option<u64> {
     match at(node, name)?.value() {
         Value::Number(number) => number.parse().ok(),
         _ => None,

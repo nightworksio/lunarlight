@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/slack/permissions-unsupported",
+  "input": {
+    "call": "permissions",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "guild": "1566180000000000001"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

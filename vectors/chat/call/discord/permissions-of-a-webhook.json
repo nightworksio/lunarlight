@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "call/discord/permissions-of-a-webhook",
+  "input": {
+    "call": "permissions",
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "account": "80351110224678912",
+    "guild": "1566180000000000001"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "call/discord/permissions-overwrite-of-an-unknown-type",
+  "input": {
+    "call": "permissions",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "account": "80351110224678912",
+    "guild": "1566180000000000001",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\":\"1566184281406177531\",\"type\":0,\"guild_id\":\"1566180000000000001\",\"position\":3,\"name\":\"releases\",\"topic\":null,\"nsfw\":false,\"last_message_id\":null,\"rate_limit_per_user\":0,\"parent_id\":null,\"permission_overwrites\":[{\"id\":\"1566180000000000001\",\"type\":2,\"allow\":\"0\",\"deny\":\"0\"}]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\":\"1566180000000000001\",\"name\":\"Example\",\"icon\":null,\"owner_id\":\"1\",\"afk_channel_id\":null,\"afk_timeout\":300,\"verification_level\":1,\"default_message_notifications\":1,\"explicit_content_filter\":2,\"roles\":[{\"id\":\"1566180000000000001\",\"name\":\"role\",\"color\":0,\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":1,\"permissions\":\"274877991936\",\"managed\":false,\"mentionable\":false,\"flags\":0},{\"id\":\"1566180000000000101\",\"name\":\"role\",\"color\":0,\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":1,\"permissions\":\"2251851353292800\",\"managed\":false,\"mentionable\":false,\"flags\":0},{\"id\":\"1566180000000000102\",\"name\":\"role\",\"color\":0,\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":1,\"permissions\":\"0\",\"managed\":false,\"mentionable\":false,\"flags\":0}],\"emojis\":[],\"features\":[],\"mfa_level\":0,\"system_channel_id\":null,\"premium_tier\":0,\"preferred_locale\":\"en-US\",\"nsfw_level\":0,\"stickers\":[]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"user\":{\"id\":\"80351110224678912\",\"username\":\"release-bot\",\"bot\":true},\"nick\":null,\"roles\":[\"1566180000000000101\",\"1566180000000000102\"],\"joined_at\":\"2026-10-01T12:00:00.000000+00:00\",\"deaf\":false,\"mute\":false,\"flags\":0}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}

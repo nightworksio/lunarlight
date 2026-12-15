@@ -163,3 +163,240 @@ fn a_slack_token_names_its_scopes_and_whether_it_is_installed_across_an_organiza
         .unwrap();
     assert_eq!((other.scopes(), other.enterprise_install()), (None, None));
 }
+
+const GUILD: &str = "600";
+const BOT: &str = "9";
+
+fn bot() -> Account {
+    Account::kept(Vendor::Discord, BOT).unwrap()
+}
+
+/// The permissions of the bot holding the role `700`, from the channel
+/// `channel`, of `@everyone` granted `everyone` and the role `role`.
+fn held(channel: &str, everyone: u64, role: &str) -> Result<Permissions, Error> {
+    let server = format!(
+        r#"{{"owner_id":"1","roles":[{{"id":"600","permissions":"{everyone}"}},{{"id":"700","permissions":{role}}}]}}"#
+    );
+    discord().read_permissions(
+        &bot(),
+        GUILD,
+        [
+            &response(200, &[], channel),
+            &response(200, &[], server),
+            &response(200, &[], r#"{"roles":["700"]}"#),
+        ],
+    )
+}
+
+#[test]
+fn each_permission_has_its_own_name_and_discord_s_bit() {
+    let names: Vec<&str> = Permission::ALL
+        .iter()
+        .map(|permission| permission.name())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "view_channel",
+            "send_messages",
+            "send_messages_in_threads",
+            "create_public_threads",
+            "manage_threads",
+            "manage_messages",
+            "pin_messages",
+            "read_message_history",
+            "embed_links",
+            "mention_everyone",
+            "manage_roles",
+        ]
+    );
+    let bits: Vec<u32> = Permission::ALL
+        .iter()
+        .map(|permission| permission.bit().trailing_zeros())
+        .collect();
+    assert_eq!(bits, [10, 11, 38, 35, 34, 13, 51, 16, 14, 17, 28]);
+    assert!(
+        Permission::ALL
+            .iter()
+            .all(|permission| permission.bit().is_power_of_two())
+    );
+}
+
+#[test]
+fn a_discord_bot_s_permissions_are_asked_of_its_channel_its_server_and_its_membership() {
+    let urls: Vec<String> = discord()
+        .permissions(&bot(), GUILD)
+        .unwrap()
+        .iter()
+        .map(|request| {
+            assert_eq!(request.most, Some(MOST_PAGE_BYTES));
+            request.url.expose().as_str().to_owned()
+        })
+        .collect();
+    assert_eq!(
+        urls,
+        [
+            "https://discord.com/api/v10/channels/222",
+            "https://discord.com/api/v10/guilds/600",
+            "https://discord.com/api/v10/guilds/600/members/9",
+        ]
+    );
+    let hook = Target::discord_webhook(secret(
+        "https://discord.com/api/webhooks/1/abcdefghijklmnopqrstuvwxyz",
+    ))
+    .unwrap();
+    for (target, account, guild, kind) in [
+        (hook, bot(), GUILD, Kind::Unsupported),
+        (
+            slack(),
+            Account::kept(Vendor::Slack, "B1").unwrap(),
+            GUILD,
+            Kind::Unsupported,
+        ),
+        (
+            discord(),
+            Account::kept(Vendor::Slack, BOT).unwrap(),
+            GUILD,
+            Kind::BadId,
+        ),
+        (
+            discord(),
+            Account::kept(Vendor::Discord, "@me").unwrap(),
+            GUILD,
+            Kind::BadId,
+        ),
+        (discord(), bot(), "a server", Kind::BadId),
+    ] {
+        assert_eq!(
+            target.permissions(&account, guild).unwrap_err().reason(),
+            kind
+        );
+        let answer = response(200, &[], "{}");
+        assert_eq!(
+            target
+                .read_permissions(&account, guild, [&answer, &answer, &answer])
+                .unwrap_err()
+                .reason(),
+            kind
+        );
+    }
+}
+
+#[test]
+fn a_channel_s_overwrites_are_laid_in_discord_s_order() {
+    let view = Permission::ViewChannel.bit();
+    let send = Permission::SendMessages.bit();
+    let pin = Permission::PinMessages.bit();
+    let embed = Permission::EmbedLinks.bit();
+    let channel = |overwrites: &str| {
+        format!(r#"{{"type":0,"guild_id":"600","permission_overwrites":[{overwrites}]}}"#)
+    };
+    let everyone = view | send | embed;
+    let read = held(
+        r#"{"type":0,"guild_id":"600"}"#,
+        everyone,
+        &format!(r#""{pin}""#),
+    )
+    .unwrap();
+    assert_eq!(read.bits(), everyone | pin);
+    assert!(read.holds(Permission::PinMessages) && !read.holds(Permission::ManageRoles));
+    let overwrites = format!(
+        r#"{{"id":"600","type":0,"allow":"0","deny":"{view}"}},{{"id":"700","type":0,"allow":"{view}","deny":"{pin}"}},{{"id":"9","type":1,"allow":"0","deny":"{send}"}},{{"id":"9","type":0,"allow":"{pin}","deny":"0"}},{{"id":"700","type":1,"allow":"{pin}","deny":"0"}}"#
+    );
+    let read = held(&channel(&overwrites), everyone, &format!(r#""{pin}""#)).unwrap();
+    assert_eq!(read.bits(), view);
+    let hidden = format!(r#"{{"id":"700","type":0,"allow":"0","deny":"{view}"}}"#);
+    assert_eq!(
+        held(&channel(&hidden), everyone, r#""0""#).unwrap().bits(),
+        0
+    );
+    let administrator = (1u64 << 3).to_string();
+    assert_eq!(
+        held(
+            &channel(&hidden),
+            everyone,
+            &format!(r#""{administrator}""#)
+        )
+        .unwrap()
+        .bits(),
+        u64::MAX
+    );
+}
+
+#[test]
+fn an_answer_that_does_not_say_what_the_permissions_need_is_refused() {
+    let channel = r#"{"type":0,"guild_id":"600"}"#;
+    for role in [
+        r#""+5""#,
+        r#""""#,
+        "5",
+        r#""5x""#,
+        r#""18446744073709551616""#,
+    ] {
+        let error = held(channel, 0, role).unwrap_err();
+        assert_eq!(
+            (error.reason(), error.status()),
+            (Kind::Refused, Some(200)),
+            "{role}"
+        );
+    }
+    for channel in [
+        r#"{"guild_id":"600"}"#,
+        r#"{"type":"0","guild_id":"600"}"#,
+        r#"{"type":0,"guild_id":"600","permission_overwrites":[{"id":"600","allow":"0","deny":"0"}]}"#,
+        r#"{"type":0,"guild_id":"600","permission_overwrites":[{"id":"600","type":0,"allow":"0"}]}"#,
+        r#"{"type":0,"guild_id":"600","permission_overwrites":[{"type":0,"allow":"0","deny":"0"}]}"#,
+    ] {
+        assert_eq!(
+            held(channel, 0, r#""0""#).unwrap_err().reason(),
+            Kind::Refused,
+            "{channel}"
+        );
+    }
+    for (channel, kind) in [
+        (r#"{"type":0}"#, Kind::BadId),
+        (r#"{"type":0,"guild_id":"601"}"#, Kind::BadId),
+        (r#"{"type":10,"guild_id":"600"}"#, Kind::Unsupported),
+        (r#"{"type":12,"guild_id":"600"}"#, Kind::Unsupported),
+    ] {
+        assert_eq!(
+            held(channel, 0, r#""0""#).unwrap_err().reason(),
+            kind,
+            "{channel}"
+        );
+    }
+    let answer = |body: &str| response(200, &[], body);
+    for (server, member) in [
+        (
+            r#"{"roles":[{"id":"700","permissions":"0"}]}"#,
+            r#"{"roles":[]}"#,
+        ),
+        (r#"{"owner_id":"1"}"#, r#"{"roles":[]}"#),
+        (
+            r#"{"roles":[{"id":"600","permissions":"0"}]}"#,
+            r#"{"roles":[7]}"#,
+        ),
+        (r#"{"roles":[{"id":"600","permissions":"0"}]}"#, "{}"),
+    ] {
+        let error = discord()
+            .read_permissions(
+                &bot(),
+                GUILD,
+                [&answer(channel), &answer(server), &answer(member)],
+            )
+            .unwrap_err();
+        assert_eq!(error.reason(), Kind::Refused, "{server} {member}");
+    }
+    let owner = discord()
+        .read_permissions(
+            &bot(),
+            GUILD,
+            [
+                &answer(channel),
+                &answer(r#"{"owner_id":"9","roles":[]}"#),
+                &answer(r#"{"roles":[]}"#),
+            ],
+        )
+        .unwrap();
+    assert_eq!(owner.bits(), u64::MAX);
+}
