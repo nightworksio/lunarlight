@@ -960,6 +960,8 @@ function written(found: unknown, known: Known = []): unknown {
         return {
             id: found.id(),
             app: found.app() ?? null,
+            slug: found.slug() ?? null,
+            client_id: found.clientId() ?? null,
             account: account(found.account()),
             target: found.target() ?? null,
             selection: found.selection() ?? null,

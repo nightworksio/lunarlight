@@ -188,6 +188,8 @@ export type Installed =
 export class Installation {
     readonly #id: number;
     readonly #app: number | undefined;
+    readonly #slug: string | undefined;
+    readonly #clientId: string | undefined;
     readonly #account: Account | undefined;
     readonly #target: string | undefined;
     readonly #selection: string | undefined;
@@ -198,6 +200,8 @@ export class Installation {
     constructor(found: Members) {
         this.#id = number(found, 'id');
         this.#app = maybeNumber(found, 'app_id');
+        this.#slug = maybeText(found, 'app_slug');
+        this.#clientId = maybeText(found, 'client_id');
         this.#account = Account.maybe('github', maybe(found, 'account'));
         this.#target = maybeText(found, 'target_type');
         this.#selection = maybeText(found, 'repository_selection');
@@ -213,6 +217,19 @@ export class Installation {
     /** The id of the app it is of, where GitHub named it. */
     app(): number | undefined {
         return this.#app;
+    }
+
+    /**
+     * The slug of the app it is of, as GitHub names the app in its URLs, where GitHub named it: what
+     * the family's `app` reads the app by.
+     */
+    slug(): string | undefined {
+        return this.#slug;
+    }
+
+    /** The client ID of the app it is of, where GitHub named it: what the app's JWT may name it by. */
+    clientId(): string | undefined {
+        return this.#clientId;
     }
 
     /** The account it is on, where GitHub named one: an enterprise's installation is on none. */
