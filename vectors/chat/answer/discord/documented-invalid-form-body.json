@@ -15,6 +15,7 @@
   "expect": {
     "error": "refused",
     "status": 400,
-    "code": "50035"
+    "code": "50035",
+    "message": "Invalid Form Body"
   }
 }

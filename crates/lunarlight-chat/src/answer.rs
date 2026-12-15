@@ -12,8 +12,10 @@ use std::time::Duration;
 
 use lunarlight_http::MediaReading;
 use lunarlight_http::Response;
+use lunarlight_http::call::MOST_SAID;
 use lunarlight_http::percent::{Kept, encode};
 use lunarlight_json::{Document, Limits, Node, Options, Step, Unit, Value, parse_object};
+use lunarlight_secret::withheld::Quoted;
 use lunarlight_slack::Refusal;
 
 use crate::error::{Error, Kind};
@@ -31,6 +33,9 @@ pub const MOST_ANSWER_BYTES: usize = 64 * 1024;
 pub const MOST_ID_BYTES: usize = 255;
 /// The most bytes of a vendor's code for a refusal that is kept.
 pub const MOST_CODE: usize = 64;
+/// The most bytes of the scopes Slack says a token lacks that are kept:
+/// a handful of scopes, each a few words, parted by commas.
+pub const MOST_NEEDED_BYTES: usize = 256;
 
 /// How deep an answer is read. Every member read is at most two objects
 /// below the top.
@@ -200,7 +205,12 @@ impl Target {
         let retry_after = matches!(kind, Kind::RateLimited | Kind::Down)
             .then(|| waited(vendor, document.as_ref(), response))
             .flatten();
-        Err(Error::of(kind, vendor).answered(response.status, code, retry_after, said))
+        Err(Error::of(kind, vendor)
+            .answered(response.status, code, retry_after, said)
+            .worded(
+                worded(vendor, document.as_ref()),
+                needed(self, document.as_ref()),
+            ))
     }
 
     /// Where the message `id` can be read: a Matrix message's `matrix.to`
@@ -341,6 +351,54 @@ fn coded(target: &Target, read: Option<&Document<'_>>, response: &Response) -> O
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
     word.then_some(named)
+}
+
+/// The vendor's own sentence for why it refused, which `read` says, where
+/// it says one that is not blank: Discord's `message`
+/// (<https://discord.com/developers/docs/reference#error-messages>), the
+/// `error` of Matrix
+/// (<https://spec.matrix.org/latest/client-server-api/#standard-error-response>),
+/// Mastodon (<https://docs.joinmastodon.org/entities/Error/>) and ntfy
+/// (<https://docs.ntfy.sh/publish/#limitations>), the Bot Framework's
+/// `error.message`
+/// (<https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-api-reference?view=azure-bot-service-4.0#errorresponse-object>)
+/// and Gotify's `errorDescription` (<https://gotify.net/api-docs>). Slack
+/// names a refusal by its code alone.
+///
+/// A vendor's sentence may repeat what it was sent, so at most
+/// [`MOST_SAID`] characters of it are kept, every credential withheld.
+fn worded(vendor: Vendor, read: Option<&Document<'_>>) -> Option<Quoted> {
+    let read = read?;
+    let said = match vendor {
+        Vendor::Discord => text(read, "message"),
+        Vendor::Matrix | Vendor::Mastodon | Vendor::Ntfy => text(read, "error"),
+        Vendor::Teams => read
+            .find(&[Step::Key("error"), Step::Key("message")])?
+            .as_str(),
+        Vendor::Gotify => text(read, "errorDescription"),
+        Vendor::Slack => None,
+    }?
+    .trim();
+    (!said.is_empty()).then(|| Quoted::excerpt(said, MOST_SAID))
+}
+
+/// The scopes Slack's Web API says the token lacks: the `needed` its
+/// answers carry beside the error `missing_scope`
+/// (<https://docs.slack.dev/reference/methods/chat.postMessage/>), which
+/// its pages name and do not describe, kept where they are written as
+/// scopes are: lower-case ASCII letters, digits, `:`, `.`, `_`, `,` and
+/// `-`, at most [`MOST_NEEDED_BYTES`].
+fn needed(target: &Target, read: Option<&Document<'_>>) -> Option<String> {
+    if target.vendor != Vendor::Slack || target.is_webhook() {
+        return None;
+    }
+    let needed = text(read?, "needed")?;
+    let written = !needed.is_empty()
+        && needed.len() <= MOST_NEEDED_BYTES
+        && needed.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b":._,-".contains(&byte)
+        });
+    written.then(|| needed.to_owned())
 }
 
 /// The kind of refusal `status` and the vendor's `code` name, for

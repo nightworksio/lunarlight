@@ -15,6 +15,7 @@
   "expect": {
     "error": "auth_failed",
     "status": 403,
-    "code": "50013"
+    "code": "50013",
+    "message": "Missing Permissions"
   }
 }

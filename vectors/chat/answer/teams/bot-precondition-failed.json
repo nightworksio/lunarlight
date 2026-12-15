@@ -15,6 +15,7 @@
   "expect": {
     "error": "down",
     "status": 412,
-    "code": "PreconditionFailed"
+    "code": "PreconditionFailed",
+    "message": "Conflict, retry the request"
   }
 }

@@ -769,3 +769,148 @@ fn a_teams_bot_s_refusal_is_read_by_the_bot_framework_s_code() {
     let [.., teams, _, _] = targets();
     assert_eq!(refused(&teams, &answer(412, &[], "")).0, Kind::Refused);
 }
+
+/// What `target` keeps of the vendor's words in its refusal `response`:
+/// its sentence and the scopes it says are needed.
+fn worded_as(target: &Target, response: &Response) -> (Option<String>, Option<String>) {
+    let error = target.read(response).unwrap_err();
+    (
+        error.message().map(|said| said.as_str().to_owned()),
+        error.needed().map(ToOwned::to_owned),
+    )
+}
+
+#[test]
+fn a_refusal_keeps_the_vendor_s_own_sentence_for_why() {
+    let [
+        slack_hook,
+        slack,
+        discord_hook,
+        discord,
+        teams,
+        matrix,
+        mastodon,
+    ] = targets();
+    let ntfy = Target::ntfy("https://ntfy.example", secret("alerts"), None).unwrap();
+    let gotify = Target::gotify("https://gotify.example", secret("t")).unwrap();
+    let said = |text: &str| (Some(text.to_owned()), None);
+    for (target, body, expected) in [
+        (
+            &discord,
+            r#"{"message":"Missing Permissions","code":50013}"#,
+            said("Missing Permissions"),
+        ),
+        (
+            &discord_hook,
+            r#"{"message":"Unknown Webhook","code":10015}"#,
+            said("Unknown Webhook"),
+        ),
+        (
+            &matrix,
+            r#"{"errcode":"M_FORBIDDEN","error":" Not in room "}"#,
+            said("Not in room"),
+        ),
+        (
+            &mastodon,
+            r#"{"error":"The access token is invalid"}"#,
+            said("The access token is invalid"),
+        ),
+        (
+            &bot(),
+            r#"{"error":{"code":"BotDisabledByAdmin","message":"Disabled"}}"#,
+            said("Disabled"),
+        ),
+        (
+            &teams,
+            r#"{"error":{"code":"x","message":"Not matched"}}"#,
+            said("Not matched"),
+        ),
+        (
+            &ntfy,
+            r#"{"code":40301,"http":403,"error":"forbidden"}"#,
+            said("forbidden"),
+        ),
+        (
+            &gotify,
+            r#"{"error":"Unauthorized","errorCode":401,"errorDescription":"no token"}"#,
+            said("no token"),
+        ),
+        (
+            &slack,
+            r#"{"ok":false,"error":"channel_not_found"}"#,
+            (None, None),
+        ),
+        (&slack_hook, "no_service", (None, None)),
+        (&discord, r#"{"message":"  ","code":0}"#, (None, None)),
+        (&discord, r#"{"message":7,"code":0}"#, (None, None)),
+        (&matrix, r#"{"errcode":"M_FORBIDDEN"}"#, (None, None)),
+        (&mastodon, "", (None, None)),
+    ] {
+        assert_eq!(
+            worded_as(target, &answer(403, &[], body)),
+            expected,
+            "{body}"
+        );
+    }
+}
+
+#[test]
+fn a_vendor_s_sentence_is_cut_and_its_credentials_withheld() {
+    let [_, _, _, discord, ..] = targets();
+    let long = format!(r#"{{"message":"{}","code":0}}"#, "é".repeat(MOST_SAID + 10));
+    let (message, _) = worded_as(&discord, &answer(400, &[], long));
+    assert_eq!(message.map(|said| said.chars().count()), Some(MOST_SAID));
+    let leaked = r#"{"message":"sent Authorization: Bearer abc.def.ghi","code":0}"#;
+    let (message, _) = worded_as(&discord, &answer(400, &[], leaked));
+    assert!(!message.unwrap().contains("abc.def.ghi"));
+}
+
+#[test]
+fn slack_s_needed_scopes_are_kept_where_they_are_written_as_scopes() {
+    let [slack_hook, slack, ..] = targets();
+    let missing = |needed: &str| {
+        answer(
+            200,
+            &[],
+            format!(r#"{{"ok":false,"error":"missing_scope","needed":"{needed}"}}"#),
+        )
+    };
+    let most = "a".repeat(MOST_NEEDED_BYTES);
+    for needed in [
+        "chat:write",
+        "chat:write,chat:write.public",
+        "a_b-1",
+        most.as_str(),
+    ] {
+        assert_eq!(
+            worded_as(&slack, &missing(needed)),
+            (None, Some(needed.to_owned()))
+        );
+    }
+    let longer = "a".repeat(MOST_NEEDED_BYTES + 1);
+    for needed in [
+        "",
+        "Chat:write",
+        "chat:write <x>",
+        "chat write",
+        longer.as_str(),
+    ] {
+        assert_eq!(
+            worded_as(&slack, &missing(needed)),
+            (None, None),
+            "{needed}"
+        );
+    }
+    assert_eq!(
+        worded_as(&slack_hook, &answer(403, &[], r#"{"needed":"chat:write"}"#)),
+        (None, None)
+    );
+    let [.., discord, _, _, _] = targets();
+    assert_eq!(
+        worded_as(
+            &discord,
+            &answer(403, &[], r#"{"message":"x","needed":"chat:write"}"#)
+        ),
+        (Some("x".to_owned()), None)
+    );
+}

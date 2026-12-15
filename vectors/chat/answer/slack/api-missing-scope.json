@@ -14,6 +14,7 @@
   "expect": {
     "error": "auth_failed",
     "status": 200,
-    "code": "missing_scope"
+    "code": "missing_scope",
+    "needed": "chat:write"
   }
 }

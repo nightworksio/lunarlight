@@ -15,6 +15,7 @@
   "expect": {
     "error": "too_large",
     "status": 413,
-    "code": "40005"
+    "code": "40005",
+    "message": "Request entity too large"
   }
 }

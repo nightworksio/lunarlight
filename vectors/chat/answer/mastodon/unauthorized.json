@@ -13,6 +13,7 @@
   },
   "expect": {
     "error": "auth_failed",
-    "status": 401
+    "status": 401,
+    "message": "The access token is invalid"
   }
 }

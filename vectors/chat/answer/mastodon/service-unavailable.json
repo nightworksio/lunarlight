@@ -19,6 +19,7 @@
   "expect": {
     "error": "down",
     "status": 503,
-    "wait_ms": 30000
+    "wait_ms": 30000,
+    "message": "Service unavailable"
   }
 }

@@ -18,6 +18,7 @@
   "expect": {
     "error": "refused",
     "status": 400,
-    "code": "TriggerInputSchemaMismatch"
+    "code": "TriggerInputSchemaMismatch",
+    "message": "The input body for trigger 'manual' of type 'Request' did not match its schema definition."
   }
 }

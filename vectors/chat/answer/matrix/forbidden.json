@@ -15,6 +15,7 @@
   "expect": {
     "error": "auth_failed",
     "status": 403,
-    "code": "M_FORBIDDEN"
+    "code": "M_FORBIDDEN",
+    "message": "User @bot:matrix.example not in room"
   }
 }

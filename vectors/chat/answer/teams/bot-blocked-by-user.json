@@ -15,6 +15,7 @@
   "expect": {
     "error": "gone",
     "status": 403,
-    "code": "ConversationBlockedByUser"
+    "code": "ConversationBlockedByUser",
+    "message": "User blocked the conversation with the bot."
   }
 }

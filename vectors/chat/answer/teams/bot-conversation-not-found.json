@@ -15,6 +15,7 @@
   "expect": {
     "error": "gone",
     "status": 404,
-    "code": "ConversationNotFound"
+    "code": "ConversationNotFound",
+    "message": "Conversation not found."
   }
 }

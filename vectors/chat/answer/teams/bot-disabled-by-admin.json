@@ -15,6 +15,7 @@
   "expect": {
     "error": "auth_failed",
     "status": 403,
-    "code": "BotDisabledByAdmin"
+    "code": "BotDisabledByAdmin",
+    "message": "The tenant admin disabled this bot"
   }
 }

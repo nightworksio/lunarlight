@@ -13,6 +13,7 @@
   },
   "expect": {
     "error": "refused",
-    "status": 422
+    "status": 422,
+    "message": "Validation failed: Text character limit of 500 exceeded"
   }
 }

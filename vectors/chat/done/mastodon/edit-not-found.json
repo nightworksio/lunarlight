@@ -18,6 +18,7 @@
   },
   "expect": {
     "error": "refused",
-    "status": 404
+    "status": 404,
+    "message": "Record not found"
   }
 }

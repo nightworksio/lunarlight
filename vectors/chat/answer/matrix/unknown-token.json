@@ -15,6 +15,7 @@
   "expect": {
     "error": "auth_failed",
     "status": 401,
-    "code": "M_UNKNOWN_TOKEN"
+    "code": "M_UNKNOWN_TOKEN",
+    "message": "Invalid access token passed."
   }
 }

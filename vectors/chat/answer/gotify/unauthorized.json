@@ -13,6 +13,7 @@
   },
   "expect": {
     "error": "auth_failed",
-    "status": 401
+    "status": 401,
+    "message": "you need to provide a valid access token or user credentials to access this api"
   }
 }

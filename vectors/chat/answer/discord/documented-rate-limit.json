@@ -20,6 +20,7 @@
   "expect": {
     "error": "rate_limited",
     "status": 429,
-    "wait_ms": 64570
+    "wait_ms": 64570,
+    "message": "You are being rate limited."
   }
 }

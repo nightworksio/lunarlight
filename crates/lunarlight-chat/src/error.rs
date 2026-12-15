@@ -197,6 +197,16 @@ impl fmt::Display for Kind {
     }
 }
 
+/// What the vendor said in a refusal, kept apart from the rest of an
+/// error: most errors hold none of it, and an error is returned by value
+/// from every call, so its words are boxed and an error stays small.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct Words {
+    said: Option<Quoted>,
+    message: Option<Quoted>,
+    needed: Option<String>,
+}
+
 /// Why a post was not cut, its request not written, or the vendor's answer
 /// did not take it: the kind, and what of the vendor's answer is part of
 /// the reason.
@@ -207,7 +217,7 @@ pub struct Error {
     status: Option<u16>,
     code: Option<String>,
     retry_after: Option<Duration>,
-    said: Option<Quoted>,
+    words: Option<Box<Words>>,
     markdown: Option<lunarlight_markdown::Kind>,
     sizes: Option<(usize, usize)>,
 }
@@ -221,7 +231,7 @@ impl Error {
             status: None,
             code: None,
             retry_after: None,
-            said: None,
+            words: None,
             markdown: None,
             sizes: None,
         }
@@ -267,7 +277,27 @@ impl Error {
             status: Some(status),
             code,
             retry_after,
-            said,
+            ..self
+        }
+        .with_words(|words| words.said = said)
+    }
+
+    /// The same error, the vendor having said why in `message`, and named
+    /// the scopes the token lacks as `needed`.
+    pub(crate) fn worded(self, message: Option<Quoted>, needed: Option<String>) -> Self {
+        self.with_words(|words| {
+            words.message = message;
+            words.needed = needed;
+        })
+    }
+
+    /// The same error, its words as `change` leaves them, and none kept
+    /// where they say nothing.
+    fn with_words(self, change: impl FnOnce(&mut Words)) -> Self {
+        let mut words = self.words.map(|words| *words).unwrap_or_default();
+        change(&mut words);
+        Self {
+            words: (words != Words::default()).then(|| Box::new(words)),
             ..self
         }
     }
@@ -323,8 +353,34 @@ impl Error {
     /// It is not part of the error's `Display`: a vendor's words may repeat
     /// what it was sent, so a caller that logs them chooses to.
     #[must_use]
-    pub const fn said(&self) -> Option<&Quoted> {
-        self.said.as_ref()
+    pub fn said(&self) -> Option<&Quoted> {
+        self.words.as_ref()?.said.as_ref()
+    }
+
+    /// The vendor's own sentence for why it refused, where its answer says
+    /// one: Discord's `message`, the `error` of Matrix, Mastodon and ntfy,
+    /// the Bot Framework's `error.message` and Gotify's
+    /// `errorDescription`. It is at most
+    /// [`MOST_SAID`](lunarlight_http::call::MOST_SAID) characters, with
+    /// every credential withheld, and a caller shows it to whoever set the
+    /// target up, so that they read why in the vendor's words, such as
+    /// Discord's `Missing Permissions`.
+    ///
+    /// It is not part of the error's `Display`, as [`said`](Self::said) is
+    /// not.
+    #[must_use]
+    pub fn message(&self) -> Option<&Quoted> {
+        self.words.as_ref()?.message.as_ref()
+    }
+
+    /// The scopes Slack says the token lacks, its `needed`, such as
+    /// `chat:write`, where it named them in lower-case ASCII letters,
+    /// digits, `:`, `.`, `_`, `,` and `-`, at most
+    /// [`MOST_NEEDED_BYTES`](crate::MOST_NEEDED_BYTES) of them: what to
+    /// grant the app so that the same request passes.
+    #[must_use]
+    pub fn needed(&self) -> Option<&str> {
+        self.words.as_ref()?.needed.as_deref()
     }
 
     /// Why the Markdown was refused, where it was.
@@ -348,9 +404,9 @@ impl Error {
     }
 }
 
-/// The vendor, the reason, then the status and the vendor's code, the wait
-/// it asked for and the sizes, where there are any; never what the vendor
-/// said.
+/// The vendor, the reason, then the status and the vendor's code, the
+/// scopes it said are needed, the wait it asked for and the sizes, where
+/// there are any; never what the vendor said.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(vendor) = self.vendor {
@@ -364,6 +420,9 @@ impl fmt::Display for Error {
             (Some(status), Some(code)) => write!(f, " ({status} {code})")?,
             (Some(status), None) => write!(f, " ({status})")?,
             _ => {}
+        }
+        if let Some(needed) = self.needed() {
+            write!(f, ", needing {needed}")?;
         }
         if let Some(wait) = self.retry_after {
             write!(f, ", and asked to wait {} s", wait.as_secs_f64())?;

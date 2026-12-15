@@ -90,7 +90,10 @@
 //! expects is written at the head of the module under `vectors/` that
 //! answers it: `posting.rs`, `acting.rs`, `reading.rs` or `inbound.rs`.
 //!
-//! An error is its kind, as `Kind::name` writes it.
+//! An error is its kind, as `Kind::name` writes it. Where the vendor
+//! answered, it names `status`, and `code`, `wait_ms`, `message`, the
+//! vendor's own sentence for why with every credential withheld, and
+//! `needed`, the scopes Slack says the token lacks, where it has them.
 
 #[cfg(test)]
 #[path = "vectors/acting.rs"]

@@ -13,6 +13,7 @@
   "expect": {
     "error": "gone",
     "status": 404,
-    "code": "10015"
+    "code": "10015",
+    "message": "Unknown Webhook"
   }
 }

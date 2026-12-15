@@ -15,6 +15,7 @@
   "expect": {
     "error": "too_large",
     "status": 413,
-    "code": "M_TOO_LARGE"
+    "code": "M_TOO_LARGE",
+    "message": "event too large"
   }
 }

@@ -110,7 +110,7 @@ mod vendor;
 mod write;
 
 pub use act::{Act, Pins};
-pub use answer::{MOST_ANSWER_BYTES, MOST_CODE, MOST_ID_BYTES, Posted};
+pub use answer::{MOST_ANSWER_BYTES, MOST_CODE, MOST_ID_BYTES, MOST_NEEDED_BYTES, Posted};
 pub use bot::{Cloud, MOST_TEAMS_BOT_BYTES};
 pub use error::{Error, Kind};
 pub use history::{

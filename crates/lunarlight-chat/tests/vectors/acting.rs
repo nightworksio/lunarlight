@@ -111,6 +111,12 @@ pub(crate) fn refused(error: &Error) -> Json {
         expected["count"] = json!(count);
         expected["most"] = json!(most);
     }
+    if let Some(message) = error.message() {
+        expected["message"] = json!(message.as_str());
+    }
+    if let Some(needed) = error.needed() {
+        expected["needed"] = json!(needed);
+    }
     if let Some(markdown) = error.markdown() {
         expected["markdown"] = json!(markdown.name());
     }

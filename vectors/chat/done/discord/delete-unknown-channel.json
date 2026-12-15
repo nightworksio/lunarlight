@@ -16,6 +16,7 @@
   "expect": {
     "error": "gone",
     "status": 404,
-    "code": "10003"
+    "code": "10003",
+    "message": "Unknown Channel"
   }
 }

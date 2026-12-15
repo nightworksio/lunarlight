@@ -147,3 +147,25 @@ fn markdown_that_cannot_be_read_is_named_by_its_own_kind() {
         format!("Matrix: the Markdown cannot be read ({})", large.kind())
     );
 }
+
+#[test]
+fn an_error_keeps_the_vendor_s_sentence_apart_and_names_the_scopes_it_needs() {
+    let error = Error::of(Kind::AuthFailed, Vendor::Slack)
+        .answered(200, Some("missing_scope".to_owned()), None, None)
+        .worded(
+            Some(Quoted::new("Missing Permissions")),
+            Some("chat:write".to_owned()),
+        );
+    assert_eq!(
+        error.message().map(Quoted::as_str),
+        Some("Missing Permissions")
+    );
+    assert_eq!(error.needed(), Some("chat:write"));
+    assert_eq!(
+        error.to_string(),
+        "Slack: the vendor did not take the credential, or it may not post there (200 missing_scope), needing chat:write"
+    );
+    let bare = Error::of(Kind::Refused, Vendor::Discord);
+    assert_eq!(bare.message(), None);
+    assert_eq!(bare.needed(), None);
+}

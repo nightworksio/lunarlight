@@ -17,6 +17,7 @@
     "error": "rate_limited",
     "status": 429,
     "code": "M_LIMIT_EXCEEDED",
-    "wait_ms": 2000
+    "wait_ms": 2000,
+    "message": "Too many requests"
   }
 }

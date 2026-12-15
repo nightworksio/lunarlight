@@ -13,6 +13,7 @@
   },
   "expect": {
     "error": "refused",
-    "status": 400
+    "status": 400,
+    "message": "Field 'message' is required"
   }
 }
