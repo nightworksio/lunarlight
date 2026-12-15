@@ -122,6 +122,27 @@ lunarlight_port::port! {
             &self,
             prefix: &[String],
         ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send => list_boxed;
+
+        /// The keys [`list`](Kv::list) answers under `prefix`, in the order it
+        /// answers them, without their values.
+        ///
+        /// A caller that needs only the keys says so, and a store that can
+        /// read them without the values, as a branch reads one tree, does so.
+        /// Every other store answers its list with the values dropped.
+        ///
+        /// # Errors
+        ///
+        /// As [`list`](Kv::list) is refused.
+        fn keys(
+            &self,
+            prefix: &[String],
+        ) -> impl Future<Output = Result<Vec<Vec<String>>, StoreError>> + Send => keys_boxed {
+            let listed = self.list(prefix);
+            async move {
+                let pairs = listed.await?;
+                Ok(pairs.into_iter().map(|pair| pair.key).collect())
+            }
+        }
     }
 
     /// [`Kv`] as a trait object: every `Kv` is one.

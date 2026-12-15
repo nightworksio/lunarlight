@@ -107,6 +107,17 @@ fn a_store_answers_the_same_however_it_is_held() {
 }
 
 #[test]
+fn a_store_that_reads_no_keys_alone_answers_those_it_lists() {
+    let kv = Noted::default();
+    let prefix = ["notes".to_owned()];
+    assert_eq!(now(kv.keys(&prefix)).unwrap(), [prefix.to_vec()]);
+    let erased: Box<dyn DynKv + Send + '_> = Box::new(&kv);
+    let keys = now(sendable(erased.keys(&prefix))).unwrap();
+    assert_eq!(keys, [prefix.to_vec()]);
+    assert_eq!(kv.asked(), [r#"list ["notes"]"#; 2]);
+}
+
+#[test]
 fn a_question_is_a_future_another_thread_may_take() {
     let shared: Arc<dyn DynKv + Send> = Arc::new(Noted::default());
     now(sendable(async move { shared.list(&[]).await })).unwrap();
