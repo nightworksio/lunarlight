@@ -126,20 +126,6 @@ impl Policy {
         Self { outward, ..self }
     }
 
-    /// The policy with internal addresses allowed, as
-    /// [`outward`](Self::outward) sets them.
-    #[must_use]
-    pub fn internal_allowed(self) -> Self {
-        self.outward(Outward::InternalAllowed)
-    }
-
-    /// The policy with names left unchecked, as
-    /// [`outward`](Self::outward) leaves them.
-    #[must_use]
-    pub fn names_unchecked(self) -> Self {
-        self.outward(Outward::NamesUnchecked)
-    }
-
     /// The policy with a special-use name looked up as any other name is,
     /// and judged by the addresses it stands for.
     ///
