@@ -46,7 +46,8 @@ cassette = [
   "dep:lunarlight-http",
   "dep:lunarlight-port",
 ]
-doctor = ["secret", "dep:lunarlight-doctor"]
+# Every renderer, those for a CI among them, as each binding writes all six.
+doctor = ["secret", "dep:lunarlight-doctor", "lunarlight-doctor/ci"]
 egress = [
   "secret",
   "dep:lunarlight-egress",
