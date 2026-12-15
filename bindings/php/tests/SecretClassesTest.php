@@ -87,6 +87,15 @@ final class SecretClassesTest extends TestCase
         }
     }
 
+    public function testAStandInHoldsAValueThatIsNoCredentialAndShowsItsName(): void
+    {
+        $standIn = Secret::standIn('FORGE_TOKEN');
+        self::assertSame(Tables::of('secret')['STAND_IN'], Secret::STAND_IN);
+        self::assertTrue($standIn->sameAs(Secret::named('FORGE_TOKEN', Secret::STAND_IN)));
+        self::assertSame(Secret::STAND_IN, $standIn->expose());
+        self::assertSame('[REDACTED:FORGE_TOKEN]', (string) $standIn);
+    }
+
     public function testASecretExpiresAtItsInstantAndFromThenOn(): void
     {
         $until = new DateTimeImmutable('2026-12-14T13:00:00Z');

@@ -45,6 +45,9 @@ namespace Lunarlight\Secret {
         /** What every redaction opens with, named or not. */
         public const string REDACTED_PREFIX = '[REDACTED';
 
+        /** The value a stand-in holds: one every rule a credential is held to takes, and no credential. */
+        public const string STAND_IN = 'stand-in';
+
         /** What the configuration calls it, or null where it has no name. */
         public readonly ?string $name;
 
@@ -58,6 +61,12 @@ namespace Lunarlight\Secret {
 
         /** The secret `name`, whose value is `value`. */
         public static function named(string $name, #[SensitiveParameter] string $value): self {}
+
+        /**
+         * A stand-in for the secret `name`, for a request written and never sent, such as a dry
+         * run's: its value is `STAND_IN`, and it is shown by its name, as the real secret is.
+         */
+        public static function standIn(string $name): self {}
 
         /** `[REDACTED:NAME]`, with the name as it is, or `[REDACTED]` where it is null. */
         public static function redaction(?string $name = null): string {}

@@ -96,6 +96,10 @@ impl Secret {
     /// redacted is told by.
     const REDACTED_PREFIX: &str = REDACTED_PREFIX;
 
+    /// The value a stand-in holds: one every rule a credential is held to
+    /// takes, and plainly no credential.
+    const STAND_IN: &str = lunarlight_secret::STAND_IN;
+
     /// The secret whose value is `value`, named `name` where it has a name.
     #[php(sensitive(value))]
     pub fn __construct(value: BinarySlice<u8>, name: Option<&str>) -> Self {
@@ -114,6 +118,14 @@ impl Secret {
     #[php(sensitive(value))]
     pub fn named(name: &str, value: BinarySlice<u8>) -> Self {
         Self::made(value.into(), Some(name))
+    }
+
+    /// A stand-in for the secret `name`, for what writes a request it never
+    /// sends, such as a dry run or a preview: its value is `STAND_IN`, so a
+    /// header written from it is written as one from the real secret would
+    /// be, and it is shown by its name, as the real secret is.
+    pub fn stand_in(name: &str) -> Self {
+        Self(lunarlight_secret::Secret::stand_in(name))
     }
 
     /// How a secret named `name` is shown: `[REDACTED:NAME]`, with the name
