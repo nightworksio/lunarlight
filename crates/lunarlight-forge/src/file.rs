@@ -1,5 +1,6 @@
-//! Files on a branch: one read with what a write names to replace it, and
-//! a change of one file or several written as one commit, compare-and-set.
+//! Files on a branch: one read with what a write names to replace it and
+//! the `ETag` it was answered with, and a change of one file or several
+//! written as one commit, compare-and-set.
 //!
 //! A write names what it expects of each file: that none is there, or the
 //! revision it replaces or removes. The forge compares that with what the
@@ -14,7 +15,7 @@ use std::fmt;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_http::{
-    Flow, Method, Request, Response, Step, encode_segment, is_segment_value, status,
+    Flow, Method, Request, Response, Step, Validators, encode_segment, is_segment_value, status,
 };
 use lunarlight_secret::SecretText;
 use serde::Deserialize;
@@ -37,7 +38,11 @@ pub const MOST_CHANGED: usize = 100;
 
 /// GitHub's media type of a blob's bytes as they are, which it answers for
 /// a blob of up to 100 MB where its JSON answer holds none of them.
-const GITHUB_RAW: &str = "application/vnd.github.raw+json";
+pub(crate) const GITHUB_RAW: &str = "application/vnd.github.raw+json";
+
+/// What GitLab names the default branch by, where a read must name a
+/// reference and the caller names none.
+pub(crate) const HEAD: &str = "HEAD";
 
 /// The mode of a plain file, which a file GitHub's Git data API writes is.
 const PLAIN: &str = "100644";
@@ -73,6 +78,7 @@ pub struct File {
     sha: String,
     revision: Revision,
     content: Vec<u8>,
+    etag: Option<String>,
 }
 
 impl File {
@@ -105,6 +111,14 @@ impl File {
     pub fn into_content(self) -> Vec<u8> {
         self.content
     }
+
+    /// The `ETag` the forge answered it with, where it answered one a
+    /// request can carry back: a caller that reads the file again by its
+    /// bytes alone asks [`raw`](Repository::raw) conditional on it.
+    #[must_use]
+    pub fn etag(&self) -> Option<&str> {
+        self.etag.as_deref()
+    }
 }
 
 impl fmt::Debug for File {
@@ -114,6 +128,7 @@ impl fmt::Debug for File {
             .field("sha", &self.sha)
             .field("revision", &self.revision)
             .field("content", &format_args!("{} bytes", self.content.len()))
+            .field("etag", &self.etag)
             .finish()
     }
 }
@@ -376,6 +391,7 @@ fn hub(path: &str, body: &[u8]) -> Result<Read, Error> {
         revision: Revision(content.sha.clone()),
         sha: content.sha,
         content: sized(decoded(&text)?, content.size)?,
+        etag: None,
     }))
 }
 
@@ -390,6 +406,7 @@ fn lab(path: &str, body: &[u8]) -> Result<File, Error> {
         sha: file.blob_id,
         revision: Revision(file.last_commit_id),
         content: sized(decoded(&file.content)?, file.size)?,
+        etag: None,
     })
 }
 
@@ -398,13 +415,14 @@ fn lab(path: &str, body: &[u8]) -> Result<File, Error> {
 ///
 /// Where GitHub's answer holds none of the file's bytes, as it holds none
 /// of a file past 1 MB, they are asked of its blob, by the sha that answer
-/// gave, so they are the bytes of that sha and of no later write.
+/// gave, so they are the bytes of that sha and of no later write, and the
+/// file carries the `ETag` of the answer that gave it.
 #[derive(Debug)]
 pub struct ReadFile {
     repository: Repository,
     path: String,
     request: Request,
-    blob: Option<(String, u64)>,
+    blob: Option<(String, u64, Option<String>)>,
 }
 
 impl Flow for ReadFile {
@@ -424,25 +442,27 @@ impl Flow for ReadFile {
     /// `[api] DEFAULT_MAX_BLOB_SIZE`, which is [`Kind::TooLong`].
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         let forge = self.repository.forge();
-        if let Some((sha, size)) = self.blob.take() {
+        if let Some((sha, size, etag)) = self.blob.take() {
             let content = sized(checked(forge, &response)?.to_vec(), size)?;
             return Ok(Step::Done(Some(File {
                 path: std::mem::take(&mut self.path),
                 revision: Revision(sha.clone()),
                 sha,
                 content,
+                etag,
             })));
         }
         if response.status == status::NOT_FOUND {
             return Ok(Step::Done(None));
         }
+        let etag = Validators::of(&response).etag().map(ToOwned::to_owned);
         let body = checked(forge, &response)?;
         let read = match forge {
             Forge::GitLab => Read::Whole(lab(&self.path, body)?),
             Forge::GitHub | Forge::Forgejo => hub(&self.path, body)?,
         };
         match read {
-            Read::Whole(file) => Ok(Step::Done(Some(file))),
+            Read::Whole(file) => Ok(Step::Done(Some(File { etag, ..file }))),
             Read::Without { sha, size } => {
                 let most = self.repository.api().read_within().most_answer();
                 if forge != Forge::GitHub || u64::try_from(most).is_ok_and(|most| size > most) {
@@ -452,7 +472,7 @@ impl Flow for ReadFile {
                     .repository
                     .get(&format!("/git/blobs/{}", encode_segment(&sha)))
                     .replacing("Accept", SecretText::plain(GITHUB_RAW));
-                self.blob = Some((sha, size));
+                self.blob = Some((sha, size, etag));
                 Ok(Step::Send(blob))
             }
         }
@@ -712,13 +732,32 @@ impl Repository {
     /// [`Kind::BadName`] where `branch` is empty or longer than is read, and
     /// [`Kind::BadPath`] where `path` is not a file's path.
     pub fn file(&self, branch: &str, path: &str) -> Result<ReadFile, Error> {
+        self.file_at(path, Some(branch))
+    }
+
+    /// The flow that reads the file at `path` at `reference`, a branch, a
+    /// tag or a commit, or on the default branch where it names none, with
+    /// what a write names to replace it, as [`file`](Self::file) reads it:
+    /// GitHub and Forgejo are asked with no reference, and GitLab, which
+    /// must be asked one, for its `HEAD`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `reference` is empty or longer than is
+    /// read, and [`Kind::BadPath`] where `path` is not a file's path.
+    pub fn file_at(&self, path: &str, reference: Option<&str>) -> Result<ReadFile, Error> {
         let path = checked_path(path)?;
-        let reference = queried(branch)?;
-        let tail = match self.forge() {
-            Forge::GitLab => format!("/repository/files/{}?ref={reference}", encode_segment(path)),
-            Forge::GitHub | Forge::Forgejo => {
+        let reference = reference.map(queried).transpose()?;
+        let tail = match (self.forge(), reference) {
+            (Forge::GitLab, reference) => format!(
+                "/repository/files/{}?ref={}",
+                encode_segment(path),
+                reference.as_deref().unwrap_or(HEAD)
+            ),
+            (Forge::GitHub | Forge::Forgejo, Some(reference)) => {
                 format!("/contents/{}?ref={reference}", path_segments(path))
             }
+            (Forge::GitHub | Forge::Forgejo, None) => format!("/contents/{}", path_segments(path)),
         };
         Ok(ReadFile {
             repository: self.clone(),

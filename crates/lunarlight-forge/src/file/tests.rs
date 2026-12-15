@@ -4,7 +4,7 @@ use serde_json::json;
 
 use super::*;
 use crate::api::{Api, Limits};
-use crate::testing::{answered, first, shown};
+use crate::testing::{answered, first, found, shown};
 
 fn github() -> Repository {
     Api::github().repository("a/b").unwrap()
@@ -549,4 +549,66 @@ fn several_files_on_github_that_write_no_blob_go_to_the_tree_at_once() {
     );
     let shown = shown(&flow.start());
     assert!(shown.0.ends_with("/branches/main"));
+}
+
+#[test]
+fn a_file_is_read_at_a_reference_or_on_the_default_branch() {
+    let url = |read: ReadFile| first(read).url.expose().to_string();
+    assert_eq!(
+        url(github().file_at("a/b", None).unwrap()),
+        "https://api.github.com/repos/a/b/contents/a/b"
+    );
+    assert_eq!(
+        url(forgejo().file_at("a", Some("v1")).unwrap()),
+        "https://codeberg.org/api/v1/repos/a/b/contents/a?ref=v1"
+    );
+    assert_eq!(
+        url(gitlab().file_at("a/b", None).unwrap()),
+        "https://gitlab.com/api/v4/projects/a%2Fb/repository/files/a%2Fb?ref=HEAD"
+    );
+    assert_eq!(
+        url(gitlab().file_at("a", Some("v1")).unwrap()),
+        url(gitlab().file("v1", "a").unwrap())
+    );
+    let refused = github().file_at("a", Some("")).unwrap_err();
+    assert_eq!(refused.reason(), Kind::BadName);
+    let refused = gitlab().file_at("a/", None).unwrap_err();
+    assert_eq!(refused.reason(), Kind::BadPath);
+}
+
+#[test]
+fn a_file_carries_the_etag_it_was_answered_with() {
+    let tagged = [("ETag", "W/\"e1\"")];
+    let read = found(
+        github().file_at("a", None).unwrap(),
+        response(200, &tagged, content("s", b"x")),
+    );
+    let file = read.unwrap().unwrap();
+    assert_eq!(file.etag(), Some("W/\"e1\""));
+    assert!(format!("{file:?}").contains(r#"etag: Some("W/\"e1\"")"#));
+    let untagged = answered(
+        github().file_at("a", None).unwrap(),
+        200,
+        &content("s", b"x"),
+    );
+    assert_eq!(untagged.unwrap().unwrap().etag(), None);
+    let lab = json!({
+        "blob_id": "b2", "last_commit_id": "c2", "size": 2, "encoding": "base64",
+        "content": encoded(b"hi"),
+    });
+    let read = found(
+        gitlab().file_at("x", None).unwrap(),
+        response(200, &tagged, lab.to_string()),
+    );
+    assert_eq!(read.unwrap().unwrap().etag(), Some("W/\"e1\""));
+    let mut read = github().file("main", "big").unwrap();
+    read.start();
+    let without = r#"{"type":"file","sha":"b9","size":3,"content":"","encoding":"none"}"#;
+    read.answer(response(200, &tagged, without)).unwrap();
+    let file = done(
+        read.answer(response(200, &[("ETag", "\"blob\"")], "abc"))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(file.unwrap().etag(), Some("W/\"e1\""));
 }
