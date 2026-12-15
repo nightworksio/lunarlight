@@ -110,11 +110,19 @@ which is taken when; each box earns its place by P8's rule.
       `lunarlight-extractor`, S–M) Argon2id and bcrypt in their PHC and
       modular-crypt strings, and Qt's PBKDF2-SHA512 form, made and
       checked, for a program that writes another program's configuration,
-      in the crate and its TS twin, with vectors.
+      in the crate and its TS twin, with vectors. A hash is made at no
+      less than a floor, OWASP's least (Argon2id of 35,840 KiB times
+      passes, bcrypt cost 10, Qt at 10,000 iterations), and below it only
+      through `Hashing::below_floor`, for tests and for matching an
+      existing system's hashes; reading and checking stay lenient, and a
+      refusal is `below_floor`. Decided with the owner on 2026-12-15.
 - [ ] **P9.84 `crypto`: certificates made.** (agent:
       `lunarlight-extractor`, M) A self-signed X.509 certificate made for
       names and addresses, and a PKCS#12 bundle of it and its key, beside
-      the X.509 `crypto` reads, with vectors.
+      the X.509 `crypto` reads, with vectors. A bundle's keys take at
+      least 10,000 iterations, and fewer only through
+      `Bundling::below_floor`, refused as `below_floor` otherwise.
+      Decided with the owner on 2026-12-15.
 - [ ] **P9.85 `webauthn`: App Attest and a revoked Android key.**
       (agent: `lunarlight-extractor`, M) Apple's App Attest attestation
       and assertion, and Android key attestation's revocation status list
