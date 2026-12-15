@@ -1,30 +1,34 @@
 #!/usr/bin/env python3
 """Writes idna.txt beside it: what IDNA2008 asks of each character of a label.
 
-    python3 -I crates/lunarlight-schema/data/regenerate.py
+    python3 -I crates/lunarlight-schema/data/regenerate.py <ucd>
 
 A host name in another script is valid where each of its labels is a U-label (RFC 5890, section
 2.3.2.1): every character PVALID, or CONTEXTJ or CONTEXTO with its rule met (RFC 5892), the label
 in Normalization Form C, and, in a name with a right-to-left label, each label held to the Bidi
 rule (RFC 5893). Each of those asks a property of Unicode's of a character, and this writes the
-ones the checks read, for the characters a U-label may hold, from the tables this machine has:
+ones the checks read, for the characters a U-label may hold, every one of them at Unicode 16.0.0:
 
-- Python's `unicodedata`: the general category, the bidirectional class, the canonical combining
-  class, the decomposition, NFKC and case folding;
-- Perl's `Unicode::UCD`: the joining type, which Python does not have;
-- Node's regular expressions: the script, which neither does.
+- Python's `unicodedata`, which Python 3.14 holds at 16.0.0: the general category, the
+  bidirectional class, the canonical combining class, the decomposition, NFKC and case folding;
+- `ArabicShaping.txt` of the Unicode Character Database, in the directory `<ucd>`: the joining
+  type, which Python does not have;
+- `Scripts.txt` of the same: the script, which Python does not have either.
 
-The first line names the version of Unicode each was read at. A newer Python, Perl or Node is a
-newer table: run this again and the vectors. README.md says what the lines hold.
+Both files are at https://www.unicode.org/Public/16.0.0/ucd/. This refuses a Python or a file of
+another version, so that the table is never of two. For a newer Unicode, change VERSION, run this
+with a Python of that version and that version's two files, and run the vectors. README.md says
+what the lines hold.
 """
 
-import json
-import subprocess
 import sys
 import unicodedata
 from pathlib import Path
 
 LAST = 0x10FFFF
+
+# The version of Unicode every property is read at.
+VERSION = "16.0.0"
 
 # RFC 5892, section 2.6: the characters whose property is set by hand.
 EXCEPTIONS_PVALID = {0x00DF, 0x03C2, 0x06FD, 0x06FE, 0x0F0B, 0x3007}
@@ -56,9 +60,8 @@ LETTER_DIGITS = {"Ll", "Lu", "Lo", "Nd", "Lm", "Mn", "Mc"}
 
 # The classes of RFC 5893's Bidi rule a U-label may hold besides L, which is every other one's.
 BIDI = ["R", "AL", "AN", "EN", "ES", "CS", "ET", "ON", "BN", "NSM"]
-# The joining types the rule of ZERO WIDTH NON-JOINER reads (RFC 5892, appendix A.1), by Perl's
-# names of them.
-JOINING = {"D": "Dual_Joining", "L": "Left_Joining", "R": "Right_Joining", "T": "Transparent"}
+# The joining types the rule of ZERO WIDTH NON-JOINER reads (RFC 5892, appendix A.1).
+JOINING = ["D", "L", "R", "T"]
 # The scripts the rules of appendix A.4, A.5, A.6 and A.7 read.
 SCRIPTS = ["Greek", "Hebrew", "Hiragana", "Katakana", "Han"]
 
@@ -125,34 +128,44 @@ def ranges(points):
     return " ".join(f"{first:x}" if first == last else f"{first:x}-{last:x}" for first, last in runs)
 
 
-def perl_joining(name):
-    """The code points of a joining type, as Perl's Unicode::UCD lists them."""
-    script = f'use Unicode::UCD qw(prop_invlist); print join(" ", prop_invlist("Joining_Type={name}"));'
-    bounds = [int(bound) for bound in subprocess.run(["perl", "-e", script], capture_output=True, text=True, check=True).stdout.split()]
-    if len(bounds) % 2:
-        bounds.append(LAST + 1)
-    return {point for start, end in zip(bounds[::2], bounds[1::2]) for point in range(start, end)}
+def read(ucd, name):
+    """The lines of data of `name` in `ucd`, each as its fields, once its first line names VERSION."""
+    lines = Path(ucd, name).read_text("utf-8").splitlines()
+    if not lines or lines[0] != f"# {name.removesuffix('.txt')}-{VERSION}.txt":
+        sys.exit(f"{name} is not of Unicode {VERSION}")
+    data = (line.partition("#")[0].strip() for line in lines)
+    return [[field.strip() for field in line.split(";")] for line in data if line]
 
 
-def node_scripts():
-    """The code points of each of SCRIPTS, as Node's regular expressions read Script."""
-    script = (
-        "const names = JSON.parse(process.argv[1]); const out = {};"
-        "for (const name of names) { const test = new RegExp(`^\\\\p{Script=${name}}$`, 'u'); const points = [];"
-        "for (let point = 0; point <= 0x10ffff; point++) { if (point >= 0xd800 && point <= 0xdfff) continue;"
-        " if (test.test(String.fromCodePoint(point))) points.push(point); } out[name] = points; }"
-        "process.stdout.write(JSON.stringify({ unicode: process.versions.unicode, scripts: out }));"
-    )
-    answer = json.loads(subprocess.run(["node", "-e", script, json.dumps(SCRIPTS)], capture_output=True, text=True, check=True).stdout)
-    return answer["unicode"], {name: set(points) for name, points in answer["scripts"].items()}
+def joining(ucd, points):
+    """The characters of each of JOINING, as ArabicShaping.txt gives them.
+
+    A character it does not list is of type T where its general category is Mn, Me or Cf, and of
+    type U, which joins nothing, where it is anything else.
+    """
+    listed = {int(fields[0], 16): fields[2] for fields in read(ucd, "ArabicShaping.txt")}
+    found = {name: set() for name in JOINING}
+    for point in points:
+        kind = listed.get(point, "T" if unicodedata.category(character(point)) in ("Mn", "Me", "Cf") else "U")
+        if kind in found:
+            found[kind].add(point)
+    return found
 
 
-def perl_unicode():
-    script = "use Unicode::UCD; print Unicode::UCD::UnicodeVersion();"
-    return subprocess.run(["perl", "-e", script], capture_output=True, text=True, check=True).stdout.strip()
+def scripts(ucd):
+    """The characters of each of SCRIPTS, as Scripts.txt gives them, each `first..last` or one."""
+    found = {name: set() for name in SCRIPTS}
+    for written, script in read(ucd, "Scripts.txt"):
+        if script in found:
+            first, _, last = written.partition("..")
+            found[script].update(range(int(first, 16), int(last or first, 16) + 1))
+    return found
 
 
 def main():
+    if unicodedata.unidata_version != VERSION:
+        sys.exit(f"this Python's unicodedata is of Unicode {unicodedata.unidata_version}, not {VERSION}")
+    ucd = sys.argv[1]
     points = [point for point in range(LAST + 1) if assigned(point)]
     properties = {point: derived(point) for point in points}
     pvalid = {point for point, value in properties.items() if value == "PVALID"}
@@ -173,10 +186,9 @@ def main():
             compositions.append((parts[0], parts[1], point))
     composed = {point for triple in compositions for point in triple}
 
-    lines = []
-    joining_version = perl_unicode()
-    scripts_version, scripts = node_scripts()
-    lines.append(f"idna unicode {unicodedata.unidata_version} joining {joining_version} scripts {scripts_version}")
+    joinings = joining(ucd, held)
+    written = scripts(ucd)
+    lines = [f"idna unicode {VERSION}"]
     lines.append(f"pvalid {ranges(pvalid)}")
     lines.append(f"mark {ranges(point for point in held if unicodedata.category(character(point)).startswith('M'))}")
     for name in BIDI:
@@ -184,10 +196,10 @@ def main():
     others = {unicodedata.bidirectional(character(point)) for point in held} - set(BIDI) - {"L"}
     if others:
         sys.exit(f"a U-label may hold a character of the bidirectional class {sorted(others)}")
-    for name, perl in JOINING.items():
-        lines.append(f"joining {name} {ranges(perl_joining(perl) & held)}")
+    for name in JOINING:
+        lines.append(f"joining {name} {ranges(joinings[name])}")
     for name in SCRIPTS:
-        lines.append(f"script {name} {ranges(scripts[name] & held)}")
+        lines.append(f"script {name} {ranges(written[name] & held)}")
     classes = {}
     for point in held | composed:
         combining = unicodedata.combining(character(point))

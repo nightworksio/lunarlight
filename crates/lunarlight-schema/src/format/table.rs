@@ -221,6 +221,10 @@ mod tests {
         assert_eq!(tables.joining('\u{a872}'), Joining::Left);
         assert_eq!(tables.joining('\u{64b}'), Joining::Transparent);
         assert_eq!(tables.joining('a'), Joining::None);
+        // THIN YEH, which Unicode 14 added, and PEPET, a mark Unicode 16 added
+        // and ArabicShaping.txt leaves to its general category.
+        assert_eq!(tables.joining('\u{886}'), Joining::Dual);
+        assert_eq!(tables.joining('\u{897}'), Joining::Transparent);
         assert!(tables.script('\u{3b1}', "Greek") && !tables.script('a', "Greek"));
         assert!(tables.script('\u{4e08}', "Han") && !tables.script('\u{4e08}', "Hebrew"));
         assert_eq!(tables.class('\u{94d}'), 9);
