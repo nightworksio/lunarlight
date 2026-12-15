@@ -1,16 +1,17 @@
-// A repository's security alerts: GitHub's code scanning, Dependabot and secret scanning alerts,
-// and GitLab's vulnerabilities, which GitLab lists through its GraphQL API alone and
-// `vulnerabilities.ts` reads. Forgejo raises none.
+// A repository's security alerts, and an organization's or a GitLab group's: GitHub's code
+// scanning, Dependabot and secret scanning alerts, and GitLab's vulnerabilities, which GitLab lists
+// through its GraphQL API alone and `vulnerabilities.ts` reads. Forgejo raises none.
 //
 // An alert is read for what it is, never for what it found: a secret scanning alert's secret is
 // not read into it, so no value of one reaches the caller, its JSON or what Node's inspector
-// prints.
+// prints, and GitHub is asked to leave it out of its answer, so it is not sent either.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
 import { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import type { Weighed } from './account.ts';
+import type { Api } from './api.ts';
 import { ForgeError } from './error.ts';
 import type { Forge, Which } from './forge.ts';
 import { Listing } from './listing.ts';
@@ -119,7 +120,9 @@ export interface AlertFields {
     readonly path: string | undefined;
     readonly resolution: string | undefined;
     readonly url: string;
+    readonly repository: string | undefined;
     readonly created: Moment;
+    readonly confirmed: Moment | undefined;
     readonly updated: Moment | undefined;
     readonly closed: Moment | undefined;
 }
@@ -206,9 +209,22 @@ export class Alert {
         return this.#of.url;
     }
 
+    /**
+     * The full path of the repository it was raised in, where the forge names it, as a listing of
+     * an organization's or a GitLab group's alerts does.
+     */
+    repository(): string | undefined {
+        return this.#of.repository;
+    }
+
     /** When it was raised. */
     created(): Moment {
         return this.#of.created;
+    }
+
+    /** When a person confirmed it, on GitLab, where one did. */
+    confirmed(): Moment | undefined {
+        return this.#of.confirmed;
     }
 
     /** When it last changed, where the forge says. */
@@ -258,6 +274,7 @@ function hubAlert(tool: AlertTool, node: Node): Alert {
     const dependency = within(maybe(found, 'dependency'));
     const held = within(dependency === undefined ? undefined : maybe(dependency, 'package'));
     const advisory = within(maybe(found, 'security_advisory'));
+    const linked = within(maybe(found, 'repository'));
     const read = {
         number: number(found, 'number'),
         state: text(found, 'state'),
@@ -281,6 +298,7 @@ function hubAlert(tool: AlertTool, node: Node): Alert {
         advisedSeverity: textOf(advisory, 'severity'),
         secretType: maybeText(found, 'secret_type'),
         secretName: maybeText(found, 'secret_type_display_name'),
+        repository: textOf(linked, 'full_name'),
     };
     let named: readonly [string | undefined, string | undefined, string | undefined];
     if (tool === 'code_scanning') {
@@ -305,14 +323,16 @@ function hubAlert(tool: AlertTool, node: Node): Alert {
         path: read.manifest ?? read.located,
         resolution: read.resolution,
         url: read.url,
+        repository: read.repository,
         created: at(read.created),
+        confirmed: undefined,
         updated: atAny(read.updated),
         // The first of the times it was closed at that it is written with.
         closed: atAny(read.closings.find((one) => one !== undefined)),
     });
 }
 
-/** Where GitHub lists the alerts of each tool it raises them with, below a repository. */
+/** Where GitHub lists the alerts of each tool it raises them with, below a repository or an organization. */
 const GITHUB_ALERTS: ReadonlyMap<AlertTool, string> = new Map<AlertTool, string>([
     ['code_scanning', '/code-scanning/alerts'],
     ['dependency_scanning', '/dependabot/alerts'],
@@ -331,10 +351,40 @@ export function alertWeighed(alert: Alert): Weighed<Alert> {
 }
 
 /**
+ * The flow that lists the alerts raised by `tool` below `below`, a repository's or an
+ * organization's URL on GitHub's API `api`, the open ones alone where `which` says. A secret
+ * scanning alert's secret is asked to be left out of the answer, as `hide_secret` asks. A poll asks
+ * for them by when each last changed, newest first, as GitHub lists them by when each was raised
+ * unless it is asked so.
+ *
+ * @internal
+ * @throws {ForgeError} `unsupported` for every tool, as GitHub lists one at a time, or a tool
+ *   GitHub has not
+ */
+export function githubAlertsBelow(
+    api: Api,
+    below: string,
+    tool: AlertTool | undefined,
+    which: Which,
+): Listing<Alert> {
+    const listed = tool === undefined ? undefined : GITHUB_ALERTS.get(tool);
+    if (tool === undefined || listed === undefined) {
+        throw new ForgeError('unsupported');
+    }
+    const size = String(api.readWithin().pageOn('github'));
+    const open = which === 'open' ? '&state=open' : '';
+    const hidden = tool === 'secret_scanning' ? '&hide_secret=true' : '';
+    const weigh = (_: Forge, body: string): readonly Weighed<Alert>[] =>
+        items(root(body)).map((node) => alertWeighed(hubAlert(tool, node)));
+    const first = `${below}${listed}?per_page=${size}${open}${hidden}`;
+    const byChange = 'sort=updated&direction=desc';
+    return Listing.weighing(api, first, weigh, undefined, byChange);
+}
+
+/**
  * The flow that lists `repository`'s alerts raised by `tool`, the open ones alone where `which`
- * says, where GitHub raises them: GitLab's are its vulnerabilities. A poll asks for them by when
- * each last changed, newest first, as GitHub lists them by when each was raised unless it is asked
- * so.
+ * says, where GitHub raises them, as {@link githubAlertsBelow} lists them: GitLab's are its
+ * vulnerabilities.
  *
  * @internal
  * @throws {ForgeError} `unsupported` on Forgejo, which raises none, and for every tool or a tool
@@ -345,15 +395,8 @@ export function githubAlerts(
     tool: AlertTool | undefined,
     which: Which,
 ): Listing<Alert> {
-    const below = tool === undefined ? undefined : GITHUB_ALERTS.get(tool);
-    if (repository.forge() !== 'github' || tool === undefined || below === undefined) {
+    if (repository.forge() !== 'github') {
         throw new ForgeError('unsupported');
     }
-    const size = String(repository.api().readWithin().pageOn('github'));
-    const open = which === 'open' ? '&state=open' : '';
-    const weigh = (_: Forge, body: string): readonly Weighed<Alert>[] =>
-        items(root(body)).map((node) => alertWeighed(hubAlert(tool, node)));
-    const first = `${repository.url()}${below}?per_page=${size}${open}`;
-    const byChange = 'sort=updated&direction=desc';
-    return Listing.weighing(repository.api(), first, weigh, undefined, byChange);
+    return githubAlertsBelow(repository.api(), repository.url(), tool, which);
 }

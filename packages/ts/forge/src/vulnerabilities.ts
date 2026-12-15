@@ -1,5 +1,5 @@
-// GitLab's vulnerabilities, which GitLab lists through its GraphQL API alone, a page at a time by
-// the cursor each page ends at.
+// GitLab's vulnerabilities, of a project or of every project of a group, which GitLab lists through
+// its GraphQL API alone, a page at a time by the cursor each page ends at.
 
 import type { HttpResponse } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
@@ -17,14 +17,27 @@ import type { Forge, Which } from './forge.ts';
 import { type Connection, connectionIn, found, globalNumber, graphedOf } from './graphql.ts';
 import { type Graphed, Listing } from './listing.ts';
 import { at, atAny, malformed, maybe, maybeText, members, text } from './read.ts';
+import type { Api } from './api.ts';
+import type { Owner } from './owner.ts';
 import type { Repository } from './repository.ts';
 
 /**
- * The query of one page of a project's vulnerabilities, the newest detected first, with where each
- * was found as its scan names it.
+ * The query of one page of the vulnerabilities of what `holder` is, GitLab's `project` or `group`,
+ * the newest detected first, with where each was found as its scan names it, and the fields `named`
+ * adds.
  */
-export const QUERY =
-    'query($path: ID!, $first: Int!, $after: String, $state: [VulnerabilityState!], $reportType: [VulnerabilityReportType!]) { project(fullPath: $path) { vulnerabilities(first: $first, after: $after, state: $state, reportType: $reportType, sort: detected_desc) { nodes { id title state severity reportType detectedAt resolvedAt dismissedAt updatedAt webUrl primaryIdentifier { name } location { ... on VulnerabilityLocationDependencyScanning { file dependency { package { name } } } ... on VulnerabilityLocationContainerScanning { image dependency { package { name } } } ... on VulnerabilityLocationClusterImageScanning { image dependency { package { name } } } ... on VulnerabilityLocationSast { file } ... on VulnerabilityLocationSecretDetection { file } ... on VulnerabilityLocationCoverageFuzzing { file } ... on VulnerabilityLocationDast { path } } } pageInfo { hasNextPage endCursor } } } }';
+function query(holder: string, named: string): string {
+    return `query($path: ID!, $first: Int!, $after: String, $state: [VulnerabilityState!], $reportType: [VulnerabilityReportType!]) { ${holder}(fullPath: $path) { vulnerabilities(first: $first, after: $after, state: $state, reportType: $reportType, sort: detected_desc) { nodes { id title state severity reportType detectedAt confirmedAt resolvedAt dismissedAt updatedAt webUrl ${named}primaryIdentifier { name } location { ... on VulnerabilityLocationDependencyScanning { file dependency { package { name } } } ... on VulnerabilityLocationContainerScanning { image dependency { package { name } } } ... on VulnerabilityLocationClusterImageScanning { image dependency { package { name } } } ... on VulnerabilityLocationSast { file } ... on VulnerabilityLocationSecretDetection { file } ... on VulnerabilityLocationCoverageFuzzing { file } ... on VulnerabilityLocationDast { path } } } pageInfo { hasNextPage endCursor } } } }`;
+}
+
+/** The query of one page of a project's vulnerabilities. */
+export const QUERY: string = query('project', '');
+
+/**
+ * The query of one page of the vulnerabilities of every project of a group, each with the full path
+ * of its project.
+ */
+export const GROUP_QUERY: string = query('group', 'project { fullPath } ');
 
 /** The states of an open vulnerability: detected, and confirmed. */
 const OPEN = ['DETECTED', 'CONFIRMED'];
@@ -79,6 +92,7 @@ interface Written {
     readonly severity: string | undefined;
     readonly reportType: string | undefined;
     readonly detected: string;
+    readonly confirmed: string | undefined;
     readonly resolved: string | undefined;
     readonly dismissed: string | undefined;
     readonly updated: string | undefined;
@@ -86,6 +100,7 @@ interface Written {
     readonly rule: string | undefined;
     readonly places: readonly (string | undefined)[];
     readonly package: string | undefined;
+    readonly project: string | undefined;
 }
 
 /** A vulnerability, as GitLab's GraphQL API describes it. */
@@ -102,6 +117,7 @@ function written(node: Node): Written {
         severity: maybeText(found, 'severity'),
         reportType: maybeText(found, 'reportType'),
         detected: text(found, 'detectedAt'),
+        confirmed: maybeText(found, 'confirmedAt'),
         resolved: maybeText(found, 'resolvedAt'),
         dismissed: maybeText(found, 'dismissedAt'),
         updated: maybeText(found, 'updatedAt'),
@@ -113,6 +129,7 @@ function written(node: Node): Written {
                 ? []
                 : ['file', 'image', 'path'].map((name) => maybeText(where, name)),
         package: inner(held, 'name'),
+        project: inner(maybe(found, 'project'), 'fullPath'),
     };
 }
 
@@ -140,7 +157,9 @@ function vulnerability(read: Written): Alert {
         path: read.places.find((one) => one !== undefined),
         resolution: undefined,
         url: read.url,
+        repository: read.project,
         created: at(read.detected),
+        confirmed: atAny(read.confirmed),
         updated: atAny(read.updated),
         closed: atAny(read.resolved ?? read.dismissed),
     });
@@ -151,13 +170,14 @@ function vulnerability(read: Written): Alert {
  * read as GitLab writes it, and made an alert once GitLab is known to list no error.
  */
 function connection(node: Node): Connection<Written> | undefined {
-    const project = maybe(members(node), 'project');
-    const listed = project === undefined ? undefined : maybe(members(project), 'vulnerabilities');
+    const data = members(node);
+    const holder = maybe(data, 'project') ?? maybe(data, 'group');
+    const listed = holder === undefined ? undefined : maybe(members(holder), 'vulnerabilities');
     return listed === undefined ? undefined : connectionIn(listed, written);
 }
 
 /**
- * One page of a project's vulnerabilities, each weighed as a poll does, and the cursor the next
+ * One page of a project's or a group's vulnerabilities, each weighed as a poll does, and the cursor the next
  * begins after: nothing where GitLab has no such project, or lists no vulnerabilities of it to the
  * token, as it does on a tier without them.
  *
@@ -170,6 +190,32 @@ function page(forge: Forge, response: HttpResponse): Graphed<Alert> | undefined 
     return read === undefined
         ? undefined
         : graphedOf(read, (node) => alertWeighed(vulnerability(node)));
+}
+
+/**
+ * The listing `asking` asks of what is at the full path `path` on `api`: the vulnerabilities `tool`
+ * raised, or any tool where it names none, the open ones alone where `which` says, the newest
+ * detected first, page by page by the cursor each ends at.
+ */
+function asked(
+    api: Api,
+    asking: string,
+    path: string,
+    tool: AlertTool | undefined,
+    which: Which,
+): Listing<Alert> {
+    return Listing.graphed(api, {
+        query: asking,
+        variables: {
+            path,
+            first: api.readWithin().pageOn('gitlab'),
+            after: null,
+            state: which === 'open' ? OPEN : null,
+            reportType: tool === undefined ? null : REPORT_TYPES[tool],
+        },
+        read: page,
+        polled: true,
+    });
 }
 
 /**
@@ -189,17 +235,19 @@ export function vulnerabilities(
     if (!repository.path().includes('/')) {
         throw new ForgeError('unsupported');
     }
-    const api = repository.api();
-    return Listing.graphed(api, {
-        query: QUERY,
-        variables: {
-            path: repository.path(),
-            first: api.readWithin().pageOn('gitlab'),
-            after: null,
-            state: which === 'open' ? OPEN : null,
-            reportType: tool === undefined ? null : REPORT_TYPES[tool],
-        },
-        read: page,
-        polled: true,
-    });
+    return asked(repository.api(), QUERY, repository.path(), tool, which);
+}
+
+/**
+ * The listing of the vulnerabilities `tool` raised, or any tool where it names none, in every
+ * project of the GitLab group `group`, however deep, each with the project it is in.
+ *
+ * @internal
+ */
+export function groupVulnerabilities(
+    group: Owner,
+    tool: AlertTool | undefined,
+    which: Which,
+): Listing<Alert> {
+    return asked(group.api(), GROUP_QUERY, group.login(), tool, which);
 }

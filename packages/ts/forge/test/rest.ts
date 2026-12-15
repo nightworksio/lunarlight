@@ -242,7 +242,9 @@ export function restWritten(found: unknown): unknown {
             path: found.path() ?? null,
             resolution: found.resolution() ?? null,
             url: found.url(),
+            repository: found.repository() ?? null,
             created: time(found.created()),
+            confirmed: time(found.confirmed()),
             updated: time(found.updated()),
             closed: time(found.closed()),
         };
