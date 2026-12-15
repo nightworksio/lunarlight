@@ -127,9 +127,14 @@ impl Kind {
 impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::TooLarge { limit: 1 } => f.write_str("the playlist is longer than 1 byte"),
             Self::TooLarge { limit } => write!(f, "the playlist is longer than {limit} bytes"),
+            Self::TooManyLines { limit: 1 } => f.write_str("the playlist has more than 1 line"),
             Self::TooManyLines { limit } => {
                 write!(f, "the playlist has more than {limit} lines")
+            }
+            Self::TooExpanded { limit: 1 } => {
+                f.write_str("the playlist's variables add more than 1 byte to it")
             }
             Self::TooExpanded { limit } => write!(
                 f,

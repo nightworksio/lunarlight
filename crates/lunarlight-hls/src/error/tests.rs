@@ -30,6 +30,21 @@ fn each_reading_kind_has_a_name_and_a_message_without_the_playlist() {
             "too_expanded",
             "the playlist's variables add more than 6 bytes to it",
         ),
+        (
+            Kind::TooLarge { limit: 1 },
+            "too_large",
+            "the playlist is longer than 1 byte",
+        ),
+        (
+            Kind::TooManyLines { limit: 1 },
+            "too_many_lines",
+            "the playlist has more than 1 line",
+        ),
+        (
+            Kind::TooExpanded { limit: 1 },
+            "too_expanded",
+            "the playlist's variables add more than 1 byte to it",
+        ),
         (Kind::Encoding, "encoding", "the playlist is not UTF-8"),
         (
             Kind::ByteOrderMark,
