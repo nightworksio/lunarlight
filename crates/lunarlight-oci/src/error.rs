@@ -191,6 +191,7 @@ impl fmt::Display for Kind {
 pub struct Error {
     kind: Kind,
     status: Option<u16>,
+    most: Option<usize>,
     origin: Option<String>,
     unanswered: Option<HttpError>,
 }
@@ -201,8 +202,18 @@ impl Error {
         Self {
             kind,
             status: None,
+            most: None,
             origin: None,
             unanswered: None,
+        }
+    }
+
+    /// A body longer than is read: [`Kind::TooLong`], naming `most`, the
+    /// most bytes of it that were read, the limit that held.
+    pub(crate) fn too_long(most: usize) -> Self {
+        Self {
+            most: Some(most),
+            ..Self::new(Kind::TooLong)
         }
     }
 
@@ -258,6 +269,15 @@ impl Error {
         self.status
     }
 
+    /// The most bytes of a body that were read, where it was longer: the
+    /// limit that held, as the client read the answer or the registry's
+    /// limits read the manifest, which may be less than the request asked
+    /// for where an egress policy reads less.
+    #[must_use]
+    pub const fn most(&self) -> Option<usize> {
+        self.most
+    }
+
     /// The origin a redirect, a page, an upload or a token service led to,
     /// where that is the reason, or that of the token service that
     /// answered: its scheme, host and port, and never the rest of the URL,
@@ -274,7 +294,8 @@ impl Error {
     }
 }
 
-/// The reason, then the status and the origin where there are any.
+/// The reason, then the most bytes read of a body too long, the status and
+/// the origin where there are any.
 /// Nothing answered: the client's error, as [`Error::unanswered`] keeps
 /// it, so that [`run`](crate::run) hands it on as a flow's own.
 impl From<HttpError> for Error {
@@ -289,6 +310,9 @@ impl fmt::Display for Error {
             return write!(f, "{}: {error}", self.kind);
         }
         fmt::Display::fmt(&self.kind, f)?;
+        if let Some(most) = self.most {
+            write!(f, ", which is {most} bytes")?;
+        }
         if let Some(status) = self.status {
             write!(f, " ({status})")?;
         }

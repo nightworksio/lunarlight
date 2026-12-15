@@ -212,7 +212,7 @@ pub(crate) fn read_body(response: &Response) -> Result<&[u8], Error> {
     response
         .body
         .as_deref()
-        .ok_or_else(|| Error::new(Kind::TooLong))
+        .ok_or_else(|| Error::too_long(response.most))
 }
 
 /// `body` read whole as a `T`, where it is one JSON value in which no

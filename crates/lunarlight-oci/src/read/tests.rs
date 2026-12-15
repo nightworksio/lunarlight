@@ -228,6 +228,14 @@ fn a_listing_led_to_a_signed_page_prints_no_signature() {
 }
 
 #[test]
+fn a_body_longer_than_was_read_names_the_limit_that_held() {
+    let cut = response(200, &[], b"{}").within(1);
+    let refused = read_body(&cut).unwrap_err();
+    assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, Some(1)));
+    assert_eq!(Error::new(Kind::TooLong).most(), None);
+}
+
+#[test]
 fn a_listing_that_cannot_be_read_is_refused() {
     let mut session = session(Limits::default().page(2).tags(3));
     let long = Response {

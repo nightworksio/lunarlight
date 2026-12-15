@@ -354,7 +354,7 @@ impl Session {
         let body = response
             .body
             .as_deref()
-            .ok_or_else(|| Error::new(Kind::TooLong))?;
+            .ok_or_else(|| Error::too_long(response.most))?;
         let issued: Issued = crate::read::json(body)?;
         let name = self
             .registry

@@ -284,9 +284,11 @@ fn refuses_what_is_not_a_manifest_this_reads() {
         Err(Kind::Malformed)
     );
     let lowered = strict().limits(Limits::default().manifest(3));
+    let refused = Manifest::read(b"{ } ", None, &lowered).unwrap_err();
+    assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, Some(3)));
     assert_eq!(
-        Manifest::read(b"{ } ", None, &lowered).map_err(|error| error.reason()),
-        Err(Kind::TooLong)
+        refused.to_string(),
+        "it is longer than is read, which is 3 bytes"
     );
 }
 

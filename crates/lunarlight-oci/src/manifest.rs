@@ -334,8 +334,9 @@ impl Manifest {
         content_type: Option<&str>,
         registry: &Registry,
     ) -> Result<Self, Error> {
-        if body.len() > registry.read_within().most_manifest() {
-            return Err(Error::new(Kind::TooLong));
+        let most = registry.read_within().most_manifest();
+        if body.len() > most {
+            return Err(Error::too_long(most));
         }
         Self::of(body, content_type, registry)
     }
