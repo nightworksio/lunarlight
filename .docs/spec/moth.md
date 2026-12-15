@@ -782,7 +782,9 @@ credential is a `Secret`, and nothing prints one.
   bearer token, and the route has no form without one. Each check is a
   `doctor` `Check`, so one written for a command-line doctor serves the
   routes as well, and its evidence is written with every credential
-  withheld. No cache keeps any of the three answers.
+  withheld. No cache keeps any of the three answers. Readiness runs its
+  checks on each request it answers, so an application rate-limits the
+  route or mounts it on a port only its orchestrator reaches.
 - **Tracing.** `moth-otel`: a span for each request and job, sent over
   OTLP where the host lets it, each attribute through `redact`. The core
   tells each `Watch` an application is given of a request as it is read

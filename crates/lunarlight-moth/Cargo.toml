@@ -14,7 +14,8 @@ default = ["health", "limit", "problem", "schedule", "socket", "sse", "webhook"]
 # Liveness, readiness and doctor's report: routes an application mounts,
 # whose checks are `lunarlight-doctor`'s. On by default, as every part of
 # an application is; an application that mounts none leaves out the
-# doctor and its renderers.
+# doctor. The doctor comes without its renderers for a CI, as the routes
+# answer JSON alone.
 health = ["dep:lunarlight-doctor"]
 # A refusal, a route that cannot be added, a start that failed and a job
 # that failed convert into a `lunarlight_problem::Problem`, and a handler
@@ -56,8 +57,10 @@ lunarlight-clock = { workspace = true, optional = true }
 # base64 a WebSocket's handshake is answered with.
 lunarlight-crypto = { workspace = true, optional = true }
 # The checks readiness asks and doctor's report runs, and the report
-# written as JSON, every credential in its evidence withheld.
-lunarlight-doctor = { workspace = true, optional = true }
+# written as JSON, every credential in its evidence withheld. Without its
+# default features: its renderers for a CI, and what they are written
+# with, are no part of an application.
+lunarlight-doctor = { workspace = true, optional = true, default-features = false }
 # The path templates routes are written as, the strict decoder of a path's
 # values and a query's, the headers received a verifier reads, and the
 # answer to a request whose work failed.
