@@ -6,6 +6,7 @@
       "name": "qt-pbkdf2-sha512",
       "iterations": 1000
     },
+    "below_floor": true,
     "password": "correct horse battery staple",
     "salt": "0001020304050607"
   },

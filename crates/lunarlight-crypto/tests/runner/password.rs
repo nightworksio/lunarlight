@@ -1,6 +1,8 @@
 //! The cases of `password/make/` and `password/check/`.
 
-use lunarlight_crypto::password::{Hashing, Limits, PasswordError, PasswordHash, QT_ITERATIONS};
+use lunarlight_crypto::password::{
+    Hashing, Limits, Making, PasswordError, PasswordHash, QT_ITERATIONS,
+};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -65,12 +67,18 @@ fn reading(input: &Value) -> (Limits, u32) {
     (limits, moved("qt_iterations").unwrap_or(QT_ITERATIONS))
 }
 
-/// The hash `password/make/` makes. What is made checks the password it
-/// was made of and not another, and is read back as itself.
+/// The hash `password/make/` makes, held to the floor unless the case
+/// says `below_floor`. What is made checks the password it was made of and
+/// not another, and is read back as itself.
 pub(super) fn make(input: &Value) -> Result<Value, &'static str> {
     let password = Secret::new(text(&input["password"]).to_owned());
     let hashing = hashing(&input["hashing"]);
-    let made = PasswordHash::salted(hashing, &password, &unhex(&input["salt"]))
+    let making = match input.get("below_floor") {
+        Some(Value::Bool(true)) => hashing.below_floor(),
+        None => Making::from(hashing),
+        Some(other) => panic!("below_floor is true where it is given, not {other}"),
+    };
+    let made = PasswordHash::salted(making, &password, &unhex(&input["salt"]))
         .map_err(PasswordError::kind)?;
     assert!(made.verifies(&password));
     // Another password differs at its start: bcrypt checks the first 72

@@ -8,6 +8,7 @@
       "passes": 3,
       "lanes": 2
     },
+    "below_floor": true,
     "password": "correct horse battery staple",
     "salt": "8f3a0c5be1d27946a0b3c4d5e6f70819"
   },

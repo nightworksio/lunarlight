@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "password/make/qt-pbkdf2-sha512-at-the-floor",
+  "input": {
+    "hashing": {
+      "name": "qt-pbkdf2-sha512",
+      "iterations": 10000
+    },
+    "password": "correct horse battery staple",
+    "salt": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "ok": "@ByteArray(AAECAwQFBgcICQoLDA0ODw==:v7a0CD773GVSsWkQUMz7g3zeS7fyWgS+0ob9lMdgMzj1yjM5YJwYGcp+eDicfuQMeceSuRxpfkGY5nLai7gYjA==)"
+  }
+}

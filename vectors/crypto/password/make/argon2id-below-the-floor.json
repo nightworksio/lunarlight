@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "password/make/argon2id-below-the-floor",
+  "input": {
+    "hashing": {
+      "name": "argon2id",
+      "memory": 7167,
+      "passes": 5,
+      "lanes": 1
+    },
+    "password": "correct horse battery staple",
+    "salt": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "error": "below_floor"
+  }
+}

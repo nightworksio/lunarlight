@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "password/make/qt-pbkdf2-sha512-below-the-floor",
+  "input": {
+    "hashing": {
+      "name": "qt-pbkdf2-sha512",
+      "iterations": 9999
+    },
+    "password": "correct horse battery staple",
+    "salt": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "error": "below_floor"
+  }
+}
