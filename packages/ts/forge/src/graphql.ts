@@ -27,6 +27,7 @@ import {
     listed,
     malformed,
     maybe,
+    maybeNumber,
     maybeText,
     members,
     needFlag,
@@ -208,6 +209,8 @@ export interface Connection<W> {
     readonly nodes: readonly W[];
     readonly next: boolean;
     readonly cursor: string | undefined;
+    /** How many the connection holds, where the query asks for its `totalCount`. */
+    readonly total?: number | undefined;
 }
 
 /**
@@ -219,12 +222,18 @@ export function connectionIn<W>(node: Node, read: (node: Node) => W): Connection
     const page = members(node);
     const nodes = items(needed(page, 'nodes')).map(read);
     const info = members(needed(page, 'pageInfo'));
-    return { nodes, next: needFlag(info, 'hasNextPage'), cursor: maybeText(info, 'endCursor') };
+    const next = needFlag(info, 'hasNextPage');
+    return {
+        nodes,
+        next,
+        cursor: maybeText(info, 'endCursor'),
+        total: maybeNumber(page, 'totalCount'),
+    };
 }
 
 /**
- * The page `connection` is as a listing reads it, each node made by `make`, and the cursor the
- * next page begins after, where the connection says there is one.
+ * The page `connection` is as a listing reads it, each node made by `make`, the cursor the next
+ * page begins after, where the connection says there is one, and how many it holds, where it says.
  *
  * @internal
  * @throws {ForgeError} as `make` refuses a node, and `malformed` where the connection says there is
@@ -238,7 +247,8 @@ export function graphedOf<W, T>(
     if (connection.next && connection.cursor === undefined) {
         throw malformed();
     }
-    return { weighed, after: connection.next ? connection.cursor : undefined };
+    const after = connection.next ? connection.cursor : undefined;
+    return { weighed, after, total: connection.total };
 }
 
 /**

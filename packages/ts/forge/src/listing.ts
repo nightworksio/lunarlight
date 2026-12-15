@@ -11,6 +11,7 @@ import {
     NextPageError,
     type Send,
     type Step,
+    headerOf,
     linksOf,
     nextPageOf,
     originOf,
@@ -31,15 +32,20 @@ import type { OwnedRepository } from './owned.ts';
 import { Poll } from './poll.ts';
 import { Relisting } from './relisted.ts';
 
-/** What a listing found: its items, and whether they are all the forge lists. */
+/**
+ * What a listing found: its items, whether they are all the forge lists, and how many it lists,
+ * where the forge said.
+ */
 export class Listed<T> {
     readonly #items: readonly T[];
     readonly #whole: boolean;
+    readonly #total: number | undefined;
 
     /** @internal */
-    constructor(items: readonly T[], whole: boolean) {
+    constructor(items: readonly T[], whole: boolean, total?: number) {
         this.#items = items;
         this.#whole = whole;
+        this.#total = total;
     }
 
     /** The items. */
@@ -54,6 +60,19 @@ export class Listed<T> {
     whole(): boolean {
         return this.#whole;
     }
+
+    /**
+     * How many items the forge said the listing holds, as its first page said: GitHub's
+     * `total_count` of a listing that counts them, such as a search, GitLab's `X-Total` of any
+     * listing it pages by number, and a GraphQL connection's `totalCount` where its query asks for
+     * it. Nothing where the forge did not say, as GitLab does not of a listing past ten thousand
+     * items. It may differ from the items read: they may stop at the most items or pages read, and
+     * a forge counts what it lists, which a listing may leave some of out, as GitHub's issues leave
+     * out its pull requests.
+     */
+    total(): number | undefined {
+        return this.#total;
+    }
 }
 
 /**
@@ -66,8 +85,14 @@ export class Listed<T> {
  */
 export type End = 'paged' | 'last' | 'cut';
 
-/** What reads one page of a listing, and where the listing stands after it, `paged` where it does not say. */
-type PageReader<T> = (forge: Forge, body: string) => Page<T> | readonly [readonly T[], number, End];
+/**
+ * What reads one page of a listing, and where the listing stands after it, `paged` where it does not
+ * say, and how many the whole listing holds, where the page says, as GitHub's `total_count` does.
+ */
+type PageReader<T> = (
+    forge: Forge,
+    body: string,
+) => Page<T> | readonly [readonly T[], number, End] | readonly [readonly T[], number, End, number];
 
 /** What weighs each item one page of a listing lists, as a poll weighs it. */
 type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
@@ -81,6 +106,8 @@ type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
 export interface Graphed<T> {
     readonly weighed: readonly Weighed<T>[];
     readonly after: string | undefined;
+    /** How many the whole connection holds, where the page says, as its `totalCount` does. */
+    readonly total?: number | undefined;
 }
 
 /**
@@ -162,6 +189,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     #url: SecretText;
     #pages = 0;
     #found: T[] = [];
+    /** How many the listing holds, as its first page said. */
+    #total: number | undefined;
 
     /**
      * The listing of `first`, the URL of its first page below `api`, each page read by `read`,
@@ -331,6 +360,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         this.#pages = 1;
         this.#url = SecretText.of(this.#first);
         this.#found = [];
+        this.#total = undefined;
         return this.#request(this.#url, undefined);
     }
 
@@ -395,7 +425,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
 
     /**
      * The page `response` answered, every item it lists weighed where `weighing`, as a poll reads
-     * it, or else its items alone; or nothing where the forge has no such listing, or shows none to
+     * it, or else its items alone, how many the listing holds kept where the first page says; or
+     * nothing where the forge has no such listing, or shows none to
      * the token: a first page not there, or a first GraphQL answer that names no such project or
      * connection, or says what it asks of is not there.
      *
@@ -418,6 +449,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
                 throw new ForgeError('missing');
             }
             const weighed = graphed.weighed;
+            this.#counted(graphed.total);
             const end: Read<T>['end'] =
                 graphed.after === undefined ? 'last' : { after: graphed.after };
             const items = weighing ? [] : present(weighed);
@@ -432,8 +464,25 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             const weighed = weigh(forge, body);
             return { items: [], weighed, listed: weighed.length, end: 'paged' };
         }
-        const [items, listed, end = 'paged'] = read(forge, body);
+        const [items, listed, end = 'paged', total] = read(forge, body);
+        this.#counted(total ?? (forge === 'gitlab' ? xTotal(response) : undefined));
         return { items, weighed: [], listed, end };
+    }
+
+    /**
+     * How many the listing holds, as its first page said.
+     *
+     * @internal
+     */
+    total(): number | undefined {
+        return this.#total;
+    }
+
+    /** Keeps `total` as how many the listing holds, where the page read is the first. */
+    #counted(total: number | undefined): void {
+        if (this.onFirst()) {
+            this.#total = total;
+        }
     }
 
     /**
@@ -581,8 +630,22 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         const most = this.#api.readWithin().mostItems();
         const found = this.#found;
         this.#found = [];
-        return new Listed(found.slice(0, most), whole && found.length <= most);
+        return new Listed(found.slice(0, most), whole && found.length <= most, this.#total);
     }
+}
+
+/**
+ * How many items a GitLab listing paged by number holds, as its `X-Total` says: a whole number of
+ * none or more, no larger than 2^53 − 1, written in decimal digits alone. GitLab leaves it out, or
+ * empty, of a listing past ten thousand items, which it does not count.
+ */
+function xTotal(response: HttpResponse): number | undefined {
+    const written = headerOf(response, 'x-total');
+    if (written === undefined || !/^\d+$/u.test(written)) {
+        return undefined;
+    }
+    const total = Number(written);
+    return total > Number.MAX_SAFE_INTEGER ? undefined : total;
 }
 
 /** The items of those `weighed` that are asked for: each weighed with one. */

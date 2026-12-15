@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
+import { Stamped } from '@nightworksio/lunarlight-http';
+
 import { driven } from '../../tools/flows.ts';
+import { connectionIn, graphedOf } from '../src/graphql.ts';
 import {
     Api,
     type HttpResponse,
@@ -9,6 +12,7 @@ import {
     type Release,
     Validators,
 } from '../src/index.ts';
+import { root, textIn } from '../src/read.ts';
 import { kindOf } from './thrown.ts';
 
 /** A page of releases tagged `tags`, answered with the ETag `etag`. */
@@ -95,5 +99,38 @@ describe('a listing asked again by its validators', () => {
         );
         const came = ran.came as { readonly found: Relisted<unknown> };
         expect(came.found !== 'unchanged' && came.found.listed.whole()).toBe(false);
+    });
+});
+
+describe('how many a listing holds', () => {
+    /** How many GitLab says the releases it lists hold, by the `X-Total` it answers with. */
+    function counted(total: string): number | undefined {
+        const releases = Api.gitlab().repository('a/b').releases();
+        releases.start();
+        const step = releases.answer({ status: 200, headers: [['X-Total', total]], body: '[]' });
+        if (step.act !== 'done' || step.found === undefined) {
+            throw new Error('an empty page ends the listing');
+        }
+        return step.found.total();
+    }
+
+    test("is GitLab's X-Total, where it is a number written in digits alone", () => {
+        expect(counted('42')).toBe(42);
+        expect(counted('9007199254740991')).toBe(Number.MAX_SAFE_INTEGER);
+        for (const unread of ['', '+1', '1e3', '4 4', '9007199254740992']) {
+            expect(counted(unread)).toBeUndefined();
+        }
+    });
+
+    test("is a GraphQL connection's totalCount, where its query asks for it", () => {
+        const total = (body: string): number | undefined =>
+            graphedOf(connectionIn(root(body), textIn), (node) => [
+                new Stamped(node, undefined),
+                node,
+            ]).total;
+        const page = '"nodes": [], "pageInfo": {"hasNextPage": false}';
+        expect(total(`{${page}}`)).toBeUndefined();
+        expect(total(`{${page}, "totalCount": null}`)).toBeUndefined();
+        expect(total(`{${page}, "totalCount": 7}`)).toBe(7);
     });
 });

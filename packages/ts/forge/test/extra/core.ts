@@ -4,10 +4,15 @@
 // and connections a caller writes for a forge's GraphQL API, several repositories' releases and tags
 // in one query; tags read to their commits; and a forge's host read into its API.
 
-import { type Fields, fields, list, text } from '../../../tools/vectors.ts';
+import { type Fields, fields, list, number, text } from '../../../tools/vectors.ts';
 import {
+    type Commit,
+    type Dated,
+    type Dating,
     type Flow,
+    type Get,
     type Issue,
+    type Listed,
     type Listing,
     type Milestone,
     type PullRequest,
@@ -19,6 +24,7 @@ import {
     Validators,
 } from '../../src/index.ts';
 import type { Calls } from '../calls.ts';
+import { time } from '../item.ts';
 
 /** What a relisting found, with how each of its items is written. */
 class Written<T> {
@@ -66,6 +72,90 @@ export function relisted<T>(relisting: Relisting<T>, key: (item: T) => unknown):
     };
 }
 
+/** A flow whose found is written by `write`. */
+class Writing {
+    readonly write: () => unknown;
+
+    constructor(write: () => unknown) {
+        this.write = write;
+    }
+}
+
+/** `flow`, what it finds written by `write`. */
+function writing<F>(flow: Flow<F>, write: (found: F) => unknown): Flow<unknown> {
+    return {
+        start: () => flow.start(),
+        answer: (response) => {
+            const step = flow.answer(response);
+            return step.act === 'done'
+                ? { act: 'done', found: new Writing(() => write(step.found)) }
+                : step;
+        },
+    };
+}
+
+/**
+ * A read that keeps its answer's `Date`, what it finds written as a `dated` call writes it, the
+ * item by `key`: for a family whose reads are dated too.
+ */
+export function dated<T>(dating: Dating<T>, key: (item: T) => unknown): Flow<unknown> {
+    return writing(dating, (found: Dated<T> | undefined) =>
+        found === undefined ? null : { item: key(found.item), date: time(found.date()) },
+    );
+}
+
+/** The read `value` names, keeping its answer's `Date`. */
+function date(asked: Repository, value: unknown): Flow<unknown> {
+    const [[name, read] = []] = Object.entries(
+        fields(value, ['issue', 'pull', 'commit', 'release']),
+    );
+    const dating = <T>(get: Get<T>, key: (item: T) => unknown): Flow<unknown> =>
+        dated(get.dated(), key);
+    switch (name) {
+        case 'issue':
+            return dating(asked.issue(number(read)), (one: Issue) => one.number());
+        case 'pull':
+            return dating(asked.pull(number(read)), (one: PullRequest) => one.number());
+        case 'commit':
+            return dating(asked.commit(text(read)), (one: Commit) => one.sha());
+        case 'release':
+            return dating(asked.release(text(read)), (one: Release) => one.tag());
+        default:
+            throw new TypeError('no read is dated so');
+    }
+}
+
+/**
+ * A listing, what it finds written as a `counted` call writes it, each item by `key`: for a family
+ * whose listings say how many they hold.
+ */
+export function counted<T>(listing: Listing<T>, key: (item: T) => unknown): Flow<unknown> {
+    return writing(listing, (found: Listed<T> | undefined) =>
+        found === undefined
+            ? null
+            : { found: found.items().map(key), whole: found.whole(), total: found.total() ?? null },
+    );
+}
+
+/** The listing `of` names, with how many the forge says it holds. */
+function count(asked: Repository, value: unknown): Flow<unknown> {
+    const of = text(fields(value, ['of'])['of']);
+    switch (of) {
+        case 'issues':
+            return counted(asked.issues('all'), (one: Issue) => one.number());
+        case 'pulls':
+            return counted(asked.pulls('all'), (one: PullRequest) => one.number());
+        case 'releases':
+            return counted(asked.releases(), (one: Release) => one.tag());
+        case 'tags':
+            return counted(asked.tags(), (one: Tag) => one.name());
+        case 'milestones':
+            return counted(asked.milestones('all'), (one: Milestone) => one.number());
+        default:
+            throw new TypeError('no listing is counted so');
+    }
+}
+
 /** The listing `of` names, asked again by `validators`. */
 function relist(asked: Repository, value: unknown): Flow<unknown> {
     const read = fields(value, ['of', 'validators']);
@@ -96,16 +186,25 @@ function relist(asked: Repository, value: unknown): Flow<unknown> {
 
 /** The calls of the core past those `answer.ts` names, the flow each makes, and what it finds. */
 export const core: Calls = {
-    calls: ['relisted'],
+    calls: ['relisted', 'dated', 'counted'],
     flow: (asked, name, value) => {
         switch (name) {
             case 'relisted':
                 return relist(asked, value);
+            case 'dated':
+                return date(asked, value);
+            case 'counted':
+                return count(asked, value);
             default:
                 throw new TypeError('the core names no such call');
         }
     },
-    written: (found) => (found instanceof Written ? found.written() : undefined),
+    written: (found) => {
+        if (found instanceof Writing) {
+            return found.write();
+        }
+        return found instanceof Written ? found.written() : undefined;
+    },
 };
 
 /**

@@ -150,7 +150,11 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
         const pages = this.#read.flatMap((page) => (page === undefined ? [] : [page]));
         this.#read = [];
         const items = pages.flatMap((page) => page.items);
-        const listed = new Listed(items.slice(0, most), whole && items.length <= most);
+        const listed = new Listed(
+            items.slice(0, most),
+            whole && items.length <= most,
+            this.#listing.total(),
+        );
         return { act: 'done', found: { listed, validators: pages.map((page) => page.validators) } };
     }
 }

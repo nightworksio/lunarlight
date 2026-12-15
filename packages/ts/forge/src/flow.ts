@@ -11,6 +11,7 @@ import {
 } from '@nightworksio/lunarlight-http';
 
 import { checked, checkedBody, written } from './answer.ts';
+import { Dating } from './dated.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 
@@ -53,6 +54,11 @@ export class Get<T> implements Flow<T | undefined> {
     /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
     run(send: Send): Promise<T | undefined> {
         return run(this, send);
+    }
+
+    /** The same read, keeping the `Date` of the answer the item came in beside it. */
+    dated(): Dating<T> {
+        return new Dating(this);
     }
 }
 
