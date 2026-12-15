@@ -1,7 +1,7 @@
 //! The constants the twin in TypeScript holds itself to, written into
 //! `tables.json` for its tests to read: how many times a private scalar is
 //! drawn, so that every implementation draws the same key from the same
-//! bytes; and how a PKCS#12 bundle's keys are derived and how many bytes it
+//! bytes, and the sizes and the exponent of an RSA key that is drawn; and how a PKCS#12 bundle's keys are derived and how many bytes it
 //! draws for each salt and IV, so that every implementation writes the same
 //! bundle from the same bytes.
 
@@ -10,7 +10,10 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{MOST_PKCS12_ITERATIONS, MOST_SCALAR_DRAWS, PKCS12_ITERATIONS, PKCS12_SALT_LENGTH};
+use crate::{
+    MOST_PKCS12_ITERATIONS, MOST_SCALAR_DRAWS, PKCS12_ITERATIONS, PKCS12_SALT_LENGTH,
+    RSA_DRAWN_BITS, RSA_DRAWN_EXPONENT,
+};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -18,6 +21,8 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "DRAWN": {
                 "most_scalar_draws": MOST_SCALAR_DRAWS,
+                "rsa_bits": RSA_DRAWN_BITS,
+                "rsa_exponent": RSA_DRAWN_EXPONENT,
             },
             "PKCS12": {
                 "iterations": PKCS12_ITERATIONS,

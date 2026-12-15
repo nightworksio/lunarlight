@@ -8,6 +8,11 @@
 //! or not below the curve's order only once in four billion draws on
 //! P-256, and far more rarely on P-384; such a draw is drawn again, rather
 //! than reduced, which would make some scalars likelier than others.
+//!
+//! An RSA key is drawn by its size, as its primes are searched for: how
+//! many bytes that takes is the library's own, so the same bytes make the
+//! same key only in the same library, and a test holds a drawn RSA key to
+//! its shape rather than to its bytes.
 
 use std::fmt;
 
@@ -30,6 +35,17 @@ use crate::RustCrypto;
 /// gives four in a row is not a random one.
 pub const MOST_SCALAR_DRAWS: usize = 4;
 
+/// The sizes of an RSA key that is drawn, in bits: those every library
+/// that draws one draws, AWS-LC's four, each a size a signature is made
+/// and checked with ([`FEWEST_RSA_BITS`](lunarlight_crypto::FEWEST_RSA_BITS)
+/// to [`MOST_RSA_BITS`](lunarlight_crypto::MOST_RSA_BITS)). A size between
+/// them would be one only some implementations draw.
+pub const RSA_DRAWN_BITS: [usize; 4] = [2048, 3072, 4096, 8192];
+
+/// The public exponent of an RSA key that is drawn: 65537, the one every
+/// library draws with and every verifier takes.
+pub const RSA_DRAWN_EXPONENT: u32 = 65537;
+
 /// Why no key was drawn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -45,6 +61,12 @@ pub enum DrawError {
     /// Each of the [`MOST_SCALAR_DRAWS`] draws was zero or not below the
     /// curve's order.
     OutOfRange,
+    /// An RSA key of a size that is not drawn: one of [`RSA_DRAWN_BITS`]
+    /// is.
+    UnsupportedBits {
+        /// The size that was asked for.
+        bits: usize,
+    },
 }
 
 impl DrawError {
@@ -57,6 +79,7 @@ impl DrawError {
             Self::Unsupported { .. } => "unsupported",
             Self::Random(error) => error.kind(),
             Self::OutOfRange => "out_of_range",
+            Self::UnsupportedBits { .. } => "unsupported_bits",
         }
     }
 }
@@ -69,6 +92,10 @@ impl fmt::Display for DrawError {
             Self::OutOfRange => write!(
                 f,
                 "no key was drawn: none of {MOST_SCALAR_DRAWS} draws was a scalar of the curve"
+            ),
+            Self::UnsupportedBits { bits } => write!(
+                f,
+                "an RSA key of {bits} bits is not drawn: one of 2048, 3072, 4096 or 8192 bits is"
             ),
         }
     }
@@ -115,7 +142,8 @@ impl<R: Random> RustCrypto<R> {
     /// big-endian, drawn again where they are zero or not below the
     /// curve's order, at most [`MOST_SCALAR_DRAWS`] times.
     /// Nothing else is drawn, so the same bytes make the same key in every
-    /// implementation. The key is named after no secret.
+    /// implementation. The key is named after no secret. An RSA key is
+    /// drawn by its size, with [`RustCrypto::drawn_rsa`].
     ///
     /// A key drawn is what a certificate made for a server is signed with:
     ///
@@ -157,6 +185,62 @@ impl<R: Random> RustCrypto<R> {
                 PrivateKey::from_ed25519(&Secret::new(seed.to_vec())).ok()
             }),
             _ => Err(DrawError::Unsupported { kind }),
+        }
+    }
+
+    /// An RSA key of `bits` bits drawn from the source, one of
+    /// [`RSA_DRAWN_BITS`], with the public exponent
+    /// [`RSA_DRAWN_EXPONENT`], written as PKCS#8 with the two primes and
+    /// what is worked out from them, as OpenSSL writes one. The key is
+    /// named after no secret.
+    ///
+    /// The primes are searched for with the `rsa` crate, drawing from the
+    /// source as often as the search takes, so the same bytes make the
+    /// same key here and nowhere else.
+    ///
+    /// A signature made with the key here is the same crate's. Its RSA
+    /// carries RUSTSEC-2023-0071, the Marvin attack, which reads a private
+    /// key from how long the work on it takes: the crate answers it from
+    /// 0.10 on, which this build takes, with arithmetic that takes the
+    /// same time whatever the key, and AWS-LC's and ring's have stood
+    /// against it far longer. So a native process signs with
+    /// `lunarlight-crypto-native` where it can, and draws its key there
+    /// too; this is the RSA of a target those libraries do not build for.
+    ///
+    /// ```
+    /// use lunarlight_crypto::{Algorithm, Material, SigningKey};
+    /// use lunarlight_crypto_rustcrypto::RustCrypto;
+    /// use lunarlight_testkit::FakeRandom;
+    ///
+    /// let crypto = RustCrypto::new(FakeRandom::seeded(7));
+    /// let key = crypto.drawn_rsa(2048).unwrap();
+    /// let public = crypto.public_half(&key).unwrap();
+    /// assert_eq!(public.bits(), 2048);
+    /// assert!(matches!(public.material(), Material::Rsa { exponent: [1, 0, 1], .. }));
+    /// let signed = crypto.signed(Algorithm::RsaPssSha256, SigningKey::Private(&key), b"hello");
+    /// assert_eq!(signed.unwrap().len(), 256);
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`DrawError::Unsupported`] where the build leaves RSA out, and
+    /// [`DrawError::UnsupportedBits`] for a size not among
+    /// [`RSA_DRAWN_BITS`], both asked before anything is drawn; and
+    /// [`DrawError::Random`] where the source gives no bytes.
+    pub fn drawn_rsa(&self, bits: usize) -> Result<PrivateKey, DrawError> {
+        #[cfg(feature = "rsa")]
+        {
+            if !RSA_DRAWN_BITS.contains(&bits) {
+                return Err(DrawError::UnsupportedBits { bits });
+            }
+            crate::keys::drawn(&self.random, bits)
+        }
+        // A build without RSA draws nothing from its source, whatever the
+        // size.
+        #[cfg(not(feature = "rsa"))]
+        {
+            _ = (&self.random, bits);
+            Err(DrawError::Unsupported { kind: KeyKind::Rsa })
         }
     }
 }

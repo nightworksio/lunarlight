@@ -37,6 +37,11 @@ P-256 or P-384 from the curve's length of bytes, read big-endian and
 drawn again where they are zero or not below the curve's order, at most
 `MOST_SCALAR_DRAWS` times, each written as PKCS#8 as OpenSSL writes
 one, so that bytes a test chose make the same key in every language.
+An RSA key is drawn by its size (`RustCrypto::drawn_rsa`), one of
+`RSA_DRAWN_BITS`, its primes searched for from the same source. Its
+RSA is the `rsa` crate's, which carries the Marvin timing advisory
+(RUSTSEC-2023-0071) and answers it from 0.10 on; a native process signs
+and draws RSA with `lunarlight-crypto-native` where it can.
 
 ## What it takes, and what it refuses
 

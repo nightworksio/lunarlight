@@ -216,6 +216,85 @@ fn a_key_of_another_kind_is_not_drawn_and_nothing_is_drawn_for_it() {
     assert_eq!(refused.to_string(), "an RSA key is not drawn here");
 }
 
+#[cfg(feature = "rsa")]
+mod rsa_drawn {
+    use lunarlight_crypto::Material;
+
+    use super::*;
+
+    #[test]
+    fn an_rsa_key_drawn_is_of_its_size_and_exponent_and_signs_what_its_half_checks() {
+        let crypto = RustCrypto::new(FakeRandom::seeded(7));
+        let key = crypto.drawn_rsa(2048).unwrap();
+        assert_eq!((key.kind(), key.name()), (KeyKind::Rsa, None));
+        let public = crypto.public_half(&key).unwrap();
+        assert_eq!(public.bits(), 2048);
+        let Material::Rsa { exponent, .. } = public.material() else {
+            panic!("{public:?} is no RSA key");
+        };
+        assert_eq!(exponent, &RSA_DRAWN_EXPONENT.to_be_bytes()[1..]);
+        assert!(public.takes());
+        assert_eq!(key.carried(), Some(public));
+        for algorithm in [Algorithm::RsaPkcs1Sha256, Algorithm::RsaPssSha512] {
+            assert!(signs(&crypto, &key, algorithm), "{algorithm:?}");
+        }
+        // Its PKCS#8 is read back as the same key, from DER and from PEM.
+        let again = PrivateKey::from_pkcs8(Secret::new(key.pkcs8_der().expose().clone()));
+        assert_eq!(
+            again.unwrap().pkcs8_der().expose(),
+            key.pkcs8_der().expose()
+        );
+        let read = PrivateKey::from_pem(&Secret::new(key.to_pem().expose().clone()));
+        assert_eq!(read.unwrap().pkcs8_der().expose(), key.pkcs8_der().expose());
+    }
+
+    #[test]
+    fn the_same_bytes_draw_the_same_rsa_key_and_other_bytes_another() {
+        let drawn = |seed| {
+            let key = RustCrypto::new(FakeRandom::seeded(seed)).drawn_rsa(2048);
+            key.unwrap().pkcs8_der().expose().clone()
+        };
+        assert_eq!(drawn(7), drawn(7));
+        assert_ne!(drawn(7), drawn(8));
+    }
+
+    #[test]
+    fn an_rsa_key_of_a_size_not_drawn_is_refused_before_anything_is_drawn() {
+        for bits in [0, 1024, 2047, 2049, 2056, 6144, 8193, 16384] {
+            let crypto = RustCrypto::new(FakeRandom::of([7]));
+            let refused = crypto.drawn_rsa(bits).unwrap_err();
+            assert_eq!(refused, DrawError::UnsupportedBits { bits });
+            assert_eq!(refused.kind(), "unsupported_bits");
+            assert_eq!(
+                refused.to_string(),
+                format!(
+                    "an RSA key of {bits} bits is not drawn: one of 2048, 3072, 4096 or 8192 bits is"
+                )
+            );
+            assert!(refused.source().is_none());
+            assert_eq!(crypto.random().bytes(1).unwrap(), [7]);
+        }
+        assert_eq!(RSA_DRAWN_BITS, [2048, 3072, 4096, 8192]);
+    }
+
+    #[test]
+    fn a_source_that_runs_out_draws_no_rsa_key_and_says_why() {
+        // Each prime is searched for from one draw of its length, 128
+        // bytes, so 200 bytes are the first prime and not the second.
+        for left in [0, 1, 200] {
+            let crypto = RustCrypto::new(FakeRandom::of(vec![0xa5; left]));
+            let refused = crypto.drawn_rsa(2048).unwrap_err();
+            assert!(matches!(refused, DrawError::Random(_)), "{refused:?}");
+            assert_eq!(refused.kind(), "unavailable");
+            let source = refused.source().unwrap().to_string();
+            assert!(
+                source.starts_with("the host gave no random bytes"),
+                "{source}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_key_drawn_shows_its_kind_and_never_its_bytes() {
     let key = drawing(&[SEED]).drawn(KeyKind::Ed25519).unwrap();

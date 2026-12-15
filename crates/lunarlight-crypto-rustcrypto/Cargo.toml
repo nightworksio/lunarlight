@@ -30,8 +30,8 @@ ml-dsa = ["dep:ml-dsa"]
 # AES-256-CBC under a key PBKDF2 derives. The key's public half is worked
 # out by the family of algorithms it is of, which the build turns on beside.
 pkcs12 = ["dep:aes-gcm", "dep:lunarlight-secret", "dep:pbkdf2", "dep:zeroize"]
-# RSA, with PKCS#1 v1.5 and PSS padding.
-rsa = ["dep:rsa"]
+# RSA, with PKCS#1 v1.5 and PSS padding, and keys of it drawn.
+rsa = ["dep:lunarlight-secret", "dep:rsa"]
 # RSA PKCS#1 v1.5 over SHA-1, checked and never made, and off unless a
 # build opts in: SHA-1's collisions are within reach, and what still needs
 # it is a TPM's attestation, which a passkey's server reads.
@@ -88,7 +88,7 @@ p384 = { workspace = true, optional = true }
 pbkdf2 = { workspace = true, optional = true }
 # The tag of a sealed box.
 poly1305 = { workspace = true, optional = true }
-# With the reader of a PKCS#8 key.
+# With the reader and the writer of a PKCS#8 key.
 rsa = { workspace = true, features = ["encoding"], optional = true }
 # With the identifier of each hash, which an RSA PKCS#1 signature carries.
 # The cipher of a sealed box, and the key it is made under, which is zeroed

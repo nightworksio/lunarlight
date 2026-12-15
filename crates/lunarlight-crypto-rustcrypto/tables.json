@@ -1,6 +1,13 @@
 {
   "DRAWN": {
-    "most_scalar_draws": 4
+    "most_scalar_draws": 4,
+    "rsa_bits": [
+      2048,
+      3072,
+      4096,
+      8192
+    ],
+    "rsa_exponent": 65537
   },
   "PKCS12": {
     "iterations": 10000,

@@ -8,15 +8,16 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use lunarlight_crypto::{PrivateKey, PublicKey};
 use lunarlight_rand::Random;
+use lunarlight_secret::Secret;
 use rsa::BoxedUint;
-use rsa::pkcs8::DecodePrivateKey as _;
+use rsa::pkcs8::{DecodePrivateKey as _, EncodePrivateKey as _};
 use rsa::traits::PublicKeyParts as _;
 use sha2::digest::{Digest, FixedOutputReset, const_oid::AssociatedOid};
 use sha2::{Sha256, Sha384, Sha512};
 
-use crate::RustCrypto;
-use crate::random::Drawn;
+use crate::random::{Drawn, Recorded};
 use crate::scheme::{self, Hash, Padding};
+use crate::{DrawError, RSA_DRAWN_EXPONENT, RustCrypto};
 
 /// How many parsed RSA keys a [`RustCrypto`] keeps by default.
 pub const KEPT: usize = 16;
@@ -182,6 +183,28 @@ pub(crate) fn holds(
 pub(crate) fn holds_sha1(key: &rsa::PublicKey, message: &[u8], signature: &[u8]) -> bool {
     key.pkcs1v15_verify::<sha1::Sha1>(message, signature)
         .is_ok()
+}
+
+/// A private key of `bits` bits drawn from `random`, with the public
+/// exponent [`RSA_DRAWN_EXPONENT`], written as PKCS#8. The library draws
+/// each prime until it finds one, so how many bytes it takes is its own.
+/// The size is the caller's to have asked; the library makes a key of any
+/// size it is handed from 1024 bits.
+pub(crate) fn drawn<R: Random>(random: &R, bits: usize) -> Result<PrivateKey, DrawError> {
+    let mut recorded = Recorded::new(random);
+    let made = rsa::PrivateKey::new_with_exp(&mut recorded, bits, RSA_DRAWN_EXPONENT.into())
+        .ok()
+        .and_then(|key| key.to_pkcs8_der().ok())
+        // The document is zeroed when it is dropped, and its one copy is
+        // the secret's.
+        .and_then(|der| PrivateKey::from_pkcs8(Secret::new(der.as_bytes().to_vec())).ok());
+    // Only a draw the host could not make stops the library at a size that
+    // is drawn.
+    made.ok_or_else(|| {
+        recorded
+            .failed()
+            .map_or(DrawError::UnsupportedBits { bits }, DrawError::Random)
+    })
 }
 
 /// The public half of the private key `key`.
