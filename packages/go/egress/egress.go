@@ -31,12 +31,17 @@ const (
 )
 
 // SpecialUse is whether a special-use name, such as `printer.local`, is
-// refused unasked or looked up.
+// refused unasked or looked up: one setting, a policy's SpecialUse, with
+// one of the values below, the crate's names for them.
 type SpecialUse string
 
 // The ways a policy takes a special-use name.
 const (
-	Refused  SpecialUse = "refused"
+	// Refused refuses a special-use name as it is written, before anyone
+	// is asked what it stands for. It is the standard.
+	Refused SpecialUse = "refused"
+	// LookedUp looks a special-use name up as any other name is, and
+	// judges it by the addresses it stands for.
 	LookedUp SpecialUse = "looked_up"
 )
 
