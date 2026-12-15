@@ -319,8 +319,15 @@ describe("an owner's repositories", () => {
         const organization = Api.github().organization('acme');
         const [url, body] = shown(organization.repositories().start());
         expect(url).toBe('https://api.github.com/graphql');
-        expect(body['variables']).toEqual({ login: 'acme', first: 100, after: null });
-        expect(body['query']).toMatch(/^query\(\$login: String!, \$first: Int!, \$after: String\)/);
+        expect(body['variables']).toEqual({
+            login: 'acme',
+            first: 100,
+            after: null,
+            order: { field: 'NAME', direction: 'ASC' },
+        });
+        expect(body['query']).toMatch(
+            /^query\(\$login: String!, \$first: Int!, \$after: String, \$order: RepositoryOrder!\)/,
+        );
         const user = Api.github().user('octo');
         expect(shown(user.repositories().start())[1]['variables']?.['login']).toBe('octo');
         const group = Api.gitlab().organization('group/sub');
@@ -331,6 +338,7 @@ describe("an owner's repositories", () => {
             first: 100,
             after: null,
             subgroups: false,
+            sort: null,
         });
         const deep = shown(group.repositories().withSubgroups().start())[1];
         expect(deep['variables']?.['subgroups']).toBe(true);
@@ -341,6 +349,14 @@ describe("an owner's repositories", () => {
         expect(shown(forgejo.repositories().withSubgroups().start())[0]).toBe(
             'https://codeberg.org/api/v1/users/ana/repos?limit=50',
         );
+        // A variable is asked of a query that names it alone, and never of a REST listing.
+        const sorted = group.repositories().varied('sort', 'ACTIVITY_DESC');
+        expect(shown(sorted.start())[1]['variables']?.['sort']).toBe('ACTIVITY_DESC');
+        expect(
+            shown(organization.repositories().varied('sort', 'x').start())[1]['variables'],
+        ).not.toHaveProperty('sort');
+        const rest = forgejo.repositories();
+        expect(rest.varied('order', 'x')).toBe(rest);
         const small = Api.github().limits(new Limits().page(7)).user('octo');
         expect(shown(small.repositories().start())[1]['variables']?.['first']).toBe(7);
     });
