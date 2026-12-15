@@ -1,9 +1,9 @@
 /**
  * The building blocks of the forge's calls, for the packages of the forge's families of calls
- * (`@nightworksio/lunarlight-forge-pulls`, `-ci`, `-contents`, `-admin` and `-graphql`), each of
- * which reads and asks as the core does, and answers the shared vectors alike. It is no entry for an
- * application: what it holds may change with the core, and an application reaches the forge
- * through `@nightworksio/lunarlight-forge` and the families' packages alone.
+ * (`@nightworksio/lunarlight-forge-pulls`, `-ci`, `-contents`, `-admin`, `-graphql` and `-events`),
+ * each of which reads and asks as the core does, and answers the shared vectors alike. It is no
+ * entry for an application: what it holds may change with the core, and an application reaches the
+ * forge through `@nightworksio/lunarlight-forge` and the families' packages alone.
  *
  * - Reading an answer: `checked` and `checkedBody` refuse an answer as the forge's, `written` a
  *   write's, and `saidIn` is what its body says; the readers of `read.ts` (`root`, `members`,
@@ -15,7 +15,8 @@
  *   an owner, as the core's own calls make them, and `pageSize` is how many items a page of a
  *   listing asks for; `bodyOf` writes a body as the Rust crate does; `numbered`, `segment`,
  *   `escaped` and `queried` put a number or a name into a path or a query as the core does, and
- *   `fullSha` tells a commit's full id, which a write that names a head is held to.
+ *   `fullSha` tells a commit's full id, which a write that names a head is held to; `commentsAt`
+ *   is where the comments on an issue or a pull request are listed, as the core lists them.
  * - Flows: `Get`, `Create` and `Acting` read one item, make one, or ask for one thing; a `Listing`
  *   is made of a page reader, of a weigher a poll reads back (`Listing.weighing`), or of a GraphQL
  *   connection (`Listing.graphed`, its pages read by `connectionIn` and `graphedOf`); `weighed` and
@@ -90,6 +91,7 @@ export {
     type Read,
     type Weigher,
 } from './listing.ts';
+export { commentsAt } from './keep.ts';
 export { day } from './milestone.ts';
 export { blank, escaped, marked, numbered, queried, segment } from './names.ts';
 export { flagged as visibilityFlagged, named as visibilityNamed } from './owned.ts';

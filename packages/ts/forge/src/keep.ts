@@ -11,6 +11,7 @@ import {
     run,
 } from '@nightworksio/lunarlight-http';
 
+import type { Forge } from './forge.ts';
 import type { Repository } from './repository.ts';
 import { checked } from './answer.ts';
 import { bodyOf } from './body.ts';
@@ -38,6 +39,20 @@ export class On {
     static pull(number: number): On {
         return new On(true, number);
     }
+}
+
+/**
+ * The path below a repository of the comments `on` an issue or a pull request, its number `number`
+ * already checked, oldest first, `size` at a time where the forge pages them.
+ *
+ * @internal
+ */
+export function commentsAt(forge: Forge, on: On, number: string, size: string): string {
+    if (forge === 'gitlab') {
+        const notes = on.pull ? 'merge_requests' : 'issues';
+        return `/${notes}/${number}/notes?sort=asc&order_by=created_at&per_page=${size}`;
+    }
+    return `/issues/${number}/comments${forge === 'github' ? `?per_page=${size}` : ''}`;
 }
 
 /**

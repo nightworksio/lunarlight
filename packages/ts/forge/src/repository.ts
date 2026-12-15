@@ -28,7 +28,7 @@ import {
 import { Acting, Create, Get } from './flow.ts';
 import { Comment, Commit, Issue, Release } from './items.ts';
 import { PullRequest } from './pull.ts';
-import { Keeping, type On } from './keep.ts';
+import { Keeping, type On, commentsAt } from './keep.ts';
 import { Listing } from './listing.ts';
 import { type Milestone, milestone, milestones } from './milestone.ts';
 import { type Package, projectPackages } from './package.ts';
@@ -517,15 +517,7 @@ export class Repository {
         if (blank(author) || !marked(marker)) {
             throw new ForgeError('bad_name');
         }
-        const forge = this.forge();
-        const size = String(this.#size());
-        let tail = `/issues/${number}/comments?per_page=${size}`;
-        if (forge === 'gitlab') {
-            const notes = on.pull ? 'merge_requests' : 'issues';
-            tail = `/${notes}/${number}/notes?sort=asc&order_by=created_at&per_page=${size}`;
-        } else if (forge === 'forgejo') {
-            tail = `/issues/${number}/comments`;
-        }
+        const tail = commentsAt(this.forge(), on, number, String(this.#size()));
         const line = `<!-- ${marker} -->`;
         const list = new Listing(this.#api, this.#url + tail, (at, body) => Comment.page(at, body));
         return new Keeping(this, on, author, line, `${text}\n\n${line}`, list);
