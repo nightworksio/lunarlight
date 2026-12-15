@@ -60,10 +60,7 @@ fn every_reason_says_why_in_a_sentence_and_quotes_no_pattern() {
             Reason::Compiled { most: 7 },
             "its pattern compiles to more than 7 bytes",
         ),
-        (
-            Reason::PatternTooLong,
-            "its pattern is longer than a glob holds",
-        ),
+        (Reason::PatternTooLong, "its pattern is longer than is read"),
         (
             Reason::EndsReading,
             "it is 64 KiB or longer, and Forgejo reads neither it nor any line after it",
@@ -76,7 +73,7 @@ fn every_reason_says_why_in_a_sentence_and_quotes_no_pattern() {
     assert_eq!(skipped.reason().kind(), "pattern_too_long");
     assert_eq!(
         skipped.to_string(),
-        "line 2 is skipped: its pattern is longer than a glob holds"
+        "line 2 is skipped: its pattern is longer than is read"
     );
 }
 

@@ -211,6 +211,9 @@ fn entry(
         Some(exempted) => (true, exempted),
         None => (false, pattern),
     };
+    if pattern.len() > limits.most_pattern_bytes() {
+        return Err(Reason::PatternTooLong);
+    }
     let owners = if negated {
         Vec::new()
     } else {

@@ -98,7 +98,9 @@ pub enum Reason {
         /// The most bytes it may compile to.
         most: usize,
     },
-    /// The pattern, read as a glob, is longer than a glob holds.
+    /// The pattern is longer than
+    /// [`Limits::pattern_bytes`](crate::Limits::pattern_bytes), or, read
+    /// as a glob, longer than a glob holds.
     PatternTooLong,
     /// Forgejo: the line is 64 KiB or longer, at which Forgejo stops
     /// reading the file: this line and every line after it are not read.
@@ -168,7 +170,7 @@ impl fmt::Display for Reason {
             Self::Compiled { most } => {
                 write!(f, "its pattern compiles to more than {most} bytes")
             }
-            Self::PatternTooLong => f.write_str("its pattern is longer than a glob holds"),
+            Self::PatternTooLong => f.write_str("its pattern is longer than is read"),
             Self::EndsReading => f.write_str(
                 "it is 64 KiB or longer, and Forgejo reads neither it nor any line after it",
             ),

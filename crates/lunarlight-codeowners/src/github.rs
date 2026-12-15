@@ -60,6 +60,9 @@ fn rule(line: &str, limits: Limits) -> Result<Option<Read<'_>>, Reason> {
             owners: named.len(),
         });
     }
+    if pattern.len() > limits.most_pattern_bytes() {
+        return Err(Reason::PatternTooLong);
+    }
     let globs = globs(pattern)?;
     let owners = named
         .into_iter()

@@ -29,6 +29,7 @@ mod runner {
         bytes: Option<usize>,
         lines: Option<usize>,
         line_bytes: Option<usize>,
+        pattern_bytes: Option<usize>,
         owners: Option<usize>,
         path_bytes: Option<usize>,
         compiled_line: Option<usize>,
@@ -42,6 +43,7 @@ mod runner {
                 .bytes(self.bytes.unwrap_or(default.most_bytes()))
                 .lines(self.lines.unwrap_or(default.most_lines()))
                 .line_bytes(self.line_bytes.unwrap_or(default.most_line_bytes()))
+                .pattern_bytes(self.pattern_bytes.unwrap_or(default.most_pattern_bytes()))
                 .owners(self.owners.unwrap_or(default.most_owners()))
                 .path_bytes(self.path_bytes.unwrap_or(default.most_path_bytes()))
                 .compiled_line(self.compiled_line.unwrap_or(default.most_compiled_line()))

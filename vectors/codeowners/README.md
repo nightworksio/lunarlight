@@ -19,6 +19,7 @@ reads a CODEOWNERS file is in the crate doc of
 | `bytes` | 3145728 (3 MiB) | the file is refused: `too_long` |
 | `lines` | 4000 | the file is refused: `too_many_lines` |
 | `line_bytes` | 4096 | the line is skipped: `too_long` |
+| `pattern_bytes` | 4096 | the line is skipped: `pattern_too_long`. A pattern is counted as a rule's `pattern` is below: without the `!` that negates it, and Forgejo's without the `\`s its words drop. |
 | `owners` | 100 | the line is skipped: `too_many_owners` |
 | `path_bytes` | 4096 | the path is refused: `path_too_long` |
 | `compiled_line` | 262144 | Forgejo: the line is skipped: `compiled` |
@@ -72,7 +73,7 @@ The reasons a line is skipped:
 | `replaced` | GitLab | has the pattern, as GitLab writes it, of a later entry of its section. |
 | `regex` | Forgejo | has a pattern that is no regular expression, or one this reading does not take (`\p`, `\P` and the flags `x`, `u` and `R`). |
 | `compiled` | Forgejo | has a pattern larger, compiled, than `compiled_line`. |
-| `pattern_too_long` | GitHub, GitLab | has a pattern longer than 4096 bytes once written as a glob, such as GitHub's `**/` before a pattern that is not anchored. |
+| `pattern_too_long` | all | has a pattern longer than `pattern_bytes`, or, on GitHub and GitLab, longer than 4096 bytes once written as a glob, such as GitHub's `**/` before a pattern that is not anchored. |
 | `ends_reading` | Forgejo | is 64 KiB or longer, which ends Forgejo's reading of the file: it and every line after it are unread. |
 
 The cases under `compiled/` set `compiled` or `compiled_line`, which are

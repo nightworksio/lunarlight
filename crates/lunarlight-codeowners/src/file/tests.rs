@@ -335,6 +335,23 @@ fn a_line_is_read_up_to_its_most_bytes_on_every_forge() {
 }
 
 #[test]
+fn a_pattern_is_read_up_to_its_most_bytes_on_every_forge() {
+    let limits = Limits::new().pattern_bytes(4);
+    assert_eq!(Limits::new().most_pattern_bytes(), 4096);
+    assert_eq!(limits.most_pattern_bytes(), 4);
+    for (forge, text) in [
+        (Forge::GitHub, "*.rs @a\n*.rst @b\n"),
+        (Forge::GitLab, "!*.rs\n!*.rst\n"),
+        // The `\` a word drops is not counted, nor the `!` that negates.
+        (Forge::Forgejo, "!a\\.rs @a\nab\\.rs @b\n"),
+    ] {
+        let read = Codeowners::with(forge, text, limits).unwrap();
+        assert_eq!(skipped(&read), [(2, "pattern_too_long")], "{forge}");
+        assert_eq!(read.rules().len(), 1, "{forge}");
+    }
+}
+
+#[test]
 fn a_line_names_at_most_its_owners_on_every_forge() {
     let limits = Limits::new().owners(2);
     for (forge, pattern) in [

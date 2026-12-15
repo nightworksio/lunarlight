@@ -58,8 +58,8 @@ reads what the file says.
 A CODEOWNERS file is written by anyone who can push to its branch, so it
 is read as a stranger's text, within `Limits`: a file too long or of
 too many lines is refused whole, as reading part of one under "the last
-match wins" gives owners the forge does not; a line too long or naming
-too many owners is skipped. Every pattern is matched in time linear in
+match wins" gives owners the forge does not; a line too long, with a
+pattern too long, or naming too many owners is skipped. Every pattern is matched in time linear in
 the path: GitHub's and GitLab's as `lunarlight_glob` globs, Forgejo's by
 a regular expression engine that never backtracks.
 

@@ -14,6 +14,7 @@ pub struct Limits {
     bytes: usize,
     lines: usize,
     line_bytes: usize,
+    pattern_bytes: usize,
     owners: usize,
     path_bytes: usize,
     compiled_line: usize,
@@ -27,6 +28,9 @@ impl Limits {
     ///   the file either;
     /// - 4000 lines, as each line is asked about each path;
     /// - 4096 bytes of a line, the most a glob holds;
+    /// - 4096 bytes of a pattern, the most a glob holds, so that by default
+    ///   a pattern is bounded by its line alone and a caller that keeps its
+    ///   patterns shorter, as most files do, says so;
     /// - 100 owners on a line, each of whom a forge asks for a review;
     /// - 4096 bytes of a path, the longest Linux takes;
     /// - 256 KiB that one Forgejo line's expression compiles to: a short
@@ -41,6 +45,7 @@ impl Limits {
             bytes: 3 * 1024 * 1024,
             lines: 4000,
             line_bytes: 4096,
+            pattern_bytes: 4096,
             owners: 100,
             path_bytes: 4096,
             compiled_line: 256 * 1024,
@@ -66,6 +71,15 @@ impl Limits {
     #[must_use]
     pub const fn line_bytes(mut self, line_bytes: usize) -> Self {
         self.line_bytes = line_bytes;
+        self
+    }
+
+    /// The most bytes of one line's pattern that are read, as
+    /// [`Rule::pattern`](crate::Rule::pattern) gives it: without the `!`
+    /// that negates it, and on Forgejo without the `\`s its words drop.
+    #[must_use]
+    pub const fn pattern_bytes(mut self, pattern_bytes: usize) -> Self {
+        self.pattern_bytes = pattern_bytes;
         self
     }
 
@@ -113,6 +127,12 @@ impl Limits {
     #[must_use]
     pub const fn most_line_bytes(self) -> usize {
         self.line_bytes
+    }
+
+    /// The most bytes of one line's pattern that are read.
+    #[must_use]
+    pub const fn most_pattern_bytes(self) -> usize {
+        self.pattern_bytes
     }
 
     /// The most owners one line names.

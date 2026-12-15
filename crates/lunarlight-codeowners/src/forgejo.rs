@@ -84,6 +84,9 @@ fn rule(line: &str, number: usize, limits: Limits) -> Result<Option<(Rule, Strin
         Some(negated) => (true, negated),
         None => (false, written.as_str()),
     };
+    if pattern.len() > limits.most_pattern_bytes() {
+        return Err(Reason::PatternTooLong);
+    }
     let expression = go::rust(&format!("^{pattern}$")).map_err(|why| Reason::Regex { why })?;
     RegexBuilder::new(&expression)
         .size_limit(limits.most_compiled_line())
