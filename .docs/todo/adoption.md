@@ -324,3 +324,20 @@ which is taken when; each box earns its place by P8's rule.
       Trace Context headers, Prometheus text). Decided with the owner on
       2026-12-15: traces, metrics and logs; OTLP and Prometheus; JSON,
       protobuf and gRPC; all four twins.
+- [ ] **P9.118 `ci`: inert JSON within a caller's limits.** (agent:
+      `lunarlight-extractor`, S) `inert_json` beside a form that takes
+      `lunarlight_json`'s `Options`, so a caller whose JSON is larger than
+      the default 1 MiB writes it on one line too, in the crate and its
+      TypeScript twin, with vectors. A `#` in a string stays written as
+      `#`: it is what keeps a runner from reading `##vso[...]` and
+      the like as a command, and whatever reads the line as JSON reads
+      `#` back.
+- [ ] **P9.119 `redact`: what a learner holds, read back.** (agent:
+      `lunarlight-extractor`, S) `Learned` says the most values it learns
+      (its `many`), so a caller can warn once it is full, in the crate and
+      every twin that carries `Learned`.
+- [ ] **P9.120 `store`: Postgres's longest timeout as a signed duration.**
+      (agent: `lunarlight-extractor`, S) `postgres::MOST_TIMEOUT` is
+      written as a `const jiff::SignedDuration` beside the
+      `std::time::Duration`, or in its place if every caller takes jiff's,
+      as the kit writes a span of time elsewhere.
