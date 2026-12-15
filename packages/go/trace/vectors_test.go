@@ -1,11 +1,11 @@
 package trace_test
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"testing"
 	"time"
@@ -31,20 +31,10 @@ type clock struct {
 // now is the time it is set to.
 func (c *clock) now() time.Time { return c.at }
 
-// drawn hands each span's random bytes, one span's at each Read.
-type drawn struct {
-	spans [][]byte
-}
-
-// Read hands the next span's bytes.
-func (d *drawn) Read(into []byte) (int, error) {
-	if len(d.spans) == 0 {
-		return 0, io.EOF
-	}
-	next := d.spans[0]
-	d.spans = d.spans[1:]
-	return copy(into, next), nil
-}
+// drawnEach is how many random bytes a tracer reads for each span: as
+// many as a span that begins a trace draws. A span that carries a trace on
+// draws its own id from the first of them, and the rest go unread.
+const drawnEach = 24
 
 // moment is the instant nanos, its digits, are: every instant of the
 // vectors is a whole millisecond.
@@ -135,23 +125,25 @@ func unhexed(value any) ([]byte, error) {
 
 func traces(name string, given map[string]any) (any, error) {
 	spans, _ := given["spans"].([]any)
-	random := &drawn{}
+	var drawn []byte
 	for _, one := range spans {
 		span := vectors.Object(one)
-		var bytes []byte
+		var each []byte
 		if span["parent"] == nil {
 			root, err := unhexed(span["trace_id"])
 			if err != nil {
 				return nil, err
 			}
-			bytes = root
+			each = root
 		}
 		own, err := unhexed(span["span_id"])
 		if err != nil {
 			return nil, err
 		}
-		random.spans = append(random.spans, append(bytes, own...))
+		each = append(each, own...)
+		drawn = append(drawn, append(each, make([]byte, drawnEach-len(each))...)...)
 	}
+	random := bytes.NewReader(drawn)
 	resource, err := attributes(given["resource"])
 	if err != nil {
 		return nil, err

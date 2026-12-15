@@ -263,19 +263,18 @@ func (t *Tracer) Close() { t.handle.Close() }
 
 // Begin is a span named name, of kind, begun now: a child of parent, or
 // the first span of a trace of its own where parent is nil. Its ids are
-// drawn from what one Read of the tracer's random source gives. It is nil
-// where that gave too few bytes, which is counted.
+// drawn from 24 bytes read whole from the tracer's random source, however
+// many reads that takes. It is nil where the source fails before it gives
+// them, which is counted.
 func (t *Tracer) Begin(name string, kind Kind, parent *SpanContext) (*Span, error) {
 	begun := map[string]any{"name": name, "kind": string(kind), "parent": nil}
 	if parent != nil {
 		begun["parent"] = parent.handed()
 	}
 	drawn := make([]byte, mostDrawn)
-	read, err := t.random.Read(drawn)
-	if err != nil {
-		read = 0
+	if _, err := io.ReadFull(t.random, drawn); err != nil {
+		drawn = nil
 	}
-	drawn = drawn[:read]
 	now := millis(t.clock())
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_trace_tracer_begin", f.Handle(t.handle), f.JSON(begun), f.Bytes(drawn), f.F64(now), f.OutHandle()); err != nil {
