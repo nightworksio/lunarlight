@@ -12,17 +12,21 @@ import (
 // component is the name the engine carries this package's engine by.
 const component = "egress"
 
-// Outward is where a connection may lead.
+// Outward is where a connection may lead: one setting, a policy's
+// Outward, with one of the values below, the crate's names for them.
 type Outward string
 
 // The ways a policy judges where a connection leads.
 const (
-	// Only refuses a host that stands for any internal address.
+	// Only refuses a host that stands for any internal address. It is the
+	// standard, and the one for a place anybody else may choose.
 	Only Outward = "only"
 	// NamesUnchecked judges only what the host is written as, for a host
-	// that looks names up itself.
+	// that looks names up itself: a name that leads inward is not caught.
 	NamesUnchecked Outward = "names_unchecked"
-	// InternalAllowed lets a connection lead inward.
+	// InternalAllowed lets a connection lead inward, for a stack that calls
+	// its own services. A place anybody else may choose must not be judged
+	// by it.
 	InternalAllowed Outward = "internal_allowed"
 )
 
