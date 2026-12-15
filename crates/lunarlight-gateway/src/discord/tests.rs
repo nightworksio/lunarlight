@@ -401,6 +401,15 @@ fn every_event_is_handed_over_with_its_data_as_discord_wrote_it() {
     let shown = format!("{dispatch:?}");
     assert!(!shown.contains("interaction-token"), "{shown}");
     assert!(shown.contains("45 bytes"), "{shown}");
+    let one = Dispatch {
+        name: "X".to_owned(),
+        sequence: None,
+        data: "0".to_owned(),
+    };
+    assert_eq!(
+        format!("{one:?}"),
+        r#"Dispatch { name: "X", sequence: None, data: 1 byte }"#
+    );
     assert_eq!(session.sequence(), Some(5));
     let bare = session.received(at(21), r#"{"op":0,"t":"X"}"#).unwrap();
     assert!(

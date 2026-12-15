@@ -228,7 +228,18 @@ impl fmt::Debug for Envelope {
         f.debug_struct("Envelope")
             .field("id", &self.id)
             .field("kind", &self.kind)
-            .field("payload", &format_args!("{} bytes", self.payload.len()))
+            .field(
+                "payload",
+                &format_args!(
+                    "{} {}",
+                    self.payload.len(),
+                    if self.payload.len() == 1 {
+                        "byte"
+                    } else {
+                        "bytes"
+                    }
+                ),
+            )
             .field("accepts_response_payload", &self.accepts_response_payload)
             .field("retry_attempt", &self.retry_attempt)
             .field("retry_reason", &self.retry_reason)

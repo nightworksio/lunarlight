@@ -315,6 +315,16 @@ fn an_envelope_is_handed_over_with_its_payload_as_slack_wrote_it() {
     assert_eq!(envelope.retry_reason(), Some("timeout"));
     let shown = format!("{envelope:?}");
     assert!(!shown.contains("secret"), "{shown}");
+    assert!(shown.contains("payload: 66 bytes,"), "{shown}");
+    let one = Envelope {
+        id: "e".to_owned(),
+        kind: "k".to_owned(),
+        payload: "0".to_owned(),
+        accepts_response_payload: false,
+        retry_attempt: 0,
+        retry_reason: None,
+    };
+    assert!(format!("{one:?}").contains("payload: 1 byte,"), "{one:?}");
     let bare = received(
         &mut session,
         r#"{"envelope_id":"e2","type":"events_api","retry_reason":""}"#,

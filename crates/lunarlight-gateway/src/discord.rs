@@ -354,7 +354,18 @@ impl fmt::Debug for Dispatch {
         f.debug_struct("Dispatch")
             .field("name", &self.name)
             .field("sequence", &self.sequence)
-            .field("data", &format_args!("{} bytes", self.data.len()))
+            .field(
+                "data",
+                &format_args!(
+                    "{} {}",
+                    self.data.len(),
+                    if self.data.len() == 1 {
+                        "byte"
+                    } else {
+                        "bytes"
+                    }
+                ),
+            )
             .finish()
     }
 }
