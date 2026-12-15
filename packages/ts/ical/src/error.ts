@@ -59,13 +59,22 @@ export function says(reason: Reason): string {
     return WORDS[reason];
 }
 
-/** What each limit counts, for a reason that is one. */
-const UNITS: Readonly<Partial<Record<Reason, string>>> = {
-    too_many_components: 'components',
-    too_many_properties: 'properties',
-    too_many_params: 'values',
-    too_deep: 'levels',
+/** What each limit counts where it is not bytes, as one and as many: `1 level`, `2 levels`. */
+const UNITS: Readonly<Partial<Record<Reason, readonly [string, string]>>> = {
+    too_many_components: ['component', 'components'],
+    too_many_properties: ['property', 'properties'],
+    too_many_params: ['value', 'values'],
+    too_deep: ['level', 'levels'],
 };
+
+/** `, which is 1 level`, `, which is 2 levels`: the limit `kind` names, or nothing. */
+function limit(kind: Reason, most: number | undefined): string {
+    if (most === undefined) {
+        return '';
+    }
+    const [one, many] = UNITS[kind] ?? ['byte', 'bytes'];
+    return `, which is ${String(most)} ${most === 1 ? one : many}`;
+}
 
 /**
  * Why a calendar was refused, and where. It holds nothing of the file: a value may be anything its
@@ -87,9 +96,7 @@ export class IcalError extends Error {
     /** @internal */
     constructor(kind: Reason, line?: number, most?: number) {
         super(
-            (line === undefined ? '' : `line ${String(line)}: `) +
-                says(kind) +
-                (most === undefined ? '' : `, which is ${String(most)} ${UNITS[kind] ?? 'bytes'}`),
+            (line === undefined ? '' : `line ${String(line)}: `) + says(kind) + limit(kind, most),
         );
         this.kind = kind;
         this.line = line;

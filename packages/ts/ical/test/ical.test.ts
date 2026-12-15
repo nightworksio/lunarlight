@@ -341,14 +341,16 @@ test('a refusal says its line, its reason and its limit', () => {
         'line 2: a line is longer than is read, which is 15 bytes',
     );
     expect((error as IcalError).most).toBe(15);
-    for (const [kind, unit] of [
-        ['too_many_components', 'components'],
-        ['too_many_properties', 'properties'],
-        ['too_many_params', 'values'],
-        ['too_deep', 'levels'],
-        ['too_large', 'bytes'],
+    for (const [kind, one, many] of [
+        ['too_many_components', 'component', 'components'],
+        ['too_many_properties', 'property', 'properties'],
+        ['too_many_params', 'value', 'values'],
+        ['too_deep', 'level', 'levels'],
+        ['too_large', 'byte', 'bytes'],
+        ['line_too_long', 'byte', 'bytes'],
     ] as const) {
-        expect(new IcalError(kind, undefined, 7).message).toBe(`${says(kind)}, which is 7 ${unit}`);
+        expect(new IcalError(kind, undefined, 7).message).toBe(`${says(kind)}, which is 7 ${many}`);
+        expect(new IcalError(kind, undefined, 1).message).toBe(`${says(kind)}, which is 1 ${one}`);
     }
     // A reason that is no limit says no limit, and one about the whole file no line.
     expect(new IcalError('syntax', 3).message).toBe(`line 3: ${says('syntax')}`);
