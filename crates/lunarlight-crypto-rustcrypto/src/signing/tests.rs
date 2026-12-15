@@ -355,3 +355,21 @@ mod asymmetric {
         }
     }
 }
+
+/// A build without ECDSA gives no public half of a key on its curves, and
+/// says so by the key's kind, and no key of a kind it carries is refused
+/// that way.
+#[cfg(not(feature = "ecdsa"))]
+#[test]
+fn a_kind_the_build_carries_nothing_for_is_named_and_not_refused() {
+    use lunarlight_crypto::{Curve, KeyKind};
+    let point = [[4].as_slice(), &[1; 64]].concat();
+    let key = PrivateKey::from_ec(Curve::P256, &Secret::named("EC", vec![1; 32]), &point).unwrap();
+    assert_eq!(
+        pure().public_half(&key),
+        Err(CryptoError::UnsupportedKey {
+            kind: KeyKind::Ec(Curve::P256),
+            name: Some("EC".to_owned()),
+        })
+    );
+}
