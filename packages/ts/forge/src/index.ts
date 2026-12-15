@@ -212,3 +212,8 @@ export { PullRequest } from './pull.ts';
 export { Listed, Listing } from './listing.ts';
 export { Every, Judged, Poll } from './poll.ts';
 export { Moment } from './moment.ts';
+export * from './batch.ts';
+export * from './dated.ts';
+export * from './hosts.ts';
+export * from './query.ts';
+export * from './relisted.ts';
