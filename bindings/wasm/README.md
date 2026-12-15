@@ -83,9 +83,10 @@ as `what`.
   named beside `webhook` where the build checks an ID token, and
   `webhook-sign` where it signs.
 - `new Redactor(rules, values, names)` takes the rules as JSON: `marker`,
-  `keys` (`sets`, `named`, `holding`, `ending`), `shapes` and `known`, the
-  places of the values it knows, each the text at its place in `values`
-  under the name at the same place in `names`, where it has one.
+  `named_known`, `keys` (`sets`, `named`, `holding`, `ending`), `shapes`
+  and `known`, the places of the values it knows, each the text at its
+  place in `values` under the name at the same place in `names`, where it
+  has one.
   `text(text)` and `value(json)` answer JSON with the result and its report,
   `taken(text)` answers, as a JSON list, what the redactor takes out of a
   text, and `stream(longestLine?)` gives a `Stream` with `push`, `finish`
