@@ -85,6 +85,19 @@ test('a text a wildcard does not take is refused', () => {
         (thrown as GlobError).length,
         (thrown as GlobError).most,
     ]).toEqual(['a text given a slot is 5 bytes long, and a slot takes at most 3', 5, 3]);
+    expect(
+        [
+            new GlobError('too_long', 1, 0),
+            new GlobError('too_long', 2, 1),
+            new GlobError('too_long', 3, 2),
+            new GlobError('slot_too_long', 1, 0),
+        ].map((error) => error.message),
+    ).toEqual([
+        'the glob is 1 byte long, and at most 0 are read',
+        'the glob is 2 bytes long, and at most 1 is read',
+        'the glob is 3 bytes long, and at most 2 are read',
+        'a text given a slot is 1 byte long, and a slot takes at most 0',
+    ]);
     // Over a name a `/` is a character like any other.
     const name = Glob.with('{branch}', slots().segments(false));
     expect(filled(name, 'main', { branch: 'review/1' })).toBe('review/1');

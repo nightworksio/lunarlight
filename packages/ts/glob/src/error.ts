@@ -33,11 +33,15 @@ const WORDS: Readonly<Record<Exclude<Kind, Measured | 'unknown_form'>, string>> 
     untaken: 'a text given a wildcard of the glob is not one it takes',
 };
 
-/** What a kind said with a length says, of `length` and `most`, each written as a number. */
-function measured(kind: Measured, length: string, most: string): string {
+/**
+ * What a kind said with a length says, of `length` and `most`, each with the words that agree with
+ * it: `1 byte`, `2 bytes`, and `at most 1 is read`.
+ */
+function measured(kind: Measured, length: number, most: number): string {
+    const unit = length === 1 ? 'byte' : 'bytes';
     return kind === 'too_long'
-        ? `the glob is ${length} bytes long, and at most ${most} are read`
-        : `a text given a slot is ${length} bytes long, and a slot takes at most ${most}`;
+        ? `the glob is ${String(length)} ${unit} long, and at most ${String(most)} ${most === 1 ? 'is' : 'are'} read`
+        : `a text given a slot is ${String(length)} ${unit} long, and a slot takes at most ${String(most)}`;
 }
 
 /**
@@ -67,7 +71,7 @@ export class GlobError extends Error {
     constructor(kind: Kind, first?: number, most?: number) {
         let said: string;
         if (kind === 'too_long' || kind === 'slot_too_long') {
-            said = measured(kind, String(first), String(most));
+            said = measured(kind, Number(first), Number(most));
         } else if (kind === 'unknown_form') {
             const at = String(first);
             said = `a slot of it at byte ${at} is written with a form other than \`word\``;
