@@ -92,6 +92,12 @@ fn a_table_is_spliced_in_with_its_own_bytes() {
         ),
         "[\"a b\"] # c\nk = 1\n[\"a b\".sub]\nj = 2\n"
     );
+    // An indented header, and one spaced within its brackets, keep their
+    // spaces where the path is written.
+    assert_eq!(
+        spliced("", &["t"], " [ s ]\nk = 1\n [  s.x ]\nj = 2\n", &["s"]),
+        " [t]\nk = 1\n [  t.x ]\nj = 2\n"
+    );
     // A last line with no line end is given the file's.
     assert_eq!(
         spliced("a = 1\n", &["t"], "[t]\r\nk = 1", &["t"]),
