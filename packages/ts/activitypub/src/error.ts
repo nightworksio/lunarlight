@@ -1,5 +1,7 @@
 // Why a document, a delivery or an answer was refused.
 
+import { tooLongClause } from '@nightworksio/lunarlight-http';
+
 const SENTENCES = {
     too_large: 'the document is longer than is read',
     too_deep: 'the document nests deeper than is read',
@@ -92,7 +94,7 @@ function said(sentence: string, status?: number, refused?: Refusal, mostBytes?: 
     if (refused !== undefined) {
         return `${sentence}: ${refused.sentence}`;
     }
-    const read = mostBytes === undefined ? sentence : `${sentence}, which is ${mostBytes} bytes`;
+    const read = `${sentence}${tooLongClause(mostBytes)}`;
     return status === undefined ? read : `${read} (${status})`;
 }
 

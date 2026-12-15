@@ -248,13 +248,17 @@ test('a document is taken from an answer only where it succeeded as ActivityPub 
         expect.objectContaining({ kind: 'not_activity_json' }),
     );
     expect(() => answered({ status: 200, headers: typed, body: null })).toThrow(
-        expect.objectContaining({ kind: 'too_large', mostBytes: undefined }),
+        expect.objectContaining({
+            kind: 'too_large',
+            mostBytes: undefined,
+            message: 'the document is longer than is read',
+        }),
     );
     expect(() => answered({ status: 200, headers: typed, body: null, mostBytes: 1 })).toThrow(
         expect.objectContaining({
             kind: 'too_large',
             mostBytes: 1,
-            message: 'the document is longer than is read, which is 1 bytes',
+            message: 'the document is longer than is read, which is 1 byte',
         }),
     );
     const unquoted: [string, string][] = [
