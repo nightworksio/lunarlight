@@ -1,0 +1,54 @@
+{
+  "component": "chat",
+  "case": "history/discord/routed-link",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531"
+    },
+    "account": "80351110224678912",
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\":\"1566200000000000022\",\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"embeds\":[{\"title\":\"Release 2\",\"url\":\"https://example.org/r/2#lunarlight-stable.release-2\"}]},{\"id\":\"1566200000000000021\",\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"embeds\":[{\"title\":\"Release 2\",\"url\":\"https://example.org/r/2#lunarlight-release-2\"}]},{\"id\":\"1566200000000000020\",\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"embeds\":[{\"title\":\"Release 1\",\"url\":\"https://example.org/r/1#lunarlight-Stable.release-1\"}]},{\"id\":\"1566200000000000019\",\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"embeds\":[{\"title\":\"Release 0\",\"url\":\"https://example.org/r/0#lunarlight-stable.release.0\"}]}]"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1566200000000000022",
+          "permalink": null,
+          "marker": "release-2",
+          "route": "stable",
+          "pinned": false,
+          "replies_to": null
+        },
+        {
+          "id": "1566200000000000021",
+          "permalink": null,
+          "marker": "release-2",
+          "route": null,
+          "pinned": false,
+          "replies_to": null
+        },
+        {
+          "id": "1566200000000000020",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null
+        },
+        {
+          "id": "1566200000000000019",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

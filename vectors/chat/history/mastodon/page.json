@@ -19,6 +19,7 @@
           "id": "109372843235",
           "permalink": "https://mastodon.example/@bot/109372843235",
           "marker": null,
+          "route": null,
           "pinned": false,
           "replies_to": "109372843234"
         },
@@ -26,6 +27,7 @@
           "id": "109372843234",
           "permalink": "https://mastodon.example/@bot/109372843234",
           "marker": "release-2",
+          "route": null,
           "pinned": true,
           "replies_to": null
         }

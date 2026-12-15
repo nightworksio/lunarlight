@@ -573,3 +573,69 @@ fn a_page_that_is_not_read_is_refused_and_a_refusal_read_as_one() {
     );
     assert_eq!(listless.unwrap_err().reason(), Kind::Refused);
 }
+
+#[test]
+fn a_route_is_read_beside_its_marker_and_never_alone() {
+    let discord_page = |url: &str| {
+        format!(
+            r#"[{{"id":"10","author":{{"id":"9"}},"embeds":[{{"url":"https://example.org/r#{url}"}}]}}]"#
+        )
+    };
+    for (fragment, marked) in [
+        (
+            "lunarlight-stable.release-2",
+            Some(("release-2", Some("stable"))),
+        ),
+        ("lunarlight-release-2", Some(("release-2", None))),
+        ("lunarlight-Stable.release-2", None),
+        ("lunarlight-stable.release.2", None),
+        ("lunarlight-.release-2", None),
+        ("lunarlight-stable.", None),
+        ("other-stable.release-2", None),
+    ] {
+        let page = discord()
+            .read_history(
+                &account(Vendor::Discord, "9"),
+                &answer(200, &[], discord_page(fragment)),
+            )
+            .unwrap();
+        let found = &page.found()[0];
+        assert_eq!(
+            found.marker().map(|marker| (marker, found.route())),
+            marked,
+            "{fragment}"
+        );
+    }
+    for (payload, marked) in [
+        (
+            r#"{"marker":"release-2","route":"stable"}"#,
+            Some(("release-2", Some("stable"))),
+        ),
+        (
+            r#"{"marker":"release-2","route":"Not a route"}"#,
+            Some(("release-2", None)),
+        ),
+        (r#"{"route":"stable"}"#, None),
+    ] {
+        let body = format!(
+            r#"{{"ok":true,"messages":[{{"bot_id":"B1","ts":"1.2","metadata":{{"event_type":"lunarlight","event_payload":{payload}}}}}]}}"#
+        );
+        let page = slack()
+            .read_history(&account(Vendor::Slack, "B1"), &answer(200, &[], &body))
+            .unwrap();
+        let found = &page.found()[0];
+        assert_eq!(
+            found.marker().map(|marker| (marker, found.route())),
+            marked,
+            "{payload}"
+        );
+    }
+    let body = r#"{"chunk":[{"type":"m.room.message","event_id":"$a","sender":"@bot:m.example","content":{"body":"x","lunarlight.marker":"release-2","lunarlight.route":"stable"}}],"end":"t"}"#;
+    let page = matrix()
+        .read_history(
+            &account(Vendor::Matrix, "@bot:m.example"),
+            &answer(200, &[], body),
+        )
+        .unwrap();
+    assert_eq!(page.found()[0].route(), Some("stable"));
+}

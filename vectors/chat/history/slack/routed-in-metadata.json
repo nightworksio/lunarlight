@@ -1,0 +1,54 @@
+{
+  "component": "chat",
+  "case": "history/slack/routed-in-metadata",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 2\",\"ts\":\"1512085960.000300\",\"metadata\":{\"event_type\":\"lunarlight\",\"event_payload\":{\"marker\":\"release-2\",\"route\":\"nightly\"}}},{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 2\",\"ts\":\"1512085950.000216\",\"metadata\":{\"event_type\":\"lunarlight\",\"event_payload\":{\"marker\":\"release-2\",\"route\":\"stable\"}}},{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 1\",\"ts\":\"1512085940.000100\",\"metadata\":{\"event_type\":\"lunarlight\",\"event_payload\":{\"marker\":\"release-1\",\"route\":\"Not A Route\"}}},{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 0\",\"ts\":\"1512085930.000100\",\"metadata\":{\"event_type\":\"lunarlight\",\"event_payload\":{\"route\":\"stable\"}}}],\"has_more\":false,\"response_metadata\":{\"next_cursor\":\"\"}}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1512085960.000300",
+          "permalink": null,
+          "marker": "release-2",
+          "route": "nightly",
+          "pinned": false,
+          "replies_to": null
+        },
+        {
+          "id": "1512085950.000216",
+          "permalink": null,
+          "marker": "release-2",
+          "route": "stable",
+          "pinned": false,
+          "replies_to": null
+        },
+        {
+          "id": "1512085940.000100",
+          "permalink": null,
+          "marker": "release-1",
+          "route": null,
+          "pinned": false,
+          "replies_to": null
+        },
+        {
+          "id": "1512085930.000100",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

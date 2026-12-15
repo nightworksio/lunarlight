@@ -1,5 +1,7 @@
 //! The `whoami/<vendor>/…`, `history/<vendor>/…` and `pins/<vendor>/…`
-//! cases, as the head of `vectors.rs` says them, and the calls that read a
+//! cases, as the head of `vectors.rs` says them, each message a
+//! `history/` case finds naming also `route`, the route its marker is
+//! written beside, `null` where there is none; and the calls that read a
 //! message back, each a case under `call/<vendor>/…` named by its file's
 //! first word:
 //!
@@ -70,6 +72,7 @@ pub(crate) fn history(input: Json) -> Result<Json, Error> {
                 "id": found.posted().id(),
                 "permalink": found.posted().permalink(),
                 "marker": found.marker(),
+                "route": found.route(),
                 "pinned": found.pinned(),
                 "replies_to": found.replies_to(),
             })

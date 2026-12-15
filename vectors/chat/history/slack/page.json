@@ -19,6 +19,7 @@
           "id": "1512104434.000490",
           "permalink": null,
           "marker": null,
+          "route": null,
           "pinned": false,
           "replies_to": "1512085950.000216"
         },
@@ -26,6 +27,7 @@
           "id": "1512085950.000216",
           "permalink": null,
           "marker": "release-2",
+          "route": null,
           "pinned": true,
           "replies_to": null
         }

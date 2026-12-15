@@ -1,0 +1,48 @@
+{
+  "component": "chat",
+  "case": "history/matrix/routed-in-content",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example",
+      "marking": "org.example"
+    },
+    "account": "@bot:matrix.example",
+    "status": 200,
+    "headers": [],
+    "body": "{\"chunk\":[{\"type\":\"m.room.message\",\"event_id\":\"$two:matrix.example\",\"sender\":\"@bot:matrix.example\",\"content\":{\"msgtype\":\"m.text\",\"body\":\"Release 2\",\"org.example.marker\":\"release-2\",\"org.example.route\":\"stable\"}},{\"type\":\"m.room.message\",\"event_id\":\"$one:matrix.example\",\"sender\":\"@bot:matrix.example\",\"content\":{\"msgtype\":\"m.text\",\"body\":\"Release 1\",\"org.example.route\":\"stable\"}},{\"type\":\"m.room.message\",\"event_id\":\"$zero:matrix.example\",\"sender\":\"@bot:matrix.example\",\"content\":{\"msgtype\":\"m.text\",\"body\":\"Release 0\",\"lunarlight.marker\":\"release-0\",\"lunarlight.route\":\"stable\"}}],\"start\":\"t2\",\"end\":\"t1\"}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "$two:matrix.example",
+          "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24two%3Amatrix.example",
+          "marker": "release-2",
+          "route": "stable",
+          "pinned": null,
+          "replies_to": null
+        },
+        {
+          "id": "$one:matrix.example",
+          "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24one%3Amatrix.example",
+          "marker": null,
+          "route": null,
+          "pinned": null,
+          "replies_to": null
+        },
+        {
+          "id": "$zero:matrix.example",
+          "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24zero%3Amatrix.example",
+          "marker": null,
+          "route": null,
+          "pinned": null,
+          "replies_to": null
+        }
+      ],
+      "next": "t1"
+    }
+  }
+}

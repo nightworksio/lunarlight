@@ -8,7 +8,9 @@
 //! as it was written: in a Slack message's metadata, in a Matrix event's
 //! content, and as the fragment of the link of a Discord bot's or a
 //! Mastodon post, which shows it to whoever follows the link and changes
-//! nothing of where it leads.
+//! nothing of where it leads. A post's route, where it carries one, is
+//! written beside its marker and read back with it, so that one thing told
+//! along several routes to one channel is found once for each.
 
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_json::{Limits, Node, Options, Step, Value, parse_unique};
@@ -142,6 +144,7 @@ impl Cursor {
 pub struct Found {
     posted: Posted,
     marker: Option<String>,
+    route: Option<String>,
     pinned: Option<bool>,
     replies_to: Option<String>,
 }
@@ -158,6 +161,17 @@ impl Found {
     #[must_use]
     pub fn marker(&self) -> Option<&str> {
         self.marker.as_deref()
+    }
+
+    /// The route it carries beside its marker, where it carries one: the
+    /// `route` of a Slack message's metadata, the member the target's name
+    /// and `.route` name in a Matrix event's content, and the part of a
+    /// link's fragment between the name and the marker,
+    /// `{marking}-{route}.{marker}`. A route is read only where a marker
+    /// is, as it is written only beside one.
+    #[must_use]
+    pub fn route(&self) -> Option<&str> {
+        self.route.as_deref()
     }
 
     /// Whether it is pinned, where the vendor says: Slack, Discord and
@@ -387,13 +401,20 @@ impl Target {
     }
 
     /// The marker the link `url` carries as its fragment under the
-    /// target's name.
-    fn marked_link<'u>(&self, url: &'u str) -> Option<&'u str> {
+    /// target's name, and the route beside it where there is one: the
+    /// fragment is the name, `-`, and the marker, or the route, `.` and
+    /// the marker. Neither a marker nor a route holds a `.`, and the name
+    /// holds no `-`, so the fragment is read one way alone.
+    fn marked_link<'u>(&self, url: &'u str) -> Option<(&'u str, Option<&'u str>)> {
         let (_, fragment) = url.split_once('#')?;
-        let marker = fragment
+        let mark = fragment
             .strip_prefix(self.marking.as_str())?
             .strip_prefix('-')?;
-        marker_value(marker).then_some(marker)
+        let (route, marker) = mark
+            .split_once('.')
+            .map_or((None, mark), |(route, marker)| (Some(route), marker));
+        let read = marker_value(marker) && route.is_none_or(marker_value);
+        read.then_some((marker, route))
     }
 
     /// A page of Slack's history: the messages the bot `account` posted,
@@ -407,12 +428,17 @@ impl Target {
             .filter(|message| text_at(message, "bot_id") == Some(account.id()))
             .filter_map(|message| {
                 let ts = text_at(&message, "ts").filter(|ts| shaped(Vendor::Slack, ts))?;
-                let marker = at(&message, "metadata")
+                let payload = at(&message, "metadata")
                     .filter(|metadata| text_at(metadata, "event_type") == Some(event.as_str()))
-                    .and_then(|metadata| at(&metadata, "event_payload"))
-                    .and_then(|payload| text_at(&payload, "marker"))
-                    .filter(|marker| marker_value(marker))
-                    .map(ToOwned::to_owned);
+                    .and_then(|metadata| at(&metadata, "event_payload"));
+                let (marker, route) = carried(
+                    payload
+                        .as_ref()
+                        .and_then(|payload| text_at(payload, "marker")),
+                    payload
+                        .as_ref()
+                        .and_then(|payload| text_at(payload, "route")),
+                );
                 let pinned = at(&message, "pinned_to")
                     .is_some_and(|channels| channels.children().next().is_some());
                 let replies_to = text_at(&message, "thread_ts")
@@ -421,6 +447,7 @@ impl Target {
                 Some(Found {
                     posted: Posted::found(Vendor::Slack, ts.to_owned(), None),
                     marker,
+                    route,
                     pinned: Some(pinned),
                     replies_to,
                 })
@@ -449,14 +476,16 @@ impl Target {
             })
             .filter_map(|message| {
                 let id = text_at(message, "id").filter(|id| shaped(Vendor::Discord, id))?;
-                let marker = at(message, "embeds")
-                    .and_then(|embeds| embeds.children().next())
-                    .and_then(|embed| text_at(&embed, "url"))
-                    .and_then(|url| self.marked_link(url))
-                    .map(ToOwned::to_owned);
+                let (marker, route) = owned_mark(
+                    at(message, "embeds")
+                        .and_then(|embeds| embeds.children().next())
+                        .and_then(|embed| text_at(&embed, "url"))
+                        .and_then(|url| self.marked_link(url)),
+                );
                 Some(Found {
                     posted: Posted::found(Vendor::Discord, id.to_owned(), None),
                     marker,
+                    route,
                     pinned: flag(message, "pinned"),
                     replies_to: None,
                 })
@@ -472,6 +501,7 @@ impl Target {
     /// redacted event, whose content is gone, are passed over.
     fn matrix_page(&self, account: &Account, root: &Node<'_>, place: &str) -> Option<Page> {
         let member = format!("{}.marker", self.marking);
+        let routed = format!("{}.route", self.marking);
         let events: Vec<Node<'_>> = at(root, "chunk")?.children().collect();
         let found = events
             .iter()
@@ -496,9 +526,8 @@ impl Target {
                     .and_then(|relation| text_at(relation, "event_id"))
                     .filter(|root| shaped(Vendor::Matrix, root))
                     .map(ToOwned::to_owned);
-                let marker = text_at(&content, &member)
-                    .filter(|marker| marker_value(marker))
-                    .map(ToOwned::to_owned);
+                let (marker, route) =
+                    carried(text_at(&content, &member), text_at(&content, &routed));
                 Some(Found {
                     posted: Posted::found(
                         Vendor::Matrix,
@@ -506,6 +535,7 @@ impl Target {
                         Some(matrix_to(place, id)),
                     ),
                     marker,
+                    route,
                     pinned: None,
                     replies_to,
                 })
@@ -532,14 +562,12 @@ impl Target {
             })
             .filter_map(|status| {
                 let id = text_at(status, "id").filter(|id| shaped(Vendor::Mastodon, id))?;
-                let marker = text_at(status, "content")
-                    .and_then(|html| {
-                        html.split("href=\"")
-                            .skip(1)
-                            .filter_map(|rest| rest.split('"').next())
-                            .find_map(|url| self.marked_link(url))
-                    })
-                    .map(ToOwned::to_owned);
+                let (marker, route) = owned_mark(text_at(status, "content").and_then(|html| {
+                    html.split("href=\"")
+                        .skip(1)
+                        .filter_map(|rest| rest.split('"').next())
+                        .find_map(|url| self.marked_link(url))
+                }));
                 let replies_to = text_at(status, "in_reply_to_id")
                     .filter(|before| shaped(Vendor::Mastodon, before))
                     .map(ToOwned::to_owned);
@@ -549,6 +577,7 @@ impl Target {
                 Some(Found {
                     posted: Posted::found(Vendor::Mastodon, id.to_owned(), permalink),
                     marker,
+                    route,
                     pinned: flag(status, "pinned"),
                     replies_to,
                 })
@@ -567,6 +596,26 @@ pub(crate) fn at<'a>(node: &Node<'a>, name: &str) -> Option<Node<'a>> {
 /// The text of the member `name` of the object `node`.
 pub(crate) fn text_at<'a>(node: &Node<'a>, name: &str) -> Option<&'a str> {
     at(node, name)?.as_str()
+}
+
+/// The marker `marker` and the route `route` beside it, each where it is
+/// written as a marker is, the route read only where the marker is.
+fn carried(marker: Option<&str>, route: Option<&str>) -> (Option<String>, Option<String>) {
+    let Some(marker) = marker.filter(|marker| marker_value(marker)) else {
+        return (None, None);
+    };
+    let route = route
+        .filter(|route| marker_value(route))
+        .map(ToOwned::to_owned);
+    (Some(marker.to_owned()), route)
+}
+
+/// The marker and the route of a link's fragment, as
+/// [`Target::marked_link`] reads them, owned.
+fn owned_mark(mark: Option<(&str, Option<&str>)>) -> (Option<String>, Option<String>) {
+    mark.map_or((None, None), |(marker, route)| {
+        (Some(marker.to_owned()), route.map(ToOwned::to_owned))
+    })
 }
 
 /// The member `name` of the object `node`, where it is `true` or `false`.

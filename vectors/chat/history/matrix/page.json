@@ -20,6 +20,7 @@
           "id": "$reply:matrix.example",
           "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24reply%3Amatrix.example",
           "marker": null,
+          "route": null,
           "pinned": null,
           "replies_to": "$root:matrix.example"
         },
@@ -27,6 +28,7 @@
           "id": "$root:matrix.example",
           "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24root%3Amatrix.example",
           "marker": "release-2",
+          "route": null,
           "pinned": null,
           "replies_to": null
         }

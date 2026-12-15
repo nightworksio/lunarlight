@@ -1,0 +1,30 @@
+{
+  "component": "chat",
+  "case": "history/mastodon/routed-link",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "account": "14715",
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\":\"109372843240\",\"account\":{\"id\":\"14715\"},\"in_reply_to_id\":null,\"pinned\":false,\"url\":\"https://mastodon.example/@bot/109372843240\",\"content\":\"<p>Release 2</p><p><a href=\\\"https://example.org/r/2#lunarlight-stable.release-2\\\" target=\\\"_blank\\\" rel=\\\"nofollow noopener noreferrer\\\">example.org/r/2</a></p>\"}]"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "109372843240",
+          "permalink": "https://mastodon.example/@bot/109372843240",
+          "marker": "release-2",
+          "route": "stable",
+          "pinned": false,
+          "replies_to": null
+        }
+      ],
+      "next": null
+    }
+  }
+}
