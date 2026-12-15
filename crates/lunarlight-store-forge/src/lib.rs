@@ -34,8 +34,8 @@
 //!
 //! A list reads the tree below its prefix once, and its values a hundred to
 //! a query of GitHub's or GitLab's GraphQL API, where the forge has one that
-//! reads them, so it asks a few requests for many values; [`BranchKv::keys`]
-//! reads the tree alone.
+//! reads them, so it asks a few requests for many values; its
+//! [`keys`](lunarlight_store::Kv::keys) reads the tree alone.
 //!
 //! A caller that moves values it kept in files of its own into the store
 //! writes many a commit: [`BranchKv::import`] writes each value whose key

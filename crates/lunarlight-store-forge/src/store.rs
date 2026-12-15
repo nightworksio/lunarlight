@@ -60,7 +60,7 @@ struct Held {
 /// [`Limits`] read or than GitHub answers whole; then its values, through
 /// GitHub's and GitLab's GraphQL APIs a hundred to a query, and through the
 /// REST API one request each where the forge has none, refuses the query,
-/// or answers a file that is not text, or not whole. [`keys`](Self::keys)
+/// or answers a file that is not text, or not whole. [`keys`](Kv::keys)
 /// reads the tree alone. A file another wrote at a key's path is refused,
 /// so keep the store below a directory of its own.
 ///
@@ -331,7 +331,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// Before anything is written, where a key is given twice, has no part
     /// or a part longer than a file's name may be, or the store holds more
-    /// than a tree is read of, as [`keys`](Self::keys) is refused. Where
+    /// than a tree is read of, as [`keys`](Kv::keys) is refused. Where
     /// the forge refuses a commit, as where another wrote a key the import
     /// makes while it ran, it is unavailable, and the commits before it
     /// stand.
@@ -391,28 +391,6 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             self.remember(&path, &commit, None, false);
         }
         Ok(())
-    }
-
-    /// The keys below `prefix`, each longer than it, as one read of the
-    /// tree of the prefix's directory lists them, with none of their values
-    /// read: a list that reads the tree and then every value, for a caller
-    /// that wants the keys alone. The tree is read page by page on GitLab
-    /// and Forgejo, within the API's [`Limits`].
-    ///
-    /// A file at a key's path is listed as the key's whoever wrote it, as
-    /// its value is not read; [`Kv::get`] refuses one the store did not
-    /// write.
-    ///
-    /// # Errors
-    ///
-    /// Where a part of the prefix is longer than a file's name may be, the
-    /// tree is longer than is read, or the forge does not answer, as the
-    /// store's list is refused.
-    ///
-    /// [`Limits`]: lunarlight_forge::Limits
-    pub async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
-        let listed = self.listed(prefix).await?;
-        Ok(listed.into_iter().map(|listed| listed.key).collect())
     }
 
     /// The value of each of `listed`, read through the forge's GraphQL API
@@ -637,6 +615,19 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
                 })
             })
             .collect())
+    }
+
+    /// One read of the tree of the prefix's directory, with none of the
+    /// values read: the tree is read page by page on GitLab and Forgejo,
+    /// within the API's [`Limits`](lunarlight_forge::Limits), and a list
+    /// reads it so before it reads every value.
+    ///
+    /// A file at a key's path is listed as the key's whoever wrote it, as
+    /// its value is not read; [`get`](Kv::get) refuses one the store did
+    /// not write.
+    async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        let listed = self.listed(prefix).await?;
+        Ok(listed.into_iter().map(|listed| listed.key).collect())
     }
 }
 
