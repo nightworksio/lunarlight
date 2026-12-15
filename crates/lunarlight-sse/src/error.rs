@@ -67,11 +67,20 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::LineTooLong { limit: 1 } => {
+                f.write_str("the stream has a line longer than 1 byte")
+            }
             Self::LineTooLong { limit } => {
                 write!(f, "the stream has a line longer than {limit} bytes")
             }
+            Self::EventTooLarge { limit: 1 } => {
+                f.write_str("the stream has an event larger than 1 byte")
+            }
             Self::EventTooLarge { limit } => {
                 write!(f, "the stream has an event larger than {limit} bytes")
+            }
+            Self::HeldTooMuch { limit: 1 } => {
+                f.write_str("the stream asks to hold more than 1 byte")
             }
             Self::HeldTooMuch { limit } => {
                 write!(f, "the stream asks to hold more than {limit} bytes")
@@ -108,6 +117,21 @@ mod tests {
                 Error::HeldTooMuch { limit: 6 },
                 "held_too_much",
                 "the stream asks to hold more than 6 bytes",
+            ),
+            (
+                Error::LineTooLong { limit: 1 },
+                "line_too_long",
+                "the stream has a line longer than 1 byte",
+            ),
+            (
+                Error::EventTooLarge { limit: 1 },
+                "event_too_large",
+                "the stream has an event larger than 1 byte",
+            ),
+            (
+                Error::HeldTooMuch { limit: 1 },
+                "held_too_much",
+                "the stream asks to hold more than 1 byte",
             ),
             (
                 Error::IdBreaksLine,
