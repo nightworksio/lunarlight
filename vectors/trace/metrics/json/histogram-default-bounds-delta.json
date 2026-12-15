@@ -1,0 +1,211 @@
+{
+  "case": "metrics/json/histogram-default-bounds-delta",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      {
+        "resourceMetrics": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "notes"
+                  }
+                }
+              ]
+            },
+            "scopeMetrics": [
+              {
+                "metrics": [
+                  {
+                    "histogram": {
+                      "aggregationTemporality": 1,
+                      "dataPoints": [
+                        {
+                          "bucketCounts": [
+                            "1",
+                            "0",
+                            "1",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "1",
+                            "1"
+                          ],
+                          "count": "4",
+                          "explicitBounds": [
+                            0,
+                            5,
+                            10,
+                            25,
+                            50,
+                            75,
+                            100,
+                            250,
+                            500,
+                            750,
+                            1000,
+                            2500,
+                            5000,
+                            7500,
+                            10000
+                          ],
+                          "max": 10001.5,
+                          "min": 0,
+                          "startTimeUnixNano": "1797238800000000000",
+                          "sum": 20008.5,
+                          "timeUnixNano": "1797238801000000000"
+                        }
+                      ]
+                    },
+                    "name": "queue.size",
+                    "unit": "{item}"
+                  }
+                ],
+                "scope": {
+                  "name": "lunarlight-trace"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resourceMetrics": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "notes"
+                  }
+                }
+              ]
+            },
+            "scopeMetrics": [
+              {
+                "metrics": [
+                  {
+                    "histogram": {
+                      "aggregationTemporality": 1,
+                      "dataPoints": [
+                        {
+                          "bucketCounts": [
+                            "0",
+                            "1",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0"
+                          ],
+                          "count": "1",
+                          "explicitBounds": [
+                            0,
+                            5,
+                            10,
+                            25,
+                            50,
+                            75,
+                            100,
+                            250,
+                            500,
+                            750,
+                            1000,
+                            2500,
+                            5000,
+                            7500,
+                            10000
+                          ],
+                          "max": 3,
+                          "min": 3,
+                          "startTimeUnixNano": "1797238801000000000",
+                          "sum": 3,
+                          "timeUnixNano": "1797238802000000000"
+                        }
+                      ]
+                    },
+                    "name": "queue.size",
+                    "unit": "{item}"
+                  }
+                ],
+                "scope": {
+                  "name": "lunarlight-trace"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "kind": "histogram",
+        "name": "queue.size",
+        "unit": "{item}"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [],
+            "instrument": "queue.size",
+            "value": 0
+          },
+          {
+            "attributes": [],
+            "instrument": "queue.size",
+            "value": 7
+          },
+          {
+            "attributes": [],
+            "instrument": "queue.size",
+            "value": 10000
+          },
+          {
+            "attributes": [],
+            "instrument": "queue.size",
+            "value": 10001.5
+          }
+        ],
+        "time": "1797238801000000000"
+      },
+      {
+        "record": [
+          {
+            "attributes": [],
+            "instrument": "queue.size",
+            "value": 3
+          }
+        ],
+        "time": "1797238802000000000"
+      }
+    ],
+    "temporality": "delta"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "case": "metrics/prometheus/names-and-labels",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      "# HELP _9lives_total_total A line\\nand a \\\\ backslash\n# TYPE _9lives_total_total counter\n_9lives_total_total{_1st=\"true\",a_b=\"x;y\\\"\\n\\\\\"} 4\n# TYPE size:bytes histogram\nsize:bytes_bucket{ratio=\"1e+21\",le=\"0.5\"} 0\nsize:bytes_bucket{ratio=\"1e+21\",le=\"1\"} 1\nsize:bytes_bucket{ratio=\"1e+21\",le=\"+Inf\"} 1\nsize:bytes_sum{ratio=\"1e+21\"} 0.75\nsize:bytes_count{ratio=\"1e+21\"} 1\n"
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "description": "A line\nand a \\ backslash",
+        "kind": "counter",
+        "name": "9lives.total_total"
+      },
+      {
+        "bounds": [
+          1,
+          0.5,
+          1
+        ],
+        "kind": "histogram",
+        "name": "size:bytes"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "a.b",
+                "text": "x"
+              },
+              {
+                "key": "a_b",
+                "text": "y\"\n\\"
+              },
+              {
+                "bool": true,
+                "key": "1st"
+              }
+            ],
+            "instrument": "9lives.total_total",
+            "value": 4
+          },
+          {
+            "attributes": [
+              {
+                "double": 1e+21,
+                "key": "ratio"
+              }
+            ],
+            "instrument": "size:bytes",
+            "value": 0.75
+          }
+        ],
+        "time": "1797238801000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

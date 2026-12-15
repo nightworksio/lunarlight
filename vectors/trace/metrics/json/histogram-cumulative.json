@@ -1,0 +1,176 @@
+{
+  "case": "metrics/json/histogram-cumulative",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      {
+        "resourceMetrics": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "notes"
+                  }
+                }
+              ]
+            },
+            "scopeMetrics": [
+              {
+                "metrics": [
+                  {
+                    "description": "Duration of HTTP server requests.",
+                    "histogram": {
+                      "aggregationTemporality": 2,
+                      "dataPoints": [
+                        {
+                          "attributes": [
+                            {
+                              "key": "http.request.method",
+                              "value": {
+                                "stringValue": "GET"
+                              }
+                            },
+                            {
+                              "key": "http.response.status_code",
+                              "value": {
+                                "intValue": "200"
+                              }
+                            }
+                          ],
+                          "bucketCounts": [
+                            "1",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "1",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "0",
+                            "1"
+                          ],
+                          "count": "3",
+                          "explicitBounds": [
+                            0.005,
+                            0.01,
+                            0.025,
+                            0.05,
+                            0.075,
+                            0.1,
+                            0.25,
+                            0.5,
+                            0.75,
+                            1,
+                            2.5,
+                            5,
+                            7.5,
+                            10
+                          ],
+                          "max": 12.5,
+                          "min": 0.004,
+                          "startTimeUnixNano": "1797238800000000000",
+                          "sum": 12.604,
+                          "timeUnixNano": "1797238810000000000"
+                        }
+                      ]
+                    },
+                    "name": "http.server.request.duration",
+                    "unit": "s"
+                  }
+                ],
+                "scope": {
+                  "name": "lunarlight-trace"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "bounds": [
+          0.005,
+          0.01,
+          0.025,
+          0.05,
+          0.075,
+          0.1,
+          0.25,
+          0.5,
+          0.75,
+          1,
+          2.5,
+          5,
+          7.5,
+          10
+        ],
+        "description": "Duration of HTTP server requests.",
+        "kind": "histogram",
+        "name": "http.server.request.duration",
+        "unit": "s"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "http.request.method",
+                "text": "GET"
+              },
+              {
+                "int": 200,
+                "key": "http.response.status_code"
+              }
+            ],
+            "instrument": "http.server.request.duration",
+            "value": 0.004
+          },
+          {
+            "attributes": [
+              {
+                "int": 200,
+                "key": "http.response.status_code"
+              },
+              {
+                "key": "http.request.method",
+                "text": "GET"
+              }
+            ],
+            "instrument": "http.server.request.duration",
+            "value": 0.1
+          },
+          {
+            "attributes": [
+              {
+                "key": "http.request.method",
+                "text": "GET"
+              },
+              {
+                "int": 200,
+                "key": "http.response.status_code"
+              }
+            ],
+            "instrument": "http.server.request.duration",
+            "value": 12.5
+          }
+        ],
+        "time": "1797238810000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

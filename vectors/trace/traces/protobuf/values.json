@@ -1,0 +1,42 @@
+{
+  "case": "traces/protobuf/values",
+  "component": "trace",
+  "expect": {
+    "ok": "0ac4010a190a170a0c736572766963652e6e616d6512070a056e6f74657312a6010a120a106c756e61726c696768742d7472616365128f010a104bf92f3577b34da6a3ce929d0e0e4736120800f067aa0ba902b72a0676616c75657330043900a08c9a2a13f11841805273a92a13f1184a1d0a06612e7465787412130a116c696e650a6f6e65202271756f746564224a0b0a05612e696e74120218084a0c0a06612e626f6f6c120210004a150a08612e646f75626c65120921000000000000d03f850101010000"
+  },
+  "input": {
+    "service": "notes",
+    "spans": [
+      {
+        "attributes": [
+          {
+            "key": "a.text",
+            "text": "line\none \"quoted\""
+          },
+          {
+            "int": -7,
+            "key": "a.int"
+          },
+          {
+            "bool": false,
+            "key": "a.bool"
+          },
+          {
+            "double": 0.25,
+            "key": "a.double"
+          },
+          {
+            "int": 8,
+            "key": "a.int"
+          }
+        ],
+        "end": "1797238800250000000",
+        "kind": "producer",
+        "name": "values",
+        "span_id": "00f067aa0ba902b7",
+        "start": "1797238800000000000",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
+      }
+    ]
+  }
+}

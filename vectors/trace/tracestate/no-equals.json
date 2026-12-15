@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "tracestate/no-equals",
+  "input": {
+    "tracestate": [
+      "rojo"
+    ]
+  },
+  "expect": {
+    "error": "member"
+  }
+}

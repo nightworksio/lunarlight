@@ -1,0 +1,491 @@
+//! The shared vectors of `vectors/trace/`, run through this crate.
+//!
+//! # The shape of a vector
+//!
+//! - `traceparent/…`: `input` is `{ "traceparent" }`, one header's value.
+//!   `expect` is `{ "ok": { "trace_id", "parent_id", "sampled", "written" } }`:
+//!   the trace's id and its parent's in hexadecimal digits in lower case,
+//!   whether its flags say it is sampled, and the `traceparent` a child of
+//!   the same span carries on, of version `00`, of which W3C Trace Context's
+//!   first level knows the flag that says it is sampled alone.
+//! - `tracestate/…`: `input` is `{ "tracestate" }`, the values of each
+//!   header of the name, in order. `expect` is `{ "ok": { "members",
+//!   "written" } }`: each member as `[key, value]`, in order, and the
+//!   `tracestate` they are carried on as.
+//! - `context/…`: `input` is `{ "headers" }`, each a request's header as
+//!   `[name, value]`, in order. `expect` is `{ "ok": null }` where the
+//!   request carries no trace on, and otherwise `{ "ok": { "trace_id",
+//!   "parent_id", "sampled", "tracestate" } }`, the last the members kept as
+//!   `[key, value]`.
+//! - `traces/json/…` and `traces/protobuf/…`: `input` is `{ "service",
+//!   "resource", "spans" }`, the name of the service, the attributes it
+//!   says of itself beside it, and the spans begun and ended in turn. A span
+//!   is `{ "name", "kind", "trace_id", "span_id", "parent", "start", "end",
+//!   "attributes", "status" }`: its kind one of `internal`, `server`,
+//!   `client`, `producer` and `consumer`; `trace_id` given for a span with
+//!   no parent alone; `parent` none, `{ "traceparent", "tracestate" }` read
+//!   from a request, or `{ "span": n }`, the span of the list at `n`,
+//!   counted from 0, which began before it; `start` and `end` nanoseconds
+//!   since the Unix epoch, as a string of digits; `attributes` each
+//!   `{ "key" }` with one of `text`, `int`, `bool` and `double`; and
+//!   `status` none, `"ok"` or `{ "error": words }`.
+//! - `metrics/json/…`, `metrics/protobuf/…` and `metrics/prometheus/…`:
+//!   `input` is `{ "service", "temporality", "start", "series",
+//!   "instruments", "steps" }`: the meter's temporality, `cumulative` or
+//!   `delta`; the instant it starts at, as a string of digits of
+//!   nanoseconds; the most sets of attributes a metric keeps, where it is
+//!   not the default; each instrument as `{ "kind", "name",
+//!   "description", "unit", "bounds" }`, its kind `counter` or
+//!   `histogram`; and each step as `{ "time", "record" }`, each record
+//!   `{ "instrument", "value", "attributes" }`, after which the meter is
+//!   read at the step's time. `expect` is `{ "ok": [...] }`, what each
+//!   step reads.
+//! - `logs/json/…` and `logs/protobuf/…`: `input` is `{ "service",
+//!   "records" }`, each record `{ "time", "severity", "body",
+//!   "attributes", "context" }`: its severity one of `trace`, `debug`,
+//!   `info`, `warn`, `error` and `fatal`, and its context none or
+//!   `{ "traceparent", "tracestate" }`, the span it was written in.
+//!
+//! Every text and every attribute passes through a redactor of the rules
+//! that ship, of which the cases ask one alone: an attribute whose key is
+//! `password` or `token` is told as `[REDACTED]`, whatever it held.
+//!
+//! An export is what a collector is sent: as JSON under `json/`, as its
+//! bytes in hexadecimal digits in lower case under `protobuf/`, and as
+//! Prometheus' text under `prometheus/`; `null` where nothing is sent.
+//! An error is its kind: `malformed`, `forbidden_version`, `trailing`,
+//! `zero_trace_id` and `zero_parent_id` for a `traceparent`, and `member`,
+//! `key`, `value`, `repeated` and `too_many` for a `tracestate`.
+//!
+//! Each case of `traceparent/`, `tracestate/` and `context/` holds to one
+//! rule of W3C Trace Context's first level, a Recommendation of 2021, and
+//! the examples it gives. A case of `traces/`, `metrics/` and `logs/` holds
+//! to OTLP's encodings, in JSON and in the protobuf of
+//! `opentelemetry-proto` 1.12.0, and one of `metrics/prometheus/` to
+//! Prometheus' text exposition format 0.0.4.
+
+#[cfg(test)]
+mod runner {
+    use std::borrow::Cow;
+
+    use jiff::Timestamp;
+    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::{FakeClock, FakeRandom};
+    use lunarlight_trace::{
+        Endpoint, Kind, Limits, Logging, Metering, Scrub, Severity, SpanContext, Status,
+        Temporality, TraceState, Tracing, Value, read_traceparent,
+    };
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    /// What a redactor of the rules that ship tells of the cases: an
+    /// attribute whose key is a credential's, whole.
+    struct Shipped;
+
+    impl Scrub for Shipped {
+        fn text<'t>(&self, text: &'t str) -> Cow<'t, str> {
+            Cow::Borrowed(text)
+        }
+
+        fn value(&self, value: &mut Json) {
+            if let Json::Object(members) = value {
+                for (key, member) in members.iter_mut() {
+                    if ["password", "token"].contains(&key.as_str()) {
+                        *member = json!("[REDACTED]");
+                    }
+                }
+            }
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Traces {
+        service: String,
+        #[serde(default)]
+        resource: Vec<Attribute>,
+        spans: Vec<Told>,
+    }
+
+    /// A span as a case tells it.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Told {
+        name: String,
+        kind: String,
+        trace_id: Option<String>,
+        span_id: String,
+        parent: Option<Parent>,
+        start: String,
+        end: String,
+        #[serde(default)]
+        attributes: Vec<Attribute>,
+        status: Option<Json>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields, untagged)]
+    enum Parent {
+        Received(Received),
+        Begun { span: usize },
+    }
+
+    /// The context of a span read from a request's headers.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Received {
+        traceparent: String,
+        tracestate: Option<String>,
+    }
+
+    impl Received {
+        fn context(&self) -> SpanContext {
+            let state = TraceState::read(self.tracestate.as_deref()).unwrap();
+            read_traceparent(&self.traceparent)
+                .unwrap()
+                .with_state(state)
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Attribute {
+        key: String,
+        text: Option<String>,
+        int: Option<i64>,
+        bool: Option<bool>,
+        double: Option<f64>,
+    }
+
+    impl Attribute {
+        fn value(&self) -> Value {
+            match (&self.text, self.int, self.bool, self.double) {
+                (Some(text), None, None, None) => text.as_str().into(),
+                (None, Some(int), None, None) => int.into(),
+                (None, None, Some(value), None) => value.into(),
+                (None, None, None, Some(double)) => double.into(),
+                _ => panic!("{}: give one of text, int, bool and double", self.key),
+            }
+        }
+    }
+
+    /// `attributes` as an instrument and a logger are told them.
+    fn told(attributes: &[Attribute]) -> Vec<(String, Value)> {
+        attributes
+            .iter()
+            .map(|attribute| (attribute.key.clone(), attribute.value()))
+            .collect()
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Metrics {
+        service: String,
+        temporality: String,
+        start: String,
+        series: Option<usize>,
+        instruments: Vec<Instrument>,
+        steps: Vec<Step>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Instrument {
+        kind: String,
+        name: String,
+        #[serde(default)]
+        description: String,
+        #[serde(default)]
+        unit: String,
+        bounds: Option<Vec<f64>>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Step {
+        time: String,
+        record: Vec<Recorded>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Recorded {
+        instrument: String,
+        value: f64,
+        #[serde(default)]
+        attributes: Vec<Attribute>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Logs {
+        service: String,
+        records: Vec<Record>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Record {
+        time: String,
+        severity: String,
+        body: String,
+        #[serde(default)]
+        attributes: Vec<Attribute>,
+        context: Option<Received>,
+    }
+
+    /// The bytes `hex` writes.
+    fn bytes(hex: &str) -> Vec<u8> {
+        lunarlight_testkit::vectors::unhex(hex).unwrap()
+    }
+
+    /// The instant `nanos`, its digits, are after the Unix epoch.
+    fn instant(nanos: &str) -> Timestamp {
+        Timestamp::from_nanosecond(nanos.parse().unwrap()).unwrap()
+    }
+
+    fn kind(name: &str) -> Kind {
+        Kind::ALL
+            .into_iter()
+            .find(|kind| kind.name() == name)
+            .unwrap_or_else(|| panic!("no kind {name}"))
+    }
+
+    /// The endpoint of the encoding a case's directory names.
+    fn endpoint(case: &str) -> Endpoint {
+        const COLLECTOR: &str = "https://collector.example/v1/";
+        if case.contains("/protobuf/") {
+            Endpoint::protobuf(COLLECTOR)
+        } else {
+            Endpoint::json(COLLECTOR)
+        }
+    }
+
+    /// What `body`, written in the encoding of `case`, is as a vector
+    /// writes it.
+    fn written(case: &str, body: &[u8]) -> Json {
+        if case.contains("/protobuf/") {
+            json!(lunarlight_testkit::vectors::hex(body))
+        } else {
+            serde_json::from_slice(body).unwrap()
+        }
+    }
+
+    /// A context as the vectors write one.
+    fn context(context: &SpanContext) -> Json {
+        let members: Vec<[&str; 2]> = context
+            .state()
+            .members()
+            .map(|(key, value)| [key, value])
+            .collect();
+        json!({
+            "trace_id": context.trace_id().to_string(),
+            "parent_id": context.span_id().to_string(),
+            "sampled": context.is_sampled(),
+            "tracestate": members,
+        })
+    }
+
+    fn traceparent(input: &Json) -> Json {
+        match read_traceparent(input["traceparent"].as_str().unwrap()) {
+            Ok(read) => json!({ "ok": {
+                "trace_id": read.trace_id().to_string(),
+                "parent_id": read.span_id().to_string(),
+                "sampled": read.is_sampled(),
+                "written": read.traceparent(),
+            } }),
+            Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    fn tracestate(input: &Json) -> Json {
+        let values: Vec<&str> = input["tracestate"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_str().unwrap())
+            .collect();
+        match TraceState::read(values) {
+            Ok(state) => {
+                let members: Vec<[&str; 2]> =
+                    state.members().map(|(key, value)| [key, value]).collect();
+                json!({ "ok": { "members": members, "written": state.to_string() } })
+            }
+            Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    fn received(input: &Json) -> Json {
+        let headers: Vec<(&str, &str)> = input["headers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|header| (header[0].as_str().unwrap(), header[1].as_str().unwrap()))
+            .collect();
+        let received = SpanContext::received(headers);
+        json!({ "ok": received.as_ref().map(context) })
+    }
+
+    fn traces(case: &str, input: Json) -> Json {
+        let input: Traces = serde_json::from_value(input).unwrap();
+        let mut drawn = Vec::new();
+        for span in &input.spans {
+            if span.parent.is_none() {
+                drawn.extend(bytes(span.trace_id.as_deref().unwrap()));
+            }
+            drawn.extend(bytes(&span.span_id));
+        }
+        let mut tracing = Tracing::new(&input.service, endpoint(case), Shipped);
+        for attribute in &input.resource {
+            tracing = tracing.resource(&attribute.key, attribute.value());
+        }
+        let clock = FakeClock::default();
+        let tracer = tracing.start(clock.clone(), FakeRandom::of(drawn));
+        let mut begun: Vec<SpanContext> = Vec::new();
+        for span in &input.spans {
+            let parent = match &span.parent {
+                None => None,
+                Some(Parent::Received(received)) => Some(received.context()),
+                Some(Parent::Begun { span }) => Some(begun[*span].clone()),
+            };
+            clock.set(instant(&span.start));
+            let mut made = tracer
+                .begin(&span.name, kind(&span.kind), parent.as_ref())
+                .unwrap();
+            for attribute in &span.attributes {
+                made.set(attribute.key.as_str(), attribute.value());
+            }
+            match &span.status {
+                None => {}
+                Some(Json::String(ok)) if ok == "ok" => made.status(Status::Ok),
+                Some(status) => {
+                    made.status(Status::Error(status["error"].as_str().unwrap().to_owned()));
+                }
+            }
+            begun.push(made.context().clone());
+            clock.set(instant(&span.end));
+            made.end();
+        }
+        let sent = tracer
+            .take()
+            .map(|export| written(case, &export.request().body));
+        json!({ "ok": sent })
+    }
+
+    fn metrics(case: &str, input: Json) -> Json {
+        let input: Metrics = serde_json::from_value(input).unwrap();
+        let temporality = Temporality::ALL
+            .into_iter()
+            .find(|temporality| temporality.name() == input.temporality)
+            .unwrap();
+        let mut limits = Limits::new();
+        if let Some(series) = input.series {
+            limits = limits.series(series);
+        }
+        let clock = FakeClock::at(instant(&input.start));
+        let meter = Metering::new(&input.service, Shipped, temporality)
+            .limits(limits)
+            .start(clock.clone());
+        for instrument in &input.instruments {
+            let Instrument {
+                kind,
+                name,
+                description,
+                unit,
+                bounds,
+            } = instrument;
+            match kind.as_str() {
+                "counter" => drop(meter.counter(name, description, unit)),
+                "histogram" => {
+                    let bounds = bounds
+                        .clone()
+                        .unwrap_or_else(|| lunarlight_trace::DEFAULT_BOUNDS.to_vec());
+                    drop(meter.histogram(name, description, unit, &bounds));
+                }
+                other => panic!("no instrument of the kind {other}"),
+            }
+        }
+        let endpoint = endpoint(case);
+        let mut read = Vec::new();
+        for step in &input.steps {
+            for recorded in &step.record {
+                let instrument = input
+                    .instruments
+                    .iter()
+                    .find(|instrument| instrument.name == recorded.instrument)
+                    .unwrap();
+                let attributes = told(&recorded.attributes);
+                if instrument.kind == "counter" {
+                    let value = format!("{}", recorded.value).parse::<u64>().unwrap();
+                    meter
+                        .counter(&instrument.name, "", "")
+                        .add(value, attributes);
+                } else {
+                    meter
+                        .histogram(&instrument.name, "", "", &[])
+                        .record(recorded.value, attributes);
+                }
+            }
+            clock.set(instant(&step.time));
+            if case.contains("/prometheus/") {
+                read.push(json!(meter.prometheus()));
+            } else {
+                let sent = meter
+                    .take(&endpoint)
+                    .map(|export| written(case, &export.request().body));
+                read.push(json!(sent));
+            }
+        }
+        json!({ "ok": read })
+    }
+
+    fn logs(case: &str, input: Json) -> Json {
+        let input: Logs = serde_json::from_value(input).unwrap();
+        let clock = FakeClock::default();
+        let logger = Logging::new(&input.service, endpoint(case), Shipped).start(clock.clone());
+        for record in &input.records {
+            let severity = Severity::ALL
+                .into_iter()
+                .find(|severity| severity.name() == record.severity)
+                .unwrap();
+            clock.set(instant(&record.time));
+            let context = record.context.as_ref().map(Received::context);
+            logger.emit(
+                severity,
+                &record.body,
+                told(&record.attributes),
+                context.as_ref(),
+            );
+        }
+        let sent = logger
+            .take()
+            .map(|export| written(case, &export.request().body));
+        json!({ "ok": sent })
+    }
+
+    /// What this crate answers `input` of `case` with.
+    pub(crate) fn answer(case: &str, input: Json) -> Json {
+        match case.split('/').next() {
+            Some("traceparent") => traceparent(&input),
+            Some("tracestate") => tracestate(&input),
+            Some("context") => received(&input),
+            Some("traces") => traces(case, input),
+            Some("metrics") => metrics(case, input),
+            Some("logs") => logs(case, input),
+            _ => panic!("{case}: no such kind of case"),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/trace"),
+            "trace",
+            |vector: Vector| {
+                let answer = answer(&vector.case, vector.input);
+                (vector.expect, answer)
+            },
+        )
+        .unwrap();
+    }
+}

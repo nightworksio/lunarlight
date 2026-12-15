@@ -1,0 +1,65 @@
+{
+  "case": "metrics/prometheus/counter-cumulative",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      "# HELP http_server_requests_total Requests answered\n# TYPE http_server_requests_total counter\nhttp_server_requests_total{http_route=\"/notes/{id}\"} 2\nhttp_server_requests_total{http_route=\"/\"} 1\n",
+      "# HELP http_server_requests_total Requests answered\n# TYPE http_server_requests_total counter\nhttp_server_requests_total{http_route=\"/notes/{id}\"} 5\nhttp_server_requests_total{http_route=\"/\"} 1\n"
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "description": "Requests answered",
+        "kind": "counter",
+        "name": "http.server.requests",
+        "unit": "{request}"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "http.route",
+                "text": "/notes/{id}"
+              }
+            ],
+            "instrument": "http.server.requests",
+            "value": 2
+          },
+          {
+            "attributes": [
+              {
+                "key": "http.route",
+                "text": "/"
+              }
+            ],
+            "instrument": "http.server.requests",
+            "value": 1
+          }
+        ],
+        "time": "1797238810000000000"
+      },
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "http.route",
+                "text": "/notes/{id}"
+              }
+            ],
+            "instrument": "http.server.requests",
+            "value": 3
+          }
+        ],
+        "time": "1797238820000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

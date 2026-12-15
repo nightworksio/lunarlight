@@ -1,0 +1,10 @@
+{
+  "component": "trace",
+  "case": "traceparent/upper-case",
+  "input": {
+    "traceparent": "00-0AF7651916CD43DD8448EB211C80319C-B7AD6B7169203331-01"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

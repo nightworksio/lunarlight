@@ -1,0 +1,39 @@
+{
+  "case": "logs/protobuf/redacted",
+  "component": "trace",
+  "expect": {
+    "ok": "0ac8010a190a170a0c736572766963652e6e616d6512070a056e6f74657312aa010a120a106c756e61726c696768742d747261636512930109006a27d62a13f11810111a054552524f522a100a0e7369676e20696e206661696c656432180a0870617373776f7264120c0a0a5b52454441435445445d32150a05746f6b656e120c0a0a5b52454441435445445d32120a09757365722e6e616d6512050a0361646132120a05726174696f120921000000000000d03f320b0a0561646d696e1202100059006a27d62a13f118"
+  },
+  "input": {
+    "records": [
+      {
+        "attributes": [
+          {
+            "key": "password",
+            "text": "swordfish"
+          },
+          {
+            "int": 1234,
+            "key": "token"
+          },
+          {
+            "key": "user.name",
+            "text": "ada"
+          },
+          {
+            "double": 0.25,
+            "key": "ratio"
+          },
+          {
+            "bool": false,
+            "key": "admin"
+          }
+        ],
+        "body": "sign in failed",
+        "severity": "error",
+        "time": "1797238801000000000"
+      }
+    ],
+    "service": "notes"
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "case": "logs/json/redacted",
+  "component": "trace",
+  "expect": {
+    "ok": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "notes"
+                }
+              }
+            ]
+          },
+          "scopeLogs": [
+            {
+              "logRecords": [
+                {
+                  "attributes": [
+                    {
+                      "key": "password",
+                      "value": {
+                        "stringValue": "[REDACTED]"
+                      }
+                    },
+                    {
+                      "key": "token",
+                      "value": {
+                        "stringValue": "[REDACTED]"
+                      }
+                    },
+                    {
+                      "key": "user.name",
+                      "value": {
+                        "stringValue": "ada"
+                      }
+                    },
+                    {
+                      "key": "ratio",
+                      "value": {
+                        "doubleValue": 0.25
+                      }
+                    },
+                    {
+                      "key": "admin",
+                      "value": {
+                        "boolValue": false
+                      }
+                    }
+                  ],
+                  "body": {
+                    "stringValue": "sign in failed"
+                  },
+                  "observedTimeUnixNano": "1797238801000000000",
+                  "severityNumber": 17,
+                  "severityText": "ERROR",
+                  "timeUnixNano": "1797238801000000000"
+                }
+              ],
+              "scope": {
+                "name": "lunarlight-trace"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "input": {
+    "records": [
+      {
+        "attributes": [
+          {
+            "key": "password",
+            "text": "swordfish"
+          },
+          {
+            "int": 1234,
+            "key": "token"
+          },
+          {
+            "key": "user.name",
+            "text": "ada"
+          },
+          {
+            "double": 0.25,
+            "key": "ratio"
+          },
+          {
+            "bool": false,
+            "key": "admin"
+          }
+        ],
+        "body": "sign in failed",
+        "severity": "error",
+        "time": "1797238801000000000"
+      }
+    ],
+    "service": "notes"
+  }
+}

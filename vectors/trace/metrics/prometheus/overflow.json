@@ -1,0 +1,68 @@
+{
+  "case": "metrics/prometheus/overflow",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      "# TYPE paths_total counter\npaths_total{path=\"/a\"} 2\npaths_total{otel_metric_overflow=\"true\"} 2\n"
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "kind": "counter",
+        "name": "paths"
+      }
+    ],
+    "series": 2,
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/a"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          },
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/b"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          },
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/c"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          },
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/a"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          }
+        ],
+        "time": "1797238801000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

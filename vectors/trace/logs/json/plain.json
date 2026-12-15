@@ -1,0 +1,50 @@
+{
+  "case": "logs/json/plain",
+  "component": "trace",
+  "expect": {
+    "ok": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "notes"
+                }
+              }
+            ]
+          },
+          "scopeLogs": [
+            {
+              "logRecords": [
+                {
+                  "body": {
+                    "stringValue": "line\none \"quoted\""
+                  },
+                  "observedTimeUnixNano": "1797238802000000000",
+                  "severityNumber": 13,
+                  "severityText": "WARN",
+                  "timeUnixNano": "1797238802000000000"
+                }
+              ],
+              "scope": {
+                "name": "lunarlight-trace"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "input": {
+    "records": [
+      {
+        "body": "line\none \"quoted\"",
+        "severity": "warn",
+        "time": "1797238802000000000"
+      }
+    ],
+    "service": "notes"
+  }
+}

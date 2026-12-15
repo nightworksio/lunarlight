@@ -1,0 +1,187 @@
+{
+  "case": "metrics/json/counter-cumulative",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      {
+        "resourceMetrics": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "notes"
+                  }
+                }
+              ]
+            },
+            "scopeMetrics": [
+              {
+                "metrics": [
+                  {
+                    "description": "Requests answered",
+                    "name": "http.server.requests",
+                    "sum": {
+                      "aggregationTemporality": 2,
+                      "dataPoints": [
+                        {
+                          "asInt": "2",
+                          "attributes": [
+                            {
+                              "key": "http.route",
+                              "value": {
+                                "stringValue": "/notes/{id}"
+                              }
+                            }
+                          ],
+                          "startTimeUnixNano": "1797238800000000000",
+                          "timeUnixNano": "1797238810000000000"
+                        },
+                        {
+                          "asInt": "1",
+                          "attributes": [
+                            {
+                              "key": "http.route",
+                              "value": {
+                                "stringValue": "/"
+                              }
+                            }
+                          ],
+                          "startTimeUnixNano": "1797238800000000000",
+                          "timeUnixNano": "1797238810000000000"
+                        }
+                      ],
+                      "isMonotonic": true
+                    },
+                    "unit": "{request}"
+                  }
+                ],
+                "scope": {
+                  "name": "lunarlight-trace"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resourceMetrics": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "notes"
+                  }
+                }
+              ]
+            },
+            "scopeMetrics": [
+              {
+                "metrics": [
+                  {
+                    "description": "Requests answered",
+                    "name": "http.server.requests",
+                    "sum": {
+                      "aggregationTemporality": 2,
+                      "dataPoints": [
+                        {
+                          "asInt": "5",
+                          "attributes": [
+                            {
+                              "key": "http.route",
+                              "value": {
+                                "stringValue": "/notes/{id}"
+                              }
+                            }
+                          ],
+                          "startTimeUnixNano": "1797238800000000000",
+                          "timeUnixNano": "1797238820000000000"
+                        },
+                        {
+                          "asInt": "1",
+                          "attributes": [
+                            {
+                              "key": "http.route",
+                              "value": {
+                                "stringValue": "/"
+                              }
+                            }
+                          ],
+                          "startTimeUnixNano": "1797238800000000000",
+                          "timeUnixNano": "1797238820000000000"
+                        }
+                      ],
+                      "isMonotonic": true
+                    },
+                    "unit": "{request}"
+                  }
+                ],
+                "scope": {
+                  "name": "lunarlight-trace"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "description": "Requests answered",
+        "kind": "counter",
+        "name": "http.server.requests",
+        "unit": "{request}"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "http.route",
+                "text": "/notes/{id}"
+              }
+            ],
+            "instrument": "http.server.requests",
+            "value": 2
+          },
+          {
+            "attributes": [
+              {
+                "key": "http.route",
+                "text": "/"
+              }
+            ],
+            "instrument": "http.server.requests",
+            "value": 1
+          }
+        ],
+        "time": "1797238810000000000"
+      },
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "http.route",
+                "text": "/notes/{id}"
+              }
+            ],
+            "instrument": "http.server.requests",
+            "value": 3
+          }
+        ],
+        "time": "1797238820000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

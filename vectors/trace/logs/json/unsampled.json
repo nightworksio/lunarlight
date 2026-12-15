@@ -1,0 +1,55 @@
+{
+  "case": "logs/json/unsampled",
+  "component": "trace",
+  "expect": {
+    "ok": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "notes"
+                }
+              }
+            ]
+          },
+          "scopeLogs": [
+            {
+              "logRecords": [
+                {
+                  "body": {
+                    "stringValue": ""
+                  },
+                  "observedTimeUnixNano": "1797238803000000000",
+                  "severityNumber": 5,
+                  "severityText": "DEBUG",
+                  "spanId": "00f067aa0ba902b7",
+                  "timeUnixNano": "1797238803000000000",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              ],
+              "scope": {
+                "name": "lunarlight-trace"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "input": {
+    "records": [
+      {
+        "body": "",
+        "context": {
+          "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+        },
+        "severity": "debug",
+        "time": "1797238803000000000"
+      }
+    ],
+    "service": "notes"
+  }
+}

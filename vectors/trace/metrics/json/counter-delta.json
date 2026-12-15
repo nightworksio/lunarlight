@@ -1,0 +1,176 @@
+{
+  "case": "metrics/json/counter-delta",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      {
+        "resourceMetrics": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "notes"
+                  }
+                }
+              ]
+            },
+            "scopeMetrics": [
+              {
+                "metrics": [
+                  {
+                    "name": "jobs.ran",
+                    "sum": {
+                      "aggregationTemporality": 1,
+                      "dataPoints": [
+                        {
+                          "asInt": "2",
+                          "attributes": [
+                            {
+                              "key": "job",
+                              "value": {
+                                "stringValue": "sweep"
+                              }
+                            }
+                          ],
+                          "startTimeUnixNano": "1797238800000000000",
+                          "timeUnixNano": "1797238810000000000"
+                        },
+                        {
+                          "asInt": "1",
+                          "attributes": [
+                            {
+                              "key": "job",
+                              "value": {
+                                "stringValue": "report"
+                              }
+                            }
+                          ],
+                          "startTimeUnixNano": "1797238800000000000",
+                          "timeUnixNano": "1797238810000000000"
+                        }
+                      ],
+                      "isMonotonic": true
+                    },
+                    "unit": "{job}"
+                  }
+                ],
+                "scope": {
+                  "name": "lunarlight-trace"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resourceMetrics": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "notes"
+                  }
+                }
+              ]
+            },
+            "scopeMetrics": [
+              {
+                "metrics": [
+                  {
+                    "name": "jobs.ran",
+                    "sum": {
+                      "aggregationTemporality": 1,
+                      "dataPoints": [
+                        {
+                          "asInt": "5",
+                          "attributes": [
+                            {
+                              "key": "job",
+                              "value": {
+                                "stringValue": "sweep"
+                              }
+                            }
+                          ],
+                          "startTimeUnixNano": "1797238810000000000",
+                          "timeUnixNano": "1797238820000000000"
+                        }
+                      ],
+                      "isMonotonic": true
+                    },
+                    "unit": "{job}"
+                  }
+                ],
+                "scope": {
+                  "name": "lunarlight-trace"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      null
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "kind": "counter",
+        "name": "jobs.ran",
+        "unit": "{job}"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "job",
+                "text": "sweep"
+              }
+            ],
+            "instrument": "jobs.ran",
+            "value": 2
+          },
+          {
+            "attributes": [
+              {
+                "key": "job",
+                "text": "report"
+              }
+            ],
+            "instrument": "jobs.ran",
+            "value": 1
+          }
+        ],
+        "time": "1797238810000000000"
+      },
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "job",
+                "text": "sweep"
+              }
+            ],
+            "instrument": "jobs.ran",
+            "value": 5
+          }
+        ],
+        "time": "1797238820000000000"
+      },
+      {
+        "record": [],
+        "time": "1797238830000000000"
+      }
+    ],
+    "temporality": "delta"
+  }
+}

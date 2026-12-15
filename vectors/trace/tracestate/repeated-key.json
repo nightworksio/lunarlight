@@ -1,0 +1,13 @@
+{
+  "component": "trace",
+  "case": "tracestate/repeated-key",
+  "input": {
+    "tracestate": [
+      "rojo=1",
+      "rojo=2"
+    ]
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

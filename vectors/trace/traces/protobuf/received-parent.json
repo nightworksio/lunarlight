@@ -1,0 +1,23 @@
+{
+  "case": "traces/protobuf/received-parent",
+  "component": "trace",
+  "expect": {
+    "ok": "0aaa010a190a170a0c736572766963652e6e616d6512070a056e6f746573128c010a120a106c756e61726c696768742d747261636512760a100af7651916cd43dd8448eb211c80319c120853995c3f42cd8ad81a27726f6a6f3d303066303637616130626139303262372c636f6e676f3d7436317263576b674d7a452208b7ad6b71692033312a0b504f5354202f6e6f74657330023900a08c9a2a13f11841805273a92a13f118850101030000"
+  },
+  "input": {
+    "service": "notes",
+    "spans": [
+      {
+        "end": "1797238800250000000",
+        "kind": "server",
+        "name": "POST /notes",
+        "parent": {
+          "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+          "tracestate": "rojo=00f067aa0ba902b7,congo=t61rcWkgMzE"
+        },
+        "span_id": "53995c3f42cd8ad8",
+        "start": "1797238800000000000"
+      }
+    ]
+  }
+}

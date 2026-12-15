@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "tracestate/system-digit-first",
+  "input": {
+    "tracestate": [
+      "t@1s=1"
+    ]
+  },
+  "expect": {
+    "error": "key"
+  }
+}

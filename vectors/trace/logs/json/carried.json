@@ -1,0 +1,71 @@
+{
+  "case": "logs/json/carried",
+  "component": "trace",
+  "expect": {
+    "ok": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "notes"
+                }
+              }
+            ]
+          },
+          "scopeLogs": [
+            {
+              "logRecords": [
+                {
+                  "attributes": [
+                    {
+                      "key": "note.id",
+                      "value": {
+                        "intValue": "7"
+                      }
+                    }
+                  ],
+                  "body": {
+                    "stringValue": "a note was read"
+                  },
+                  "flags": 1,
+                  "observedTimeUnixNano": "1797238801000000000",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "spanId": "00f067aa0ba902b7",
+                  "timeUnixNano": "1797238801000000000",
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+              ],
+              "scope": {
+                "name": "lunarlight-trace"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "input": {
+    "records": [
+      {
+        "attributes": [
+          {
+            "int": 7,
+            "key": "note.id"
+          }
+        ],
+        "body": "a note was read",
+        "context": {
+          "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+          "tracestate": "vendor=a,other=b"
+        },
+        "severity": "info",
+        "time": "1797238801000000000"
+      }
+    ],
+    "service": "notes"
+  }
+}

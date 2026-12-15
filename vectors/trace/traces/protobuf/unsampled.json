@@ -1,0 +1,32 @@
+{
+  "case": "traces/protobuf/unsampled",
+  "component": "trace",
+  "expect": {
+    "ok": null
+  },
+  "input": {
+    "service": "notes",
+    "spans": [
+      {
+        "end": "1797238800250000000",
+        "kind": "server",
+        "name": "GET /",
+        "parent": {
+          "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+        },
+        "span_id": "53995c3f42cd8ad8",
+        "start": "1797238800000000000"
+      },
+      {
+        "end": "1797238800250000000",
+        "kind": "client",
+        "name": "child",
+        "parent": {
+          "span": 0
+        },
+        "span_id": "0000000000000002",
+        "start": "1797238800000000000"
+      }
+    ]
+  }
+}

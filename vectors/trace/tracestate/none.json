@@ -1,0 +1,13 @@
+{
+  "component": "trace",
+  "case": "tracestate/none",
+  "input": {
+    "tracestate": []
+  },
+  "expect": {
+    "ok": {
+      "members": [],
+      "written": ""
+    }
+  }
+}

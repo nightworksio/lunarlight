@@ -1,0 +1,10 @@
+{
+  "component": "trace",
+  "case": "traceparent/empty",
+  "input": {
+    "traceparent": ""
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

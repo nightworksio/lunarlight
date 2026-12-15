@@ -1,0 +1,93 @@
+{
+  "case": "metrics/json/redacted",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      {
+        "resourceMetrics": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "notes"
+                  }
+                }
+              ]
+            },
+            "scopeMetrics": [
+              {
+                "metrics": [
+                  {
+                    "name": "sign.ins",
+                    "sum": {
+                      "aggregationTemporality": 2,
+                      "dataPoints": [
+                        {
+                          "asInt": "1",
+                          "attributes": [
+                            {
+                              "key": "password",
+                              "value": {
+                                "stringValue": "[REDACTED]"
+                              }
+                            },
+                            {
+                              "key": "user.name",
+                              "value": {
+                                "stringValue": "ada"
+                              }
+                            }
+                          ],
+                          "startTimeUnixNano": "1797238800000000000",
+                          "timeUnixNano": "1797238801000000000"
+                        }
+                      ],
+                      "isMonotonic": true
+                    }
+                  }
+                ],
+                "scope": {
+                  "name": "lunarlight-trace"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "kind": "counter",
+        "name": "sign.ins"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "password",
+                "text": "swordfish"
+              },
+              {
+                "key": "user.name",
+                "text": "ada"
+              }
+            ],
+            "instrument": "sign.ins",
+            "value": 1
+          }
+        ],
+        "time": "1797238801000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

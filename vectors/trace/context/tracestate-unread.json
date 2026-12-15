@@ -1,0 +1,28 @@
+{
+  "component": "trace",
+  "case": "context/tracestate-unread",
+  "input": {
+    "headers": [
+      [
+        "traceparent",
+        "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      ],
+      [
+        "tracestate",
+        "rojo=1"
+      ],
+      [
+        "tracestate",
+        "Congo=2"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "trace_id": "0af7651916cd43dd8448eb211c80319c",
+      "parent_id": "b7ad6b7169203331",
+      "sampled": true,
+      "tracestate": []
+    }
+  }
+}

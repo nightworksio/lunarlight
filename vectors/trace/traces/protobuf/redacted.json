@@ -1,0 +1,44 @@
+{
+  "case": "traces/protobuf/redacted",
+  "component": "trace",
+  "expect": {
+    "ok": "0af5010a550a170a0c736572766963652e6e616d6512070a056e6f7465730a200a166465706c6f796d656e742e656e7669726f6e6d656e7412060a04746573740a180a0870617373776f7264120c0a0a5b52454441435445445d129b010a120a106c756e61726c696768742d74726163651284010a104bf92f3577b34da6a3ce929d0e0e4736120800f067aa0ba902b72a077369676e20696e30013900a08c9a2a13f11841805273a92a13f1184a180a0870617373776f7264120c0a0a5b52454441435445445d4a150a05746f6b656e120c0a0a5b52454441435445445d4a120a09757365722e6e616d6512050a03616461850101010000"
+  },
+  "input": {
+    "resource": [
+      {
+        "key": "deployment.environment",
+        "text": "test"
+      },
+      {
+        "key": "password",
+        "text": "swordfish"
+      }
+    ],
+    "service": "notes",
+    "spans": [
+      {
+        "attributes": [
+          {
+            "key": "password",
+            "text": "swordfish"
+          },
+          {
+            "int": 1234,
+            "key": "token"
+          },
+          {
+            "key": "user.name",
+            "text": "ada"
+          }
+        ],
+        "end": "1797238800250000000",
+        "kind": "internal",
+        "name": "sign in",
+        "span_id": "00f067aa0ba902b7",
+        "start": "1797238800000000000",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
+      }
+    ]
+  }
+}

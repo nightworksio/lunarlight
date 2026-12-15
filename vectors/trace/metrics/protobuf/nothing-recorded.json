@@ -1,0 +1,26 @@
+{
+  "case": "metrics/protobuf/nothing-recorded",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      null
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "kind": "counter",
+        "name": "idle"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [],
+        "time": "1797238801000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

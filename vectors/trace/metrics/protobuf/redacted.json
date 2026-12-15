@@ -1,0 +1,41 @@
+{
+  "case": "metrics/protobuf/redacted",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      "0a8e010a190a170a0c736572766963652e6e616d6512070a056e6f74657312710a120a106c756e61726c696768742d7472616365125b0a087369676e2e696e733a4f0a491100a08c9a2a13f11819006a27d62a13f1183101000000000000003a180a0870617373776f7264120c0a0a5b52454441435445445d3a120a09757365722e6e616d6512050a0361646110021801"
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "kind": "counter",
+        "name": "sign.ins"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "password",
+                "text": "swordfish"
+              },
+              {
+                "key": "user.name",
+                "text": "ada"
+              }
+            ],
+            "instrument": "sign.ins",
+            "value": 1
+          }
+        ],
+        "time": "1797238801000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

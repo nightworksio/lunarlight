@@ -1,0 +1,68 @@
+{
+  "case": "metrics/protobuf/overflow",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      "0aa5010a190a170a0c736572766963652e6e616d6512070a056e6f7465731287010a120a106c756e61726c696768742d747261636512710a0570617468733a680a291100a08c9a2a13f11819006a27d62a13f1183102000000000000003a0c0a047061746812040a022f610a371100a08c9a2a13f11819006a27d62a13f1183102000000000000003a1a0a146f74656c2e6d65747269632e6f766572666c6f771202100110021801"
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "kind": "counter",
+        "name": "paths"
+      }
+    ],
+    "series": 2,
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/a"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          },
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/b"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          },
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/c"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          },
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/a"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          }
+        ],
+        "time": "1797238801000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

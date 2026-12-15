@@ -1,0 +1,15 @@
+{
+  "component": "trace",
+  "case": "context/tracestate-alone",
+  "input": {
+    "headers": [
+      [
+        "tracestate",
+        "rojo=1"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

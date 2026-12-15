@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "tracestate/value-with-equals",
+  "input": {
+    "tracestate": [
+      "rojo=a=b"
+    ]
+  },
+  "expect": {
+    "error": "value"
+  }
+}

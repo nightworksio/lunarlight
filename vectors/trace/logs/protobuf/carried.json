@@ -1,0 +1,27 @@
+{
+  "case": "logs/protobuf/carried",
+  "component": "trace",
+  "expect": {
+    "ok": "0a90010a190a170a0c736572766963652e6e616d6512070a056e6f74657312730a120a106c756e61726c696768742d7472616365125d09006a27d62a13f11810091a04494e464f2a110a0f61206e6f7465207761732072656164320d0a076e6f74652e69641202180745010000004a104bf92f3577b34da6a3ce929d0e0e4736520800f067aa0ba902b759006a27d62a13f118"
+  },
+  "input": {
+    "records": [
+      {
+        "attributes": [
+          {
+            "int": 7,
+            "key": "note.id"
+          }
+        ],
+        "body": "a note was read",
+        "context": {
+          "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+          "tracestate": "vendor=a,other=b"
+        },
+        "severity": "info",
+        "time": "1797238801000000000"
+      }
+    ],
+    "service": "notes"
+  }
+}

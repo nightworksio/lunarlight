@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "tracestate/empty-value",
+  "input": {
+    "tracestate": [
+      "rojo="
+    ]
+  },
+  "expect": {
+    "error": "value"
+  }
+}

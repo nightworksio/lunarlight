@@ -1,0 +1,87 @@
+{
+  "case": "metrics/protobuf/histogram-cumulative",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      "0ae3030a190a170a0c736572766963652e6e616d6512070a056e6f74657312c5030a120a106c756e61726c696768742d747261636512ae030a1c687474702e7365727665722e726571756573742e6475726174696f6e12214475726174696f6e206f662048545450207365727665722072657175657374732e1a01734ae7020ae2021100a08c9a2a13f11819008498ee2c13f118210300000000000000296891ed7c3f35294032780100000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000003a707b14ae47e17a743f7b14ae47e17a843f9a9999999999993f9a9999999999a93f333333333333b33f9a9999999999b93f000000000000d03f000000000000e03f000000000000e83f000000000000f03f000000000000044000000000000014400000000000001e4000000000000024404a1c0a13687474702e726571756573742e6d6574686f6412050a034745544a200a19687474702e726573706f6e73652e7374617475735f636f6465120318c80159fca9f1d24d62703f6100000000000029401002"
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "bounds": [
+          0.005,
+          0.01,
+          0.025,
+          0.05,
+          0.075,
+          0.1,
+          0.25,
+          0.5,
+          0.75,
+          1,
+          2.5,
+          5,
+          7.5,
+          10
+        ],
+        "description": "Duration of HTTP server requests.",
+        "kind": "histogram",
+        "name": "http.server.request.duration",
+        "unit": "s"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "http.request.method",
+                "text": "GET"
+              },
+              {
+                "int": 200,
+                "key": "http.response.status_code"
+              }
+            ],
+            "instrument": "http.server.request.duration",
+            "value": 0.004
+          },
+          {
+            "attributes": [
+              {
+                "int": 200,
+                "key": "http.response.status_code"
+              },
+              {
+                "key": "http.request.method",
+                "text": "GET"
+              }
+            ],
+            "instrument": "http.server.request.duration",
+            "value": 0.1
+          },
+          {
+            "attributes": [
+              {
+                "key": "http.request.method",
+                "text": "GET"
+              },
+              {
+                "int": 200,
+                "key": "http.response.status_code"
+              }
+            ],
+            "instrument": "http.server.request.duration",
+            "value": 12.5
+          }
+        ],
+        "time": "1797238810000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

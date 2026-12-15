@@ -1,0 +1,65 @@
+{
+  "case": "metrics/protobuf/counter-cumulative",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      "0ad9010a190a170a0c736572766963652e6e616d6512070a056e6f74657312bb010a120a106c756e61726c696768742d747261636512a4010a14687474702e7365727665722e72657175657374731211526571756573747320616e7377657265641a097b726571756573747d3a6e0a381100a08c9a2a13f11819008498ee2c13f1183102000000000000003a1b0a0a687474702e726f757465120d0a0b2f6e6f7465732f7b69647d0a2e1100a08c9a2a13f11819008498ee2c13f1183101000000000000003a110a0a687474702e726f75746512030a012f10021801",
+      "0ad9010a190a170a0c736572766963652e6e616d6512070a056e6f74657312bb010a120a106c756e61726c696768742d747261636512a4010a14687474702e7365727665722e72657175657374731211526571756573747320616e7377657265641a097b726571756573747d3a6e0a381100a08c9a2a13f118190068a4422f13f1183105000000000000003a1b0a0a687474702e726f757465120d0a0b2f6e6f7465732f7b69647d0a2e1100a08c9a2a13f118190068a4422f13f1183101000000000000003a110a0a687474702e726f75746512030a012f10021801"
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "description": "Requests answered",
+        "kind": "counter",
+        "name": "http.server.requests",
+        "unit": "{request}"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "http.route",
+                "text": "/notes/{id}"
+              }
+            ],
+            "instrument": "http.server.requests",
+            "value": 2
+          },
+          {
+            "attributes": [
+              {
+                "key": "http.route",
+                "text": "/"
+              }
+            ],
+            "instrument": "http.server.requests",
+            "value": 1
+          }
+        ],
+        "time": "1797238810000000000"
+      },
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "http.route",
+                "text": "/notes/{id}"
+              }
+            ],
+            "instrument": "http.server.requests",
+            "value": 3
+          }
+        ],
+        "time": "1797238820000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "case": "metrics/json/overflow",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      {
+        "resourceMetrics": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "notes"
+                  }
+                }
+              ]
+            },
+            "scopeMetrics": [
+              {
+                "metrics": [
+                  {
+                    "name": "paths",
+                    "sum": {
+                      "aggregationTemporality": 2,
+                      "dataPoints": [
+                        {
+                          "asInt": "2",
+                          "attributes": [
+                            {
+                              "key": "path",
+                              "value": {
+                                "stringValue": "/a"
+                              }
+                            }
+                          ],
+                          "startTimeUnixNano": "1797238800000000000",
+                          "timeUnixNano": "1797238801000000000"
+                        },
+                        {
+                          "asInt": "2",
+                          "attributes": [
+                            {
+                              "key": "otel.metric.overflow",
+                              "value": {
+                                "boolValue": true
+                              }
+                            }
+                          ],
+                          "startTimeUnixNano": "1797238800000000000",
+                          "timeUnixNano": "1797238801000000000"
+                        }
+                      ],
+                      "isMonotonic": true
+                    }
+                  }
+                ],
+                "scope": {
+                  "name": "lunarlight-trace"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "kind": "counter",
+        "name": "paths"
+      }
+    ],
+    "series": 2,
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/a"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          },
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/b"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          },
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/c"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          },
+          {
+            "attributes": [
+              {
+                "key": "path",
+                "text": "/a"
+              }
+            ],
+            "instrument": "paths",
+            "value": 1
+          }
+        ],
+        "time": "1797238801000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "case": "logs/json/severities",
+  "component": "trace",
+  "expect": {
+    "ok": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "notes"
+                }
+              }
+            ]
+          },
+          "scopeLogs": [
+            {
+              "logRecords": [
+                {
+                  "body": {
+                    "stringValue": "trace"
+                  },
+                  "observedTimeUnixNano": "1797238800000000000",
+                  "severityNumber": 1,
+                  "severityText": "TRACE",
+                  "timeUnixNano": "1797238800000000000"
+                },
+                {
+                  "body": {
+                    "stringValue": "debug"
+                  },
+                  "observedTimeUnixNano": "1797238801000000000",
+                  "severityNumber": 5,
+                  "severityText": "DEBUG",
+                  "timeUnixNano": "1797238801000000000"
+                },
+                {
+                  "body": {
+                    "stringValue": "info"
+                  },
+                  "observedTimeUnixNano": "1797238802000000000",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "timeUnixNano": "1797238802000000000"
+                },
+                {
+                  "body": {
+                    "stringValue": "warn"
+                  },
+                  "observedTimeUnixNano": "1797238803000000000",
+                  "severityNumber": 13,
+                  "severityText": "WARN",
+                  "timeUnixNano": "1797238803000000000"
+                },
+                {
+                  "body": {
+                    "stringValue": "error"
+                  },
+                  "observedTimeUnixNano": "1797238804000000000",
+                  "severityNumber": 17,
+                  "severityText": "ERROR",
+                  "timeUnixNano": "1797238804000000000"
+                },
+                {
+                  "body": {
+                    "stringValue": "fatal"
+                  },
+                  "observedTimeUnixNano": "1797238805000000000",
+                  "severityNumber": 21,
+                  "severityText": "FATAL",
+                  "timeUnixNano": "1797238805000000000"
+                }
+              ],
+              "scope": {
+                "name": "lunarlight-trace"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "input": {
+    "records": [
+      {
+        "body": "trace",
+        "severity": "trace",
+        "time": "1797238800000000000"
+      },
+      {
+        "body": "debug",
+        "severity": "debug",
+        "time": "1797238801000000000"
+      },
+      {
+        "body": "info",
+        "severity": "info",
+        "time": "1797238802000000000"
+      },
+      {
+        "body": "warn",
+        "severity": "warn",
+        "time": "1797238803000000000"
+      },
+      {
+        "body": "error",
+        "severity": "error",
+        "time": "1797238804000000000"
+      },
+      {
+        "body": "fatal",
+        "severity": "fatal",
+        "time": "1797238805000000000"
+      }
+    ],
+    "service": "notes"
+  }
+}

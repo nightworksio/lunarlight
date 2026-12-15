@@ -1,0 +1,41 @@
+{
+  "case": "metrics/prometheus/redacted",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      "# TYPE sign_ins_total counter\nsign_ins_total{password=\"[REDACTED]\",user_name=\"ada\"} 1\n"
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "kind": "counter",
+        "name": "sign.ins"
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "password",
+                "text": "swordfish"
+              },
+              {
+                "key": "user.name",
+                "text": "ada"
+              }
+            ],
+            "instrument": "sign.ins",
+            "value": 1
+          }
+        ],
+        "time": "1797238801000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

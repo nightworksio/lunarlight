@@ -1,0 +1,20 @@
+{
+  "case": "logs/protobuf/unsampled",
+  "component": "trace",
+  "expect": {
+    "ok": "0a6e0a190a170a0c736572766963652e6e616d6512070a056e6f74657312510a120a106c756e61726c696768742d7472616365123b0900fe5c4d2b13f11810051a0544454255472a020a004a104bf92f3577b34da6a3ce929d0e0e4736520800f067aa0ba902b75900fe5c4d2b13f118"
+  },
+  "input": {
+    "records": [
+      {
+        "body": "",
+        "context": {
+          "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+        },
+        "severity": "debug",
+        "time": "1797238803000000000"
+      }
+    ],
+    "service": "notes"
+  }
+}
