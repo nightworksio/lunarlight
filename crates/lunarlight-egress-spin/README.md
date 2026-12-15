@@ -16,7 +16,7 @@ So:
 
 - **A name that leads inward is not caught.** Only the host a URL spells is
   judged, and a policy has to say that this is enough, with
-  `names_unchecked`. Beneath
+  `Outward::NamesUnchecked`. Beneath
   it stands the host's own rule: in Spin, the `allowed_outbound_hosts` of the
   component. A component that sends to URLs anybody else may choose needs
   one that leaves out what is internal, and Spin's own `*.spin.internal`.
