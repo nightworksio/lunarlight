@@ -13,7 +13,7 @@ of the Unicode Character Database 16.0.0,
 joining types and `Scripts.txt` for the scripts. Download the two into a
 directory and name it: `python3 -I regenerate.py <directory>`. It refuses a
 Python or a file of another version. A newer Unicode is a newer table: set
-its `VERSION`, run it with that version's Python and files, and run the
+its `UNICODE`, run it with that version's Python and files, and run the
 vectors.
 
 Every implementation reads the same file. A line is a name, then runs of

@@ -16,7 +16,7 @@ ones the checks read, for the characters a U-label may hold, every one of them a
 - `Scripts.txt` of the same: the script, which Python does not have either.
 
 Both files are at https://www.unicode.org/Public/16.0.0/ucd/. This refuses a Python or a file of
-another version, so that the table is never of two. For a newer Unicode, change VERSION, run this
+another version, so that the table is never of two. For a newer Unicode, change UNICODE, run this
 with a Python of that version and that version's two files, and run the vectors. README.md says
 what the lines hold.
 """
@@ -28,7 +28,7 @@ from pathlib import Path
 LAST = 0x10FFFF
 
 # The version of Unicode every property is read at.
-VERSION = "16.0.0"
+UNICODE = "16.0.0"
 
 # RFC 5892, section 2.6: the characters whose property is set by hand.
 EXCEPTIONS_PVALID = {0x00DF, 0x03C2, 0x06FD, 0x06FE, 0x0F0B, 0x3007}
@@ -129,10 +129,10 @@ def ranges(points):
 
 
 def read(ucd, name):
-    """The lines of data of `name` in `ucd`, each as its fields, once its first line names VERSION."""
+    """The lines of data of `name` in `ucd`, each as its fields, once its first line names UNICODE."""
     lines = Path(ucd, name).read_text("utf-8").splitlines()
-    if not lines or lines[0] != f"# {name.removesuffix('.txt')}-{VERSION}.txt":
-        sys.exit(f"{name} is not of Unicode {VERSION}")
+    if not lines or lines[0] != f"# {name.removesuffix('.txt')}-{UNICODE}.txt":
+        sys.exit(f"{name} is not of Unicode {UNICODE}")
     data = (line.partition("#")[0].strip() for line in lines)
     return [[field.strip() for field in line.split(";")] for line in data if line]
 
@@ -163,8 +163,8 @@ def scripts(ucd):
 
 
 def main():
-    if unicodedata.unidata_version != VERSION:
-        sys.exit(f"this Python's unicodedata is of Unicode {unicodedata.unidata_version}, not {VERSION}")
+    if unicodedata.unidata_version != UNICODE:
+        sys.exit(f"this Python's unicodedata is of Unicode {unicodedata.unidata_version}, not {UNICODE}")
     ucd = sys.argv[1]
     points = [point for point in range(LAST + 1) if assigned(point)]
     properties = {point: derived(point) for point in points}
@@ -188,7 +188,7 @@ def main():
 
     joinings = joining(ucd, held)
     written = scripts(ucd)
-    lines = [f"idna unicode {VERSION}"]
+    lines = [f"idna unicode {UNICODE}"]
     lines.append(f"pvalid {ranges(pvalid)}")
     lines.append(f"mark {ranges(point for point in held if unicodedata.category(character(point)).startswith('M'))}")
     for name in BIDI:
