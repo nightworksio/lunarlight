@@ -220,6 +220,18 @@ pub(crate) fn status_state(forge: Forge, said: &str, allowed: bool) -> CheckStat
     }
 }
 
+/// Where a GitLab pipeline or job that says `said`, which may fail where
+/// `allowed`, or a Forgejo run, job or task that says it, stands: Forgejo
+/// names a run's states as no status of its commits is named.
+pub(crate) fn ran_state(forge: Forge, said: &str, allowed: bool) -> CheckState {
+    match (forge, said) {
+        (Forge::Forgejo, "success" | "skipped") => CheckState::Passed,
+        (Forge::Forgejo, "failure" | "cancelled") => CheckState::Failed,
+        (Forge::Forgejo, _) => CheckState::Pending,
+        _ => status_state(forge, said, allowed),
+    }
+}
+
 /// A page of GitHub's check runs.
 fn runs(_forge: Forge, body: &[u8]) -> Result<(Vec<Check>, usize), Error> {
     let page: HubRuns = json(body)?;

@@ -6,7 +6,7 @@ use serde::Deserialize;
 use super::{Named, Project, either};
 use crate::answer::{Counted, json, number};
 use crate::api::Forge;
-use crate::check::{CheckState, run_state, status_state};
+use crate::check::{CheckState, ran_state, run_state, status_state};
 use crate::error::Error;
 
 /// The event GitHub and Gitea name a workflow run's by, whose payload is
@@ -230,15 +230,6 @@ struct ForgejoEvent {
     run: ForgejoRun,
 }
 
-/// Where a Forgejo run whose status is `status` stands.
-fn forgejo_state(status: &str) -> CheckState {
-    match status {
-        "success" | "skipped" => CheckState::Passed,
-        "failure" | "cancelled" => CheckState::Failed,
-        _ => CheckState::Pending,
-    }
-}
-
 impl ForgejoEvent {
     fn read(self) -> WorkflowRun {
         let run = self.run;
@@ -251,7 +242,7 @@ impl ForgejoEvent {
             event: run.event,
             reference: run.prettyref,
             sha: run.commit_sha,
-            state: forgejo_state(&run.status),
+            state: ran_state(Forge::Forgejo, &run.status, false),
             said: run.status,
             url: run.html_url,
             title: run.title,

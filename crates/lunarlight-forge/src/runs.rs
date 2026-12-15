@@ -14,7 +14,7 @@ use serde::Deserialize;
 use crate::account::{Account, HubUser, LabUser};
 use crate::answer::{Counted, at_any, json, number};
 use crate::api::Forge;
-use crate::check::{CheckState, run_state, status_state};
+use crate::check::{CheckState, ran_state, run_state};
 use crate::error::{Error, Kind};
 use crate::list::{List, Weighed};
 use crate::poll::{Pollable, sealed};
@@ -28,18 +28,6 @@ mod suites;
 pub use jobs::{Job, JobQuery};
 pub use statuses::CommitStatus;
 pub use suites::CheckSuite;
-
-/// Where a GitLab pipeline or job that says `said`, which may fail where
-/// `allowed`, or a Forgejo run, job or task that says it, stands: Forgejo
-/// names a run's states as no status of its commits is named.
-fn ran_state(forge: Forge, said: &str, allowed: bool) -> CheckState {
-    match (forge, said) {
-        (Forge::Forgejo, "success" | "skipped") => CheckState::Passed,
-        (Forge::Forgejo, "failure" | "cancelled") => CheckState::Failed,
-        (Forge::Forgejo, _) => CheckState::Pending,
-        _ => status_state(forge, said, allowed),
-    }
-}
 
 /// Which runs a listing asks for: each it names, as the forge names it,
 /// where it names one, and every run where it names none.

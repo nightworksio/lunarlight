@@ -3,10 +3,9 @@
 
 use serde::Deserialize;
 
-use super::ran_state;
 use crate::answer::{Counted, json, number};
 use crate::api::Forge;
-use crate::check::{CheckState, run_state, status_state};
+use crate::check::{CheckState, ran_state, run_state, status_state};
 use crate::error::{Error, Kind};
 use crate::list::{End, List, Page};
 use crate::repository::{Repository, numbered};
