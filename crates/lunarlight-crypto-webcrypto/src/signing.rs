@@ -322,17 +322,35 @@ async fn mac_holds(
 
 /// `carried`, the public key `key` carries, where a signature WebCrypto
 /// makes with `key` holds by it: one that is not the key's own is no half
-/// of it.
+/// of it, and is refused.
 async fn carried_holds(
     subtle: &Subtle,
     scheme: Scheme,
     key: &PrivateKey,
     carried: PublicKey,
-) -> Option<PublicKey> {
-    let made = private_key(subtle, scheme, key, false).await.ok()?;
-    let signature = subtle.sign(&scheme.signed_as(), &made, PROBE).await.ok()?;
+) -> Result<PublicKey, Failed> {
+    let made = private_key(subtle, scheme, key, false).await?;
+    let signature = subtle.sign(&scheme.signed_as(), &made, PROBE).await;
+    let signature = signature.map_err(|_| Failed::Refused)?;
     let holds = public_holds(subtle, scheme, &carried, PROBE, &signature).await;
-    holds.ok()?.then_some(carried)
+    if matches!(holds, Ok(true)) {
+        Ok(carried)
+    } else {
+        Err(Failed::Refused)
+    }
+}
+
+/// The public half of `key`, which carries none, read from the JWK
+/// WebCrypto exports it as, the one way WebCrypto gives it out.
+async fn exported_half(
+    subtle: &Subtle,
+    scheme: Scheme,
+    key: &PrivateKey,
+) -> Result<PublicKey, Failed> {
+    let made = private_key(subtle, scheme, key, true).await?;
+    half_of(subtle, key.kind(), &made)
+        .await
+        .ok_or(Failed::Refused)
 }
 
 impl<R> WebCrypto<R> {
@@ -375,20 +393,27 @@ impl<R> WebCrypto<R> {
     /// The public half of `key`, as [`Signer::public`] answers it: the
     /// public key it carries, once a signature WebCrypto makes with it
     /// holds by that key, and otherwise what WebCrypto exports of it. A
-    /// host that does not carry the key's algorithm refuses it, as one
-    /// that does not read it does.
+    /// host without WebCrypto, or whose WebCrypto does not carry the key's
+    /// algorithm, refuses no key, as another host takes the same one: it
+    /// gives no public key of its kind,
+    /// [`CryptoError::UnsupportedKey`]. One that carries it and does not
+    /// read the key refuses it.
     async fn public_half(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
-        let half = match (Subtle::of_host(), Scheme::reading(key.kind())) {
-            (Some(subtle), Some(scheme)) => match key.carried() {
-                Some(carried) => carried_holds(&subtle, scheme, key, carried).await,
-                None => match private_key(&subtle, scheme, key, true).await {
-                    Ok(made) => half_of(&subtle, key.kind(), &made).await,
-                    Err(_) => None,
-                },
-            },
-            _ => None,
+        let unsupported = || CryptoError::UnsupportedKey {
+            kind: key.kind(),
+            name: key.name().map(str::to_owned),
         };
-        half.ok_or_else(|| refused(key.name()))
+        let (Some(subtle), Some(scheme)) = (Subtle::of_host(), Scheme::reading(key.kind())) else {
+            return Err(unsupported());
+        };
+        let half = match key.carried() {
+            Some(carried) => carried_holds(&subtle, scheme, key, carried).await,
+            None => exported_half(&subtle, scheme, key).await,
+        };
+        half.map_err(|failed| match failed {
+            Failed::Unsupported => unsupported(),
+            Failed::Refused => refused(key.name()),
+        })
     }
 
     /// Whether `signature` is `key`'s signature of `message` under

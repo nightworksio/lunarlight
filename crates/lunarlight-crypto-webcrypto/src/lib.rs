@@ -37,7 +37,9 @@
 //!   order, signed nothing, as every implementation of the port has it,
 //!   whatever WebCrypto would refuse by itself.
 //!   A host that does not carry Ed25519 answers it as
-//!   [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported).
+//!   [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported),
+//!   and the public half of an Ed25519 key as
+//!   [`CryptoError::UnsupportedKey`](lunarlight_crypto::CryptoError::UnsupportedKey).
 //! - A private key is imported from the PKCS#8 it is held as, so that no
 //!   script can export it. One that carries its public key, as every RSA
 //!   key does, signs only what that key checks, so one that carries a
@@ -93,6 +95,8 @@
 //!
 //! A host without WebCrypto at all signs and checks nothing, answering
 //! [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported),
+//! gives no key's public half, answering
+//! [`CryptoError::UnsupportedKey`](lunarlight_crypto::CryptoError::UnsupportedKey),
 //! and seals nothing, answering
 //! [`CryptoError::Unsealable`](lunarlight_crypto::CryptoError::Unsealable).
 //!
