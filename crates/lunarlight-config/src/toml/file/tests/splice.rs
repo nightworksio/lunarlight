@@ -98,6 +98,20 @@ fn a_table_is_spliced_in_with_its_own_bytes() {
         spliced("", &["t"], " [ s ]\nk = 1\n [  s.x ]\nj = 2\n", &["s"]),
         " [t]\nk = 1\n [  t.x ]\nj = 2\n"
     );
+    assert_eq!(
+        spliced("", &["t"], "\t[\ts ]\nk = 1\n\t[\ts.x ]\nj = 2\n", &["s"]),
+        "\t[t]\nk = 1\n\t[\tt.x ]\nj = 2\n"
+    );
+    // Where the file lacks the table, within an item or a table only
+    // named on the way, as within any table a header opens.
+    assert_eq!(
+        spliced("[[p]]\nn = 1\n", &["p", "0", "new"], "[t]\nk = 1\n", &["t"]),
+        "[[p]]\nn = 1\n\n[p.new]\nk = 1\n"
+    );
+    assert_eq!(
+        spliced("[a.b]\nk = 1\n", &["a", "c"], "[t]\nk = 1\n", &["t"]),
+        "[a.b]\nk = 1\n\n[a.c]\nk = 1\n"
+    );
     // A last line with no line end is given the file's.
     assert_eq!(
         spliced("a = 1\n", &["t"], "[t]\r\nk = 1", &["t"]),
@@ -131,6 +145,17 @@ fn a_table_spliced_over_one_replaces_it_in_place() {
     assert_eq!(
         spliced("[x.y]\nk = 1\n[z]\n", &["x"], "[t]\nj = 2\n", &["t"]),
         "[x]\nj = 2\n[z]\n"
+    );
+    // A table in two runs of sections, with another's between them, which
+    // stays.
+    assert_eq!(
+        spliced(
+            "[t]\na = 1\n[o]\nb = 2\n[t.x]\nc = 3\n",
+            &["t"],
+            "[s]\nj = 2\n",
+            &["s"]
+        ),
+        "[t]\nj = 2\n[o]\nb = 2\n"
     );
     // An item of an array of tables, which stays one.
     assert_eq!(
@@ -174,6 +199,10 @@ fn an_item_is_spliced_onto_an_array_of_tables() {
     assert_eq!(
         spliced("[[p]]\n", &["p"], "[s.x]\nk = 1\n# s\n[s]\nj = 2\n", &["s"]),
         "[[p]]\n\n[[p]]\nj = 2\n[p.x]\nk = 1\n# s\n"
+    );
+    assert_eq!(
+        spliced("[[p]]\n", &["p"], "[s.x]\nk = 1\n[o]\n[s]\nj = 2\n", &["s"]),
+        "[[p]]\n\n[[p]]\nj = 2\n[p.x]\nk = 1\n"
     );
     // Where the file has none, an item makes an array of tables.
     assert_eq!(

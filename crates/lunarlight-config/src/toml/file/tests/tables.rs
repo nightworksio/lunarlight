@@ -109,6 +109,16 @@ fn tables_nested_past_the_bound_are_read_as_none() {
     assert_eq!(file.get(&deep), Some(table(&[("k", int(1))])));
     assert!(file.get(&deep[..1]).is_some());
     assert_eq!(file.get::<&str>(&[]), None);
+    // An item of an array of tables is a table as deep again as its array.
+    let items = |count: usize| {
+        (1..=count)
+            .map(|keys| format!("[[{}]]", deep[..keys].join(".")))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let half = crate::toml::MOST_DEPTH / 2;
+    assert!(read(&items(half - 1)).get::<&str>(&[]).is_some());
+    assert_eq!(read(&items(half)).get::<&str>(&[]), None);
 }
 
 #[test]
@@ -305,6 +315,7 @@ fn an_item_is_pushed_onto_an_array_after_its_last() {
     assert_eq!(pushed("a = [1, 2]\n", &["a"], &int(3)), "a = [1, 2, 3]\n");
     assert_eq!(pushed("a = []\n", &["a"], &int(3)), "a = [3]\n");
     assert_eq!(pushed("a = [ ] # c\n", &["a"], &int(3)), "a = [3] # c\n");
+    assert_eq!(pushed("a = [  ]\n", &["a"], &int(3)), "a = [3]\n");
     assert_eq!(
         pushed("a = [ # none\n]\n", &["a"], &int(3)),
         "a = [3 # none\n]\n"
@@ -326,6 +337,30 @@ fn an_item_is_pushed_onto_an_array_after_its_last() {
     assert_eq!(
         pushed("a = [\n  1,\n  2]\n", &["a"], &int(3)),
         "a = [\n  1,\n  2,\n  3]\n"
+    );
+    assert_eq!(
+        pushed("a = [\n    1\n]\n", &["a"], &int(3)),
+        "a = [\n    1,\n    3\n]\n"
+    );
+    assert_eq!(
+        pushed("a = [\n  1 ]\n", &["a"], &int(3)),
+        "a = [\n  1,\n  3 ]\n"
+    );
+    assert_eq!(
+        pushed("a = [\r\n  1 # one\r\n]\r\n", &["a"], &int(3)),
+        "a = [\r\n  1, # one\r\n  3\r\n]\r\n"
+    );
+    assert_eq!(
+        pushed("a = [\n\t1,\t# one\n]\n", &["a"], &int(3)),
+        "a = [\n\t1,\t# one\n\t3,\n]\n"
+    );
+    assert_eq!(
+        pushed("a = [\n  1,  # one\n]\n", &["a"], &int(3)),
+        "a = [\n  1,  # one\n  3,\n]\n"
+    );
+    assert_eq!(
+        pushed("a = [\n  1, \n]\n", &["a"], &int(3)),
+        "a = [\n  1, \n  3,\n]\n"
     );
     // A table is an item in braces, and an array the file lacks is made.
     assert_eq!(
@@ -436,6 +471,10 @@ fn a_table_that_holds_a_key_twice_is_refused() {
     assert_eq!(
         refusal("x = 1\n[t]\n", |file| file.set(&["t"], &deep)),
         ("duplicate_key", Some(7), steps(&["t", "s", "1", "k"]))
+    );
+    assert_eq!(
+        refusal("x = 1\n", |file| file.set(&["x"], &twice)),
+        ("duplicate_key", Some(0), steps(&["x", "a"]))
     );
     assert_eq!(
         refusal("[t]\n", |file| file.insert(&["t"], "u", &twice)),

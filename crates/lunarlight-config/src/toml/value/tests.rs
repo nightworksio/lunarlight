@@ -155,10 +155,11 @@ fn a_table_is_written_in_braces_in_one_line() {
         ("a b", Value::Integer(1)),
         ("t", table(&[("x", Value::List(vec![table(&[])]))])),
         ("s", Value::Text("it's".to_owned())),
+        ("p", Value::Text("plain".to_owned())),
     ]);
     assert_eq!(
         nested.written(true),
-        "{ \"a b\" = 1, t = { x = [{}] }, s = \"it's\" }"
+        "{ \"a b\" = 1, t = { x = [{}] }, s = \"it's\", p = \"plain\" }"
     );
 }
 
