@@ -4,6 +4,8 @@
 //! A workflow is a stranger's YAML, so it is read within the bounds the
 //! caller hands `yaml`, which refuses an alias that multiplies a few lines
 //! into millions of values, and resolves each anchor to the value it names.
+//! A plain `<<` is the key it is written as, whatever the options say, as
+//! the runner's own reader has no merge keys and reads it so.
 //! An expression, `${{ … }}`, is kept as the text it is written as and
 //! never evaluated: what it comes to is the runner's to say, at run time.
 //! Forgejo's and Gitea's workflows are written the same way, and read the
@@ -20,7 +22,7 @@ mod uses;
 use std::fmt;
 
 use lunarlight_lines::{Ends, Lines};
-use lunarlight_yaml::{Mapping, Node, Value};
+use lunarlight_yaml::{Mapping, MergeKeys, Node, Value};
 
 /// The bounds a workflow is read within, which `yaml` holds it to.
 pub use lunarlight_yaml::Options;
@@ -56,10 +58,11 @@ impl Workflow {
     /// # Errors
     ///
     /// [`WorkflowKind::Yaml`] where `yaml` refuses the text, as its
-    /// [`Kind`](lunarlight_yaml::Kind) says: a merge key, which no runner
-    /// takes, among them; and [`WorkflowKind::Shape`] where the workflow,
-    /// a job or a step is not a mapping, or a value it reads is not in the
-    /// shape a runner takes. Each names the line it is on.
+    /// [`Kind`](lunarlight_yaml::Kind) says: a key twice or a tag, which
+    /// the runner refuses too, among them; and [`WorkflowKind::Shape`]
+    /// where the workflow, a job or a step is not a mapping, or a value it
+    /// reads is not in the shape a runner takes. Each names the line it is
+    /// on.
     pub fn read(text: &str, options: &Options) -> Result<Self, WorkflowError> {
         let document = document(text, options)?;
         let reading = Reading::of(text);
@@ -431,9 +434,13 @@ impl ActionFile {
     }
 }
 
-/// The document `text` holds, read by `yaml` within `options`.
+/// The document `text` holds, read by `yaml` within `options`, with a plain
+/// `<<` read as the key it is written as: the runner's reader has no merge
+/// keys, so `<<` among a mapping of loose keys, such as `env`, is one of
+/// them, and a workflow it runs is read here.
 fn document(text: &str, options: &Options) -> Result<lunarlight_yaml::Document, WorkflowError> {
-    lunarlight_yaml::read(text, options).map_err(|error| WorkflowError {
+    let options = options.merge_keys(MergeKeys::Plain);
+    lunarlight_yaml::read(text, &options).map_err(|error| WorkflowError {
         kind: WorkflowKind::Yaml(error.reason()),
         line: error.line(),
     })

@@ -223,8 +223,25 @@ fn what_is_not_in_a_runner_s_shape_is_refused_at_its_line() {
 }
 
 #[test]
+fn a_merge_key_is_the_key_it_is_written_as_whatever_the_options_say() {
+    let text = "on: push\nenv: &env\n  <<: here\njobs:\n  build:\n    env:\n      <<: *env\n    steps:\n      - run: make\n";
+    let refusing = Options::new().merge_keys(MergeKeys::Refused);
+    for options in [Options::new(), refusing] {
+        let workflow = Workflow::read(text, &options).unwrap();
+        assert_eq!(workflow.jobs()[0].steps()[0].run(), Some("make"));
+        let action = ActionFile::read("runs:\n  using: node20\n  <<: x\n", &options).unwrap();
+        assert_eq!(action.using(), Some("node20"));
+    }
+}
+
+#[test]
 fn what_yaml_refuses_is_refused_by_yaml_s_kind() {
-    assert_eq!(refused("a: &a 1\n<<: *a\n"), ("merge_key", 2));
+    // A merge key is a key, as the runner reads it, and a key twice is
+    // refused however it is written.
+    assert_eq!(
+        refused("on: push\nenv:\n  <<: a\n  '<<': b\n"),
+        ("duplicate_key", 4)
+    );
     assert_eq!(
         refused("on: push\non: pull_request\n"),
         ("duplicate_key", 2)

@@ -75,7 +75,7 @@ impl Explain for WorkflowError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
             WorkflowKind::Shape => "Write the value at that line in the shape the runner reads.",
-            _ => "Write the file as YAML within the bounds it is read in, with no merge key.",
+            _ => "Write the file as YAML within the bounds it is read in, each key once.",
         };
         Problem::new(
             code,
