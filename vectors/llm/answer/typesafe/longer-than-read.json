@@ -17,10 +17,12 @@
     },
     "response": {
       "status": 200,
-      "body": null
+      "body": null,
+      "most_bytes": 2097152
     }
   },
   "expect": {
-    "error": "too_long"
+    "error": "too_long",
+    "most_bytes": 2097152
   }
 }

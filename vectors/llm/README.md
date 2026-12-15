@@ -127,11 +127,15 @@ says a prompt is too long as a provider's message does.
 `response` is `{ "status", "headers", "body" }`: `headers` a list of
 `[name, value]`, which may be left out, and `body` a JSON value, written as
 its compact JSON text, a string, which is the body as it is, or `null`,
-which is a body longer than the request reads.
+which is a body longer than the request reads, beside `most_bytes`, the
+most bytes of it that were read.
 
 ## Errors
 
-An error is its kind:
+An error is its kind, and an answer longer than is read names
+`most_bytes` beside it too, the limit that held: the response's own where
+its body was not kept, and the `limits`' where it was and is longer than
+they read:
 
 | Kind | Where |
 |------|-------|

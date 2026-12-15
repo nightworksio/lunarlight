@@ -9,6 +9,7 @@
     "answered": "{\"answer\":\"Hello to you too.\"}"
   },
   "expect": {
-    "error": "too_long"
+    "error": "too_long",
+    "most_bytes": 16
   }
 }
