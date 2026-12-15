@@ -268,6 +268,12 @@ impl Learned {
         self.0.sent(text, &lent(&secrets)).map_err(thrown)
     }
 
+    /// How many values are many, for a host to warn as it nears it.
+    #[must_use]
+    pub fn many(&self) -> usize {
+        self.0.many()
+    }
+
     /// How many values are held, where more are held than are many,
     /// told once each time it becomes so.
     #[must_use]

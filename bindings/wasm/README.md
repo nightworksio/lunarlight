@@ -105,7 +105,8 @@ as `what`.
   epoch, `sent(text, values, names, expires?)` a JSON list of `{ "plain" }`
   and `{ "secret": place }` with the secrets beside it, each expiring at the
   milliseconds at its place in `expires` where it is given them; a secret
-  that expires is held `margin` past it, kept or sent. `crowded()`,
+  that expires is held `margin` past it, kept or sent. `many()` says how
+  many values are many, and `crowded()`,
   `redactor()` and `gate()` answer as the engine does.
 - `new Gate(values)` takes the secrets' texts as a list, and
   `finds(bytes)` answers whether the bytes hold one, however they are
