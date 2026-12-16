@@ -99,6 +99,30 @@ fn the_work_after_each_answer_is_done_before_the_next_invocation_is_asked_for() 
 }
 
 #[test]
+fn a_function_with_no_work_after_its_answers_asks_for_the_next_invocation_at_once() {
+    let http = Arc::new(ScriptedHttp::default());
+    let next = format!("{RUNTIME}/invocation/next");
+    let gone = Response::new(503, Headers::new(), "");
+    let api = ScriptedHttp::default()
+        .answering(Get, next.clone(), handed("r-1", "{}"))
+        .answering(Post, format!("{RUNTIME}/invocation/r-1/error"), taken())
+        .answering(Get, next.clone(), handed("r-2", "{}"))
+        .answering(Post, format!("{RUNTIME}/invocation/r-2/error"), taken())
+        .answering(Get, next, gone);
+    let ended = answered(served(
+        &runtime(),
+        &api,
+        Ok(host(&http)),
+        |_: Tested| async move { Lambda::new(App::new(())) },
+    ))
+    .unwrap();
+    assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
+    // Each invocation was answered, and the next asked for, in turn.
+    api.finish().unwrap();
+    http.finish().unwrap();
+}
+
+#[test]
 fn a_host_that_cannot_be_read_is_told_to_lambda_and_nothing_is_built() {
     let api = ScriptedHttp::default().answering(Post, format!("{RUNTIME}/init/error"), taken());
     let unread = Failure::new(UNSTARTED, "the variable AWS_REGION is not set");
