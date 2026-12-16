@@ -120,6 +120,7 @@ fn files(language: Language) -> Result<String, Error> {
 
 #[test]
 #[ignore = "it needs node and python3"]
+#[expect(clippy::disallowed_types, reason = "node runs each client in its language's own program")]
 fn the_python_client_compiles_and_reads_and_writes_its_types() {
     lunarlight_testkit::conforms_in_node!(
         "tests/clients.mjs",
@@ -132,6 +133,7 @@ fn the_python_client_compiles_and_reads_and_writes_its_types() {
 
 #[test]
 #[ignore = "it needs node and php 8.4"]
+#[expect(clippy::disallowed_types, reason = "node runs each client in its language's own program")]
 fn the_php_client_compiles_and_reads_and_writes_its_types() {
     lunarlight_testkit::conforms_in_node!(
         "tests/clients.mjs",
@@ -144,6 +146,7 @@ fn the_php_client_compiles_and_reads_and_writes_its_types() {
 
 #[test]
 #[ignore = "it needs node 22.18 or later, which strips a TypeScript file's types"]
+#[expect(clippy::disallowed_types, reason = "node runs each client in its language's own program")]
 fn the_typescript_client_compiles_and_reads_and_writes_its_types() {
     lunarlight_testkit::conforms_in_node!(
         "tests/clients.mjs",
