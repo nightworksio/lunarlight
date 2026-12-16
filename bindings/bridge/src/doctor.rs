@@ -13,8 +13,9 @@
 //! ```
 //!
 //! `status` is `ok`, `warn`, `fail` or `skip`. A `warn` or a `fail` says
-//! what it `means` and what to do, `todo`, as no finding can be made
-//! otherwise; an `ok` or a `skip` may say either or neither. `location`,
+//! what it `means` and what to do, `todo`, or says all three in the one
+//! sentence of its `what` and leaves both out, as `Finding::said` makes
+//! one; any finding may say either or neither. `location`,
 //! and a location's `line` and `column`, may be `null` or left out: a line
 //! of 0, or none, is the file as a whole, and a column of 0, or none, the
 //! whole line. An evidence's `value` is `null` where it was never handed
@@ -26,7 +27,7 @@
 //! application's own object, kept beside the checks, which the JSON and the
 //! SARIF renderings write with the space between its tokens taken out.
 
-use lunarlight_doctor::{Evidence, Finding, Location, Markdown};
+use lunarlight_doctor::{Evidence, Finding, Location, Markdown, Status};
 use serde::Deserialize;
 
 use crate::failure::{Failure, read};
@@ -104,8 +105,7 @@ impl Report {
     /// # Errors
     ///
     /// A [`Failure`] of kind `request` where `report` is not JSON of that
-    /// shape, a finding warns or fails without saying what it means and
-    /// what to do, a piece of evidence names a secret it was not handed
+    /// shape, a piece of evidence names a secret it was not handed
     /// or one whose value is not UTF-8, or the extension is not one JSON
     /// object with each key once. It quotes nothing of what it was handed.
     pub fn new(report: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
@@ -203,32 +203,19 @@ fn finding(checked: Checked, secrets: &[&Secret]) -> Result<Finding, Failure> {
     let Checked {
         status,
         what,
-        mut means,
-        mut todo,
+        means,
+        todo,
         location,
         evidence,
         ..
     } = checked;
-    let explained = |means: Option<String>, todo: Option<String>| {
-        means.zip(todo).ok_or_else(|| {
-            Failure::new(
-                Failure::REQUEST,
-                "a finding that warns or fails says what it means and what to do",
-            )
-        })
+    let status = match status {
+        Said::Ok => Status::Ok,
+        Said::Warn => Status::Warn,
+        Said::Fail => Status::Fail,
+        Said::Skip => Status::Skip,
     };
-    let mut finding = match status {
-        Said::Ok => Finding::ok(what),
-        Said::Skip => Finding::skip(what),
-        Said::Warn => {
-            let (means, todo) = explained(means.take(), todo.take())?;
-            Finding::warn(what, means, todo)
-        }
-        Said::Fail => {
-            let (means, todo) = explained(means.take(), todo.take())?;
-            Finding::fail(what, means, todo)
-        }
-    };
+    let mut finding = Finding::said(status, what);
     if let Some(means) = means {
         finding = finding.with_means(means);
     }
@@ -326,17 +313,19 @@ mod tests {
         assert!(skipped.text().contains("Turn it on."));
         for status in ["warn", "fail"] {
             for left_out in ["means", "todo"] {
-                let mut unexplained = checked(status);
-                unexplained[left_out] = Value::Null;
-                let refused = report(&json!([unexplained]), &[]).unwrap_err();
-                assert_eq!(
-                    (refused.kind, refused.message.as_str()),
-                    (
-                        "request",
-                        "a finding that warns or fails says what it means and what to do"
-                    )
-                );
+                let mut told = checked(status);
+                told[left_out] = Value::Null;
+                let report = report(&json!([told]), &[]).unwrap();
+                assert_eq!(report.status(), status);
+                assert!(!report.text().contains(&format!("{left_out}:")));
             }
+            let said = json!({ "id": "a", "title": "A", "status": status,
+                "what": "x is above its default; set it back." });
+            let said = report(&json!([said]), &[]).unwrap();
+            assert_eq!(said.status(), status);
+            assert!(said.json().contains(
+                r#""what":"x is above its default; set it back.","means":null,"todo":null,"#
+            ));
         }
         let mut unknown = checked("warn");
         unknown["status"] = json!("error");
