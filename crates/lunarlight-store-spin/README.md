@@ -8,21 +8,28 @@ server it reaches.
 
 ### Which store it is for
 
-**Spin's built-in store**: the SQLite store a component has as `default` unless
-the runtime configuration says otherwise. There, of several writers that expect
-the same, one wins, whether they make a key that never was, make one again that
-was deleted, replace a value or delete it. `tests/component.rs` runs the suite of
-every key-value store in Spin 4.3.1 over that store, lets several requests at
-once do each of the four, and fails where one of those races has other than one
-winner.
+**Spin's built-in store**: the SQLite store a component has as `default`
+unless the runtime configuration says otherwise.
 
-**Not the stores Spin has over Redis, Azure Cosmos DB and AWS `DynamoDB`.** The
-cell of a key is made by the host's count, and is read back as the eight bytes
-the built-in store keeps a count as. A store that keeps a count another way
-makes no key: the first write of each is refused, as
-`FailedKind::Refused`, and nothing is written
-without protection. By the source of Spin 4.3.1 the one over Redis keeps a count
-as text. None of the three is run by the tests of this crate.
+There, of several writers that expect the same, one wins, whether they
+make a key that never was, make one again that was deleted, replace a
+value or delete it.
+
+`tests/component.rs` runs the suite of every key-value store in Spin
+4.3.1 over that store, lets several requests at once do each of the
+four, and fails where one of those races has other than one winner.
+
+**Not the stores Spin has over Redis, Azure Cosmos DB and AWS
+`DynamoDB`.** The cell of a key is made by the host's count, and is read
+back as the eight bytes the built-in store keeps a count as.
+
+A store that keeps a count another way makes no key: the first write of
+each is refused, as
+`FailedKind::Refused`, and
+nothing is written without protection.
+
+By the source of Spin 4.3.1 the one over Redis keeps a count as text.
+None of the three is run by the tests of this crate.
 
 ### How a write is made
 
