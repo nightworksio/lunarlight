@@ -36,6 +36,14 @@ export function counted(value: number, what: string): number {
 }
 
 /**
+ * `count` and the word for what it counts, `one` where it is one and `ones` where it is any other:
+ * `1 byte`, `0 bytes`, `2 bytes`. A message says a limit so, the same in every language.
+ */
+export function numbered(count: number, one: string, ones: string): string {
+    return `${count} ${count === 1 ? one : ones}`;
+}
+
+/**
  * Whether `value` is a whole number from `least` to `most`, both held: what a parameter, a field
  * of a date or a count read from a number of JSON is held to.
  */

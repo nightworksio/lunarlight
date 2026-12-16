@@ -18,6 +18,7 @@ import {
     fromLenientBase64,
     halves,
     hex,
+    isControl,
     isDigit,
     joined,
     JSON_DEPTH,
@@ -31,6 +32,7 @@ import {
     lower,
     MOST_I64,
     MOST_U64,
+    numbered,
     Numbers,
     upper,
     upperHex,
@@ -550,4 +552,21 @@ test('a strict decoder keeps a mark in front, refuses what is no text, and is no
     expect(decoderOf('utf-16le')).toBe(utf16);
     expect(decoderOf('no-such-encoding')).toBeUndefined();
     expect(decoderOf('no-such-encoding')).toBeUndefined();
+});
+
+test('a control is a character of C0, DEL or C1, as Rust says', () => {
+    const controls = [0x00, 0x09, 0x0a, 0x0d, 0x1f, 0x7f, 0x80, 0x85, 0x9f];
+    const others = [0x20, 0x41, 0x7e, 0xa0, 0xad, 0x200b, 0x2028, 0xfeff, 0x1f600];
+    expect(controls.map(isControl)).toEqual(controls.map(() => true));
+    expect(others.map(isControl)).toEqual(others.map(() => false));
+    for (let code = 0; code <= 0x2000; code++) {
+        expect(isControl(code), code.toString(16)).toBe(/\p{Cc}/u.test(String.fromCodePoint(code)));
+    }
+});
+
+test('a count is written with the word for one where it is one, and for many where it is not', () => {
+    expect(numbered(1, 'byte', 'bytes')).toBe('1 byte');
+    expect(numbered(0, 'byte', 'bytes')).toBe('0 bytes');
+    expect(numbered(2, 'entry', 'entries')).toBe('2 entries');
+    expect(numbered(4096, 'line', 'lines')).toBe('4096 lines');
 });

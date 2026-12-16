@@ -41,7 +41,9 @@ the Rust crates do:
   which is how every package folds a name: JavaScript's own case makes a
   Kelvin sign a `k`. `sameAscii` says whether two texts are the same in any
   case of ASCII, as a header's name, an HTML name and a calendar's name are
-  compared; `isDigit` whether a byte or a code unit is an ASCII digit.
+  compared; `isDigit` whether a byte or a code unit is an ASCII digit,
+  and `isControl` whether a code point is a control character, Unicode's
+  `Cc`, as Rust's `char::is_control` says.
 - `trimmed` and `trimmedEnd`: a text without the run at both ends, or at its
   end, of the characters named, each read a character at a time, where a
   pattern anchored at the end would read a long run again from each of its
@@ -71,6 +73,8 @@ the Rust crates do:
   a whole number and not negative, as Rust's `usize` is; a `RangeError`
   where one is not. `MOST_U64`, `LEAST_I64` and `MOST_I64` are the bounds of
   Rust's 64-bit integers, which a package holds a `bigint` to.
+  `numbered` writes a count with the word for what it counts, `1 byte` or
+  `2 bytes`, as every message that says a limit writes it.
   `wholeWithin` says whether a number is whole and within two bounds, both
   held, and `isList` whether a value is a list, which `Array.isArray` does
   not narrow a union that holds a read-only one to.

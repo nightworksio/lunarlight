@@ -148,6 +148,16 @@ export function isDigit(code: number | undefined): code is number {
     return code !== undefined && code >= 0x30 && code <= 0x39;
 }
 
+/**
+ * Whether `code`, a code point, is a control character, Unicode's `Cc`, as Rust's
+ * `char::is_control` says: C0, from U+0000 to U+001F, DEL, and C1, from U+0080 to U+009F. Every one
+ * of them is a code unit of its own, and so is a byte of its own below U+0080, so a code unit and a
+ * byte of ASCII are asked the same way.
+ */
+export function isControl(code: number): boolean {
+    return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+}
+
 /** `text` without Unicode's white space at its end, as Rust's `trim_end`. */
 export function trimmedWhiteEnd(text: string): string {
     return text.slice(0, endOf(text, isWhite));
