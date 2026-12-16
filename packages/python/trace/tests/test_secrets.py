@@ -51,5 +51,6 @@ def test_an_endpoint_and_its_export_show_the_host_alone() -> None:
 
 
 def test_a_collector_s_header_is_a_secret() -> None:
+    endpoint = Endpoint.json(URL)
     with pytest.raises(TypeError):
-        Endpoint.json(URL).header("authorization", f"Bearer {TOKEN}")  # type: ignore[arg-type]
+        endpoint.header("authorization", f"Bearer {TOKEN}")  # type: ignore[arg-type]

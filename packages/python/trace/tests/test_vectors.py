@@ -84,24 +84,31 @@ def shown(context: SpanContext) -> Any:
     }
 
 
-def traces(case: str, input: dict[str, Any]) -> Any:
+def parented(parent: dict[str, Any] | None, begun: list[SpanContext]) -> SpanContext | None:
+    """The context a span of a vector is begun in: none, one of the spans
+    begun before it, by its place, or one received."""
+    if parent is None:
+        return None
+    return begun[parent["span"]] if "span" in parent else context(parent)
+
+
+def traces(case: str, asked: dict[str, Any]) -> Any:
     drawn: list[bytes] = []
-    for span in input["spans"]:
+    for span in asked["spans"]:
         root = bytes.fromhex(span["trace_id"]) if span.get("parent") is None else b""
         drawn.append(root + bytes.fromhex(span["span_id"]))
     clock = Clock()
     tracer = Tracer(
-        input["service"],
+        asked["service"],
         endpoint(case),
         Redactor(),
-        resource=attributes(input.get("resource")),
+        resource=attributes(asked.get("resource")),
         clock=clock,
         random=lambda _: drawn.pop(0),
     )
     begun: list[SpanContext] = []
-    for span in input["spans"]:
-        parent = span.get("parent")
-        above = None if parent is None else begun[parent["span"]] if "span" in parent else context(parent)
+    for span in asked["spans"]:
+        above = parented(span.get("parent"), begun)
         clock.at = millis(span["start"])
         made = tracer.begin(span["name"], span["kind"], above)
         assert made is not None
@@ -117,13 +124,13 @@ def traces(case: str, input: dict[str, Any]) -> Any:
     return written(case, tracer.take())
 
 
-def metrics(case: str, input: dict[str, Any]) -> Any:
-    clock = Clock(millis(input["start"]))
-    series = input.get("series")
+def metrics(case: str, asked: dict[str, Any]) -> Any:
+    clock = Clock(millis(asked["start"]))
+    series = asked.get("series")
     limits = None if series is None else Limits(series=series)
-    meter = Meter(input["service"], Redactor(), input["temporality"], limits=limits, clock=clock)
+    meter = Meter(asked["service"], Redactor(), asked["temporality"], limits=limits, clock=clock)
     kinds = {}
-    for instrument in input["instruments"]:
+    for instrument in asked["instruments"]:
         name, description, unit = instrument["name"], instrument.get("description", ""), instrument.get("unit", "")
         kinds[name] = instrument["kind"]
         if instrument["kind"] == "counter":
@@ -132,7 +139,7 @@ def metrics(case: str, input: dict[str, Any]) -> Any:
             meter.histogram(name, description, unit, instrument.get("bounds", DEFAULT_BOUNDS))
     sending = endpoint(case)
     read = []
-    for step in input["steps"]:
+    for step in asked["steps"]:
         for recorded in step["record"]:
             name = recorded["instrument"]
             told = attributes(recorded.get("attributes"))
@@ -145,10 +152,10 @@ def metrics(case: str, input: dict[str, Any]) -> Any:
     return read
 
 
-def logs(case: str, input: dict[str, Any]) -> Any:
+def logs(case: str, asked: dict[str, Any]) -> Any:
     clock = Clock()
-    logger = Logger(input["service"], endpoint(case), Redactor(), clock=clock)
-    for record in input["records"]:
+    logger = Logger(asked["service"], endpoint(case), Redactor(), clock=clock)
+    for record in asked["records"]:
         clock.at = millis(record["time"])
         told = record.get("context")
         logger.emit(
@@ -160,13 +167,13 @@ def logs(case: str, input: dict[str, Any]) -> Any:
     return written(case, logger.take())
 
 
-def answers(input: dict[str, Any]) -> Any:
+def answers(asked: dict[str, Any]) -> Any:
     """How many of the records of an ``answers/`` case, taken in one export,
     the collector took of those it answered its ``body`` of, in JSON."""
-    records = input["records"]
-    answer = Sent(200, [("content-type", "application/json")], input["body"].encode())
+    records = asked["records"]
+    answer = Sent(200, [("content-type", "application/json")], asked["body"].encode())
     sending = Endpoint.json(COLLECTOR)
-    signal = input["signal"]
+    signal = asked["signal"]
     if signal == "traces":
         tracer = Tracer("answered", sending, Redactor(), clock=Clock(), random=lambda size: b"\x01" * size)
         for _ in range(records):
@@ -192,11 +199,11 @@ def answers(input: dict[str, Any]) -> Any:
     return logger.settle(export, answer)
 
 
-def answer(case: str, input: dict[str, Any]) -> Any:
+def answer(case: str, asked: dict[str, Any]) -> Any:
     kind = case.split("/")[0]
     try:
         if kind == "traceparent":
-            read = read_traceparent(input["traceparent"])
+            read = read_traceparent(asked["traceparent"])
             return {
                 "ok": {
                     "trace_id": read.trace_id,
@@ -206,28 +213,28 @@ def answer(case: str, input: dict[str, Any]) -> Any:
                 }
             }
         if kind == "tracestate":
-            state = TraceState.read(input["tracestate"])
+            state = TraceState.read(asked["tracestate"])
             return {"ok": {"members": [list(member) for member in state.members], "written": str(state)}}
     except (TraceparentError, TraceStateError) as refused:
         return {"error": refused.kind}
     if kind == "context":
-        received = SpanContext.received((name, value) for name, value in input["headers"])
+        received = SpanContext.received((name, value) for name, value in asked["headers"])
         return {"ok": None if received is None else shown(received)}
     if kind == "traces":
-        return {"ok": traces(case, input)}
+        return {"ok": traces(case, asked)}
     if kind == "metrics":
-        return {"ok": metrics(case, input)}
+        return {"ok": metrics(case, asked)}
     if kind == "logs":
-        return {"ok": logs(case, input)}
+        return {"ok": logs(case, asked)}
     if kind == "answers":
-        return {"ok": answers(input)}
+        return {"ok": answers(asked)}
     raise AssertionError(f"{case} is no kind of case trace answers")
 
 
 def test_every_vector_is_answered() -> None:
     def answered(case: tuple[str, str]) -> tuple[Any, Any]:
         name, text = case
-        input, expect = vector(text, "trace", name)
-        return expect, answer(name, input)
+        asked, expect = vector(text, "trace", name)
+        return expect, answer(name, asked)
 
     assert answer_every(((name, (name, text)) for name, text in read("trace")), answered) == 131
