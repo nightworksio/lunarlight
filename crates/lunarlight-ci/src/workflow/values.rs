@@ -110,7 +110,7 @@ pub(super) fn number(value: f64) -> String {
         return "NaN".to_owned();
     }
     if value.is_infinite() {
-        let sign = if value < 0.0 { "-" } else { "" };
+        let sign = if value.is_sign_negative() { "-" } else { "" };
         return format!("{sign}Infinity");
     }
     // Rust writes the digits rounded to the precision asked, as .NET
@@ -127,7 +127,7 @@ pub(super) fn number(value: f64) -> String {
     if !FIXED.contains(&exponent) {
         let (first, rest) = digits.split_at(1);
         let point = if rest.is_empty() { "" } else { "." };
-        let exponent_sign = if exponent < 0 { '-' } else { '+' };
+        let exponent_sign = if exponent.is_negative() { '-' } else { '+' };
         let exponent = exponent.unsigned_abs();
         return format!("{sign}{first}{point}{rest}E{exponent_sign}{exponent:02}");
     }
