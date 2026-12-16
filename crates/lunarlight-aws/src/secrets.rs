@@ -557,10 +557,7 @@ impl fmt::Display for SecretsError {
             }
             SecretsKind::TooLong => {
                 f.write_str("Secrets Manager's answer is longer than is read")?;
-                match self.long {
-                    Some(long) => write!(f, "{}", long.clause()),
-                    None => Ok(()),
-                }
+                self.long.map_or(Ok(()), |long| write!(f, "{}", long.clause()))
             }
             SecretsKind::Malformed => {
                 f.write_str("Secrets Manager's answer is not a secret's value as it writes one")
