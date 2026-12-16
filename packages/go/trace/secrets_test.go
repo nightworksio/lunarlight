@@ -24,9 +24,12 @@ const token = "hunter2-token-made-for-this-test"
 // password is the address's password, which nothing may show.
 const password = "pass-made-for-this-test"
 
+// host is the collector's host, the one part of its address that is shown.
+const host = "collector.example"
+
 // address is the collector's address, with a user and a password and a
 // token in its query.
-const address = "https://user:" + password + "@collector.example:4318/v1/traces?token=" + token
+const address = "https://user:" + password + "@" + host + ":4318/v1/traces?token=" + token
 
 // shownEvery is v as fmt and encoding/json write it, in every way a
 // caller might.
@@ -60,11 +63,11 @@ func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer endpoint.Close()
-	if endpoint.Host() != "collector.example" {
+	if endpoint.Host() != host {
 		t.Fatalf("the endpoint's host is %q", endpoint.Host())
 	}
 	heldBack(t, "the endpoint", shownEvery(endpoint))
-	if shown := fmt.Sprint(endpoint); !strings.Contains(shown, "collector.example") {
+	if shown := fmt.Sprint(endpoint); !strings.Contains(shown, host) {
 		t.Errorf("the endpoint is shown as %q, without its host", shown)
 	}
 
@@ -88,7 +91,7 @@ func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 	heldBack(t, "the export's address", shownEvery(export.URL()))
 	heldBack(t, "the export's headers", shownEvery(export.Headers()))
 	heldBack(t, "the tracer", shownEvery(tracer))
-	if export.Host() != "collector.example" || export.Records() != 1 || export.Signal() != trace.Traces {
+	if export.Host() != host || export.Records() != 1 || export.Signal() != trace.Traces {
 		t.Fatalf("the export is %v", export)
 	}
 	if export.URL().Expose() != address {

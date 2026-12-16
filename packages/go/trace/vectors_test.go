@@ -123,9 +123,11 @@ func unhexed(value any) ([]byte, error) {
 	return hex.DecodeString(text)
 }
 
-func traces(name string, given map[string]any) (any, error) {
-	spans, _ := given["spans"].([]any)
-	var drawn []byte
+// drawn is the random bytes a tracer reads to begin the spans a vector
+// says with the ids it gives them: drawnEach for each, the trace's id first
+// where the span begins a trace.
+func drawn(spans []any) ([]byte, error) {
+	var read []byte
 	for _, one := range spans {
 		span := vectors.Object(one)
 		var each []byte
@@ -141,9 +143,84 @@ func traces(name string, given map[string]any) (any, error) {
 			return nil, err
 		}
 		each = append(each, own...)
-		drawn = append(drawn, append(each, make([]byte, drawnEach-len(each))...)...)
+		read = append(read, append(each, make([]byte, drawnEach-len(each))...)...)
 	}
-	random := bytes.NewReader(drawn)
+	return read, nil
+}
+
+// parented is the context a span of a vector is begun in: none, one of the
+// spans begun before it, by its place, or one received.
+func parented(span map[string]any, begun []trace.SpanContext) (*trace.SpanContext, error) {
+	above, ok := span["parent"].(map[string]any)
+	if !ok {
+		return nil, nil
+	}
+	if place, ok := vectors.Int(above["span"]); ok {
+		return &begun[place], nil
+	}
+	return context(above)
+}
+
+// settled is the status a span of a vector ends with, where it says one.
+func settled(span map[string]any) (trace.Status, bool) {
+	switch status := span["status"].(type) {
+	case string:
+		if status == "ok" {
+			return trace.StatusOK, true
+		}
+		return trace.StatusUnset, true
+	case map[string]any:
+		words, _ := status["error"].(string)
+		return trace.ErrorStatus(words), true
+	default:
+		return trace.Status{}, false
+	}
+}
+
+// spanned is the context of the span a vector says, begun in parent at its
+// start and ended at its end on the clock at.
+func spanned(tracer *trace.Tracer, at *clock, span map[string]any, parent *trace.SpanContext) (trace.SpanContext, error) {
+	var err error
+	if at.at, err = moment(span["start"]); err != nil {
+		return trace.SpanContext{}, err
+	}
+	name, _ := span["name"].(string)
+	kind, _ := span["kind"].(string)
+	made, err := tracer.Begin(name, trace.Kind(kind), parent)
+	if err != nil {
+		return trace.SpanContext{}, err
+	}
+	if made == nil {
+		return trace.SpanContext{}, errors.New("a span was not begun")
+	}
+	told, err := attributes(span["attributes"])
+	if err != nil {
+		return trace.SpanContext{}, err
+	}
+	if err := made.Set(told...); err != nil {
+		return trace.SpanContext{}, err
+	}
+	if status, ok := settled(span); ok {
+		if err := made.SetStatus(status); err != nil {
+			return trace.SpanContext{}, err
+		}
+	}
+	stands, err := made.Context()
+	if err != nil {
+		return trace.SpanContext{}, err
+	}
+	if at.at, err = moment(span["end"]); err != nil {
+		return trace.SpanContext{}, err
+	}
+	return stands, made.End()
+}
+
+func traces(name string, given map[string]any) (any, error) {
+	spans, _ := given["spans"].([]any)
+	random, err := drawn(spans)
+	if err != nil {
+		return nil, err
+	}
 	resource, err := attributes(given["resource"])
 	if err != nil {
 		return nil, err
@@ -154,67 +231,78 @@ func traces(name string, given map[string]any) (any, error) {
 	}
 	at := &clock{}
 	service, _ := given["service"].(string)
-	tracer, err := trace.NewTracer(service, sending, redactor(), trace.Options{Resource: resource, Clock: at.now, Random: random})
+	options := trace.Options{Resource: resource, Clock: at.now, Random: bytes.NewReader(random)}
+	tracer, err := trace.NewTracer(service, sending, redactor(), options)
 	if err != nil {
 		return nil, err
 	}
 	var begun []trace.SpanContext
 	for _, one := range spans {
 		span := vectors.Object(one)
-		var parent *trace.SpanContext
-		if above, ok := span["parent"].(map[string]any); ok {
-			if place, ok := vectors.Int(above["span"]); ok {
-				parent = &begun[place]
-			} else if parent, err = context(above); err != nil {
-				return nil, err
-			}
-		}
-		if at.at, err = moment(span["start"]); err != nil {
-			return nil, err
-		}
-		spanName, _ := span["name"].(string)
-		kind, _ := span["kind"].(string)
-		made, err := tracer.Begin(spanName, trace.Kind(kind), parent)
+		parent, err := parented(span, begun)
 		if err != nil {
 			return nil, err
 		}
-		if made == nil {
-			return nil, errors.New("a span was not begun")
-		}
-		told, err := attributes(span["attributes"])
-		if err != nil {
-			return nil, err
-		}
-		if err := made.Set(told...); err != nil {
-			return nil, err
-		}
-		switch status := span["status"].(type) {
-		case string:
-			if status == "ok" {
-				err = made.SetStatus(trace.StatusOK)
-			} else {
-				err = made.SetStatus(trace.StatusUnset)
-			}
-		case map[string]any:
-			words, _ := status["error"].(string)
-			err = made.SetStatus(trace.ErrorStatus(words))
-		}
-		if err != nil {
-			return nil, err
-		}
-		stands, err := made.Context()
+		stands, err := spanned(tracer, at, span, parent)
 		if err != nil {
 			return nil, err
 		}
 		begun = append(begun, stands)
-		if at.at, err = moment(span["end"]); err != nil {
-			return nil, err
-		}
-		if err := made.End(); err != nil {
-			return nil, err
-		}
 	}
 	sent, err := tracer.Take()
+	if err != nil {
+		return nil, err
+	}
+	return written(name, sent)
+}
+
+// bounded is the bounds a histogram of a vector lists, or nil where it
+// lists none, so the meter's defaults hold.
+func bounded(instrument map[string]any) ([]float64, error) {
+	listed, ok := instrument["bounds"].([]any)
+	if !ok {
+		return nil, nil
+	}
+	bounds := []float64{}
+	for _, bound := range listed {
+		number, _ := bound.(json.Number)
+		value, err := number.Float64()
+		if err != nil {
+			return nil, err
+		}
+		bounds = append(bounds, value)
+	}
+	return bounds, nil
+}
+
+// instrumented makes on meter the instrument a vector says, and answers
+// its kind.
+func instrumented(meter *trace.Meter, instrument map[string]any) (string, error) {
+	named, _ := instrument["name"].(string)
+	description, _ := instrument["description"].(string)
+	unit, _ := instrument["unit"].(string)
+	kind, _ := instrument["kind"].(string)
+	if kind == "counter" {
+		_, err := meter.Counter(named, description, unit)
+		return kind, err
+	}
+	bounds, err := bounded(instrument)
+	if err != nil {
+		return kind, err
+	}
+	_, err = meter.Histogram(named, description, unit, bounds)
+	return kind, err
+}
+
+// held is what meter holds at the end of a step of a vector: the
+// Prometheus text where the case's directory names it, else the export it
+// takes for sending, as a vector writes it.
+func held(name string, meter *trace.Meter, sending *trace.Endpoint) (any, error) {
+	if strings.Contains(name, "/prometheus/") {
+		text, err := meter.Prometheus()
+		return text, err
+	}
+	sent, err := meter.Take(sending)
 	if err != nil {
 		return nil, err
 	}
@@ -242,28 +330,7 @@ func metrics(name string, given map[string]any) (any, error) {
 	for _, one := range instruments {
 		instrument := vectors.Object(one)
 		named, _ := instrument["name"].(string)
-		description, _ := instrument["description"].(string)
-		unit, _ := instrument["unit"].(string)
-		kind, _ := instrument["kind"].(string)
-		kinds[named] = kind
-		if kind == "counter" {
-			_, err = meter.Counter(named, description, unit)
-		} else {
-			var bounds []float64
-			if listed, ok := instrument["bounds"].([]any); ok {
-				bounds = []float64{}
-				for _, bound := range listed {
-					number, _ := bound.(json.Number)
-					value, err := number.Float64()
-					if err != nil {
-						return nil, err
-					}
-					bounds = append(bounds, value)
-				}
-			}
-			_, err = meter.Histogram(named, description, unit, bounds)
-		}
-		if err != nil {
+		if kinds[named], err = instrumented(meter, instrument); err != nil {
 			return nil, err
 		}
 	}
@@ -271,7 +338,7 @@ func metrics(name string, given map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var read []any
+	var taken []any
 	steps, _ := given["steps"].([]any)
 	for _, one := range steps {
 		step := vectors.Object(one)
@@ -284,25 +351,13 @@ func metrics(name string, given map[string]any) (any, error) {
 		if at.at, err = moment(step["time"]); err != nil {
 			return nil, err
 		}
-		if strings.Contains(name, "/prometheus/") {
-			text, err := meter.Prometheus()
-			if err != nil {
-				return nil, err
-			}
-			read = append(read, text)
-			continue
-		}
-		sent, err := meter.Take(sending)
+		kept, err := held(name, meter, sending)
 		if err != nil {
 			return nil, err
 		}
-		taken, err := written(name, sent)
-		if err != nil {
-			return nil, err
-		}
-		read = append(read, taken)
+		taken = append(taken, kept)
 	}
-	return read, nil
+	return taken, nil
 }
 
 // measured counts or measures what record says of the instrument it names.
