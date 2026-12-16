@@ -103,9 +103,10 @@ in [quality.md](quality.md).
       `&impl Clock`, as `openid::Rules::check` does; the twins and the wasm
       glue follow, and the crate doc says who reads the clock.
 - [ ] **More shared helpers.** (agent: `lunarlight-extractor`, S) One lenient
-      RFC 2822 date reader in http for `http::date` and `feed`; one URL helper
-      in http for joining against a base and stripping credentials (egress
-      `destination.rs`, feed `link.rs`), with `secret`'s string forms on top;
+      RFC 2822 date reader in http for `http::date` and `feed`; a URL joined
+      against a base by `lunarlight-url`'s `Url::join`, which egress
+      `destination.rs` and feed `link.rs` both call, and a credential
+      stripped from text by `secret::withheld`;
       the `[REDACTED]` marker pinned by `vectors/secret/`; the
       xorshift `Draw`, the poll-once `ready` and the hex helpers of the tests
       in testkit.

@@ -160,8 +160,8 @@ which is taken when; each box earns its place by P8's rule.
       `lunarlight-extractor`, L) From P9.74's type model, the types of a
       client in Rust (serde), TypeScript, PHP (classes with phpstan types)
       and Python (dataclasses), by one generator, with a guard on a name
-      that clashes with one the generator uses, the output paged into
-      files, and every file it writes parsed back by the language's own
+      that clashes with one the generator uses, a file written for each
+      type, and every file it writes parsed back by the language's own
       grammar before it is kept.
 - [ ] **P9.94 `http`: the `http` crate's types.** (agent:
       `lunarlight-extractor`, S) Behind a feature, a `Request` and a
@@ -248,8 +248,7 @@ which is taken when; each box earns its place by P8's rule.
       `Variables::required` whose error names the unset variable.
       Decided with the owner on 2026-12-15: on GitLab and Buildkite, which
       count retries from 0, the attempt is that count plus 1, so it means
-      the same on every CI. Plan and drafts:
-      `.planning/internal/handoff/agent-ci-46-47.md`.
+      the same on every CI.
 - [ ] **P9.107 `doctor`: a report's own extension.** (agent:
       `lunarlight-extractor`, S) A `Report` carries an application's own
       object beside its checks, written by every renderer that writes
@@ -282,10 +281,10 @@ which is taken when; each box earns its place by P8's rule.
 - [ ] **P9.111 `xml`: text escaped as element text needs.** (agent:
       `lunarlight-extractor`, S) An escape for element text that writes
       only `&` and `<`, leaving quotes and `>` as they are, beside the
-      escape that writes all five, in the crate and its twins, with
-      vectors. Decided with the owner on 2026-12-15.
+      escape that writes all five, in the crate, with vectors; `xml` is
+      Rust's alone (SPEC 2.3). Decided with the owner on 2026-12-15.
 - [ ] **P9.112 `crypto`: an RSA key drawn.** (agent:
-      `lunarlight-extractor`, M) `drawn(KeyKind::Rsa { bits })` in
+      `lunarlight-extractor`, M) `drawn_rsa(bits)` in
       `crypto-native`, with the platform, and in `RustCrypto`, so wasm
       targets draw one too; RustCrypto's doc says its RSA signing carries
       the Marvin timing advisory (RUSTSEC-2023-0071), so a caller signs

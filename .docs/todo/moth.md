@@ -41,8 +41,8 @@ P9.96 and P9.100. Before P10.18: P9.97.
       the kit's Spin adapters, with `egress-spin`, `store-spin`, Spin's
       SQLite and its cron trigger.
 - [ ] **P10.7 `moth-fastly`.** (M) Fastly Compute over `fastly`, with
-      `store-fastly-kv`, moving `lunarlight-moth-fastly` into a workspace
-      of its own when it takes `fastly`, as `store-fastly-kv` is.
+      `store-fastly-kv`: `lunarlight-moth-fastly` takes `fastly`, so it is a
+      workspace of its own under `standalone/`, as `store-fastly-kv` is.
 - [ ] **P10.8 `moth-lambda`.** (M) AWS Lambda over the kit's
       `aws-lambda` runtime, with `store-dynamodb`, SQS and EventBridge
       rules. The owner's choice: the kit's own runtime, not AWS's
@@ -74,9 +74,9 @@ P9.96 and P9.100. Before P10.18: P9.97.
 - [ ] **P10.15 Auth.** (L) `moth-auth`: bearer tokens by `token`, OAuth
       and OpenID Connect sign-in by `oauth` and `webhook`'s ID tokens,
       passkeys by `webauthn`, and cookie sessions with a CSRF check.
-      Left: `Bearers` and `Sessions` admitted by `App::admitting`
-      (e5480439c) in every host, with host conformance; plan in
-      `.planning/internal/handoff/agent-moth-auth.md`. Decided with the
+      `Bearers` and `Sessions` are admitted by `App::admitting` alike on
+      every host, and each host's suite serves doctor's report behind a
+      bearer token. Decided with the
       owner on 2026-12-15: a `Bearer` or `Session` guard on an app that
       wired no admission answers 500 and logs why, since it is the app's
       setup fault.

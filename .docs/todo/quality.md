@@ -574,14 +574,14 @@ Every **(owner)** item below is decided; take it as written here.
       `vectors-touched` against `origin/main`.
 - [ ] **Q10.4 SonarCloud holds 1097 open issues on `main`.** (agent: a
       fixer per language, L; **(owner)** for the quality profile)
-      `.github/scripts/sonar-open.sh` fails on any open issue, so the
-      `sonar` job has failed on every push. 650 are PHP formatting: S1808
-      (234) asks for a layout `@PER-CS` in `packages/php/tools/format.php`
-      forbids, such as an empty body's `{}` on the line of its signature,
-      and S103 (416) is a line over 120 characters, which php-cs-fixer
-      does not check. The rest are smells in TS (395 of them), Rust,
-      shell and Python, and the RFC test keys in
-      `crates/lunarlight-crypto/fixtures/` and the wasm binding's webhook
+      `.github/scripts/sonar-open.sh` fails a pull request on any open
+      issue, and `main` on a new issue or a rule past the baseline. 650
+      are PHP formatting: S1808 (234) asks for a layout `@PER-CS` in
+      `bindings/php/tests/format.php` forbids, such as an empty body's
+      `{}` on the line of its signature, and S103 (416) is a line over
+      120 characters, which php-cs-fixer does not check. The rest are
+      smells in TS (395 of them), Rust, shell and Python, and the RFC test
+      keys in `crates/lunarlight-crypto/fixtures/` and the wasm binding's webhook
       tests, which the secret rules take for real ones. Change: S1808 is
       deactivated in the SonarCloud PHP profile, since the layout is
       php-cs-fixer's; a PHP line stays within 120 characters, which the

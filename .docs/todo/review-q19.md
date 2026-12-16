@@ -212,10 +212,10 @@ reader it matches does (P9.52).
 - [ ] **Q22.14 The Gregorian calendar in TS, five times.** (S) The
       leap-year rule is written in `crypto/src/x509/fields.ts`,
       `http/src/date.ts`, `schedule/src/calendar.ts` and
-      `statement/src/own/date.ts` beside `ident`'s `realDate`, and `bytes`
-      has a `calendar.ts` no Rust crate mirrors. Change: one check, in
-      the package below them all, that each calls, and the same in Rust
-      where a crate copies it.
+      `statement/src/own/date.ts` beside `ident`'s `realDate`. Change: one
+      check, in `calendar`, the package below them all, which the
+      `lunarlight-calendar` crate mirrors, that each calls, and the same in
+      Rust where a crate copies it.
 
 ## Q23 What the re-plan of 2026-12-13 found
 
