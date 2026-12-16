@@ -161,7 +161,9 @@ others are in [L1 values](l1.md).
 - The extension's `Lunarlight\Json\…` answers every one of them over the
   crate, the canonical form among them: a text taken as the bytes it was
   read as, and what a value says told by methods, so that a dump of a
-  document or a node shows where a value is and not what it says.
+  document or a node shows where a value is and not what it says. Its
+  `JsonError`, `PointerError` and `RpcInvalid` implement
+  `Problem\Explain` where the build carries `problem`.
 
 ## L1 `lunarlight-yaml` (Rust + TS, ext)
 

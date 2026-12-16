@@ -14,6 +14,8 @@ use crate::failure;
 use crate::json::Document;
 use crate::json::tree::{Node, Tree, listed};
 use crate::number::whole;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::made_by_factories;
 
 /// A call a server received: its version, its method, whether it is
@@ -241,6 +243,20 @@ impl RpcInvalid {
     /// invalid request, to its id, or to `null` where none was read.
     pub fn reply(&self) -> String {
         self.reply.clone()
+    }
+}
+
+/// An envelope that is no JSON-RPC one turns into the problem its reader
+/// sees, under the code the caller gives it, as the crate explains it: its
+/// flaw and where it is are all the explanation reads, so the crate's is
+/// made again of them.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for RpcInvalid {
+    fn explain(&self, code: &Code) -> Problem {
+        use lunarlight_problem::Explain as _;
+        let invalid = rpc::Invalid::new(self.reason.read(), self.at, self.version.read(), None);
+        Problem::of(invalid.explain(code.held()))
     }
 }
 

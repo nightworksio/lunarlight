@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use Error;
 use Lunarlight\Json\Document;
 use Lunarlight\Json\Edits;
@@ -35,8 +36,12 @@ use Lunarlight\Json\RpcReply;
 use Lunarlight\Json\RpcRequest;
 use Lunarlight\Json\RpcVersion;
 use Lunarlight\Json\Session;
+use Lunarlight\Problem\Code;
+use Lunarlight\Problem\Explain;
+use Lunarlight\Problem\Problem;
 use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Units\TimeUnit;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use TypeError;
 use ValueError;
@@ -44,11 +49,14 @@ use ValueError;
 /**
  * The classes of `Lunarlight\Json\`, for what the vectors do not ask: the crate's bounds, a text that
  * is not UTF-8, what a value says as PHP's values, a node's key, children and pointer, the layout and
- * what refuses one, a path or a value that is not one, a refusal's fields, and the JSON-RPC classes'
- * own methods.
+ * what refuses one, a path or a value that is not one, a refusal's fields and what each refusal and
+ * each invalid envelope explains, and the JSON-RPC classes' own methods.
  */
 final class JsonClassesTest extends TestCase
 {
+    /** What to do about a text that is not whole. */
+    private const string REPAIR = 'Check the file at that line, or ask for a copy that is whole.';
+
     public function testTheBoundsAreTheCrates(): void
     {
         $limits = Tables::of('json')['LIMITS'];
@@ -393,6 +401,189 @@ final class JsonClassesTest extends TestCase
         $call->withId(1);
     }
 
+    /** @return array<string, array{Closure(): mixed, string, string, string}> */
+    public static function refusals(): array
+    {
+        $unread = ['The JSON cannot be read.', 'Nothing in the file was read.', self::REPAIR];
+        $larger = [
+            'The JSON is larger than this application takes.',
+            'The file is larger in one place than this application reads or writes.',
+            'Check that it is the file you meant, and split it if it is.',
+        ];
+        $unchanged = ['The JSON cannot be changed.', 'The file was left as it was.'];
+        $path = 'Name a value the file has, by every key and index that leads to it.';
+        $twice = [
+            'An object in the JSON has a key more than once.',
+            'Nothing was read, hashed or signed from it.',
+            'Give each member of an object a key of its own.',
+        ];
+        $uncanonical = [
+            'The JSON has no canonical form.',
+            'Nothing was hashed or signed.',
+            'Write the number as a string, which is kept as it is written.',
+        ];
+        $document = static fn(): Document => Json::parse('{"a": [1], "b": 2, "b": 3}');
+
+        return [
+            'end' => [static fn(): mixed => Json::parse(''), ...$unread],
+            'unexpected' => [static fn(): mixed => Json::parse('[1,]'), ...$unread],
+            'number' => [static fn(): mixed => Json::parse('01'), ...$unread],
+            'escape' => [static fn(): mixed => Json::parse('"\\x"'), ...$unread],
+            'surrogate' => [static fn(): mixed => Json::parse('"\\udc00"'), ...$unread],
+            'control' => [static fn(): mixed => Json::parse("\"\u{1}\""), ...$unread],
+            'trailing' => [static fn(): mixed => Json::parse('1 2'), ...$unread],
+            'too_large' => [static fn(): mixed => Json::parse('[]', new Limits()->bytes(1)), ...$larger],
+            'too_deep' => [static fn(): mixed => Json::parse('[[]]', new Limits()->depth(1)), ...$larger],
+            'no_path' => [static fn(): mixed => $document()->set(['c'], NewValue::null()), ...$unchanged, $path],
+            'mismatch' => [static fn(): mixed => $document()->set([0], NewValue::null()), ...$unchanged, $path],
+            'key_exists' => [
+                static fn(): mixed => $document()->insert([], 'a', NewValue::null()),
+                ...$unchanged,
+                'Choose a key the object does not have, or change the value it has.',
+            ],
+            'duplicate_key' => [
+                static fn(): mixed => $document()->rename(['b'], 'c'),
+                ...$unchanged,
+                'Take out the other members with that key first.',
+            ],
+            'spelling' => [
+                static fn(): mixed => $document()->set(['a'], NewValue::number('01')),
+                ...$unchanged,
+                'Spell the number as JSON does, such as 12, -0.5 or 6.02e23, and give a raw value as one JSON value'
+                    . ' with nothing around it.',
+            ],
+            'range' => [
+                static fn(): mixed => Json::parse('{"a": 1}')->set(['a'], NewValue::number('2'))->apply(''),
+                ...$unchanged,
+                'Apply the edits to the text they were planned on.',
+            ],
+            'repeated' => [static fn(): mixed => Json::parse('{"a": 1, "a": 2}')->canonical(), ...$twice],
+            'overflow' => [static fn(): mixed => Json::parse('1e400')->canonical(), ...$uncanonical],
+            'inexact' => [static fn(): mixed => Json::parse('9007199254740993')->canonical(), ...$uncanonical],
+            'not_an_object' => [
+                static fn(): mixed => Json::parseObject('[1]'),
+                'The JSON is not an object.',
+                'Nothing in the file was read.',
+                'Send one JSON object, whose members are named.',
+            ],
+        ];
+    }
+
+    /** @param Closure(): mixed $call */
+    #[DataProvider('refusals')]
+    public function testEachRefusalExplainsItselfAsTheCrateDoes(
+        Closure $call,
+        string $what,
+        string $means,
+        string $todo,
+    ): void {
+        $refused = null;
+        try {
+            $call();
+        } catch (JsonError $thrown) {
+            $refused = $thrown;
+        }
+        self::assertInstanceOf(JsonError::class, $refused);
+        $explained = self::explain($refused);
+
+        self::assertSame(
+            ['ACME_E0014', $what, $means, $todo, $refused->getMessage()],
+            [$explained->code->code, $explained->what, $explained->means, $explained->todo, $explained->detail()],
+        );
+        self::assertSame($this->dataName(), $refused->kind());
+    }
+
+    public function testEachPointerRefusedExplainsItselfAsTheCrateDoes(): void
+    {
+        $larger = [
+            'The JSON Pointer is larger than this application takes.',
+            "Name a value nearer the document's root, or raise the limits.",
+        ];
+        $unread = [
+            'The JSON Pointer could not be read.',
+            'Write it from `/`, with a `~` in a key as `~0` and a `/` as `~1`.',
+        ];
+        $refusals = [
+            'too_long' => ['/abc', new Limits()->bytes(2), ...$larger],
+            'too_deep' => ['/a/b', new Limits()->depth(1), ...$larger],
+            'rooted' => ['a', null, ...$unread],
+            'escape' => ['/~2', null, ...$unread],
+        ];
+
+        foreach ($refusals as $kind => [$text, $limits, $what, $todo]) {
+            $refused = null;
+            try {
+                Pointer::parse($text, $limits);
+            } catch (PointerError $thrown) {
+                $refused = $thrown;
+            }
+            self::assertInstanceOf(PointerError::class, $refused, $kind);
+            $explained = self::explain($refused);
+            self::assertSame(
+                [$kind, 'ACME_E0014', $what, 'Nothing is found, read or changed by it.', $todo],
+                [$refused->kind(), $explained->code->code, $explained->what, $explained->means, $explained->todo],
+            );
+            self::assertSame($refused->getMessage(), $explained->detail());
+        }
+    }
+
+    public function testEachInvalidEnvelopeExplainsItselfAsTheCrateDoes(): void
+    {
+        $requests = static fn(string $text): RpcBatched => Rpc::requests(Json::parse($text));
+        $answers = static fn(string $text): RpcBatched => Rpc::answers(Json::parse($text));
+        $flaws = [
+            'not_an_object' => [$requests('[1]'), 'Send each request or answer as one JSON object.'],
+            'repeated' => [
+                $requests('{"jsonrpc":"2.0","method":"a","method":"b","id":1}'),
+                'Give each member of the envelope a key of its own.',
+            ],
+            'version' => [
+                $requests('{"jsonrpc":"1.1","method":"ping","id":"x"}'),
+                'Write the version as "jsonrpc": "2.0", or leave it out for an envelope of 1.0.',
+            ],
+            'method' => [$requests('{"jsonrpc":"2.0","method":1}'), 'Name the method as a string.'],
+            'params' => [
+                $requests('{"jsonrpc":"2.0","method":"a","params":"b","id":1}'),
+                'Give the parameters as an array, or in 2.0 as an object; a request of 1.0 gives them always.',
+            ],
+            'id' => [
+                $requests('{"jsonrpc":"2.0","method":"a","id":{"n":1}}'),
+                'Give the id as a string, a number or null.',
+            ],
+            'outcome' => [
+                $answers('{"jsonrpc":"2.0","result":1,"error":null,"id":1}'),
+                'Answer with a result or an error, and never both.',
+            ],
+            'error' => [
+                $answers('{"jsonrpc":"2.0","error":"no","id":1}'),
+                'Give the error as an object with an integer code and a string message.',
+            ],
+            'empty' => [$requests(' [ ]'), 'Send a batch of one envelope or more.'],
+        ];
+        self::assertSame(
+            array_map(static fn(RpcFlaw $flaw): string => $flaw->value, RpcFlaw::cases()),
+            array_keys($flaws),
+        );
+
+        foreach ($flaws as $flaw => [$batched, $todo]) {
+            $invalid = $batched->items()[0];
+            self::assertInstanceOf(RpcInvalid::class, $invalid, $flaw);
+            $explained = self::explain($invalid);
+            self::assertSame(
+                [
+                    $flaw,
+                    'ACME_E0014',
+                    'The JSON-RPC envelope cannot be read.',
+                    'Nothing was called or answered by it.',
+                    $todo,
+                ],
+                [$invalid->kind(), $explained->code->code, $explained->what, $explained->means, $explained->todo],
+            );
+            self::assertStringStartsWith('the envelope is no JSON-RPC one: ', (string) $explained->detail());
+            self::assertStringEndsWith(", at byte {$invalid->at}", (string) $explained->detail());
+        }
+    }
+
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
     {
         $classes = [
@@ -419,6 +610,18 @@ final class JsonClassesTest extends TestCase
             $scope = self::class;
             self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
         }
+    }
+
+    /** `error`, explained as the problem `ACME_E0014`, through the interface alone. */
+    private static function explain(Explain $error): Problem
+    {
+        return $error->explain(Code::declare(
+            'ACME_E0014',
+            422,
+            'No file',
+            'Send another file.',
+            'https://acme.example/errors',
+        ));
     }
 
     /** What making an object of `class` from outside the extension throws, by its message. */

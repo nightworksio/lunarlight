@@ -9,6 +9,9 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Json {
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use Lunarlight\Units\TimeUnit;
     use RuntimeException;
     use SensitiveParameter;
@@ -155,9 +158,10 @@ namespace Lunarlight\Json {
 
     /**
      * Why a text is not JSON, or an edit or a canonical form not made: the reason, the byte and its
-     * line, and the limit passed. It never quotes the text. Only the extension makes one.
+     * line, and the limit passed. It never quotes the text. Only the extension makes one. Where the
+     * extension carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class JsonError extends RuntimeException
+    final class JsonError extends RuntimeException implements Explain
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -178,10 +182,19 @@ namespace Lunarlight\Json {
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
         public function kind(): string {}
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with its line as the detail.
+         */
+        public function explain(Code $code): Problem {}
     }
 
-    /** Why a text is no JSON Pointer, and where. It never quotes the text. Only the extension makes one. */
-    final class PointerError extends RuntimeException
+    /**
+     * Why a text is no JSON Pointer, and where. It never quotes the text. Only the extension makes one.
+     * Where the extension carries `problem`, it explains itself as the problem its reader sees.
+     */
+    final class PointerError extends RuntimeException implements Explain
     {
         /** What is wrong. */
         public readonly PointerKind $reason;
@@ -196,6 +209,12 @@ namespace Lunarlight\Json {
 
         /** What is wrong, in `snake_case`: the name of the kind, the same in every language. */
         public function kind(): string {}
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with the refusal's message as the detail.
+         */
+        public function explain(Code $code): Problem {}
     }
 
     /** The most a reader takes on: how many bytes, and how many arrays and objects within each other. */
@@ -874,8 +893,11 @@ namespace Lunarlight\Json {
         public function fault(): ?RpcFault {}
     }
 
-    /** An envelope that is no JSON-RPC one. */
-    final class RpcInvalid
+    /**
+     * An envelope that is no JSON-RPC one. Where the extension carries `problem`, it explains itself as
+     * the problem its reader sees.
+     */
+    final class RpcInvalid implements Explain
     {
         /** What is wrong. */
         public readonly RpcFlaw $reason;
@@ -899,6 +921,12 @@ namespace Lunarlight\Json {
 
         /** The reply a server answers it with, as compact JSON. */
         public function reply(): string {}
+
+        /**
+         * This envelope, explained as the problem `code`: what happened, what it means and what to do,
+         * with its flaw and where it is as the detail, never what it says.
+         */
+        public function explain(Code $code): Problem {}
     }
 
     /** One envelope, or a batch of them, as they were written. */

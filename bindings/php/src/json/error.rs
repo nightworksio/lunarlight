@@ -5,11 +5,13 @@ use std::convert::identity;
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use lunarlight_json::Kind;
+use lunarlight_json::{Error, Kind};
 
 use crate::entries::runtime_exception;
 use crate::failure;
 use crate::number::whole;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, made_by_factories};
 
 /// Why a text is not JSON, or why an edit or a canonical form cannot be
@@ -94,12 +96,21 @@ pub enum Reason {
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct JsonError {
     reason: Reason,
-    at: usize,
-    line: usize,
-    limit: Option<usize>,
+    refusal: Error,
+}
+
+/// A text that ends before its value, which PHP never makes of a final
+/// class of an extension with no constructor.
+impl Default for JsonError {
+    fn default() -> Self {
+        Self {
+            reason: Reason::default(),
+            refusal: Error::new(Kind::End, "", 0),
+        }
+    }
 }
 
 #[php_impl]
@@ -116,7 +127,7 @@ impl JsonError {
     /// path stops, or the key that repeats an earlier one.
     #[php(getter)]
     pub fn get_at(&self) -> i64 {
-        whole(self.at)
+        whole(self.refusal.at())
     }
 
     /// The line of the text `$at` is on, counted from 1, a line ending at
@@ -124,14 +135,17 @@ impl JsonError {
     /// the line of PHP it was made on.
     #[php(getter)]
     pub fn get_text_line(&self) -> i64 {
-        whole(self.line)
+        whole(self.refusal.line())
     }
 
     /// The limit passed: for `Reason::TooLarge` and `Reason::TooDeep`
     /// alone.
     #[php(getter)]
     pub fn get_limit(&self) -> Option<i64> {
-        self.limit.map(whole)
+        match self.refusal.reason() {
+            Kind::TooLarge { limit } | Kind::TooDeep { limit } => Some(whole(limit)),
+            _ => None,
+        }
     }
 
     /// What is wrong.
@@ -156,27 +170,32 @@ impl JsonError {
     /// which no build of the extension's own crate makes: it is made before
     /// it is known to be needed, as a closure for it would be code no
     /// refusal runs.
-    pub(crate) fn read(error: &lunarlight_json::Error) -> PhpResult<Self> {
+    pub(crate) fn read(error: &Error) -> PhpResult<Self> {
         let unknown = failure::uncased(error.kind());
-        let limit = match error.reason() {
-            Kind::TooLarge { limit } | Kind::TooDeep { limit } => Some(limit),
-            _ => None,
-        };
         let reason = Reason::try_from(error.kind()).or(Err(unknown))?;
         Ok(Self {
             reason,
-            at: error.at(),
-            line: error.line(),
-            limit,
+            refusal: *error,
         })
     }
 
     /// The crate's refusal, to be thrown, or the `Error` `read` makes of
     /// it.
-    pub(crate) fn thrown(error: lunarlight_json::Error) -> PhpException {
+    pub(crate) fn thrown(error: Error) -> PhpException {
         Self::read(&error).map_or_else(identity, |fields| {
             Made::new(fields, error.to_string()).thrown()
         })
+    }
+}
+
+/// A refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the crate explains it, with its line as the detail.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for JsonError {
+    fn explain(&self, code: &Code) -> Problem {
+        use lunarlight_problem::Explain as _;
+        Problem::of(self.refusal.explain(code.held()))
     }
 }
 
@@ -208,10 +227,20 @@ pub enum PointerKind {
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default)]
 pub struct PointerError {
     reason: PointerKind,
-    at: usize,
+    refusal: lunarlight_json::PointerError,
+}
+
+/// A pointer longer than is taken, which PHP never makes of a final class
+/// of an extension with no constructor.
+impl Default for PointerError {
+    fn default() -> Self {
+        Self {
+            reason: PointerKind::default(),
+            refusal: lunarlight_json::PointerError::new(lunarlight_json::PointerKind::TooLong, 0),
+        }
+    }
 }
 
 #[php_impl]
@@ -227,7 +256,7 @@ impl PointerError {
     /// the bound.
     #[php(getter)]
     pub fn get_at(&self) -> i64 {
-        whole(self.at)
+        whole(self.refusal.at())
     }
 
     /// What is wrong.
@@ -250,10 +279,21 @@ impl PointerError {
         let made = PointerKind::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
                 reason,
-                at: error.at(),
+                refusal: error,
             };
             Made::new(fields, error.to_string())
         });
         made.map_or(unknown, Made::thrown)
+    }
+}
+
+/// A pointer refused turns into the problem its reader sees, under the
+/// code the caller gives it, as the crate explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for PointerError {
+    fn explain(&self, code: &Code) -> Problem {
+        use lunarlight_problem::Explain as _;
+        Problem::of(self.refusal.explain(code.held()))
     }
 }
