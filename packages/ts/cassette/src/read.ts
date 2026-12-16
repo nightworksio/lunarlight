@@ -4,6 +4,7 @@ import {
     jsonMembers,
     longerThan,
     lower,
+    numbered,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
 import { hasLogin, malformed } from '@nightworksio/lunarlight-http';
@@ -107,7 +108,7 @@ export class ReadError extends Error {
     static tooLong(limit: number): ReadError {
         return new ReadError(
             'too_long',
-            `the cassette is longer than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
+            `the cassette is longer than ${numbered(limit, 'byte', 'bytes')}`,
         );
     }
 
