@@ -250,11 +250,9 @@ pub(super) const ROWS: &[Component] = &[
     // WebCrypto, through `js-sys`, `wasm-bindgen` and its futures, and
     // `send_wrapper`'s claim that a promise is awaited on the thread it was
     // made on. What WebCrypto does not carry out it hands to
-    // `crypto-rustcrypto`, an adapter of its own layer. Its test has node
-    // run the suites and the vectors in workerd, the ban it lifts.
+    // `crypto-rustcrypto`, an adapter of its own layer.
     Component {
         siblings: &["lunarlight-crypto-rustcrypto"],
-        bans: Bans::Lifts(&["std::process::Command"]),
         ..Row::new(
             "lunarlight-crypto-webcrypto",
             Layer::Values,
@@ -538,11 +536,8 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["http"]),
         ..core("lunarlight-moth-otel", Layer::MothFeatures)
     },
-    // Its test has node run the clients it writes in Python and in PHP in
-    // each language's own program, the ban it lifts.
     Component {
         outside: Some(&[]),
-        bans: Bans::Lifts(&["std::process::Command"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
@@ -550,19 +545,15 @@ pub(super) const ROWS: &[Component] = &[
     // its host's own library. A native process is served by `hyper` over
     // `tokio`, through `hyper-util`'s bridge from tokio's connections and
     // timer to hyper's, its choice of HTTP/1.1 or HTTP/2 by a connection's
-    // first bytes, and its stop that lets each connection finish. Its test
-    // of the shared suite has node serve an application in a process of its
-    // own, the ban it lifts.
+    // first bytes, and its stop that lets each connection finish.
     Component {
         outside: Some(&["http", "hyper", "hyper-util", "tokio"]),
-        bans: Bans::Lifts(&["std::process::Command"]),
         ..Row::new("lunarlight-moth-tokio", Layer::MothHosts, Role::Host)
     },
     // A Worker, through `worker`, and through the crates the kit's Workers
     // adapters reach the runtime with: `js-sys`, `wasm-bindgen` and its
     // futures, and `send_wrapper`'s claim that a value is used on the
-    // thread it was made on. Its test has node serve an application in
-    // workerd, the ban it lifts.
+    // thread it was made on.
     Component {
         outside: Some(&[
             "http",
@@ -572,16 +563,13 @@ pub(super) const ROWS: &[Component] = &[
             "wasm-bindgen-futures",
             "worker",
         ]),
-        bans: Bans::Lifts(&["std::process::Command"]),
         ..Row::new("lunarlight-moth-workers", Layer::MothHosts, Role::Host)
     },
     // A Spin component, through `wasip2`'s `wasi:http` and the world of
     // Spin's cron trigger bound by `wit-bindgen`, as the kit's Spin adapters
-    // reach their host. Its test has node serve an application in Spin, the
-    // ban it lifts.
+    // reach their host.
     Component {
         outside: Some(&["http", "wasip2", "wit-bindgen"]),
-        bans: Bans::Lifts(&["std::process::Command"]),
         ..Row::new("lunarlight-moth-spin", Layer::MothHosts, Role::Host)
     },
     // A Fastly Compute service, through `fastly`. A workspace of its own,
@@ -594,12 +582,9 @@ pub(super) const ROWS: &[Component] = &[
     },
     // An AWS Lambda function, through the runtime of `aws-lambda`, driven
     // on one thread of `tokio`'s, which the requests of its clients of
-    // `egress-reqwest` need; `jiff` reads the instant a rule fired at. Its
-    // test of the shared suite has node run a function in Lambda's runtime
-    // interface emulator, the ban it lifts.
+    // `egress-reqwest` need; `jiff` reads the instant a rule fired at.
     Component {
         outside: Some(&["http", "jiff", "tokio"]),
-        bans: Bans::Lifts(&["std::process::Command"]),
         ..Row::new("lunarlight-moth-lambda", Layer::MothHosts, Role::Host)
     },
     // Its commands: a tool that drives an application, so it stands on the

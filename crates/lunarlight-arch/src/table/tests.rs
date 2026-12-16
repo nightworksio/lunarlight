@@ -109,13 +109,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
         [
             ("lunarlight-secret", 2),
             ("lunarlight-clock", 1),
-            ("lunarlight-crypto-webcrypto", 1),
             ("lunarlight-testkit", 8),
-            ("lunarlight-moth-contract", 1),
-            ("lunarlight-moth-tokio", 1),
-            ("lunarlight-moth-workers", 1),
-            ("lunarlight-moth-spin", 1),
-            ("lunarlight-moth-lambda", 1),
             ("lunarlight-php", 1),
             ("lunarlight-check", 9)
         ],
@@ -443,13 +437,9 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
     }
     for row in moth() {
         assert!(TABLE.in_framework(row.name), "{}", row.name);
-        // A host whose test starts the runtime it serves in, and the
-        // contract, whose test runs the clients it writes in their own
-        // languages' programs, lift the one ban that keeps a process from
-        // being started.
-        let started = (row.role == Role::Host || row.name == "lunarlight-moth-contract")
-            && row.bans == Bans::Lifts(&["std::process::Command"]);
-        assert!(row.bans == Bans::Workspace || started, "{}", row.name);
+        // A test that has node start a host lifts the ban on starting a
+        // process for itself alone, and no crate of Moth lifts it.
+        assert_eq!(row.bans, Bans::Workspace, "{}", row.name);
         assert!(!row.unsafe_allowed, "{}", row.name);
         assert!(!row.stops_allowed, "{}", row.name);
         assert_eq!(row.readme, Readme::CrateDoc, "{}", row.name);
