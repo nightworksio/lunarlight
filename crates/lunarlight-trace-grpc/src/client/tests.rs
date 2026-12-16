@@ -1,5 +1,6 @@
 use std::convert::Infallible;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
@@ -11,6 +12,7 @@ use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, FakeScrub};
 use lunarlight_trace::{Endpoint, Kind, Signal, Tracing, grpc};
 use tokio::net::TcpListener;
+use tokio_rustls::TlsAcceptor;
 
 use super::*;
 
@@ -42,48 +44,101 @@ impl hyper::body::Body for Answer {
     }
 }
 
-/// A collector over HTTP/2 with prior knowledge on a port of its own, each
-/// call answered with `message` framed and the status `status`; and what
-/// it was sent.
+/// A collector over HTTP/2 on a port of its own, each call answered with a
+/// message framed and a status, through TLS where it is given an acceptor:
+/// its origin, what it was sent, how many connections it took, and the
+/// task of each, which a test may end.
+struct Collector {
+    origin: String,
+    seen: Seen,
+    accepted: Arc<AtomicUsize>,
+    connections: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
+}
+
+/// A collector over HTTP/2 with prior knowledge, each call answered with
+/// `message` framed and the status `status`; and what it was sent.
 async fn collector(message: Vec<u8>, status: &'static str) -> (String, Seen) {
+    let collector = serving(message, status, None).await;
+    (collector.origin, collector.seen)
+}
+
+/// A collector answering each call with `message` framed and the status
+/// `status`, over TLS where `tls` is given, at `localhost`.
+async fn serving(message: Vec<u8>, status: &'static str, tls: Option<TlsAcceptor>) -> Collector {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let port = listener.local_addr().unwrap().port();
+    let origin = match tls {
+        Some(_) => format!("https://localhost:{port}"),
+        None => format!("http://127.0.0.1:{port}"),
+    };
     let seen: Seen = Arc::default();
-    let kept = Arc::clone(&seen);
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let connections: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>> = Arc::default();
+    let collector = Collector {
+        origin,
+        seen: Arc::clone(&seen),
+        accepted: Arc::clone(&accepted),
+        connections: Arc::clone(&connections),
+    };
     tokio::spawn(async move {
         loop {
             let (stream, _) = listener.accept().await.unwrap();
-            let (seen, message) = (Arc::clone(&kept), message.clone());
-            let service = service_fn(move |request: hyper::Request<Incoming>| {
-                let (seen, message) = (Arc::clone(&seen), message.clone());
-                async move {
-                    let path = request.uri().path().to_owned();
-                    let (parts, incoming) = request.into_parts();
-                    let read = body::read(incoming, 1 << 20).await.unwrap();
-                    seen.lock()
-                        .unwrap()
-                        .push((path, parts.headers, read.bytes.unwrap()));
-                    let mut trailers = hyper::HeaderMap::new();
-                    trailers.insert("grpc-status", HeaderValue::from_static(status));
-                    trailers.insert("grpc-message", HeaderValue::from_static("said"));
-                    let answer = Answer {
-                        message: Some(Bytes::from(grpc::framed(&message))),
-                        trailers: Some(trailers),
-                    };
-                    let response = hyper::Response::builder()
-                        .header("content-type", "application/grpc")
-                        .body(answer)
-                        .unwrap();
-                    Ok::<_, Infallible>(response)
+            accepted.fetch_add(1, Ordering::SeqCst);
+            let (seen, message, tls) = (Arc::clone(&seen), message.clone(), tls.clone());
+            let task = tokio::spawn(async move {
+                let service = service_fn(move |request: hyper::Request<Incoming>| {
+                    let (seen, message) = (Arc::clone(&seen), message.clone());
+                    async move { Ok::<_, Infallible>(answered(request, &seen, &message, status).await) }
+                });
+                let server = server::Builder::new(TokioExecutor::new());
+                match tls {
+                    Some(tls) => {
+                        if let Ok(stream) = tls.accept(stream).await {
+                            server
+                                .serve_connection(TokioIo::new(stream), service)
+                                .await
+                                .ok();
+                        }
+                    }
+                    None => {
+                        server
+                            .serve_connection(TokioIo::new(stream), service)
+                            .await
+                            .ok();
+                    }
                 }
             });
-            tokio::spawn(
-                server::Builder::new(TokioExecutor::new())
-                    .serve_connection(TokioIo::new(stream), service),
-            );
+            connections.lock().unwrap().push(task);
         }
     });
-    (origin, seen)
+    collector
+}
+
+/// The collector's answer to `request`, which it keeps in `seen`: `message`
+/// framed, and the status `status` in its trailers.
+async fn answered(
+    request: hyper::Request<Incoming>,
+    seen: &Seen,
+    message: &[u8],
+    status: &'static str,
+) -> hyper::Response<Answer> {
+    let path = request.uri().path().to_owned();
+    let (parts, incoming) = request.into_parts();
+    let read = body::read(incoming, 1 << 20).await.unwrap();
+    seen.lock()
+        .unwrap()
+        .push((path, parts.headers, read.bytes.unwrap()));
+    let mut trailers = hyper::HeaderMap::new();
+    trailers.insert("grpc-status", HeaderValue::from_static(status));
+    trailers.insert("grpc-message", HeaderValue::from_static("said"));
+    let answer = Answer {
+        message: Some(Bytes::from(grpc::framed(message))),
+        trailers: Some(trailers),
+    };
+    hyper::Response::builder()
+        .header("content-type", "application/grpc")
+        .body(answer)
+        .unwrap()
 }
 
 fn client() -> Grpc {
@@ -206,5 +261,135 @@ async fn an_https_collector_that_does_not_answer_tls_is_not_reached() {
     assert_eq!(
         client().send(request).await.unwrap_err().unanswered(),
         UnansweredKind::Unconnected
+    );
+}
+
+/// A certificate for `localhost` made for one test, the acceptor that shows
+/// it offering `alpn`, and what a client that pins it accepts.
+fn certified(alpn: &[&[u8]]) -> (TlsAcceptor, [u8; lunarlight_native::PIN]) {
+    let made = rcgen::generate_simple_self_signed(["localhost".to_owned()]).unwrap();
+    let der = made.cert.der().clone();
+    let key = rustls::pki_types::PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
+    let pin = lunarlight_native::pin(&der);
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let mut config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![der], key.into())
+        .unwrap();
+    config.alpn_protocols = alpn.iter().map(|protocol| protocol.to_vec()).collect();
+    (TlsAcceptor::from(Arc::new(config)), pin)
+}
+
+/// A client that accepts the certificate of `pin` alone.
+fn pinned(pin: [u8; lunarlight_native::PIN]) -> Grpc {
+    Grpc::new(&Accepting {
+        pins: Some(vec![pin]),
+        ..Accepting::PUBLIC
+    })
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_collector_over_tls_is_reached_where_it_speaks_http2_alone() {
+    let (acceptor, pin) = certified(&[H2]);
+    let collector = serving(vec![0x0a, 0x02, 0x08, 0x01], "0", Some(acceptor)).await;
+    let request = Request::new(
+        Method::Post,
+        SecretText::plain(format!("{}/a.B/C", collector.origin)),
+    )
+    .header(
+        "authorization",
+        SecretText::secret(Secret::new("Bearer key".to_owned())),
+    );
+    let response = pinned(pin).send(request).await.unwrap();
+    assert_eq!(response.status, 200);
+    let (acceptor, pin) = certified(&[]);
+    let plain = serving(Vec::new(), "0", Some(acceptor)).await;
+    let request = Request::new(
+        Method::Post,
+        SecretText::plain(format!("{}/x", plain.origin)),
+    );
+    assert_eq!(
+        pinned(pin).send(request).await.unwrap_err().unanswered(),
+        UnansweredKind::Unconnected
+    );
+}
+
+#[tokio::test]
+async fn a_connection_is_kept_per_origin_and_made_again_once_it_closed() {
+    let one = serving(Vec::new(), "0", None).await;
+    let two = serving(Vec::new(), "0", None).await;
+    let grpc = client();
+    let to = |origin: &str| Request::new(Method::Post, SecretText::plain(format!("{origin}/x")));
+    grpc.send(to(&one.origin)).await.unwrap();
+    grpc.send(to(&one.origin)).await.unwrap();
+    assert_eq!(one.accepted.load(Ordering::SeqCst), 1);
+    grpc.send(to(&two.origin)).await.unwrap();
+    assert_eq!(two.seen.lock().unwrap().len(), 1);
+    assert_eq!(one.seen.lock().unwrap().len(), 2);
+    // The collector ends its connection; the next request makes another.
+    for task in one.connections.lock().unwrap().drain(..) {
+        task.abort();
+    }
+    for _ in 0..100 {
+        if grpc.connections().iter().all(|(_, send)| !send.is_closed()) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+    grpc.send(to(&one.origin)).await.unwrap();
+    assert_eq!(one.accepted.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn each_method_is_sent_as_http_spells_it() {
+    let methods = [
+        (Method::Get, HyperMethod::GET),
+        (Method::Head, HyperMethod::HEAD),
+        (Method::Post, HyperMethod::POST),
+        (Method::Put, HyperMethod::PUT),
+        (Method::Patch, HyperMethod::PATCH),
+        (Method::Delete, HyperMethod::DELETE),
+    ];
+    for (ours, hypers) in methods {
+        assert_eq!(method(ours), hypers);
+    }
+}
+
+#[test]
+fn a_secret_header_is_never_indexed_and_a_plain_one_may_be() {
+    // What the collector reads loses the mark, so the request is read as it
+    // is handed to hyper.
+    let request = Request::new(Method::Get, SecretText::plain("http://localhost/x"))
+        .header(
+            "authorization",
+            SecretText::secret(Secret::new("Bearer key".to_owned())),
+        )
+        .header("accept", SecretText::plain("application/grpc"));
+    let outgoing = outgoing(&request, "http://localhost/x".parse().unwrap()).unwrap();
+    assert!(outgoing.headers()["authorization"].is_sensitive());
+    assert!(!outgoing.headers()["accept"].is_sensitive());
+}
+
+#[tokio::test]
+async fn an_answer_as_long_as_the_request_reads_comes_back_whole() {
+    let collector = serving(vec![0x0a, 0x02, 0x08, 0x01], "0", None).await;
+    // The message framed is nine bytes.
+    let request = Request::new(
+        Method::Post,
+        SecretText::plain(format!("{}/x", collector.origin)),
+    )
+    .at_most(9);
+    let response = client().send(request).await.unwrap();
+    assert_eq!(response.body.map(|body| body.len()), Some(9));
+    let unwritable = Request::new(
+        Method::Post,
+        SecretText::plain(format!("{}/x", collector.origin)),
+    )
+    .header("x-note", SecretText::plain("a\nb"));
+    assert_eq!(
+        client().send(unwritable).await.unwrap_err().unanswered(),
+        UnansweredKind::Unsendable
     );
 }

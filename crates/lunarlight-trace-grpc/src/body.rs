@@ -85,3 +85,6 @@ pub(crate) async fn read(mut incoming: Incoming, most: usize) -> Result<Read, hy
         trailers,
     })
 }
+
+#[cfg(test)]
+mod tests;

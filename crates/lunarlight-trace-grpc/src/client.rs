@@ -217,13 +217,8 @@ where
 
 /// `request` as hyper sends it to `uri`.
 fn outgoing(request: &Request, uri: Uri) -> Result<hyper::Request<Whole>, String> {
-    let method = match request.method {
-        Method::Post => HyperMethod::POST,
-        _ => HyperMethod::from_bytes(request.method.as_str().as_bytes())
-            .map_err(|error| error.to_string())?,
-    };
     let mut outgoing = hyper::Request::builder()
-        .method(method)
+        .method(method(request.method))
         .uri(uri)
         .body(Whole::new(request.body.clone()))
         .map_err(|error| error.to_string())?;
@@ -235,6 +230,12 @@ fn outgoing(request: &Request, uri: Uri) -> Result<hyper::Request<Whole>, String
         outgoing.headers_mut().append(name, value);
     }
     Ok(outgoing)
+}
+
+/// The method hyper sends for `method`, which reads each one as HTTP spells
+/// it.
+fn method(method: Method) -> HyperMethod {
+    HyperMethod::from_bytes(method.as_str().as_bytes()).unwrap_or_default()
 }
 
 /// Whether the header `name` of `request` holds a secret, which HTTP/2's

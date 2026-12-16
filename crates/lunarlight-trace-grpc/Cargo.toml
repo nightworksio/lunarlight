@@ -31,6 +31,8 @@ tokio-rustls.workspace = true
 hyper = { workspace = true, features = ["client", "http2", "server"] }
 # The exports a test sends, and the frames it reads.
 lunarlight-trace.workspace = true
+# The certificate of a collector over TLS that a test reaches.
+rcgen.workspace = true
 # The clock and the random bytes of the tracer a test sends through.
 lunarlight-testkit = { workspace = true, features = ["clock", "rand", "trace"] }
 tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }

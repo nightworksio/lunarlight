@@ -3432,6 +3432,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-trace",
+ "rcgen",
  "rustls",
  "tokio",
  "tokio-rustls",
