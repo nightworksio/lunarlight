@@ -358,3 +358,16 @@ fn a_shape_names_each_type_within_it() {
         Vec::<&str>::new()
     );
 }
+
+#[test]
+fn a_type_names_those_of_its_tuples_unions_aliases_inline_objects_and_other_members() {
+    let model = crate::testing::everything().model().cloned().unwrap();
+    let named = |name: &str| {
+        let mut found = names(&model.definition(name).unwrap().shape);
+        found.sort_unstable();
+        found
+    };
+    assert_eq!(named("Everything"), ["Either", "Leaf", "Names"]);
+    assert_eq!(named("Either"), ["Leaf"]);
+    assert_eq!(named("Names"), Vec::<&str>::new());
+}

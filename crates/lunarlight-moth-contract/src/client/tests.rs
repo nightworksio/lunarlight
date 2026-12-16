@@ -302,3 +302,31 @@ fn a_name_of_no_word_is_kept_as_it_is() {
         "r#type"
     );
 }
+
+#[test]
+fn typescript_s_table_holds_each_kind_of_type() {
+    let files = Client::new(Language::TypeScript)
+        .files(&crate::testing::everything())
+        .unwrap();
+    let client = text(&files, "client.ts");
+    let opening = "const _TYPES: Record<string, _Shape> = ";
+    let start = client.find(opening).unwrap() + opening.len();
+    let length = client[start..].find("};\n").unwrap() + 1;
+    let table: String = client[start..start + length].split_whitespace().collect();
+    assert_eq!(
+        table,
+        concat!(
+            r#"{"Either":{"anyOf":["string",{"ref":"Leaf"}]},"#,
+            r#""Everything":{"fields":["#,
+            r#"["any","any",false],["nothing","null",false],["flag","boolean",true],"#,
+            r#"["count","integer",false],["level",{"enum":[null,true,1,"high"]},false],"#,
+            r#"["pair",{"tuple":[{"ref":"Names"},"number"]},false],"#,
+            r#"["scores",{"map":"integer"},false],["maybe",{"nullable":"string"},false],"#,
+            r#"["inner",{"shape":{"fields":[["leaf",{"ref":"Leaf"},false]]}},false]"#,
+            r#"],"rest":{"ref":"Either"}},"#,
+            r#""Leaf":{"fields":[["id","string",false]]},"#,
+            r#""Names":{"alias":{"list":"string"}}}"#
+        )
+    );
+    assert_eq!(unread(Language::TypeScript, &files), Vec::<String>::new());
+}

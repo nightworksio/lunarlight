@@ -166,15 +166,17 @@ impl Breaking {
 
 impl fmt::Display for Breaking {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // A breaking diff holds one change at least, so the first is named.
+        let first = self
+            .differences
+            .first()
+            .map(|first| format!(", the first at {} ({})", first.at, first.change.name()))
+            .unwrap_or_default();
         write!(
             f,
-            "the contract breaks a client in {} places",
+            "the contract breaks a client in {} places{first}",
             self.differences.len()
-        )?;
-        if let Some(first) = self.differences.first() {
-            write!(f, ", the first at {} ({})", first.at, first.change.name())?;
-        }
-        Ok(())
+        )
     }
 }
 

@@ -394,3 +394,12 @@ fn an_operation_read_is_taken_as_any_is() {
     let error = Contract::read(&document).unwrap_err();
     assert_eq!((error.reason(), error.at()), (Kind::Repeated, "showNote"));
 }
+
+#[test]
+fn a_schema_s_null_boolean_and_number_are_written_and_read_as_they_are() {
+    let document = crate::testing::everything().openapi("Things", "1");
+    let level = "\"level\": {\n            \"enum\": [\n              null,\n              true,\n              1,\n              \"high\"\n            ]\n          }";
+    assert!(document.contains(level), "{document}");
+    let read = Contract::read(&document).unwrap();
+    assert_eq!(read.openapi("Things", "1"), document);
+}

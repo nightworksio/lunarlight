@@ -98,3 +98,69 @@ pub(crate) fn notes() -> Contract {
         .try_fold(Contract::new(), Contract::with)
         .unwrap()
 }
+
+/// A thing of one string field.
+pub(crate) struct Leaf;
+
+impl Typed for Leaf {
+    const NAME: &str = "Leaf";
+    const SCHEMA: &str = r#"{"type": "object", "properties": {"id": {"type": "string"}}}"#;
+}
+
+/// A list of names, which is another type by a name of its own.
+pub(crate) struct Names;
+
+impl Typed for Names {
+    const NAME: &str = "Names";
+    const SCHEMA: &str = r#"{"type": "array", "items": {"type": "string"}}"#;
+}
+
+/// A string or a leaf, which no member tags.
+pub(crate) struct Either;
+
+impl Typed for Either {
+    const NAME: &str = "Either";
+    const SCHEMA: &str = r##"{"anyOf": [{"type": "string"}, {"$ref": "#/$defs/Leaf"}]}"##;
+
+    fn uses(types: &mut Types) {
+        types.add::<Leaf>();
+    }
+}
+
+/// An object of a field of each kind of type, whose other members are
+/// each an [`Either`].
+pub(crate) struct Everything;
+
+impl Typed for Everything {
+    const NAME: &str = "Everything";
+    const SCHEMA: &str = r##"{
+        "type": "object",
+        "properties": {
+            "any": {},
+            "nothing": {"type": "null"},
+            "flag": {"type": "boolean"},
+            "count": {"type": "integer"},
+            "level": {"enum": [null, true, 1, "high"]},
+            "pair": {"type": "array", "prefixItems": [{"$ref": "#/$defs/Names"}, {"type": "number"}], "items": false},
+            "scores": {"type": "object", "additionalProperties": {"type": "integer"}},
+            "maybe": {"type": ["string", "null"]},
+            "inner": {"type": "object", "properties": {"leaf": {"$ref": "#/$defs/Leaf"}}}
+        },
+        "required": ["flag"],
+        "additionalProperties": {"$ref": "#/$defs/Either"}
+    }"##;
+
+    fn uses(types: &mut Types) {
+        types.add::<Names>();
+        types.add::<Leaf>();
+        types.add::<Either>();
+    }
+}
+
+/// A contract whose types are of every kind a schema is modelled as.
+pub(crate) fn everything() -> Contract {
+    let keep = Operation::post("keep", "/things")
+        .body::<Everything>()
+        .answers::<Everything>(200);
+    Contract::new().with(keep).unwrap()
+}
