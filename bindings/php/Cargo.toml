@@ -26,6 +26,7 @@ lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-codegen = { path = "../../crates/lunarlight-codegen" }
 lunarlight-crawl = { path = "../../crates/lunarlight-crawl" }
+lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
 lunarlight-csv = { path = "../../crates/lunarlight-csv" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-ip = { path = "../../crates/lunarlight-ip" }
@@ -85,7 +86,7 @@ doctest = false
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["codegen", "csv", "json", "locale", "problem", "schedule", "sse", "trace", "yaml"]
+values = ["codegen", "crypto", "csv", "json", "locale", "problem", "schedule", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -100,6 +101,10 @@ codegen = ["dep:lunarlight-codegen", "dep:lunarlight-schema"]
 # A robots.txt and its sitemaps, read and written as the crate reads and
 # writes them, within its bounds.
 crawl = ["dep:lunarlight-crawl"]
+# Hashes, HMACs and digests of framed parts, and the encodings bytes are
+# written in, computed as the crate computes them; a key is held as a
+# secret of `secret`.
+crypto = ["dep:lunarlight-crypto", "secret"]
 # A file a person uploads or downloads, read and written as the crate
 # reads and writes it, within its bounds.
 csv = ["dep:lunarlight-csv"]
@@ -141,6 +146,7 @@ problem = [
   "backoff",
   "lunarlight-codegen?/problem",
   "lunarlight-crawl?/problem",
+  "lunarlight-crypto?/problem",
   "lunarlight-csv?/problem",
   "lunarlight-json?/problem",
   "lunarlight-jsonld?/problem",
@@ -200,6 +206,7 @@ lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-crawl = { workspace = true, optional = true }
+lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-csv = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }

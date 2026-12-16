@@ -19,6 +19,8 @@ const COMPONENTS: &[&str] = &[
     "CODEGEN",
     #[cfg(feature = "crawl")]
     "CRAWL",
+    #[cfg(feature = "crypto")]
+    "CRYPTO",
     #[cfg(feature = "csv")]
     "CSV",
     #[cfg(feature = "glob")]

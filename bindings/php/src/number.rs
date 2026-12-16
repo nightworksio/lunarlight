@@ -22,6 +22,7 @@ use crate::failure;
     feature = "backoff",
     feature = "cbor",
     feature = "crawl",
+    feature = "crypto",
     feature = "csv",
     feature = "glob",
     feature = "json",

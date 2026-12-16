@@ -8,6 +8,7 @@ use Closure;
 use Lunarlight\Backoff\Breaker;
 use Lunarlight\Backoff\Bucket;
 use Lunarlight\Codegen;
+use Lunarlight\Crypto;
 use Lunarlight\Csv;
 use Lunarlight\Ip\Address;
 use Lunarlight\Ip\Range as IpRange;
@@ -152,6 +153,23 @@ final class NoTraceShowsTest extends TestCase
             'a name of no casing' => [
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => Codegen\Language::Php->identifier(self::SECRET, 'snake', Codegen\Place::Type),
+            ],
+            'a subject in no bucket' => [static fn(): mixed => Crypto\Bucket::of('checkout', self::SECRET, 0)],
+            'a subject in a share below zero' => [
+                static fn(): mixed => Crypto\Bucket::rollout('search', self::SECRET, -1),
+            ],
+            'a key that is no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => new Crypto\SharedKey([self::SECRET]),
+            ],
+            'a key of no bytes' => [static fn(): mixed => new Crypto\SharedKey('', 'RECORD_KEY')],
+            'a message that is no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => new Crypto\SharedKey(self::SECRET)->hmac(Crypto\Hash::Sha256, [self::SECRET]),
+            ],
+            'bytes to hash that are no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => Crypto\Hash::Sha256->digest([self::SECRET]),
             ],
             'an expression that is no schedule' => [static fn(): mixed => Schedule\Cron::parse(self::SECRET)],
             'a window that is no window' => [static fn(): mixed => Schedule\Quiet::parse(self::SECRET, 'UTC')],

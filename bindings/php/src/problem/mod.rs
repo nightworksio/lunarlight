@@ -40,6 +40,7 @@ const _: fn(&(dyn Explain + 'static), &Code) -> Problem = <dyn Explain>::explain
 #[cfg(any(
     feature = "codegen",
     feature = "crawl",
+    feature = "crypto",
     feature = "csv",
     feature = "json",
     feature = "jsonld",

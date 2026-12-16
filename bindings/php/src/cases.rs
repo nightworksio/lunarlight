@@ -9,15 +9,12 @@
 //! name, as `#[php_enum]` reads a case PHP hands over, and its arguments as
 //! ext-php-rs reads a function's.
 
-#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
-use ext_php_rs::args::Arg;
 use ext_php_rs::builders::{EnumBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
-#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
-use ext_php_rs::convert::FromZval;
 #[cfg(any(
     feature = "cbor",
     feature = "codegen",
+    feature = "crypto",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -28,6 +25,7 @@ use ext_php_rs::enum_::RegisteredEnum;
 #[cfg(any(
     feature = "cbor",
     feature = "codegen",
+    feature = "crypto",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -40,6 +38,7 @@ use ext_php_rs::flags::MethodFlags;
 #[cfg(any(
     feature = "cbor",
     feature = "codegen",
+    feature = "crypto",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -49,16 +48,25 @@ use ext_php_rs::types::Zval;
 #[cfg(any(
     feature = "cbor",
     feature = "codegen",
+    feature = "crypto",
     feature = "ip",
     feature = "locale",
     feature = "units",
     feature = "webhook"
 ))]
 use ext_php_rs::zend::ExecuteData;
+#[cfg(any(
+    feature = "codegen",
+    feature = "crypto",
+    feature = "locale",
+    feature = "webhook"
+))]
+use ext_php_rs::{args::Arg, convert::FromZval};
 
 #[cfg(any(
     feature = "cbor",
     feature = "codegen",
+    feature = "crypto",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -69,6 +77,7 @@ use crate::failure;
 #[cfg(any(
     feature = "cbor",
     feature = "codegen",
+    feature = "crypto",
     feature = "glob",
     feature = "ip",
     feature = "schedule",
@@ -137,6 +146,7 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
 #[cfg(any(
     feature = "cbor",
     feature = "codegen",
+    feature = "crypto",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -165,7 +175,12 @@ pub(crate) fn text() -> Arg<'static> {
     Arg::new("text", DataType::String).sensitive()
 }
 
-#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
+#[cfg(any(
+    feature = "codegen",
+    feature = "crypto",
+    feature = "locale",
+    feature = "webhook"
+))]
 /// What `argument`, the parameter `name`, was given, as `T`.
 ///
 /// # Errors
@@ -197,7 +212,12 @@ pub(crate) fn maybe<'a, T: FromZval<'a>>(
     }
 }
 
-#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
+#[cfg(any(
+    feature = "codegen",
+    feature = "crypto",
+    feature = "locale",
+    feature = "webhook"
+))]
 /// The `TypeError` ext-php-rs throws for an argument of another type.
 pub(crate) fn invalid(name: &str) -> PhpException {
     PhpException::new(
@@ -210,6 +230,7 @@ pub(crate) fn invalid(name: &str) -> PhpException {
 #[cfg(any(
     feature = "cbor",
     feature = "codegen",
+    feature = "crypto",
     feature = "ip",
     feature = "locale",
     feature = "units",

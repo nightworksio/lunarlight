@@ -38,7 +38,7 @@ parts() {
     *) ;;
   esac
 }
-for component in backoff cbor clock codegen crawl csv glob ip json jsonld locale messageformat named problem redact schedule secret shown sse statement trace units webhook yaml; do
+for component in backoff cbor clock codegen crawl crypto csv glob ip json jsonld locale messageformat named problem redact schedule secret shown sse statement trace units webhook yaml; do
   if ! grep -q '^version.workspace = true' "crates/lunarlight-${component}/Cargo.toml"; then
     echo "php: crates/lunarlight-${component} has a version of its own, and the extension registers the workspace's" >&2
     failed=1

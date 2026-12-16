@@ -38,6 +38,7 @@ use Lunarlight\Crawl\Sitemap;
 use Lunarlight\Crawl\SitemapError;
 use Lunarlight\Crawl\Verdict;
 use Lunarlight\Crawl\WriteError;
+use Lunarlight\Crypto;
 use Lunarlight\Csv;
 use Lunarlight\Glob\Candidate;
 use Lunarlight\Glob\Capture;
@@ -231,6 +232,25 @@ final class NothingPrintsTest extends TestCase
                 ),
                 self::SHOWN,
             ],
+            // crypto: a key is held as a secret, which a dump shows redacted; parts are behind a
+            // digest, and a digest is of what it was taken of
+            Crypto\SharedKey::class => [
+                static fn(): object => new Crypto\SharedKey(self::SECRET, 'RECORD_KEY'),
+                self::SHOWN,
+            ],
+            Crypto\KeyError::class => [
+                static fn(): object => self::thrown(
+                    static fn(): mixed => Crypto\SharedKey::of(new Secret('', 'RECORD_KEY')),
+                ),
+                self::SHOWN,
+            ],
+            Crypto\Parts::class => [
+                static fn(): object => new Crypto\Parts(Crypto\Framing::Netstring, 'app/key/1')->part(self::SECRET),
+                self::SHOWN,
+            ],
+            Crypto\Digest::class => [static fn(): object => Crypto\Digest::of(self::SECRET), self::SHOWN],
+            Crypto\Bucket::class => [null, self::SHOWN],
+            Crypto\Encoding::class => [null, self::SHOWN],
             // crawl: a robots.txt and a sitemap are a site's public files, and what is read of them is
             // shown as it is. What is made here holds a credential only where nothing is read of it,
             // a comment, and a refusal shows nothing of what it refused.

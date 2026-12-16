@@ -32,7 +32,12 @@ pub(crate) fn runtime_exception() -> &'static ClassEntry {
     unsafe { registered(spl_ce_RuntimeException) }
 }
 
-#[cfg(any(feature = "cbor", feature = "locale", feature = "redact"))]
+#[cfg(any(
+    feature = "cbor",
+    feature = "crypto",
+    feature = "locale",
+    feature = "redact"
+))]
 /// SPL's `InvalidArgumentException`, for a refusal of what a caller handed
 /// over.
 pub(crate) fn invalid_argument_exception() -> &'static ClassEntry {
@@ -109,7 +114,12 @@ unsafe extern "C" {
         feature = "yaml"
     ))]
     static spl_ce_RuntimeException: *mut ClassEntry;
-    #[cfg(any(feature = "cbor", feature = "locale", feature = "redact"))]
+    #[cfg(any(
+        feature = "cbor",
+        feature = "crypto",
+        feature = "locale",
+        feature = "redact"
+    ))]
     static spl_ce_InvalidArgumentException: *mut ClassEntry;
     #[cfg(feature = "redact")]
     static spl_ce_OverflowException: *mut ClassEntry;

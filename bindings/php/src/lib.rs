@@ -17,6 +17,9 @@
 //!   cell a spreadsheet would run as a formula guarded;
 //! - `crawl`: a robots.txt read as RFC 9309 reads it, within bounds, and
 //!   sitemaps read and written;
+//! - `crypto`: hashes, HMACs under a key held as a secret, and digests of
+//!   framed parts read as buckets, each computed as every language
+//!   computes it, and bytes written and read in base64 and hex;
 //! - `glob`: globs over paths matched in bounded time, what each wildcard
 //!   took of a path and the path written back from it, and paths kept
 //!   below their root;
@@ -65,7 +68,7 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `codegen`, `crawl`, `csv`, `glob`, `ip`, `json`, `jsonld`, `named`,
+//! `cbor`, `clock`, `codegen`, `crawl`, `crypto`, `csv`, `glob`, `ip`, `json`, `jsonld`, `named`,
 //! `problem`, `schedule`, `shown`, `sse`, `units` or `yaml`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
@@ -111,6 +114,7 @@ mod bridged;
 #[cfg(any(
     feature = "cbor",
     feature = "codegen",
+    feature = "crypto",
     feature = "glob",
     feature = "ip",
     feature = "locale",
@@ -128,6 +132,8 @@ mod clock;
 mod codegen;
 #[cfg(feature = "crawl")]
 mod crawl;
+#[cfg(feature = "crypto")]
+mod crypto;
 #[cfg(feature = "csv")]
 mod csv;
 #[cfg(any(
@@ -207,6 +213,7 @@ mod named;
     feature = "backoff",
     feature = "cbor",
     feature = "crawl",
+    feature = "crypto",
     feature = "csv",
     feature = "glob",
     feature = "json",
@@ -251,6 +258,7 @@ mod statement;
     feature = "cbor",
     feature = "codegen",
     feature = "crawl",
+    feature = "crypto",
     feature = "csv",
     feature = "glob",
     feature = "ip",
