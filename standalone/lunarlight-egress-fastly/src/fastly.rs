@@ -70,11 +70,15 @@ impl Failed {
         Self(UnansweredKind::Refused, why.into())
     }
 
+    /// A request that took longer than the policy's total.
     fn timed_out() -> Self {
-        Self(
-            UnansweredKind::TimedOut,
-            "it took longer than it may".to_owned(),
-        )
+        Self(UnansweredKind::TimedOut, Policy::TOTAL_PASSED.to_owned())
+    }
+
+    /// A request whose service sent nothing back for longer than the
+    /// policy's idle.
+    fn quiet() -> Self {
+        Self(UnansweredKind::TimedOut, Policy::IDLE_PASSED.to_owned())
     }
 }
 
@@ -95,12 +99,15 @@ impl Deadline {
         }
     }
 
-    /// Whether Fastly may have stopped waiting for what was awaited for
-    /// `waited`: the moment has passed, or the wait for one part has. That
-    /// tells an answer that broke off because Fastly stopped waiting from
-    /// one that broke off by itself.
-    fn ran_out(&self, waited: Duration) -> bool {
-        self.kept().is_err() || waited >= self.wait
+    /// Why Fastly may have stopped waiting for what was awaited for
+    /// `waited`: the moment has passed, or the wait for one part has, or
+    /// nothing where neither has. That tells an answer that broke off
+    /// because Fastly stopped waiting from one that broke off by itself.
+    fn ran_out(&self, waited: Duration) -> Option<Failed> {
+        match self.kept() {
+            Err(failed) => Some(failed),
+            Ok(()) => (waited >= self.wait).then(Failed::quiet),
+        }
     }
 
     /// Why a request whose sending failed with `cause` after `waited` got no
@@ -115,8 +122,10 @@ impl Deadline {
     /// that request was still never sent, so it is safe to send again.
     fn unsent(&self, cause: &SendErrorCause, waited: Duration) -> Failed {
         let kind = unanswered(cause);
-        if kind != UnansweredKind::Unconnected && self.ran_out(waited) {
-            return Failed::timed_out();
+        if kind != UnansweredKind::Unconnected
+            && let Some(failed) = self.ran_out(waited)
+        {
+            return failed;
         }
         Failed(kind, cause.to_string())
     }
@@ -243,9 +252,9 @@ fn body(
         let length = match body.read(&mut part) {
             Ok(0) => break,
             Ok(length) => length,
-            Err(_) if deadline.ran_out(since.elapsed()) => return Err(Failed::timed_out()),
             Err(error) => {
-                return Err(Failed(UnansweredKind::Broken, error.to_string()));
+                let broken = || Failed(UnansweredKind::Broken, error.to_string());
+                return Err(deadline.ran_out(since.elapsed()).unwrap_or_else(broken));
             }
         };
         if read.push(part.get(..length).unwrap_or_default()).is_err() {
@@ -284,8 +293,10 @@ mod tests {
     #[test]
     fn a_failure_past_the_wait_that_names_no_connection_took_too_long() {
         let (deadline, limits) = quick_to_answer();
-        let Failed(kind, _) = deadline.unsent(&SendErrorCause::InternalError(None), limits.wait());
+        let Failed(kind, why) =
+            deadline.unsent(&SendErrorCause::InternalError(None), limits.wait());
         assert_eq!(kind, UnansweredKind::TimedOut);
+        assert_eq!(why, Policy::IDLE_PASSED);
         let Failed(kind, _) = deadline.unsent(&SendErrorCause::InternalError(None), Duration::ZERO);
         assert_eq!(kind, UnansweredKind::Broken);
     }

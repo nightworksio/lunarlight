@@ -202,8 +202,8 @@ impl Http for ReqwestHttp {
                     Some(total) => {
                         let timed = tokio::time::timeout(total.get(), sent).await;
                         timed.unwrap_or_else(|_| {
-                            let why = "it was not answered in the time the policy gives";
-                            Err((UnansweredKind::TimedOut, why.to_owned()))
+                            let why = Policy::TOTAL_PASSED.to_owned();
+                            Err((UnansweredKind::TimedOut, why))
                         })
                     }
                 }
@@ -294,8 +294,7 @@ async fn body(
 /// The failure of a request whose service went quiet for longer than the
 /// policy's idle.
 pub(crate) fn quiet() -> Failure {
-    let why = "nothing came back in the time the policy gives between two parts";
-    (UnansweredKind::TimedOut, why.to_owned())
+    (UnansweredKind::TimedOut, Policy::IDLE_PASSED.to_owned())
 }
 
 /// The policy alone: a client's own `Debug` shows the proxy it goes through.

@@ -99,12 +99,12 @@ impl Deadline {
         waited.extend(&self.total);
         let ready = poll(&waited);
         if ready.contains(&2) {
-            let why = "it took longer than it may";
-            return Err(Failed(UnansweredKind::TimedOut, why.to_owned()));
+            let why = Policy::TOTAL_PASSED.to_owned();
+            return Err(Failed(UnansweredKind::TimedOut, why));
         }
         if !ready.contains(&0) {
-            let why = "nothing came back in the time the policy gives between two parts";
-            return Err(Failed(UnansweredKind::TimedOut, why.to_owned()));
+            let why = Policy::IDLE_PASSED.to_owned();
+            return Err(Failed(UnansweredKind::TimedOut, why));
         }
         Ok(())
     }

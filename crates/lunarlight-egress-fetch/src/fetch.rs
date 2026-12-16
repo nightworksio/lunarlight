@@ -25,10 +25,11 @@ extern "C" {
     type Limit;
 
     #[wasm_bindgen(method, getter)]
-    fn aborted(this: &Limit) -> bool;
+    fn reason(this: &Limit) -> JsValue;
 
+    /// `then` is any function, of whatever arity it was bound down to.
     #[wasm_bindgen(js_name = setTimeout)]
-    fn set_timeout(then: &Function, milliseconds: i32) -> JsValue;
+    fn set_timeout(then: &JsValue, milliseconds: i32) -> JsValue;
 
     #[wasm_bindgen(js_name = clearTimeout)]
     fn clear_timeout(timer: &JsValue);
@@ -125,11 +126,13 @@ impl Http for FetchHttp {
 /// The timers a request is given up on by, which abort it through one
 /// signal: one for the whole, where the policy has a total, and one for the
 /// idle, set again each time something comes back. `fetch` has no clock
-/// between two parts of an answer, so this is it.
+/// between two parts of an answer, so this is it. Each aborts with why it
+/// went off, so the signal tells which one did.
 struct Timers {
     aborter: Aborter,
-    /// The aborter's `abort`, bound to it, as a timer calls it.
-    abort: Function,
+    /// The aborter's `abort`, bound to it and to why the idle ran out, as
+    /// the idle's timer calls it.
+    abort: JsValue,
     idle: i32,
     whole: Option<JsValue>,
     quiet: JsValue,
@@ -142,9 +145,13 @@ impl Timers {
     fn set(idle: i32, total: Option<i32>) -> Result<Self, JsValue> {
         let aborter = Aborter::new();
         let abort = Reflect::get(&aborter, &"abort".into())?.dyn_into::<Function>()?;
-        let abort = abort.bind0(&aborter);
+        let whole = total.map(|total| {
+            let abort = abort.bind1(&aborter, &Policy::TOTAL_PASSED.into());
+            set_timeout(&abort, total)
+        });
+        let abort = abort.bind1(&aborter, &Policy::IDLE_PASSED.into()).into();
         Ok(Self {
-            whole: total.map(|total| set_timeout(&abort, total)),
+            whole,
             quiet: set_timeout(&abort, idle),
             aborter,
             abort,
@@ -158,9 +165,11 @@ impl Timers {
         self.quiet = set_timeout(&self.abort, self.idle);
     }
 
-    /// Whether either timer went off, and the request was given up on.
-    fn ran_out(&self) -> bool {
-        self.aborter.signal().aborted()
+    /// Why the request was given up on, where either timer went off: what
+    /// that timer aborted with, which a signal holds once it is aborted and
+    /// not before.
+    fn ran_out(&self) -> Option<String> {
+        self.aborter.signal().reason().as_string()
     }
 }
 
@@ -202,12 +211,10 @@ async fn exchange(
             let said = without_url(&said.unwrap_or_default(), &asked.url());
             // `fetch` does not say whether it connected, so a request it failed on
             // may have been acted on.
-            let unanswered = if timers.ran_out() {
-                UnansweredKind::TimedOut
-            } else {
-                UnansweredKind::Broken
-            };
-            (unanswered, said)
+            match timers.ran_out() {
+                Some(why) => (UnansweredKind::TimedOut, why),
+                None => (UnansweredKind::Broken, said),
+            }
         })
 }
 

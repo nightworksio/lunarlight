@@ -117,6 +117,15 @@ impl Policy {
     /// whatever it says: four times the default, so a typing mistake in a
     /// configuration cannot have a process hold more than it has.
     pub const MOST_BODY_BYTES: usize = Self::BODY * 4;
+    /// Why a request was given up on whose service sent nothing back for
+    /// longer than [`idle`](Self::idle): what every adapter says, so that a
+    /// timeout reads the same whichever one sent the request.
+    pub const IDLE_PASSED: &str =
+        "nothing came back in the time the policy gives between two parts";
+    /// Why a request was given up on that took longer than its
+    /// [`total`](Self::total): what every adapter says, so that a timeout
+    /// reads the same whichever one sent the request.
+    pub const TOTAL_PASSED: &str = "it was not answered in the time the policy gives";
     /// The policy where nothing says otherwise: the internet alone, directly,
     /// on the word of the public authorities, with no redirect followed.
     pub const STANDARD: Self = Self {
