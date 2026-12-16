@@ -39,10 +39,12 @@
 //! Lunarlight's own gate holds its workspace: the suite runs under `cargo
 //! llvm-cov --workspace --all-features --locked`, or under the project's
 //! commands, which leave an lcov report where `--report` names it,
-//! `lcov.info` by default. A line counts as run where any instance of its
-//! function runs it, and each line none runs is named. The kit's
-//! `kit-coverage.py` reads the report, the script Lunarlight's own
-//! `coverage.sh` reads its workspace's with, which the command carries.
+//! `lcov.info` by default.
+//!
+//! A line counts as run where any instance of its function runs it, and
+//! each line none runs is named. The kit's `kit-coverage.py` reads the
+//! report, the script Lunarlight's own `coverage.sh` reads its workspace's
+//! with, which the command carries.
 //!
 //! ## mutants
 //!
@@ -52,13 +54,15 @@
 //!
 //! Every mutant of a change caught by the tests, as the kit's mutants tier
 //! takes a pull request's: the change is the one since where HEAD parts
-//! from `--base`, or everything where no base is named, and cargo-mutants
-//! is handed it as `--in-diff`, by the kit's `kit-mutants.sh`, which runs
-//! it with each test held to a bound of memory, 2 GiB or `MUTANTS_MEMORY`
-//! bytes, where `prlimit` is there to hold it. The command is `cargo
-//! mutants --workspace --no-shuffle --in-place`, the default of the kit's
-//! Rust workflow, or the words after `--`. cargo-mutants is held to its
-//! pin, and each mutant it missed or that timed out is named.
+//! from `--base`, or everything where no base is named. cargo-mutants is
+//! handed it as `--in-diff`, by the kit's `kit-mutants.sh`, which runs it
+//! with each test held to a bound of memory, 2 GiB or `MUTANTS_MEMORY`
+//! bytes, where `prlimit` is there to hold it.
+//!
+//! The command is `cargo mutants --workspace --no-shuffle --in-place`, the
+//! default of the kit's Rust workflow, or the words after `--`.
+//! cargo-mutants is held to its pin, and each mutant it missed or that
+//! timed out is named.
 //!
 //! ## fuzz
 //!
@@ -69,10 +73,12 @@
 //! Each fuzz target of the project's `fuzz/Cargo.toml` built once on the
 //! nightly toolchain and run for its seconds, 60 by default, as
 //! Lunarlight's own fuzz workflow runs its targets, by the kit's
-//! `fuzz.sh`, which the command carries: a target fails where it found an
-//! input, which it leaves in `fuzz/artifacts`, where it never started, and
-//! where it ran no input. With `--base`, only the targets the change since
-//! that commit reaches run. cargo-fuzz is held to its pin.
+//! `fuzz.sh`, which the command carries.
+//!
+//! A target fails where it found an input, which it leaves in
+//! `fuzz/artifacts`, where it never started, and where it ran no input.
+//! With `--base`, only the targets the change since that commit reaches
+//! run. cargo-fuzz is held to its pin.
 //!
 //! ## supply-chain
 //!
@@ -84,9 +90,10 @@
 //! the bans, licences and sources `cargo deny --locked check` finds by the
 //! project's `deny.toml`, and the advisories and yanked crates of every
 //! lockfile git tracks, each read by its own ecosystem's tool, by the
-//! kit's `advisories.sh`, which the command carries. Both run whatever the
-//! other found, cargo-deny and cargo-audit held to their pins. It asks the
-//! network.
+//! kit's `advisories.sh`, which the command carries.
+//!
+//! Both run whatever the other found, cargo-deny and cargo-audit held to
+//! their pins. It asks the network.
 //!
 //! ## secrets
 //!
@@ -111,11 +118,12 @@
 //! tier holds it: the runner, a command split as a shell splits words, is
 //! started over each component, handed `<vectors directory> <component>`,
 //! and what it reports is held to the files, by the kit's
-//! `kit-vectors.py`, which the command carries: every line a result, the
-//! cases exactly the files below the component's directory, each once and
-//! at least one, and every one passed, as vectors/README.md says a runner
-//! must report. The directory is `vectors` where none is named. Each
-//! component is a check of its own.
+//! `kit-vectors.py`, which the command carries.
+//!
+//! Every line is a result, the cases are exactly the files below the
+//! component's directory, each once and at least one, and every one passed,
+//! as vectors/README.md says a runner must report. The directory is
+//! `vectors` where none is named. Each component is a check of its own.
 //!
 //! ## install
 //!
@@ -153,14 +161,19 @@
 //! crate's `wrappers/`, which installs the archive released for its
 //! runner's machine, held to the SHA-256 the project pins, installs the
 //! tools each tier runs with `install`, and runs the tier in a job of its
-//! own: `forgejo.yml` is a workflow a project copies into
-//! `.forgejo/workflows/`, and `gitlab.yml` a file a project's
-//! `.gitlab-ci.yml` includes by the commit of Lunarlight it pins, whose
-//! jobs hand GitLab their Code Quality reports. A job whose push is a
-//! branch's first, with no commit before it, mutates its change since the
-//! default branch. Lunarlight's `check-wrappers` workflow runs every job of
-//! both over the kit's Rust project in `examples/ci`, in the image they
-//! name, with the command built from the commit in place of the release.
+//! own:
+//!
+//! - `forgejo.yml` is a workflow a project copies into
+//!   `.forgejo/workflows/`;
+//! - `gitlab.yml` is a file a project's `.gitlab-ci.yml` includes by the
+//!   commit of Lunarlight it pins, whose jobs hand GitLab their Code
+//!   Quality reports.
+//!
+//! A job whose push is a branch's first, with no commit before it, mutates
+//! its change since the default branch. Lunarlight's `check-wrappers`
+//! workflow runs every job of both over the kit's Rust project in
+//! `examples/ci`, in the image they name, with the command built from the
+//! commit in place of the release.
 //!
 //! ## Presets
 //!
@@ -173,16 +186,21 @@
 //!
 //! ## What it found
 //!
-//! What a tier found is one `lunarlight-doctor` report: lines on the
-//! standard output, annotations where the job runs on GitHub Actions or a
-//! CI that sets its variables, the Markdown of the step's summary where the
-//! job's CI names a file for one, as `lunarlight-ci` reads the job, and a
-//! SARIF log for code scanning where `--sarif` names a file, and GitLab's
-//! Code Quality report where `--code-quality` names one, each issue at
-//! `.gitlab-ci.yml`, since a check of the whole project points at no file. It exits 1
-//! where a check failed and 0 where none did, and 2 where it could not
-//! look, or could not write what it found: an argument it cannot read, a
-//! manifest it cannot read, or a summary or log it cannot write.
+//! What a tier found is one `lunarlight-doctor` report:
+//!
+//! - lines on the standard output;
+//! - annotations where the job runs on GitHub Actions or a CI that sets its
+//!   variables;
+//! - the Markdown of the step's summary where the job's CI names a file for
+//!   one, as `lunarlight-ci` reads the job;
+//! - a SARIF log for code scanning where `--sarif` names a file;
+//! - GitLab's Code Quality report where `--code-quality` names one, each
+//!   issue at `.gitlab-ci.yml`, since a check of the whole project points at
+//!   no file.
+//!
+//! It exits 1 where a check failed and 0 where none did, and 2 where it
+//! could not look, or could not write what it found: an argument it cannot
+//! read, a manifest it cannot read, or a summary or log it cannot write.
 //!
 //! It is a program above every layer of components, and names `ci` and
 //! `doctor`. Reaching the host is its purpose: it reads its arguments, its
