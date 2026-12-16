@@ -19,8 +19,9 @@ NativePHP mobile, because the two ship PHP in different ways.
 
 PHP has Lunarlight through the extension alone (SPEC 1.1), so NativePHP is
 not served (SPEC 1.4). Linux and Windows desktops load no shared extension,
-and a phone has no supported way to load one. macOS could, and is not
-supported either: the extension would be built for each architecture
+and a phone has no supported way to load one.
+
+macOS could, and is not supported either: the extension would be built for each architecture
 against the shipped PHP, packed into the application, signed with it and
 named in `phpIni()`, with the questions under
 [Open questions](#open-questions) unanswered, for one desktop system of
