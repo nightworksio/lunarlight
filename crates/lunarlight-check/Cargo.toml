@@ -7,7 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-publish.workspace = true
+# Never published to crates.io, at 0.1.0 or after: the command carries the
+# kit's manifest and scripts from outside the crate's directory, which a
+# package cannot hold, and ships as the archives check-release.yml builds
+# from each check-v<version> tag.
+publish = false
 
 [dependencies]
 # Where the job's CI wants the step's summary, and whether it reads
