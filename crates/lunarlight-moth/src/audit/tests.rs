@@ -129,6 +129,13 @@ fn a_field_past_its_bound_empty_or_of_a_control_character_is_refused_and_nothing
     assert_eq!(refused("u\n", "a", "t"), ("control", Some("actor")));
     assert_eq!(refused("u", "a\u{7f}", "t"), ("control", Some("action")));
     assert_eq!(refused("u", "a", "t\u{85}"), ("control", Some("target")));
+    // Text that ends a line without a line feed, or reads in another order.
+    for invisible in [
+        '\u{2028}', '\u{2029}', '\u{202a}', '\u{202e}', '\u{2066}', '\u{2069}',
+    ] {
+        let target = format!("t{invisible}");
+        assert_eq!(refused("u", "a", &target), ("control", Some("target")));
+    }
     assert_eq!(held(&kv), []);
     // Each bound holds as many bytes as it says, in UTF-8.
     let most = "é".repeat(MOST_ACTOR / 2);
@@ -307,7 +314,7 @@ fn each_field_names_itself_and_its_bound() {
             field: Field::Target
         }
         .to_string(),
-        "the audit entry's target holds a control character"
+        "the audit entry's target holds a control or invisible character"
     );
     assert!(AuditError::Taken.source().is_none());
     assert_eq!(

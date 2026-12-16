@@ -1,0 +1,15 @@
+{
+  "component": "moth",
+  "case": "audit/right-to-left-override-in-target",
+  "input": {
+    "actor": "user:7",
+    "action": "note.delete",
+    "target": "note:12\u202e",
+    "at": "2026-12-16T09:00:00Z",
+    "drawn": "0000000000000000"
+  },
+  "expect": {
+    "error": "control",
+    "field": "target"
+  }
+}

@@ -367,7 +367,8 @@
 //!
 //! An entry's actor, its action and its target are each bounded, by
 //! [`MOST_ACTOR`], [`MOST_ACTION`] and [`MOST_TARGET`] bytes. One past its
-//! bound, an empty actor or action, or one with a control character is
+//! bound, an empty actor or action, or one with a character that would
+//! not read as it is, such as a line separator or a bidi override, is
 //! refused whole rather than cut, as a log that keeps part of an entry says
 //! something else happened.
 //!

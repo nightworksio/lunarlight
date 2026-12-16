@@ -10,8 +10,8 @@
 //! sorting its keys.
 //!
 //! Each field is bounded, and an entry that holds one past its bound, an
-//! empty actor or action, or a control character, is refused rather than
-//! cut: an audit log that keeps part of what happened says something
+//! empty actor or action, or a character that would not read as it is, is
+//! refused rather than cut: an audit log that keeps part of what happened says something
 //! else happened. An actor and a target name people and things, and may
 //! be a credential, such as a token a client was named by, so each is held
 //! as a [`Secret`], which prints as redacted, and is read with
@@ -26,6 +26,7 @@ use lunarlight_clock::Clock;
 use lunarlight_json::{Options, Value, parse_unique, quote_into};
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::Secret;
+use lunarlight_shown::is_invisible;
 use lunarlight_store::{DynKv, Kv, StoreError};
 
 use crate::ids::lower_hex;
@@ -107,8 +108,10 @@ pub enum AuditError {
         /// The most bytes it holds.
         most: usize,
     },
-    /// A field holds a control character, which would let it pass for more
-    /// than one line, or for none, where an operator reads the log.
+    /// A field holds a control character, a line or paragraph separator, or
+    /// a character that shows as nothing, such as a bidi override, which
+    /// would let it pass for more than one line, for none, or for text in
+    /// another order, where an operator reads the log.
     Control {
         /// The field.
         field: Field,
@@ -174,7 +177,10 @@ impl fmt::Display for AuditError {
                 write!(f, "the audit entry's {field} is longer than {most} bytes")
             }
             Self::Control { field } => {
-                write!(f, "the audit entry's {field} holds a control character")
+                write!(
+                    f,
+                    "the audit entry's {field} holds a control or invisible character"
+                )
             }
             Self::Clock => f.write_str(
                 "the clock reads an instant the audit log cannot keep, before 1970 or past 2554",
@@ -427,7 +433,10 @@ impl Audit {
 }
 
 /// Whether `text` is one `field` keeps: not empty where it is the actor or
-/// the action, within its bound, and of no control character.
+/// the action, within its bound, and of no control character and none
+/// [`is_invisible`] names: one that shows as nothing or ends a line without
+/// being a line feed, which is `lunarlight-shown`'s list, so the log
+/// refuses what a terminal would show as an escape.
 fn fit(field: Field, text: &str) -> Result<(), AuditError> {
     if text.is_empty() && field != Field::Target {
         return Err(AuditError::Empty { field });
@@ -438,7 +447,10 @@ fn fit(field: Field, text: &str) -> Result<(), AuditError> {
             most: field.most(),
         });
     }
-    if text.chars().any(char::is_control) {
+    if text
+        .chars()
+        .any(|character| character.is_control() || is_invisible(character))
+    {
         return Err(AuditError::Control { field });
     }
     Ok(())

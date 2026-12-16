@@ -15,7 +15,7 @@ default = ["audit", "health", "limit", "problem", "schedule", "socket", "sse", "
 # `lunarlight-store`'s key-value store every instance shares, at the
 # instant the host's clock reads. On by default, as every part of an
 # application is; an application that keeps no log leaves out the store.
-audit = ["dep:lunarlight-clock", "dep:lunarlight-store"]
+audit = ["dep:lunarlight-clock", "dep:lunarlight-shown", "dep:lunarlight-store"]
 # Liveness, readiness and doctor's report: routes an application mounts,
 # whose checks are `lunarlight-doctor`'s. On by default, as every part of
 # an application is; an application that mounts none leaves out the
@@ -90,6 +90,10 @@ lunarlight-redact.workspace = true
 # The reason a piece of work failed, and an audit entry's actor and target,
 # kept with every credential withheld.
 lunarlight-secret.workspace = true
+# The characters an audit entry refuses besides the control characters:
+# the ones that show as nothing, such as a bidi override, and the line and
+# paragraph separators, so that a field reads as one line, in its order.
+lunarlight-shown = { workspace = true, optional = true }
 # The port a WebSocket's work is handed its socket through.
 lunarlight-socket = { workspace = true, optional = true }
 # The events of a stream written so that none starts a field of its own,
