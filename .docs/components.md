@@ -1,0 +1,62 @@
+# The components
+
+Each component is a crate of its own, in one of five layers. A component
+depends only on components in a lower layer, and a test fails the build
+when one does not. [SPEC.md](../SPEC.md) 2.2 says why, and the
+[specification's pages](README.md#the-specification) describe each
+component.
+
+## By layer
+
+| Layer | Components |
+|---|---|
+| base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `named` · `ip` · `cbor` · `units` · `slack` · `bytes` · `calendar` · `idna` |
+| values | `http` · `socket` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `ident` · `gitconfig` · `schema` · `url` · `crypto` (+ three adapters) |
+| engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` (+ Lambda's runtime API) · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` · `ical` · `webauthn` · `registry` · `crawl` · `jsonld` |
+| edges | `egress` (+ reqwest, tokio connections, Workers fetch, Workers connections, Spin and Fastly adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `activitypub` · `chat` |
+| proof | `testkit` · `cassette` · `doctor` |
+
+Each crate's README, under `crates/lunarlight-<name>/`, is its crate doc:
+what it does, what it refuses, and how to take it.
+
+## In PHP and TypeScript
+
+Which language carries each component. [languages.md](languages.md) says
+how the extension, the module and the packages carry them.
+
+| Component | PHP | TypeScript |
+|---|---|---|
+| `redact` · `webhook` · `statement` | extension | package, module |
+| `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crawl` · `jsonld` · `http` | extension | package |
+| `activitypub` · `cassette` · `config` · `doctor` · `forge` (+ its six families of calls) · `gateway` · `mail` · `oauth` · `crypto`'s adapter · `token` · `ident` · `webauthn` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` | | package |
+
+Every other component is Rust only, `bytes` aside, which the packages
+share. [SPEC.md](../SPEC.md) 2.3 says why each row is as it is.
+
+## Everything, or only what you need
+
+Each component can be taken alone. For all of them at once, depend on
+`lunarlight`: it re-exports every component under its short name
+(`lunarlight::redact`, `lunarlight::http`), all on by default.
+
+For a few, name them, or a whole layer:
+
+```toml
+# two components
+lunarlight = { version = "…", default-features = false, features = ["redact", "webhook"] }
+# or a layer
+# lunarlight = { version = "…", default-features = false, features = ["engines"] }
+```
+
+A release attaches `ext-lunarlight` and the WebAssembly module with every
+component they carry. To build a smaller one, name its components or a
+layer; each command prints where it wrote the result:
+
+```bash
+just ext redact,webhook
+just wasm redact
+```
+
+A TypeScript package whose component is not in the module it finds
+answers with its own code. A build of the extension without a component
+registers none of its classes.
