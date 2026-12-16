@@ -3,7 +3,9 @@
 # configuration asks for them, and Composer, with the tools that the
 # composer.lock of the directory `tools` names kept between runs, or none
 # where it is empty, as bindings/php/tests/tools.sh installs them where they
-# are missing; their platform is PHP 8.4, so every PHP shares them. With
+# are missing; their platform is PHP 8.4, so every PHP shares them. Beside
+# them are kept what nightworksio/lunarlight's composer.lock names, the
+# frameworks its adapters are tested and analysed with. With
 # `extension`, what ext-lunarlight builds with too:
 # php-config, and libclang, through which ext-php-rs reads PHP's headers and
 # which the Linux runner image does not carry. On macOS, Xcode carries it,
@@ -23,7 +25,7 @@ inputs:
     description: Whether php-config and libclang are installed, to build ext-lunarlight
     default: "false"
   tools:
-    description: The directory whose composer.lock names the tools kept between runs, or empty for none
+    description: The directory whose composer.lock names the tools kept between runs, beside the adapters' of packages/php/lunarlight, or empty for none
     default: ""
   thread-safe:
     description: Whether the PHP is built thread-safe (ZTS) rather than not (NTS)
@@ -52,5 +54,7 @@ runs:
     - if: inputs.tools != ''
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ inputs.tools }}/vendor
-        key: php-tools-${{ hashFiles(format('{0}/composer.lock', inputs.tools)) }}
+        path: |
+          ${{ inputs.tools }}/vendor
+          packages/php/lunarlight/vendor
+        key: php-tools-${{ hashFiles(format('{0}/composer.lock', inputs.tools), 'packages/php/lunarlight/composer.lock') }}
