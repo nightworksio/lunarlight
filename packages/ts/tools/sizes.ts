@@ -92,8 +92,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // carry, near 1,100 of it; a certificate and its key written in a PKCS#12 bundle, near 1,400
     // of it; a word's turns and halves are `bytes`'. A crypto error it throws says why in words of
     // `crypto`'s, the kind of a key it gives no public half of among them, and an Ed25519 key's
-    // seed is read out of its PKCS#8 by `crypto`'s reader.
-    'crypto-rustcrypto': 8_800,
+    // seed is read out of its PKCS#8 by `crypto`'s reader. Raised for an HMAC under a shared key,
+    // an RSA key drawn, and a bundle written at no fewer iterations than the floor.
+    'crypto-rustcrypto': 9_100,
     // A file's rows cut and its delimiter found within its limits, the cells of a row among them,
     // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
     // Windows-1252 by `lines`' decoders, and a text's UTF-8 is `bytes`'.
@@ -118,8 +119,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // their statuses, CI variables, merge queue and security alerts, GitHub's GraphQL mutations
     // and GitLab's query of vulnerabilities written out whole, an owner's packages and activity,
     // and a webhook's issue event, each read as the Rust crate reads it. Raised for a branch to be
-    // made held to the names git gives a branch.
-    forge: 30_700,
+    // made held to the names git gives a branch. Raised for a check's fields taken as one, a
+    // branch rule read by itself and a tree's path read as its forge writes it.
+    forge: 30_800,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
