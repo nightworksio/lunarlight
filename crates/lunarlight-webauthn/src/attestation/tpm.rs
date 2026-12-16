@@ -80,16 +80,16 @@ pub(super) async fn checked<V: Verifier + ?Sized>(
     signed: &Signed<'_>,
     trust: &Trust<'_>,
 ) -> Result<Attestation, Error> {
-    let (Some(SPECIFICATION), Some(alg), Some(x5c), Some(signature), Some(info), Some(area)) = (
+    let (Some(SPECIFICATION), Some(alg), Some(x5c), Some(signature), Some(info)) = (
         statement.ver,
         statement.alg,
         &statement.x5c,
         statement.sig,
         statement.cert_info,
-        statement.pub_area,
     ) else {
         return Err(Kind::AttestationStatement.into());
     };
+    let area = statement.pub_area.ok_or(Kind::AttestationStatement)?;
     let (own, chain) = certificates(x5c)?;
     if !fits(&own) {
         return Err(Kind::AttestationCertificate.into());
