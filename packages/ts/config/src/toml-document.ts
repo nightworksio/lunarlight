@@ -187,7 +187,7 @@ class Reader {
     /** The next character to read. */
     i = 0;
     readonly nodes: Node[] = [];
-    readonly sections: number[] = [];
+    readonly sections: [number, number][] = [];
 
     constructor(text: string) {
         this.text = text;
@@ -306,7 +306,7 @@ class Reader {
         const held = tableAt(this.nodes, opened);
         held.header = line;
         held.last = end;
-        this.sections.push(opened);
+        this.sections.push([opened, line]);
         return opened;
     }
 

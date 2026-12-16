@@ -587,7 +587,9 @@ export class Toml {
             if (how === 'header' || how === 'implicit' || how === 'item') {
                 item = how === 'item';
                 over = node;
-                at = document.runs(node)[0]?.[0] ?? this.#text.length;
+                // A table a header names, or one only named on the way to another's, has a
+                // section, and the first of them starts first.
+                at = Math.min(...document.runs(node).map(([start]) => start));
             } else if (held.shape === 'tables') {
                 item = true;
                 at = document.regionEnd(node);

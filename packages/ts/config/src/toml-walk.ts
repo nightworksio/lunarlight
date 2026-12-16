@@ -17,12 +17,19 @@ import { integer, TomlValue } from './toml-value.ts';
 export class Document {
     /** Every table and value, the file's own table first and each other in the order it is named. */
     readonly nodes: readonly Node[];
-    /** The tables a header opens, in the order the headers are written. */
-    readonly sections: readonly number[];
+    /**
+     * The tables a header opens, each with where its header's line starts, in the order the headers
+     * are written.
+     */
+    readonly sections: readonly (readonly [table: number, line: number])[];
     /** Where the file starts after a byte order mark. */
     readonly start: number;
 
-    constructor(nodes: readonly Node[], sections: readonly number[], start: number) {
+    constructor(
+        nodes: readonly Node[],
+        sections: readonly (readonly [table: number, line: number])[],
+        start: number,
+    ) {
         this.nodes = nodes;
         this.sections = sections;
         this.start = start;
@@ -178,7 +185,7 @@ export class Document {
     regionEnd(index: number): number {
         let end = this.start;
         let inside = false;
-        for (const section of this.sections) {
+        for (const [section] of this.sections) {
             if (this.within(section, index)) {
                 end = this.tableAt(section).last;
                 inside = true;
@@ -199,12 +206,12 @@ export class Document {
         const runs: [number, number][] = [];
         // The run the last section went into, while the sections that follow it are within too.
         let open: [number, number] | undefined;
-        for (const section of this.sections) {
+        for (const [section, line] of this.sections) {
             const table = this.tableAt(section);
             if (!this.within(section, index)) {
                 open = undefined;
             } else if (open === undefined) {
-                open = [table.header ?? table.last, table.last];
+                open = [line, table.last];
                 runs.push(open);
             } else {
                 open[1] = table.last;
