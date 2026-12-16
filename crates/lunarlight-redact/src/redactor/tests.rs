@@ -903,29 +903,29 @@ fn a_marker_that_names_a_secret_is_left_with_its_scheme() {
 #[test]
 fn a_value_handed_is_left_where_it_stands_alone() {
     let redactor = Redactor::builder()
-        .known(known(&["t0ken5ecret"]))
+        .known(known(&["t0ken5ecret5"]))
         .build()
         .unwrap();
-    let handing = redactor.handing(&known(&["t0ken5ecret"])).unwrap();
+    let handing = redactor.handing(&known(&["t0ken5ecret5"])).unwrap();
     assert!(!handing.shares(&redactor));
-    let text = "token: t0ken5ecret, xt0ken5ecret, t0ken5ecret=";
+    let text = "token: t0ken5ecret5, xt0ken5ecret5, t0ken5ecret5=";
     assert_eq!(
         handing.text(text),
-        "token: t0ken5ecret, x[REDACTED], [REDACTED]="
+        "token: t0ken5ecret5, x[REDACTED], [REDACTED]="
     );
     assert_eq!(
         redactor.text(text),
         "token: [REDACTED], x[REDACTED], [REDACTED]="
     );
-    let mut value = json!({ "token": "t0ken5ecret", "api_key": "xt0ken5ecret" });
+    let mut value = json!({ "token": "t0ken5ecret5", "api_key": "xt0ken5ecret5" });
     handing.value(&mut value).unwrap();
     assert_eq!(
         value,
-        json!({ "token": "t0ken5ecret", "api_key": "[REDACTED]" })
+        json!({ "token": "t0ken5ecret5", "api_key": "[REDACTED]" })
     );
     // Handing again hands these, and none of the others.
     let other = handing.handing(&known(&["other"])).unwrap();
-    assert_eq!(other.text("t0ken5ecret"), "[REDACTED]");
+    assert_eq!(other.text("t0ken5ecret5"), "[REDACTED]");
 }
 
 #[test]
