@@ -7,7 +7,7 @@ import { nearest } from '@nightworksio/lunarlight-named';
 
 import { StatementError } from './error.ts';
 import { check } from './own/check.ts';
-import { DEFAULTS, type Held } from './own/limit.ts';
+import { DEFAULTS, EARLIEST_YEAR, type Held, LATEST_YEAR } from './own/limit.ts';
 import { detect as detected, readAs } from './own/format.ts';
 import { written as answered } from './own/model.ts';
 import { notThisFormat } from './own/refused.ts';
@@ -133,7 +133,7 @@ function own(
     given: Limits | undefined,
 ): Read {
     // What a caller written in JavaScript hands over may be anything.
-    if (!whole(year) || year < -32_768 || year > 32_767) {
+    if (!whole(year) || year < EARLIEST_YEAR || year > LATEST_YEAR) {
         throw new TypeError('the year is outside what a reader reads');
     }
     const limits = held(given);

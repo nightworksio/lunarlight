@@ -29,6 +29,12 @@ export const DEFAULTS: Held = {
     depth: 64,
 };
 
+/** The earliest year a reader reads in: the Rust crate's. */
+export const EARLIEST_YEAR = -32_768;
+
+/** The latest year a reader reads in: the Rust crate's. */
+export const LATEST_YEAR = 32_767;
+
 /** What a reader is told besides the file. */
 export interface Told {
     readonly limits: Held;
