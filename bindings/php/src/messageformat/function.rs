@@ -231,12 +231,11 @@ fn called(answered: ext_php_rs::error::Result<Zval>) -> PhpResult<Result<Zval, S
         drop(ExecutorGlobals::take_exception());
         return Ok(Err(kind));
     }
-    // What the function threw is pending, and the engine throws it as it
-    // is once the call returns: what it answered beside is not read.
-    match answered {
-        Ok(answer) if !ExecutorGlobals::has_exception() => Ok(Ok(answer)),
-        _ => Err(failure::thrown()),
-    }
+    // What else the function threw is pending, and the engine throws it as
+    // it is once the call returns, in place of anything thrown here. A
+    // method that threw answers no value, which is refused as it is read,
+    // so a throw is not looked for twice.
+    answered.map(Ok).map_err(|_| failure::thrown())
 }
 
 /// An input the bridge handed out, in PHP: `['value' => …, 'options' =>
