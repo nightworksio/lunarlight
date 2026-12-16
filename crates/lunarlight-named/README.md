@@ -6,10 +6,12 @@ found again by it, and the known name a misspelt one most likely meant.
 A format, a language, a casing, a forge: a component lists the values
 it knows as an enum, writes each as one name, the same in every language
 and in the vectors, and reads a name a caller or a file wrote back into
-its value. Finding the value is the same three lines for every such set,
-and a set that writes them its own way finds a name another set would
-not. `named!` writes them once, from what the set already has: its
-values in a constant `ALL`, and a method `name` that writes one.
+its value.
+
+Finding the value is the same three lines for every such set, and a set
+that writes them its own way finds a name another set would not.
+`named!` writes them once, from what the set already has: its values in
+a constant `ALL`, and a method `name` that writes one.
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,11 +46,12 @@ bring a trait into scope to call them.
 
 A name nobody knows is refused best with the name that was meant:
 `nearest` finds it among any known names, within a `Budget` of
-edits, and `Set::nearest` among a set's. A budget and a distance are
-counted in characters, Unicode scalar values, never in bytes; only
-ASCII's letters are compared without their case; and of two names
-equally near, one the misspelt name is the start of wins, and then the
-first listed.
+edits, and `Set::nearest` among a set's.
+
+A budget and a distance are counted in characters, Unicode scalar
+values, never in bytes; only ASCII's letters are compared without their
+case; and of two names equally near, one the misspelt name is the start
+of wins, and then the first listed.
 
 ```rust
 use lunarlight_named::{Budget, nearest};
