@@ -108,7 +108,7 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
     fn within(&mut self, total: Duration) -> Option<Policy> {
         match Timeout::new(total) {
             Ok(total) => Some(Policy {
-                total,
+                total: Some(total),
                 body_most: Policy::MOST_BODY_BYTES,
                 ..Policy::STANDARD.outward(Outward::InternalAllowed)
             }),

@@ -97,7 +97,7 @@ where
     let entered = executor.enter();
     let waiting = Policy {
         idle: WAITED,
-        total: WAITED,
+        total: Some(WAITED),
         ..Policy::STANDARD
     };
     let api = client(waiting.outward(Outward::InternalAllowed)).map_err(Ended::NoClient)?;

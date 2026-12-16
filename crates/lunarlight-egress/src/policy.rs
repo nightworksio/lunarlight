@@ -25,13 +25,24 @@ pub struct Policy {
     /// until the head of its answer, its own body sent meanwhile, and
     /// between two parts of the answer's body.
     ///
-    /// A service that goes quiet is given up on before the
-    /// [`total`](Self::total) has run out. It is a [`Timeout`], so it is
-    /// never missing and never none.
+    /// It holds whether there is a [`total`](Self::total) or not, so a
+    /// service that goes quiet is given up on, and a request with no total
+    /// is still held to a timer: it may take as long as its answer keeps
+    /// coming, and no longer than this between two parts of it. It is a
+    /// [`Timeout`], so it is never missing and never none.
     pub idle: Timeout,
     /// How long a request may take, from sending it to the end of its
-    /// answer. A redirect that is followed is a request of its own.
-    pub total: Timeout,
+    /// answer, or no limit on the whole where there is none. A redirect
+    /// that is followed is a request of its own.
+    ///
+    /// None is for a request whose answer takes as long as the service
+    /// holds it, a long poll or a stream of events, which
+    /// [`without_total`](Self::without_total) sets. Such a request is still
+    /// held to [`connect`](Self::connect) and [`idle`](Self::idle), which no
+    /// policy is without, so it never waits for ever on a service that has
+    /// stopped answering; an answer that keeps coming is read until it ends
+    /// or reaches the body's ceiling.
+    pub total: Option<Timeout>,
     /// The most bytes of a response's body that are read, and never more than
     /// [`MOST_BODY_BYTES`](Self::MOST_BODY_BYTES). A request may ask for less;
     /// one that asks for no ceiling of its own reads this many, more than
@@ -111,7 +122,7 @@ impl Policy {
     pub const STANDARD: Self = Self {
         connect: Timeout::seconds::<10>(),
         idle: Timeout::seconds::<30>(),
-        total: Timeout::seconds::<30>(),
+        total: Some(Timeout::seconds::<30>()),
         body_most: Self::BODY,
         proxy: Proxy::Direct,
         proxy_basic: ProxyCredentials::OverTls,
@@ -124,6 +135,35 @@ impl Policy {
         identity: None,
         own: Vec::new(),
     };
+
+    /// The policy with no limit on how long a request takes as a whole,
+    /// for a waiting call: a long poll, or a stream of events, whose answer
+    /// takes as long as the service holds it.
+    ///
+    /// It keeps [`connect`](Self::connect) and [`idle`](Self::idle), which
+    /// every policy has: a connection still opens within the one, and
+    /// nothing may go longer than the other without coming back, so set
+    /// the idle past the longest the service stays quiet, its longest hold
+    /// or the time between two of its heartbeats. A waiting call is a
+    /// policy of its own, as a request any other way is better given up on
+    /// as a whole.
+    ///
+    /// ```
+    /// use lunarlight_egress::{Policy, Timeout};
+    ///
+    /// let waiting = Policy::STANDARD
+    ///     .idle(Timeout::seconds::<90>())
+    ///     .without_total();
+    /// assert_eq!(waiting.total, None);
+    /// assert_eq!(waiting.connect, Policy::STANDARD.connect);
+    /// ```
+    #[must_use]
+    pub fn without_total(self) -> Self {
+        Self {
+            total: None,
+            ..self
+        }
+    }
 
     /// The policy with a request let go `idle` with nothing coming back,
     /// as [`idle`](Self::idle) says.
@@ -138,10 +178,9 @@ impl Policy {
     /// adapter whose host waits for each part on a timer of its own.
     #[must_use]
     pub fn longest_wait(&self) -> Timeout {
-        if self.total.get() < self.idle.get() {
-            self.total
-        } else {
-            self.idle
+        match self.total {
+            Some(total) if total.get() < self.idle.get() => total,
+            _ => self.idle,
         }
     }
 
@@ -433,7 +472,7 @@ mod tests {
             Policy {
                 connect: Timeout::new(Duration::from_secs(10)).unwrap(),
                 idle: Timeout::new(Duration::from_secs(30)).unwrap(),
-                total: Timeout::new(Duration::from_secs(30)).unwrap(),
+                total: Some(Timeout::new(Duration::from_secs(30)).unwrap()),
                 body_most: 33_554_432,
                 proxy: Proxy::Direct,
                 proxy_basic: ProxyCredentials::OverTls,
@@ -450,35 +489,39 @@ mod tests {
     }
 
     #[test]
-    fn setting_the_idle_changes_nothing_else() {
+    fn a_policy_without_a_total_keeps_its_connect_and_its_idle() {
         let minute = Timeout::seconds::<60>();
         let policy = Policy {
             redirects: 3,
             ..Policy::STANDARD
         };
+        let waiting = policy.clone().idle(minute).without_total();
         assert_eq!(
-            policy.clone().idle(minute),
+            waiting,
             Policy {
                 idle: minute,
+                total: None,
                 ..policy
             }
         );
+        assert_eq!(waiting.connect, Policy::STANDARD.connect);
     }
 
     #[test]
     fn the_longest_wait_is_the_idle_or_a_shorter_total() {
         let seconds = |seconds| Timeout::new(Duration::from_secs(seconds)).unwrap();
-        let waits = |idle, total| {
+        let waits = |idle, total: Option<u64>| {
             Policy {
                 idle: seconds(idle),
-                total: seconds(total),
+                total: total.map(seconds),
                 ..Policy::STANDARD
             }
             .longest_wait()
         };
-        assert_eq!(waits(30, 30), seconds(30));
-        assert_eq!(waits(30, 10), seconds(10));
-        assert_eq!(waits(30, 31), seconds(30));
+        assert_eq!(waits(30, Some(30)), seconds(30));
+        assert_eq!(waits(30, Some(10)), seconds(10));
+        assert_eq!(waits(30, Some(31)), seconds(30));
+        assert_eq!(waits(30, None), seconds(30));
         assert_eq!(Policy::STANDARD.longest_wait(), seconds(30));
     }
 

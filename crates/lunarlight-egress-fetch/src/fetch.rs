@@ -85,7 +85,7 @@ extern "C" {
 #[derive(Debug, Clone)]
 pub struct FetchHttp {
     idle: Timeout,
-    total: Timeout,
+    total: Option<Timeout>,
 }
 
 /// A client that sends what `policy` allows, as far as `fetch` can keep it.
@@ -110,7 +110,7 @@ impl Http for FetchHttp {
     /// only one there is. That makes it `Send`, as the port asks, although the
     /// JavaScript values in it are not.
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        let (idle, total) = (timer_millis(self.idle), timer_millis(self.total));
+        let (idle, total) = (timer_millis(self.idle), self.total.map(timer_millis));
         SendWrapper::new(async move {
             if let Some(refused) = unsendable(&request) {
                 return Err(refused);
@@ -123,27 +123,28 @@ impl Http for FetchHttp {
 }
 
 /// The timers a request is given up on by, which abort it through one
-/// signal: one for the whole, and one for the idle, set again each time
-/// something comes back. `fetch` has no clock between two parts of an
-/// answer, so this is it.
+/// signal: one for the whole, where the policy has a total, and one for the
+/// idle, set again each time something comes back. `fetch` has no clock
+/// between two parts of an answer, so this is it.
 struct Timers {
     aborter: Aborter,
     /// The aborter's `abort`, bound to it, as a timer calls it.
     abort: Function,
     idle: i32,
-    whole: JsValue,
+    whole: Option<JsValue>,
     quiet: JsValue,
 }
 
 impl Timers {
-    /// The timers of a request that may take `total` milliseconds, and
-    /// `idle` with nothing coming back, both set from now.
-    fn set(idle: i32, total: i32) -> Result<Self, JsValue> {
+    /// The timers of a request that may take `total` milliseconds, where
+    /// there is a total, and `idle` with nothing coming back, both set from
+    /// now.
+    fn set(idle: i32, total: Option<i32>) -> Result<Self, JsValue> {
         let aborter = Aborter::new();
         let abort = Reflect::get(&aborter, &"abort".into())?.dyn_into::<Function>()?;
         let abort = abort.bind0(&aborter);
         Ok(Self {
-            whole: set_timeout(&abort, total),
+            whole: total.map(|total| set_timeout(&abort, total)),
             quiet: set_timeout(&abort, idle),
             aborter,
             abort,
@@ -166,17 +167,20 @@ impl Timers {
 /// A request that has ended leaves no timer behind to go off.
 impl Drop for Timers {
     fn drop(&mut self) {
-        clear_timeout(&self.whole);
+        if let Some(whole) = &self.whole {
+            clear_timeout(whole);
+        }
         clear_timeout(&self.quiet);
     }
 }
 
 /// What `request`, which may be sent, is answered with, within `total`
-/// milliseconds, and with nothing coming back for no more than `idle`.
+/// milliseconds where there is a total, and with nothing coming back for no
+/// more than `idle`.
 async fn exchange(
     request: &Request,
     idle: i32,
-    total: i32,
+    total: Option<i32>,
 ) -> Result<Response, (UnansweredKind, String)> {
     let unsent = |_| {
         let why = "its URL or one of its headers cannot be sent";

@@ -24,7 +24,8 @@
 //! - [`Policy`], what a request may do, with [`Timeout`], how long a
 //!   connection, a request or a pause in its answer is waited for, which
 //!   is more than no time, `lunarlight_clock`'s, which every adapter holds
-//!   its timers to,
+//!   its timers to; a waiting call, a long poll or a stream, has no total
+//!   ([`Policy::without_total`]) and is still held to the others,
 //!   [`Proxy`], with [`ProxyCredentials`], whether a proxy reached in the
 //!   clear may be told who asks, which it is not by default, and
 //!   [`Policy::proxy_at`], a proxy's URL read as that says, a [`ProxyAt`]

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use fastly::backend::BackendCreationError;
 use fastly::http::{HeaderName, HeaderValue};
 use fastly::{Backend, Body};
-use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
+use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept};
 use lunarlight_http::{
     Capped, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
 };
@@ -28,7 +28,7 @@ const PART: usize = 1 << 16;
 #[derive(Debug, Clone)]
 pub struct FastlyHttp {
     limits: Limits,
-    total: Duration,
+    total: Option<Duration>,
 }
 
 /// A client that sends what `policy` allows, as far as Fastly can keep it.
@@ -43,7 +43,7 @@ pub struct FastlyHttp {
 pub fn client(policy: Policy) -> Result<Egress<FastlyHttp, NoResolver>, Unkept> {
     let http = FastlyHttp {
         limits: Limits::of(&policy),
-        total: policy.total.get(),
+        total: policy.total.map(Timeout::get),
     };
     Egress::hosted(http, policy)
 }
@@ -122,7 +122,7 @@ impl FastlyHttp {
         sent.set_body(request.body.clone());
         let now = Instant::now();
         let deadline = Deadline {
-            end: now.checked_add(self.total),
+            end: self.total.and_then(|total| now.checked_add(total)),
             wait: self.limits.wait(),
         };
         let mut answer = sent.send(backend).map_err(|error| {

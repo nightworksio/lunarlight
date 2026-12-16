@@ -147,15 +147,18 @@ fn proxied<'p>(proxies: &'p Proxies, (scheme, host, port): To<'_>) -> Option<&'p
 /// What every client of `policy` is built from. A redirect is the answer:
 /// whether it is followed is for what checks the next host. Each read of a
 /// connection waits no longer than the policy's idle, so a service that
-/// goes quiet is given up on before the total has run out.
+/// goes quiet is given up on, whether or not the policy has a total.
 fn builder(policy: &Policy, tls: &ClientConfig) -> reqwest::ClientBuilder {
-    reqwest::Client::builder()
+    let builder = reqwest::Client::builder()
         .tls_backend_preconfigured(tls.clone())
         .https_only(policy.pins.is_some())
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(policy.connect.get())
-        .read_timeout(policy.idle.get())
-        .timeout(policy.total.get())
+        .read_timeout(policy.idle.get());
+    match policy.total {
+        Some(total) => builder.timeout(total.get()),
+        None => builder,
+    }
 }
 
 /// A resolver that answers every name with the addresses a request is held
@@ -189,15 +192,21 @@ impl Http for ReqwestHttp {
         let answered = match tunnelled {
             None => exchange(client, request, None, self.policy.idle.get()).await,
             // reqwest's own clock is not on a tunnel's request, so this one
-            // is, over the whole of it, its body read included.
+            // is, over the whole of it, its body read included, where the
+            // policy has a total.
             Some(via) => {
                 let tunnel = Some((&self.tunnels, via));
                 let sent = exchange(client, request, tunnel, self.policy.idle.get());
-                let timed = tokio::time::timeout(self.policy.total.get(), sent).await;
-                timed.unwrap_or_else(|_| {
-                    let why = "it was not answered in the time the policy gives";
-                    Err((UnansweredKind::TimedOut, why.to_owned()))
-                })
+                match self.policy.total {
+                    None => sent.await,
+                    Some(total) => {
+                        let timed = tokio::time::timeout(total.get(), sent).await;
+                        timed.unwrap_or_else(|_| {
+                            let why = "it was not answered in the time the policy gives";
+                            Err((UnansweredKind::TimedOut, why.to_owned()))
+                        })
+                    }
+                }
             }
         };
         answered.map_err(|(unanswered, why)| HttpError::new(unanswered, &url, why))

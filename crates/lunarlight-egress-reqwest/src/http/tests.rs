@@ -333,7 +333,7 @@ async fn a_request_is_given_no_more_time_than_the_policy_gives() {
     let within = |connect, total| {
         http(Policy {
             connect: Timeout::new(connect).unwrap(),
-            total: Timeout::new(total).unwrap(),
+            total: Some(Timeout::new(total).unwrap()),
             ..Policy::STANDARD.outward(Outward::InternalAllowed)
         })
     };
@@ -371,14 +371,11 @@ async fn pausing(parts: usize, pause: Duration, then: Duration) -> u16 {
 }
 
 #[tokio::test]
-async fn a_service_that_goes_quiet_is_given_up_on_at_the_idle_and_not_before() {
+async fn a_request_with_no_total_is_given_up_on_at_the_idle_and_not_before() {
     let hour = Duration::from_secs(3600);
-    let idle = Duration::from_millis(300);
-    let quiet = http(Policy {
-        idle: Timeout::new(idle).unwrap(),
-        total: Timeout::new(hour).unwrap(),
-        ..Policy::STANDARD.outward(Outward::InternalAllowed)
-    });
+    let idle = Timeout::new(Duration::from_millis(300)).unwrap();
+    let waiting = Policy::STANDARD.outward(Outward::InternalAllowed);
+    let quiet = http(waiting.idle(idle).without_total());
     // It takes the request and never answers it.
     let url = format!("http://127.0.0.1:{}/", taking(hour).await);
     assert_eq!(got(&quiet, &url).await, UnansweredKind::TimedOut);

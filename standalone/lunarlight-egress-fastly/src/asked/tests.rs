@@ -281,7 +281,7 @@ fn the_limits_are_a_policy_s_rounded_up_and_held_to_what_fastly_counts() {
     let policy = |connect: Duration, idle: Duration, total: Duration| Policy {
         connect: Timeout::new(connect).unwrap(),
         idle: Timeout::new(idle).unwrap(),
-        total: Timeout::new(total).unwrap(),
+        total: Some(Timeout::new(total).unwrap()),
         ..Policy::STANDARD
     };
     let limits = Limits::of(&policy(

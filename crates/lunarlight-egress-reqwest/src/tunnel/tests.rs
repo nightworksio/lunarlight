@@ -277,7 +277,7 @@ async fn a_tunnel_is_given_the_policy_s_time_to_open_and_its_request_the_policy_
     };
     let (port, _told) = proxy(at.acceptor(None), "200 OK", stalled).await;
     let policy = Policy {
-        total: Timeout::new(Duration::from_millis(300)).unwrap(),
+        total: Some(Timeout::new(Duration::from_millis(300)).unwrap()),
         ..through(port, &[&at, &host])
     };
     let unfinished = sent(policy, "https://service.example/").await.unwrap_err();
@@ -289,10 +289,9 @@ async fn a_tunnel_is_given_the_policy_s_time_to_open_and_its_request_the_policy_
 }
 
 #[tokio::test]
-async fn a_tunnel_s_request_is_given_up_on_once_its_service_goes_quiet() {
+async fn a_tunnel_s_request_with_no_total_is_given_up_on_once_its_service_goes_quiet() {
     let at = certificate_for("127.0.0.1");
     let host = certificate();
-    let hour = Timeout::new(Duration::from_secs(3600)).unwrap();
     let brief = Timeout::new(Duration::from_millis(300)).unwrap();
     // The one says nothing once asked, the other stops between two parts.
     for answer in ["", "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nab"] {
@@ -302,11 +301,7 @@ async fn a_tunnel_s_request_is_given_up_on_once_its_service_goes_quiet() {
             stalls: true,
         };
         let (port, _told) = proxy(at.acceptor(None), "200 OK", quiet).await;
-        let policy = Policy {
-            idle: brief,
-            total: hour,
-            ..through(port, &[&at, &host])
-        };
+        let policy = through(port, &[&at, &host]).idle(brief).without_total();
         let unfinished = sent(policy, "https://service.example/").await.unwrap_err();
         assert_eq!(
             unfinished.unanswered(),

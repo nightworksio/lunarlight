@@ -5,7 +5,7 @@ use std::future::{Future, poll_fn};
 use std::task::Poll;
 use std::time::Duration;
 
-use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
+use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept};
 use lunarlight_http::{
     Capped, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
 };
@@ -32,7 +32,7 @@ const PART: u64 = 1 << 16;
 pub struct SpinHttp {
     connect: Duration,
     idle: Duration,
-    total: Duration,
+    total: Option<Duration>,
 }
 
 /// A client that sends what `policy` allows, as far as the host can keep it.
@@ -48,7 +48,7 @@ pub fn client(policy: Policy) -> Result<Egress<SpinHttp, NoResolver>, Unkept> {
     let http = SpinHttp {
         connect: policy.connect.get(),
         idle: policy.idle.get(),
-        total: policy.total.get(),
+        total: policy.total.map(Timeout::get),
     };
     Egress::hosted(http, policy)
 }
@@ -81,10 +81,10 @@ impl From<ErrorCode> for Failed {
     }
 }
 
-/// The moment by which a request must have been answered to its end, and
-/// how long it may wait for any one thing on the way.
+/// The moment by which a request must have been answered to its end,
+/// where it has one, and how long it may wait for any one thing on the way.
 struct Deadline {
-    total: Pollable,
+    total: Option<Pollable>,
     idle: Duration,
 }
 
@@ -95,8 +95,10 @@ impl Deadline {
     /// never end.
     fn wait(&self, awaited: &Pollable) -> Result<(), Failed> {
         let quiet = subscribe_duration(nanoseconds(self.idle));
-        let ready = poll(&[awaited, &self.total, &quiet]);
-        if ready.contains(&1) {
+        let mut waited = vec![awaited, &quiet];
+        waited.extend(&self.total);
+        let ready = poll(&waited);
+        if ready.contains(&2) {
             let why = "it took longer than it may";
             return Err(Failed(UnansweredKind::TimedOut, why.to_owned()));
         }
@@ -120,7 +122,9 @@ impl SpinHttp {
         let _ = options.set_first_byte_timeout(Some(nanoseconds(self.idle)));
         let _ = options.set_between_bytes_timeout(Some(nanoseconds(self.idle)));
         let deadline = Deadline {
-            total: subscribe_duration(nanoseconds(self.total)),
+            total: self
+                .total
+                .map(|total| subscribe_duration(nanoseconds(total))),
             idle: self.idle,
         };
         let coming = handle(outgoing, Some(options))?;
