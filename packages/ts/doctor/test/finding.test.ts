@@ -103,6 +103,22 @@ test('a finding is made by its status and given more without being changed', () 
         'mend',
     ]);
 
+    for (const status of STATUSES) {
+        const said = Finding.said(status, 'x is above its default; set it back.');
+        expect([said.status, said.what, said.means, said.todo, said.location]).toEqual([
+            status,
+            'x is above its default; set it back.',
+            undefined,
+            undefined,
+            undefined,
+        ]);
+        expect(said.evidence).toEqual([]);
+    }
+    expect(Finding.said('ok', 'fine')).toEqual(ok);
+    expect(JSON.stringify(Finding.said('fail', 'broken; mend it'))).toBe(
+        '{"status":"fail","what":"broken; mend it","means":null,"todo":null,"location":null,"evidence":[]}',
+    );
+
     const location = Location.atLine('app.toml', 3);
     const more = ok
         .withMeans('means')

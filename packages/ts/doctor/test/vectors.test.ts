@@ -17,14 +17,14 @@ const CHECK = {
 
 test('every vector is answered', async () => {
     const vectors = vectorsOf('doctor');
-    expect(vectors.length).toBeGreaterThanOrEqual(15);
+    expect(vectors.length).toBeGreaterThanOrEqual(16);
     expect(await failures(vectors, answer)).toEqual([]);
 });
 
 test('a vector that asks what no report holds is refused', () => {
     const report = (check: object) => () => answer({ name: 'doctor', checks: [check] });
     expect(report({ ...CHECK, status: 'error' })).toThrow('error is no status');
-    expect(report({ ...CHECK, todo: null })).toThrow('undefined is no text');
+    expect(report({ ...CHECK, todo: 7 })).toThrow('7 is no text');
     expect(report({ ...CHECK, to_do: 'todo' })).toThrow('does not know how to answer to_do');
     const location = { file: 'a', line: '3', column: null };
     expect(report({ ...CHECK, location })).toThrow('"3" is no count');

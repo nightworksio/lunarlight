@@ -151,9 +151,10 @@ type Told = 'means' | 'todo' | 'location' | 'evidence';
  * What one check found: how it came out, what was found, what that means and what to do about it.
  *
  * The three sentences are separate because their readers are: `what` is the fact, `means` the
- * consequence, `todo` the repair. A finding that warns or fails cannot be made without all three,
- * since a problem that does not say what to do is a dead end. A finding is never changed: each
- * `with…` gives a new one.
+ * consequence, `todo` the repair. A finding that warns or fails is made with all three, since a
+ * problem that does not say what to do is a dead end; a check that already says each finding in
+ * one sentence, the fact with its consequence and its repair, makes it with {@link Finding.said}.
+ * A finding is never changed: each `with…` gives a new one.
  */
 export class Finding {
     readonly status: Status;
@@ -180,6 +181,17 @@ export class Finding {
     /** The check did not run, and `what` says why, so its silence is not taken for a pass. */
     static skip(what: string): Finding {
         return new Finding('skip', what);
+    }
+
+    /**
+     * A finding of `status` said in the one `sentence`, with no `means` and no `todo`. For a
+     * warning or a failure the sentence carries all three, as in "`render.fuel` is set above its
+     * default, so a template may run longer; set it back where nothing needs it.", and every
+     * renderer writes it as the finding's `what`. It is for checks written as sentences and for a
+     * status the caller works out; `said('ok', what)` is `ok(what)`, and so for a skip.
+     */
+    static said(status: Status, sentence: string): Finding {
+        return new Finding(status, sentence);
     }
 
     /** It holds, at a cost or a risk worth knowing. */

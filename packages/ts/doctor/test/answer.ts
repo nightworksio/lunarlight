@@ -4,8 +4,10 @@ import {
     Finding,
     Location,
     Report,
+    STATUSES,
     STEP_SUMMARY,
     Secret,
+    type Status,
     SecretText,
 } from '../src/index.ts';
 
@@ -37,25 +39,20 @@ function evidence(seen: Fields): Evidence {
     return Evidence.shown(text(name), new SecretText(segments));
 }
 
-/** The finding a check of a vector describes. */
+/**
+ * The finding a check of a vector describes: made with its status and its `what`, and told its
+ * `means` and its `todo` where it has them, so one said in one sentence and one said in three are
+ * both made as a caller makes them.
+ */
 function finding(checked: Fields): Finding {
     const what = text(checked['what']);
     const means = given(checked['means']);
     const todo = given(checked['todo']);
     const status = text(checked['status']);
-    let found =
-        status === 'ok'
-            ? Finding.ok(what)
-            : status === 'skip'
-              ? Finding.skip(what)
-              : status === 'warn'
-                ? Finding.warn(what, text(means), text(todo))
-                : status === 'fail'
-                  ? Finding.fail(what, text(means), text(todo))
-                  : undefined;
-    if (found === undefined) {
+    if (!STATUSES.includes(status as Status)) {
         throw new TypeError(`${status} is no status`);
     }
+    let found = Finding.said(status as Status, what);
     if (means !== undefined) {
         found = found.withMeans(means);
     }

@@ -28,8 +28,10 @@ process.exitCode = report.exitCode(FAILURES);
 ```
 
 - A `Finding` is `ok`, `warn`, `fail` or `skip`. One that warns or fails
-  cannot be made without what it means and what to do, since a problem that
-  does not say what to do is a dead end.
+  is made with what it means and what to do, since a problem that does not
+  say what to do is a dead end; a check written as sentences says all three
+  in one, `Finding.said('warn', sentence)`, which every renderer writes as
+  its `what`.
 - `Evidence` is what a check saw. Its value is a `SecretText`, which keeps each
   `Secret` apart from the plain text around it, so a report prints
   `redis://cache:[REDACTED:CACHE_PASSWORD]@cache.example` and never the
