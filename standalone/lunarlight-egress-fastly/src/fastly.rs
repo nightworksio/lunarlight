@@ -28,6 +28,7 @@ const PART: usize = 1 << 16;
 #[derive(Debug, Clone)]
 pub struct FastlyHttp {
     limits: Limits,
+    total: Duration,
 }
 
 /// A client that sends what `policy` allows, as far as Fastly can keep it.
@@ -42,6 +43,7 @@ pub struct FastlyHttp {
 pub fn client(policy: Policy) -> Result<Egress<FastlyHttp, NoResolver>, Unkept> {
     let http = FastlyHttp {
         limits: Limits::of(&policy),
+        total: policy.total.get(),
     };
     Egress::hosted(http, policy)
 }
@@ -75,23 +77,29 @@ impl Failed {
     }
 }
 
-/// The moment by which a request must have been answered to its end.
-struct Deadline(Option<Instant>);
+/// The moment by which a request must have been answered to its end, and
+/// the longest Fastly waits for any one part of the answer.
+struct Deadline {
+    end: Option<Instant>,
+    wait: Duration,
+}
 
 impl Deadline {
     /// Fails where the moment has passed. It is asked after each part of an
     /// answer, so one that is sent a little at a time still ends.
     fn kept(&self) -> Result<(), Failed> {
-        match self.0 {
-            Some(deadline) if Instant::now() > deadline => Err(Failed::timed_out()),
+        match self.end {
+            Some(end) if Instant::now() > end => Err(Failed::timed_out()),
             _ => Ok(()),
         }
     }
 
-    /// Whether the moment has passed, which tells a body that broke off
-    /// because Fastly stopped waiting from one that broke off by itself.
-    fn passed(&self) -> bool {
-        self.kept().is_err()
+    /// Whether Fastly may have stopped waiting for what was awaited from
+    /// `since`: the moment has passed, or the wait for one part has. That
+    /// tells an answer that broke off because Fastly stopped waiting from
+    /// one that broke off by itself.
+    fn ran_out(&self, since: Instant) -> bool {
+        self.kept().is_err() || since.elapsed() >= self.wait
     }
 }
 
@@ -112,14 +120,17 @@ impl FastlyHttp {
         // without this Fastly answers from its cache where it can.
         sent.set_pass(true);
         sent.set_body(request.body.clone());
-        let total = Duration::from_millis(u64::from(self.limits.total_ms));
-        let deadline = Deadline(Instant::now().checked_add(total));
+        let now = Instant::now();
+        let deadline = Deadline {
+            end: now.checked_add(self.total),
+            wait: self.limits.wait(),
+        };
         let mut answer = sent.send(backend).map_err(|error| {
-            // Fastly stops waiting for the head of the answer once the
-            // whole of the time has gone, and a host may name that a
-            // failure of its own (Viceroy calls it an internal error), so
-            // a request that failed after that moment took too long.
-            if deadline.passed() {
+            // Fastly stops waiting for the head of the answer once its wait
+            // for one part has gone, and a host may name that a failure of
+            // its own (Viceroy calls it an internal error), so a request
+            // that failed after that took too long.
+            if deadline.ran_out(now) {
                 return Failed::timed_out();
             }
             let cause = error.root_cause();
@@ -170,8 +181,8 @@ impl FastlyHttp {
         let mut made = Backend::builder(&name, asked.target())
             .override_host(&asked.authority)
             .connect_timeout(self.limits.connect())
-            .first_byte_timeout(self.limits.total())
-            .between_bytes_timeout(self.limits.total());
+            .first_byte_timeout(self.limits.wait())
+            .between_bytes_timeout(self.limits.wait());
         if asked.secure {
             made = made.enable_ssl().check_certificate(&asked.host);
             // A name is told to the service in the handshake; an address
@@ -202,9 +213,9 @@ fn method(method: Method) -> fastly::http::Method {
 /// The body of an answer, or nothing where it is longer than `most`: not
 /// read at all where `announced` says so, so that a body that then breaks
 /// off or stalls is still too long rather than a failure. Whether the time
-/// is up is asked after each part, and a body that breaks off after it is
-/// one that took too long, as Fastly stops waiting between two parts once
-/// the whole of the time has gone.
+/// is up is asked after each part, and a body that breaks off once it is,
+/// or once the wait for one part has gone, is one that took too long, as
+/// Fastly stops waiting between two parts then.
 fn body(
     mut body: Body,
     most: usize,
@@ -217,10 +228,11 @@ fn body(
     }
     let mut part = vec![0; PART];
     loop {
+        let since = Instant::now();
         let length = match body.read(&mut part) {
             Ok(0) => break,
             Ok(length) => length,
-            Err(_) if deadline.passed() => return Err(Failed::timed_out()),
+            Err(_) if deadline.ran_out(since) => return Err(Failed::timed_out()),
             Err(error) => {
                 return Err(Failed(UnansweredKind::Broken, error.to_string()));
             }

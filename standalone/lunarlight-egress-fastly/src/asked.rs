@@ -11,13 +11,15 @@ use lunarlight_url::{Host, Position, Url};
 pub(crate) const MOST_NAME_BYTES: usize = 255;
 
 /// How long a backend waits, in the milliseconds Fastly counts in: to
-/// connect, and for the whole of an answer.
+/// connect, and for any one part of an answer. The whole of an answer is
+/// the client's to time, not the backend's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Limits {
     /// How long a connection may take to open.
     pub(crate) connect_ms: u32,
-    /// How long the answer may take, from the request to the end of its body.
-    pub(crate) total_ms: u32,
+    /// How long the head of an answer, and each part of its body after the
+    /// one before, may take: the policy's longest wait.
+    pub(crate) wait_ms: u32,
 }
 
 impl Limits {
@@ -27,7 +29,7 @@ impl Limits {
     pub(crate) fn of(policy: &Policy) -> Self {
         Self {
             connect_ms: counted(policy.connect.ceil_millis(), u32::MAX),
-            total_ms: counted(policy.total.ceil_millis(), u32::MAX),
+            wait_ms: counted(policy.longest_wait().ceil_millis(), u32::MAX),
         }
     }
 
@@ -37,10 +39,10 @@ impl Limits {
     }
 
     /// How long a backend may wait for the head of an answer, and between
-    /// two parts of its body: the whole's limit, as no part of an answer
-    /// may take longer than all of it.
-    pub(crate) fn total(self) -> Duration {
-        Duration::from_millis(u64::from(self.total_ms))
+    /// two parts of its body: the policy's idle, or its total where that is
+    /// shorter, as no part of an answer may take longer than all of it.
+    pub(crate) fn wait(self) -> Duration {
+        Duration::from_millis(u64::from(self.wait_ms))
     }
 }
 
@@ -163,7 +165,8 @@ impl Asked {
     ///
     /// A backend is made once in a service's run and found by its name
     /// after that, so the name says all that makes one backend another:
-    /// its limits, its scheme, its host and its port, as
+    /// the limits it waits by, to connect and for each part of an answer,
+    /// its scheme, its host and its port, as
     /// `1000ms 30000ms https://api.example:443`. Fastly takes a name of
     /// [`MOST_NAME_BYTES`] at most, so a longer one is cut there, the limits
     /// first, so that only the end of a long host is lost. A name that was
@@ -175,7 +178,7 @@ impl Asked {
         let scheme = if self.secure { "https" } else { "http" };
         let name = format!(
             "{}ms {}ms {scheme}://{}:{}",
-            limits.connect_ms, limits.total_ms, self.host, self.port
+            limits.connect_ms, limits.wait_ms, self.host, self.port
         );
         // A URL of these schemes writes every host in ASCII, so any byte
         // ends a character and a long name is always cut.

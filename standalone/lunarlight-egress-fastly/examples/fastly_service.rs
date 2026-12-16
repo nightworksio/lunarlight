@@ -89,7 +89,7 @@ fn refused_under_its_name(
     let name = format!(
         "{}ms {}ms http://{host}:{port}",
         policy.connect.ceil_millis(),
-        policy.total.ceil_millis()
+        policy.longest_wait().ceil_millis()
     );
     made(&name)
         .finish()

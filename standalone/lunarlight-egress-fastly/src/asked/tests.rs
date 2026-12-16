@@ -23,7 +23,7 @@ fn refused(request: &Request) -> Option<String> {
 
 const LIMITS: Limits = Limits {
     connect_ms: 1000,
-    total_ms: 30_000,
+    wait_ms: 30_000,
 };
 
 #[test]
@@ -166,7 +166,7 @@ fn a_backend_is_named_by_all_that_makes_it_another() {
     );
     let brief = Limits {
         connect_ms: 1,
-        total_ms: 400,
+        wait_ms: 400,
     };
     assert_eq!(
         asked("http://127.0.0.1:9/").backend(brief),
@@ -278,25 +278,31 @@ fn a_backend_of_the_service_s_settings_under_the_origin_s_name_is_refused() {
 
 #[test]
 fn the_limits_are_a_policy_s_rounded_up_and_held_to_what_fastly_counts() {
-    let policy = |connect: Duration, total: Duration| Policy {
+    let policy = |connect: Duration, idle: Duration, total: Duration| Policy {
         connect: Timeout::new(connect).unwrap(),
+        idle: Timeout::new(idle).unwrap(),
         total: Timeout::new(total).unwrap(),
         ..Policy::STANDARD
     };
     let limits = Limits::of(&policy(
         Duration::from_micros(1500),
         Duration::from_secs(30),
+        Duration::from_secs(60),
     ));
     let expected = Limits {
         connect_ms: 2,
-        total_ms: 30_000,
+        wait_ms: 30_000,
     };
     assert_eq!(limits, expected);
+    // No part of an answer is waited for longer than the whole.
+    let second = Duration::from_secs(1);
+    let limits = Limits::of(&policy(second, Duration::from_secs(30), second));
+    assert_eq!(limits.wait_ms, 1000);
     let long = Duration::from_millis(u64::from(u32::MAX) + 1);
-    let limits = Limits::of(&policy(long, long));
+    let limits = Limits::of(&policy(long, long, long));
     let expected = Limits {
         connect_ms: u32::MAX,
-        total_ms: u32::MAX,
+        wait_ms: u32::MAX,
     };
     assert_eq!(limits, expected);
 }
@@ -304,14 +310,14 @@ fn the_limits_are_a_policy_s_rounded_up_and_held_to_what_fastly_counts() {
 #[test]
 fn a_backend_waits_to_connect_and_for_each_part_of_an_answer_as_the_limits_say() {
     assert_eq!(LIMITS.connect(), Duration::from_secs(1));
-    assert_eq!(LIMITS.total(), Duration::from_secs(30));
+    assert_eq!(LIMITS.wait(), Duration::from_secs(30));
     let longest = Limits {
         connect_ms: u32::MAX,
-        total_ms: 7,
+        wait_ms: 7,
     };
     assert_eq!(
         longest.connect(),
         Duration::from_millis(u64::from(u32::MAX))
     );
-    assert_eq!(longest.total(), Duration::from_millis(7));
+    assert_eq!(longest.wait(), Duration::from_millis(7));
 }
