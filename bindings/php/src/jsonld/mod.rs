@@ -17,6 +17,7 @@ mod node;
 mod options;
 mod page;
 mod script;
+mod stop;
 
 use ext_php_rs::builders::ModuleBuilder;
 
@@ -24,8 +25,9 @@ pub(crate) use duration::{Duration, DurationError, DurationReason};
 pub(crate) use limits::Limits;
 pub(crate) use node::Node;
 pub(crate) use options::Options;
-pub(crate) use page::{Block, Page, Skipped, Stop};
+pub(crate) use page::{Block, Page, Skipped};
 pub(crate) use script::Script;
+pub(crate) use stop::Stop;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {

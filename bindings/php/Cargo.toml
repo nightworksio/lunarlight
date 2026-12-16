@@ -134,6 +134,7 @@ problem = [
   "backoff",
   "lunarlight-crawl?/problem",
   "lunarlight-csv?/problem",
+  "lunarlight-jsonld?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-yaml?/problem",
 ]

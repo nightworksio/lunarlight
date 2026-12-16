@@ -165,4 +165,5 @@ and [L2 engines that read what people write](l2-text.md).
   piece that is not UTF-8 read as U+FFFD and
   a block's place and a stop's told in those bytes, a node's JSON, path
   and types told by methods so that a dump of one shows where it is and
-  not what it says.
+  not what it says; its `DurationError` and `Stop` implement
+  `Problem\Explain` where the build carries `problem`.

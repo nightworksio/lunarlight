@@ -1,5 +1,5 @@
-//! `Lunarlight\JsonLd\Page`, each `Block` of it, where reading it stopped,
-//! and each block `Skipped`.
+//! `Lunarlight\JsonLd\Page`, each `Block` of it, and each block
+//! `Skipped`.
 
 use std::sync::{Arc, OnceLock};
 
@@ -7,7 +7,7 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use super::{Node, Options};
+use super::{Node, Options, Stop};
 use crate::json::{JsonError, Reason};
 use crate::number::whole;
 use crate::thrown::made_by_factories;
@@ -58,68 +58,6 @@ impl Block {
             start: repaired.fetched(span.start),
             end: repaired.fetched(span.end),
             text: block.text().to_owned(),
-        }
-    }
-}
-
-/// Where reading a page stopped before its end, and why: a page of more
-/// bytes than the limits read, elements nested deeper than they read, or a
-/// tag the page ends in. Only the extension makes one.
-#[php_class]
-#[php(name = "Lunarlight\\JsonLd\\Stop")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone, Default)]
-pub struct Stop {
-    kind: &'static str,
-    at: usize,
-    line: usize,
-}
-
-#[php_impl]
-impl Stop {
-    /// Where it stopped, in bytes of the page: the start of the tag too
-    /// deep, or of the tag the page ends in, or, for a page too large, the
-    /// first byte past the limit.
-    #[php(getter)]
-    pub fn get_at(&self) -> i64 {
-        whole(self.at)
-    }
-
-    /// The line of the page `$at` is on, counted from 1.
-    #[php(getter)]
-    pub fn get_page_line(&self) -> i64 {
-        whole(self.line)
-    }
-
-    /// Why, in `snake_case`, the same in every language: `too_large`,
-    /// `too_deep` or `syntax`.
-    pub fn kind(&self) -> &'static str {
-        self.kind
-    }
-}
-
-impl Stop {
-    /// The crate's `stop`, its place told in the bytes of the page
-    /// `repaired` reads.
-    fn of(stop: lunarlight_jsonld::Stop, repaired: &Repaired) -> Self {
-        Self {
-            kind: stop.kind(),
-            at: repaired.fetched(stop.at()),
-            line: stop.line(),
-        }
-    }
-
-    /// The stop of `html`, the bytes a page was fetched as, for having more
-    /// than `most` of them: at the first byte past the limit, on the line
-    /// of the bytes before it.
-    fn too_large(html: &[u8], most: usize) -> Self {
-        let kind = lunarlight_jsonld::StopKind::TooLarge { limit: most };
-        let stop = lunarlight_jsonld::Stop::in_bytes(kind, html, most);
-        Self {
-            kind: stop.kind(),
-            at: stop.at(),
-            line: stop.line(),
         }
     }
 }
@@ -188,7 +126,7 @@ impl Skipped {
 /// in the bytes the page was fetched as: for each U+FFFD, the byte of the
 /// text after it and the byte of the page after the piece it stands for.
 #[derive(Default)]
-struct Repaired(Vec<(usize, usize)>);
+pub(super) struct Repaired(Vec<(usize, usize)>);
 
 impl Repaired {
     /// `html` read as UTF-8, each piece that is not replaced by U+FFFD as
@@ -214,7 +152,7 @@ impl Repaired {
     /// The byte of the page that `at`, a byte of its text as it is read,
     /// stands at. A place the crate names is at the edge of a character,
     /// so none is inside a U+FFFD.
-    fn fetched(&self, at: usize) -> usize {
+    pub(super) fn fetched(&self, at: usize) -> usize {
         let before = self.0.partition_point(|&(text, _)| text <= at);
         let last = before.checked_sub(1).and_then(|last| self.0.get(last));
         last.map_or(at, |&(text, fetched)| {

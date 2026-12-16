@@ -8,6 +8,9 @@
 declare(strict_types=1);
 
 namespace Lunarlight\JsonLd {
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -26,8 +29,11 @@ namespace Lunarlight\JsonLd {
         case TooLong = 'too_long';
     }
 
-    /** Why a text is not read as a duration. It holds nothing of the text. Only the extension makes one. */
-    final class DurationError extends RuntimeException
+    /**
+     * Why a text is not read as a duration. It holds nothing of the text. Only the extension makes one.
+     * Where the extension carries `problem`, it explains itself as the problem its reader sees.
+     */
+    final class DurationError extends RuntimeException implements Explain
     {
         /** What is wrong. */
         public readonly DurationReason $reason;
@@ -39,6 +45,12 @@ namespace Lunarlight\JsonLd {
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
         public function kind(): string {}
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with the refusal's message as its detail.
+         */
+        public function explain(Code $code): Problem {}
     }
 
     /**
@@ -164,9 +176,10 @@ namespace Lunarlight\JsonLd {
     /**
      * Where reading a page stopped before its end, and why: a page of more bytes than the limits
      * read, elements nested deeper than they read, or a tag the page ends in. Only the extension
-     * makes one.
+     * makes one. Where the extension carries `problem`, it explains itself as the problem its reader
+     * sees.
      */
-    final class Stop
+    final class Stop implements Explain
     {
         /**
          * Where it stopped, in bytes of the page: the start of the tag too deep, or of the tag cut,
@@ -181,6 +194,12 @@ namespace Lunarlight\JsonLd {
 
         /** Why, in `snake_case`, the same in every language: `too_large`, `too_deep` or `syntax`. */
         public function kind(): string {}
+
+        /**
+         * This stop, explained as the problem `code`: what happened, what it means and what to do,
+         * with its line as the detail.
+         */
+        public function explain(Code $code): Problem {}
     }
 
     /**

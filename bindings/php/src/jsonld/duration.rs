@@ -7,6 +7,8 @@ use ext_php_rs::prelude::*;
 
 use crate::entries::runtime_exception;
 use crate::failure;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, made_by_factories};
 
 /// Why a text is not read as a duration, by the name each has in every
@@ -34,9 +36,20 @@ pub enum DurationReason {
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default)]
 pub struct DurationError {
     reason: DurationReason,
+    refusal: lunarlight_jsonld::DurationError,
+}
+
+/// A text not written as a duration, which PHP never makes of a final
+/// class of an extension with no constructor.
+impl Default for DurationError {
+    fn default() -> Self {
+        Self {
+            reason: DurationReason::default(),
+            refusal: lunarlight_jsonld::DurationError::Syntax,
+        }
+    }
 }
 
 #[php_impl]
@@ -66,10 +79,25 @@ impl DurationError {
     /// closure for it would be code no refusal runs.
     fn thrown(error: lunarlight_jsonld::DurationError) -> PhpException {
         let unknown = failure::uncased(error.kind());
-        let made = DurationReason::try_from(error.kind())
-            .ok()
-            .map(|reason| Made::new(Self { reason }, error.to_string()));
+        let made = DurationReason::try_from(error.kind()).ok().map(|reason| {
+            let fields = Self {
+                reason,
+                refusal: error,
+            };
+            Made::new(fields, error.to_string())
+        });
         made.map_or(unknown, Made::thrown)
+    }
+}
+
+/// A refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the crate explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for DurationError {
+    fn explain(&self, code: &Code) -> Problem {
+        use lunarlight_problem::Explain as _;
+        Problem::of(self.refusal.explain(code.held()))
     }
 }
 

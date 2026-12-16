@@ -1299,6 +1299,7 @@ name = "lunarlight-json"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
+ "lunarlight-problem",
  "lunarlight-units",
  "zeroize",
 ]
@@ -1309,6 +1310,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-problem",
  "lunarlight-units",
  "lunarlight-xml",
 ]

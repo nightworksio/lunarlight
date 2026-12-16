@@ -19,7 +19,11 @@ use Lunarlight\JsonLd\Page;
 use Lunarlight\JsonLd\Script;
 use Lunarlight\JsonLd\Skipped;
 use Lunarlight\JsonLd\Stop;
+use Lunarlight\Problem\Code;
+use Lunarlight\Problem\Explain;
+use Lunarlight\Problem\Problem;
 use Lunarlight\Tests\Support\Tables;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 use TypeError;
@@ -28,8 +32,9 @@ use ValueError;
 /**
  * `Page`, `Block`, `Stop`, `Skipped`, `Node`, `Limits`, `Options`, `Duration`, `Script` and `DurationError` of
  * `Lunarlight\JsonLd\`, for what the vectors do not ask: the crate's bounds and words, what a
- * refusal holds, `json`'s `JsonError` for a text that is not JSON, the defaults a call leaves out, a
- * page that is not UTF-8, and a bound or a length of time that is none.
+ * refusal and a stop hold and explain, `json`'s `JsonError` for a text that is not JSON, the
+ * defaults a call leaves out, a page that is not UTF-8, and a bound or a length of time that is
+ * none.
  */
 final class JsonLdClassesTest extends TestCase
 {
@@ -284,6 +289,83 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame([Reason::TooDeep, 1], [$deep->reason, $deep->limit]);
     }
 
+    /** @return array<string, array{string, string}> */
+    public static function durations(): array
+    {
+        return [
+            'syntax' => ['PT', 'Write it as ISO 8601 writes a duration, such as PT1H30M or P1DT2H.'],
+            'calendar' => ['P1Y', 'Give it in weeks, days, hours, minutes and seconds, which each have one length.'],
+            'too_long' => ['PT9223372036854775807.9999999991S', 'Give a duration shorter than 292 billion years.'],
+        ];
+    }
+
+    #[DataProvider('durations')]
+    public function testEachDurationRefusedExplainsItselfAsTheCrateDoes(string $text, string $todo): void
+    {
+        $refused = self::refusal(static fn(): Duration => Duration::read($text));
+        self::assertInstanceOf(DurationError::class, $refused);
+        $explained = self::explain($refused, self::code());
+
+        self::assertSame(
+            [
+                'ACME_E0013',
+                'The duration is not valid.',
+                'No length of time was taken from it.',
+                $todo,
+                $refused->getMessage(),
+            ],
+            [$explained->code->code, $explained->what, $explained->means, $explained->todo, $explained->detail()],
+        );
+    }
+
+    /** @return array<string, array{string, Options, string, string, string}> */
+    public static function stops(): array
+    {
+        $cut = 'The data the page holds before that point was read, and none after it.';
+
+        return [
+            'too_large' => [
+                "a\nb\nc",
+                new Options()->limits(new Limits()->pageBytes(3)),
+                'None of the page was read.',
+                'Check that the address is the page you meant, or raise the limit of its bytes if it is.',
+                'line 2: the page is larger than 3 bytes',
+            ],
+            'too_deep' => [
+                "<p>\n<div><div><div>",
+                new Options()->limits(new Limits()->htmlDepth(2)),
+                $cut,
+                'Check that the address is the page you meant, or raise the limit of its depth if it is.',
+                'line 2: the page nests its elements deeper than 2',
+            ],
+            'syntax' => [
+                "<p>\n<a",
+                new Options(),
+                $cut,
+                'Fetch the page again, whole: it ends inside a tag.',
+                'line 2: the page ends inside a tag',
+            ],
+        ];
+    }
+
+    #[DataProvider('stops')]
+    public function testEachStopExplainsItselfAsTheCrateDoes(
+        string $html,
+        Options $options,
+        string $means,
+        string $todo,
+        string $detail,
+    ): void {
+        $stop = Page::read($html, $options)->stop;
+        self::assertNotNull($stop);
+        $explained = self::explain($stop, self::code());
+
+        self::assertSame(
+            ['ACME_E0013', 'The page was not read to its end.', $means, $todo, $detail],
+            [$explained->code->code, $explained->what, $explained->means, $explained->todo, $explained->detail()],
+        );
+    }
+
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
     {
         $classes = [
@@ -299,6 +381,18 @@ final class JsonLdClassesTest extends TestCase
             $scope = self::class;
             self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
         }
+    }
+
+    /** The code each refusal and stop here is explained as. */
+    private static function code(): Code
+    {
+        return Code::declare('ACME_E0013', 422, 'No data', 'Send another page.', 'https://acme.example/errors');
+    }
+
+    /** `error`, explained as the problem `code`, through the interface alone. */
+    private static function explain(Explain $error, Code $code): Problem
+    {
+        return $error->explain($code);
     }
 
     /** What `call` throws, or a failure where it throws nothing. */
