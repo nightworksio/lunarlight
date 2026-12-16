@@ -114,7 +114,7 @@ impl Account {
     /// # Errors
     ///
     /// [`Kind::BadId`] where `id` is empty, longer than
-    /// [`MOST_ID_BYTES`](crate::MOST_ID_BYTES), or holds a byte that is not
+    /// [`MOST_ID_BYTES`], or holds a byte that is not
     /// printable ASCII.
     pub fn kept(vendor: Vendor, id: &str) -> Result<Self, Error> {
         let named = !id.is_empty()
