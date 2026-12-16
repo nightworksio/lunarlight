@@ -6,7 +6,7 @@
 //! lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [<option>...]
 //! ```
 //!
-//! ## smoke
+//! # smoke
 //!
 //! ```text
 //! lunarlight-check smoke [--no-typos] [--no-workflows] [-- <command>...]
@@ -18,7 +18,7 @@
 //! script git tracks), and the project's own fast commands, each run by
 //! `sh -c`, each whatever the one before it found.
 //!
-//! ## test
+//! # test
 //!
 //! ```text
 //! lunarlight-check test [-- <command>...]
@@ -29,7 +29,7 @@
 //! --workspace --all-features --locked`, the default of the kit's Rust
 //! workflow, where the project names none.
 //!
-//! ## coverage
+//! # coverage
 //!
 //! ```text
 //! lunarlight-check coverage [--floor <percent>] [--report <file>] [-- <command>...]
@@ -46,7 +46,7 @@
 //! report, the script Lunarlight's own `coverage.sh` reads its workspace's
 //! with, which the command carries.
 //!
-//! ## mutants
+//! # mutants
 //!
 //! ```text
 //! lunarlight-check mutants [--base <commit>] [-- <command> <argument>...]
@@ -64,7 +64,7 @@
 //! cargo-mutants is held to its pin, and each mutant it missed or that
 //! timed out is named.
 //!
-//! ## fuzz
+//! # fuzz
 //!
 //! ```text
 //! lunarlight-check fuzz [--seconds <seconds>] [--base <commit>]
@@ -80,7 +80,7 @@
 //! With `--base`, only the targets the change since that commit reaches
 //! run. cargo-fuzz is held to its pin.
 //!
-//! ## supply-chain
+//! # supply-chain
 //!
 //! ```text
 //! lunarlight-check supply-chain
@@ -95,7 +95,7 @@
 //! Both run whatever the other found, cargo-deny and cargo-audit held to
 //! their pins. It asks the network.
 //!
-//! ## secrets
+//! # secrets
 //!
 //! ```text
 //! lunarlight-check secrets [--log-opts <options>]
@@ -108,7 +108,7 @@
 //! command carries. `--log-opts` narrows the commits read, as `git log`
 //! takes them, such as `origin/main..HEAD`.
 //!
-//! ## vectors
+//! # vectors
 //!
 //! ```text
 //! lunarlight-check vectors --runner <command> [--directory <directory>] -- <component>...
@@ -125,7 +125,7 @@
 //! as vectors/README.md says a runner must report. The directory is
 //! `vectors` where none is named. Each component is a check of its own.
 //!
-//! ## install
+//! # install
 //!
 //! ```text
 //! lunarlight-check install -- <tool>...
@@ -138,7 +138,7 @@
 //! the network. A CI with no action of the kit's, such as Forgejo Actions
 //! or GitLab CI, installs the tools a tier needs with it.
 //!
-//! ## The pins
+//! # The pins
 //!
 //! A tool the manifest of pins names is held to the version pinned there
 //! before it runs, so what runs is what was read. The manifest is the kit's
@@ -146,7 +146,7 @@
 //! the command carries, or the one `--manifest` names, and a pin in it with
 //! no SHA-256 is refused.
 //!
-//! ## Where it comes from
+//! # Where it comes from
 //!
 //! Each `check-v<version>` tag of Lunarlight, at the version every crate of
 //! the workspace is at, releases the command built for Linux on `x86_64` and
@@ -155,7 +155,7 @@
 //! the run that built it and its SHA-256 beside it. What it carries, the
 //! manifest of pins and the kit's scripts, is that commit's.
 //!
-//! ## Wrappers
+//! # Wrappers
 //!
 //! A CI with no action of the kit's runs the command from a wrapper in the
 //! crate's `wrappers/`, which installs the archive released for its
@@ -175,7 +175,7 @@
 //! `examples/ci`, in the image they name, with the command built from the
 //! commit in place of the release.
 //!
-//! ## Presets
+//! # Presets
 //!
 //! The configurations of the tools it runs, for a project to extend, are in
 //! the crate's `presets/`: gitleaks' rules, the nextest profiles the tiers
@@ -184,7 +184,7 @@
 //! They are the npm package `@nightworksio/lunarlight-check-presets` and
 //! the Composer package `nightworksio/lunarlight-check-presets`.
 //!
-//! ## What it found
+//! # What it found
 //!
 //! What a tier found is one `lunarlight-doctor` report:
 //!
