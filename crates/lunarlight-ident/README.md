@@ -8,10 +8,11 @@ Commerce number, a postcode and a phone number are typed into forms,
 pasted from letters and read from files, each spelt a dozen ways, and
 every project that takes one writes a pattern of its own. A pattern
 takes a number with a mistyped digit, and two spellings of one number
-are stored as two. Here each is read by the rule its issuer gives, with
-the spaces, hyphens and dots people write between its groups, in either
-case, and written one way, so that two spellings of one number are one
-value:
+are stored as two.
+
+Here each is read by the rule its issuer gives, with the spaces, hyphens
+and dots people write between its groups, in either case, and written
+one way, so that two spellings of one number are one value:
 
 - `Gtin`: the 8, 12, 13 or 14 digits under a barcode, by GS1's check
   digit, and whether GS1 keeps it out of open trade (`Restricted`),
@@ -50,24 +51,32 @@ A phone number is read without any country's numbering plan, the
 tables that say how long its numbers are and where its calling code
 ends, which change with every country's regulator. What every number
 holds to is checked: digits after a `+`, the first not a zero, seven to
-E.164's fifteen of them. The `(0)` a number written for both kinds of
-caller has, `+31 (0)6 …`, is the trunk digit a caller from abroad does
-not dial, and is left out. What a plan would tell, a number too short
-for its country, a number not given out, and `+31 06 …`, a trunk zero
-written without its brackets, from a country whose numbers keep their
-zero, is not told: a zero is kept as it is written.
+E.164's fifteen of them.
+
+The `(0)` a number written for both kinds of caller has, `+31 (0)6 …`,
+is the trunk digit a caller from abroad does not dial, and is left out.
+
+What a plan would tell is not told: a number too short for its country,
+a number not given out, and `+31 06 …`, a trunk zero written without its
+brackets, from a country whose numbers keep their zero. A zero is kept as
+it is written.
 
 ## The sums
 
 Two of the sums the identifiers are checked by are open to a caller
 that checks a value of its own by one, as a scanner does of a run of
-characters it finds: `eleven_test`, the 11-test of a Dutch citizen
-service number and of a company's RSIN, and `mod_97_10`, ISO 7064's
-MOD 97-10 of an IBAN and of a creditor's reference. Each answers the
-sum alone: a length, a country and check digits that are given out are
-the reader's to check. `real_date` is open as well: whether a day is
-one of the Gregorian calendar's, which the birth date a personal number
-begins with is held to, and a timestamp a scanner reads may be.
+characters it finds:
+
+- `eleven_test`, the 11-test of a Dutch citizen service number and of
+  a company's RSIN;
+- `mod_97_10`, ISO 7064's MOD 97-10 of an IBAN and of a creditor's
+  reference.
+
+Each answers the sum alone: a length, a country and check digits that
+are given out are the reader's to check. `real_date` is open as well:
+whether a day is one of the Gregorian calendar's, which the birth date a
+personal number begins with is held to, and a timestamp a scanner reads
+may be.
 
 ## What is not checked
 
