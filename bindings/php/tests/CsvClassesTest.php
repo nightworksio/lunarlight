@@ -92,6 +92,9 @@ final class CsvClassesTest extends TestCase
         }
         $large = $said['too_large'];
         self::assertSame([null, 1, null], [$large->fileLine, $large->most, $large->at]);
+        foreach (['too_many_rows', 'row_too_long', 'too_many_cells', 'too_many_file_cells', 'cell_too_long'] as $kind) {
+            self::assertSame(1, $said[$kind]->most, "{$kind} says the limit it passed");
+        }
         self::assertSame([1, 1, null], [$said['not_text']->fileLine, $said['not_text']->at, $said['not_text']->most]);
         self::assertSame(Reason::Unclosed, $said['unclosed']->reason);
     }

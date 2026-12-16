@@ -240,6 +240,8 @@ final class YamlClassesTest extends TestCase
                 return [$refused->reason, $refused->limit];
             })(),
         );
+        $many = self::refused(static fn(): mixed => Yaml::read("a: [1, 2]\nb: 3\n", new Options()->values(6)));
+        self::assertSame([Reason::TooMany, 6], [$many->reason, $many->limit]);
     }
 
     public function testARefusalExplainsItselfAsTheCrateDoes(): void
