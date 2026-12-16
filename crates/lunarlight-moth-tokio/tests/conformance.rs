@@ -3,6 +3,7 @@
 
 #[test]
 #[ignore = "it needs node"]
+#[expect(clippy::disallowed_types, reason = "node serves the application in a process of its own")]
 fn the_shared_suite_is_answered_by_a_native_process() {
     lunarlight_testkit::conforms_in_node!("tests/conformance.mjs").unwrap();
 }
