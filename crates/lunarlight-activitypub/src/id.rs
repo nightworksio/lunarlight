@@ -23,7 +23,7 @@
 
 use lunarlight_http::HostName;
 use lunarlight_http::base::{has_login, origin_of};
-use url::{Host, Url};
+use lunarlight_url::{Host, Url};
 
 /// What an id may be: an HTTPS URL with no port by default, and a plain
 /// HTTP one or one with a port where a server under test is reached so.
@@ -79,7 +79,7 @@ impl Ids {
         };
         let scheme = url.scheme() == "https" || (self.http && url.scheme() == "http");
         let sound = scheme
-            && url.as_str() == id
+            && url.expose_href() == id
             && (self.ports || url.port().is_none())
             && !has_login(id)
             && HostName::new(host).is_ok_and(|name| !name.is_rooted());
@@ -91,7 +91,7 @@ impl Ids {
     /// origin, so that one origin is compared with another of one writer.
     #[must_use]
     pub fn origin(self, id: &str) -> Option<String> {
-        origin_of(self.url(id)?.as_str())
+        origin_of(self.url(id)?.expose_href())
     }
 
     /// Whether `one` and `other` are both ids these rules take, on one

@@ -9,10 +9,11 @@
 //! fetched from.
 
 use lunarlight_http::base::{has_login, host_and_port};
-use lunarlight_http::{HostName, MediaReading, Method, Request};
+use lunarlight_http::form::{self, Form};
+use lunarlight_http::{HostName, MediaReading, Method, Request, percent};
 use lunarlight_json::{New, Node, Value};
 use lunarlight_secret::SecretText;
-use url::form_urlencoded;
+use lunarlight_url::{Host, Url};
 
 use crate::error::{Error, Kind};
 use crate::media::{ACTIVITY_JSON, JRD_JSON, is_activity_json};
@@ -132,9 +133,9 @@ impl Resource {
             if rest.starts_with(['/', '\\']) {
                 return Err(Kind::BadResource.into());
             }
-            let url = url::Url::parse(text).map_err(|_| Kind::BadResource)?;
+            let url = Url::parse(text).map_err(|_| Kind::BadResource)?;
             let host = match url.host() {
-                Some(url::Host::Domain(host)) if !has_login(text) => host,
+                Some(Host::Domain(host)) if !has_login(text) => host,
                 _ => return Err(Kind::BadResource.into()),
             };
             let host = match url.port() {
@@ -173,12 +174,12 @@ impl Resource {
 /// reading no more of the answer than `limits` read.
 #[must_use]
 pub fn request(resource: &Resource, rels: &[&str], agent: &str, limits: Limits) -> Request {
-    let mut query = form_urlencoded::Serializer::new(String::new());
-    query.append_pair("resource", &resource.uri());
+    let mut query = format!("resource={}", percent::form(resource.uri().as_bytes()));
     for rel in rels {
-        query.append_pair("rel", rel);
+        query.push_str("&rel=");
+        query.push_str(&percent::form(rel.as_bytes()));
     }
-    let url = format!("https://{}{WELL_KNOWN}?{}", resource.host(), query.finish());
+    let url = format!("https://{}{WELL_KNOWN}?{query}", resource.host());
     Request::new(Method::Get, SecretText::plain(url))
         .accepting(JRD_JSON)
         .identified(agent)
@@ -197,10 +198,14 @@ pub fn request(resource: &Resource, rels: &[&str], agent: &str, limits: Limits) 
 pub fn asked(query: &str) -> Result<(Resource, Vec<String>), Error> {
     let mut resources = Vec::new();
     let mut rels = Vec::new();
-    for (key, value) in form_urlencoded::parse(query.as_bytes()) {
-        match key.as_ref() {
-            "resource" => resources.push(value.into_owned()),
-            "rel" => rels.push(value.into_owned()),
+    // Read as a form is, with no bound but that of the request it came in,
+    // so it is always read.
+    let unbounded = form::Limits::new().bytes(usize::MAX).fields(usize::MAX);
+    let fields = Form::read(query.as_bytes(), unbounded).unwrap_or_default();
+    for (key, value) in fields.fields() {
+        match key {
+            "resource" => resources.push(value.expose().clone()),
+            "rel" => rels.push(value.expose().clone()),
             _ => {}
         }
     }

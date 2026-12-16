@@ -22,7 +22,8 @@ lunarlight-clock.workspace = true
 # The keys an actor publishes, and the ports a delivery is signed and
 # checked through.
 lunarlight-crypto.workspace = true
-# A fetch, a delivery and a discovery as requests, and their answers.
+# A fetch, a delivery and a discovery as requests, and their answers, and
+# a discovery's query written and read as a form.
 lunarlight-http.workspace = true
 # Every document read within bounds, with a key written twice noticed.
 lunarlight-json.workspace = true
@@ -32,8 +33,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 # The `Signature` and `Digest` headers of the draft every server signs by.
 lunarlight-signature.workspace = true
-# An id read as every server's URL parser reads it, and a query string.
-url.workspace = true
+# An id read as every server's URL parser reads it.
+lunarlight-url.workspace = true
 
 [dev-dependencies]
 # Deliveries signed and checked by a library, with keys RFC 7515 publishes.

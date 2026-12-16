@@ -22,7 +22,7 @@ use lunarlight_http::{Method, Request, Response, status};
 use lunarlight_secret::SecretText;
 use lunarlight_signature::cavage::{self, AlgorithmName, Input, Refused};
 use lunarlight_signature::digest::Hash;
-use url::Url;
+use lunarlight_url::Url;
 
 use crate::error::{Error, Kind};
 use crate::id::{Ids, authority_of};
@@ -83,7 +83,9 @@ pub fn sign<'a>(
     let now = clock.now();
     async move {
         let url = Url::parse(request.url.expose().as_str()).map_err(|_| Kind::BadId)?;
-        if url.host_str().is_none() {
+        // A URL of a scheme that is not special may have an empty host,
+        // which names no one to sign for.
+        if url.host_str().is_none_or(str::is_empty) {
             return Err(Kind::BadId.into());
         }
         let (algorithm, name) = named(key.kind())?;
@@ -102,7 +104,7 @@ pub fn sign<'a>(
         }
         let mut signing = request.headers.clone();
         signing.set("Host", SecretText::plain(authority_of(&url)));
-        let target = url.as_str().to_owned();
+        let target = url.expose_href().to_owned();
         let header = Input::new(key_id, covered)
             .with_algorithm(name)
             .sign(

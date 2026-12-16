@@ -1799,9 +1799,9 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-signature",
  "lunarlight-testkit",
+ "lunarlight-url",
  "serde",
  "serde_json",
- "url",
 ]
 
 [[package]]
