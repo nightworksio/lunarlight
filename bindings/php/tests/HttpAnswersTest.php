@@ -27,6 +27,7 @@ use Lunarlight\Http\SessionError;
 use Lunarlight\Http\SessionKind;
 use Lunarlight\Http\Stamped;
 use Lunarlight\Http\Step;
+use Lunarlight\Http\Target;
 use Lunarlight\Http\UnansweredKind;
 use Lunarlight\Http\Untaken;
 use Lunarlight\Http\Validators;
@@ -386,6 +387,28 @@ final class HttpAnswersTest extends TestCase
 
         $this->expectException(ValueError::class);
         Session::handed($jar, 'X-Session');
+    }
+
+    public function testATargetHandsItsQueryOverAsASecretAndShowsItsPathAlone(): void
+    {
+        $target = Target::read('/cb/x?code=X&access_token=tok&flag');
+
+        self::assertSame('/cb/x', $target->path);
+        self::assertSame(['cb', 'x'], $target->segments);
+        self::assertSame('/cb/x?code=X&access_token=tok&flag', $target->target()->expose());
+        self::assertSame('/cb/x?[REDACTED]', $target->target()->redacted());
+        self::assertSame('code=X&access_token=tok&flag', $target->query()?->expose());
+        self::assertSame(
+            [['code', 'X'], ['access_token', 'tok'], ['flag', null]],
+            array_map(static fn(array $pair): array => [$pair[0], $pair[1]?->expose()], $target->pairs()),
+        );
+        self::assertSame(['path' => '/cb/x', 'query' => '[REDACTED]'], $target->__debugInfo());
+
+        $bare = Target::read('/cb');
+        self::assertNull($bare->query());
+        self::assertSame([], $bare->pairs());
+        self::assertSame('/cb', $bare->target()->redacted());
+        self::assertSame(['path' => '/cb', 'query' => null], $bare->__debugInfo());
     }
 
     private static function called(Response $response): CallError

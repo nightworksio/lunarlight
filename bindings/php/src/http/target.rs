@@ -1,6 +1,11 @@
 //! `Lunarlight\Http\Target`: a request's target held to the one normal
 //! form every reader of it agrees on, so a gate that checks a path and the
 //! service that serves it read the same one.
+//!
+//! Its query may carry a token, as an OAuth callback's `code` does, so the
+//! target, its query and its parameters' values are handed over only
+//! through methods, as a `SecretText` or a `Secret`, and a dump shows its
+//! path and its query withheld.
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
@@ -8,8 +13,9 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 
 use super::refusal::Refusal as _;
-use super::{TargetError, held, listed, maybe_text_from, text_from};
+use super::{TargetError, held, listed, secret_text, text_from};
 use crate::number;
+use crate::secret::{Secret, SecretText};
 use crate::thrown::made_by_factories;
 
 /// A request's target in origin form (RFC 9112, section 3.2.1), as its
@@ -44,36 +50,37 @@ impl Target {
             .map_err(TargetError::thrown)
     }
 
-    /// The target, as its bytes arrived.
+    /// The target, as its bytes arrived: its path, and its query as a
+    /// secret, which an OAuth callback's `code` or an `access_token` may be
+    /// carried in.
     ///
     /// # Errors
     ///
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
-    #[php(getter)]
-    pub fn get_target(&self) -> PhpResult<String> {
-        text_from(self.0.as_ref(), lunarlight_http::Target::as_str)
+    pub fn target(&self) -> PhpResult<SecretText> {
+        Ok(secret_text(written(held(self.0.as_ref())?)))
     }
 
     /// The path, everything before the first `?`, as it arrived.
     ///
     /// # Errors
     ///
-    /// As `target`.
+    /// As `target()`.
     #[php(getter)]
     pub fn get_path(&self) -> PhpResult<String> {
         text_from(self.0.as_ref(), lunarlight_http::Target::path)
     }
 
     /// The query, everything after the first `?`, as it arrived, or `null`
-    /// where there is no `?`.
+    /// where there is no `?`, as a `Secret`.
     ///
     /// # Errors
     ///
-    /// As `target`.
-    #[php(getter)]
-    pub fn get_query(&self) -> PhpResult<Option<String>> {
-        maybe_text_from(self.0.as_ref(), lunarlight_http::Target::query)
+    /// As `target()`.
+    pub fn query(&self) -> PhpResult<Option<Secret>> {
+        let query = held(self.0.as_ref())?.query();
+        Ok(query.map(|query| Secret::made(query.as_bytes(), None)))
     }
 
     /// Each segment of the path, decoded once: a `%2F` stays inside its
@@ -81,25 +88,51 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// As `target`.
+    /// As `target()`.
     #[php(getter)]
     pub fn get_segments(&self) -> PhpResult<Vec<String>> {
         Ok(held(self.0.as_ref())?.segments())
     }
 
     /// The query's parameters in the order they came, each its name and its
-    /// value, `null` where it carries no `=`, as they arrived.
+    /// value as a `Secret`, `null` where it carries no `=`, as they arrived.
     ///
     /// # Errors
     ///
-    /// As `target`, and memory for the list.
-    #[php(getter)]
-    pub fn get_pairs(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    /// As `target()`, and memory for the list.
+    pub fn pairs(&self) -> PhpResult<ZBox<ZendHashTable>> {
         listed(
             held(self.0.as_ref())?
                 .pairs()
                 .into_iter()
-                .map(|(name, value)| (name.to_owned(), value.map(str::to_owned))),
+                .map(|(name, value)| {
+                    let value = value.map(|value| Secret::made(value.as_bytes(), None));
+                    (name.to_owned(), value)
+                }),
         )
+    }
+
+    /// What a dump shows of it: its path, and its query withheld.
+    ///
+    /// # Errors
+    ///
+    /// As `target()`, and memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        let target = held(self.0.as_ref())?;
+        let mut shown = ZendHashTable::new();
+        shown.insert("path", target.path())?;
+        shown.insert("query", target.query().map(|_| lunarlight_secret::REDACTED))?;
+        Ok(shown)
+    }
+}
+
+/// `target` as a text that holds its query as a secret.
+fn written(target: &lunarlight_http::Target) -> lunarlight_secret::SecretText {
+    let path = lunarlight_secret::SecretText::plain(target.path());
+    match target.query() {
+        Some(query) => path
+            .and("?")
+            .and_secret(lunarlight_secret::Secret::new(query.to_owned())),
+        None => path,
     }
 }

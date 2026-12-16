@@ -124,9 +124,13 @@ final class HttpPrintsNothingTest extends TestCase
                 self::SHOWN,
             ],
             Http\Reference::class => [null, self::SHOWN],
-            // A target and a base are the request's own, and are no secret; a URL with a login is
-            // refused, and never named in the refusal.
-            Http\Target::class => [static fn(): object => Http\Target::read('/v1/items?page=2'), self::SHOWN],
+            // A target's query may carry a token, and a dump shows its path alone; a base is the
+            // request's own, and is no secret; a URL with a login is refused, and never named in the
+            // refusal.
+            Http\Target::class => [
+                static fn(): object => Http\Target::read('/cb?code=X&access_token=' . self::SECRET),
+                self::SHOWN,
+            ],
             Http\TargetError::class => [
                 static fn(): object => Printing::thrown(static fn(): mixed => Http\Target::read(self::SECRET)),
                 self::SHOWN,

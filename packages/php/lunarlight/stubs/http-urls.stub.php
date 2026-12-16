@@ -194,8 +194,8 @@ namespace Lunarlight\Http {
     /**
      * A request's target in origin form (RFC 9112, section 3.2.1), as its bytes arrived, in the
      * normal form: a path of segments that are none of empty, `.` and `..`, each byte one a target
-     * holds as it is or escaped once, and a query whose names are not encoded. Only the extension
-     * makes one.
+     * holds as it is or escaped once, and a query whose names are not encoded. Its query may carry
+     * a token, so it is handed over only by a method, as a secret. Only the extension makes one.
      */
     final class Target
     {
@@ -205,17 +205,8 @@ namespace Lunarlight\Http {
          */
         public const int MOST_BYTES = 8000;
 
-        /** The target, as its bytes arrived. */
-        public readonly string $target;
-
         /** The path, everything before the first `?`, as it arrived. */
         public readonly string $path;
-
-        /**
-         * The query, everything after the first `?`, as it arrived, or `null` where there is no
-         * `?`.
-         */
-        public readonly ?string $query;
 
         /**
          * Each segment of the path, decoded once: a `%2F` stays inside its segment.
@@ -223,14 +214,6 @@ namespace Lunarlight\Http {
          * @var list<string>
          */
         public readonly array $segments;
-
-        /**
-         * The query's parameters in the order they came, each its name and its value, `null` where
-         * it carries no `=`, as they arrived.
-         *
-         * @var list<array{string, ?string}>
-         */
-        public readonly array $pairs;
 
         private function __construct() {}
 
@@ -245,6 +228,30 @@ namespace Lunarlight\Http {
             string $raw,
             int $most = Target::MOST_BYTES,
         ): Target {}
+
+        /**
+         * The target, as its bytes arrived: its path, and its query as a secret, which an OAuth
+         * callback's `code` or an `access_token` may be carried in.
+         */
+        public function target(): SecretText {}
+
+        /** The query, everything after the first `?`, as it arrived, or `null` where there is no `?`. */
+        public function query(): ?Secret {}
+
+        /**
+         * The query's parameters in the order they came, each its name and its value, `null` where
+         * it carries no `=`, as they arrived.
+         *
+         * @return list<array{string, ?Secret}>
+         */
+        public function pairs(): array {}
+
+        /**
+         * What a dump shows of it: its path, and its query withheld.
+         *
+         * @return array{path: string, query: ?string}
+         */
+        public function __debugInfo(): array {}
     }
 
     /** The first rule of the normal form a request's target breaks, in the order they are asked. */

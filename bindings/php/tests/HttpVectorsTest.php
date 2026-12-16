@@ -597,9 +597,12 @@ final class HttpVectorsTest extends VectorsTestCase
 
         return [
             'path' => $target->path,
-            'query' => $target->query,
+            'query' => $target->query()?->expose(),
             'segments' => $target->segments,
-            'pairs' => $target->pairs,
+            'pairs' => array_map(
+                static fn(array $pair): array => [$pair[0], $pair[1]?->expose()],
+                $target->pairs(),
+            ),
         ];
     }
 
