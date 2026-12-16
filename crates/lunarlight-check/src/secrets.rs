@@ -11,7 +11,7 @@ use crate::{Manifest, Tools};
 
 /// Which commits the secrets tier reads.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Secrets {
+pub struct History {
     /// What `git log` is handed to choose the commits read, as one word,
     /// or nothing for every commit.
     pub log_opts: Option<String>,
@@ -34,10 +34,10 @@ const GITLEAKS: Tool = Tool {
 /// repository the project is in, by the kit's `kit-secrets.sh`, the script
 /// the kit's secrets action runs.
 #[must_use]
-pub fn secrets(tools: &Tools, manifest: &Manifest, kit: &Kit, secrets: &Secrets) -> Report {
+pub fn secrets(tools: &Tools, manifest: &Manifest, kit: &Kit, history: &History) -> Report {
     let mut report = Report::new("lunarlight-check secrets");
     let script = kit.script("kit-secrets.sh");
-    let commits = secrets.log_opts.as_deref().unwrap_or_default();
+    let commits = history.log_opts.as_deref().unwrap_or_default();
     report.push(
         GITLEAKS.name,
         GITLEAKS.title,

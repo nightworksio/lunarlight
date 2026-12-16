@@ -156,7 +156,7 @@ pub use kit::Kit;
 pub use manifest::{KIT, Manifest, ManifestError, Pin};
 pub use mutants::{MUTATE, Mutants, mutants};
 pub use options::{Options, Tier, USAGE, options};
-pub use secrets::{Secrets, secrets};
+pub use secrets::{History, secrets};
 pub use smoke::{NAME, Smoke, smoke};
 pub use suite::{SUITE, Test, test};
 pub use supply_chain::supply_chain;
@@ -219,7 +219,7 @@ fn checked<S: AsRef<str>>(
         Tier::Coverage(asked) => coverage(&tools, &manifest, &unpacked(variables)?, asked),
         Tier::Mutants(asked) => mutants(&tools, &manifest, &unpacked(variables)?, asked),
         Tier::SupplyChain => supply_chain(&tools, &manifest, &unpacked(variables)?),
-        Tier::Secrets(asked) => secrets(&tools, &manifest, &unpacked(variables)?, asked),
+        Tier::History(asked) => secrets(&tools, &manifest, &unpacked(variables)?, asked),
         Tier::Vectors(asked) => vectors(&tools, &unpacked(variables)?, asked),
     };
     write(out, "the standard output", report.text())?;

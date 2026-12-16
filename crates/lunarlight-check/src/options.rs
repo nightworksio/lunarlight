@@ -2,7 +2,7 @@
 
 use lunarlight_named::{Budget, nearest};
 
-use crate::{Coverage, Mutants, Secrets, Smoke, Test, Vectors};
+use crate::{Coverage, History, Mutants, Smoke, Test, Vectors};
 
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
@@ -58,7 +58,7 @@ pub enum Tier {
     /// advisories.
     SupplyChain,
     /// No secret in any commit.
-    Secrets(Secrets),
+    History(History),
     /// The project's runner held to the shared vectors.
     Vectors(Vectors),
 }
@@ -76,7 +76,7 @@ impl Tier {
             "coverage" => Some(Self::Coverage(Coverage::default())),
             "mutants" => Some(Self::Mutants(Mutants::default())),
             "supply-chain" => Some(Self::SupplyChain),
-            "secrets" => Some(Self::Secrets(Secrets::default())),
+            "secrets" => Some(Self::History(History::default())),
             "vectors" => Some(Self::Vectors(Vectors::default())),
             _ => None,
         }
@@ -91,7 +91,7 @@ impl Tier {
             Self::Coverage(_) => "coverage",
             Self::Mutants(_) => "mutants",
             Self::SupplyChain => "supply-chain",
-            Self::Secrets(_) => "secrets",
+            Self::History(_) => "secrets",
             Self::Vectors(_) => "vectors",
         }
     }
@@ -104,7 +104,7 @@ impl Tier {
             Self::Coverage(_) => &["--floor", "--report", "--"],
             Self::Mutants(_) => &["--base", "--"],
             Self::SupplyChain => &[],
-            Self::Secrets(_) => &["--log-opts"],
+            Self::History(_) => &["--log-opts"],
             Self::Vectors(_) => &["--runner", "--directory", "--"],
         }
     }
@@ -123,8 +123,8 @@ impl Tier {
             (Self::Coverage(coverage), "--report") => {
                 coverage.report = file(option, words.next())?;
             }
-            (Self::Secrets(secrets), "--log-opts") => {
-                secrets.log_opts = Some(
+            (Self::History(history), "--log-opts") => {
+                history.log_opts = Some(
                     words
                         .next()
                         .map(str::to_owned)
@@ -166,7 +166,7 @@ impl Tier {
     fn rest(&mut self, rest: Vec<String>) -> Result<(), String> {
         let name = self.name();
         match self {
-            Self::SupplyChain | Self::Secrets(_) => {
+            Self::SupplyChain | Self::History(_) => {
                 return Err(format!("`{name}` takes no command\n{USAGE}"));
             }
             Self::Smoke(smoke) => smoke.commands = rest,

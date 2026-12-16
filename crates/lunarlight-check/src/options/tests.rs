@@ -223,13 +223,13 @@ fn the_supply_chain_tier_takes_the_common_options_alone() {
 fn the_secrets_tier_reads_every_commit_or_those_named() {
     assert_eq!(
         options(&["secrets"]).map(|read| read.tier),
-        Ok(Tier::Secrets(Secrets { log_opts: None }))
+        Ok(Tier::History(History { log_opts: None }))
     );
     let read = options(&["secrets", "--log-opts", "origin/main..HEAD"]).unwrap();
     assert_eq!(read.tier.name(), "secrets");
     assert_eq!(
         read.tier,
-        Tier::Secrets(Secrets {
+        Tier::History(History {
             log_opts: Some("origin/main..HEAD".to_owned())
         })
     );
