@@ -27,8 +27,8 @@ how the extension, the module and the packages carry them.
 | Component | PHP | TypeScript |
 |---|---|---|
 | `redact` · `webhook` · `statement` | extension | package, module |
-| `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crawl` · `jsonld` · `http` | extension | package |
-| `activitypub` · `cassette` · `config` · `doctor` · `forge` (+ its six families of calls) · `gateway` · `mail` · `oauth` · `crypto`'s adapter · `token` · `ident` · `webauthn` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` | | package |
+| `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crawl` · `jsonld` · `http` · `ident` | extension | package |
+| `activitypub` · `cassette` · `config` · `doctor` · `forge` (+ its six families of calls) · `gateway` · `mail` · `oauth` · `crypto`'s adapter · `token` · `webauthn` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` | | package |
 
 Every other component is Rust only, `bytes` aside, which the packages
 share. [SPEC.md](../SPEC.md) 2.3 says why each row is as it is.
