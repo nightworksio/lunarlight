@@ -7,11 +7,13 @@ its `fetch` opens.
 A mail server is spoken to over a stream that turns to TLS halfway, and
 a chat service's gateway over a WebSocket kept open for days. In a
 Worker the first is a socket of `cloudflare:sockets`' `connect()`, and
-the second a `fetch` that asks for `Upgrade: websocket`. `client`
-makes both, a `lunarlight_socket` `Dialer` and `WebSockets` in one
-value, every connection held to a `Policy`
-as far as a Worker lets it be. It exists on `wasm32-unknown-unknown`,
-beside the JavaScript host: anywhere else this crate is empty.
+the second a `fetch` that asks for `Upgrade: websocket`.
+
+`client` makes both, a `lunarlight_socket` `Dialer` and `WebSockets` in
+one value, every connection held to a
+`Policy` as far as a Worker lets it be. It
+exists on `wasm32-unknown-unknown`, beside the JavaScript host: anywhere
+else this crate is empty.
 
 `connect()` is handed over, not imported, so the module loads on any
 host and a test or another host hands a function of the same shape. A
@@ -84,7 +86,7 @@ nothing is dialled: the client opened it.
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.

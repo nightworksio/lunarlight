@@ -5,11 +5,13 @@
 //! A mail server is spoken to over a stream that turns to TLS halfway, and
 //! a chat service's gateway over a WebSocket kept open for days. In a
 //! Worker the first is a socket of `cloudflare:sockets`' `connect()`, and
-//! the second a `fetch` that asks for `Upgrade: websocket`. `client`
-//! makes both, a `lunarlight_socket` `Dialer` and `WebSockets` in one
-//! value, every connection held to a [`Policy`](lunarlight_egress::Policy)
-//! as far as a Worker lets it be. It exists on `wasm32-unknown-unknown`,
-//! beside the JavaScript host: anywhere else this crate is empty.
+//! the second a `fetch` that asks for `Upgrade: websocket`.
+//!
+//! `client` makes both, a `lunarlight_socket` `Dialer` and `WebSockets` in
+//! one value, every connection held to a
+//! [`Policy`](lunarlight_egress::Policy) as far as a Worker lets it be. It
+//! exists on `wasm32-unknown-unknown`, beside the JavaScript host: anywhere
+//! else this crate is empty.
 //!
 //! `connect()` is handed over, not imported, so the module loads on any
 //! host and a test or another host hands a function of the same shape. A
