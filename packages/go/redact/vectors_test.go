@@ -140,6 +140,18 @@ func rules(given map[string]any) ([]redact.Option, error) {
 	for _, one := range listed {
 		made = append(made, redact.WithKnown(known(one)))
 	}
+	if written, ok := held["references"]; ok {
+		references, err := keys(vectors.Object(written))
+		if err != nil {
+			return nil, err
+		}
+		made = append(made, redact.WithReferences(references))
+	}
+	handed, _ := held["handed"].([]any)
+	for _, one := range handed {
+		text, _ := one.(string)
+		made = append(made, redact.WithHanded(secret.New(text)))
+	}
 	return made, nil
 }
 

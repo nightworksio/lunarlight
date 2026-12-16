@@ -28,6 +28,14 @@ redacting once; a `Stream`, from `redactor.Stream()`, answers as `Text`
 does wherever its bytes were cut; and twice the text is twice the work,
 whatever is in it.
 
+With `WithReferences(keys)`, a secret's name under one of those keys
+(`secret = "API_TOKEN"`) is left, and so is a marker
+`[REDACTED:API_TOKEN]` standing alone, a name being words of capitals and
+digits joined by `_`. `WithHanded` takes the `secret.Secret`s you show a
+person on purpose, a token or a signed link, each left, matched exactly,
+where it stands alone. A known value is never left by a name, and what
+reaches past a value handed goes.
+
 Beside the redactor:
 
 - `NewGate(secrets)` checks a text once more, for the secrets you hold,
