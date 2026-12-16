@@ -69,7 +69,13 @@ fn events(text: &str) -> Vec<Event<'_>> {
 /// a start tag, `>` an end tag, `>@n` an end implied at byte `n`, `t`
 /// text, `c` CDATA, `!` a comment, `d` a document type, `x` a stray tag.
 fn steps(text: &str) -> Vec<String> {
-    events(text)
+    steps_within(text, options())
+}
+
+/// The [`steps`] of `text`, read with `options`.
+fn steps_within(text: &str, options: Options) -> Vec<String> {
+    events_within(text, options)
+        .expect("it is read")
         .iter()
         .map(|event| match event {
             Event::Start(element) => format!("<{}", &text[element.start_tag()]),

@@ -414,6 +414,97 @@ fn the_depth_and_the_text_are_held_to_the_options() {
 }
 
 #[test]
+fn past_the_depth_an_element_is_read_beside_the_deepest_when_it_is_flat() {
+    let flat = Options::new(2).html().flat();
+    // At the depth, an element holds what it holds; past it, it holds
+    // nothing, and what it held follows it.
+    assert_eq!(
+        steps_within("<div><p>a<b>b<i>c</i></b>d</p>e", flat),
+        [
+            "<<div>", "<<p>", "ta", "<<b>", ">@12", "tb", "<<i>", ">@16", "tc", "x</i>", "x</b>",
+            "td", "></p>", "te", ">@31", "eof"
+        ]
+    );
+    // An end tag ends what it would were the elements beside never
+    // opened: here the `b` at the depth.
+    assert_eq!(
+        steps_within("<p><b>a<b>b</b>c</b>", flat),
+        [
+            "<<p>", "<<b>", "ta", "<<b>", ">@10", "tb", "></b>", "tc", "x</b>", ">@20", "eof"
+        ]
+    );
+    // A void element at the depth, as before.
+    assert_eq!(
+        steps_within("<div><div><br>", flat),
+        ["<<div>", "<<div>", "<<br>", ">@14", ">@14", ">@14", "eof"]
+    );
+    // An element whose text is raw holds it, and its end tag is stray; a
+    // `plaintext` holds the rest of the text.
+    assert_eq!(
+        steps_within("<p><b><script>x<b></script>y", flat),
+        [
+            "<<p>",
+            "<<b>",
+            "<<script>",
+            "tx<b>",
+            ">@18",
+            "x</script>",
+            "ty",
+            ">@28",
+            ">@28",
+            "eof"
+        ]
+    );
+    assert_eq!(
+        steps_within("<p><b><title></title>", flat),
+        [
+            "<<p>",
+            "<<b>",
+            "<<title>",
+            ">@13",
+            "x</title>",
+            ">@21",
+            ">@21",
+            "eof"
+        ]
+    );
+    assert_eq!(
+        steps_within("<div><b><plaintext></p>", flat),
+        [
+            "<<div>",
+            "<<b>",
+            "<<plaintext>",
+            "t</p>",
+            ">@23",
+            ">@23",
+            ">@23",
+            "eof"
+        ]
+    );
+    // Its text is held to the cap of the element it is beside.
+    assert_eq!(
+        refused("<p><b>ab<style>cd</style>", flat.text(3)),
+        (Kind::TooLong { limit: 3 }, 15, 1)
+    );
+    // Nested past any count, it is read in a loop, not refused.
+    let deep = "<div>".repeat(20_000) + "x";
+    let events = events_within(&deep, Options::new(128).html().flat()).expect("it is read");
+    // 128 open, the rest each a start and an end, the text, 128 ends and
+    // the end of the text.
+    assert_eq!(events.len(), 40_002);
+    // Without `flat`, the depth refuses, and XML is refused whatever it says.
+    assert_eq!(
+        refused("<div><div><div>", Options::new(2).html()),
+        (Kind::TooDeep { limit: 2 }, 10, 1)
+    );
+    let mut xml = Reader::new("<a><b><c/></b></a>", Options::new(2).flat());
+    let refusal = (0..8)
+        .find_map(|_| xml.read().err())
+        .expect("XML is refused past the depth");
+    assert_eq!(refusal.reason(), Kind::TooDeep { limit: 2 });
+}
+
+#[test]
 fn a_byte_order_mark_is_passed_over_and_counted() {
     let text = "\u{feff}<p>&amp;</p>";
     assert_eq!(steps(text), ["<<p>", "t&", "></p>", "eof"]);

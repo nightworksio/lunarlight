@@ -62,6 +62,9 @@ pub(crate) struct Html<'t> {
     given: usize,
     /// The element just opened whose text is raw, and how.
     raw: Option<(Raw, Name)>,
+    /// Whether that element is read beside the deepest, past the depth,
+    /// and so ends where its text does.
+    beside: bool,
     /// Whether a browser reads the document in quirks mode, once the
     /// first thing that decides it is read.
     pub(super) quirks: Option<bool>,
@@ -83,6 +86,7 @@ impl<'t> Html<'t> {
             queue: VecDeque::new(),
             given: 0,
             raw: None,
+            beside: false,
             quirks: None,
             head: false,
         }
@@ -113,6 +117,7 @@ impl<'t> Html<'t> {
         let at = self.at;
         if let Some((raw, name)) = self.raw.take() {
             let end = lex::raw_end(self.text, at, raw, name.as_str());
+            let beside = std::mem::take(&mut self.beside);
             if end > at {
                 self.at = end;
                 let mode = if raw == Raw::Escapable {
@@ -120,7 +125,14 @@ impl<'t> Html<'t> {
                 } else {
                     Mode::Literal
                 };
-                return self.give_text(at..end, mode);
+                self.give_text(at..end, mode)?;
+            }
+            if beside {
+                // It is not open, so its end tag, read next, is stray.
+                self.queue.push_back(Event::End(end..end));
+            }
+            if end > at || beside {
+                return Ok(());
             }
         }
         let foreign = self
@@ -234,7 +246,8 @@ impl<'t> Html<'t> {
             Outcome::Open(space) => (space, false),
             Outcome::Closed => (Space::Html, true),
         };
-        if self.open.len() >= self.options.depth {
+        let beside = self.open.len() >= self.options.depth;
+        if beside && !self.options.flat {
             let limit = self.options.depth;
             return Err(Error::new(Kind::TooDeep { limit }, self.text, at));
         }
@@ -261,7 +274,17 @@ impl<'t> Html<'t> {
             attributes: tag.attributes,
             content: Vec::new(),
         }));
-        if closed || void || self_closing {
+        let raw = (space == Space::Html)
+            .then(|| names::raw(name).map(|raw| (raw, name)))
+            .flatten();
+        if beside && raw.is_some() {
+            // Its text is one token, which it holds before it ends. No
+            // element whose text is raw is void or closed by its tag.
+            self.raw = raw;
+            self.beside = true;
+            return Ok(());
+        }
+        if closed || void || self_closing || beside {
             self.queue.push_back(Event::End(end..end));
             return Ok(());
         }
@@ -272,9 +295,7 @@ impl<'t> Html<'t> {
             point,
             held: 0,
         });
-        if space == Space::Html {
-            self.raw = names::raw(name).map(|raw| (raw, name));
-        }
+        self.raw = raw;
         Ok(())
     }
 

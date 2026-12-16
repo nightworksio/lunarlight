@@ -66,6 +66,8 @@ pub struct Options {
     pub(crate) entities: Entities,
     #[cfg(feature = "html")]
     pub(crate) html: bool,
+    #[cfg(feature = "html")]
+    pub(crate) flat: bool,
 }
 
 impl Options {
@@ -81,6 +83,8 @@ impl Options {
             entities: Entities::Refused,
             #[cfg(feature = "html")]
             html: false,
+            #[cfg(feature = "html")]
+            flat: false,
         }
     }
 
@@ -126,5 +130,27 @@ impl Options {
     #[must_use]
     pub const fn html(self) -> Self {
         Self { html: true, ..self }
+    }
+
+    /// In HTML, an element that would nest deeper than the depth is read
+    /// beside the elements at the depth rather than refused, as a browser
+    /// puts what it reads past its own depth beside the deepest element:
+    /// its start is given with its end straight after, and what it holds
+    /// follows it, in the element it is in. A `script`, a `style`, a
+    /// `title` or another element whose text is raw holds that text, one
+    /// token that nests nothing, before its end. An end tag ends what it
+    /// would end were the elements read beside others never opened, and
+    /// is stray where that is nothing.
+    ///
+    /// Nothing nests deeper than the depth, then, and no document is
+    /// refused for its depth: a caller that wants every word of a page,
+    /// however it is nested, reads it all in time linear in the text times
+    /// the depth. XML is refused past the depth whatever this says, since
+    /// an element read beside another would end at another element's end
+    /// tag, which XML does not allow.
+    #[cfg(feature = "html")]
+    #[must_use]
+    pub const fn flat(self) -> Self {
+        Self { flat: true, ..self }
     }
 }

@@ -58,7 +58,11 @@ others are in [L1 values](l1.md).
   stream, not a tree builder: nothing is moved or made up, so the adoption
   agency, foster parenting and the elements a browser adds are left out.
   Only a tag the text ends in is refused, besides the limits; time is
-  linear in the text times the depth. The feature is off by default: the
+  linear in the text times the depth. With `Options::flat`, an element
+  that would nest past the depth is read beside the deepest, as a browser
+  puts it, rather than refused: its start and its end straight after,
+  what it held after it, and a `script` or another element whose text is
+  raw with that text before its end. The feature is off by default: the
   tokenizer and the table of names are most of what the crate weighs, and
   a reader of XML alone, as `statement` is, carries neither. `markdown`,
   `feed` and the `lunarlight` crate turn it on.
