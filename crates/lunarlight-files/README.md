@@ -9,9 +9,10 @@ reads files a repository or another program put there. Each of those
 files is a way out of the directory for whoever could write in it: a
 name that climbs with `..`, a symbolic link to the program's own
 secrets, a link put on the way between a check and the write it guards.
+
 And a write cut short by a crash leaves half a file that the next start
-reads as a whole one. The rules against all of that are the same in every
-program, so they are written here once.
+reads as a whole one. The rules against all of that are the same in
+every program, so they are written here once.
 
 What is here:
 
@@ -75,7 +76,7 @@ assert_eq!(Below::or_root(".", Names::Any)?, None);
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.

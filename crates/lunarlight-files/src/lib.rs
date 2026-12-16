@@ -7,9 +7,10 @@
 //! files is a way out of the directory for whoever could write in it: a
 //! name that climbs with `..`, a symbolic link to the program's own
 //! secrets, a link put on the way between a check and the write it guards.
+//!
 //! And a write cut short by a crash leaves half a file that the next start
-//! reads as a whole one. The rules against all of that are the same in every
-//! program, so they are written here once.
+//! reads as a whole one. The rules against all of that are the same in
+//! every program, so they are written here once.
 //!
 //! What is here:
 //!
