@@ -1,6 +1,6 @@
 // What a request came to, as the caller's client received it, and what its headers say.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower, numbered } from '@nightworksio/lunarlight-bytes';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { LED, hasLogin, led, originOf } from './base.ts';
@@ -46,7 +46,7 @@ export function tooLongClause(mostBytes: number | undefined): string {
     if (mostBytes === undefined) {
         return '';
     }
-    return `, which is ${mostBytes} ${mostBytes === 1 ? 'byte' : 'bytes'}`;
+    return `, which is ${numbered(mostBytes, 'byte', 'bytes')}`;
 }
 
 /** Whether the status of `response` is a success, `2xx`. */
