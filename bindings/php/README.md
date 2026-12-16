@@ -122,8 +122,9 @@ registers, but its enums and its interface: each made holding a credential
 wherever it can hold one, then printed by `var_dump`, `print_r`,
 `var_export`, `debug_zval_dump`, `json_encode`, a cast to an array and the
 trace of a call it is handed to, none of which may show it, and refused by
-`serialize`. A class the extension adds fails it until it has its row. It
-reads the traces of the refusals each credential is handed in as well.
+`serialize`. A class the extension adds fails it until it has its row.
+`tests/NoTraceShowsTest.php` reads the message and the trace of each
+refusal a credential is handed in, none of which may show it either.
 
 A panic, which no code of the extension or of an engine makes on purpose,
 is a fault, the bridge's `Failure::FAULT`: PHP is thrown an `Error` whose

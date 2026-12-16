@@ -1,0 +1,222 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use Closure;
+use Lunarlight\Backoff\Breaker;
+use Lunarlight\Backoff\Bucket;
+use Lunarlight\Csv;
+use Lunarlight\Ip\Address;
+use Lunarlight\Ip\Range as IpRange;
+use Lunarlight\Json;
+use Lunarlight\JsonLd\Duration as JsonLdDuration;
+use Lunarlight\JsonLd\Script;
+use Lunarlight\Named\Nearest;
+use Lunarlight\Native\MessageFormat\Message;
+use Lunarlight\Native\MessageFormat\PluralForms;
+use Lunarlight\Native\Redact\Alike;
+use Lunarlight\Native\Redact\Gate;
+use Lunarlight\Native\Redact\Redactor;
+use Lunarlight\Native\Redact\Spelling;
+use Lunarlight\Native\Statement\Options;
+use Lunarlight\Native\Statement\Reader;
+use Lunarlight\Native\Webhook\IdTokenRules;
+use Lunarlight\Native\Webhook\Jwks;
+use Lunarlight\Native\Webhook\PrivateKey;
+use Lunarlight\Native\Webhook\Verifier;
+use Lunarlight\Problem;
+use Lunarlight\Schedule;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
+use Lunarlight\Secret\Withholder;
+use Lunarlight\Sse;
+use Lunarlight\Units\Duration;
+use Lunarlight\Units\Rate as TimeRate;
+use Lunarlight\Units\Size;
+use Lunarlight\Webhook\Reason;
+use Lunarlight\Webhook\Refused;
+use Lunarlight\Yaml;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use Throwable;
+
+/**
+ * No refusal shows a credential it was handed (AGENTS.md rule 3): neither its message, nor its
+ * trace, nor the arguments of the extension's frames in it. NothingPrintsTest holds every class
+ * the extension registers to the same as it is printed. The credentials here are made up, and
+ * spelled in two halves so that no scanner reads them as real ones.
+ */
+final class NoTraceShowsTest extends TestCase
+{
+    private const string SECRET = 'whsec_' . 'n0t-a-real-one-4u';
+
+    /** What no refusal may show of {@see self::SECRET}: it, without the prefix every vendor shares. */
+    private const string SHOWN = 'n0t-a-real-one-4u';
+
+    /** @return array<string, array{Closure(): mixed}> */
+    public static function refusals(): array
+    {
+        return [
+            'a kept breaker that holds a text' => [
+                static fn(): mixed => Breaker::fromArray(['failures' => self::SECRET, 'trips' => 0]),
+            ],
+            'a kept bucket of another member' => [static fn(): mixed => Bucket::fromArray([self::SECRET => 1])],
+            'a text that is no address' => [static fn(): mixed => Address::read(self::SECRET)],
+            'a range whose prefix is no number' => [
+                static fn(): mixed => IpRange::read('192.0.2.0/' . self::SECRET),
+            ],
+            'a vendor there is not' => [static fn(): mixed => new Verifier('nobody', self::SECRET)],
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            'a key that is no key' => [static fn(): mixed => new Verifier('stripe', self::SECRET, [self::SECRET])],
+            'a known value in a list that has no text' => [
+                static fn(): mixed => new Redactor(
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    known: ['token' => [self::SECRET, (object) ['token' => self::SECRET]]],
+                ),
+            ],
+            'a secret of a gate that is not UTF-8' => [static fn(): mixed => new Gate([self::SECRET, "\xFF"])],
+            'a value that is no JSON' => [
+                static fn(): mixed => new Alike(true, [32], true)->difference(self::SECRET, "\xFF"),
+            ],
+            'a spelling there is not' => [static fn(): mixed => Spelling::of('nothing', self::SECRET)],
+            'a known value that has no text' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => new Redactor(known: [self::SECRET => (object) ['token' => self::SECRET]]),
+            ],
+            'a body without its headers' => [
+                static fn(): mixed => new Verifier('stripe', self::SECRET)->verify([], self::SECRET),
+            ],
+            'keys that are no JSON' => [static fn(): mixed => Jwks::read('{"keys": "' . self::SECRET . '"')],
+            'a refusal of the store that failed' => [
+                static fn(): mixed => throw new Refused(Reason::Unkept, previous: new RuntimeException(self::SECRET)),
+            ],
+            'a key that is no PEM' => [static fn(): mixed => new PrivateKey(self::SECRET)],
+            'a message that cannot be read' => [static fn(): mixed => Message::parse('{' . self::SECRET)],
+            'a count that has no form' => [
+                static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
+            ],
+            'a text with a secret in it' => [static fn(): mixed => new Gate([self::SECRET])->check(self::SECRET)],
+            'a text that is not UTF-8' => [static fn(): mixed => new SecretText([self::SECRET, "\xFF"])],
+            'a known secret of no Secret' => [
+                static fn(): mixed => SecretText::withoutSecrets(
+                    self::SECRET,
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    [self::SECRET],
+                    static fn(): string => '',
+                ),
+            ],
+            'a stand-in that answers no text' => [
+                static fn(): mixed => SecretText::withoutSecrets(
+                    self::SECRET,
+                    [Secret::of(self::SECRET)],
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    static fn(): int => 7,
+                ),
+            ],
+            'a known name of no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => Nearest::to(self::SECRET, [self::SECRET, 1]),
+            ],
+            'a count below zero' => [static fn(): mixed => Withholder::standard()->excerpt(self::SECRET, -1)],
+            'a statement that cannot be read' => [
+                static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
+            ],
+            'a file with an unclosed quote' => [static fn(): mixed => new Csv\Reading()->text('"' . self::SECRET)],
+            'a cell that is no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => new Csv\Writer()->row([self::SECRET, 1]),
+            ],
+            'a text that is not YAML' => [static fn(): mixed => Yaml\Yaml::read('[' . self::SECRET)],
+            'a key written twice' => [
+                static fn(): mixed => Yaml\Yaml::read(self::SECRET . ": 1\n" . self::SECRET . ": 2\n"),
+            ],
+            'an edit at no path' => [static fn(): mixed => Yaml\Edit::set('a: 1', [self::SECRET], self::SECRET)],
+            'an expression that is no schedule' => [static fn(): mixed => Schedule\Cron::parse(self::SECRET)],
+            'a window that is no window' => [static fn(): mixed => Schedule\Quiet::parse(self::SECRET, 'UTC')],
+            'days that are no days' => [static fn(): mixed => Schedule\Days::parse(self::SECRET)],
+            'a part that is no part' => [static fn(): mixed => Schedule\Part::parse(self::SECRET)],
+            'a weekly window that is none' => [static fn(): mixed => Schedule\Weekly::parse(self::SECRET, 'UTC')],
+            'a problem told to wait less than nothing' => [static fn(): mixed => self::problem()->withRetryAfter(-1)],
+            'an event id that breaks its line' => [static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")],
+            'an event id no header carries' => [static fn(): mixed => Sse\Reconnect::resuming(self::SECRET . ' ')],
+            'a stream past its limit' => [
+                static fn(): mixed => new Sse\Parser(new Sse\Limits()->line(4))->feed('data: ' . self::SECRET . "\n"),
+            ],
+            'a size that is no size' => [static fn(): mixed => Size::read(self::SECRET)],
+            'a length of time that is no length' => [static fn(): mixed => Duration::read(self::SECRET)],
+            'a rate that is no rate' => [static fn(): mixed => TimeRate::read(self::SECRET)],
+            'a text that is no duration' => [static fn(): mixed => JsonLdDuration::read(self::SECRET)],
+            'a script that is no JSON' => [static fn(): mixed => Script::text('{"' . self::SECRET)],
+            'an element that is no JSON' => [static fn(): mixed => Script::element('{"' . self::SECRET)],
+            'a document that is no JSON' => [static fn(): mixed => Json\Json::parse('{"' . self::SECRET)],
+            'a pointer that is no pointer' => [static fn(): mixed => Json\Pointer::parse(self::SECRET)],
+            'a member added to no object' => [
+                static fn(): mixed => Json\Json::parse('[]')
+                    ->insert([], self::SECRET, Json\NewValue::string(self::SECRET)),
+            ],
+            'a raw value that is no JSON' => [
+                static fn(): mixed => Json\Json::parse('[1]')->set([0], Json\NewValue::raw(self::SECRET)),
+            ],
+            'changes to a text they do not fit' => [
+                static fn(): mixed => Json\Json::parse('[1]')->set([0], Json\NewValue::string(self::SECRET))
+                    ->apply(''),
+            ],
+            'a token that is no token' => [
+                static fn(): mixed => self::rules(['https://issuer.example.test'], ['audience'])->screen(self::SECRET),
+            ],
+        ];
+    }
+
+    /** @param Closure(): mixed $refused */
+    #[DataProvider('refusals')]
+    public function testNoTraceShowsWhatItWasHanded(Closure $refused): void
+    {
+        $previous = ini_set('zend.exception_ignore_args', '0');
+        try {
+            $refused();
+            self::fail('it was not refused');
+        } catch (Throwable $thrown) {
+            for ($exception = $thrown; $exception !== null; $exception = $exception->getPrevious()) {
+                if ($exception->getMessage() === self::SECRET) {
+                    // The exception the caller handed as the one before, which is the caller's own.
+                    continue;
+                }
+                self::assertStringNotContainsString(self::SHOWN, $exception->getMessage());
+                self::assertStringNotContainsString(self::SHOWN, $exception->getTraceAsString());
+                foreach ($exception->getTrace() as $frame) {
+                    if (str_starts_with($frame['class'] ?? '', 'Lunarlight\\')) {
+                        self::assertStringNotContainsString(self::SHOWN, print_r($frame['args'] ?? [], true));
+                    }
+                }
+            }
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $previous);
+        }
+    }
+
+    /** A problem code, as an application declares one. */
+    private static function code(): Problem\Code
+    {
+        return Problem\Code::declare('ACME_E0001', 503, 'Closed', 'Wait.', 'https://acme.example/errors');
+    }
+
+    /** A problem whose detail holds the credential, which it withholds. */
+    private static function problem(): Problem\Problem
+    {
+        return new Problem\Problem(self::code(), 'The bank did not answer.', 'm', 't')->withDetail(self::SECRET);
+    }
+
+    /**
+     * The rules of a token of `issuers` for `audiences`, signed by RSA, which ask nothing else.
+     *
+     * @param list<string> $issuers
+     * @param list<string> $audiences
+     */
+    private static function rules(array $issuers, array $audiences): IdTokenRules
+    {
+        return new IdTokenRules($issuers, $audiences, null, null, ['RS256'], [], []);
+    }
+}
