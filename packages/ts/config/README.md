@@ -67,7 +67,8 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   written as a section of its own where a header can open it, `[a.b]`, a
   list of tables as an array of tables, `[[a.b]]`, and in braces anywhere
   else; a `TomlValue.inline` table is in braces wherever it goes,
-  `token = { secret = "NAME" }`. A key added goes where a person would write it: after the
+  `token = { secret = "NAME" }`, and `sectioned` says which of the two the
+  file writes a table or an array of tables as. A key added goes where a person would write it: after the
   last line of its table, as a dotted key from the table that makes it, as
   an entry of an inline table, or under a header of its own within the same
   item of every array of tables on its way. Arrays and inline tables nest

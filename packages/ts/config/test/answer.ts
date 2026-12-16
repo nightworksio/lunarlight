@@ -332,11 +332,12 @@ const EDITS = new Set([
     'clear',
     'splice',
     'comment',
+    'sectioned',
 ]);
 
 /**
  * A TOML file read, a value of it got, set, put, pushed, inserted, inserted at an index, taken out,
- * renamed, cleared or spliced from another; or a TOML reader's refusal, or a program's of a setting, which is always answered as
+ * renamed, cleared, spliced from another or commented, or asked whether it is written as sections; or a TOML reader's refusal, or a program's of a setting, which is always answered as
  * one.
  */
 function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
@@ -392,6 +393,8 @@ function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
             case 'comment':
                 file.comment(named(), text(comment));
                 break;
+            case 'sectioned':
+                return file.sectioned(named()) ?? null;
             case 'insert':
                 file.insert(named(), text(key), tomlTyped(typed));
                 break;

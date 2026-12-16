@@ -38,6 +38,7 @@ function bytes(text: string, at: number): number {
  * {@link TomlValue} says; an `inline` one is a table in braces wherever it goes,
  * `token = { secret = "NAME" }`. A table set over one the file has keeps its header and its place,
  * and its keys are written into it one after another, as {@link Toml.insert} writes a key.
+ * {@link Toml.sectioned} says which of the two ways the file writes a table or an array of them.
  *
  * A key the file does not have is added where a person would write it:
  *
@@ -449,6 +450,28 @@ export class Toml {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether the file writes what `path` names as sections of its own, each under a header: `true`
+     * for a table a header opens, one only named on the way to another's header, an array of tables,
+     * `[[…]]`, and an item of one; `false` for a value written on the line of its key or within
+     * another, an array in brackets, an inline table in braces and a table dotted keys write among
+     * them. `undefined` where the path names nothing, and for the empty path, the file's own table,
+     * which no header writes.
+     *
+     * {@link Toml.get} reads an array of tables and an array of inline tables as the same list, and
+     * this tells them apart: an item is {@link Toml.push}ed onto either, but only an array of tables
+     * takes a section {@link Toml.splice}d onto it.
+     */
+    sectioned(path: readonly string[]): boolean | undefined {
+        const walk = this.#document.walk(path);
+        if (!('found' in walk) || path.length === 0) {
+            return undefined;
+        }
+        const held = this.#document.node(walk.found);
+        const how = held.table?.how;
+        return held.shape === 'tables' || how === 'header' || how === 'implicit' || how === 'item';
     }
 
     /** The text with the item `written` after the last item of the array `index`, as {@link Toml.push} says. */

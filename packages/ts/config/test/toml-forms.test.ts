@@ -1,5 +1,6 @@
-// How a TOML table is written, in braces or as sections, and a comment written above what a path
-// names, as the Rust crate's `Toml` takes them. Each case here is one of the crate's own tests.
+// How a TOML table is written, in braces or as sections, which the file says of each, and a
+// comment written above what a path names, as the Rust crate's `Toml` takes them. Each case here is
+// one of the crate's own tests.
 import { describe, expect, test } from 'vitest';
 
 import { ConfigError, Limits, Toml, TomlValue } from '../src/index.ts';
@@ -221,4 +222,30 @@ describe('a TOML comment', () => {
         }).toThrow(ConfigError);
         expect(file.text).toBe('k = 1\n');
     });
+});
+
+test('a TOML table or an array of them is sectioned where headers write it', () => {
+    const file = Toml.read(
+        '[t]\nk = 1\nd.e = 1\ni = { x = 1 }\na = [1]\nr = [{ id = 1 }]\n[[p]]\nq = 1\n[s.u]\n',
+    );
+    for (const [path, sectioned] of [
+        [['t'], true],
+        [['p'], true],
+        [['p', '0'], true],
+        [['s'], true],
+        [['s', 'u'], true],
+        [['t', 'k'], false],
+        [['t', 'd'], false],
+        [['t', 'i'], false],
+        [['t', 'a'], false],
+        [['t', 'r'], false],
+        [['t', 'r', '0'], false],
+        [['p', '0', 'q'], false],
+        [[], undefined],
+        [['x'], undefined],
+        [['p', '1'], undefined],
+        [['t', 'k', 'z'], undefined],
+    ] as const) {
+        expect(file.sectioned(path)).toBe(sectioned);
+    }
 });
