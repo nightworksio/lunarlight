@@ -36,8 +36,16 @@ const EC_VERSION: [u8; 3] = [0x02, 1, 1];
 /// with it reads one form.
 #[derive(Clone)]
 pub struct PrivateKey {
-    kind: KeyKind,
+    kind: PrivateKind,
     der: Secret<Vec<u8>>,
+}
+
+/// The kinds of key a [`PrivateKey`] is: those whose PKCS#8 is read here.
+#[derive(Clone, Copy)]
+enum PrivateKind {
+    Rsa,
+    Ec(Curve),
+    Ed25519,
 }
 
 impl PrivateKey {
@@ -220,7 +228,11 @@ impl PrivateKey {
     /// The kind of the key.
     #[must_use]
     pub const fn kind(&self) -> KeyKind {
-        self.kind
+        match self.kind {
+            PrivateKind::Rsa => KeyKind::Rsa,
+            PrivateKind::Ec(curve) => KeyKind::Ec(curve),
+            PrivateKind::Ed25519 => KeyKind::Ed25519,
+        }
     }
 
     /// The name of the secret the key was read from, where it has one.
@@ -271,7 +283,7 @@ impl PrivateKey {
     #[must_use]
     pub fn carried(&self) -> Option<PublicKey> {
         match self.kind {
-            KeyKind::Rsa => {
+            PrivateKind::Rsa => {
                 let mut info = Reader::new(der::whole(self.der.expose(), SEQUENCE)?);
                 info.version()?;
                 info.element(SEQUENCE)?;
@@ -280,12 +292,11 @@ impl PrivateKey {
                 numbers.version()?;
                 PublicKey::rsa(numbers.unsigned()?, numbers.unsigned()?).ok()
             }
-            KeyKind::Ec(curve) => PublicKey::ec(curve, &self.ec_point()?).ok(),
-            KeyKind::Ed25519 => {
+            PrivateKind::Ec(curve) => PublicKey::ec(curve, &self.ec_point()?).ok(),
+            PrivateKind::Ed25519 => {
                 let carried = Ed25519Pkcs8::read(self.der.expose()).ok()?.public()?;
                 PublicKey::ed25519(carried).ok()
             }
-            _ => None,
         }
     }
 
@@ -300,7 +311,7 @@ impl PrivateKey {
 impl fmt::Debug for PrivateKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PrivateKey")
-            .field("kind", &self.kind)
+            .field("kind", &self.kind())
             .field("der", &self.der)
             .finish()
     }
@@ -512,7 +523,7 @@ fn wrap(algorithm: &[u8], key: &[u8]) -> Zeroizing<Vec<u8>> {
 
 /// The kind of the key the PKCS#8 `der` holds, once its structure, and that
 /// of the key inside it, are read through.
-fn kind_of(der: &[u8]) -> Result<KeyKind, KeyError> {
+fn kind_of(der: &[u8]) -> Result<PrivateKind, KeyError> {
     if der.len() > MOST_KEY_BYTES {
         return Err(Reason::TooLarge.into());
     }
@@ -544,13 +555,13 @@ fn kind_of(der: &[u8]) -> Result<KeyKind, KeyError> {
                 return Err(encoding());
             }
             rsa(key)?;
-            Ok(KeyKind::Rsa)
+            Ok(PrivateKind::Rsa)
         }
         der::EC_PUBLIC_KEY => {
             let curve = curve_of(algorithm.element(OID).ok_or_else(encoding)?)?;
             algorithm.end().ok_or_else(encoding)?;
             ec(key, curve)?;
-            Ok(KeyKind::Ec(curve))
+            Ok(PrivateKind::Ec(curve))
         }
         der::ED25519 => {
             algorithm.end().ok_or_else(encoding)?;
@@ -558,7 +569,7 @@ fn kind_of(der: &[u8]) -> Result<KeyKind, KeyError> {
             if seed.len() != ED25519_SEED_LENGTH {
                 return Err(Reason::Invalid.into());
             }
-            Ok(KeyKind::Ed25519)
+            Ok(PrivateKind::Ed25519)
         }
         _ => Err(Reason::Unsupported.into()),
     }

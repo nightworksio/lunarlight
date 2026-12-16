@@ -443,6 +443,23 @@ fn each_kind_of_key_signs_under_its_own_algorithm_by_default() {
 }
 
 #[test]
+fn a_p384_key_signs_under_ecdsa_on_p384_with_sha_384_by_default() {
+    let point = [[4].as_slice(), &[1; 96]].concat();
+    let key = PrivateKey::from_ec(Curve::P384, &Secret::new(vec![7; 48]), &point).unwrap();
+    let pair = (key, Fake::of(PublicKey::ec(Curve::P384, &point).unwrap()));
+    let certificate = made(&SelfSigned::new([dns("example.org")]).unwrap(), &pair).unwrap();
+    assert_eq!(
+        certificate.signed_with(&pair.1.public),
+        Some(Algorithm::EcdsaP384Sha384)
+    );
+    let fixed = drawn_out(&certificate.signed, 96);
+    assert_eq!(
+        Curve::P384.signature_from_der(&certificate.signature),
+        Some(fixed)
+    );
+}
+
+#[test]
 fn another_algorithm_is_taken_where_it_fits_the_key_and_signs_certificates_here() {
     let asked = SelfSigned::new([dns("example.org")]).unwrap();
     let pair = p256();
