@@ -1,6 +1,6 @@
 // Why a file is not read or not changed, and where.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { numbered, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
 import {
@@ -47,8 +47,8 @@ export type Reason =
 const SAYS: Readonly<
     Record<Exclude<Reason, 'yaml' | 'toml'>, (limit: number | undefined) => string>
 > = {
-    too_large: (limit) => `the file is longer than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
-    too_many_lines: (limit) => `the file has more than ${limit} ${limit === 1 ? 'line' : 'lines'}`,
+    too_large: (limit) => `the file is longer than ${numbered(Number(limit), 'byte', 'bytes')}`,
+    too_many_lines: (limit) => `the file has more than ${numbered(Number(limit), 'line', 'lines')}`,
     line_break: () => 'what is written into one line holds a line end',
     key: () => 'the format cannot write the key or the section',
     path: () => 'the format cannot name the path',
