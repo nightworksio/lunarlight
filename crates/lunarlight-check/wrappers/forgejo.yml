@@ -8,7 +8,8 @@
 # Each job installs the command, then the tools its tier runs at the pins
 # the command carries (lunarlight-check install), then runs the tier. The
 # mutants tier takes the change of a pull request, or of a push since the
-# commit before it. The vectors tier needs the project's runner, so it is a
+# commit before it, or, on a branch's first push, which has none, since
+# where it parts from the default branch. The vectors tier needs the project's runner, so it is a
 # step a project adds to a job of its own:
 #   lunarlight-check vectors --runner "<runner>" -- <component>...
 name: lunarlight-check
@@ -78,9 +79,15 @@ jobs:
         env:
           TIER: ${{ matrix.tier }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -eu
-          if [ "$TIER" = mutants ]; then set -- --base "$BASE"; else set --; fi
+          set --
+          if [ "$TIER" = mutants ]; then
+            base="${BASE:-0000000000000000000000000000000000000000}"
+            if [ "$base" = 0000000000000000000000000000000000000000 ]; then base="$(git merge-base HEAD "origin/${DEFAULT_BRANCH}" 2>/dev/null || { git fetch --quiet origin "$DEFAULT_BRANCH" && git merge-base HEAD FETCH_HEAD; })"; fi
+            set -- --base "$base"
+          fi
           lunarlight-check "$TIER" --sarif "${TIER}.sarif" "$@"
       - if: always()
         uses: https://code.forgejo.org/forgejo/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3 # v4.3.1

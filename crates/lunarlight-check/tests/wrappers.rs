@@ -5,6 +5,9 @@
 
 #[cfg(test)]
 mod wrappers {
+    use std::path::Path;
+    use std::process::Command;
+
     /// The repository's file `path`.
     fn read(path: &str) -> String {
         std::fs::read_to_string(format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
@@ -25,20 +28,114 @@ mod wrappers {
         "cp /tmp/lunarlight-check/lunarlight-check /usr/local/bin/",
     ];
 
+    /// The lines of `wrapper` that are `wanted`, one after another, as a
+    /// run block or a list of commands writes them.
+    fn holds(wrapper: &str, wanted: &[&str]) {
+        let text = read(wrapper);
+        let lines: Vec<&str> = text
+            .lines()
+            .map(|line| line.trim().trim_start_matches("- ").trim_matches('\''))
+            .collect();
+        let start = lines
+            .iter()
+            .position(|line| *line == wanted[0])
+            .unwrap_or_else(|| panic!("{wrapper} has no line {}", wanted[0]));
+        assert_eq!(lines[start..start + wanted.len()], *wanted, "{wrapper}");
+    }
+
     #[test]
     fn each_wrapper_installs_the_command_held_to_its_pin_in_one_form() {
         for wrapper in WRAPPERS {
-            let text = read(wrapper);
-            let lines: Vec<&str> = text
-                .lines()
-                .map(|line| line.trim().trim_start_matches("- ").trim_matches('\''))
-                .collect();
-            let start = lines
-                .iter()
-                .position(|line| *line == INSTALL[0])
-                .unwrap_or_else(|| panic!("{wrapper} names no archive as the others do"));
-            assert_eq!(lines[start..start + INSTALL.len()], INSTALL, "{wrapper}");
+            holds(wrapper, &INSTALL);
         }
+    }
+
+    /// The lines that choose the mutants job's base, as every wrapper
+    /// writes them: BASE, or where it is none or all zeros, as on a
+    /// branch's first push, where HEAD parts from the default branch.
+    const BASE: [&str; 2] = [
+        r#"base="${BASE:-0000000000000000000000000000000000000000}""#,
+        r#"if [ "$base" = 0000000000000000000000000000000000000000 ]; then base="$(git merge-base HEAD "origin/${DEFAULT_BRANCH}" 2>/dev/null || { git fetch --quiet origin "$DEFAULT_BRANCH" && git merge-base HEAD FETCH_HEAD; })"; fi"#,
+    ];
+
+    /// `git` with `arguments` in `directory`, which must pass; what it
+    /// wrote.
+    fn git(directory: &Path, arguments: &[&str]) -> String {
+        let ran = Command::new("git")
+            .args([
+                "-c",
+                "user.name=check",
+                "-c",
+                "user.email=check@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "init.defaultBranch=main",
+            ])
+            .args(arguments)
+            .current_dir(directory)
+            .output()
+            .unwrap();
+        assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
+        String::from_utf8(ran.stdout).unwrap().trim().to_owned()
+    }
+
+    /// The base the wrappers' lines choose in `directory` from `base`.
+    fn chosen(directory: &Path, base: Option<&str>) -> String {
+        let mut command = Command::new("sh");
+        command
+            .args([
+                "-c",
+                &format!("set -eu\n{}\n{}\necho \"$base\"", BASE[0], BASE[1]),
+            ])
+            .current_dir(directory)
+            .env("DEFAULT_BRANCH", "main")
+            .env_remove("BASE");
+        if let Some(base) = base {
+            command.env("BASE", base);
+        }
+        let ran = command.output().unwrap();
+        assert!(ran.status.success(), "{ran:?}");
+        String::from_utf8(ran.stdout).unwrap().trim().to_owned()
+    }
+
+    #[test]
+    fn a_branch_s_first_push_takes_its_change_since_the_default_branch() {
+        for wrapper in WRAPPERS {
+            holds(wrapper, &BASE);
+        }
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lunarlight-check-wrappers");
+        let _ = std::fs::remove_dir_all(&root);
+        let upstream = root.join("upstream");
+        std::fs::create_dir_all(&upstream).unwrap();
+        git(&upstream, &["init", "--quiet"]);
+        git(
+            &upstream,
+            &["commit", "--quiet", "--allow-empty", "-m", "main"],
+        );
+        let parted = git(&upstream, &["rev-parse", "HEAD"]);
+        git(&root, &["clone", "--quiet", "upstream", "clone"]);
+        let clone = root.join("clone");
+        git(&clone, &["switch", "--quiet", "-c", "feature"]);
+        git(
+            &clone,
+            &["commit", "--quiet", "--allow-empty", "-m", "first"],
+        );
+        let first = git(&clone, &["rev-parse", "HEAD"]);
+        git(
+            &upstream,
+            &["commit", "--quiet", "--allow-empty", "-m", "later"],
+        );
+
+        assert_eq!(chosen(&clone, Some(&"0".repeat(40))), parted);
+        assert_eq!(chosen(&clone, None), parted);
+        assert_eq!(chosen(&clone, Some(&first)), first);
+        // A clone that has no ref of the default branch fetches it.
+        git(&clone, &["update-ref", "-d", "refs/remotes/origin/main"]);
+        assert_eq!(chosen(&clone, Some(&"0".repeat(40))), parted);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -68,15 +68,20 @@ lunarlight-check coverage:
     TOOLS: cargo-llvm-cov
     BEFORE: rustup component add llvm-tools-preview
 
-# A merge request's change since where it parts from its target, and a
-# push's since the commit before it.
+# A merge request's change since where it parts from its target, a push's
+# since the commit before it, and a branch's first push, which has none,
+# since where it parts from the default branch.
 lunarlight-check mutants:
   extends: .lunarlight-check
   variables:
     TIER: mutants
     TOOLS: cargo-mutants
+    DEFAULT_BRANCH: $CI_DEFAULT_BRANCH
   script:
-    - lunarlight-check mutants --code-quality gl-code-quality.json --base "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
+    - BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
+    - base="${BASE:-0000000000000000000000000000000000000000}"
+    - if [ "$base" = 0000000000000000000000000000000000000000 ]; then base="$(git merge-base HEAD "origin/${DEFAULT_BRANCH}" 2>/dev/null || { git fetch --quiet origin "$DEFAULT_BRANCH" && git merge-base HEAD FETCH_HEAD; })"; fi
+    - lunarlight-check mutants --code-quality gl-code-quality.json --base "$base"
 
 lunarlight-check supply-chain:
   extends: .lunarlight-check
