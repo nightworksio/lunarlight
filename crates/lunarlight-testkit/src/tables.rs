@@ -39,6 +39,39 @@ use serde_json::Value;
 use crate::difference::first_difference;
 use crate::golden::{REFRESH, asks_refresh};
 
+/// Every variant of the enum `$kind`, in the order listed, each with what
+/// it holds, for a table its twins read. The list is matched too, with no
+/// wildcard, so a variant added to the enum fails to build where its table
+/// is written until it has its place there, where the twins would
+/// otherwise never learn of it; a variant listed twice fails as well, as a
+/// pattern that is never reached.
+///
+/// ```
+/// #[derive(Debug, PartialEq)]
+/// enum Fault {
+///     Empty,
+///     Long { most: usize },
+///     Named(&'static str),
+/// }
+///
+/// let faults = lunarlight_testkit::every!(Fault: Empty, Long { most: 8 }, Named("x"));
+/// assert_eq!(faults, [Fault::Empty, Fault::Long { most: 8 }, Fault::Named("x")]);
+/// ```
+#[macro_export]
+macro_rules! every {
+    (
+        $kind:ident:
+        $($variant:ident $(($($held:expr),*))? $({ $($field:ident: $value:expr),* })?),+ $(,)?
+    ) => {{
+        fn listed(kind: $kind) -> $kind {
+            match kind {
+                $($kind::$variant { .. })|+ => kind,
+            }
+        }
+        [$($kind::$variant $(($($held),*))? $({ $($field: $value),* })?),+].map(listed)
+    }};
+}
+
 /// The name of the file, at the root of the crate whose constants it holds.
 pub const FILE: &str = "tables.json";
 
