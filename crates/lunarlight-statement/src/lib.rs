@@ -49,6 +49,8 @@ pub mod paypal;
 #[cfg(feature = "problem")]
 mod problem;
 #[cfg(test)]
+mod tables;
+#[cfg(test)]
 mod testing;
 mod text;
 

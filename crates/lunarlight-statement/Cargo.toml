@@ -33,8 +33,9 @@ lunarlight-xml.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["vectors"] }
+# Every vector answered, and every wrong answer named at once, and the
+# constants the twins read written into tables.json.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 serde_json.workspace = true
 
 [lints]

@@ -1,0 +1,14 @@
+{
+  "EARLIEST_YEAR": -32768,
+  "LATEST_YEAR": 32767,
+  "LIMITS": {
+    "bytes": 16777216,
+    "cells": 16384,
+    "depth": 64,
+    "entries": 20000,
+    "field": 16384,
+    "file_cells": 1048576,
+    "line": 65536,
+    "lines": 100000
+  }
+}
