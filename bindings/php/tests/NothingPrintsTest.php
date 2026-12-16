@@ -6,7 +6,6 @@ namespace Lunarlight\Native\Tests;
 
 use Closure;
 use DateTimeImmutable;
-use Exception;
 use Lunarlight\Backoff\Admission;
 use Lunarlight\Backoff\Backoff;
 use Lunarlight\Backoff\Breaker;
@@ -38,7 +37,6 @@ use Lunarlight\Crawl\Sitemap;
 use Lunarlight\Crawl\SitemapError;
 use Lunarlight\Crawl\Verdict;
 use Lunarlight\Crawl\WriteError;
-use Lunarlight\Crypto;
 use Lunarlight\Csv;
 use Lunarlight\Glob\Candidate;
 use Lunarlight\Glob\Capture;
@@ -105,6 +103,7 @@ use Lunarlight\Secret\Withholder;
 use Lunarlight\Shown\Shown;
 use Lunarlight\Sse;
 use Lunarlight\Tests\Support\Files;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Units\Duration;
@@ -121,20 +120,18 @@ use Lunarlight\Webhook\UnsignedReason;
 use Lunarlight\Yaml;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 use ReflectionExtension;
-use ReflectionMethod;
 use RuntimeException;
-use Throwable;
 
 /**
  * Nothing the extension holds can be printed (AGENTS.md rule 3). Every class it registers is in
- * the table here: each made holding a credential wherever it can hold one, and printed by
+ * the table here or crypto's: each made holding a credential wherever it can hold one, and printed by
  * `var_dump`, `print_r`, `var_export`, `debug_zval_dump`, `json_encode`, a cast to an array and
  * the trace of a call it is handed to, none of which may show it, and refused by `serialize`. A
  * plain value it shows as a read-only property; only what holds a credential is behind a
- * method. NoTraceShowsTest holds each refusal to the same. The credentials here are made up,
- * and spelled in two halves so that no scanner reads them as real ones.
+ * method. CryptoPrintsNothingTest holds crypto's classes so, and NoTraceShowsTest each refusal.
+ * The credentials here are made up, and spelled in two halves so that no scanner reads them as
+ * real ones.
  */
 final class NothingPrintsTest extends TestCase
 {
@@ -147,7 +144,7 @@ final class NothingPrintsTest extends TestCase
     private const string TRACEPARENT = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
 
     /**
-     * Every class the extension registers objects of, each made holding a credential wherever it
+     * Every class the extension registers objects of, but crypto's, each made holding a credential wherever it
      * can hold one, with the text it holds that nothing may show; or `null` for a class that has
      * static methods alone, of which no object is made. An enum and an interface are left out: a
      * case holds its value alone, and an application implements an interface.
@@ -172,21 +169,21 @@ final class NothingPrintsTest extends TestCase
                 self::SHOWN,
             ],
             UnreadableBreaker::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Breaker::fromArray([self::SECRET => 1])),
+                static fn(): object => Printing::thrown(static fn(): mixed => Breaker::fromArray([self::SECRET => 1])),
                 self::SHOWN,
             ],
             Rate::class => [static fn(): object => new Rate(1000, 2), self::SHOWN],
             Taken::class => [static fn(): object => Bucket::full()->take(new Rate(1000)), self::SHOWN],
             Bucket::class => [static fn(): object => Bucket::fromArray(['full_at_ms' => 1]), self::SHOWN],
             UnreadableBucket::class => [
-                static fn(): object => self::thrown(
+                static fn(): object => Printing::thrown(
                     static fn(): mixed => Bucket::fromArray(['full_at_ms' => self::SECRET]),
                 ),
                 self::SHOWN,
             ],
             // cbor
             CborError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Document::read(self::cbor() . "\x00")),
+                static fn(): object => Printing::thrown(static fn(): mixed => Document::read(self::cbor() . "\x00")),
                 self::SHOWN,
             ],
             Limits::class => [static fn(): object => new Limits(), self::SHOWN],
@@ -226,31 +223,12 @@ final class NothingPrintsTest extends TestCase
                 self::SHOWN,
             ],
             Codegen\Unread::class => [
-                static fn(): object => self::thrown(
+                static fn(): object => Printing::thrown(
                     static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)
                         ->kept(self::schema(), static fn(): string => 'not read'),
                 ),
                 self::SHOWN,
             ],
-            // crypto: a key is held as a secret, which a dump shows redacted; parts are behind a
-            // digest, and a digest is of what it was taken of
-            Crypto\SharedKey::class => [
-                static fn(): object => new Crypto\SharedKey(self::SECRET, 'RECORD_KEY'),
-                self::SHOWN,
-            ],
-            Crypto\KeyError::class => [
-                static fn(): object => self::thrown(
-                    static fn(): mixed => Crypto\SharedKey::of(new Secret('', 'RECORD_KEY')),
-                ),
-                self::SHOWN,
-            ],
-            Crypto\Parts::class => [
-                static fn(): object => new Crypto\Parts(Crypto\Framing::Netstring, 'app/key/1')->part(self::SECRET),
-                self::SHOWN,
-            ],
-            Crypto\Digest::class => [static fn(): object => Crypto\Digest::of(self::SECRET), self::SHOWN],
-            Crypto\Bucket::class => [null, self::SHOWN],
-            Crypto\Encoding::class => [null, self::SHOWN],
             // crawl: a robots.txt and a sitemap are a site's public files, and what is read of them is
             // shown as it is. What is made here holds a credential only where nothing is read of it,
             // a comment, and a refusal shows nothing of what it refused.
@@ -270,20 +248,22 @@ final class NothingPrintsTest extends TestCase
                 self::SHOWN,
             ],
             SitemapError::class => [
-                static fn(): object => self::thrown(
+                static fn(): object => Printing::thrown(
                     static fn(): mixed => Sitemap::read('<rss>' . self::SECRET . '</rss>'),
                 ),
                 self::SHOWN,
             ],
             WriteError::class => [
-                static fn(): object => self::thrown(
+                static fn(): object => Printing::thrown(
                     static fn(): mixed => Sitemap::urls([new Entry("/\u{1}" . self::SECRET)])->write(),
                 ),
                 self::SHOWN,
             ],
             // csv: what a file holds is behind a method
             Csv\CsvError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => new Csv\Reading()->text('"' . self::SECRET)),
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => new Csv\Reading()->text('"' . self::SECRET),
+                ),
                 self::SHOWN,
             ],
             Csv\Limits::class => [static fn(): object => new Csv\Limits(), self::SHOWN],
@@ -307,7 +287,7 @@ final class NothingPrintsTest extends TestCase
             ],
             Candidate::class => [static fn(): object => self::candidate(), self::SHOWN],
             GlobError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => new Glob(str_repeat(self::SECRET, 300))),
+                static fn(): object => Printing::thrown(static fn(): mixed => new Glob(str_repeat(self::SECRET, 300))),
                 self::SHOWN,
             ],
             // ip
@@ -319,7 +299,7 @@ final class NothingPrintsTest extends TestCase
             Special::class => [static fn(): object => Address::read('10.1.2.3')->special()[0], self::SHOWN],
             IpRange::class => [static fn(): object => IpRange::read('192.0.2.0/24'), self::SHOWN],
             IpError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Address::read(self::SECRET)),
+                static fn(): object => Printing::thrown(static fn(): mixed => Address::read(self::SECRET)),
                 self::SHOWN,
             ],
             // jsonld: a page is public, and what is read of it is told by methods alone, so that a
@@ -334,7 +314,7 @@ final class NothingPrintsTest extends TestCase
             Node::class => [static fn(): object => self::page()->nodes()[0], self::SHOWN],
             JsonLdDuration::class => [static fn(): object => JsonLdDuration::read('PT1S'), self::SHOWN],
             DurationError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => JsonLdDuration::read(self::SECRET)),
+                static fn(): object => Printing::thrown(static fn(): mixed => JsonLdDuration::read(self::SECRET)),
                 self::SHOWN,
             ],
             Script::class => [null, self::SHOWN],
@@ -342,11 +322,11 @@ final class NothingPrintsTest extends TestCase
             // a dump shows where a value is and not what it says. A refusal names the byte, never
             // the text.
             Json\JsonError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Json\Json::parse('{"' . self::SECRET)),
+                static fn(): object => Printing::thrown(static fn(): mixed => Json\Json::parse('{"' . self::SECRET)),
                 self::SHOWN,
             ],
             Json\PointerError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Json\Pointer::parse(self::SECRET)),
+                static fn(): object => Printing::thrown(static fn(): mixed => Json\Pointer::parse(self::SECRET)),
                 self::SHOWN,
             ],
             Json\Limits::class => [static fn(): object => new Json\Limits(), self::SHOWN],
@@ -443,11 +423,11 @@ final class NothingPrintsTest extends TestCase
                 self::SHOWN,
             ],
             'Lunarlight\\Native\\MessageFormat\\Unreadable' => [
-                static fn(): object => self::thrown(static fn(): mixed => Message::parse('{' . self::SECRET)),
+                static fn(): object => Printing::thrown(static fn(): mixed => Message::parse('{' . self::SECRET)),
                 self::SHOWN,
             ],
             'Lunarlight\\Native\\MessageFormat\\Unevaluable' => [
-                static fn(): object => self::thrown(
+                static fn(): object => Printing::thrown(
                     static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
                 ),
                 self::SHOWN,
@@ -455,13 +435,13 @@ final class NothingPrintsTest extends TestCase
             // redact
             TooMany::class => [static fn(): object => new TooMany(), self::SHOWN],
             'Lunarlight\\Redact\\InvalidRule' => [
-                static fn(): object => self::thrown(
+                static fn(): object => Printing::thrown(
                     static fn(): mixed => new Redactor(shapes: [new Shape('token', '(' . self::SECRET)]),
                 ),
                 self::SHOWN,
             ],
             'Lunarlight\\Redact\\Leak' => [
-                static fn(): object => self::thrown(
+                static fn(): object => Printing::thrown(
                     static fn(): mixed => new Gate([self::SECRET])->check(self::SECRET),
                 ),
                 self::SHOWN,
@@ -511,7 +491,7 @@ final class NothingPrintsTest extends TestCase
                 'NL45LUNA0000000001',
             ],
             'Lunarlight\\Native\\Statement\\Unreadable' => [
-                static fn(): object => self::thrown(
+                static fn(): object => Printing::thrown(
                     static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
                 ),
                 self::SHOWN,
@@ -520,17 +500,17 @@ final class NothingPrintsTest extends TestCase
             // an export shows the host alone; what a span, a logger and a meter are told passes
             // through the redactor, and is not shown at all
             Trace\TraceparentError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Trace\SpanContext::read(self::SECRET)),
+                static fn(): object => Printing::thrown(static fn(): mixed => Trace\SpanContext::read(self::SECRET)),
                 self::SHOWN,
             ],
             Trace\TraceStateError::class => [
-                static fn(): object => self::thrown(
+                static fn(): object => Printing::thrown(
                     static fn(): mixed => Trace\TraceState::read(['a=' . self::SECRET . ',A=b']),
                 ),
                 self::SHOWN,
             ],
             Trace\ExportError::class => [
-                static fn(): object => self::thrown(static function (): mixed {
+                static fn(): object => Printing::thrown(static function (): mixed {
                     $tracer = self::tracer();
 
                     return $tracer->settle(self::present($tracer->take()), Trace\Answer::of(500, [], self::SECRET));
@@ -584,7 +564,7 @@ final class NothingPrintsTest extends TestCase
             Problem\Retry::class => [static fn(): object => new Problem\Retry(), self::SHOWN],
             // sse
             Sse\SseError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")),
+                static fn(): object => Printing::thrown(static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")),
                 self::SHOWN,
             ],
             Sse\Limits::class => [static fn(): object => new Sse\Limits(), self::SHOWN],
@@ -608,7 +588,7 @@ final class NothingPrintsTest extends TestCase
             ],
             // yaml: what a document holds is behind a method, and a refusal never quotes the text
             Yaml\YamlError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Yaml\Yaml::read('[' . self::SECRET)),
+                static fn(): object => Printing::thrown(static fn(): mixed => Yaml\Yaml::read('[' . self::SECRET)),
                 self::SHOWN,
             ],
             Yaml\Limits::class => [static fn(): object => new Yaml\Limits(), self::SHOWN],
@@ -625,7 +605,7 @@ final class NothingPrintsTest extends TestCase
             Yaml\Key::class => [static fn(): object => self::yamlMapping()->members()[0][0], self::SHOWN],
             // schedule: an expression, a window and a refusal hold numbers and a zone, never the text
             Schedule\ScheduleError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Schedule\Cron::parse(self::SECRET)),
+                static fn(): object => Printing::thrown(static fn(): mixed => Schedule\Cron::parse(self::SECRET)),
                 self::SHOWN,
             ],
             Schedule\Wall::class => [static fn(): object => new Schedule\Wall(2026, 1, 1, 0, 0), self::SHOWN],
@@ -655,13 +635,13 @@ final class NothingPrintsTest extends TestCase
             Places::class => [static fn(): object => Places::one(), self::SHOWN],
             Written::class => [static fn(): object => Written::of(1_500_000_000, System::Decimal), self::SHOWN],
             UnitsError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Size::read(self::SECRET)),
+                static fn(): object => Printing::thrown(static fn(): mixed => Size::read(self::SECRET)),
                 self::SHOWN,
             ],
             Duration::class => [null, self::SHOWN],
             TimeRate::class => [static fn(): object => TimeRate::read('120/m'), self::SHOWN],
             TimeError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Duration::read(self::SECRET)),
+                static fn(): object => Printing::thrown(static fn(): mixed => Duration::read(self::SECRET)),
                 self::SHOWN,
             ],
             // webhook
@@ -729,9 +709,10 @@ final class NothingPrintsTest extends TestCase
         ];
     }
 
+    /** A component's classes may be made in a test of their own, as crypto's are. */
     public function testEveryClassTheExtensionRegistersIsMadeHereOrIsAnEnumOrAnInterface(): void
     {
-        $made = array_keys(self::made());
+        $made = array_keys([...self::made(), ...CryptoPrintsNothingTest::made()]);
         sort($made);
         $registered = array_values(array_filter(
             (new ReflectionExtension('lunarlight'))->getClassNames(),
@@ -745,35 +726,14 @@ final class NothingPrintsTest extends TestCase
     #[DataProvider('made')]
     public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
     {
-        if ($made === null) {
-            $name = (string) $this->dataName();
-            self::assertTrue(class_exists($name), $name);
-            $class = new ReflectionClass($name);
-            foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-                self::assertTrue($method->isStatic() || $method->isConstructor(), "{$class->name}::{$method->name}");
-            }
-
-            return;
-        }
-        // An exception made here keeps no arguments in its trace, whose frames below its own are
-        // PHPUnit's: the arguments of a refusal's own frames are read by the test of traces.
-        $previous = ini_set('zend.exception_ignore_args', '1');
-        try {
-            $holder = $made();
-        } finally {
-            ini_set('zend.exception_ignore_args', (string) $previous);
-        }
-        self::assertSame($this->dataName(), $holder::class);
-        foreach (self::printed($holder) as $printer => $printed) {
-            self::assertStringNotContainsString($held, $printed, $printer);
-        }
+        Printing::showsNothing((string) $this->dataName(), $made, $held);
     }
 
     public function testWhatARedactorTookOutOfATextIsASecretThatPrintsNothing(): void
     {
         $taken = new Redactor(known: ['token' => self::SECRET])->taken('sent with ' . self::SECRET);
         self::assertCount(1, $taken);
-        foreach (self::printed($taken[0]) as $printer => $printed) {
+        foreach (Printing::printed($taken[0]) as $printer => $printed) {
             self::assertStringNotContainsString(self::SHOWN, $printed, $printer);
         }
     }
@@ -830,40 +790,6 @@ final class NothingPrintsTest extends TestCase
         return new Problem\Problem(self::code(), 'The bank did not answer.', 'm', 't')->withDetail(self::SECRET);
     }
 
-    /**
-     * What each way PHP has of printing an object shows of `holder`, by its name: its printers,
-     * a cast to an array, JSON, and the trace of a call it is handed to. Serialisation it refuses.
-     *
-     * @return array<string, string>
-     */
-    private static function printed(object $holder): array
-    {
-        $printed = [];
-        foreach (['var_dump', 'print_r', 'var_export', 'debug_zval_dump'] as $printer) {
-            ob_start();
-            $printer($holder);
-            $printed[$printer] = (string) ob_get_clean();
-        }
-        $printed['json_encode'] = (string) json_encode($holder);
-        $printed['(array)'] = print_r((array) $holder, true);
-        try {
-            $printed['serialize'] = serialize($holder);
-            self::fail($holder::class . ' was serialised');
-        } catch (Exception $refused) {
-            self::assertSame('Serialization of \'' . $holder::class . '\' is not allowed', $refused->getMessage());
-        }
-        $previous = ini_set('zend.exception_ignore_args', '0');
-        try {
-            $thrown = self::thrown(static fn(object $handed): never => throw new RuntimeException('handed'), $holder);
-        } finally {
-            ini_set('zend.exception_ignore_args', (string) $previous);
-        }
-        // The frame of the call it is handed to; the frames below it are PHPUnit's own.
-        $printed['a trace'] = $thrown->getTraceAsString() . print_r($thrown->getTrace()[0]['args'] ?? [], true);
-
-        return $printed;
-    }
-
     /** A collector whose address and header hold {@see self::SECRET}. */
     private static function collector(): Trace\Endpoint
     {
@@ -889,17 +815,6 @@ final class NothingPrintsTest extends TestCase
         $meter->counter('requests')->add(1, ['note' => self::SECRET]);
 
         return $meter;
-    }
-
-    /** What `call` throws, given `arguments`. */
-    private static function thrown(Closure $call, mixed ...$arguments): Throwable
-    {
-        try {
-            $call(...$arguments);
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-        self::fail('it was not refused');
     }
 
     /**
