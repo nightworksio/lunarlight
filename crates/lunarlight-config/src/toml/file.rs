@@ -4,7 +4,7 @@ use std::fmt;
 use std::ops::Range;
 
 use super::Reason;
-use super::document::{self, Document, How, Refusal, Scalar, Shape, Walk};
+use super::document::{self, Document, How, Node, Refusal, Scalar, Shape, Walk};
 use super::value::{Value, dotted};
 use crate::lined::{line_end, lines, taken};
 use crate::{Error, Kind, Limits};
@@ -494,13 +494,15 @@ impl Toml {
         let index = items.to_string();
         steps.push(&index);
         self.unique(&steps, value)?;
-        let text = match (self.document.nodes.get(node).map(|held| &held.shape), value) {
-            (Some(Shape::Tables(_)), Value::Table(_)) => {
+        let text = match (self.document.nodes.get(node), value) {
+            (Some(held), Value::Table(_)) if matches!(held.shape, Shape::Tables(_)) => {
                 let at = self.document.region_end(node);
                 let mut keys = self.document.header_path(node);
                 self.sections_added(at, &mut keys, &Value::List(vec![value.clone()]))
             }
-            (Some(Shape::Array(_)), _) => self.item_added(node, &value.written(false)),
+            (Some(held), _) if matches!(held.shape, Shape::Array(_)) => {
+                self.item_added(held, &value.written(false))
+            }
             _ => return Err(self.refusal(Kind::Mismatch, node, &steps)),
         };
         self.made(&text)
@@ -627,11 +629,8 @@ impl Toml {
     }
 
     /// The text with the item `written` after the last item of the array
-    /// `array`, as [`push`](Self::push) says.
-    fn item_added(&self, array: usize, written: &str) -> String {
-        let Some(held) = self.document.nodes.get(array) else {
-            return self.text.clone();
-        };
+    /// `held`, as [`push`](Self::push) says.
+    fn item_added(&self, held: &Node, written: &str) -> String {
         let Some(last) = held.members.last() else {
             // An array is `[` and `]` at least, so what is between them is
             // within its value.
@@ -736,7 +735,8 @@ impl Toml {
     /// Writes `value` at the node `node`, which `steps` names: over its
     /// value, into a table where it is a table, or in place of a table,
     /// which is taken out and the key added again. An item of an array of
-    /// tables can be nothing but a table.
+    /// tables can be nothing but a table. An inline table cleared and given
+    /// each key is written in braces as the value is written whole.
     fn written(&mut self, node: usize, steps: &[&str], value: &Value) -> Result<(), Error> {
         if self.document.value_of(&self.text, node).as_ref() == Some(value) {
             return Ok(());
@@ -747,9 +747,7 @@ impl Toml {
             .get(node)
             .ok_or_else(|| self.refusal(Kind::NoPath, node, steps))?;
         match (&held.shape, value) {
-            (Shape::Table(table), Value::Table(entries)) if table.how != How::Inline => {
-                self.refilled(steps, entries)
-            }
+            (Shape::Table(_), Value::Table(entries)) => self.refilled(steps, entries),
             (Shape::Table(table), _) if table.how == How::Item => {
                 Err(self.refusal(Kind::Mismatch, node, steps))
             }

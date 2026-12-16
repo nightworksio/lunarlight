@@ -136,13 +136,24 @@ impl Value {
     /// which is an array of tables. An empty list is an array, and so is a
     /// list that holds an [`Inline`](Self::Inline) table.
     pub(crate) fn sectioned(&self) -> bool {
-        match self {
-            Self::Table(_) => true,
-            Self::List(items) => {
-                !items.is_empty() && items.iter().all(|item| matches!(item, Self::Table(_)))
-            }
-            _ => false,
-        }
+        matches!(self, Self::Table(_)) || self.items_tables().is_some()
+    }
+
+    /// The tables of a list that holds tables and nothing else, which is
+    /// an array of tables, each its entries; nothing for any other value,
+    /// an empty list among them, which is an array.
+    fn items_tables(&self) -> Option<Vec<&[(String, Self)]>> {
+        let Self::List(items) = self else {
+            return None;
+        };
+        let tables = items
+            .iter()
+            .map(|item| match item {
+                Self::Table(entries) => Some(entries.as_slice()),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()?;
+        (!tables.is_empty()).then_some(tables)
     }
 
     /// The value at the key path `keys` written as sections, each line
@@ -153,29 +164,27 @@ impl Value {
     /// next header. A value that is not [`sectioned`](Self::sectioned)
     /// writes nothing.
     pub(crate) fn sections(&self, keys: &mut Vec<String>, end: &str, out: &mut String) {
-        match self {
-            Self::Table(entries) => {
-                out.push('[');
-                out.push_str(&dotted(keys));
-                out.push(']');
+        if let Self::Table(entries) = self {
+            out.push('[');
+            out.push_str(&dotted(keys));
+            out.push(']');
+            out.push_str(end);
+            body(entries, keys, end, out);
+        }
+        for (index, entries) in self
+            .items_tables()
+            .unwrap_or_default()
+            .into_iter()
+            .enumerate()
+        {
+            if index > 0 {
                 out.push_str(end);
-                body(entries, keys, end, out);
             }
-            Self::List(items) if self.sectioned() => {
-                for (index, item) in items.iter().enumerate() {
-                    if let Self::Table(entries) = item {
-                        if index > 0 {
-                            out.push_str(end);
-                        }
-                        out.push_str("[[");
-                        out.push_str(&dotted(keys));
-                        out.push_str("]]");
-                        out.push_str(end);
-                        body(entries, keys, end, out);
-                    }
-                }
-            }
-            _ => {}
+            out.push_str("[[");
+            out.push_str(&dotted(keys));
+            out.push_str("]]");
+            out.push_str(end);
+            body(entries, keys, end, out);
         }
     }
 
