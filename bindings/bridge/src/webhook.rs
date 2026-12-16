@@ -99,6 +99,7 @@ pub use id_token::{
 #[cfg(feature = "webhook-sign")]
 pub use sign::{refused_to_sign, sign};
 
+use std::cmp::Ordering;
 use std::future::Future;
 use std::sync::Arc;
 
@@ -270,10 +271,11 @@ pub const MOST_SIGNATURES: usize = lunarlight_webhook::MOST_SIGNATURES;
 /// seconds: one past what a duration holds as the longest or the shortest
 /// there is, which the engine takes as its bound or as none.
 fn lasting(seconds: f64) -> SignedDuration {
-    SignedDuration::try_from_secs_f64(seconds).unwrap_or(if seconds < 0.0 {
-        SignedDuration::MIN
-    } else {
-        SignedDuration::MAX
+    SignedDuration::try_from_secs_f64(seconds).unwrap_or(match seconds.partial_cmp(&0.0) {
+        Some(Ordering::Less) => SignedDuration::MIN,
+        // Past the longest, or no number at all: the engine holds either
+        // to its own bound.
+        _ => SignedDuration::MAX,
     })
 }
 

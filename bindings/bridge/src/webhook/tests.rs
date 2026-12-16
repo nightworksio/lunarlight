@@ -355,6 +355,7 @@ fn a_bound_is_taken_whole_and_outside_its_range_as_the_nearer_end() {
     assert_eq!(lasting(-1e300), SignedDuration::MIN);
     assert_eq!(lasting(1e300), SignedDuration::MAX);
     assert_eq!(lasting(1.5), SignedDuration::from_millis(1500));
+    assert_eq!(lasting(f64::NAN), SignedDuration::MAX);
 }
 
 #[test]
