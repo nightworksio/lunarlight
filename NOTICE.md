@@ -53,11 +53,12 @@ Check that this suits your project before you depend on one.
 Every Cargo manifest, Composer package and npm package names the licence
 as `LicenseRef-Hippocratic-3.0`, the form SPDX gives a licence that its
 list has no identifier for: version 2.1 of the Hippocratic License is
-registered, and 3.0 waits on an open registration request. `LICENSE.md`
-is the text the identifier stands for, and this notice is the
+registered, and 3.0 waits on an open registration request.
+
+`LICENSE.md` is the text the identifier stands for, and this notice is the
 attribution. A project that checks the licences of its dependencies, as
-`cargo deny` does, allows the identifier once, and needs no
-clarification of its own for each crate.
+`cargo deny` does, allows the identifier once, and needs no clarification
+of its own for each crate.
 
 ## Attribution
 
