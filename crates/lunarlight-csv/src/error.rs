@@ -118,8 +118,11 @@ pub struct Error {
 }
 
 impl Error {
-    /// The error of `kind`, about the whole file.
-    pub(crate) const fn whole(kind: Kind) -> Self {
+    /// The error of `kind`, about the whole file. The reader makes its own;
+    /// a caller makes one to hold a refusal it was told of, or to test
+    /// what it does with one.
+    #[must_use]
+    pub const fn whole(kind: Kind) -> Self {
         Self {
             kind,
             line: None,
@@ -127,8 +130,10 @@ impl Error {
         }
     }
 
-    /// The error of `kind`, in the row that starts on `line`.
-    pub(crate) const fn on(kind: Kind, line: usize) -> Self {
+    /// The error of `kind`, in the row that starts on `line`, made as
+    /// [`whole`](Self::whole) is.
+    #[must_use]
+    pub const fn on(kind: Kind, line: usize) -> Self {
         Self {
             kind,
             line: Some(line),
