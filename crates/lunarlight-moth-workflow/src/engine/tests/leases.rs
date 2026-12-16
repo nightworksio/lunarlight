@@ -387,3 +387,57 @@ fn a_run_that_cannot_be_named_runs_nothing() {
     assert_eq!(stopped.unwrap_err().reason(), StopKind::Unreached);
     assert!(log.lock().unwrap().is_empty());
 }
+
+#[test]
+fn a_lease_kept_as_something_else_stops_the_run_and_runs_nothing() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let lease = engine.leases.lease("orders/o-1");
+    let Taken::Held(held) = answered(lease.take("x")).unwrap().unwrap() else {
+        panic!("a lease nobody holds is taken");
+    };
+    answered(lease.release(held)).unwrap().unwrap();
+    let at = ["moth-workflow", "_leases", "orders/o-1"].map(str::to_owned);
+    answered(shared.kv.set_if(&at, b"something else".to_vec(), None))
+        .unwrap()
+        .unwrap();
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let stopped = answered(engine.run(&workflows, &name(), &id("o-1")))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(stopped.reason(), StopKind::Unreached);
+    assert_eq!(
+        stopped.said(),
+        "the instance's lease is kept where something other than a lease is"
+    );
+    assert!(log.lock().unwrap().is_empty());
+    assert_eq!(status(&engine, "o-1"), Some(Status::Running));
+}
+
+#[test]
+fn a_store_that_fails_as_the_lease_is_renewed_after_the_run_stops_it_with_the_instance_open() {
+    let shared = Shared::new();
+    started(&shared.engine("a"), "o-1");
+    // The last read before the run is of the failed record; the next call
+    // is the lease's renewal once the body came to its end.
+    let failing = |kv: &FakeKv| kv.fail_next(away());
+    let engine = Meddling::new(&shared.kv, "failed", failing).engine(&shared.clock);
+    let done = at_once(|| Ok(()));
+    let stopped = answered(engine.run(&done, &name(), &id("o-1")))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(stopped.reason(), StopKind::Unreached);
+    assert_eq!(status(&shared.engine("a"), "o-1"), Some(Status::Running));
+}
+
+#[test]
+fn a_body_that_says_its_lease_was_lost_leaves_the_instance_to_another() {
+    let shared = Shared::new();
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let lost = at_once(|| Err(Stop::lost()));
+    let came = answered(engine.run(&lost, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Elsewhere));
+    assert_eq!(status(&engine, "o-1"), Some(Status::Running));
+}

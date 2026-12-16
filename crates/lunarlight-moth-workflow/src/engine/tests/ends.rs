@@ -383,3 +383,73 @@ fn an_instance_forgotten_and_started_again_keys_its_work_afresh() {
         assert!(key.ends_with("/charge-1/1"), "{key}");
     }
 }
+
+/// The record of the instance `o-1` of the start `s`, beside its mark of
+/// having come to its end, as a start that read no mark leaves it.
+fn open_beside_its_end(shared: &Shared) {
+    let done = key("orders", "done", "o-1");
+    answered(shared.kv.set_if(&done, b"0".to_vec(), None))
+        .unwrap()
+        .unwrap();
+    let kept = Kept {
+        failed: None,
+        wake: 0,
+        start: String::from("s"),
+        input: b"input".to_vec(),
+    };
+    let at = key("orders", "instances", "o-1");
+    answered(shared.kv.set_if(&at, kept.written(), None))
+        .unwrap()
+        .unwrap();
+}
+
+#[test]
+fn a_pass_that_lets_go_of_a_record_beside_its_end_counts_nothing() {
+    let (shared, log) = (Shared::new(), Log::default());
+    open_beside_its_end(&shared);
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let pass = answered(shared.engine("a").run_due(&workflows)).unwrap();
+    assert_eq!(pass, Ok(Ran::default()));
+    assert!(log.lock().unwrap().is_empty());
+    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+}
+
+#[test]
+fn an_instance_with_a_record_open_beside_its_end_is_not_forgotten() {
+    let shared = Shared::new();
+    open_beside_its_end(&shared);
+    let forgot = answered(shared.engine("a").forget(&name(), &id("o-1"))).unwrap();
+    assert_eq!(forgot, Ok(false));
+    assert_eq!(
+        shared.keys(),
+        [
+            "moth-workflow|orders|done|o-1",
+            "moth-workflow|orders|instances|o-1"
+        ]
+    );
+}
+
+#[test]
+fn a_step_another_let_go_of_as_the_instance_is_forgotten_is_passed_over() {
+    let (shared, log) = (Shared::new(), Log::default());
+    failed_once(&shared, &log);
+    // Another forgetting lets go of the steps between the list and the
+    // reads of them.
+    let gone = |kv: &FakeKv| {
+        let prefix = ["moth-workflow", "orders", "steps"].map(str::to_owned);
+        for pair in answered(kv.list(&prefix)).unwrap().unwrap() {
+            let found = kept_at(kv, &pair.key).unwrap();
+            assert!(
+                answered(kv.delete_if(&pair.key, found.versionstamp))
+                    .unwrap()
+                    .unwrap()
+            );
+        }
+    };
+    let engine = Meddling::new(&shared.kv, "steps", gone)
+        .before()
+        .engine(&shared.clock);
+    let forgot = answered(engine.forget(&name(), &id("o-1"))).unwrap();
+    assert_eq!(forgot, Ok(true));
+    assert_eq!(shared.keys(), Vec::<String>::new());
+}

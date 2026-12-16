@@ -159,3 +159,40 @@ fn what_came_of_a_run_has_its_name_and_the_engine_shows_no_store() {
     let workflows = Workflows::new();
     drop(sendable(engine.run_due(&workflows)));
 }
+
+#[test]
+fn a_store_that_fails_as_the_end_s_mark_is_read_stops_the_run_and_lets_the_lease_go() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    let failing = |kv: &FakeKv| kv.fail_next(away());
+    let engine = Meddling::new(&shared.kv, "done", failing)
+        .before()
+        .engine(&shared.clock);
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let stopped = answered(engine.run(&workflows, &name(), &id("o-1")))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(stopped.reason(), StopKind::Unreached);
+    assert!(log.lock().unwrap().is_empty());
+    // The lease was let go of, so the record is run at once.
+    let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Done));
+}
+
+#[test]
+fn an_instance_that_cannot_be_given_a_start_is_not_created() {
+    let shared = Shared::new();
+    let kv = Arc::clone(&shared.kv);
+    let engine = Engine::new(kv, shared.clock.clone(), Undrawn, "a", LEASE).unwrap();
+    let refused = answered(engine.create(&name(), &id("o-1"), Vec::new()))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(refused.reason(), crate::InstanceErrorKind::Unreached);
+    assert!(
+        refused
+            .said()
+            .starts_with("the instance's start could not be named: "),
+        "{refused}"
+    );
+    assert_eq!(shared.keys(), Vec::<String>::new());
+}

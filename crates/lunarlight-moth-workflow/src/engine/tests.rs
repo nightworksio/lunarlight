@@ -371,11 +371,13 @@ type Meddle = Box<dyn FnOnce(&FakeKv) + Send>;
 
 /// A store that, once a key whose third part is `part` is first read, or
 /// first written where it meddles on a write, does what `meddle` does, as
-/// another runner would between that and what comes after it.
+/// another runner would between that and what comes after it; or just
+/// before it, where it meddles before.
 struct Meddling {
     kv: Arc<FakeKv>,
     part: &'static str,
     on_write: bool,
+    before: bool,
     meddle: Mutex<Option<Meddle>>,
 }
 
@@ -389,6 +391,7 @@ impl Meddling {
             kv: Arc::clone(kv),
             part,
             on_write: false,
+            before: false,
             meddle: Mutex::new(Some(Box::new(meddle))),
         }
     }
@@ -400,10 +403,18 @@ impl Meddling {
         self
     }
 
-    /// Does what it meddles with, once, where `key` is the one and `write`
-    /// is what it meddles on.
-    fn touched(&self, key: &[String], write: bool) {
+    /// The same, meddling just before the key is read or written rather
+    /// than after.
+    fn before(mut self) -> Self {
+        self.before = true;
+        self
+    }
+
+    /// Does what it meddles with, once, where `key` is the one, `write` is
+    /// what it meddles on and `before` when.
+    fn touched(&self, key: &[String], write: bool, before: bool) {
         if write == self.on_write
+            && before == self.before
             && key.get(2).is_some_and(|part| part == self.part)
             && let Some(meddle) = self.meddle.lock().unwrap().take()
         {
@@ -419,8 +430,9 @@ impl Meddling {
 
 impl Kv for Meddling {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.touched(key, false, true);
         let found = self.kv.get(key).await?;
-        self.touched(key, false);
+        self.touched(key, false, false);
         Ok(found)
     }
 
@@ -430,8 +442,9 @@ impl Kv for Meddling {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        self.touched(key, true, true);
         let written = self.kv.set_if(key, value, expected).await?;
-        self.touched(key, true);
+        self.touched(key, true, false);
         Ok(written)
     }
 
@@ -447,4 +460,17 @@ impl Kv for Meddling {
 /// What `kv` keeps at `key`, at once.
 fn kept_at(kv: &FakeKv, key: &[String]) -> Option<Stamped> {
     answered(kv.get(key)).unwrap().unwrap()
+}
+
+/// The tests' workflow, whose body comes to `came` at once, with no step.
+fn at_once(came: fn() -> Result<(), Stop>) -> Workflows {
+    let body = move |_: Steps, _: String| std::future::ready(came());
+    Workflows::new()
+        .with(Workflow::new(Flow::new(name()), body))
+        .unwrap()
+}
+
+/// The store going away, as a test makes it go.
+fn away() -> StoreError {
+    StoreError::unavailable("the store went away")
 }

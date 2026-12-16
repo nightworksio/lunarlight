@@ -154,11 +154,11 @@ impl InstanceError {
 
 impl fmt::Display for InstanceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.reason {
-            InstanceErrorKind::Unfit => write!(f, "the instance's input cannot be written: "),
-            InstanceErrorKind::Unreached => write!(f, "the instances could not be reached: "),
-        }?;
-        self.said.fmt(f)
+        let opening = match self.reason {
+            InstanceErrorKind::Unfit => "the instance's input cannot be written",
+            InstanceErrorKind::Unreached => "the instances could not be reached",
+        };
+        write!(f, "{opening}: {}", self.said)
     }
 }
 

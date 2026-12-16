@@ -183,12 +183,10 @@ mod tests {
     #[test]
     fn a_wait_a_failure_names_past_the_longest_fails_the_step() {
         let year = Failure::after("busy", Duration::from_hours(24 * 365));
-        let Outcome::Spent(said) = TRIES.decide(1, &year, None) else {
-            panic!("a wait of a year is not waited");
-        };
-        assert!(
-            said.contains("longer than the 43200s it may wait"),
-            "{said}"
+        let said = "it asked to wait 31536000s, longer than the 43200s it may wait: busy";
+        assert_eq!(
+            TRIES.decide(1, &year, None),
+            Outcome::Spent(said.to_owned())
         );
         let twelve = Failure::after("busy", Duration::from_hours(12));
         let decided = TRIES.decide(1, &twelve, None);
@@ -233,16 +231,11 @@ mod tests {
     fn a_reason_is_kept_with_every_credential_withheld() {
         let said = "connect failed: postgres://app:hunter2@db/app password=hunter2";
         let failure = Failure::again(said);
-        assert!(
-            !failure.reason().contains("hunter2"),
-            "{}",
-            failure.reason()
-        );
+        let reason = failure.reason();
+        assert!(!reason.contains("hunter2"), "{reason}");
         assert!(!format!("{failure:?}").contains("hunter2"));
-        let Outcome::Spent(kept) = Tries::ONCE.decide(1, &failure, None) else {
-            panic!("one try is spent at once");
-        };
-        assert!(!kept.contains("hunter2"), "{kept}");
+        let kept = format!("its last try, 1 of 1, failed: {reason}");
+        assert_eq!(Tries::ONCE.decide(1, &failure, None), Outcome::Spent(kept));
     }
 
     #[test]
