@@ -218,6 +218,13 @@ async fn the_keys_are_read_without_the_values() {
 }
 
 #[tokio::test]
+async fn a_page_that_names_no_items_holds_none() {
+    let kv = store(&[(200, json!({"Count": 0, "ScannedCount": 0}))]);
+    assert_eq!(kv.list(&[]).await, Ok(Vec::new()));
+    assert_eq!(kv.http.finish(), Ok(()));
+}
+
+#[tokio::test]
 async fn an_item_of_another_is_refused() {
     let whole =
         json!({"pk": {"S": "a/"}, "sk": {"S": "/"}, "value": {"B": "AA=="}, "stamp": {"S": "s"}});
