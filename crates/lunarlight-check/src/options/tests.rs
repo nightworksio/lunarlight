@@ -71,6 +71,11 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
             &["smoke", "--no-typo"],
             "`--no-typo` is no option of `smoke`; did you mean `--no-typos`?",
         ),
+        (&["test", "--"], "`--` hands `test` no command"),
+        (
+            &["test", "--no-typos"],
+            "`--no-typos` is no option of `test`",
+        ),
         (
             &["smoke", "--sarf"],
             "`--sarf` is no option of `smoke`; did you mean `--sarif`?",
@@ -78,4 +83,31 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
     ] {
         assert_eq!(options(arguments), Err(format!("{why}\n{USAGE}")));
     }
+}
+
+#[test]
+fn the_test_tier_runs_the_kit_s_suite_or_the_project_s_commands() {
+    assert_eq!(
+        options(&["test"]).map(|read| read.tier),
+        Ok(Tier::Test(Test {
+            commands: vec![crate::SUITE.to_owned()]
+        }))
+    );
+    let read = options(&[
+        "test",
+        "--sarif",
+        "test.sarif",
+        "--",
+        "make check",
+        "--sarif",
+    ])
+    .unwrap();
+    assert_eq!(read.tier.name(), "test");
+    assert_eq!(read.sarif.as_deref(), Some("test.sarif"));
+    assert_eq!(
+        read.tier,
+        Tier::Test(Test {
+            commands: vec!["make check".to_owned(), "--sarif".to_owned()]
+        })
+    );
 }

@@ -20,6 +20,17 @@ workflows (actionlint and zizmor) and scripts (shellcheck over every
 script git tracks), and the project's own fast commands, each run by
 `sh -c`, each whatever the one before it found.
 
+### test
+
+```text
+lunarlight-check test [-- <command>...]
+```
+
+The project's suite, as the kit's test tier runs it: each command run by
+`sh -c`, each whatever the one before it found, and `cargo test
+--workspace --all-features --locked`, the default of the kit's Rust
+workflow, where the project names none.
+
 ### The pins
 
 A tool the manifest of pins names is held to the version pinned there

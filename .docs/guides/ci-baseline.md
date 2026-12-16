@@ -152,17 +152,23 @@ reported nothing, as one cancelled or timed out reports nothing.
 ## lunarlight-check
 
 `crates/lunarlight-check` is the same baseline as one command, for a
-machine and for any CI. `lunarlight-check smoke` runs the smoke tier's
-checks, each whatever the one before it found: typos, actionlint and
-zizmor, shellcheck over every script git tracks, and the project's own
-commands after `--`. A tool `.github/tools.json` pins is held to its
-pinned version before it runs, and a pin with no SHA-256 is refused. It
-reads the job through `lunarlight-ci` and reports through
-`lunarlight-doctor`: text, annotations on GitHub, Forgejo and Gitea
-Actions, the step's summary where the CI names a file for one, and SARIF
-where `--sarif` names a file. It exits 1 where a check failed, and 2 where
-it could not look or could not write what it found.
+machine and for any CI: `lunarlight-check <tier>`, each tier run as the
+kit runs it.
 
-The smoke tier is the one it runs. The other tiers, and wrappers for
-Forgejo Actions and GitLab CI beside the GitHub ones, are the reusable
-workflows' until it runs them too.
+- `smoke` runs typos, actionlint and zizmor, shellcheck over every script
+  git tracks, and the project's own commands after `--`.
+- `test` runs the project's commands after `--`, or `cargo test
+  --workspace --all-features --locked`.
+
+Each check runs whatever the one before it found. A tool the kit's
+`.github/tools.json` pins is held to its pinned version before it runs;
+the command carries that manifest, and `--manifest` names another, in
+which a pin with no SHA-256 is refused. It reads the job through
+`lunarlight-ci` and reports through `lunarlight-doctor`: text,
+annotations on GitHub, Forgejo and Gitea Actions, the step's summary
+where the CI names a file for one, and SARIF where `--sarif` names a
+file. It exits 1 where a check failed, and 2 where it could not look or
+could not write what it found.
+
+The other tiers, and wrappers for Forgejo Actions and GitLab CI beside
+the GitHub ones, are the reusable workflows' until it runs them too.

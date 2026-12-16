@@ -1,0 +1,8 @@
+//! Each tier of the command over the fixture project, with fakes of the
+//! heavy tools and the kit's own scripts: what each finds, and the code
+//! the run ends with.
+
+#[cfg(test)]
+mod project;
+#[cfg(test)]
+mod suite;

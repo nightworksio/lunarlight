@@ -2,16 +2,17 @@
 
 use lunarlight_named::{Budget, nearest};
 
-use crate::Smoke;
+use crate::{Smoke, Test};
 
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
 pub const USAGE: &str =
     "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [<option>...]
-  smoke [--no-typos] [--no-workflows] [-- <command>...]";
+  smoke [--no-typos] [--no-workflows] [-- <command>...]
+  test [-- <command>...]";
 
 /// The tiers this checks.
-const TIERS: [&str; 1] = ["smoke"];
+const TIERS: [&str; 2] = ["smoke", "test"];
 
 /// The options every tier takes.
 const COMMON: [&str; 2] = ["--manifest", "--sarif"];
@@ -34,6 +35,8 @@ pub struct Options {
 pub enum Tier {
     /// What is checked before anything is built.
     Smoke(Smoke),
+    /// The project's suite.
+    Test(Test),
 }
 
 impl Tier {
@@ -45,6 +48,7 @@ impl Tier {
                 workflows: true,
                 commands: Vec::new(),
             })),
+            "test" => Some(Self::Test(Test::default())),
             _ => None,
         }
     }
@@ -54,6 +58,7 @@ impl Tier {
     pub const fn name(&self) -> &'static str {
         match self {
             Self::Smoke(_) => "smoke",
+            Self::Test(_) => "test",
         }
     }
 
@@ -61,6 +66,7 @@ impl Tier {
     const fn known(&self) -> &'static [&'static str] {
         match self {
             Self::Smoke(_) => &["--no-typos", "--no-workflows", "--"],
+            Self::Test(_) => &["--"],
         }
     }
 
@@ -83,18 +89,23 @@ impl Tier {
         Ok(())
     }
 
-    /// The tier with `rest`, every word after `--`.
-    fn rest(&mut self, rest: Vec<String>) {
+    /// The tier with `rest`, every word after `--`, or why it cannot be
+    /// read: a tier whose commands are all it runs is handed at least one,
+    /// since one that runs nothing has proved nothing.
+    fn rest(&mut self, rest: Vec<String>) -> Result<(), String> {
         match self {
             Self::Smoke(smoke) => smoke.commands = rest,
+            Self::Test(_) if rest.is_empty() => return Err(empty(self.name())),
+            Self::Test(test) => test.commands = rest,
         }
+        Ok(())
     }
 }
 
 /// What `arguments`, the command line after the program's name, ask for,
 /// or why they cannot be read, the usage with it. The first is the tier.
-/// Every word after `--` is the tier's: for `smoke`, each is one of the
-/// project's own commands. A tier or an option there is not is refused with
+/// Every word after `--` is the tier's: for `smoke` and `test`, each is one
+/// of the project's own commands. A tier or an option there is not is refused with
 /// the one it most likely meant, where one is near it.
 ///
 /// # Errors
@@ -119,7 +130,7 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, String> {
             "--sarif" => options.sarif = Some(file(word, words.next())?),
             "--" => options
                 .tier
-                .rest(words.by_ref().map(str::to_owned).collect()),
+                .rest(words.by_ref().map(str::to_owned).collect())?,
             other => options.tier.read(other, &mut words)?,
         }
     }
@@ -133,6 +144,11 @@ fn refused(word: &str, what: &str, known: &[&str]) -> String {
         Some(meant) => format!("`{word}` is {what}; did you mean `{meant}`?\n{USAGE}"),
         None => format!("`{word}` is {what}\n{USAGE}"),
     }
+}
+
+/// Why `--` is refused where it ends the arguments of `tier`.
+fn empty(tier: &str) -> String {
+    format!("`--` hands `{tier}` no command\n{USAGE}")
 }
 
 /// The file the option `option` names, which is the word after it.
