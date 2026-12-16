@@ -429,6 +429,21 @@ fn a_value_that_is_replaced_every_time_it_is_read_is_not_waited_for() {
 }
 
 #[test]
+fn a_key_whose_cell_is_gone_once_it_is_named_is_no_key() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    for name in ["a", "b"] {
+        done(kv.set_if(&[name.to_owned()], b"1".to_vec(), None)).unwrap();
+    }
+    // Once the first cell is read, another removes the second.
+    memory.after(0, |memory| {
+        memory.rows.lock().unwrap().remove("b~");
+    });
+    assert_eq!(done(kv.keys(&[])), Ok(vec![key()]));
+    assert_eq!(memory.row("b~"), None);
+}
+
+#[test]
 fn a_value_whose_row_is_gone_is_refused() {
     let memory = Memory::default();
     let kv = over(&memory);
