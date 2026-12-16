@@ -1,5 +1,6 @@
 //! A small application served by two instances of Spin at once, with its
-//! queue consumed and its job run from Spin's cron trigger.
+//! queue consumed and its job run from Spin's cron trigger; and the shared
+//! suite every host is held to, asked of its application served in Spin.
 
 use lunarlight_testkit::hosted::Unconforming;
 
@@ -20,4 +21,11 @@ fn an_application_is_served_and_ticked_in_spin_over_its_sqlite() {
 #[ignore = "it needs node, spin, its cron trigger and a Postgres server"]
 fn an_application_is_served_and_ticked_in_spin_over_postgres() {
     served_over("postgres").unwrap();
+}
+
+#[test]
+#[ignore = "it needs node and spin"]
+fn the_shared_suite_is_answered_by_a_component_in_spin() {
+    lunarlight_testkit::conforms_in_node!("tests/conformance.mjs", env!("CARGO_TARGET_TMPDIR"))
+        .unwrap();
 }

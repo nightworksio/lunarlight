@@ -49,12 +49,17 @@ wit-bindgen.workspace = true
 name = "spin_component"
 crate-type = ["cdylib"]
 
+[[example]]
+name = "conformance_component"
+crate-type = ["cdylib"]
+
 [dev-dependencies]
 # The instants the tests tick at, and the zone their schedules are read in.
 jiff.workspace = true
 # The example's health: liveness, readiness over its database and doctor's
-# report.
-lunarlight-moth = { workspace = true, features = ["health"] }
+# report; and the application every host is held to, whose guards hold a
+# rate limit.
+lunarlight-moth = { workspace = true, features = ["health", "limit"] }
 # Doctor's report behind an operator's bearer token, checked in HMAC.
 lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true
