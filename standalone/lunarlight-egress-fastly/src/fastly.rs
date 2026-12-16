@@ -7,6 +7,7 @@ use std::task::Poll;
 use std::time::{Duration, Instant};
 
 use fastly::backend::BackendCreationError;
+use fastly::http::request::SendErrorCause;
 use fastly::http::{HeaderName, HeaderValue};
 use fastly::{Backend, Body};
 use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept};
@@ -94,12 +95,30 @@ impl Deadline {
         }
     }
 
-    /// Whether Fastly may have stopped waiting for what was awaited from
-    /// `since`: the moment has passed, or the wait for one part has. That
+    /// Whether Fastly may have stopped waiting for what was awaited for
+    /// `waited`: the moment has passed, or the wait for one part has. That
     /// tells an answer that broke off because Fastly stopped waiting from
     /// one that broke off by itself.
-    fn ran_out(&self, since: Instant) -> bool {
-        self.kept().is_err() || since.elapsed() >= self.wait
+    fn ran_out(&self, waited: Duration) -> bool {
+        self.kept().is_err() || waited >= self.wait
+    }
+
+    /// Why a request whose sending failed with `cause` after `waited` got no
+    /// answer.
+    ///
+    /// Fastly stops waiting for the head of the answer once its wait for one
+    /// part has gone, and a host may name that a failure of its own (Viceroy
+    /// calls it an internal error), so a request that failed after that took
+    /// too long. A cause that says nothing left is believed over the time,
+    /// though: a backend that never accepts fails once the connect timeout is
+    /// up, which can be after the wait for one part or the whole moment, and
+    /// that request was still never sent, so it is safe to send again.
+    fn unsent(&self, cause: &SendErrorCause, waited: Duration) -> Failed {
+        let kind = unanswered(cause);
+        if kind != UnansweredKind::Unconnected && self.ran_out(waited) {
+            return Failed::timed_out();
+        }
+        Failed(kind, cause.to_string())
     }
 }
 
@@ -125,17 +144,9 @@ impl FastlyHttp {
             end: self.total.and_then(|total| now.checked_add(total)),
             wait: self.limits.wait(),
         };
-        let mut answer = sent.send(backend).map_err(|error| {
-            // Fastly stops waiting for the head of the answer once its wait
-            // for one part has gone, and a host may name that a failure of
-            // its own (Viceroy calls it an internal error), so a request
-            // that failed after that took too long.
-            if deadline.ran_out(now) {
-                return Failed::timed_out();
-            }
-            let cause = error.root_cause();
-            Failed(unanswered(cause), cause.to_string())
-        })?;
+        let mut answer = sent
+            .send(backend)
+            .map_err(|error| deadline.unsent(error.root_cause(), now.elapsed()))?;
         deadline.kept()?;
         let headers = Headers::received_bytes(
             answer
@@ -232,7 +243,7 @@ fn body(
         let length = match body.read(&mut part) {
             Ok(0) => break,
             Ok(length) => length,
-            Err(_) if deadline.ran_out(since) => return Err(Failed::timed_out()),
+            Err(_) if deadline.ran_out(since.elapsed()) => return Err(Failed::timed_out()),
             Err(error) => {
                 return Err(Failed(UnansweredKind::Broken, error.to_string()));
             }
@@ -243,4 +254,39 @@ fn body(
         deadline.kept()?;
     }
     Ok(read.finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A policy whose wait for one part is shorter than its wait to connect.
+    fn quick_to_answer() -> (Deadline, Limits) {
+        let policy = Policy::STANDARD.idle(Timeout::seconds::<5>());
+        let limits = Limits::of(&policy);
+        let deadline = Deadline {
+            end: None,
+            wait: limits.wait(),
+        };
+        (deadline, limits)
+    }
+
+    #[test]
+    fn a_backend_that_never_accepts_is_unconnected_past_the_wait() {
+        let (deadline, limits) = quick_to_answer();
+        assert!(limits.wait() < limits.connect());
+        let Failed(kind, why) =
+            deadline.unsent(&SendErrorCause::ConnectionTimeout, limits.connect());
+        assert_eq!(kind, UnansweredKind::Unconnected);
+        assert_eq!(why, SendErrorCause::ConnectionTimeout.to_string());
+    }
+
+    #[test]
+    fn a_failure_past_the_wait_that_names_no_connection_took_too_long() {
+        let (deadline, limits) = quick_to_answer();
+        let Failed(kind, _) = deadline.unsent(&SendErrorCause::InternalError(None), limits.wait());
+        assert_eq!(kind, UnansweredKind::TimedOut);
+        let Failed(kind, _) = deadline.unsent(&SendErrorCause::InternalError(None), Duration::ZERO);
+        assert_eq!(kind, UnansweredKind::Broken);
+    }
 }
