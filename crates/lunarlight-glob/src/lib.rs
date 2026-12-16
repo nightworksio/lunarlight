@@ -3,9 +3,10 @@
 //!
 //! A configuration names files by globs, an ownership file names the paths
 //! a team owns by them, and a check of a signed token holds a claim such as
-//! `org/repo` to one. Each wants the same few wildcards read the same way,
-//! and each is handed globs and paths it did not write, so the matcher has
-//! to answer in time it can bound: a glob read with backtracking takes time
+//! `org/repo` to one. Each wants the same few wildcards read the same way.
+//!
+//! Each is handed globs and paths it did not write, so the matcher has to
+//! answer in time it can bound: a glob read with backtracking takes time
 //! that grows exponentially with its stars. They are answered here once.
 //!
 //! - [`Glob`] is a pattern over paths: `*` is any run of characters within a
@@ -43,19 +44,24 @@
 //!
 //! `*`, `?` and `**` are the wildcards, and by default nothing else is:
 //! `[`, `]`, `{`, `!` and `\` each stand for themselves, so a class, a
-//! choice, a negation and an escape are not read. Three options read more, for
-//! the formats that need them, and are off unless asked for, so a glob
-//! keeps its meaning whoever reads it: [`Options::classes`] reads `[a-z]` and
-//! `[!.]` as `fnmatch` does, [`Options::escapes`] reads `\*` as a star, and
-//! [`Options::slots`] reads `{locale}` as a run the caller names, and
-//! `{to:word}` as the whole run up to white space. A choice,
-//! `{a,b}`, is never read. A path is matched whole and as it is
+//! choice, a negation and an escape are not read.
+//!
+//! Three options read more, for the formats that need them, and are off
+//! unless asked for, so a glob keeps its meaning whoever reads it:
+//!
+//! - [`Options::classes`] reads `[a-z]` and `[!.]` as `fnmatch` does;
+//! - [`Options::escapes`] reads `\*` as a star;
+//! - [`Options::slots`] reads `{locale}` as a run the caller names, and
+//!   `{to:word}` as the whole run up to white space.
+//!
+//! A choice, `{a,b}`, is never read. A path is matched whole and as it is
 //! written: segments are parted by `/`, case counts, a leading `.` is a
-//! character like any other, and nothing is normalised. A glob holds at most
-//! [`MOST_BYTES`] unless the caller's [`Limits`] say otherwise, and matching
-//! takes time in proportion to the glob's length times the path's, whatever
-//! the glob holds, and for each named slot but a word as many times more
-//! as the most bytes the slot takes.
+//! character like any other, and nothing is normalised.
+//!
+//! A glob holds at most [`MOST_BYTES`] unless the caller's [`Limits`] say
+//! otherwise. Matching takes time in proportion to the glob's length times
+//! the path's, whatever the glob holds, and for each named slot but a word
+//! as many times more as the most bytes the slot takes.
 //!
 //! # Credentials
 //!
