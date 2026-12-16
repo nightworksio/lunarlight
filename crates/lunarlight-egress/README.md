@@ -8,10 +8,12 @@ the network: a metadata endpoint, a loopback admin port, a private address
 spelled as a decimal number. The policy resolves a name once, refuses the
 request if any address is internal, and writes the addresses it checked
 onto the request, so the client connects to what was checked and to
-nothing else. It also carries the timeouts, the body ceiling, the
-certificate pins, the redirect rule, where there is one, the list of
-the only hosts a request may lead to, and the host's own addresses, which
-nothing may lead back to.
+nothing else.
+
+It also carries the timeouts, the body ceiling, the certificate pins, the
+redirect rule, where there is one, the list of the only hosts a request
+may lead to, and the host's own addresses, which nothing may lead back
+to.
 
 What is here:
 
@@ -68,9 +70,10 @@ What is here:
 With the `problem` feature, which is off by default, an
 `Inward`, a tunnel's `Refused`, an `Unresolved`,
 a `NotAHost`, a `NotAnOrigin`, a `NotAProxy`, a `NotAPinList`
-and a `NoTimeout`
-each explain themselves as a `lunarlight_problem::Problem`, the last
-with that crate's own `clock` feature, as the errors of
+and a `NoTimeout` each explain themselves as a
+`lunarlight_problem::Problem`.
+
+The last does so with that crate's own `clock` feature, as the errors of
 `lunarlight-clock`, below it, are explained there.
 
 This crate decides, and neither sends nor connects. A runtime adapter
@@ -80,7 +83,7 @@ wasm32.
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.
