@@ -24,7 +24,7 @@ use crate::failure;
 #[php(name = "Lunarlight\\Secret\\SecretText")]
 #[php(implements(ce = json_serializable, stub = "\\JsonSerializable"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct SecretText(lunarlight_secret::SecretText);
+pub struct SecretText(pub(crate) lunarlight_secret::SecretText);
 
 #[php_impl]
 impl SecretText {

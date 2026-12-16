@@ -133,7 +133,7 @@ final class KeyAnswers
     }
 
     /** The private key of `key/private/`, in the form it names. */
-    private static function privateRead(Input $input): PrivateKey
+    public static function privateRead(Input $input): PrivateKey
     {
         $form = $input->text('form');
         if ($form === 'pem') {

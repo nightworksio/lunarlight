@@ -2,7 +2,8 @@
 //! parts every language computes alike, the encodings bytes are written
 //! in, the DER and PEM keys travel in, keys read and drawn, signatures,
 //! JSON Web Keys and tokens, X.509 certificates read, checked to roots and
-//! made, and values sealed, agreed and opened, over the crate.
+//! made, VAPID's tokens, and values sealed, agreed and opened, over the
+//! crate.
 //!
 //! A hash, an HMAC and a digest have one answer, which every library gives,
 //! so the crate computes them itself rather than through a port, and so
@@ -48,6 +49,7 @@ mod push;
 mod sealed_box;
 mod sealing;
 mod signing;
+mod vapid;
 mod x509;
 mod x509_error;
 
@@ -74,6 +76,7 @@ pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subsc
 pub(crate) use sealed_box::{BoxPrivateKey, BoxPublicKey};
 pub(crate) use sealing::{Cipher, Coded, Coding, Sealing};
 pub(crate) use signing::{Signer, Verifier};
+pub(crate) use vapid::{Subject, Vapid, VapidClaims, VapidError, VapidKey, VapidReason};
 pub(crate) use x509::{Attribute, BasicConstraints, Certificate, Check, Extension, Name, Reading};
 pub(crate) use x509_error::{
     ChainError, ChainReason, MadeError, MadeReason, X509Error, X509Reason,
@@ -95,12 +98,14 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<ChainReason>()
         .enumeration::<MadeReason>()
         .enumeration::<Purpose>()
+        .enumeration::<VapidReason>()
         .class::<KeyError>()
         .class::<PemError>()
         .class::<JwsError>()
         .class::<X509Error>()
         .class::<ChainError>()
         .class::<MadeError>()
+        .class::<VapidError>()
         .class::<CryptoError>()
         .class::<DrawError>()
         .class::<SharedKey>()
@@ -142,6 +147,10 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Check>()
         .class::<Named>()
         .class::<SelfSigned>()
+        .class::<VapidKey>()
+        .class::<Subject>()
+        .class::<VapidClaims>()
+        .class::<Vapid>()
 }
 
 /// Registers `Hash`, whose cases answer their length and their digest,

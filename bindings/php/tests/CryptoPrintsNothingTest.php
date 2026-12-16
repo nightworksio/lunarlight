@@ -221,6 +221,35 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(static fn() => new Crypto\Check([])->verify([])),
                 self::SHOWN,
             ],
+            // A VAPID key holds a private key and shows its public half and the private half's
+            // redaction; a contact and claims are what every token says in the clear.
+            Crypto\VapidKey::class => [
+                static fn(): object => Crypto\VapidKey::fromBase64url(
+                    self::base64url(new Crypto\AgreementPrivateKey(self::key())->public()->bytes()),
+                    new Secret(self::base64url(self::key()), 'VAPID_KEY'),
+                ),
+                self::SHOWN,
+            ],
+            Crypto\Subject::class => [
+                static fn(): object => Crypto\Subject::of('mailto:push@example.com'),
+                self::SHOWN,
+            ],
+            Crypto\VapidClaims::class => [
+                static fn(): object => Crypto\VapidClaims::of(
+                    'https://push.example.net',
+                    Crypto\Subject::of('mailto:push@example.com'),
+                ),
+                self::SHOWN,
+            ],
+            Crypto\Vapid::class => [null, self::SHOWN],
+            Crypto\VapidError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => Crypto\VapidKey::of(
+                        Crypto\PrivateKey::ed25519(new Secret(self::key(), 'VAPID_KEY')),
+                    ),
+                ),
+                self::SHOWN,
+            ],
             Crypto\MadeError::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')])
@@ -256,6 +285,12 @@ final class CryptoPrintsNothingTest extends TestCase
     {
         return Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')])
             ->sign(Crypto\PrivateKey::ed25519(new Secret(self::key(), 'SIGNING_KEY')));
+    }
+
+    /** `bytes` in base64url, without padding. */
+    private static function base64url(string $bytes): string
+    {
+        return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
     }
 
     /** A key of 32 bytes that holds {@see self::SHOWN}. */

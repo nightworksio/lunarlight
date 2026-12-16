@@ -356,6 +356,23 @@ final class NoTraceShowsTest extends TestCase
                     self::SECRET,
                 ))->certificates(),
             ],
+            'a VAPID key of another curve' => [
+                static fn(): mixed => Crypto\VapidKey::of(
+                    Crypto\PrivateKey::ed25519(new Secret(str_pad(self::SHOWN, 32, '.'), 'VAPID_KEY')),
+                ),
+            ],
+            'a VAPID key whose scalar is no base64url' => [
+                static fn(): mixed => Crypto\VapidKey::fromBase64url(
+                    'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8',
+                    new Secret(self::SECRET . '!', 'VAPID_KEY'),
+                ),
+            ],
+            'a VAPID token that is no text' => [
+                static fn(): mixed => Crypto\Vapid::authorization(
+                    new Secret(self::SECRET . "\xFF"),
+                    Crypto\VapidKey::of(Crypto\PrivateKey::drawn(Crypto\KeyKind::EcP256)),
+                ),
+            ],
             'a key drawn from too few bytes' => [
                 static fn(): mixed => Crypto\PrivateKey::drawn(
                     Crypto\KeyKind::Ed25519,

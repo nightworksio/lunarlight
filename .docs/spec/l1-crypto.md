@@ -470,3 +470,11 @@ and its implementations; the other values are in [L1 values](l1.md) and
   certificates()` reads a token's `x5c`, and `Compact::verifyChained()`
   checks its chain and then its signature, a chain's refusal a `JwsError`
   of `JwsReason::Chain` whose `kind()` and `chain()` are the chain's.
+- It answers `vapid/` too. A `VapidKey` is made of a `PrivateKey` on
+  P-256 that carries its point, or of a pair in base64url as a Web Push
+  library writes it, and is held as a private key is: a dump shows its
+  application server key and its private half's redaction. `Subject::of()`
+  and `VapidClaims::of()` refuse what the crate refuses, with a
+  `VapidError` of its `VapidReason`; `Vapid::token()` signs a token with
+  aws-lc into a `Secret`, and `Vapid::authorization()` writes the header
+  that carries it as a `SecretText`.

@@ -91,6 +91,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/crypto/sealed_box.rs", 250),
     ("bindings/php/src/crypto/sealing.rs", 300),
     ("bindings/php/src/crypto/signing.rs", 200),
+    ("bindings/php/src/crypto/vapid.rs", 500),
     ("bindings/php/src/crypto/x509.rs", 700),
     ("bindings/php/src/crypto/x509_error.rs", 400),
     ("bindings/php/src/csv/error.rs", 200),
