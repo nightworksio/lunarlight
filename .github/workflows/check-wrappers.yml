@@ -1,18 +1,55 @@
 # Runs every job of lunarlight-check's Forgejo and GitLab wrappers over the
 # kit's Rust project in examples/ci, as a branch's first push, in the image
 # both wrappers name, with the command built from this commit standing in
-# for the released one (check-wrappers.py). One job, run only where the
-# command, its wrappers, its pins or the project change, since each run
-# builds the project's tools in every tier of both wrappers.
+# for the released one (check-wrappers.py). One job, run only where what
+# the command is built from changes: the command and its wrappers, the
+# kit's scripts and the manifest of pins it carries, the crates it depends
+# on and the lockfile, or the project. Each run builds the project's tools
+# in every tier of both wrappers. test_branches.py holds the paths to what
+# the crate carries and depends on.
 name: check-wrappers
 
 on:
   pull_request:
     paths: &paths
       - crates/lunarlight-check/**
+      - crates/lunarlight-backoff/**
+      - crates/lunarlight-bytes/**
+      - crates/lunarlight-cbor/**
+      - crates/lunarlight-ci/**
+      - crates/lunarlight-clock/**
+      - crates/lunarlight-crypto/**
+      - crates/lunarlight-doctor/**
+      - crates/lunarlight-gitconfig/**
+      - crates/lunarlight-glob/**
+      - crates/lunarlight-http/**
+      - crates/lunarlight-idna/**
+      - crates/lunarlight-ip/**
+      - crates/lunarlight-json/**
+      - crates/lunarlight-lines/**
+      - crates/lunarlight-named/**
+      - crates/lunarlight-port/**
+      - crates/lunarlight-problem/**
+      - crates/lunarlight-rand/**
+      - crates/lunarlight-secret/**
+      - crates/lunarlight-shown/**
+      - crates/lunarlight-units/**
+      - crates/lunarlight-yaml/**
+      - Cargo.toml
+      - Cargo.lock
+      - .github/scripts/advisories.sh
+      - .github/scripts/bounded.sh
+      - .github/scripts/fuzz.sh
+      - .github/scripts/install-tool.sh
+      - .github/scripts/kit-coverage.py
+      - .github/scripts/kit-diff.sh
+      - .github/scripts/kit-mutants.sh
+      - .github/scripts/kit-secrets.sh
+      - .github/scripts/kit-vectors.py
+      - .github/scripts/vector_runner.py
+      - .github/tools.json
       - .github/workflows/check-wrappers.yml
       - .github/scripts/check-wrappers.py
-      - .github/tools.json
       - examples/ci/rust/**
   push:
     branches: [main]

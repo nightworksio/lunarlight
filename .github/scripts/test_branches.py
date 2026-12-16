@@ -4,6 +4,7 @@ made against it, and the justfile's checks of what is not pushed yet read
 from origin/main: python3 -m unittest discover .github/scripts"""
 import pathlib
 import re
+import tomllib
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -96,6 +97,52 @@ class Branches(unittest.TestCase):
         defaults = re.findall(r"(?m)^[a-z-]+ .*\bBASE='([^']*)'", text)
         self.assertGreaterEqual(len(defaults), 3)
         self.assertEqual(set(defaults), {"origin/main"})
+
+
+def carried(crate: str) -> set[str]:
+    """Every file outside `crate`'s directory its sources carry by
+    `include_str!`, from the top of the repository."""
+    directory = ROOT / "crates" / crate
+    files = set()
+    for source in sorted((directory / "src").rglob("*.rs")):
+        for path in re.findall(r'include_str!\(\s*"([^"]+)"\s*\)', source.read_text()):
+            found = (source.parent / path).resolve().relative_to(ROOT)
+            if not found.is_relative_to(directory.relative_to(ROOT)):
+                files.add(found.as_posix())
+    return files
+
+
+def depended(crate: str) -> set[str]:
+    """The directory of each crate of the workspace `crate` depends on, to
+    build it, however far down."""
+    workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["dependencies"]
+    local = {name: spec["path"] for name, spec in workspace.items() if isinstance(spec, dict) and "path" in spec}
+    found, waiting = set(), [f"crates/{crate}"]
+    while waiting:
+        manifest = tomllib.loads((ROOT / waiting.pop() / "Cargo.toml").read_text())
+        for table in ("dependencies", "build-dependencies"):
+            for name in manifest.get(table, {}):
+                if name in local and local[name] not in found:
+                    found.add(local[name])
+                    waiting.append(local[name])
+    return found
+
+
+class Filters(unittest.TestCase):
+    def test_check_wrappers_runs_wherever_what_the_command_is_built_from_changes(self):
+        """The command packs the kit's scripts and manifest of pins, and is
+        built from the crates it depends on at the lockfile's versions: a
+        change to any of them changes what the wrappers run."""
+        text = (ROOT / ".github/workflows/check-wrappers.yml").read_text()
+        listed = re.search(r"(?m)^    paths: &paths\n((?:      - .*\n)+)", text)
+        paths = {line.removeprefix("      - ") for line in listed.group(1).splitlines()}
+        scripts = carried("lunarlight-check")
+        self.assertIn(".github/scripts/kit-diff.sh", scripts)
+        self.assertIn(".github/tools.json", scripts)
+        crates = depended("lunarlight-check")
+        self.assertIn("crates/lunarlight-doctor", crates)
+        wanted = scripts | {f"{crate}/**" for crate in crates} | {"Cargo.toml", "Cargo.lock"}
+        self.assertEqual(sorted(wanted - paths), [])
 
 
 if __name__ == "__main__":
