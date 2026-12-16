@@ -41,6 +41,8 @@
 //!   Markdown.
 //! - `escape/…`: `input` is `{ "text" }`, and `expect` is
 //!   `{ "ok": "<the text written as Markdown that shows it as it is>" }`.
+//! - `unescape/…`: `input` is `{ "text", "repeat" }`, and `expect` is
+//!   `{ "ok": "<the text with its backslash escapes read>" }`.
 //! - `html/markdown/…`, `html/text/…` and `html/line/…`: `input` is
 //!   `{ "text", "limits" }`, the HTML, and `expect` is `{ "ok": "<what it
 //!   is read into>" }`.
@@ -75,6 +77,10 @@
 //!   `html/render/gfm-spec/LICENSE.txt`. `input` is that of
 //!   `html/render/spec/` with `"syntax": ["gfm"]`, and an answer meets
 //!   `expect` as it does there.
+//!
+//! In `unescape/`, `repeat`, where it is given, is `{ "text",
+//! "times" }`, which stands for that text written `times` times before
+//! `text`, so a long or a deep case is a short file.
 //!
 //! A range is `[start, end]`, in bytes from 0. `limits` is
 //! `{ "bytes", "depth" }`; without it, the default limits hold. An error
@@ -112,6 +118,7 @@ mod runner {
     use lunarlight_markdown::mdast::Node;
     use lunarlight_markdown::{
         Error, Field, FrontMatter, Language, Limits, Options, Style, escaped, html, parse,
+        unescaped,
     };
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
@@ -138,6 +145,15 @@ mod runner {
         schemes: Option<Targets>,
         links: Option<Relinking>,
         examples: Option<Vec<Example>>,
+        repeat: Option<Repeat>,
+    }
+
+    /// A text written over and over, for a case that is long or deep.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Repeat {
+        text: String,
+        times: usize,
     }
 
     /// An example of the `CommonMark` spec: its number, and its Markdown.
@@ -388,6 +404,15 @@ mod runner {
     }
 
     impl Input {
+        /// The text, after what `repeat` stands for.
+        fn repeated(&self) -> String {
+            let repeated = self
+                .repeat
+                .as_ref()
+                .map_or_else(String::new, |repeat| repeat.text.repeat(repeat.times));
+            repeated + &self.text
+        }
+
         fn limits(&self) -> Limits {
             Bounds::set(self.limits, Limits::bytes, Limits::depth)
         }
@@ -476,6 +501,8 @@ mod runner {
             }))
         } else if case.starts_with("escape/") {
             Ok(Json::from(escaped(&input.text)))
+        } else if case.starts_with("unescape/") {
+            Ok(Json::from(unescaped(&input.repeated()).into_owned()))
         } else if case.starts_with("html/markdown/") {
             html::markdown(&input.text, input.limits()).map(Json::from)
         } else if case.starts_with("html/text/") {

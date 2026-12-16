@@ -126,7 +126,12 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   refused Markdown as its text, cut at line ends, words, then graphemes,
   and saying why.
 - `escaped` writes any text as Markdown that shows it as it is, a
-  backslash before each ASCII punctuation character, in every build.
+  backslash before each ASCII punctuation character, in every build, and
+  `unescaped` reads CommonMark's backslash escapes the other way: a
+  backslash before an ASCII punctuation character is left out, any other
+  is kept, and the text is borrowed where it holds no escape. It is the
+  one reading of escapes in the crate, which the chat's oracle reads a
+  link's target with too.
 - `html`, a feature that is off by default, reads HTML that a stranger
   wrote, over `lunarlight-xml`'s HTML reader, into Markdown, into plain
   text, or into one line of text. Nothing in it is run or fetched: a

@@ -26,13 +26,16 @@
 //!   link's target passed through a function of the caller's where it
 //!   names one, as a site of documents links its pages.
 //! - [`escaped`] writes a text as Markdown that shows it as it is, for a
-//!   name or a title put into Markdown a caller writes.
+//!   name or a title put into Markdown a caller writes, and [`unescaped`]
+//!   reads its backslash escapes, for a piece of Markdown a caller took
+//!   out of a document.
 //!
-//! All but `html`'s readers and `escaped` is the `parse` feature's, which
-//! is on by default. A program that only reads HTML, in every build it makes, wasm
-//! among them, takes `html` without the default features, and with it
-//! neither the parser nor YAML nor TOML: the HTML reader reads the lines
-//! it writes without the parser. `escaped` is in every build.
+//! All but `html`'s readers, `escaped` and `unescaped` is the `parse`
+//! feature's, which is on by default. A program that only reads HTML, in
+//! every build it makes, wasm among them, takes `html` without the default
+//! features, and with it neither the parser nor YAML nor TOML: the HTML
+//! reader reads the lines it writes without the parser. `escaped` and
+//! `unescaped` are in every build.
 //!
 //! The tree is `markdown-rs`'s, re-exported as [`mdast`] and [`unist`], so
 //! a caller matches on it without a dependency of its own. `markdown-rs` is
@@ -95,7 +98,7 @@ mod problem;
 mod tree;
 
 pub use error::{Error, Kind};
-pub use escape::escaped;
+pub use escape::{escaped, unescaped};
 #[cfg(feature = "parse")]
 pub use front::{Field, FrontMatter, Language, Style};
 pub use limits::Limits;

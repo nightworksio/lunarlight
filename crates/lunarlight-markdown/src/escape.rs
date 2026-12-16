@@ -1,9 +1,11 @@
 //! What every writer of Markdown here escapes alike, the chat's and the
 //! HTML reader's: the target a link keeps, and an `&` that could start a
 //! character reference. And a text written as Markdown that shows it as
-//! it is, for a caller that writes Markdown of its own, which needs
-//! neither the parser nor the HTML reader.
+//! it is, for a caller that writes Markdown of its own, and the other way,
+//! a text with its backslash escapes read, for one that reads it: neither
+//! needs the parser or the HTML reader.
 
+use std::borrow::Cow;
 #[cfg(any(feature = "parse", feature = "html"))]
 use std::fmt::Write as _;
 
@@ -36,6 +38,52 @@ pub fn escaped(text: &str) -> String {
         escaped.push(character);
     }
     escaped
+}
+
+/// `text` with `CommonMark`'s backslash escapes read: a backslash before
+/// an ASCII punctuation character is left out, and the character is kept
+/// as itself ([`CommonMark` 0.31.2, §2.4](https://spec.commonmark.org/0.31.2/#backslash-escapes)).
+/// Every other character is kept, a backslash before anything else and
+/// one that ends the text among them. A backslash that is read keeps the
+/// character after it from escaping another, so `\\\*` reads as `\*`.
+///
+/// For a piece of Markdown a caller has taken out of a document by itself,
+/// such as a link's target or title, or a line of text, which
+/// [`escaped`] writes the other way: `unescaped(&escaped(text))` is
+/// `text`. Escapes are all it reads: a character reference is left as it
+/// is written, and so is the text of a code span or a code block, in
+/// which Markdown reads no escape, so the caller passes neither.
+///
+/// The text is borrowed as it is where no escape is in it.
+///
+/// ```
+/// use lunarlight_markdown::unescaped;
+///
+/// assert_eq!(unescaped(r"\*not emphasis\* \[1\.0\]"), "*not emphasis* [1.0]");
+/// // A backslash before a letter, a space or nothing is kept.
+/// assert_eq!(unescaped(r"C:\path \ end\"), r"C:\path \ end\");
+/// assert_eq!(unescaped(r"\\\*"), r"\*");
+/// ```
+#[must_use]
+pub fn unescaped(text: &str) -> Cow<'_, str> {
+    // A backslash and punctuation are ASCII, and a byte of ASCII is never
+    // part of another character in UTF-8, so the bytes find each escape.
+    let escapes = text
+        .as_bytes()
+        .windows(2)
+        .any(|pair| matches!(pair, [b'\\', next] if next.is_ascii_punctuation()));
+    if !escapes {
+        return Cow::Borrowed(text);
+    }
+    let mut read = String::with_capacity(text.len());
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        match characters.next_if(|next| character == '\\' && next.is_ascii_punctuation()) {
+            Some(mark) => read.push(mark),
+            None => read.push(character),
+        }
+    }
+    Cow::Owned(read)
 }
 
 /// The schemes a link keeps its target with: the web and mail. Any other,
@@ -115,6 +163,44 @@ mod tests {
         assert_eq!(escaped(&marks), expected);
         assert_eq!(escaped("a\nb\tc"), "a\nb\tc");
         assert_eq!(escaped("＠＃"), "＠＃");
+    }
+
+    #[test]
+    fn a_backslash_before_a_mark_is_read_and_every_other_is_kept() {
+        let marks: String = (0_u8..128)
+            .map(char::from)
+            .filter(char::is_ascii_punctuation)
+            .collect();
+        let escaped_marks: String = marks.chars().flat_map(|mark| ['\\', mark]).collect();
+        assert_eq!(unescaped(&escaped_marks), marks);
+        // Nothing to read is borrowed as it is, a backslash before a
+        // letter, a digit, a space, a line end, a character past ASCII or
+        // nothing among it.
+        for kept in ["", "plain", "\\a\\1\\ \\\n\\é\\＠", "end\\", "\\", "*[]"] {
+            assert!(
+                matches!(unescaped(kept), Cow::Borrowed(read) if read == kept),
+                "{kept:?}"
+            );
+        }
+        for (text, read) in [
+            ("\\*", "*"),
+            ("a\\*b", "a*b"),
+            // An escape at either end, and one beside a kept backslash.
+            ("\\#x\\.", "#x."),
+            ("\\a\\!", "\\a!"),
+            ("\\!\\a", "!\\a"),
+            // A backslash read keeps the character after it from escaping.
+            ("\\\\", "\\"),
+            ("\\\\*", "\\*"),
+            ("\\\\\\*", "\\*"),
+            ("é\\*é\\", "é*é\\"),
+        ] {
+            assert!(matches!(unescaped(text), Cow::Owned(_)), "{text:?}");
+            assert_eq!(unescaped(text), read, "{text:?}");
+        }
+        for text in ["", "*a* [b](c) \\ é", "\\\\*\\", "&amp; `x`"] {
+            assert_eq!(unescaped(&escaped(text)), text, "{text:?}");
+        }
     }
 
     #[cfg(feature = "parse")]

@@ -4,6 +4,8 @@
 //! shares no code with the writers, so a mistake in one is not made again
 //! in the other, but for which `&` could start a character reference:
 //! that is the one cautious rule, [`starts_a_reference`], of every dialect.
+//! A link's target is read as Markdown reads its escapes, by
+//! [`unescaped`](crate::unescaped), which no writer uses.
 
 use super::escape::starts_a_reference;
 use super::{Escape, Links, Message, Profile};
@@ -150,26 +152,12 @@ fn shown_link_span(rest: &str) -> Option<usize> {
     let url = target.get(..end)?;
     let plain =
         !url.contains(|character: char| character.is_whitespace() || "[]()".contains(character));
-    (allowed(url) && plain && !references(url) && text == read_target(url)).then_some(
+    (allowed(url) && plain && !references(url) && text == crate::unescaped(url)).then_some(
         rest.len()
             .saturating_sub(target.len())
             .saturating_add(end)
             .saturating_add(1),
     )
-}
-
-/// `url` as a Markdown dialect reads a link's target: a backslash before
-/// an ASCII punctuation mark is that mark, and any other is itself.
-fn read_target(url: &str) -> String {
-    let mut read = String::with_capacity(url.len());
-    let mut characters = url.chars().peekable();
-    while let Some(character) = characters.next() {
-        match characters.next_if(|next| character == '\\' && next.is_ascii_punctuation()) {
-            Some(escaped) => read.push(escaped),
-            None => read.push(character),
-        }
-    }
-    read
 }
 
 /// `text` as a Markdown dialect reads a link's text, its escapes undone,
