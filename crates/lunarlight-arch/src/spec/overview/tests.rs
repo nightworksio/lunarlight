@@ -1,4 +1,5 @@
 use super::*;
+use crate::spec::tests::numbered;
 
 /// A crate on `part` with packages in `packages` and carried by `carried`.
 fn placed(
@@ -173,12 +174,4 @@ fn a_table_of_languages_is_refused_for_each_component_it_leaves_out_or_says_wron
             "O: the table under `## Languages` leaves out `c-x`, which is (Rust + TS)",
         ]
     );
-}
-
-/// `text` as the numbered lines of a section.
-fn numbered(text: &str) -> Vec<(usize, &str)> {
-    text.lines()
-        .enumerate()
-        .map(|(at, line)| (at + 1, line))
-        .collect()
 }

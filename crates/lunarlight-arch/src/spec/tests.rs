@@ -74,8 +74,9 @@ fn known(crates: &[Crate]) -> Known<'_> {
     }
 }
 
-/// `text` as the numbered lines of a section.
-fn numbered(text: &str) -> Vec<(usize, &str)> {
+/// `text` as the numbered lines of a section, which the tests of each
+/// page's own rules read too.
+pub(super) fn numbered(text: &str) -> Vec<(usize, &str)> {
     text.lines()
         .enumerate()
         .map(|(at, line)| (at + 1, line))
