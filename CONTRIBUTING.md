@@ -49,13 +49,16 @@ failure. Run it before you push. Each step is a recipe of its own:
 | `just flags` | the flags the scripts pass to cargo-mutants and cargo-hack, asked of each without a build |
 | `just vectors` | the shared vectors through every implementation that exists |
 
-`just mutants` and `just fuzz` are not part of the local gate. The mutants
-are part of CI, on every pull request and every push to `main` over what it
-changed and over the whole workspace in a week of nights, and too heavy to run before every push; `just mutants
-<crate>` runs one crate's. CI deals a push's mutants over a shard for about
-every 150, up to 16, so a push is kept under about 2400 of them, which `just
-mutants-count` counts before it, without building anything. Fuzzing needs the
-nightly toolchain and a target.
+`just mutants` and `just fuzz` are not part of the local gate.
+
+The mutants are part of CI, on every pull request and every push to `main`
+over what it changed and over the whole workspace in a week of nights, and
+too heavy to run before every push; `just mutants <crate>` runs one crate's.
+CI deals a push's mutants over a shard for about every 150, up to 16, so a
+push is kept under about 2400 of them, which `just mutants-count` counts
+before it, without building anything.
+
+Fuzzing needs the nightly toolchain and a target.
 
 `just ext <features>` and `just wasm <features>` are not gates: each builds
 a variant of ext-lunarlight or of the wasm module with those features alone,
@@ -88,13 +91,17 @@ Two of the gates count in a way worth knowing before you meet them:
   for ever, or it is the same program) is skipped in
   [`.cargo/mutants.toml`](.cargo/mutants.toml), with the reason beside it.
 
-Beside CI's gate, SonarCloud analyses every push and the `sonar` workflow
-fails while it holds an open issue, the `pins` workflow names each pinned CI
-tool and image with a newer release, weekly, and CodeQL and the OpenSSF Scorecard run
-on every push to main. While any of those or the gate is red on main, or a
-scheduled one did not run in its window, the `red` workflow keeps one issue
-labelled `ci-red` open that names each failed job, and closes it when all
-are green.
+Beside CI's gate:
+
+- SonarCloud analyses every push, and the `sonar` workflow fails while it
+  holds an open issue;
+- the `pins` workflow names each pinned CI tool and image with a newer
+  release, weekly;
+- CodeQL and the OpenSSF Scorecard run on every push to main.
+
+While any of those or the gate is red on main, or a scheduled one did not
+run in its window, the `red` workflow keeps one issue labelled `ci-red` open
+that names each failed job, and closes it when all are green.
 
 Each tool reads its configuration from the repository's root: `clippy.toml`,
 `rustfmt.toml`, `deny.toml`, `typos.toml`, `lychee.toml`,
@@ -135,9 +142,11 @@ Cargo workspace the table lists as well as the root's:
 A new crate is placed in the table in
 [`crates/lunarlight-arch/src/table.rs`](crates/lunarlight-arch/src/table.rs)
 before it builds, and a new component is named in
-[`crates/lunarlight`](crates/lunarlight) in the same commit. That table is the one place that says which layer a crate
-is in, whether it is a core crate or a runtime adapter, and which of the
-workspace's bans on ambient I/O it lifts.
+[`crates/lunarlight`](crates/lunarlight) in the same commit.
+
+That table is the one place that says which layer a crate is in, whether it
+is a core crate or a runtime adapter, and which of the workspace's bans on
+ambient I/O it lifts.
 
 ## How work lands
 
