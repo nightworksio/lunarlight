@@ -36,12 +36,14 @@
 //!
 //! Every step is worked in whole numbers, never in floating point, so a
 //! size is rounded the same in every language: a size exactly between two
-//! that can be written is the larger, as a person rounds one. A size is at
-//! most [`MOST_BYTES`], the most a signed count of 64 bits holds, which is
-//! what a file's size is on every system and what PHP's integer holds, so
-//! no language reads a size another cannot. Every text is held to
-//! [`MOST_TEXT_BYTES`] before it is read, and an error is the kind of
-//! fault alone, holding nothing of the text.
+//! that can be written is the larger, as a person rounds one.
+//!
+//! A size is at most [`MOST_BYTES`], the most a signed count of 64 bits
+//! holds, which is what a file's size is on every system and what PHP's
+//! integer holds, so no language reads a size another cannot.
+//!
+//! Every text is held to [`MOST_TEXT_BYTES`] before it is read, and an
+//! error is the kind of fault alone, holding nothing of the text.
 //!
 //! The answers are in `vectors/units/`, for every implementation that
 //! reads them.
