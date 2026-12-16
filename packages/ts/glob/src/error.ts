@@ -1,6 +1,8 @@
 // Why a glob is refused, why a path does not stay below its root, or why a glob cannot write a path
 // back, by the name each kind has in every language, and the words the Rust crate says it in.
 
+import { numbered } from '@nightworksio/lunarlight-bytes';
+
 /**
  * Why a glob is refused, why a path does not stay below its root, or why a glob cannot write a path
  * back from what its wildcards took ({@link Glob.fill}).
@@ -38,11 +40,10 @@ const WORDS: Readonly<Record<Exclude<Kind, Measured | 'unknown_form'>, string>> 
  * it: `1 byte`, `2 bytes`, and `at most 1 is read`.
  */
 function measured(kind: Measured, length: number, most: number): string {
-    const unit = length === 1 ? 'byte' : 'bytes';
     const are = most === 1 ? 'is' : 'are';
     return kind === 'too_long'
-        ? `the glob is ${String(length)} ${unit} long, and at most ${String(most)} ${are} read`
-        : `a text given a slot is ${String(length)} ${unit} long, and a slot takes at most ${String(most)}`;
+        ? `the glob is ${numbered(length, 'byte', 'bytes')} long, and at most ${String(most)} ${are} read`
+        : `a text given a slot is ${numbered(length, 'byte', 'bytes')} long, and a slot takes at most ${String(most)}`;
 }
 
 /**
