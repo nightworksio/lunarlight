@@ -141,7 +141,10 @@ export class Spared {
     constructor(references: readonly Entry[] | undefined, handed: readonly string[]) {
         this.references = references;
         this.#handed = handed.filter((value) => !isBlank(value) && !utf8(value).some(isBreak));
-        this.#exact = this.#handed.length > 0 ? new Exact(this.#handed.map(utf8)) : undefined;
+        this.#exact =
+            this.#handed.length > 0
+                ? new Exact(this.#handed.map((value) => utf8(value)))
+                : undefined;
     }
 
     /** Whether any value is handed. */
