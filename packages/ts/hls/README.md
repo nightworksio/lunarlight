@@ -59,14 +59,20 @@ variables of the multivariant playlist it was reached from.
   refused.
 
 A playlist that breaks a rule of how it is written is refused with a
-`PlaylistError`, as §4 of the second edition asks a client to: no
-`#EXTM3U` first, text that is not UTF-8 or opens with a byte order mark,
-a control character (a tab among them), a known tag's value out of its
-form, an attribute or a once-only tag written twice, both kinds' tags in
-one playlist, a variant with no address after it, an address that is
-not quoted or is empty, or a variable defined twice or not at all. Its
-`kind` is the name every language gives it, and it names its line and
-its byte, and quotes nothing.
+`PlaylistError`, as §4 of the second edition asks a client to:
+
+- no `#EXTM3U` first;
+- text that is not UTF-8 or opens with a byte order mark;
+- a control character, a tab among them;
+- a known tag's value out of its form;
+- an attribute or a once-only tag written twice;
+- both kinds' tags in one playlist;
+- a variant with no address after it;
+- an address that is not quoted or is empty;
+- a variable defined twice or not at all.
+
+Its `kind` is the name every language gives it. It names its line and its
+byte, and quotes nothing.
 
 Every place, a tag's or an address's `span` and an error's `at`, is a
 range or a byte of the text's UTF-8, as in Rust. `Limits` bound the
