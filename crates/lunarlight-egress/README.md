@@ -37,6 +37,8 @@ What is here:
   `Hosts`, the only hosts it may lead to, and `SpecialUse`, whether a
   special-use name such as `printer.local` is refused unasked, as it is
   by default.
+- `Policy::IDLE_PASSED` and `Policy::TOTAL_PASSED`, why an adapter
+  says it gave a request up, the same in every one.
 - `Origins`, the other origins one request may be redirected to, sent
   through `Egress::following` as a `Following`.
 - `NotAHost` and `NotAnOrigin`, an entry of either list that is
