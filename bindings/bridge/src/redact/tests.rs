@@ -724,7 +724,7 @@ fn what_is_taken_is_a_list_of_texts() {
 
 #[test]
 fn a_name_and_a_value_handed_are_left_where_the_rules_say() {
-    let token = secret("t0ken5ecret", Some("STATUS"));
+    let token = secret("t0ken5ecret5", Some("STATUS"));
     let answer = |rules: &str, text: &str| {
         let redactor = Redactor::new(rules, &[&token]).unwrap();
         let said: Value = serde_json::from_str(&redactor.text(text)).unwrap();
@@ -743,10 +743,10 @@ fn a_name_and_a_value_handed_are_left_where_the_rules_say() {
         answer("{}", advice),
         "secret = \"[REDACTED]\"\nAuthorization: [REDACTED]"
     );
-    let shown = "token: t0ken5ecret, xt0ken5ecret";
+    let shown = "token: t0ken5ecret5, xt0ken5ecret5";
     assert_eq!(
         answer(r#"{ "known": [0], "handed": [0] }"#, shown),
-        "token: t0ken5ecret, x[REDACTED]"
+        "token: t0ken5ecret5, x[REDACTED]"
     );
     let unhanded = Redactor::new(r#"{ "handed": [1] }"#, &[&token]).unwrap_err();
     assert_eq!(unhanded.kind, "request");
