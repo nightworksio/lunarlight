@@ -2,8 +2,9 @@
 //! them back to the requests they belong to, within bounds and until they
 //! expire, and `Scope`, which requests those are.
 //!
-//! A jar holds sessions, so a dump shows how many cookies it holds and
-//! nothing of them, and the `Cookie` header it writes is a `SecretText`.
+//! A jar holds sessions, so a dump shows how it keeps cookies and nothing
+//! of them, not even how many, which only its clock can say, and the
+//! `Cookie` header it writes is a `SecretText`.
 //! It is told the time by the clock it was given, the extension's own or
 //! PSR-20's, each time it keeps, offers or counts its cookies; the crate's
 //! jar reads that moment through a clock of its own, set before each call.
