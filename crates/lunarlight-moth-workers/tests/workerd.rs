@@ -5,14 +5,20 @@
 
 #[test]
 #[ignore = "it needs node, wasm-bindgen and Miniflare, which LUNARLIGHT_MINIFLARE is the directory of"]
-#[expect(clippy::disallowed_types, reason = "node serves the application in workerd")]
+#[expect(
+    clippy::disallowed_types,
+    reason = "node serves the application in workerd"
+)]
 fn an_application_is_served_as_a_worker_inside_workerd() {
     lunarlight_testkit::conforms_in_node!("tests/workerd.mjs").unwrap();
 }
 
 #[test]
 #[ignore = "it needs node, wasm-bindgen and Miniflare, which LUNARLIGHT_MINIFLARE is the directory of"]
-#[expect(clippy::disallowed_types, reason = "node serves the application in workerd")]
+#[expect(
+    clippy::disallowed_types,
+    reason = "node serves the application in workerd"
+)]
 fn the_shared_suite_is_answered_by_a_worker_inside_workerd() {
     lunarlight_testkit::conforms_in_node!("tests/conformance.mjs").unwrap();
 }
