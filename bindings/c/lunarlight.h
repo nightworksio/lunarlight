@@ -957,7 +957,7 @@ enum LunarlightStatus lunarlight_redact_check_shape(const uint8_t *shape,
                                                     struct LunarlightFailure *failure);
 
 // The redactor the rules written at `rules` describe, each value they
-// know the one at its place among the handles of `secrets`.
+// know or hand the one at its place among the handles of `secrets`.
 //
 // # Safety
 //

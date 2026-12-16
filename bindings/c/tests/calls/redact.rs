@@ -345,6 +345,24 @@ fn a_value_the_rules_know_is_a_handle_the_redactor_is_lent() {
 }
 
 #[test]
+fn a_value_the_rules_hand_is_a_handle_the_redactor_is_lent() {
+    let rules = r#"{ "known": [0], "handed": [1] }"#;
+    let known = Secret::new(b"hunter2", None);
+    let handed = Secret::new(b"hunter2", None);
+    let redactor = Redactor::new(rules, &[&known, &handed]).unwrap();
+    let said: Value = serde_json::from_str(&redactor.text("a hunter2, xhunter2")).unwrap();
+    assert_eq!(said["text"], "a hunter2, x[REDACTED]");
+    assert_eq!(said["report"], json!({ "known": 1 }));
+    for refused in [
+        Redactor::new(rules, &[&known]).err(),
+        Redactor::new(r#"{ "handed": ["hunter2"] }"#, &[]).err(),
+        Learned::new(r#"{ "handed": [0] }"#, 4, &[&handed]).err(),
+    ] {
+        assert_eq!(refused.unwrap().kind, "request");
+    }
+}
+
+#[test]
 fn what_values_learned_are_made_of_is_refused_as_the_bridge_refuses_it() {
     assert_eq!(
         said(&Learned::new("{}", 0, &[]).err().unwrap()),

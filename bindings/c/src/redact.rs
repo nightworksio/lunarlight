@@ -65,7 +65,7 @@ pub unsafe extern "C" fn lunarlight_redact_check_shape(
 }
 
 /// The redactor the rules written at `rules` describe, each value they
-/// know the one at its place among the handles of `secrets`.
+/// know or hand the one at its place among the handles of `secrets`.
 ///
 /// # Safety
 ///
