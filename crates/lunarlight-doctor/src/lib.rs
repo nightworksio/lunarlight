@@ -4,12 +4,13 @@
 //! Every project grows a `doctor`: a command that looks at the config, the
 //! store and the credentials before anything depends on them, and says what
 //! it found. Each of ours invented its own finding and its own way to print
-//! it, so a tool that reads one reads none of the others. Here a check
-//! answers a [`Finding`] that says what was found, what it means and what
-//! to do, and a [`Report`] of findings renders as lines for a person, as
-//! JSON against a published schema, or for a CI: as annotations on a GitHub
-//! Actions run, as the summary of a step, as SARIF for code scanning or as
-//! GitLab's Code Quality report.
+//! it, so a tool that reads one reads none of the others.
+//!
+//! Here a check answers a [`Finding`] that says what was found, what it
+//! means and what to do, and a [`Report`] of findings renders as lines for
+//! a person, as JSON against a published schema, or for a CI: as
+//! annotations on a GitHub Actions run, as the summary of a step, as SARIF
+//! for code scanning or as GitLab's Code Quality report.
 //!
 //! ```text
 //! let checks: Vec<Box<dyn DynCheck>> = vec![Box::new(Config(&config)), Box::new(Store(&store))];
@@ -78,12 +79,13 @@
 //! A doctor prints configuration, which is where credentials live. The
 //! value of a piece of [`Evidence`] is a `lunarlight_secret::SecretText`,
 //! which keeps each secret apart from the plain text around it, and no
-//! renderer here asks one for its values: a URL is shown with its host and
-//! without its password, and a value that is a credential and nothing else
-//! is `null` in the JSON report. Every renderer writes a value as its
-//! redacted text, the SARIF log and the Code Quality report included. The
-//! sentences of a finding are plain text
-//! a check writes itself, and a check does not write a credential into a
+//! renderer here asks one for its values.
+//!
+//! A URL is shown with its host and without its password, and a value that
+//! is a credential and nothing else is `null` in the JSON report. Every
+//! renderer writes a value as its redacted text, the SARIF log and the Code
+//! Quality report included. The sentences of a finding are plain text a
+//! check writes itself, and a check does not write a credential into a
 //! sentence.
 
 #![forbid(unsafe_code)]
