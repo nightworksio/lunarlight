@@ -1,5 +1,6 @@
 // Standard base64 and hexadecimal beside base64url, as the Rust crate's `encode_base64`,
-// `decode_base64`, `encode_hex`, `decode_hex` and `is_lower_hex` write, read and tell them: each
+// `decode_base64`, `decode_base64_into`, `encode_hex`, `decode_hex` and `is_lower_hex` write, read
+// and tell them: each
 // written in one spelling, and read back as strictly as it is written, hexadecimal in either case.
 
 import {
@@ -23,6 +24,28 @@ export function base64(bytes: Uint8Array): string {
  */
 export function fromBase64(text: string): Bytes | undefined {
     return strict(text);
+}
+
+/**
+ * The bytes `text` writes in standard base64, written at the start of `into`, and how many there
+ * are, as the Rust crate's `decode_base64_into` reads them into a caller's buffer: `undefined`
+ * where {@link fromBase64} reads nothing, or where the bytes do not fit. A buffer of exactly their
+ * length is enough, and one they do not fit in is left as it was.
+ */
+export function fromBase64Into(text: string, into: Uint8Array): number | undefined {
+    return written(fromBase64(text), into);
+}
+
+/**
+ * `read`, the bytes a decoder read, written at the start of `into`, and how many: each decoder that
+ * writes into a buffer reads through the one that allocates, so the two never read a text two ways.
+ */
+export function written(read: Bytes | undefined, into: Uint8Array): number | undefined {
+    if (read === undefined || read.length > into.length) {
+        return undefined;
+    }
+    into.set(read);
+    return read.length;
 }
 
 /** `bytes` as hexadecimal digits in lower case, two to a byte, as a digest is written. */

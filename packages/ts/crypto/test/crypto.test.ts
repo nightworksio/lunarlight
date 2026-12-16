@@ -39,7 +39,9 @@ import {
     curveLength,
     curveOf,
     fits,
+    fromBase64Into,
     fromBase64url,
+    fromBase64urlInto,
     fromHttp,
     fromJws,
     hashOf,
@@ -181,6 +183,26 @@ test('base64url is read in the one spelling an encoder writes', () => {
     expect(fromBase64url('')).toEqual(new Uint8Array());
     for (const written of ['-_8=', '+/8', '-_9', 'A', 'AA A', 'AA\n']) {
         expect(fromBase64url(written), written).toBeUndefined();
+    }
+});
+
+test('either base64 is read into a buffer of exactly its length, and one too short is left', () => {
+    const exact = new Uint8Array(2);
+    expect(fromBase64urlInto('-_8', exact)).toBe(2);
+    expect(exact).toEqual(bytes(0xfb, 0xff));
+    const short = new Uint8Array(1);
+    expect(fromBase64urlInto('-_8', short)).toBeUndefined();
+    expect(fromBase64Into('+/8=', short)).toBeUndefined();
+    expect(short).toEqual(bytes(0));
+    const roomy = new Uint8Array(4).fill(7);
+    expect(fromBase64Into('+/8=', roomy)).toBe(2);
+    expect(roomy).toEqual(bytes(0xfb, 0xff, 7, 7));
+    expect(fromBase64Into('', new Uint8Array())).toBe(0);
+    for (const refused of ['-_8=', '+/8', 'A']) {
+        expect(fromBase64urlInto(refused, roomy), refused).toBeUndefined();
+    }
+    for (const refused of ['-_8=', '+/8', 'Zg']) {
+        expect(fromBase64Into(refused, roomy), refused).toBeUndefined();
     }
 });
 

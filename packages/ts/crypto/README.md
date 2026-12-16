@@ -176,7 +176,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   read in either, beside `base64url` and `fromBase64url`. Each reader
   refuses what an encoder would not have written, a missing pad, a space,
   another alphabet, a bit set past the last byte or an odd digit, and
-  answers `undefined`, so a value has one spelling.
+  answers `undefined`, so a value has one spelling. `fromBase64Into` and
+  `fromBase64urlInto` read as strictly into a `Uint8Array` the caller
+  holds, and answer how many bytes they wrote, or `undefined` where the
+  text is refused or its bytes do not fit.
 - `ed25519Weak` names the Ed25519 points a strict verifier refuses, those
   of small order and those whose coordinate is not reduced, which every
   implementation of the ports refuses before it is asked.
@@ -231,8 +234,8 @@ most ten.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
 `jwk-set/`, `jws/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-`digest/`, `bucket/`, `rollout/`, `base64/`, `hex/`, `jwk-write/` and
-`password/`;
+`digest/`, `bucket/`, `rollout/`, `base64/`, `base64url/`, `hex/`,
+`jwk-write/` and `password/`;
 those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x509/make/`,
 `pkcs12/`, `x5c/` and `vapid/token/` are the adapter's. The sealed box is a port of the crate
 whose implementations are Rust's.
