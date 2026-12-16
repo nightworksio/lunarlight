@@ -44,9 +44,10 @@ tagged, an ADR is changed in place and renumbered, never superseded.
 ## How work lands
 
 As signed, signed-off, atomic commits, pushed in batches. A batch is pushed
-to `main`, and the gate runs there on each push. A commit is one
-change to one package, the tree builds at every one of them, and its
-subject is `type(scope): subject`, which `git-cliff` groups each
+to `main`, and the gate runs there on each push.
+
+A commit is one change to one package, the tree builds at every one of them,
+and its subject is `type(scope): subject`, which `git-cliff` groups each
 component's changelog by. Several agents share the one checkout, so a
 commit takes exactly the paths it names and nothing else that is in the
 tree.
