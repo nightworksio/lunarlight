@@ -4,27 +4,13 @@
 //! addresses, and each kind with what it says, so a playlist is read and
 //! refused the same in every language.
 
+use lunarlight_testkit::every;
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::tags::{self, Form, Group, INTERSTITIAL, KNOWN, PRELOAD};
 use crate::value::MOST_DIGITS;
 use crate::{Kind, Limits, PlaylistKind, Role, Skip};
-
-/// Every variant of the enum `$kind`, in the order listed, each with the
-/// fields it is given. The list is matched too, with no wildcard, so a
-/// variant added to the enum fails to build here until it has its place in
-/// the table, where the twins would otherwise never learn of it.
-macro_rules! every {
-    ($kind:ident: $($variant:ident $({ $($field:ident: $value:expr),* })?),+ $(,)?) => {{
-        fn listed(kind: $kind) -> $kind {
-            match kind {
-                $($kind::$variant { .. })|+ => kind,
-            }
-        }
-        [$($kind::$variant $({ $($field: $value),* })?),+].map(listed)
-    }};
-}
 
 /// The form's name, in `snake_case`.
 const fn form(form: Form) -> &'static str {
