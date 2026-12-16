@@ -19,12 +19,13 @@
 # apart so an advisory in what a user installs is seen first: tooling is a
 # lockfile of the fuzz targets, of a test's probe, of CI's own tools under
 # .github, of the extension's tests, or of a
-# project in examples/ci that kit.yml holds the kit to. A pnpm or a Composer
-# lockfile is read twice, for the packages' own dependencies, which are
-# shipped where the lockfile is, and for their development tools. Composer
-# reads what is required alone (--no-dev) or everything, so its second
-# reading names a shipped dependency's advisory again, as tooling. It asks
-# the network.
+# project in examples/ci that kit.yml holds the kit to. A shipped pnpm or
+# Composer lockfile is read twice, for the packages' own dependencies, which
+# are shipped, and for their development tools. Composer reads what is
+# required alone (--no-dev) or everything, so its second reading names a
+# shipped dependency's advisory again, as tooling. A tooling one is read
+# once, for everything it names, since all of it is tooling. It asks the
+# network.
 #
 #   advisories.sh           read every lockfile
 #   advisories.sh --list    name each lockfile, its reader and what it is
@@ -84,7 +85,12 @@ read_one() {
       cargo deny --locked --manifest-path "${directory}/Cargo.toml" ${given[@]+"${given[@]}"} check advisories &&
         cargo audit --deny warnings ${ignored[@]+"${ignored[@]}"} --file "$lockfile"
       ;;
-    pnpm) pnpm --dir "$directory" audit "--${3:-prod}" ;;
+    pnpm)
+      # pnpm reads every dependency where it is told neither part.
+      local part=()
+      [[ "${3:-prod}" == all ]] || part=("--${3:-prod}")
+      pnpm --dir "$directory" audit ${part[@]+"${part[@]}"}
+      ;;
     npm) (cd "$directory" && npm audit --package-lock-only) ;;
     composer)
       local only=()
@@ -121,11 +127,13 @@ if [[ "${1:-}" == --list ]]; then
 fi
 
 # Each reading: a lockfile, what it is for, and for pnpm and Composer which
-# dependencies.
+# dependencies: a shipped lockfile's are told apart, and a tooling one's
+# are read whole.
 readings=()
 for lockfile in "${lockfiles[@]}"; do
-  if [[ "$(reader "$lockfile")" == pnpm || "$(reader "$lockfile")" == composer ]]; then
-    readings+=("${lockfile} $(purpose "$lockfile") prod" "${lockfile} tooling dev")
+  kind="$(reader "$lockfile")"
+  if [[ ("$kind" == pnpm || "$kind" == composer) && "$(purpose "$lockfile")" == shipped ]]; then
+    readings+=("${lockfile} shipped prod" "${lockfile} tooling dev")
   else
     readings+=("${lockfile} $(purpose "$lockfile") all")
   fi

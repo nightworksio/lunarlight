@@ -62,7 +62,7 @@ class Lockfiles(unittest.TestCase):
             "packages/ts/pnpm-lock.yaml", "packages/python/uv.lock", "packages/php/lunarlight/composer.lock"})
         self.assertEqual(read["packages/php/lunarlight/composer.lock"], "composer")
 
-    def test_a_composer_lockfile_is_read_for_what_it_ships_and_for_its_tools(self):
+    def test_a_shipped_lockfile_is_read_for_what_it_ships_and_for_its_tools_and_a_tooling_one_once(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             (root / ".github/scripts").mkdir(parents=True)
@@ -70,26 +70,36 @@ class Lockfiles(unittest.TestCase):
             for package in ["package", "examples/ci/php"]:
                 (root / package).mkdir(parents=True)
                 (root / package / "composer.lock").write_text("{}")
+            for package in ["web", ".github/tool"]:
+                (root / package).mkdir(parents=True)
+                (root / package / "pnpm-lock.yaml").write_text("")
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(["git", "add", "."], cwd=root, check=True)
-            # A composer that passes what is required alone and finds an
-            # advisory in what is required for development.
+            # A composer and a pnpm that pass what is required alone and
+            # find an advisory in anything more.
             (root / "bin").mkdir()
-            (root / "bin/composer").write_text(
-                '#!/bin/sh\necho "$*" >> "$(dirname "$0")/ran"\ncase "$*" in *--no-dev*) exit 0 ;; *) exit 1 ;; esac\n')
-            (root / "bin/composer").chmod(0o755)
+            for tool, passes in [("composer", "*--no-dev*"), ("pnpm", "*--prod*")]:
+                (root / "bin" / tool).write_text(
+                    f'#!/bin/sh\necho "{tool} $*" >> "$(dirname "$0")/ran"\n'
+                    f'case "$*" in {passes}) exit 0 ;; *) exit 1 ;; esac\n')
+                (root / "bin" / tool).chmod(0o755)
             run = subprocess.run([root / ".github/scripts/advisories.sh"], cwd=root, capture_output=True, text=True,
                                  env={**os.environ, "PATH": f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}"})
             self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+            # A shipped lockfile twice, and a tooling one once, for all it
+            # names.
             self.assertEqual(sorted((root / "bin/ran").read_text().splitlines()), sorted([
-                "audit --locked --no-dev --working-dir package", "audit --locked --working-dir package",
-                "audit --locked --no-dev --working-dir examples/ci/php", "audit --locked --working-dir examples/ci/php"]))
+                "composer audit --locked --no-dev --working-dir package",
+                "composer audit --locked --working-dir package",
+                "composer audit --locked --working-dir examples/ci/php",
+                "pnpm --dir web audit --prod", "pnpm --dir web audit --dev",
+                "pnpm --dir .github/tool audit"]))
             errors = [line for line in run.stdout.splitlines() if line.startswith("::error")]
-            self.assertEqual(sorted(errors), sorted([
-                "::error file=package/composer.lock::advisories (tooling): package/composer.lock names a dependency "
-                "with an advisory, or one that is yanked",
-                "::error file=examples/ci/php/composer.lock::advisories (tooling): examples/ci/php/composer.lock "
-                "names a dependency with an advisory, or one that is yanked"]))
+            self.assertEqual(sorted(errors), sorted(
+                f"::error file={lockfile}::advisories (tooling): {lockfile} names a dependency with an advisory, "
+                "or one that is yanked"
+                for lockfile in ["package/composer.lock", "examples/ci/php/composer.lock", "web/pnpm-lock.yaml",
+                                 ".github/tool/pnpm-lock.yaml"]))
 
     def test_a_lockfile_no_reader_knows_fails_the_run(self):
         with tempfile.TemporaryDirectory() as directory:
