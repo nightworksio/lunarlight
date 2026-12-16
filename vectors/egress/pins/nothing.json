@@ -1,0 +1,11 @@
+{
+  "component": "egress",
+  "case": "pins/nothing",
+  "input": {
+    "list": ""
+  },
+  "expect": {
+    "error": "empty",
+    "line": 1
+  }
+}

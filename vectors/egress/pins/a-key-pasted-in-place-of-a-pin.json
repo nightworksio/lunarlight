@@ -1,0 +1,11 @@
+{
+  "component": "egress",
+  "case": "pins/a-key-pasted-in-place-of-a-pin",
+  "input": {
+    "list": "# in use\n-----BEGIN PRIVATE KEY-----\n"
+  },
+  "expect": {
+    "error": "not_a_pin",
+    "line": 2
+  }
+}

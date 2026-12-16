@@ -1,0 +1,11 @@
+{
+  "component": "egress",
+  "case": "pins/a-pin-listed-twice",
+  "input": {
+    "list": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\r\n# again\r\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\r\n"
+  },
+  "expect": {
+    "error": "duplicate",
+    "line": 3
+  }
+}
