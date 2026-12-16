@@ -44,7 +44,7 @@ smoke BASE='origin/main':
     typos
     just markdown
     .github/scripts/line-cap.sh
-    gitleaks git --no-banner --redact --exit-code 1 --log-opts='{{BASE}}..HEAD' .
+    LOG_OPTS='{{BASE}}..HEAD' .github/scripts/kit-secrets.sh
     just workflows
     just scripts
     .github/scripts/signed-off.sh
@@ -220,9 +220,9 @@ lines:
 # gitleaks reads the history, so a secret that was committed and then removed
 # is still found. `.gitleaks.toml` holds what is allowed, and why.
 
-# No secret in any commit.
+# No secret in any commit, read as the kit's secrets tier reads it.
 secrets:
-    gitleaks git --no-banner --redact --exit-code 1 .
+    .github/scripts/kit-secrets.sh
 
 # The commits before the check was made carry no sign-off and are not
 # rewritten, so it starts after the last of them, which the script names.

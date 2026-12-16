@@ -20,7 +20,6 @@ ALLOWED = [
     "DavidAnson/markdownlint-cli2-action@*",
     "SonarSource/sonarqube-scan-action@*",
     "cloudflare/wrangler-action@*",
-    "crate-ci/typos@*",
     "google/osv-scanner-action/osv-scanner-action@*",
     "lycheeverse/lychee-action@*",
     "ossf/scorecard-action@*",
@@ -54,18 +53,18 @@ class Policy(unittest.TestCase):
     COMMIT = "a" * 40
 
     def test_an_allowed_action_pinned_to_a_commit_passes(self):
-        self.assertIsNone(refused(f"crate-ci/typos@{self.COMMIT}"))
+        self.assertIsNone(refused(f"lycheeverse/lychee-action@{self.COMMIT}"))
         self.assertIsNone(refused(f"actions/checkout@{self.COMMIT}"))
         self.assertIsNone(refused(f"github/codeql-action/init@{self.COMMIT}"))
 
     def test_an_action_outside_the_policy_is_refused(self):
         self.assertIsNotNone(refused(f"pnpm/action-setup@{self.COMMIT}"))
-        self.assertIsNotNone(refused(f"crate-ci/typos-fork@{self.COMMIT}"))
+        self.assertIsNotNone(refused(f"lycheeverse/lychee-action-fork@{self.COMMIT}"))
 
     def test_an_action_pinned_to_a_tag_or_a_short_commit_is_refused(self):
         self.assertIsNotNone(refused("actions/checkout@v7"))
-        self.assertIsNotNone(refused("crate-ci/typos@276087d"))
-        self.assertIsNotNone(refused("crate-ci/typos"))
+        self.assertIsNotNone(refused("lycheeverse/lychee-action@276087d"))
+        self.assertIsNotNone(refused("lycheeverse/lychee-action"))
 
     def test_a_local_action_is_not_the_policy_s_to_judge(self):
         self.assertIsNone(refused("./.github/actions/setup"))
