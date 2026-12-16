@@ -42,6 +42,7 @@ fn each_kind_has_a_name_and_a_message() {
     ];
     for (kind, name, message) in kinds {
         assert_eq!(kind.name(), name);
+        assert_eq!(Reason::name(kind), name);
         assert_eq!(kind.to_string(), message);
     }
 }
