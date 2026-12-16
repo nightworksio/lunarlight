@@ -73,16 +73,18 @@ pub fn smoke(tools: &Tools, manifest: &Manifest, smoke: &Smoke) -> Report {
         report.push(TYPOS.name, TYPOS.title, own(tools, manifest, &TYPOS, &none));
     }
     if smoke.workflows {
-        report.push(
-            ACTIONLINT.name,
-            ACTIONLINT.title,
-            own(tools, manifest, &ACTIONLINT, &none),
-        );
-        report.push(
-            ZIZMOR.name,
-            ZIZMOR.title,
-            own(tools, manifest, &ZIZMOR, &["."]),
-        );
+        // actionlint and zizmor read GitHub's workflows, and a project of
+        // another CI has none for them to read, which both take for a fault.
+        let workflows = tools.directory().join(".github/workflows").is_dir();
+        let read = |tool: &Tool, arguments: &[&str]| {
+            if workflows {
+                own(tools, manifest, tool, arguments)
+            } else {
+                Finding::skip("the project has no .github/workflows for it to read")
+            }
+        };
+        report.push(ACTIONLINT.name, ACTIONLINT.title, read(&ACTIONLINT, &none));
+        report.push(ZIZMOR.name, ZIZMOR.title, read(&ZIZMOR, &["."]));
         report.push(SHELLCHECK.name, SHELLCHECK.title, scripts(tools, manifest));
     }
     for command in &smoke.commands {

@@ -34,6 +34,7 @@ mod smoke {
                 .join(name);
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(root.join("bin")).unwrap();
+            std::fs::create_dir_all(root.join(".github/workflows")).unwrap();
             std::os::unix::fs::symlink("/bin/sh", root.join("bin/sh")).unwrap();
             std::fs::write(
                 root.join("tools.json"),
@@ -507,5 +508,25 @@ mod smoke {
             String::from_utf8_lossy(&ran.stderr),
             format!("lunarlight-check: {USAGE}\n")
         );
+    }
+
+    #[test]
+    fn a_project_with_no_github_workflows_skips_their_readers() {
+        let project = Project::sound("no-workflows");
+        std::fs::remove_dir_all(project.file(".github")).unwrap();
+        project.tool("actionlint", "echo ran; exit 3");
+        project.tool("zizmor", "echo ran; exit 3");
+        let answer = project.run(&["smoke"], &[]);
+        assert_eq!(answer.code, 0, "{}", answer.out);
+        assert_eq!(
+            answer
+                .out
+                .matches("the project has no .github/workflows for it to read")
+                .count(),
+            2,
+            "{}",
+            answer.out
+        );
+        assert!(!answer.out.contains("ran"), "{}", answer.out);
     }
 }
