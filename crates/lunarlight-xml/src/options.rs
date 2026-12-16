@@ -72,8 +72,10 @@ pub struct Options {
 
 impl Options {
     /// Elements nest at most `depth` deep, the root counting as one and an
-    /// empty element as one more than its parent. 128 holds every document
-    /// written by hand or by a tool, and takes little of a thread's stack.
+    /// empty element as one more than its parent; [`flat`](Self::flat)
+    /// HTML puts one that holds no element a level past it. 128 holds
+    /// every document written by hand or by a tool, and takes little of a
+    /// thread's stack.
     #[must_use]
     pub const fn new(depth: usize) -> Self {
         Self {
@@ -142,7 +144,8 @@ impl Options {
     /// would end were the elements read beside others never opened, and
     /// is stray where that is nothing.
     ///
-    /// Nothing nests deeper than the depth, then, and no document is
+    /// Such an element is in the deepest, one deeper than the depth, but
+    /// holds no element, so nothing nests deeper, and no document is
     /// refused for its depth: a caller that wants every word of a page,
     /// however it is nested, reads it all in time linear in the text times
     /// the depth. XML is refused past the depth whatever this says, since
