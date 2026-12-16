@@ -3,6 +3,7 @@
 //! bound a reader keeps to, each media type it names, and the name of
 //! every kind of fault and every case, the same in every language.
 
+use lunarlight_testkit::every;
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Value, json};
 
@@ -22,24 +23,6 @@ use crate::{
     Request, SessionKind, TargetKind, UnansweredKind, Untaken, authorization, call, idempotency,
     media, session, target,
 };
-
-/// Every variant of the enum `$kind`, in the order listed, each with what
-/// it holds. The list is matched too, with no wildcard, so a variant added
-/// to the enum fails to build here until it has its place in the table,
-/// where the twins would otherwise never learn of it.
-macro_rules! every {
-    (
-        $kind:ident:
-        $($variant:ident $(($($held:expr),*))? $({ $($field:ident: $value:expr),* })?),+ $(,)?
-    ) => {{
-        fn listed(kind: $kind) -> $kind {
-            match kind {
-                $($kind::$variant { .. })|+ => kind,
-            }
-        }
-        [$($kind::$variant $(($($held),*))? $({ $($field: $value),* })?),+].map(listed)
-    }};
-}
 
 #[test]
 fn the_tables_are_the_constants() {
