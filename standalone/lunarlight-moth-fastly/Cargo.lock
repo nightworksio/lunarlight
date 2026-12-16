@@ -525,8 +525,8 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-lines",
  "lunarlight-secret",
+ "lunarlight-url",
  "sha2 0.11.3",
- "url",
  "zeroize",
 ]
 
