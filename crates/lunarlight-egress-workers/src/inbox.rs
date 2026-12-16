@@ -190,21 +190,9 @@ impl Inbox {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::task::Wake;
+    use lunarlight_testkit::Counted;
 
     use super::*;
-
-    /// A waker that counts how often it was woken.
-    #[derive(Default)]
-    struct Woken(AtomicUsize);
-
-    impl Wake for Woken {
-        fn wake(self: Arc<Self>) {
-            self.0.fetch_add(1, Ordering::SeqCst);
-        }
-    }
 
     fn text(text: &str) -> Received {
         Received::Text(text.to_owned())
@@ -235,16 +223,15 @@ mod tests {
 
     #[test]
     fn a_receive_waiting_is_woken_by_each_thing_that_ends_its_wait() {
-        let woken = Arc::new(Woken::default());
-        let waker = Waker::from(Arc::clone(&woken));
+        let (woken, waker) = Counted::waker();
         let context = Context::from_waker(&waker);
         let mut inbox = Inbox::new(64);
         let waits = |inbox: &mut Inbox| assert_eq!(inbox.receive(&context), Poll::Pending);
         waits(&mut inbox);
         inbox.text(owned("a"));
-        assert_eq!(woken.0.load(Ordering::SeqCst), 1);
+        assert_eq!(woken.woken(), 1);
         inbox.text(owned("b"));
-        assert_eq!(woken.0.load(Ordering::SeqCst), 1, "no waker was left");
+        assert_eq!(woken.woken(), 1, "no waker was left");
         let mut inbox = Inbox::new(64);
         waits(&mut inbox);
         inbox.closed(1000);
@@ -257,7 +244,7 @@ mod tests {
         let mut long = Inbox::new(1);
         waits(&mut long);
         long.too_big();
-        assert_eq!(woken.0.load(Ordering::SeqCst), 5);
+        assert_eq!(woken.woken(), 5);
     }
 
     #[test]
