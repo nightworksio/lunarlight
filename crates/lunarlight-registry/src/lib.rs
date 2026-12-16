@@ -76,8 +76,10 @@
 //! registry's largest answers take and no more, before it is parsed; the
 //! versions of a package and the packages of a namespace; and the pages
 //! read back, to the moment [`Versions::since`] names where the registry
-//! pages. A next page is followed only below the API it was asked of,
-//! where the credential may go; a page anywhere else is refused as
+//! pages.
+//!
+//! A next page is followed only below the API it was asked of, where the
+//! credential may go; a page anywhere else is refused as
 //! [`Kind::Elsewhere`]. Every JSON answer is read through `json`'s strict
 //! reader, so a struct is read from an object alone.
 //!
