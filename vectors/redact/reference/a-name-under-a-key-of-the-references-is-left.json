@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "reference/a-name-under-a-key-of-the-references-is-left",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "text": "token = { secret = \"HERALD_MATRIX_TOKEN\" }\nsecret: S3_KEY\n\"secret\": \"DISCORD_2_WEBHOOK\""
+  },
+  "expect": {
+    "ok": {
+      "text": "token = { secret = \"HERALD_MATRIX_TOKEN\" }\nsecret: S3_KEY\n\"secret\": \"DISCORD_2_WEBHOOK\"",
+      "report": {}
+    }
+  }
+}

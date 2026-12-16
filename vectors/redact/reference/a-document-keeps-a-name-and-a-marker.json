@@ -1,0 +1,40 @@
+{
+  "component": "redact",
+  "case": "reference/a-document-keeps-a-name-and-a-marker",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "value": {
+      "secret": "HERALD_TOKEN",
+      "password": "HERALD_TOKEN",
+      "authorization": "Bearer [REDACTED:HERALD_TOKEN]",
+      "client_secret": "kX9fQ2mZ<>7vB4nR8tY1wP3sL6",
+      "headers": {
+        "secret": "kX9fQ2mZ<>7vB4nR8tY1wP3sL6"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "secret": "HERALD_TOKEN",
+        "password": "[REDACTED]",
+        "authorization": "Bearer [REDACTED:HERALD_TOKEN]",
+        "client_secret": "[REDACTED]",
+        "headers": {
+          "secret": "[REDACTED]"
+        }
+      },
+      "report": {
+        "key:client_secret": 1,
+        "key:password": 1,
+        "key:secret": 1
+      }
+    }
+  }
+}

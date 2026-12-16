@@ -1,0 +1,33 @@
+{
+  "component": "redact",
+  "case": "handed/in-pieces-with-known-values-alone",
+  "input": {
+    "rules": {
+      "keys": {},
+      "shapes": [],
+      "known": [
+        {
+          "value": "SWORDFISH"
+        }
+      ],
+      "handed": [
+        "SWORDFISH"
+      ]
+    },
+    "pieces": [
+      "xSWORD",
+      "FISH SWO",
+      "RDFISH\nSWORDFISH",
+      " ySWORDFI",
+      "SH"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "x[REDACTED] SWORDFISH\nSWORDFISH y[REDACTED]",
+      "report": {
+        "known": 2
+      }
+    }
+  }
+}

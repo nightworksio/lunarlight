@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "reference/a-marker-of-a-value-dressed-as-a-name-goes",
+  "input": {
+    "rules": {
+      "references": {}
+    },
+    "text": "Authorization: Bearer [REDACTED:AKIA<>IOSFODNN7EXAMPLE]\nX-Api-Key: [REDACTED:sk_live_abc]"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: [REDACTED]\nX-Api-Key: [REDACTED]",
+      "report": {
+        "key:authorization": 1,
+        "key:x_api_key": 1
+      }
+    }
+  }
+}

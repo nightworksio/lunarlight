@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "reference/what-is-taken-beside-a-name",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "taken": "secret = \"HERALD_TOKEN\" and password = \"hunter2hunter2\""
+  },
+  "expect": {
+    "ok": {
+      "text": "secret = \"HERALD_TOKEN\" and password = \"[REDACTED]\"",
+      "taken": [
+        "hunter2hunter2"
+      ]
+    }
+  }
+}

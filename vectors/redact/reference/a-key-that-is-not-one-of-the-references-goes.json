@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "reference/a-key-that-is-not-one-of-the-references-goes",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "text": "client_secret = \"HERALD_TOKEN\"\nsecrets = \"HERALD_TOKEN\""
+  },
+  "expect": {
+    "ok": {
+      "text": "client_secret = \"[REDACTED]\"\nsecrets = \"HERALD_TOKEN\"",
+      "report": {
+        "key:client_secret": 1
+      }
+    }
+  }
+}

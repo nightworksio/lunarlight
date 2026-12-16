@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "handed/a-value-handed-glued-to-more-goes",
+  "input": {
+    "rules": {
+      "handed": [
+        "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0"
+      ]
+    },
+    "text": "token: x9f8e7d6c<>5b4a39281706f5e4d3c2b1a0\ntoken: 9f8e7d6c<>5b4a39281706f5e4d3c2b1a0ff\ntoken: 9f8e7d6c<>5b4a39281706f5e4d3c2b1a0=\ntoken: /9f8e7d6c<>5b4a39281706f5e4d3c2b1a0\ntoken: 9f8e7d6c<>5b4a39281706f5e4d3c2b1a0."
+  },
+  "expect": {
+    "ok": {
+      "text": "token: [REDACTED]\ntoken: [REDACTED]\ntoken: [REDACTED]\ntoken: [REDACTED]\ntoken: [REDACTED]",
+      "report": {
+        "key:token": 5
+      }
+    }
+  }
+}

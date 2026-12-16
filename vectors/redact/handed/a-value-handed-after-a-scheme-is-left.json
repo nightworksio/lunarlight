@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "handed/a-value-handed-after-a-scheme-is-left",
+  "input": {
+    "rules": {
+      "handed": [
+        "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0"
+      ]
+    },
+    "text": "Authorization: Bearer 9f8e7d6c<>5b4a39281706f5e4d3c2b1a0\nAuthorization: Token 9f8e7d6c<>5b4a39281706f5e4d3c2b1a0"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: Bearer 9f8e7d6c<>5b4a39281706f5e4d3c2b1a0\nAuthorization: [REDACTED]",
+      "report": {
+        "key:authorization": 1
+      }
+    }
+  }
+}

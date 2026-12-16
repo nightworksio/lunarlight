@@ -26,6 +26,8 @@ its keys. What is left out is what the component ships.
 | `shapes` | A list of `name`, `pattern` and, for some, `proof` and `checksum`, which is `iban` or `bsn`; or of `name` and `after`, a prefix, for the segment of a URL's path that follows it. An empty list is no shapes. |
 | `known` | A list of `value` and, for some, `name`. |
 | `named_known` | `true` to write each known value whose name is shown as `[REDACTED:NAME]`, whatever the marker. |
+| `references` | An object of keys, as `keys` is, under which a name is left: see below. An empty object reads markers that name a secret and no key. Left out, no reference is read. |
+| `handed` | A list of values handed, each left where it stands alone: see below. A runner makes the redactor of the other rules, then hands it these. |
 
 Beside `rules` there is one of these, which says what is redacted:
 
@@ -48,6 +50,29 @@ shape takes with them does not change that. A line left after the last
 reading is the marker. A named marker already in the text is a wall, as the
 marker is, and where a marker of one's own shares text with one, the two are
 one wall.
+
+A reference is left where `references` is given. It is a name under one
+of its keys, in each way a key is read in text (`secret = "NAME"`,
+`secret: NAME`, `<secret>NAME</secret>`, `--secret NAME`) and in a
+`value`, or a marker `[REDACTED:NAME]` with such a name. A name is words
+joined by `_`, beginning with a capital, at most 64 bytes, which
+`tables.json` holds as `LONGEST_REFERENCE`: each word is capitals with
+digits after them or none, or digits alone, and at most 15 bytes long,
+held as `LONGEST_WORD`. Only what a key or a shape takes is left: a known
+value is removed within a reference too. A marker is left only where it
+stands alone (below), and with it a scheme of `ONE_WORD` before it, in any
+case, with spaces or tabs between: what a key or a shape takes is left
+where it lies within those. In a `value`, a text under a key is left whole
+where it is a name under one of `references`, a value handed, or a marker
+that names a secret, with a scheme before it or none.
+
+A value handed is found as it is written, and stands alone where the byte
+before it is none of the ASCII letters and digits and `GLUED`, and the one
+after it none of those and `GLUED_AFTER`. Whatever a known value, a key or
+a shape takes that lies within it, or within it and a scheme before it, is
+left. A blank value and one that holds `\n` or `\r` is left out. With a
+value handed, a stream holds back the line that has not ended, as with keys
+or shapes.
 
 A `report` is an object of the rules that fired and how often. Its rules are
 in the order of their names, by their bytes of UTF-8, and a vector writes them

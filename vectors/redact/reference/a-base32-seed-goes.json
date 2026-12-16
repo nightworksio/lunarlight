@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "reference/a-base32-seed-goes",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "text": "secret = \"JBSWY3DP<>EHPK3PXP\""
+  },
+  "expect": {
+    "ok": {
+      "text": "secret = \"[REDACTED]\"",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

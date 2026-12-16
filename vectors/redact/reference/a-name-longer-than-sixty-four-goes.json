@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "reference/a-name-longer-than-sixty-four-goes",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "text": "secret = \"ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFGA\"\nsecret = \"ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_A\""
+  },
+  "expect": {
+    "ok": {
+      "text": "secret = \"ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFG_ABCDEFGA\"\nsecret = \"[REDACTED]\"",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "reference/small-letters-go",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "text": "secret = \"correct_horse\"\nsecret = \"Herald_Token\""
+  },
+  "expect": {
+    "ok": {
+      "text": "secret = \"[REDACTED]\"\nsecret = \"[REDACTED]\"",
+      "report": {
+        "key:secret": 2
+      }
+    }
+  }
+}

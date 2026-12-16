@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "reference/a-random-value-under-a-key-of-the-references-goes",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "text": "secret = \"kX9fQ2mZ<>7vB4nR8tY1wP3sL6\""
+  },
+  "expect": {
+    "ok": {
+      "text": "secret = \"[REDACTED]\"",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

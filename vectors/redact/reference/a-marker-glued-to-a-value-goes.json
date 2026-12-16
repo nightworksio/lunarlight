@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "reference/a-marker-glued-to-a-value-goes",
+  "input": {
+    "rules": {
+      "references": {}
+    },
+    "text": "Authorization: Bearer [REDACTED:HERALD_TOKEN]abc123def456\napi_key: abc123def456[REDACTED:API_KEY]"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: [REDACTED]\napi_key: [REDACTED]]",
+      "report": {
+        "key:api_key": 1,
+        "key:authorization": 1
+      }
+    }
+  }
+}

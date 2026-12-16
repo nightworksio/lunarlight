@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "handed/a-blank-value-or-one-of-several-lines-is-not-handed",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "SWORDFISH"
+        }
+      ],
+      "handed": [
+        "",
+        " ",
+        "SWORDFISH\nmore"
+      ]
+    },
+    "text": "SWORDFISH\nmore"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]\nmore",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

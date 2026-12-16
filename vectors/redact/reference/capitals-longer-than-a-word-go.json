@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "reference/capitals-longer-than-a-word-go",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "text": "secret = \"QWERTYUIOPASDFGHJKLZ\"\nsecret = \"HERALD_QWERTYUIOPASDFGHJ\"\nsecret = \"ABCDEFGHIJKLMNO\""
+  },
+  "expect": {
+    "ok": {
+      "text": "secret = \"[REDACTED]\"\nsecret = \"[REDACTED]\"\nsecret = \"ABCDEFGHIJKLMNO\"",
+      "report": {
+        "key:secret": 2
+      }
+    }
+  }
+}

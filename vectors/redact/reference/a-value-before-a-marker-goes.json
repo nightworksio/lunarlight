@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "reference/a-value-before-a-marker-goes",
+  "input": {
+    "rules": {
+      "references": {}
+    },
+    "text": "token=\"abc123def456 [REDACTED:HERALD_TOKEN]\""
+  },
+  "expect": {
+    "ok": {
+      "text": "token=\"[REDACTED]\"",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

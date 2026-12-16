@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "reference/a-shape-under-a-key-of-the-references-goes",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "text": "secret = \"gh<>p_0123456789abcdef<>ghijklmnopqrstuvwxyz\""
+  },
+  "expect": {
+    "ok": {
+      "text": "secret = \"[REDACTED]\"",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

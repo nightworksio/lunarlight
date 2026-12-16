@@ -1,0 +1,38 @@
+{
+  "component": "redact",
+  "case": "handed/a-document-keeps-a-value-handed",
+  "input": {
+    "rules": {
+      "handed": [
+        "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0"
+      ]
+    },
+    "value": {
+      "token": "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0",
+      "api_key": "x9f8e7d6c<>5b4a39281706f5e4d3c2b1a0",
+      "items": [
+        "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0",
+        {
+          "password": "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "token": "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0",
+        "api_key": "[REDACTED]",
+        "items": [
+          "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0",
+          {
+            "password": "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0"
+          }
+        ]
+      },
+      "report": {
+        "key:api_key": 1
+      }
+    }
+  }
+}

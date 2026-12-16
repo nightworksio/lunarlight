@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "handed/a-take-that-reaches-past-a-value-handed-goes-whole",
+  "input": {
+    "rules": {
+      "handed": [
+        "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0"
+      ]
+    },
+    "text": "token=\"9f8e7d6c<>5b4a39281706f5e4d3c2b1a0 and more\""
+  },
+  "expect": {
+    "ok": {
+      "text": "token=\"[REDACTED]\"",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

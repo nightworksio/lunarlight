@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "reference/a-known-value-dressed-as-a-name-goes",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      },
+      "known": [
+        {
+          "value": "SWORDFISH",
+          "name": "DB"
+        }
+      ]
+    },
+    "text": "secret = \"SWORDFISH\""
+  },
+  "expect": {
+    "ok": {
+      "text": "secret = \"[REDACTED]\"",
+      "report": {
+        "known:DB": 1
+      }
+    }
+  }
+}

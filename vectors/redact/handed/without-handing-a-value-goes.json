@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "handed/without-handing-a-value-goes",
+  "input": {
+    "text": "The status page's token: 9f8e7d6c<>5b4a39281706f5e4d3c2b1a0"
+  },
+  "expect": {
+    "ok": {
+      "text": "The status page's token: [REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

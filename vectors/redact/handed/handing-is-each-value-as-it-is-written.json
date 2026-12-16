@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "handed/handing-is-each-value-as-it-is-written",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "SWORDFISH"
+        }
+      ],
+      "handed": [
+        "swordfish",
+        "SWORDFIS"
+      ]
+    },
+    "text": "SWORDFISH"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

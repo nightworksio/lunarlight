@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "handed/a-known-value-handed-is-left-only-where-it-stands-alone",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "SWORDFISH",
+          "name": "DB"
+        }
+      ],
+      "named_known": true,
+      "handed": [
+        "SWORDFISH"
+      ]
+    },
+    "text": "SWORDFISH and xSWORDFISH and SWORDFISH-2 and (SWORDFISH)"
+  },
+  "expect": {
+    "ok": {
+      "text": "SWORDFISH and x[REDACTED:DB] and [REDACTED:DB]-2 and (SWORDFISH)",
+      "report": {
+        "known:DB": 2
+      }
+    }
+  }
+}

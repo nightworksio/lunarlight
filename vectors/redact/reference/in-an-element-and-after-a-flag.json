@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "reference/in-an-element-and-after-a-flag",
+  "input": {
+    "rules": {
+      "references": {
+        "named": [
+          "secret"
+        ]
+      }
+    },
+    "text": "<secret>HERALD_TOKEN</secret> and run --secret HERALD_TOKEN --verbose"
+  },
+  "expect": {
+    "ok": {
+      "text": "<secret>HERALD_TOKEN</secret> and run --secret HERALD_TOKEN --verbose",
+      "report": {}
+    }
+  }
+}

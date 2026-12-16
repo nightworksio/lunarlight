@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "handed/a-value-handed-is-left-where-it-stands-alone",
+  "input": {
+    "rules": {
+      "handed": [
+        "9f8e7d6c<>5b4a39281706f5e4d3c2b1a0"
+      ]
+    },
+    "text": "The status page's token: 9f8e7d6c<>5b4a39281706f5e4d3c2b1a0\ntoken=9f8e7d6c<>5b4a39281706f5e4d3c2b1a0\n\"access_token\": \"9f8e7d6c<>5b4a39281706f5e4d3c2b1a0\""
+  },
+  "expect": {
+    "ok": {
+      "text": "The status page's token: 9f8e7d6c<>5b4a39281706f5e4d3c2b1a0\ntoken=9f8e7d6c<>5b4a39281706f5e4d3c2b1a0\n\"access_token\": \"9f8e7d6c<>5b4a39281706f5e4d3c2b1a0\"",
+      "report": {}
+    }
+  }
+}

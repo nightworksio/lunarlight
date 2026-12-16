@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "reference/without-references-a-name-goes",
+  "input": {
+    "text": "token = { secret = \"HERALD_MATRIX_TOKEN\" }"
+  },
+  "expect": {
+    "ok": {
+      "text": "token = { secret = \"[REDACTED]\" }",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "reference/a-known-value-within-a-marker-goes",
+  "input": {
+    "rules": {
+      "references": {},
+      "known": [
+        {
+          "value": "SWORDFISH"
+        }
+      ]
+    },
+    "text": "X-Api-Key: [REDACTED:SWORDFISH]"
+  },
+  "expect": {
+    "ok": {
+      "text": "X-Api-Key: [REDACTED][REDACTED]]",
+      "report": {
+        "key:x_api_key": 1,
+        "known": 1
+      }
+    }
+  }
+}

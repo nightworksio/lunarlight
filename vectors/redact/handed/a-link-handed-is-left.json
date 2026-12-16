@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "handed/a-link-handed-is-left",
+  "input": {
+    "rules": {
+      "handed": [
+        "https://herald.example/status?until=1765000000&signature=AbCdEfGhIjKl<>MnOpQrStUvWxYz0123456789-_AbCdEf"
+      ]
+    },
+    "text": "Open https://herald.example/status?until=1765000000&signature=AbCdEfGhIjKl<>MnOpQrStUvWxYz0123456789-_AbCdEf\nor https://herald.example/status?until=1765000000&signature=AbCdEfGhIjKl<>MnOpQrStUvWxYz0123456789-_AbCdEfX\nor https://other.example/status?signature=AbCdEfGhIjKl<>MnOpQrStUvWxYz0123456789-_AbCdEf"
+  },
+  "expect": {
+    "ok": {
+      "text": "Open https://herald.example/status?until=1765000000&signature=AbCdEfGhIjKl<>MnOpQrStUvWxYz0123456789-_AbCdEf\nor https://herald.example/status?until=1765000000&signature=[REDACTED]\nor https://other.example/status?signature=[REDACTED]",
+      "report": {
+        "shape:query": 2
+      }
+    }
+  }
+}
