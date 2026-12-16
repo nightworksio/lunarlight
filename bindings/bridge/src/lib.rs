@@ -249,31 +249,40 @@ pub fn versions_of(carried: &[&str]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::{Value, json};
+
+    /// Each component and part the build carries, by its feature, and no
+    /// other: a build of a few of them names those few.
     #[test]
     fn every_component_carried_is_named_with_the_version_of_the_build() {
-        let versions: serde_json::Value = serde_json::from_str(&super::versions()).unwrap();
-        let version = super::VERSION;
-        assert_eq!(
-            versions,
-            serde_json::json!({
-                "cassette": version,
-                "doctor": version,
-                "egress": version,
-                "locale": version,
-                "messageformat": version,
-                "messageformat-dates": version,
-                "messageformat-lists": version,
-                "messageformat-numbers": version,
-                "problem": version,
-                "redact": version,
-                "secret": version,
-                "statement": version,
-                "trace": version,
-                "webhook": version,
-                "webhook-id-token": version,
-                "webhook-sign": version,
-            })
-        );
+        let versions: Value = serde_json::from_str(&super::versions()).unwrap();
+        let mut carried = serde_json::Map::new();
+        for (on, name) in [
+            (cfg!(feature = "cassette"), "cassette"),
+            (cfg!(feature = "doctor"), "doctor"),
+            (cfg!(feature = "egress"), "egress"),
+            (cfg!(feature = "locale"), "locale"),
+            (cfg!(feature = "messageformat"), "messageformat"),
+            (cfg!(feature = "messageformat-dates"), "messageformat-dates"),
+            (cfg!(feature = "messageformat-lists"), "messageformat-lists"),
+            (
+                cfg!(feature = "messageformat-numbers"),
+                "messageformat-numbers",
+            ),
+            (cfg!(feature = "problem"), "problem"),
+            (cfg!(feature = "redact"), "redact"),
+            (cfg!(feature = "secret"), "secret"),
+            (cfg!(feature = "statement"), "statement"),
+            (cfg!(feature = "trace"), "trace"),
+            (cfg!(feature = "webhook"), "webhook"),
+            (cfg!(feature = "webhook-id-token"), "webhook-id-token"),
+            (cfg!(feature = "webhook-sign"), "webhook-sign"),
+        ] {
+            if on {
+                carried.insert(name.to_owned(), json!(super::VERSION));
+            }
+        }
+        assert_eq!(versions, Value::Object(carried));
         assert_eq!(
             super::versions_of(&["redact", "webhook"]),
             format!(r#"{{"redact":"{0}","webhook":"{0}"}}"#, super::VERSION)
