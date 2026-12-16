@@ -48,8 +48,9 @@ use serde_json::Value;
 const APPLICATION: &str = "1234567890";
 /// The secret Slack's deliveries are signed with here.
 const SLACK_SECRET: &str = "a signing secret of this target's own";
-/// The token a Matrix homeserver presents here.
-const HS_TOKEN: &str = "a homeserver token of this target's own";
+/// The token a Matrix homeserver presents here. A bearer token is a
+/// token68, which holds no space, so its words are joined by hyphens.
+const HS_TOKEN: &str = "a-homeserver-token-of-this-targets-own";
 /// RFC 8032's first key's seed.
 const ED25519_SEED: [u8; 32] = [
     0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
