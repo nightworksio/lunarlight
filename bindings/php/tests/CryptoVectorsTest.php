@@ -30,6 +30,7 @@ use Lunarlight\Tests\Support\Decoded;
 use Lunarlight\Tests\Support\DerAnswers;
 use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Tests\Support\Input;
+use Lunarlight\Tests\Support\JoseAnswers;
 use Lunarlight\Tests\Support\KeyAnswers;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use Random\Randomizer;
@@ -50,8 +51,6 @@ final class CryptoVectorsTest extends VectorsTestCase
     protected const array PASSED_OVER = [
         'claims/',
         'cose-key/',
-        'jwk-set/',
-        'jwk-write/',
         'jws/',
         'jwt/',
         'password/',
@@ -104,6 +103,7 @@ final class CryptoVectorsTest extends VectorsTestCase
                 str_starts_with($case, 'coded-read/') => self::header($input),
                 self::of($case, KeyAnswers::KINDS) => KeyAnswers::answer($case, $input),
                 self::of($case, DerAnswers::KINDS) => DerAnswers::answer($case, $input),
+                self::of($case, JoseAnswers::KINDS) => JoseAnswers::answer($case, $input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
         } catch (KeyError|CryptoError|DrawError|PemError $refused) {

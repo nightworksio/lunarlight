@@ -267,6 +267,13 @@ final class NoTraceShowsTest extends TestCase
             'a secret JWK of no key type' => [
                 static fn(): mixed => Crypto\Jwk::readSecret(new Secret('{"kty":"' . self::SECRET . '"}', 'JWK')),
             ],
+            'a set of keys that is no JSON' => [static fn(): mixed => Crypto\JwkSet::read('{"keys": "' . self::SECRET)],
+            'a set of keys past its limits' => [
+                static fn(): mixed => Crypto\JwkSet::read(
+                    '{"keys":[{"kty":"oct","k":"' . self::SECRET . '"}]}',
+                    new Crypto\Limits()->bytes(8),
+                ),
+            ],
             'a key read for an algorithm that is none' => [
                 static fn(): mixed => Crypto\Key::read(Crypto\Algorithm::Ed25519, new Secret(self::SECRET, 'KEY')),
             ],

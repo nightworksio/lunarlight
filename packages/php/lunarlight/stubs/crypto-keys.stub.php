@@ -291,51 +291,6 @@ namespace Lunarlight\Crypto {
         public static function read(Algorithm $algorithm, #[SensitiveParameter] Secret $text): SharedKey|PrivateKey {}
     }
 
-    /**
-     * One JSON Web Key: the key, public, private or shared, and its `kid`, `alg` and `use`. A dump
-     * shows its kind, its id and its key's redaction, it has no string, and it cannot be serialised.
-     */
-    final class Jwk
-    {
-        private function __construct() {}
-
-        /** @throws KeyError where `json` is no JWK of a key read here */
-        public static function read(#[SensitiveParameter] string $json): self {}
-
-        /** @throws KeyError as {@see Jwk::read()}, naming the secret */
-        public static function readSecret(#[SensitiveParameter] Secret $json): self {}
-
-        public function id(): ?string {}
-
-        public function algorithm(): ?string {}
-
-        public function usage(): ?string {}
-
-        public function kind(): KeyKind {}
-
-        public function public(): ?PublicKey {}
-
-        public function private(): ?PrivateKey {}
-
-        public function shared(): ?SharedKey {}
-
-        /** The key it signs with, or null for a public key alone. */
-        public function signing(): SharedKey|PrivateKey|null {}
-
-        /** The key it checks a signature with. */
-        public function verifying(): SharedKey|PublicKey {}
-
-        /** Whether `algorithm` signs or checks with it: its kind, its `alg` and its `use`. */
-        public function fits(Algorithm $algorithm): bool {}
-
-        /**
-         * What a dump shows of it: its kind, its id, and its private or shared key's redaction.
-         *
-         * @return array{kind: string, id: ?string, key: ?string}
-         */
-        public function __debugInfo(): array {}
-    }
-
     /** What makes a signature, with aws-lc, as a native process makes one. */
     final class Signer
     {

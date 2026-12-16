@@ -6,7 +6,9 @@
 //! it: a dump shows its kind, its id and its key's redaction, it has no
 //! string, it cannot be serialised, and its private key or shared key is
 //! reached through `private()`, `shared()` or `signing()`, whose bytes
-//! leave only through a method whose name starts with `expose`.
+//! leave only through a method whose name starts with `expose`. What a
+//! JWK writes of itself, `toPublicJson()`, is its public members alone, so
+//! a private key's JWK is published as its public half.
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
@@ -47,7 +49,7 @@ impl Jwk {
     #[php(sensitive(json))]
     pub fn read(json: BinarySlice<u8>) -> PhpResult<Self> {
         lunarlight_crypto::Jwk::read(json.into())
-            .map(|jwk| Self(Some(jwk)))
+            .map(Self::of)
             .map_err(KeyError::thrown)
     }
 
@@ -59,8 +61,65 @@ impl Jwk {
     #[php(sensitive(json))]
     pub fn read_secret(json: &Secret) -> PhpResult<Self> {
         lunarlight_crypto::Jwk::read_secret(&super::key::text(json))
-            .map(|jwk| Self(Some(jwk)))
+            .map(Self::of)
             .map_err(KeyError::thrown)
+    }
+
+    /// The JWK of the public key `key`, with no `kid`, `alg` or `use`, for
+    /// a set that is published; `null` for an ML-DSA key, which JWS gives
+    /// no form.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where the key was not made by the extension.
+    pub fn public_of(key: &PublicKey) -> PhpResult<Option<Self>> {
+        let key = key.key()?.clone();
+        Ok(lunarlight_crypto::Jwk::public_of(key).map(Self::of))
+    }
+
+    /// The same key, named `id` by its `kid`.
+    ///
+    /// # Errors
+    ///
+    /// As `id()`.
+    pub fn with_id(&self, id: &str) -> PhpResult<Self> {
+        Ok(Self::of(self.jwk()?.clone().with_id(id)))
+    }
+
+    /// The same key, for `algorithm` alone by its `alg`: its JWS name, and
+    /// none where JWS gives it none, since a JWK names an algorithm by that
+    /// name alone.
+    ///
+    /// # Errors
+    ///
+    /// As `id()`.
+    pub fn with_algorithm(&self, algorithm: Algorithm) -> PhpResult<Self> {
+        let jwk = self.jwk()?.clone();
+        Ok(Self::of(jwk.with_algorithm(algorithm.read())))
+    }
+
+    /// The same key, for `usage` alone by its `use`: `sig` for a key that
+    /// signs, `enc` for one that encrypts.
+    ///
+    /// # Errors
+    ///
+    /// As `id()`.
+    pub fn with_usage(&self, usage: &str) -> PhpResult<Self> {
+        Ok(Self::of(self.jwk()?.clone().with_usage(usage)))
+    }
+
+    /// The key as a set publishes it: the public members its type
+    /// requires, and its `kid`, `alg` and `use` where it has them, in the
+    /// order of their names and with no whitespace; `null` for a shared
+    /// key or an ML-DSA key, neither of which is published. A private key
+    /// is written as its public half alone, so the same set is the same
+    /// bytes in every language and no private member is published.
+    ///
+    /// # Errors
+    ///
+    /// As `id()`.
+    pub fn to_public_json(&self) -> PhpResult<Option<String>> {
+        Ok(self.jwk()?.to_public_json())
     }
 
     /// Its `kid`, or `null` where it has none.
@@ -191,6 +250,11 @@ impl Jwk {
 }
 
 impl Jwk {
+    /// The object of `jwk`.
+    pub(crate) const fn of(jwk: lunarlight_crypto::Jwk) -> Self {
+        Self(Some(jwk))
+    }
+
     /// The JWK it holds.
     ///
     /// # Errors
@@ -198,7 +262,7 @@ impl Jwk {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
-    fn jwk(&self) -> PhpResult<&lunarlight_crypto::Jwk> {
+    pub(crate) fn jwk(&self) -> PhpResult<&lunarlight_crypto::Jwk> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }

@@ -33,6 +33,7 @@ mod drawn;
 mod encoding;
 mod error;
 mod jwk;
+mod jwk_set;
 mod key;
 mod pem;
 mod private;
@@ -51,6 +52,7 @@ pub(crate) use draw::{DrawError, DrawReason};
 pub(crate) use encoding::Encoding;
 pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
 pub(crate) use jwk::Jwk;
+pub(crate) use jwk_set::{JwkSet, Limits};
 pub(crate) use key::SharedKey;
 pub(crate) use pem::{Pem, PemError, PemReason};
 pub(crate) use private::{Key, PrivateKey};
@@ -88,6 +90,8 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<PrivateKey>()
         .class::<Key>()
         .class::<Jwk>()
+        .class::<Limits>()
+        .class::<JwkSet>()
         .class::<Signer>()
         .class::<Verifier>()
         .class::<Digest>()

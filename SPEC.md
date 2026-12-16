@@ -447,8 +447,8 @@ sealed box is Rust's alone (L1 `crypto`). In PHP the extension carries
 `crypto` over its crate, so a hash, an HMAC and a digest are computed by
 the code every other language is held to, and a signature is made and
 checked, a key drawn, and a value sealed, agreed and opened by
-`crypto-native` and `crypto-rustcrypto`, and DER and PEM read and
-written by the crate's own reader and writers.
+`crypto-native` and `crypto-rustcrypto`, and DER, PEM, a JWK and a JWK
+set read and written by the crate's own readers and writers.
 
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.

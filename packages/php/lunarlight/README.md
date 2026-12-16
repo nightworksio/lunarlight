@@ -19,7 +19,8 @@ composer require nightworksio/lunarlight
 `csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
 `jsonld` and `trace`. A component too large for one file has a file for
 each of its parts, `<component>-<part>.stub.php`: `crypto`'s are
-`crypto-hashes`, `crypto-sealing`, `crypto-keys` and `crypto-der`.
+`crypto-hashes`, `crypto-sealing`, `crypto-keys`, `crypto-der` and
+`crypto-jose`.
 Each declares the classes the extension registers for that component under
 their final names,
 `Lunarlight\<Component>\`, but for those of `redact`, `webhook`,

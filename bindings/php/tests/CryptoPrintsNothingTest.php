@@ -128,6 +128,14 @@ final class CryptoPrintsNothingTest extends TestCase
                 )),
                 self::SHOWN,
             ],
+            // A set may hold private keys, and shows how many it holds alone; limits are no secret.
+            Crypto\JwkSet::class => [
+                static fn(): object => Crypto\JwkSet::read(
+                    '{"keys":[{"kty":"oct","k":"' . rtrim(strtr(base64_encode(self::SECRET), '+/', '-_'), '=') . '"}]}',
+                ),
+                self::SHOWN,
+            ],
+            Crypto\Limits::class => [static fn(): object => new Crypto\Limits(), self::SHOWN],
             Crypto\Key::class => [null, self::SHOWN],
             Crypto\Signer::class => [null, self::SHOWN],
             Crypto\Verifier::class => [null, self::SHOWN],
