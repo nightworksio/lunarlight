@@ -8,9 +8,10 @@ A schema is a promise about a document, and a reader that half keeps it
 is worse than none: a keyword it does not know is passed over, so a
 `minimun` that was meant as `minimum` checks nothing, and a `$ref` it
 follows over the network makes every check a request to whoever wrote
-the schema. So the keywords taken are stated, in `KEYWORDS`, and a
-schema that uses any other is refused by its name and its place, never
-read in part:
+the schema.
+
+So the keywords taken are stated, in `KEYWORDS`, and a schema that
+uses any other is refused by its name and its place, never read in part:
 
 - every keyword of the 2020-12 core, applicator, validation, meta-data,
   format-annotation and content vocabularies but five: `$dynamicRef`,
@@ -29,11 +30,13 @@ read in part:
 
 A schema is read from the documents a caller hands over, each under a
 name: a path such as `defs/Panel.json`, resolved as RFC 3986 resolves
-a reference, or a URI. A `$ref` resolves among them, by a document's
-name, its `$id` or that of a schema within it, a JSON Pointer or an
-`$anchor`, and a reference to anything else is refused as remote:
-nothing is ever fetched. A schema that reaches itself without reading
-into the value, which would check forever, is refused as a cycle.
+a reference, or a URI.
+
+A `$ref` resolves among them, by a document's name, its `$id` or that of
+a schema within it, a JSON Pointer or an `$anchor`, and a reference to
+anything else is refused as remote: nothing is ever fetched. A schema
+that reaches itself without reading into the value, which would check
+forever, is refused as a cycle.
 
 - `Schema::read` reads one document, `Schema::read_all` several.
 - `Schema::check` holds a document to it, and answers the first place
