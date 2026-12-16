@@ -7,10 +7,24 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Each script the command carries, by its name in `.github/scripts`, the
 /// directory a script finds the others in.
-const SCRIPTS: [(&str, &str); 1] = [(
-    "kit-coverage.py",
-    include_str!("../../../.github/scripts/kit-coverage.py"),
-)];
+const SCRIPTS: [(&str, &str); 4] = [
+    (
+        "kit-coverage.py",
+        include_str!("../../../.github/scripts/kit-coverage.py"),
+    ),
+    (
+        "kit-mutants.sh",
+        include_str!("../../../.github/scripts/kit-mutants.sh"),
+    ),
+    (
+        "kit-diff.sh",
+        include_str!("../../../.github/scripts/kit-diff.sh"),
+    ),
+    (
+        "bounded.sh",
+        include_str!("../../../.github/scripts/bounded.sh"),
+    ),
+];
 
 /// How many directories this process has unpacked the kit into, so two
 /// runs at once, as tests run, never share one.
@@ -54,6 +68,13 @@ impl Kit {
     #[must_use]
     pub fn script(&self, name: &str) -> PathBuf {
         self.directory.join(name)
+    }
+
+    /// The directory the scripts are in, which a script that writes a file
+    /// of its own is handed as its directory of temporary files.
+    #[must_use]
+    pub fn directory(&self) -> &Path {
+        &self.directory
     }
 }
 

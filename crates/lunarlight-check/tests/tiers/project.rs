@@ -78,6 +78,18 @@ impl Project {
         self.git(&["rev-parse", "HEAD"])
     }
 
+    /// `name` written in the project as `text`.
+    pub fn write(&self, name: &str, text: &str) {
+        let file = self.root.join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+
+    /// What `name` in the project holds.
+    pub fn read(&self, name: &str) -> String {
+        std::fs::read_to_string(self.root.join(name)).unwrap()
+    }
+
     /// `name` first on the PATH as a script of `body`, which writes the
     /// words it was handed to `.tmp/<name>.args`, one run to a line.
     ///

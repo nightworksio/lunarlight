@@ -46,6 +46,22 @@ function runs it, and each line none runs is named. The kit's
 `kit-coverage.py` reads the report, the script Lunarlight's own
 `coverage.sh` reads its workspace's with, which the command carries.
 
+### mutants
+
+```text
+lunarlight-check mutants [--base <commit>] [-- <command> <argument>...]
+```
+
+Every mutant of a change caught by the tests, as the kit's mutants tier
+takes a pull request's: the change is the one since where HEAD parts
+from `--base`, or everything where no base is named, and cargo-mutants
+is handed it as `--in-diff`, by the kit's `kit-mutants.sh`, which runs
+it with each test held to a bound of memory, 2 GiB or `MUTANTS_MEMORY`
+bytes, where `prlimit` is there to hold it. The command is `cargo
+mutants --workspace --no-shuffle --in-place`, the default of the kit's
+Rust workflow, or the words after `--`. cargo-mutants is held to its
+pin, and each mutant it missed or that timed out is named.
+
 ### The pins
 
 A tool the manifest of pins names is held to the version pinned there

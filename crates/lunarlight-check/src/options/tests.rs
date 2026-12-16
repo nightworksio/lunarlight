@@ -83,6 +83,8 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
             "`most` is no floor: it is a share in percent from 0 to 100",
         ),
         (&["coverage", "--report"], "--report names no file"),
+        (&["mutants", "--base"], "--base names no commit"),
+        (&["mutants", "--"], "`--` hands `mutants` no command"),
         (
             &["coverage", "--flor", "90"],
             "`--flor` is no option of `coverage`; did you mean `--floor`?",
@@ -159,5 +161,40 @@ fn the_coverage_tier_reads_its_floor_report_and_commands() {
             report: "lcov.info".to_owned(),
             commands: Vec::new(),
         }
+    );
+}
+
+#[test]
+fn the_mutants_tier_reads_its_base_and_its_one_command() {
+    assert_eq!(
+        options(&["mutants"]).map(|read| read.tier),
+        Ok(Tier::Mutants(Mutants {
+            base: None,
+            command: crate::MUTATE
+                .iter()
+                .map(|word| (*word).to_owned())
+                .collect(),
+        }))
+    );
+    let read = options(&[
+        "mutants",
+        "--base",
+        "origin/main",
+        "--",
+        "cargo",
+        "mutants",
+        "-p",
+        "add",
+    ])
+    .unwrap();
+    assert_eq!(read.tier.name(), "mutants");
+    assert_eq!(
+        read.tier,
+        Tier::Mutants(Mutants {
+            base: Some("origin/main".to_owned()),
+            command: ["cargo", "mutants", "-p", "add"]
+                .map(str::to_owned)
+                .to_vec(),
+        })
     );
 }

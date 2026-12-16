@@ -2,7 +2,7 @@
 
 use lunarlight_named::{Budget, nearest};
 
-use crate::{Coverage, Smoke, Test};
+use crate::{Coverage, Mutants, Smoke, Test};
 
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
@@ -10,10 +10,11 @@ pub const USAGE: &str =
     "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [<option>...]
   smoke [--no-typos] [--no-workflows] [-- <command>...]
   test [-- <command>...]
-  coverage [--floor <percent>] [--report <file>] [-- <command>...]";
+  coverage [--floor <percent>] [--report <file>] [-- <command>...]
+  mutants [--base <commit>] [-- <command> <argument>...]";
 
 /// The tiers this checks.
-const TIERS: [&str; 3] = ["smoke", "test", "coverage"];
+const TIERS: [&str; 4] = ["smoke", "test", "coverage", "mutants"];
 
 /// The options every tier takes.
 const COMMON: [&str; 2] = ["--manifest", "--sarif"];
@@ -40,6 +41,8 @@ pub enum Tier {
     Test(Test),
     /// The share of lines the suite runs, held to a floor.
     Coverage(Coverage),
+    /// The mutants of a change, each caught by the tests.
+    Mutants(Mutants),
 }
 
 impl Tier {
@@ -53,6 +56,7 @@ impl Tier {
             })),
             "test" => Some(Self::Test(Test::default())),
             "coverage" => Some(Self::Coverage(Coverage::default())),
+            "mutants" => Some(Self::Mutants(Mutants::default())),
             _ => None,
         }
     }
@@ -64,6 +68,7 @@ impl Tier {
             Self::Smoke(_) => "smoke",
             Self::Test(_) => "test",
             Self::Coverage(_) => "coverage",
+            Self::Mutants(_) => "mutants",
         }
     }
 
@@ -73,6 +78,7 @@ impl Tier {
             Self::Smoke(_) => &["--no-typos", "--no-workflows", "--"],
             Self::Test(_) => &["--"],
             Self::Coverage(_) => &["--floor", "--report", "--"],
+            Self::Mutants(_) => &["--base", "--"],
         }
     }
 
@@ -89,6 +95,14 @@ impl Tier {
             (Self::Coverage(coverage), "--floor") => coverage.floor = floor(words.next())?,
             (Self::Coverage(coverage), "--report") => {
                 coverage.report = file(option, words.next())?;
+            }
+            (Self::Mutants(mutants), "--base") => {
+                mutants.base = Some(
+                    words
+                        .next()
+                        .map(str::to_owned)
+                        .ok_or_else(|| format!("--base names no commit\n{USAGE}"))?,
+                );
             }
             (tier, other) => {
                 let what = format!("no option of `{}`", tier.name());
@@ -111,6 +125,7 @@ impl Tier {
             Self::Smoke(smoke) => smoke.commands = rest,
             Self::Test(test) => test.commands = rest,
             Self::Coverage(coverage) => coverage.commands = rest,
+            Self::Mutants(mutants) => mutants.command = rest,
         }
         Ok(())
     }
@@ -119,7 +134,8 @@ impl Tier {
 /// What `arguments`, the command line after the program's name, ask for,
 /// or why they cannot be read, the usage with it. The first is the tier.
 /// Every word after `--` is the tier's: for `smoke`, `test` and `coverage`,
-/// each is one of the project's own commands. A tier or an option there is not is refused with
+/// each is one of the project's own commands, and for `mutants` they are
+/// the words of the one command. A tier or an option there is not is refused with
 /// the one it most likely meant, where one is near it.
 ///
 /// # Errors
