@@ -357,3 +357,25 @@ which is taken when; each box earns its place by P8's rule.
       attempt from every other's, beside `run_attempt`, which counts
       retries from `CI_JOB_RETRY_COUNT` on GitLab 19.3 and later alone.
       Rust alone, as `Job` is, with vectors.
+- [ ] **P9.122 `config`: a TOML table written in braces.** (agent:
+      `lunarlight-extractor`, S) `toml::Value::Inline` is a table written
+      `{ key = value }` wherever it is set, `token = { secret = "NAME" }`
+      on its key's line within a section, and a list of them an array,
+      never an array of tables; it says what a `Table` of the same keys
+      says, so one set over such a table leaves it as written. In the
+      crate and its TypeScript twin, `TomlValue.inline`, with vectors.
+- [ ] **P9.123 `config`: a comment above a TOML setting.** (agent:
+      `lunarlight-extractor`, S) `Toml::comment(path, text)` writes `#`
+      lines straight above the line that first names a key, a table or an
+      item of an array of tables, with its indentation, so that what
+      `put` and `push` add is commented by naming it next; within an array
+      or an inline table it is `mismatch`. In the crate and its
+      TypeScript twin, with vectors.
+- [ ] **P9.124 `config`: an array of tables told from an array in
+      brackets, and a splice that keeps the value it would drop.** (agent:
+      `lunarlight-extractor`, S) `Toml::sectioned(path)` says whether the
+      file writes a table or an array of tables under headers, which `get`
+      reads alike; and `splice` over a value that is neither a table a
+      header opens nor an array of tables, `routes = [{ … }]` among them,
+      is `mismatch` and the value stays. In the crate and its TypeScript
+      twin, with vectors.
