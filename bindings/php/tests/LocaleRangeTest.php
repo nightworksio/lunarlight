@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use Lunarlight\Native\Locale\Range;
-use Lunarlight\Native\Locale\Tag;
+use Lunarlight\Locale\Range;
+use Lunarlight\Locale\Tag;
 use PHPUnit\Framework\TestCase;
 
 /**

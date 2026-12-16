@@ -490,8 +490,8 @@ told of its panics as it would be without it.
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So
   no command of the main workspace needs PHP. `lunarlight-arch` reads it
   beside the main workspace and holds it to the same rules.
-- The classes of `redact`, `webhook`, `locale` and `messageformat` are
-  under `Lunarlight\Native\…`, and take and give what
+- The classes of `redact`, `webhook` and `messageformat` are under
+  `Lunarlight\Native\…`, and take and give what
   the crate's API does, in PHP's values. Every other component's classes,
   and every enum, exception and interface a host application names, are
   under `Lunarlight\<Component>\`, as it names, catches and implements

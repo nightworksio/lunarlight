@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use Lunarlight\Locale\AcceptLanguage;
+use Lunarlight\Locale\Languages;
+use Lunarlight\Locale\Range;
 use Lunarlight\Locale\Spelling;
+use Lunarlight\Locale\Tag;
 use Lunarlight\Locale\TagError;
-use Lunarlight\Native\Locale\AcceptLanguage;
-use Lunarlight\Native\Locale\Languages;
-use Lunarlight\Native\Locale\Range;
-use Lunarlight\Native\Locale\Tag;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
 
@@ -134,7 +134,7 @@ final class LocaleVectorsTest extends VectorsTestCase
                 return ['english' => $tag->englishName(), 'own' => $tag->ownName()];
             },
             'named' => static fn(string $text): ?string => self::text(Tag::named($text)),
-            'direction' => static fn(string $text): string => Tag::parse($text)->direction(),
+            'direction' => static fn(string $text): string => Tag::parse($text)->direction()->value,
             default => Languages::isIso6391(...),
         };
     }

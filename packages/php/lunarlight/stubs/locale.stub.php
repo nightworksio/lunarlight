@@ -1,15 +1,16 @@
 <?php
 
 // The classes ext-lunarlight registers for `locale`, as PHP declares them, for an analysis and for
-// an editor: its enums, exceptions and interfaces under their final names, `Lunarlight\Locale\`,
-// and the other classes under `Lunarlight\Native\Locale\`. A plain value is a `readonly` property,
-// which the extension serves by a getter; what may hold a credential is behind a method. It is
-// never loaded: the extension defines these classes. The extension's `tests/StubTest.php` holds
-// each class, property and method here to the extension's own.
+// an editor, under `Lunarlight\Locale\`. It is never loaded: the extension defines these classes.
+// The extension's `tests/StubTest.php` holds each class, property and method here to the
+// extension's own.
 
 declare(strict_types=1);
 
 namespace Lunarlight\Locale {
+    use InvalidArgumentException;
+    use SensitiveParameter;
+
     /** The kind of a {@see TagError}, by the name it has in every language. */
     enum Fault: string
     {
@@ -23,14 +24,24 @@ namespace Lunarlight\Locale {
     }
 
     /** Why a text is not a language tag, or not one that can be used. */
-    final class TagError extends \InvalidArgumentException
+    final class TagError extends InvalidArgumentException
     {
         public readonly Fault $fault;
 
         /** The subtag it is about, which is empty where two hyphens meet, or null for a tag too long. */
         public readonly ?string $subtag;
 
-        public function __construct(Fault $fault, #[\SensitiveParameter] ?string $subtag = null) {}
+        public function __construct(Fault $fault, #[SensitiveParameter] ?string $subtag = null) {}
+    }
+
+    /** Which way a language is written, by the name it has in every language. */
+    enum Direction: string
+    {
+        /** Left to right, as English is. */
+        case Ltr = 'ltr';
+
+        /** Right to left, as Arabic and Hebrew are. */
+        case Rtl = 'rtl';
     }
 
     /** A system that writes a language its own way: `pt_BR` for `pt-BR` in a POSIX locale. */
@@ -42,26 +53,31 @@ namespace Lunarlight\Locale {
         case Bcp47 = 'bcp47';
 
         /** @throws TagError */
-        public function read(#[\SensitiveParameter] string $text): \Lunarlight\Native\Locale\Tag {}
+        public function read(#[SensitiveParameter] string $text): Tag {}
 
         /**
          * The language `text` spells in whichever system wrote it, and that system.
          *
-         * @return array{0: \Lunarlight\Native\Locale\Tag, 1: self}
+         * @return array{0: Tag, 1: self}
          *
          * @throws TagError
          */
-        public static function readAny(#[\SensitiveParameter] string $text): array {}
+        public static function readAny(#[SensitiveParameter] string $text): array {}
 
         /** @throws TagError */
-        public function write(\Lunarlight\Native\Locale\Tag $tag): string {}
+        public function write(Tag $tag): string {}
     }
-}
 
-namespace Lunarlight\Native\Locale {
+    /**
+     * A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`, written in the case
+     * the RFC recommends. Its subtags need not exist: {@see Tag::validate()} asks the registry.
+     */
     final class Tag
     {
-        public static function parse(#[\SensitiveParameter] string $text): self {}
+        /** The longest tag that is read, in bytes. */
+        public const int MOST_BYTES = 128;
+
+        public static function parse(#[SensitiveParameter] string $text): self {}
 
         public function __toString(): string {}
 
@@ -92,15 +108,16 @@ namespace Lunarlight\Native\Locale {
 
         public function ownName(): ?string {}
 
-        public static function named(#[\SensitiveParameter] string $name): ?self {}
+        public static function named(#[SensitiveParameter] string $name): ?self {}
 
-        /** @return 'ltr'|'rtl' */
-        public function direction(): string {}
+        /** Which way the language is written. */
+        public function direction(): Direction {}
     }
 
+    /** What someone asks for: a language tag, or a pattern of one. */
     final class Range
     {
-        public static function parse(#[\SensitiveParameter] string $text): self {}
+        public static function parse(#[SensitiveParameter] string $text): self {}
 
         public static function of(Tag $tag): self {}
 
@@ -111,10 +128,10 @@ namespace Lunarlight\Native\Locale {
 
     final class Languages
     {
-        public static function isIso6391(#[\SensitiveParameter] string $code): bool {}
+        public static function isIso6391(#[SensitiveParameter] string $code): bool {}
 
         /** @return list<string> */
-        public static function shortened(#[\SensitiveParameter] string $text): array {}
+        public static function shortened(#[SensitiveParameter] string $text): array {}
 
         /**
          * @param list<Range> $ranges
@@ -123,9 +140,9 @@ namespace Lunarlight\Native\Locale {
          * @return list<Tag> the very tags it was handed
          */
         public static function filter(
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             array $ranges,
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             array $available,
         ): array {}
 
@@ -134,9 +151,9 @@ namespace Lunarlight\Native\Locale {
          * @param list<Tag> $available
          */
         public static function lookup(
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             array $ranges,
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             array $available,
         ): ?Tag {}
 
@@ -145,12 +162,16 @@ namespace Lunarlight\Native\Locale {
          *
          * @return list<Tag>
          */
-        public static function fallbacks(#[\SensitiveParameter] array $tags): array {}
+        public static function fallbacks(#[SensitiveParameter] array $tags): array {}
     }
 
+    /** What an `Accept-Language` header asks for (RFC 9110, 12.5.4). */
     final class AcceptLanguage
     {
-        public static function read(string $header): self {}
+        /** How many entries of a header are read. */
+        public const int MOST_ENTRIES = 32;
+
+        public static function read(#[SensitiveParameter] string $header): self {}
 
         /** @return list<Range> */
         public function ranges(): array {}
@@ -159,6 +180,6 @@ namespace Lunarlight\Native\Locale {
         public function refused(): array {}
 
         /** @param list<Tag> $available */
-        public function lookup(#[\SensitiveParameter] array $available): ?Tag {}
+        public function lookup(#[SensitiveParameter] array $available): ?Tag {}
     }
 }

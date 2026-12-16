@@ -1,5 +1,6 @@
-//! `Lunarlight\Locale\Fault`: the kind of a `TagError`, by the name it has
-//! in every language.
+//! `Lunarlight\Locale\Fault`, the kind of a `TagError`, and
+//! `Lunarlight\Locale\Direction`, which way a language is written, each by
+//! the name it has in every language.
 
 use ext_php_rs::prelude::*;
 
@@ -34,4 +35,17 @@ pub enum Fault {
     /// The text is not UTF-8, which every tag is.
     #[php(value = "not_utf8")]
     NotUtf8,
+}
+
+/// Which way a language is written, by the name it has in every language.
+#[php_enum]
+#[php(name = "Lunarlight\\Locale\\Direction")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    /// Left to right, as English is.
+    #[php(value = "ltr")]
+    Ltr,
+    /// Right to left, as Arabic and Hebrew are.
+    #[php(value = "rtl")]
+    Rtl,
 }

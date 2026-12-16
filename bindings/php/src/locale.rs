@@ -1,13 +1,10 @@
-//! `Lunarlight\Native\Locale\…` and `Lunarlight\Locale\…`: the
-//! component, over the bridge's `locale`.
+//! `Lunarlight\Locale\…`: the component, over the bridge's `locale`.
 //!
 //! `Tag`, `Range`, `Languages` and `AcceptLanguage` are its classes, and a
 //! choice among tags answers with the very objects it was handed. A case of
 //! `Spelling` reads and writes a tag in its system's spelling. An error is a
-//! `TagError`, of the same `Fault` in every language.
-//!
-//! `Fault`, `TagError` and `Spelling` are named `Lunarlight\Locale\…`, as
-//! an application catches and names them whichever build it runs.
+//! `TagError`, of the same `Fault` in every language, and which way a
+//! language is written a `Direction`.
 
 mod fault;
 mod spelling;
@@ -24,7 +21,7 @@ use lunarlight_bridge::Failure;
 use lunarlight_bridge::locale as bridge;
 use serde_json::Value as Json;
 
-pub(crate) use fault::Fault;
+pub(crate) use fault::{Direction, Fault};
 pub(crate) use spelling::startup;
 pub(crate) use tag_error::TagError;
 
@@ -34,6 +31,7 @@ use crate::{bridged, failure};
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Fault>()
+        .enumeration::<Direction>()
         .class::<TagError>()
         .class::<Tag>()
         .class::<Range>()
@@ -72,8 +70,8 @@ fn position(answer: &str) -> PhpResult<Option<usize>> {
 
 /// A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Locale\\Tag")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Locale\\Tag")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Tag(bridge::Tag);
 
 impl Tag {
@@ -98,7 +96,7 @@ impl Tag {
 #[php_impl]
 impl Tag {
     /// The longest tag that is read, in bytes.
-    const LONGEST: i64 = 128;
+    const MOST_BYTES: i64 = 128;
 
     /// The tag the bytes of `text` write, as the engine reads bytes: their
     /// length first, and then that they are UTF-8.
@@ -207,17 +205,24 @@ impl Tag {
         bridge::Tag::named(name.into()).map(Self)
     }
 
-    /// Which way the language is written, `ltr` or `rtl`, as every language
-    /// spells it.
-    pub fn direction(&self) -> &'static str {
-        self.0.direction()
+    /// Which way the language is written.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` that names the direction where no case is, which no
+    /// direction of the engine's own is. It is made before it is known to be
+    /// needed, as a closure for it would be code no tag runs.
+    pub fn direction(&self) -> PhpResult<Direction> {
+        let written = self.0.direction();
+        let unknown = failure::failed("a direction", format_args!("no case is {written:?}"));
+        Direction::try_from(written).or(Err(unknown))
     }
 }
 
 /// What someone asks for: a language tag, or a pattern of one.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Locale\\Range")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Locale\\Range")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Range(bridge::Range);
 
 /// Why a range the bridge answered is not read.
@@ -309,8 +314,8 @@ fn handed(position: usize, given: &[Zval]) -> Option<Zval> {
 /// The tags that match the languages someone asked for (RFC 4647), and
 /// where to look for a text.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Locale\\Languages")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Locale\\Languages")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Languages;
 
 #[php_impl]
@@ -384,17 +389,19 @@ impl Languages {
 
 /// What an `Accept-Language` header asks for (RFC 9110, 12.5.4).
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Locale\\AcceptLanguage")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Locale\\AcceptLanguage")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct AcceptLanguage(bridge::AcceptLanguage);
 
 #[php_impl]
 impl AcceptLanguage {
     /// How many entries of a header are read.
-    const MOST: i64 = 32;
+    const MOST_ENTRIES: i64 = 32;
 
     /// Reads the value of the header from its bytes: an entry that is not
-    /// UTF-8 is passed over as any other that cannot be read.
+    /// UTF-8 is passed over as any other that cannot be read. A header may
+    /// say who someone is, so no trace shows it.
+    #[php(sensitive(header))]
     pub fn read(header: BinarySlice<u8>) -> Self {
         Self(bridge::AcceptLanguage::read(header.into()))
     }

@@ -61,13 +61,14 @@ use Lunarlight\JsonLd\Page;
 use Lunarlight\JsonLd\Script;
 use Lunarlight\JsonLd\Skipped;
 use Lunarlight\JsonLd\Stop;
+use Lunarlight\Locale\AcceptLanguage;
 use Lunarlight\Locale\Fault;
+use Lunarlight\Locale\Languages;
+use Lunarlight\Locale\Range;
+use Lunarlight\Locale\Tag;
 use Lunarlight\Locale\TagError;
 use Lunarlight\Named\Budget;
 use Lunarlight\Named\Nearest;
-use Lunarlight\Native\Locale\AcceptLanguage;
-use Lunarlight\Native\Locale\Range;
-use Lunarlight\Native\Locale\Tag;
 use Lunarlight\Native\MessageFormat\Formatter;
 use Lunarlight\Native\MessageFormat\FunctionError;
 use Lunarlight\Native\MessageFormat\Message;
@@ -402,7 +403,7 @@ final class NothingPrintsTest extends TestCase
             TagError::class => [static fn(): object => new TagError(Fault::Malformed, 'x'), self::SHOWN],
             Tag::class => [static fn(): object => Tag::parse('en-US'), self::SHOWN],
             Range::class => [static fn(): object => Range::parse('en'), self::SHOWN],
-            'Lunarlight\\Native\\Locale\\Languages' => [null, self::SHOWN],
+            Languages::class => [null, self::SHOWN],
             AcceptLanguage::class => [static fn(): object => AcceptLanguage::read('en, nl;q=0.5'), self::SHOWN],
             // messageformat
             Number::class => [static fn(): object => new Number('1.50'), self::SHOWN],
