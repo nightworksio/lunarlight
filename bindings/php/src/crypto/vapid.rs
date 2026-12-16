@@ -267,7 +267,7 @@ impl Vapid {
     const MOST_AUDIENCE_BYTES: usize = vapid::MOST_AUDIENCE_BYTES;
 
     /// The header of every token, as it is signed.
-    const HEADER: &'static str = vapid::HEADER;
+    const HEADER: &str = vapid::HEADER;
 
     /// The token `claims` make, signed by `key` under ES256: a bearer's
     /// credential, so a `Secret`. ECDSA's nonce is drawn from the
