@@ -10,8 +10,8 @@ is more than nought. A report that begins with `<` is Clover, and any other
 is lcov. The report passes when the share run is at least <floor> percent,
 and fails naming each statement or line no test ran, as `<file>:<line>`, a
 file below the working directory named from it. A report with nothing in
-it is no proof that everything ran, and fails too. coverage.sh holds
-Lunarlight's workspace to its floor with it, and lunarlight-check coverage
+it is no proof that everything ran, and fails too. Lunarlight's own gate
+holds its workspace to its floor with it, and lunarlight-check coverage
 any project's."""
 import pathlib
 import sys
