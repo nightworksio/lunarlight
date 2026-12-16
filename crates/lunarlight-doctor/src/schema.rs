@@ -48,22 +48,27 @@ fn generated() -> String {
 /// the schema refuses the reports this crate writes. So the generator
 /// describes each value as it is, and the keys are all required here.
 pub(crate) fn every_key(schema: &mut schemars::Schema) {
-    let keys: Vec<Value> = schema
-        .get("properties")
-        .and_then(Value::as_object)
-        .into_iter()
-        .flat_map(|properties| properties.keys().cloned().map(Value::String))
-        .collect();
-    schema.insert("required".to_owned(), Value::Array(keys));
+    every_key_but(schema, "");
 }
 
 /// Makes every key of the report's schema required but `extension`, the
 /// application's own object, which a report without one leaves out.
 pub(crate) fn every_key_but_the_extension(schema: &mut schemars::Schema) {
-    every_key(schema);
-    if let Some(Value::Array(keys)) = schema.get_mut("required") {
-        keys.retain(|key| key != "extension");
-    }
+    every_key_but(schema, "extension");
+}
+
+/// Makes every key of an object's schema required but `left`.
+fn every_key_but(schema: &mut schemars::Schema, left: &str) {
+    let keys: Vec<Value> = schema
+        .get("properties")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|properties| properties.keys())
+        .filter(|key| *key != left)
+        .cloned()
+        .map(Value::String)
+        .collect();
+    schema.insert("required".to_owned(), Value::Array(keys));
 }
 
 /// The published schema, as JSON.

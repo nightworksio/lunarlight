@@ -216,10 +216,7 @@ impl Report {
     pub fn set_extension(&mut self, object: &str) -> Result<(), lunarlight_json::Error> {
         lunarlight_json::parse_object(object.as_bytes(), &lunarlight_json::Options::new())?;
         let unmarked = object.strip_prefix('\u{feff}').unwrap_or(object);
-        let raw = RawValue::from_string(compacted(unmarked)).map_err(|_| {
-            lunarlight_json::Error::new(lunarlight_json::Kind::Unexpected, object, 0)
-        })?;
-        self.extension = Some(Extension(raw));
+        self.extension = Some(Extension(raw(object, unmarked)?));
         Ok(())
     }
 
@@ -333,6 +330,18 @@ impl Report {
 /// `json`, which is JSON, with the space between its tokens taken out and
 /// every other character kept: inside a string a space is part of the
 /// value, and a quote that a backslash escapes does not end it.
+/// `unmarked`, the object of `object` without its byte order mark, as the
+/// raw text every renderer writes: compacted, and taken by `serde_json`,
+/// or refused as `unexpected` at the start of `object` where it is not.
+///
+/// What `lunarlight-json` took, `serde_json` takes too, so the refusal is
+/// a guard: should the two readers ever part, a renderer still never meets
+/// a text it would write wrongly.
+fn raw(object: &str, unmarked: &str) -> Result<Box<RawValue>, lunarlight_json::Error> {
+    RawValue::from_string(compacted(unmarked))
+        .map_err(|_| lunarlight_json::Error::new(lunarlight_json::Kind::Unexpected, object, 0))
+}
+
 fn compacted(json: &str) -> String {
     let mut out = String::with_capacity(json.len());
     let (mut quoted, mut escaped) = (false, false);
@@ -595,5 +604,28 @@ mod tests {
         }
         let deep = format!("{}1{}", "{\"a\":".repeat(200), "}".repeat(200));
         assert_eq!(report.set_extension(&deep).unwrap_err().kind(), "too_deep");
+    }
+
+    #[test]
+    fn a_text_serde_json_would_not_take_is_refused_at_its_start() {
+        assert_eq!(raw("\u{feff}{ }", "{ }").unwrap().get(), "{}");
+        let refused = raw("\u{feff}{", "{").unwrap_err();
+        assert_eq!(refused.kind(), "unexpected");
+        assert_eq!(
+            refused,
+            lunarlight_json::Error::new(lunarlight_json::Kind::Unexpected, "\u{feff}{", 0)
+        );
+    }
+
+    #[test]
+    fn reports_are_equal_where_their_objects_are_written_alike() {
+        let with = |object: &str| {
+            let mut report = Report::new("doctor");
+            report.set_extension(object).unwrap();
+            report
+        };
+        assert_eq!(with(r#"{"a": 1}"#), with(r#"{"a":1}"#));
+        assert_ne!(with(r#"{"a":1}"#), with(r#"{"a":2}"#));
+        assert_ne!(with(r#"{"a":1}"#), Report::new("doctor"));
     }
 }

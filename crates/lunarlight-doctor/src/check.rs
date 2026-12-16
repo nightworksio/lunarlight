@@ -179,6 +179,16 @@ mod tests {
     }
 
     #[test]
+    fn a_check_handed_over_is_counted_by_its_counter() {
+        let check = cache();
+        let counter = check.counter();
+        let boxed: Box<dyn DynCheck + Send> = Box::new(check);
+        assert_eq!(poll_once(asked(&boxed)), answered());
+        assert_eq!(poll_once(asked(&boxed)), answered());
+        assert_eq!(counter.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+
+    #[test]
     fn a_check_has_not_answered_until_it_says_so() {
         assert_eq!(poll_once(asked(&Never)), Poll::Pending);
         let erased: &dyn DynCheck = &Never;
