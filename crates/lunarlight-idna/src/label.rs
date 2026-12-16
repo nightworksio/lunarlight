@@ -37,7 +37,7 @@ pub fn u_label(label: &[char]) -> bool {
     let (Some(first), Some(last)) = (label.first(), label.last()) else {
         return false;
     };
-    if *first == '-' || *last == '-' || (label.get(2) == Some(&'-') && label.get(3) == Some(&'-')) {
+    if *first == '-' || *last == '-' || hyphens_third_and_fourth(label) {
         return false;
     }
     if tables.marks.contains(*first) {
@@ -50,6 +50,12 @@ pub fn u_label(label: &[char]) -> bool {
         })
     });
     taken && is_nfc(label)
+}
+
+/// Whether `label` holds a hyphen in its third place and its fourth, as
+/// only a label in an encoding such as `xn--` may.
+pub(crate) fn hyphens_third_and_fourth(label: &[char]) -> bool {
+    label.get(2) == Some(&'-') && label.get(3) == Some(&'-')
 }
 
 /// The U-label the A-label `label` writes, where it writes one: its

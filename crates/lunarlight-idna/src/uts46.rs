@@ -9,7 +9,7 @@
 
 use std::fmt;
 
-use crate::label::{ACE, bidi_rule, is_bidi, joiners};
+use crate::label::{ACE, bidi_rule, hyphens_third_and_fourth, is_bidi, joiners};
 use crate::normal::nfc;
 use crate::punycode;
 use crate::table::{Mapping, Status, Tables};
@@ -65,9 +65,10 @@ impl Options {
     /// and the rule of hyphens, STD3's characters and DNS's lengths.
     #[must_use]
     pub const fn strict() -> Self {
-        Self {
-            on: Self::new().on | HYPHENS | STD3 | DNS_LENGTH,
-        }
+        Self::new()
+            .with_check_hyphens(true)
+            .with_use_std3_ascii_rules(true)
+            .with_verify_dns_length(true)
     }
 
     /// These options with `bit` turned on or off.
@@ -318,12 +319,12 @@ fn processed(domain: &str, options: Options) -> Result<Vec<Vec<char>>, Error> {
             if decoded.is_empty() || decoded.iter().all(char::is_ascii) {
                 return Err(Error::Punycode);
             }
-            if decoded.len() > MOST_LABEL_CHARACTERS {
-                return Err(Error::TooLong);
-            }
-            // An A-label is checked as nontransitional, whatever the
-            // processing: what it writes was registered as it is.
-            valid(&decoded, options.with_transitional_processing(false))?;
+            // Each character Punycode adds takes at least one of its
+            // digits, so what it writes is no longer than the label, which
+            // was held to its most. It is checked as nontransitional,
+            // whatever the processing: what it writes was registered as it
+            // is, a deviation among it.
+            valid(&decoded, options)?;
             labels.push(decoded);
         } else {
             valid(label, options)?;
@@ -347,14 +348,18 @@ fn processed(domain: &str, options: Options) -> Result<Vec<Vec<char>>, Error> {
 }
 
 /// UTS #46's validity criteria (section 4.1), but the Bidi rule, which
-/// reads the whole name.
+/// reads the whole name. The criterion that a label holds no `.` is met
+/// before: the name is parted at each, and Punycode adds no ASCII to what
+/// it writes.
 fn valid(label: &[char], options: Options) -> Result<(), Error> {
     if !crate::normal::is_nfc(label) {
         return Err(Error::Normalization);
     }
     if options.check_hyphens() {
-        let doubled = label.get(2) == Some(&'-') && label.get(3) == Some(&'-');
-        if doubled || label.first() == Some(&'-') || label.last() == Some(&'-') {
+        if hyphens_third_and_fourth(label)
+            || label.first() == Some(&'-')
+            || label.last() == Some(&'-')
+        {
             return Err(Error::Hyphen);
         }
     } else if label
@@ -362,9 +367,6 @@ fn valid(label: &[char], options: Options) -> Result<(), Error> {
         .is_some_and(|start| start.iter().copied().eq(ACE.chars()))
     {
         return Err(Error::Hyphen);
-    }
-    if label.contains(&'.') {
-        return Err(Error::Disallowed);
     }
     if label
         .first()
@@ -374,9 +376,10 @@ fn valid(label: &[char], options: Options) -> Result<(), Error> {
     }
     let mapping = Mapping::get();
     for character in label {
+        // A deviation is valid only where processing is nontransitional,
+        // and transitional processing has mapped each away before.
         match mapping.status(*character) {
-            Status::Valid => {}
-            Status::Deviation(_) if !options.transitional_processing() => {}
+            Status::Valid | Status::Deviation(_) => {}
             _ => return Err(Error::Disallowed),
         }
         if options.use_std3_ascii_rules()

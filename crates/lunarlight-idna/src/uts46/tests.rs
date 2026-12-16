@@ -104,6 +104,14 @@ fn each_option_turns_its_check_on_and_off() {
     assert!(!options.use_std3_ascii_rules() && !options.transitional_processing());
     assert!(!options.verify_dns_length());
     assert_eq!(Options::default(), options);
+    // An option turned on that is on stays on.
+    assert_eq!(options.with_check_bidi(true), options);
+    assert!(
+        options
+            .with_check_bidi(false)
+            .with_check_bidi(true)
+            .check_bidi()
+    );
     let strict = Options::strict();
     assert!(strict.check_hyphens() && strict.use_std3_ascii_rules() && strict.verify_dns_length());
 
@@ -111,6 +119,8 @@ fn each_option_turns_its_check_on_and_off() {
     assert_eq!(to_ascii("-a", strict), Err(Error::Hyphen));
     assert_eq!(to_ascii("a-", strict), Err(Error::Hyphen));
     assert_eq!(to_ascii("ab--c", strict), Err(Error::Hyphen));
+    assert_eq!(to_ascii("ab-cd", strict).as_deref(), Ok("ab-cd"));
+    assert_eq!(to_ascii("abc-d", strict).as_deref(), Ok("abc-d"));
     assert_eq!(ascii("a_b").as_deref(), Ok("a_b"));
     assert_eq!(to_ascii("a_b", strict), Err(Error::Std3));
     assert_eq!(

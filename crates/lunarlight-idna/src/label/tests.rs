@@ -10,6 +10,8 @@ fn a_u_label_holds_only_what_rfc_5892_takes() {
     assert!(!u_label(&chars("B\u{fc}cher")));
     assert!(!u_label(&chars("")));
     assert!(!u_label(&chars("ab--\u{e9}")));
+    // A hyphen in the third place or the fourth alone is taken.
+    assert!(u_label(&chars("ab-\u{e9}")) && u_label(&chars("abc-\u{e9}")));
     assert!(!u_label(&chars("-\u{e9}")) && !u_label(&chars("\u{e9}-")));
     assert!(!u_label(&chars("\u{301}a")));
     assert!(u_label(&chars("l\u{b7}l")) && !u_label(&chars("l\u{b7}")));

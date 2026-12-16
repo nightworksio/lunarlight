@@ -99,18 +99,10 @@ fn syllable(character: char) -> Option<[Option<char>; 3]> {
 /// sort does it in time that grows no faster than the run, however long a
 /// stranger writes it.
 fn ordered(tables: &Tables, mut text: Vec<char>) -> Vec<char> {
-    let mut start = 0;
-    while start < text.len() {
-        let run = text
-            .get(start..)
-            .unwrap_or_default()
-            .iter()
-            .take_while(|character| tables.class(**character) != 0)
-            .count();
-        if let Some(marks) = text.get_mut(start..start.saturating_add(run)) {
-            marks.sort_by_cached_key(|character| tables.class(*character));
-        }
-        start = start.saturating_add(run.max(1));
+    let marks = |one: &char, other: &char| tables.class(*one) != 0 && tables.class(*other) != 0;
+    // A starter is a run of its own, which sorting leaves as it is.
+    for run in text.chunk_by_mut(marks) {
+        run.sort_by_cached_key(|character| tables.class(*character));
     }
     text
 }

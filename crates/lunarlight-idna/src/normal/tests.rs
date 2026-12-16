@@ -28,6 +28,10 @@ fn nfc_composes_what_it_took_apart() {
     assert_eq!(nfc(&chars("\u{9c7}\u{9be}")), chars("\u{9cb}"));
     // A mark blocked by another of its class stays apart.
     assert_eq!(nfc(&chars("a\u{301}\u{301}")), chars("\u{e1}\u{301}"));
+    // A mark composes past one of a lower class that composes with
+    // nothing, and not past one of its own class.
+    assert_eq!(nfc(&chars("a\u{316}\u{301}")), chars("\u{e1}\u{316}"));
+    assert_eq!(nfc(&chars("a\u{305}\u{301}")), chars("a\u{305}\u{301}"));
 }
 
 #[test]
@@ -55,6 +59,13 @@ fn a_hangul_syllable_is_composed_and_taken_apart_by_arithmetic() {
     assert_eq!(hangul('\u{1113}', '\u{1161}'), None);
     assert_eq!(hangul('\u{1100}', '\u{1176}'), None);
     assert_eq!(hangul('\u{d7a3}', '\u{11a8}'), None);
+    // Past the last syllable, a count of trailing consonants on, is none.
+    assert_eq!(hangul('\u{d7a4}', '\u{11a8}'), None);
+    // The last leading consonant and the last vowel compose; those past
+    // them do not.
+    assert_eq!(hangul('\u{1112}', '\u{1175}'), Some('\u{d788}'));
+    assert_eq!(hangul('\u{1100}', '\u{1175}'), Some('\u{ae30}'));
+    assert_eq!(hangul('\u{1112}', '\u{1161}'), Some('\u{d558}'));
     assert_eq!(
         nfc(&chars("\u{1100}\u{301}\u{1161}")),
         chars("\u{1100}\u{301}\u{1161}")
