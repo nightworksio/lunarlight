@@ -1,7 +1,8 @@
 //! A native process served for real, on a listener of this machine: a
 //! client of HTTP/1.1 and one of HTTP/2, a body past the limit, the
-//! requests under way as it stops, an application that does not start, and
-//! the queues it polls, over SQLite and, where a server is given, Postgres.
+//! requests under way as it stops, an application that does not start, its
+//! health and its meter's scrape, and the queues it polls, over SQLite and,
+//! where a server is given, Postgres.
 
 #[cfg(test)]
 mod served {
@@ -22,12 +23,14 @@ mod served {
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{App, Body, Fails, Health, Limits, Line, Peer, RateLimits};
     use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
+    use lunarlight_moth_otel::{Metered as _, Metering, Scraped as _, Temporality};
     use lunarlight_moth_queue::{
         AppQueues as _, Consumer, Failure, Message, MessageId, Queue, QueueName, Received,
         Sender as _, Unfit,
     };
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError};
     use lunarlight_rand::{SystemRandom, Undrawn};
+    use lunarlight_redact::Redactor;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_store::{Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement};
     use lunarlight_token::{Keys, Mint, Signing};
@@ -637,6 +640,54 @@ mod served {
         let store = body.find(r#""id":"store.reachable","title":"The store","status":"ok""#);
         let mail = body.find(r#""id":"config.mail","title":"The mail relay","status":"fail""#);
         assert!(store.unwrap() < mail.unwrap(), "{body}");
+    }
+
+    #[tokio::test]
+    async fn the_meter_is_scraped_past_its_guard_as_prometheus_text() {
+        let (host, _) = opened(Backend::Memory).await;
+        let redactor = Redactor::builder().build().unwrap();
+        let meter = Metering::new("notes", redactor, Temporality::Cumulative).start(SystemClock);
+        let keys = Keys::new().hmac("ops-1", operator_key()).unwrap();
+        let verifier = RustCrypto::new(Undrawn);
+        let app = App::new(())
+            .bearers(Bearers::new(keys, "doctor"), verifier, SystemClock)
+            .metered(&meter, SystemClock)
+            .get("/notes/{id}", || async { "a note" })
+            .unwrap()
+            .prometheus::<Bearer>("/metrics", &meter)
+            .unwrap();
+        let token = operator_token("ops-1", operator_key()).await;
+        let (answers, served) = served(host, app, |address| async move {
+            let note = http1(address, probe("/notes/secret-token", None)).await;
+            let refused = http1(address, probe("/metrics", None)).await;
+            let scraped = http2(address, probe("/metrics", Some(&token))).await;
+            [note, refused, scraped]
+        })
+        .await;
+        served.unwrap();
+        let [note, refused, scraped] = answers;
+        assert_eq!(note.status, StatusCode::OK);
+        assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+        let (status, media, cached, body) = seen(&scraped);
+        assert_eq!(
+            (status, media, cached),
+            (
+                StatusCode::OK,
+                "text/plain; version=0.0.4; charset=utf-8",
+                "no-store"
+            )
+        );
+        // The note, and the scrape refused, each counted by its route and
+        // its status; never by its path.
+        assert!(
+            body.contains(r#"http_server_request_duration_count{http_request_method="GET",http_response_status_code="200",http_route="/notes/{id}"} 1"#),
+            "{body}"
+        );
+        assert!(
+            body.contains(r#"http_response_status_code="401""#),
+            "{body}"
+        );
+        assert!(!body.contains("secret-token"), "{body}");
     }
 
     #[tokio::test]

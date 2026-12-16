@@ -2864,6 +2864,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-moth-auth",
+ "lunarlight-moth-otel",
  "lunarlight-moth-queue",
  "lunarlight-port",
  "lunarlight-rand",

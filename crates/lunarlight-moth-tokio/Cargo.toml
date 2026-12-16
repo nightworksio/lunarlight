@@ -82,6 +82,9 @@ lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true
 lunarlight-moth-auth.workspace = true
 lunarlight-token.workspace = true
+# A meter of how long each request took, scraped past the same token as
+# Prometheus' text.
+lunarlight-moth-otel.workspace = true
 # The rate limits' buckets, kept in the database the host opened.
 lunarlight-store = { workspace = true, features = ["limit"] }
 # The events the tests' streams are handed.
