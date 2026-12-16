@@ -345,6 +345,17 @@ final class NoTraceShowsTest extends TestCase
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => Crypto\Pem::armourPrivate(self::SECRET),
             ],
+            'a certificate signed under an algorithm its key does not take' => [
+                static fn(): mixed => Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')])
+                    ->signedUnder(Crypto\Algorithm::EcdsaP256Sha256)
+                    ->sign(Crypto\PrivateKey::ed25519(new Secret(str_pad(self::SHOWN, 32, '.'), 'SIGNING_KEY'))),
+            ],
+            'a token whose certificates are none' => [
+                static fn(): mixed => Crypto\Compact::read(Crypto\Jws::compact(
+                    Crypto\Jws::signingInput('{"alg":"EdDSA","x5c":["' . self::SECRET . '"]}', self::SECRET),
+                    self::SECRET,
+                ))->certificates(),
+            ],
             'a key drawn from too few bytes' => [
                 static fn(): mixed => Crypto\PrivateKey::drawn(
                     Crypto\KeyKind::Ed25519,

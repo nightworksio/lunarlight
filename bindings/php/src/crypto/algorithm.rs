@@ -154,6 +154,24 @@ impl Algorithm {
         let uncased = failure::uncased(format!("{algorithm:?}"));
         Self::of(algorithm).ok_or(uncased)
     }
+
+    /// The crate's algorithms `list` holds, in its order.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where one of them is no `Algorithm`.
+    pub(crate) fn list(
+        list: &ext_php_rs::types::ZendHashTable,
+    ) -> PhpResult<Vec<lunarlight_crypto::Algorithm>> {
+        list.values()
+            .map(|algorithm| {
+                let algorithm = algorithm.extract::<Self>();
+                algorithm.map(Self::read).ok_or_else(|| {
+                    failure::type_error("an algorithm is a Lunarlight\\Crypto\\Algorithm")
+                })
+            })
+            .collect()
+    }
 }
 
 /// The kind of key a signature is made or checked with, by its name in

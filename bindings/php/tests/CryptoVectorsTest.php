@@ -10,6 +10,7 @@ use Lunarlight\Crypto\AuthSecret;
 use Lunarlight\Crypto\BoxPrivateKey;
 use Lunarlight\Crypto\BoxPublicKey;
 use Lunarlight\Crypto\Bucket;
+use Lunarlight\Crypto\ChainError;
 use Lunarlight\Crypto\Cipher;
 use Lunarlight\Crypto\Coded;
 use Lunarlight\Crypto\Coding;
@@ -21,11 +22,13 @@ use Lunarlight\Crypto\Framing;
 use Lunarlight\Crypto\Hash;
 use Lunarlight\Crypto\JwsError;
 use Lunarlight\Crypto\KeyError;
+use Lunarlight\Crypto\MadeError;
 use Lunarlight\Crypto\Parts;
 use Lunarlight\Crypto\PemError;
 use Lunarlight\Crypto\Sealing;
 use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Crypto\Subscription;
+use Lunarlight\Crypto\X509Error;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Decoded;
 use Lunarlight\Tests\Support\DerAnswers;
@@ -34,6 +37,7 @@ use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\JoseAnswers;
 use Lunarlight\Tests\Support\KeyAnswers;
 use Lunarlight\Tests\Support\VectorsTestCase;
+use Lunarlight\Tests\Support\X509Answers;
 use Random\Randomizer;
 use RuntimeException;
 
@@ -53,8 +57,6 @@ final class CryptoVectorsTest extends VectorsTestCase
         'password/',
         'pkcs12/',
         'vapid/',
-        'x509/',
-        'x5c/',
     ];
 
     protected function answer(Input $input): array
@@ -101,9 +103,10 @@ final class CryptoVectorsTest extends VectorsTestCase
                 self::of($case, KeyAnswers::KINDS) => KeyAnswers::answer($case, $input),
                 self::of($case, DerAnswers::KINDS) => DerAnswers::answer($case, $input),
                 self::of($case, JoseAnswers::KINDS) => JoseAnswers::answer($case, $input),
+                self::of($case, X509Answers::KINDS) => X509Answers::answer($case, $input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
-        } catch (KeyError|CryptoError|DrawError|PemError|JwsError $refused) {
+        } catch (KeyError|CryptoError|DrawError|PemError|JwsError|X509Error|ChainError|MadeError $refused) {
             return ['error' => $refused->kind()];
         }
     }

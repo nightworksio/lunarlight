@@ -6,6 +6,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_crypto::jws;
 
+use super::ChainReason;
 use crate::entries::runtime_exception;
 use crate::failure;
 #[cfg(feature = "problem")]
@@ -48,6 +49,10 @@ pub enum JwsReason {
     /// The signature is not the key's signature of what the token signs.
     #[php(value = "wrong_signature")]
     WrongSignature,
+    /// The certificates the token carries do not vouch for its key, as
+    /// the error's `chain()` says; its `kind()` is the chain's.
+    #[php(value = "chain")]
+    Chain,
 }
 
 /// A token that was refused: why. Only the extension makes one. Where the
@@ -88,9 +93,19 @@ impl JwsError {
     }
 
     /// Why, in `snake_case`: the name of the reason, the same in every
-    /// language.
+    /// language, and where the certificates do not vouch for the key, the
+    /// name of the chain's reason.
     pub fn kind(&self) -> &'static str {
-        self.reason.into()
+        self.refusal.kind()
+    }
+
+    /// Why the certificates the token carries do not vouch for its key, or
+    /// `null` where it was refused for another reason.
+    pub fn chain(&self) -> Option<ChainReason> {
+        match self.refusal {
+            jws::JwsError::Chain(chain) => ChainReason::try_from(chain.kind()).ok(),
+            _ => None,
+        }
     }
 }
 
@@ -101,7 +116,13 @@ impl JwsError {
     /// needed, as a closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: jws::JwsError) -> ext_php_rs::exception::PhpException {
         let unknown = failure::uncased(error.kind());
-        let made = JwsReason::try_from(error.kind()).ok().map(|reason| {
+        let reason = match error {
+            jws::JwsError::Chain(chain) => {
+                ChainReason::try_from(chain.kind()).map(|_| JwsReason::Chain)
+            }
+            _ => JwsReason::try_from(error.kind()),
+        };
+        let made = reason.ok().map(|reason| {
             Made::new(
                 Self {
                     reason,

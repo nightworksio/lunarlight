@@ -67,7 +67,7 @@ impl TagClass {
 #[php_class]
 #[php(name = "Lunarlight\\Crypto\\Tag")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Tag(der::Tag);
+pub struct Tag(pub(crate) der::Tag);
 
 #[php_impl]
 impl Tag {

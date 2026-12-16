@@ -455,3 +455,18 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `COSE_Key` some bytes start with, within the crate's bounds, as a
   `CoseKey` of the key, the algorithm its `alg` names and the bytes it
   took.
+- It answers `x509/` and `x5c/` too. `Certificate::read()` reads a
+  certificate leniently or strictly, as its `Reading` says, into its
+  `Name`s, their `Attribute`s, its `Extension`s and its
+  `BasicConstraints`; a `Check` holds a chain to the roots the caller
+  gives, at a moment, under the algorithms it accepts, the key's own dates
+  set aside where it says so, and refuses it with a `ChainError` of the
+  first `ChainReason` it breaks, its signatures checked with aws-lc, which
+  hands ML-DSA on to `lunarlight-crypto-rustcrypto`. `SelfSigned` makes a
+  certificate out to `Named` hosts and addresses for its `Purpose`s, signed
+  by its own `PrivateKey`, a `SensitiveParameter`. A certificate that is
+  not read is an `X509Error`, and one that is not made a `MadeError`, or
+  the `X509Error` or `CryptoError` the crate names. `Compact::
+  certificates()` reads a token's `x5c`, and `Compact::verifyChained()`
+  checks its chain and then its signature, a chain's refusal a `JwsError`
+  of `JwsReason::Chain` whose `kind()` and `chain()` are the chain's.

@@ -1,0 +1,346 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use Closure;
+use DateTimeImmutable;
+use Error;
+use Exception;
+use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\Attribute;
+use Lunarlight\Crypto\BasicConstraints;
+use Lunarlight\Crypto\Certificate;
+use Lunarlight\Crypto\ChainError;
+use Lunarlight\Crypto\ChainReason;
+use Lunarlight\Crypto\Check;
+use Lunarlight\Crypto\Compact;
+use Lunarlight\Crypto\CryptoError;
+use Lunarlight\Crypto\Curve;
+use Lunarlight\Crypto\Extension;
+use Lunarlight\Crypto\Failure;
+use Lunarlight\Crypto\Jws;
+use Lunarlight\Crypto\JwsError;
+use Lunarlight\Crypto\JwsReason;
+use Lunarlight\Crypto\KeyKind;
+use Lunarlight\Crypto\MadeError;
+use Lunarlight\Crypto\MadeReason;
+use Lunarlight\Crypto\Name;
+use Lunarlight\Crypto\Named;
+use Lunarlight\Crypto\PrivateKey;
+use Lunarlight\Crypto\Purpose;
+use Lunarlight\Crypto\Reading;
+use Lunarlight\Crypto\SelfSigned;
+use Lunarlight\Crypto\TagClass;
+use Lunarlight\Crypto\X509Error;
+use Lunarlight\Crypto\X509Reason;
+use Lunarlight\Problem\Code;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Tables;
+use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use ReflectionMethod;
+use RuntimeException;
+use Throwable;
+use TypeError;
+use ValueError;
+
+/**
+ * The X.509 classes of `Lunarlight\Crypto\` beyond what the vectors ask: a certificate made here
+ * read back part by part, a chain checked to its roots and refused by the first rule it breaks, a
+ * token whose `x5c` is checked, each refusal explained as the crate explains it, the bounds of a
+ * certificate made held to `tables.json`, and only the extension makes an object of any of them.
+ */
+final class CryptoX509Test extends TestCase
+{
+    /** An Ed25519 key's seed. */
+    private const string SEED = 'a seed of thirty-two bytes, made';
+
+    public function testTheBoundsOfACertificateMadeAreTheCratesTables(): void
+    {
+        $made = Tables::of('crypto')['X509_MADE'];
+        \assert(\is_array($made));
+
+        self::assertSame(
+            [$made['first_second'], $made['last_second'], $made['most_common_name']],
+            [SelfSigned::FIRST_SECOND, SelfSigned::LAST_SECOND, SelfSigned::MOST_COMMON_NAME],
+        );
+    }
+
+    public function testACertificateMadeIsReadBackPartByPart(): void
+    {
+        $key = self::key();
+        $made = SelfSigned::of([Named::dns('db.internal'), Named::address("\xC0\x00\x02\x01")])
+            ->withCommonName('Database')
+            ->holding(0, 86_400)
+            ->forPurposes([Purpose::Server, Purpose::Client])
+            ->signedUnder(Algorithm::Ed25519)
+            ->sign($key);
+        $read = Certificate::read($made->der(), Reading::Strict);
+
+        self::assertSame([3, false, 20], [$read->version(), $read->negativeSerial(), \strlen($read->serial())]);
+        self::assertSame([0, 86_400], [$read->notBefore(), $read->notAfter()]);
+        self::assertTrue($read->holdsAt(new DateTimeImmutable('@3600')));
+        self::assertFalse($read->holdsAt(new DateTimeImmutable('@86401')));
+        self::assertFalse($read->holdsAt());
+        self::assertTrue($read->key()->equals($key->public()));
+        self::assertSame(Algorithm::Ed25519, $read->signedWith($key->public()));
+        self::assertNull($read->signedWith(PrivateKey::drawn(KeyKind::EcP256)->public()));
+        self::assertTrue($read->understood());
+        self::assertFalse($read->maySignCertificates());
+        self::assertSame(['1.3.6.1.5.5.7.3.1', '1.3.6.1.5.5.7.3.2'], $read->purposes());
+
+        $subject = $read->subject();
+        self::assertSame($subject->der(), $read->issuer()->der());
+        self::assertSame(
+            ['Database', null, false],
+            [$subject->text('2.5.4.3'), $subject->text('2.5.4.6'), $subject->isEmpty()],
+        );
+        $attribute = $subject->attributes()[0] ?? self::fail('the subject has its common name');
+        self::assertInstanceOf(Attribute::class, $attribute);
+        self::assertSame(
+            ['2.5.4.3', 'Database', 'Database'],
+            [$attribute->oid(), $attribute->value(), $attribute->text()],
+        );
+        self::assertSame([TagClass::Universal, false, 12], [
+            $attribute->tag()->class,
+            $attribute->tag()->constructed,
+            $attribute->tag()->number,
+        ]);
+        self::assertSame(['attributes' => [['2.5.4.3', 'Database']]], $subject->__debugInfo());
+
+        $oids = array_map(static fn(Extension $extension): string => $extension->oid(), $read->extensions());
+        self::assertSame(['2.5.29.19', '2.5.29.15', '2.5.29.37', '2.5.29.17', '2.5.29.14'], $oids);
+        $constraints = $read->extension('2.5.29.19') ?? self::fail('it has basic constraints');
+        self::assertSame([true, "\x30\x00"], [$constraints->critical(), $constraints->value()]);
+        self::assertNull($read->extension('2.5.29.32'));
+        $basic = $read->basicConstraints() ?? self::fail('it says it is no authority');
+        self::assertSame([false, null], [$basic->authority(), $basic->longestPath()]);
+        self::assertSame(
+            [
+                'subject' => [['2.5.4.3', 'Database']],
+                'issuer' => [['2.5.4.3', 'Database']],
+                'not_before' => 0,
+                'not_after' => 86_400,
+            ],
+            $read->__debugInfo(),
+        );
+    }
+
+    public function testACertificateOfNoCommonNameHasAnEmptySubjectAndNoExtendedKeyUsage(): void
+    {
+        $read = SelfSigned::of([Named::address(str_repeat("\0", 15) . "\1")])->forPurposes([])->sign(self::key());
+
+        self::assertTrue($read->subject()->isEmpty());
+        self::assertNull($read->purposes());
+        self::assertSame(['attributes' => []], $read->subject()->__debugInfo());
+    }
+
+    public function testWhatIsNotMadeSaysWhyAndExplainsItselfAsTheCrateDoes(): void
+    {
+        $code = Code::declare('ACME_E0035', 400, 'Not made', 'Ask again.', 'https://acme.example/errors');
+        $asked = SelfSigned::of([Named::dns('db.internal')]);
+        $refusals = [
+            'no_name' => static fn(): mixed => SelfSigned::of([]),
+            'name' => static fn(): mixed => Named::dns('db.internal.'),
+            'common_name' => static fn(): mixed => $asked->withCommonName(''),
+            'dates' => static fn(): mixed => $asked->holding(1, 0),
+            'algorithm' => static fn(): mixed => $asked->signedUnder(Algorithm::EcdsaP256Sha256)->sign(self::key()),
+        ];
+        foreach ($refusals as $kind => $refusal) {
+            $refused = self::thrown($refusal);
+            self::assertInstanceOf(MadeError::class, $refused, $kind);
+            self::assertSame([MadeReason::from($kind), MadeReason::from($kind), $kind], [
+                $refused->reason,
+                $refused->reason(),
+                $refused->kind(),
+            ]);
+            self::assertSame([$code->code, $refused->getMessage()], [
+                $refused->explain($code)->code->code,
+                $refused->explain($code)->detail(),
+            ]);
+        }
+
+        // Past the bytes a certificate is read from, it is refused as one too large to read.
+        $many = array_map(
+            static fn(int $at): Named => Named::dns(str_repeat('a', 60) . ".{$at}." . str_repeat('b', 60)),
+            range(1, 140),
+        );
+        $large = self::thrown(static fn(): mixed => SelfSigned::of($many)->sign(self::key()));
+        self::assertInstanceOf(X509Error::class, $large);
+        self::assertSame(X509Reason::TooLarge, $large->reason);
+
+        // A key whose public half is not its own is refused by the signer.
+        $drawn = PrivateKey::drawn(KeyKind::EcP256);
+        $other = PrivateKey::drawn(KeyKind::EcP256)->public()->toSpki();
+        $unpaired = PrivateKey::ec(
+            Curve::P256,
+            new Secret(substr($drawn->exposePkcs8(), 36, 32), 'EC_KEY'),
+            substr($other, -65),
+        );
+        $signing = self::thrown(static fn(): mixed => $asked->sign($unpaired));
+        self::assertInstanceOf(CryptoError::class, $signing);
+        self::assertSame([Failure::Refused, 'EC_KEY'], [$signing->failure, $signing->name]);
+
+        self::assertInstanceOf(ValueError::class, self::thrown(static fn(): mixed => Named::address('one')));
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        self::assertInstanceOf(TypeError::class, self::thrown(static fn(): mixed => SelfSigned::of(['db.internal'])));
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        self::assertInstanceOf(TypeError::class, self::thrown(static fn(): mixed => $asked->forPurposes(['server'])));
+    }
+
+    public function testACertificateThatIsNotReadSaysWhy(): void
+    {
+        $code = Code::declare('ACME_E0036', 400, 'Unread', 'Send it again.', 'https://acme.example/errors');
+        $refused = self::thrown(static fn(): mixed => Certificate::read('no certificate'));
+        self::assertInstanceOf(X509Error::class, $refused);
+
+        self::assertSame([X509Reason::Malformed, X509Reason::Malformed, 'malformed'], [
+            $refused->reason,
+            $refused->reason(),
+            $refused->kind(),
+        ]);
+        self::assertSame('the bytes are not one X.509 certificate in DER', $refused->getMessage());
+        self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
+    }
+
+    public function testAChainIsCheckedToItsRootsAndRefusedByTheFirstRuleItBreaks(): void
+    {
+        $code = Code::declare('ACME_E0037', 401, 'Not vouched for', 'Chain it.', 'https://acme.example/errors');
+        $own = SelfSigned::of([Named::dns('db.internal')])->sign(self::key());
+        $check = new Check([$own], new DateTimeImmutable('@3600'));
+
+        // A certificate is never its own anchor, under any of the algorithms a check takes.
+        foreach ([$check, $check->accepting([Algorithm::Ed25519]), $check->ignoringTheKeysDates()] as $each) {
+            $refused = self::thrown(static fn() => $each->verify([$own]));
+            self::assertInstanceOf(ChainError::class, $refused);
+            self::assertSame([ChainReason::NoRoot, ChainReason::NoRoot, 'no_root'], [
+                $refused->reason,
+                $refused->reason(),
+                $refused->kind(),
+            ]);
+            self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
+        }
+        $empty = self::thrown(static fn() => $check->verify([]));
+        self::assertInstanceOf(ChainError::class, $empty);
+        self::assertSame([ChainReason::NoCertificate, 'empty'], [$empty->reason, $empty->kind()]);
+
+        $accepted = Check::accepted();
+        self::assertNotContains(Algorithm::RsaPkcs1Sha1, $accepted);
+        self::assertContains(Algorithm::MlDsa87, $accepted);
+        self::assertCount(11, $accepted);
+
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        self::assertInstanceOf(TypeError::class, self::thrown(static fn(): mixed => new Check(['root'])));
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        self::assertInstanceOf(TypeError::class, self::thrown(static fn(): mixed => new Check([], 'now')));
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        self::assertInstanceOf(TypeError::class, self::thrown(static fn(): mixed => $check->accepting(['Ed25519'])));
+    }
+
+    public function testATokenCarriesItsCertificatesAndIsCheckedByTheirChain(): void
+    {
+        $own = SelfSigned::of([Named::dns('device.example')])->sign(self::key());
+        $header = json_encode(['alg' => 'EdDSA', 'x5c' => [base64_encode($own->der())]], JSON_THROW_ON_ERROR);
+        $token = Compact::read(Jws::sign(Algorithm::Ed25519, self::key(), $header, '{}')->expose());
+
+        $carried = $token->certificates();
+        self::assertCount(1, $carried);
+        self::assertSame($own->der(), $carried[0]->der());
+
+        $check = new Check([$own], new DateTimeImmutable('@3600'));
+        $refused = self::thrown(static fn(): mixed => $token->verifyChained(Algorithm::Ed25519, $check));
+        self::assertInstanceOf(JwsError::class, $refused);
+        self::assertSame([JwsReason::Chain, 'no_root', ChainReason::NoRoot], [
+            $refused->reason,
+            $refused->kind(),
+            $refused->chain(),
+        ]);
+
+        $plain = Compact::read(Jws::sign(Algorithm::Ed25519, self::key(), '{"alg":"EdDSA"}', '{}')->expose());
+        $unknown = self::thrown(static fn(): mixed => $plain->certificates());
+        self::assertInstanceOf(JwsError::class, $unknown);
+        self::assertSame([JwsReason::UnknownKey, 'unknown_key', null], [
+            $unknown->reason,
+            $unknown->kind(),
+            $unknown->chain(),
+        ]);
+    }
+
+    public function testNoCertificateIsSerialisedAndOnlyTheExtensionMakesOne(): void
+    {
+        $made = SelfSigned::of([Named::dns('db.internal')]);
+        $read = $made->sign(self::key());
+        $objects = [
+            Certificate::class => $read,
+            Name::class => $read->subject(),
+            Attribute::class => $read->subject()->attributes()[0] ?? null,
+            Extension::class => $read->extensions()[0] ?? null,
+            BasicConstraints::class => $read->basicConstraints(),
+            Named::class => Named::dns('db.internal'),
+            SelfSigned::class => $made,
+            X509Error::class => self::thrown(static fn(): mixed => Certificate::read('')),
+            ChainError::class => self::thrown(static fn() => new Check([])->verify([])),
+            MadeError::class => self::thrown(static fn(): mixed => SelfSigned::of([])),
+        ];
+        $scope = self::class;
+        foreach ($objects as $class => $object) {
+            self::assertNotNull($object, $class);
+            self::assertTrue(new ReflectionClass($class)->isFinal(), $class);
+            // An exception's string is its message and trace, which hold nothing of a certificate.
+            $stringed = new ReflectionClass($class)->hasMethod('__toString');
+            self::assertSame($object instanceof Throwable, $stringed, $class);
+            try {
+                serialize($object);
+                self::fail("{$class} was serialised");
+            } catch (Exception $refused) {
+                self::assertSame("Serialization of '{$class}' is not allowed", $refused->getMessage());
+            }
+            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
+            $constructor = new ReflectionMethod($class, '__construct');
+            $refused = self::thrown(static fn(): mixed => $constructor->invoke($object));
+            self::assertSame(
+                [Error::class, 'the object is not made: only the extension makes one'],
+                [$refused::class, $refused->getMessage()],
+                $class,
+            );
+        }
+        try {
+            serialize(new Check([]));
+            self::fail('a check was serialised');
+        } catch (Exception $refused) {
+            self::assertSame("Serialization of 'Lunarlight\\Crypto\\Check' is not allowed", $refused->getMessage());
+        }
+    }
+
+    /** The Ed25519 key of {@see self::SEED}. */
+    private static function key(): PrivateKey
+    {
+        return PrivateKey::ed25519(new Secret(self::SEED));
+    }
+
+    /** What making an object of `class` from outside the extension throws, by its message. */
+    private static function made(string $class): string
+    {
+        try {
+            new $class();
+        } catch (Error $refused) {
+            return $refused->getMessage();
+        }
+
+        return 'made';
+    }
+
+    /** @param Closure(): mixed $call */
+    private static function thrown(Closure $call): Throwable
+    {
+        try {
+            $call();
+        } catch (Throwable $thrown) {
+            return $thrown;
+        }
+
+        throw new RuntimeException('it was not refused');
+    }
+}

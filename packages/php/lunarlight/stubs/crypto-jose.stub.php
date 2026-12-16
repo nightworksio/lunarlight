@@ -291,6 +291,27 @@ namespace Lunarlight\Crypto {
         public function verify(Algorithm $algorithm, Jwk $key): void {}
 
         /**
+         * The certificates the header's `x5c` carries, the key's own first: one to
+         * {@see Certificate::MOST_CHAIN}, each in base64 with its padding.
+         *
+         * @return list<Certificate>
+         *
+         * @throws JwsError of `unknown_key` where it carries none, and of `malformed` where they are not
+         */
+        public function certificates(): array {}
+
+        /**
+         * Checks that the token's signature is under `algorithm` by the key of the first certificate
+         * its `x5c` carries, once `check` finds the chain vouches for that key, and answers that
+         * certificate. A token never chooses whom it trusts: the roots are the check's. It is refused as
+         * {@see Compact::certificates()} refuses, as `chain` where the chain does not vouch for its key,
+         * and as {@see Compact::verify()} refuses.
+         *
+         * @throws JwsError where it is refused
+         */
+        public function verifyChained(Algorithm $algorithm, Check $check): Certificate {}
+
+        /**
          * What a dump shows of it: the algorithm and the key its header names.
          *
          * @return array{alg: ?string, kid: ?string}
@@ -348,6 +369,9 @@ namespace Lunarlight\Crypto {
 
         /** The signature is not the key's signature of what the token signs. */
         case WrongSignature = 'wrong_signature';
+
+        /** The certificates the token carries do not vouch for its key, as the error's `chain()` says. */
+        case Chain = 'chain';
     }
 
     /**
@@ -364,8 +388,14 @@ namespace Lunarlight\Crypto {
 
         public function reason(): JwsReason {}
 
-        /** Why, in `snake_case`: the name of the reason, the same in every language. */
+        /**
+         * Why, in `snake_case`: the name of the reason, the same in every language, and the chain's
+         * where the certificates do not vouch for the key.
+         */
         public function kind(): string {}
+
+        /** Why the certificates the token carries do not vouch for its key, or null for another reason. */
+        public function chain(): ?ChainReason {}
 
         /** This refusal, explained as the problem `code`, with its message as the detail. */
         public function explain(Code $code): Problem {}

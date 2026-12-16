@@ -1,8 +1,8 @@
 //! `Lunarlight\Crypto\…`: the hashes, the HMACs and the digests of framed
 //! parts every language computes alike, the encodings bytes are written
 //! in, the DER and PEM keys travel in, keys read and drawn, signatures,
-//! JSON Web Keys and tokens, and values sealed, agreed and opened, over
-//! the crate.
+//! JSON Web Keys and tokens, X.509 certificates read, checked to roots and
+//! made, and values sealed, agreed and opened, over the crate.
 //!
 //! A hash, an HMAC and a digest have one answer, which every library gives,
 //! so the crate computes them itself rather than through a port, and so
@@ -40,6 +40,7 @@ mod jwk_set;
 mod jws;
 mod jws_error;
 mod key;
+mod made;
 mod pem;
 mod private;
 mod public;
@@ -47,6 +48,8 @@ mod push;
 mod sealed_box;
 mod sealing;
 mod signing;
+mod x509;
+mod x509_error;
 
 use ext_php_rs::builders::ModuleBuilder;
 
@@ -63,6 +66,7 @@ pub(crate) use jwk_set::{JwkSet, Limits};
 pub(crate) use jws::{Compact, Jws};
 pub(crate) use jws_error::{JwsError, JwsReason};
 pub(crate) use key::SharedKey;
+pub(crate) use made::{Named, Purpose, SelfSigned};
 pub(crate) use pem::{Pem, PemError, PemReason};
 pub(crate) use private::{Key, PrivateKey};
 pub(crate) use public::PublicKey;
@@ -70,6 +74,10 @@ pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subsc
 pub(crate) use sealed_box::{BoxPrivateKey, BoxPublicKey};
 pub(crate) use sealing::{Cipher, Coded, Coding, Sealing};
 pub(crate) use signing::{Signer, Verifier};
+pub(crate) use x509::{Attribute, BasicConstraints, Certificate, Check, Extension, Name, Reading};
+pub(crate) use x509_error::{
+    ChainError, ChainReason, MadeError, MadeReason, X509Error, X509Reason,
+};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -82,9 +90,17 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<TagClass>()
         .enumeration::<PemReason>()
         .enumeration::<JwsReason>()
+        .enumeration::<Reading>()
+        .enumeration::<X509Reason>()
+        .enumeration::<ChainReason>()
+        .enumeration::<MadeReason>()
+        .enumeration::<Purpose>()
         .class::<KeyError>()
         .class::<PemError>()
         .class::<JwsError>()
+        .class::<X509Error>()
+        .class::<ChainError>()
+        .class::<MadeError>()
         .class::<CryptoError>()
         .class::<DrawError>()
         .class::<SharedKey>()
@@ -118,6 +134,14 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<DerReader>()
         .class::<Der>()
         .class::<Pem>()
+        .class::<Certificate>()
+        .class::<Name>()
+        .class::<Attribute>()
+        .class::<Extension>()
+        .class::<BasicConstraints>()
+        .class::<Check>()
+        .class::<Named>()
+        .class::<SelfSigned>()
 }
 
 /// Registers `Hash`, whose cases answer their length and their digest,

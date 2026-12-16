@@ -188,6 +188,47 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(static fn(): mixed => Crypto\Pem::unarmour(self::SECRET)),
                 self::SHOWN,
             ],
+            // A certificate is handed to whoever connects, and shows its names and its dates; what made
+            // it shows nothing of the key it was signed with, and a refusal names what is wrong.
+            Crypto\Certificate::class => [static fn(): object => self::certificate(), self::SHOWN],
+            Crypto\Name::class => [static fn(): object => self::certificate()->subject(), self::SHOWN],
+            Crypto\Attribute::class => [
+                static fn(): object => self::certificate()->subject()->attributes()[0]
+                    ?? throw new RuntimeException('a certificate made here has a common name'),
+                self::SHOWN,
+            ],
+            Crypto\Extension::class => [
+                static fn(): object => self::certificate()->extensions()[0]
+                    ?? throw new RuntimeException('a certificate made here has extensions'),
+                self::SHOWN,
+            ],
+            Crypto\BasicConstraints::class => [
+                static fn(): object => self::certificate()->basicConstraints()
+                    ?? throw new RuntimeException('a certificate made here says it is no authority'),
+                self::SHOWN,
+            ],
+            Crypto\Check::class => [static fn(): object => new Crypto\Check([self::certificate()]), self::SHOWN],
+            Crypto\Named::class => [static fn(): object => Crypto\Named::dns('db.internal'), self::SHOWN],
+            Crypto\SelfSigned::class => [
+                static fn(): object => Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')]),
+                self::SHOWN,
+            ],
+            Crypto\X509Error::class => [
+                static fn(): object => Printing::thrown(static fn(): mixed => Crypto\Certificate::read(self::SECRET)),
+                self::SHOWN,
+            ],
+            Crypto\ChainError::class => [
+                static fn(): object => Printing::thrown(static fn() => new Crypto\Check([])->verify([])),
+                self::SHOWN,
+            ],
+            Crypto\MadeError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')])
+                        ->signedUnder(Crypto\Algorithm::EcdsaP256Sha256)
+                        ->sign(Crypto\PrivateKey::ed25519(new Secret(self::key(), 'SIGNING_KEY'))),
+                ),
+                self::SHOWN,
+            ],
         ];
     }
 
@@ -208,6 +249,13 @@ final class CryptoPrintsNothingTest extends TestCase
         foreach (Printing::printed($opened) as $printer => $printed) {
             self::assertStringNotContainsString(self::SHOWN, $printed, $printer);
         }
+    }
+
+    /** A certificate made by the key of {@see self::key()}, which shows nothing of it. */
+    private static function certificate(): Crypto\Certificate
+    {
+        return Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')])
+            ->sign(Crypto\PrivateKey::ed25519(new Secret(self::key(), 'SIGNING_KEY')));
     }
 
     /** A key of 32 bytes that holds {@see self::SHOWN}. */

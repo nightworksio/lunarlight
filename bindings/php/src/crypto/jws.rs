@@ -21,8 +21,7 @@ use lunarlight_crypto_native::AwsLc;
 
 use super::drawn::drawing;
 use super::private::signing;
-use super::{Algorithm, Jwk, JwkSet, JwsError};
-use crate::failure;
+use super::{Algorithm, Certificate, Check, Jwk, JwkSet, JwsError};
 use crate::number::count;
 use crate::secret::Secret;
 use crate::thrown::{made_by_factories, unmade_object};
@@ -198,15 +197,7 @@ impl Compact {
     /// or one that is not accepted; a `TypeError` where one of `accepted`
     /// is no `Algorithm`.
     pub fn algorithm(&self, accepted: &ZendHashTable) -> PhpResult<Algorithm> {
-        let accepted = accepted
-            .values()
-            .map(|algorithm| {
-                let algorithm = algorithm.extract::<Algorithm>();
-                algorithm.map(Algorithm::read).ok_or_else(|| {
-                    failure::type_error("an algorithm is a Lunarlight\\Crypto\\Algorithm")
-                })
-            })
-            .collect::<PhpResult<Vec<_>>>()?;
+        let accepted = Algorithm::list(accepted)?;
         let named = self
             .token()?
             .algorithm(&accepted)
@@ -241,7 +232,41 @@ impl Compact {
         let verifier = AwsLc::verifying();
         let token = self.token()?;
         let checked = token.verify(&verifier, algorithm.read(), key.jwk()?);
-        at_once(checked).map_err(JwsError::thrown)
+        at_once(checked, jws::JwsError::UnusableKey).map_err(JwsError::thrown)
+    }
+
+    /// The certificates the header's `x5c` carries, the key's own first.
+    ///
+    /// # Errors
+    ///
+    /// A `JwsError` of `JwsReason::UnknownKey` where the header carries
+    /// none, and of `JwsReason::Malformed` where `x5c` is not a list of one
+    /// to `Certificate::MOST_CHAIN` certificates, each in base64 with its
+    /// padding.
+    pub fn certificates(&self) -> PhpResult<Vec<Certificate>> {
+        let read = self.token()?.certificates().map_err(JwsError::thrown)?;
+        Ok(read.into_iter().map(Certificate::of).collect())
+    }
+
+    /// Checks that the token's signature is under `algorithm` by the key
+    /// of the first certificate its `x5c` carries, once `check` finds the
+    /// chain vouches for that key, and answers that certificate, whose
+    /// subject says whose key it is. A token never chooses whom it trusts:
+    /// the roots are the check's.
+    ///
+    /// # Errors
+    ///
+    /// As `certificates()`; a `JwsError` of `JwsReason::Chain` where the
+    /// chain does not vouch for its key, whose `chain()` says why; and
+    /// those of `verify()`, where the key does not fit the algorithm or
+    /// does not hold.
+    pub fn verify_chained(&self, algorithm: Algorithm, check: &Check) -> PhpResult<Certificate> {
+        let verifier = AwsLc::verifying();
+        let (token, check) = (self.token()?, check.read());
+        let checked = token.verify_chained(&verifier, algorithm.read(), &check);
+        at_once(checked, jws::JwsError::UnusableKey)
+            .map(Certificate::of)
+            .map_err(JwsError::thrown)
     }
 
     /// What a dump shows of it: the algorithm and the key its header
@@ -275,14 +300,17 @@ impl Compact {
 
 /// What `future` answers when it is polled once. The native backend
 /// answers every question at once, so a future that waits would wait for
-/// ever; it is answered as a key that cannot be used, made before it is
-/// known to be needed, as a branch for it would be code nothing runs.
+/// ever; it is answered as `waiting`, a refusal made before it is known to
+/// be needed, as a branch for it would be code nothing runs.
 ///
 /// # Errors
 ///
 /// The refusal the future answers.
-fn at_once<T>(future: impl Future<Output = Result<T, jws::JwsError>>) -> Result<T, jws::JwsError> {
-    let mut answered = Err(jws::JwsError::UnusableKey);
+pub(super) fn at_once<T, E>(
+    future: impl Future<Output = Result<T, E>>,
+    waiting: E,
+) -> Result<T, E> {
+    let mut answered = Err(waiting);
     if let std::task::Poll::Ready(answer) = lunarlight_port::poll_once(future) {
         answered = answer;
     }

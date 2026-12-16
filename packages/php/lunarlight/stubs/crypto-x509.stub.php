@@ -1,0 +1,469 @@
+<?php
+
+// The classes ext-lunarlight registers for `crypto`, under `Lunarlight\Crypto\`, as PHP declares
+// them, for an analysis and for an editor: X.509 certificates read within bounds, a chain of them
+// checked to roots the caller gives, and a certificate made and signed by its own key. The stubs of
+// `crypto` are a file for each part of it, `crypto-<part>.stub.php`. A plain value is a `readonly`
+// property, which the extension serves by a getter. It is never loaded: the extension defines these
+// classes. The extension's `tests/StubTest.php` holds each class, property and method here to the
+// extension's own.
+
+declare(strict_types=1);
+
+namespace Lunarlight\Crypto {
+    use DateTimeInterface;
+    use InvalidArgumentException;
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
+    use RuntimeException;
+    use SensitiveParameter;
+    use TypeError;
+    use ValueError;
+
+    /**
+     * How a certificate is read: leniently, as RFC 5280 asks of a reader, taking a negative serial
+     * number and ECDSA named with a `NULL` parameter, which real authenticators write; or strictly,
+     * refusing each for its own reason.
+     */
+    enum Reading: string
+    {
+        case Lenient = 'lenient';
+
+        case Strict = 'strict';
+    }
+
+    /**
+     * A certificate, read in DER's one spelling within bounds. Nothing in it is a secret: a dump
+     * shows its subject, its issuer and its dates. It is made by {@see Certificate::read()} alone, and
+     * cannot be serialised.
+     */
+    final class Certificate
+    {
+        /** The most bytes a certificate is read from. */
+        public const int MOST_CERTIFICATE_BYTES = 16384;
+
+        /** The most certificates a chain holds, a root at its end included. */
+        public const int MOST_CHAIN = 10;
+
+        /** The most extensions a certificate carries, and the most attributes a name holds. */
+        public const int MOST_PARTS = 64;
+
+        private function __construct() {}
+
+        /**
+         * The certificate `der` is, read as `reading` says, leniently where it is left out.
+         *
+         * @throws X509Error where it is not one certificate read here
+         */
+        public static function read(string $der, ?Reading $reading = null): self {}
+
+        /** The DER it was read from, which a party pins by its SHA-256. */
+        public function der(): string {}
+
+        /** Its version, 1 or 3. */
+        public function version(): int {}
+
+        /** The magnitude of its serial number, in its fewest bytes. */
+        public function serial(): string {}
+
+        /** Whether its serial number is negative, which a lenient reading takes. */
+        public function negativeSerial(): bool {}
+
+        public function issuer(): Name {}
+
+        public function subject(): Name {}
+
+        /** The first second it holds, in seconds since the Unix epoch. */
+        public function notBefore(): int {}
+
+        /** The last second it holds, in seconds since the Unix epoch. */
+        public function notAfter(): int {}
+
+        /**
+         * Whether it holds at `now`, or at this moment where it is left out.
+         *
+         * @throws TypeError where `now` is no date
+         */
+        public function holdsAt(?DateTimeInterface $now = null): bool {}
+
+        public function key(): PublicKey {}
+
+        /** @return list<Extension> in the order it carries them */
+        public function extensions(): array {}
+
+        /** Its extension of the type `oid`, in dotted decimal. */
+        public function extension(string $oid): ?Extension {}
+
+        public function basicConstraints(): ?BasicConstraints {}
+
+        /** Whether its key may sign certificates, by its key usage where it has one. */
+        public function maySignCertificates(): bool {}
+
+        /** @return list<string>|null the purposes its extended key usage names, in dotted decimal */
+        public function purposes(): ?array {}
+
+        /**
+         * The algorithm it is signed under with its issuer's `key`, or null where that is not one a
+         * chain is checked under or does not fit the key.
+         */
+        public function signedWith(PublicKey $key): ?Algorithm {}
+
+        /** Whether every extension it marks critical is one understood here. */
+        public function understood(): bool {}
+
+        /**
+         * What a dump shows of it: its subject's and its issuer's attributes, each `[type, text]`, and
+         * its dates.
+         *
+         * @return array{subject: list<array{string, ?string}>, issuer: list<array{string, ?string}>,
+         *     not_before: int, not_after: int}
+         */
+        public function __debugInfo(): array {}
+    }
+
+    /**
+     * A name, an issuer's or a subject's: the bytes it is written as, which one name is matched to
+     * another by, and the attributes it holds.
+     */
+    final class Name
+    {
+        private function __construct() {}
+
+        public function der(): string {}
+
+        /** @return list<Attribute> in the order it holds them */
+        public function attributes(): array {}
+
+        /** The text of its first attribute of the type `oid`, in dotted decimal, where it is text. */
+        public function text(string $oid): ?string {}
+
+        public function isEmpty(): bool {}
+
+        /**
+         * What a dump shows of it: its attributes, each `[type, text]`.
+         *
+         * @return array{attributes: list<array{string, ?string}>}
+         */
+        public function __debugInfo(): array {}
+    }
+
+    /** One attribute of a name: its type and its value. */
+    final class Attribute
+    {
+        private function __construct() {}
+
+        /** Its type, in dotted decimal. */
+        public function oid(): string {}
+
+        /** The tag its value is written under. */
+        public function tag(): Tag {}
+
+        /** The content of its value. */
+        public function value(): string {}
+
+        /** Its value as text, where it is a UTF8String, a PrintableString or an IA5String of UTF-8. */
+        public function text(): ?string {}
+    }
+
+    /** One extension of a certificate: its type, whether it is critical, and the bytes of its value. */
+    final class Extension
+    {
+        private function __construct() {}
+
+        /** Its type, in dotted decimal. */
+        public function oid(): string {}
+
+        public function critical(): bool {}
+
+        /** The content of its value's OCTET STRING. */
+        public function value(): string {}
+    }
+
+    /** What a certificate's basic constraints say. */
+    final class BasicConstraints
+    {
+        private function __construct() {}
+
+        /** Whether the certificate is an authority's. */
+        public function authority(): bool {}
+
+        /** The most authorities it may sign below it, or null where it writes no bound. */
+        public function longestPath(): ?int {}
+    }
+
+    /**
+     * How a chain is checked: to which roots, at what moment, under which algorithms, and whether the
+     * key's own certificate is held to its dates. The roots are trust anchors the caller chose, held
+     * to no dates. A chain's signatures are checked with aws-lc, as a native process checks them.
+     */
+    final class Check
+    {
+        /**
+         * A check to `roots` at `now`, or at this moment where it is left out, under
+         * {@see Check::accepted()}, with every certificate held to its dates.
+         *
+         * @param list<Certificate> $roots
+         *
+         * @throws TypeError where a root is no Certificate or `now` is no date
+         */
+        public function __construct(array $roots, ?DateTimeInterface $now = null) {}
+
+        /**
+         * The algorithms a chain is checked under unless it says otherwise: every one a certificate
+         * is signed under, but RSA over SHA-1.
+         *
+         * @return list<Algorithm>
+         */
+        public static function accepted(): array {}
+
+        /**
+         * The same check under `accepted` alone: RSA over SHA-1 among them, for a chain an old
+         * authenticator carries.
+         *
+         * @param list<Algorithm> $accepted
+         *
+         * @throws TypeError where one of them is no Algorithm
+         */
+        public function accepting(array $accepted): self {}
+
+        /** The same check, with the dates of the key's own certificate set aside. */
+        public function ignoringTheKeysDates(): self {}
+
+        /**
+         * Checks that `chain`, the key's own certificate first, vouches for its key.
+         *
+         * @param list<Certificate> $chain
+         *
+         * @throws ChainError of the first rule it breaks
+         * @throws TypeError where one of them is no Certificate
+         */
+        public function verify(array $chain): void {}
+    }
+
+    /** A purpose a certificate's key is for, which its extended key usage names. */
+    enum Purpose: string
+    {
+        /** A server that presents it: `id-kp-serverAuth`. */
+        case Server = 'server';
+
+        /** A client that presents it: `id-kp-clientAuth`. */
+        case Client = 'client';
+    }
+
+    /** A name a certificate is made out to: a host's name in DNS, or an address. */
+    final class Named
+    {
+        private function __construct() {}
+
+        /**
+         * The host's name `name`: labels of letters, digits and hyphens joined by dots, the first of
+         * them `*` alone where another follows. A name in another script is written as its A-labels.
+         *
+         * @throws MadeError of `name` where it is not one
+         */
+        public static function dns(string $name): self {}
+
+        /**
+         * The address whose bytes are `octets`, as `inet_pton()` writes them.
+         *
+         * @throws ValueError where they are neither 4 nor 16 bytes
+         */
+        public static function address(string $octets): self {}
+    }
+
+    /**
+     * A certificate to be made, signed by its own key, written byte by byte as every language writes
+     * it. Each method answers a certificate asked anew.
+     */
+    final class SelfSigned
+    {
+        /** The first second a certificate's date is written for. */
+        public const int FIRST_SECOND = -62167219200;
+
+        /** The last second a certificate's date is written for, which RFC 5280 gives one with no end. */
+        public const int LAST_SECOND = 253402300799;
+
+        /** The most characters of a common name. */
+        public const int MOST_COMMON_NAME = 64;
+
+        private function __construct() {}
+
+        /**
+         * A certificate made out to `names`, in their order, for a server, holding from the Unix
+         * epoch to {@see SelfSigned::LAST_SECOND}.
+         *
+         * @param list<Named> $names
+         *
+         * @throws MadeError of `no_name` where there is none
+         * @throws TypeError where one of them is no Named
+         */
+        public static function of(array $names): self {}
+
+        /** @throws MadeError of `common_name` where it is empty, too long or holds a control character */
+        public function withCommonName(string $name): self {}
+
+        /**
+         * The same certificate, holding from the second `not_before` to the second `not_after`, both
+         * included, in seconds since the Unix epoch.
+         *
+         * @throws MadeError of `dates`
+         */
+        public function holding(int $not_before, int $not_after): self {}
+
+        /**
+         * The same certificate, its key for `purposes`, and for no purpose named where there is none.
+         *
+         * @param list<Purpose> $purposes
+         *
+         * @throws TypeError where one of them is no Purpose
+         */
+        public function forPurposes(array $purposes): self {}
+
+        /** The same certificate, signed under `algorithm`, which must fit the key. */
+        public function signedUnder(Algorithm $algorithm): self {}
+
+        /**
+         * The certificate, signed by `key`, which it is made for.
+         *
+         * @throws MadeError of `algorithm` where the algorithm does not fit the key
+         * @throws CryptoError where the key is refused
+         * @throws X509Error of `too_large` where it would be larger than a certificate is read from
+         */
+        public function sign(#[SensitiveParameter] PrivateKey $key): Certificate {}
+    }
+
+    /** Why a certificate is not read, by the name each has in every language. */
+    enum X509Reason: string
+    {
+        /** It is longer than is read, or carries more extensions or attributes of a name. */
+        case TooLarge = 'too_large';
+
+        /** It is not one certificate in DER with nothing after it. */
+        case Malformed = 'malformed';
+
+        /** Its key is not one {@see PublicKey} reads. */
+        case UnreadableKey = 'unreadable_key';
+
+        /** Read strictly, its serial number is negative. */
+        case NegativeSerial = 'negative_serial';
+
+        /** Read strictly, it names ECDSA with a NULL parameter. */
+        case NullParameters = 'null_parameters';
+    }
+
+    /**
+     * A certificate that is not read: why. Only the extension makes one. Where the extension carries
+     * `problem`, it explains itself as the problem its caller sees.
+     */
+    final class X509Error extends InvalidArgumentException implements Explain
+    {
+        /** Why the certificate is not read. */
+        public readonly X509Reason $reason;
+
+        private function __construct() {}
+
+        public function reason(): X509Reason {}
+
+        /** Why, in `snake_case`: the name of the reason, the same in every language. */
+        public function kind(): string {}
+
+        /** This refusal, explained as the problem `code`, with its message as the detail. */
+        public function explain(Code $code): Problem {}
+    }
+
+    /** Why a chain does not vouch for its key, in the order the rules are asked. */
+    enum ChainReason: string
+    {
+        /** It holds no certificate. PHP reserves `Empty`, so the case is named for what it says. */
+        case NoCertificate = 'empty';
+
+        /** It holds more than {@see Certificate::MOST_CHAIN} certificates. */
+        case TooLong = 'too_long';
+
+        /** A certificate marks critical an extension that is not understood. */
+        case CriticalExtension = 'critical_extension';
+
+        /** A certificate does not hold at the moment of checking. */
+        case OutOfDate = 'out_of_date';
+
+        /** A certificate is not issued under the name of the next one. */
+        case Unlinked = 'unlinked';
+
+        /** A certificate that signed another is not an authority, or may not sign certificates. */
+        case NotAnAuthority = 'not_an_authority';
+
+        /** An authority signed below more authorities than its path allows. */
+        case PathTooLong = 'path_too_long';
+
+        /** A certificate is signed under an algorithm that is not accepted or does not fit. */
+        case UnacceptedAlgorithm = 'unaccepted_algorithm';
+
+        /** A certificate's signature is not its issuer's. */
+        case Unsigned = 'unsigned';
+
+        /** The last certificate is signed by none of the roots. */
+        case NoRoot = 'no_root';
+    }
+
+    /**
+     * A chain that does not vouch for its key: why, by the first rule it breaks. Only the extension
+     * makes one. Where the extension carries `problem`, it explains itself as the problem its caller
+     * sees.
+     */
+    final class ChainError extends RuntimeException implements Explain
+    {
+        /** Why the chain does not vouch for its key. */
+        public readonly ChainReason $reason;
+
+        private function __construct() {}
+
+        public function reason(): ChainReason {}
+
+        /** Why, in `snake_case`: the name of the reason, the same in every language. */
+        public function kind(): string {}
+
+        /** This refusal, explained as the problem `code`, with its message as the detail. */
+        public function explain(Code $code): Problem {}
+    }
+
+    /** Why a certificate is not made, in the order they are asked. */
+    enum MadeReason: string
+    {
+        /** It is made out to no name and no address. */
+        case NoName = 'no_name';
+
+        /** A name is not one a certificate is made out to in DNS. */
+        case Name = 'name';
+
+        /** The common name is empty, too long, or holds a control character. */
+        case CommonName = 'common_name';
+
+        /** A date is outside the years a certificate is written for, or the first is after the last. */
+        case Dates = 'dates';
+
+        /** The algorithm is not one a certificate is signed under here, or does not fit the key. */
+        case Algorithm = 'algorithm';
+    }
+
+    /**
+     * A certificate that is not made: why. A certificate that would not be read is an
+     * {@see X509Error}, and a key the signer refuses a {@see CryptoError}. Only the extension makes
+     * one. Where the extension carries `problem`, it explains itself as the problem its caller sees.
+     */
+    final class MadeError extends InvalidArgumentException implements Explain
+    {
+        /** Why the certificate is not made. */
+        public readonly MadeReason $reason;
+
+        private function __construct() {}
+
+        public function reason(): MadeReason {}
+
+        /** Why, in `snake_case`: the name of the reason, the same in every language. */
+        public function kind(): string {}
+
+        /** This refusal, explained as the problem `code`, with its message as the detail. */
+        public function explain(Code $code): Problem {}
+    }
+}
