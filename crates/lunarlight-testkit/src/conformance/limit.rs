@@ -249,15 +249,17 @@ async fn a_window_lets_what_it_holds_through_and_starts_again_at_the_next<K: Kv>
     for left in (0..BURST).rev() {
         let verdict = goes(&limiter, &limit, "a").await?;
         ensure(verdict.admitted(), "a request a window holds was refused")?;
-        let counted = verdict.remaining() == left && verdict.full_in() == MINUTE;
+        let counted = verdict.remaining() == left;
         ensure(counted, "a request a window holds left another count")?;
+        let ends = verdict.full_in() == MINUTE;
+        ensure(ends, "a window's request was told another end")?;
     }
     clock.advance(MINUTE);
     let again = goes(&limiter, &limit, "a").await?;
-    ensure(
-        again.admitted() && again.remaining() == BURST.saturating_sub(1),
-        "the next window did not start from none",
-    )
+    let opened = again.admitted();
+    ensure(opened, "the next window refused its first request")?;
+    let anew = again.remaining() == BURST.saturating_sub(1);
+    ensure(anew, "the next window did not start from none")
 }
 
 async fn a_window_refuses_the_rest_until_it_ends_and_says_its_first_refusal_once<K: Kv>(
@@ -271,24 +273,18 @@ async fn a_window_refuses_the_rest_until_it_ends_and_says_its_first_refusal_once
     clock.advance(Duration::from_secs(15));
     let refused = goes(&limiter, &limit, "a").await?;
     ensure(!refused.admitted(), "a request past a window's count went")?;
-    ensure(
-        refused.wait() == Some(Duration::from_secs(45)),
-        "a request past a window's count was told another wait than its end",
-    )?;
-    ensure(
-        refused.first(),
-        "a window's first refusal was not said to be",
-    )?;
+    let waits = refused.wait() == Some(Duration::from_secs(45));
+    ensure(waits, "a refusal was told to wait past its window")?;
+    let first = refused.first();
+    ensure(first, "a window's first refusal was not said to be")?;
     let again = goes(&limiter, &limit, "a").await?;
-    ensure(
-        !again.admitted() && !again.first(),
-        "a window's second refusal was said to be its first",
-    )?;
+    let went = again.admitted();
+    ensure(!went, "a second request past a window's count went")?;
+    let told = again.first();
+    ensure(!told, "a window's second refusal was said to be first")?;
     clock.advance(Duration::from_secs(45));
-    ensure(
-        goes(&limiter, &limit, "a").await?.admitted(),
-        "a request was refused after its window ended",
-    )
+    let after = goes(&limiter, &limit, "a").await?.admitted();
+    ensure(after, "a request was refused after its window ended")
 }
 
 /// How many of `verdicts` were said to be the first refusal of a window.
@@ -307,16 +303,19 @@ async fn of_isolates_that_take_a_window_at_once_no_more_go_and_one_is_first<K: K
     let limit = window("raced");
     let chain = [(&limit, "a")];
     let asked = together((0..ISOLATES).map(|_| limiter.admit(&chain, 1))).await;
-    let first = firsts(&asked);
-    ensure(
-        admitted(asked)? == BURST,
-        "other than a window's count went of the isolates that asked at once",
-    )?;
-    ensure(
-        first == 1,
-        "other than one of the isolates refused at once was told it was first",
-    )
+    let first = firsts(&asked) == 1;
+    let counted = admitted(asked)? == BURST;
+    ensure(counted, PAST_COUNT)?;
+    ensure(first, FIRST)
 }
+
+/// Why a case fails where more or fewer isolates that took a window at
+/// once went than it holds.
+const PAST_COUNT: &str = "other than a window's count went of the isolates that asked at once";
+
+/// Why a case fails where other than one isolate of those refused at once
+/// is told it was the first.
+const FIRST: &str = "other than one of the isolates refused at once was told it was first";
 
 async fn of_isolates_refused_at_once_one_marks_the_window_first<K: Kv>(
     kv: &K,
@@ -328,15 +327,10 @@ async fn of_isolates_refused_at_once_one_marks_the_window_first<K: Kv>(
     ensure(whole, "all a window holds at once was refused")?;
     let chain = [(&limit, "a")];
     let asked = together((0..ISOLATES).map(|_| limiter.admit(&chain, 1))).await;
-    let first = firsts(&asked);
-    ensure(
-        admitted(asked)? == 0,
-        "a request went of a window that held no more",
-    )?;
-    ensure(
-        first == 1,
-        "other than one of the isolates refused at once was told it was first",
-    )
+    let first = firsts(&asked) == 1;
+    let none = admitted(asked)? == 0;
+    ensure(none, "a request went of a window that held no more")?;
+    ensure(first, FIRST)
 }
 
 async fn a_window_that_ended_is_given_nothing_back<K: Kv>(kv: &K) -> Result<(), Failure> {
@@ -362,18 +356,13 @@ async fn a_window_that_ended_is_given_nothing_back<K: Kv>(kv: &K) -> Result<(), 
     };
     let interleaved = Limiter::new(&between, &clock, key(&["window-ended"]));
     let refused = interleaved.admit(&[(&limit, "a"), (&each, "a")], 1).await?;
-    ensure(
-        !refused.admitted() && refused.limit() == Some(1),
-        "the empty bucket did not refuse the chain",
-    )?;
-    ensure(
-        between.took.load(Ordering::SeqCst),
-        "the other isolate did not take from the next window",
-    )?;
-    ensure(
-        goes(&other, &limit, "a").await?.remaining() == BURST.saturating_sub(2),
-        "a window that ended was given back to the next one",
-    )
+    ensure(!refused.admitted(), "a chain went past an empty bucket")?;
+    let by_it = refused.limit() == Some(1);
+    ensure(by_it, "the empty bucket did not refuse the chain")?;
+    let took = between.took.load(Ordering::SeqCst);
+    ensure(took, "the other isolate did not take from the next window")?;
+    let kept = goes(&other, &limit, "a").await?.remaining() == BURST.saturating_sub(2);
+    ensure(kept, "a window that ended was given back to the next one")
 }
 
 async fn a_window_that_ended_is_swept_away<K: Kv>(kv: &K) -> Result<(), Failure> {
@@ -389,12 +378,11 @@ async fn a_window_that_ended_is_swept_away<K: Kv>(kv: &K) -> Result<(), Failure>
     ensure(swept, "other than the window that ended was swept")?;
     let once = limiter.sweep(&limit).await? == 0;
     ensure(once, "a swept window was swept again")?;
+    let anew = goes(&limiter, &limit, "a").await?.remaining() == BURST.saturating_sub(1);
+    ensure(anew, "a swept subject did not start from none")?;
+    let kept = goes(&limiter, &limit, "b").await?.remaining() == BURST.saturating_sub(2);
     ensure(
-        goes(&limiter, &limit, "a").await?.remaining() == BURST.saturating_sub(1),
-        "a swept subject did not start from none",
-    )?;
-    ensure(
-        goes(&limiter, &limit, "b").await?.remaining() == BURST.saturating_sub(2),
+        kept,
         "a window that had not ended lost its count to a sweep",
     )
 }

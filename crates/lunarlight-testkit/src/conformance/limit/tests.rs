@@ -124,3 +124,43 @@ fn each_flaw_fails_the_case_that_is_about_it() {
         }
     }
 }
+
+/// A store between two steps of an isolate hands every call on, and lets
+/// the other isolate take its turn before the call it is due before alone.
+#[test]
+fn a_store_between_two_steps_hands_each_call_on() {
+    let kv = FakeKv::default();
+    let clock = FakeClock::at(start());
+    let other = Limiter::new(&kv, &clock, key(&["between"]));
+    let limit = window("between");
+    let between = Between {
+        kv: &kv,
+        calls: AtomicUsize::new(0),
+        at: 2,
+        took: AtomicBool::new(false),
+        other: &other,
+        limit: &limit,
+    };
+    let held = key(&["between", "held"]);
+    let stamp = finished(between.set_if(&held, b"1".to_vec(), None))
+        .unwrap()
+        .unwrap();
+    let listed = finished(between.list(&key(&["between"]))).unwrap();
+    assert_eq!(
+        listed.iter().map(|pair| &pair.key).collect::<Vec<_>>(),
+        [&held]
+    );
+    assert!(!between.took.load(Ordering::SeqCst));
+    let other_turn = finished(between.delete_if(&held, stamp.clone())).unwrap();
+    assert!(
+        other_turn,
+        "the key is deleted where its stamp is the one held"
+    );
+    assert!(
+        between.took.load(Ordering::SeqCst),
+        "the other took its turn"
+    );
+    assert_eq!(finished(between.get(&held)).unwrap(), None);
+    assert!(!finished(between.delete_if(&held, stamp)).unwrap());
+    assert_eq!(between.calls.load(Ordering::SeqCst), 5);
+}
