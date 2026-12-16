@@ -1,0 +1,14 @@
+{
+  "component": "moth",
+  "case": "audit/before-the-epoch",
+  "input": {
+    "actor": "user:7",
+    "action": "note.delete",
+    "target": "note:12",
+    "at": "1969-12-31T23:59:59.999999999Z",
+    "drawn": "0000000000000000"
+  },
+  "expect": {
+    "error": "clock"
+  }
+}

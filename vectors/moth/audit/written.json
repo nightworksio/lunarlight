@@ -1,0 +1,20 @@
+{
+  "component": "moth",
+  "case": "audit/written",
+  "input": {
+    "actor": "user:7",
+    "action": "note.delete",
+    "target": "note:12",
+    "at": "2026-12-16T09:00:00Z",
+    "drawn": "ab010203040506ef"
+  },
+  "expect": {
+    "ok": {
+      "key": [
+        "01797411600000000000",
+        "ab010203040506ef"
+      ],
+      "value": "{\"actor\":\"user:7\",\"action\":\"note.delete\",\"target\":\"note:12\",\"at\":\"01797411600000000000\"}"
+    }
+  }
+}

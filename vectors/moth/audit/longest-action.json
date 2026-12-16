@@ -1,0 +1,20 @@
+{
+  "component": "moth",
+  "case": "audit/longest-action",
+  "input": {
+    "actor": "user:7",
+    "action": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "target": "note:12",
+    "at": "2026-12-16T09:00:00Z",
+    "drawn": "0000000000000000"
+  },
+  "expect": {
+    "ok": {
+      "key": [
+        "01797411600000000000",
+        "0000000000000000"
+      ],
+      "value": "{\"actor\":\"user:7\",\"action\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"target\":\"note:12\",\"at\":\"01797411600000000000\"}"
+    }
+  }
+}

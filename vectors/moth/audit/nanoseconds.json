@@ -1,0 +1,20 @@
+{
+  "component": "moth",
+  "case": "audit/nanoseconds",
+  "input": {
+    "actor": "user:7",
+    "action": "sign-in",
+    "target": "",
+    "at": "2026-12-16T09:00:00.000000001Z",
+    "drawn": "0102030405060708"
+  },
+  "expect": {
+    "ok": {
+      "key": [
+        "01797411600000000001",
+        "0102030405060708"
+      ],
+      "value": "{\"actor\":\"user:7\",\"action\":\"sign-in\",\"target\":\"\",\"at\":\"01797411600000000001\"}"
+    }
+  }
+}

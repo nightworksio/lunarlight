@@ -1,0 +1,15 @@
+{
+  "component": "moth",
+  "case": "audit/control-in-target",
+  "input": {
+    "actor": "user:7",
+    "action": "note.delete",
+    "target": "note:12\n",
+    "at": "2026-12-16T09:00:00Z",
+    "drawn": "0000000000000000"
+  },
+  "expect": {
+    "error": "control",
+    "field": "target"
+  }
+}
