@@ -1,0 +1,34 @@
+{
+  "name": "@nightworksio/lunarlight-hls",
+  "description": "HLS playlists read within bounds, every address in them found and resolved, and the addresses rewritten with nothing else changed, as the Rust crate reads and rewrites them",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/hls"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. hls/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-http": "workspace:^",
+    "@nightworksio/lunarlight-lines": "workspace:^",
+    "@nightworksio/lunarlight-secret": "workspace:^"
+  }
+}

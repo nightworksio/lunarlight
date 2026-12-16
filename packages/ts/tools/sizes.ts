@@ -175,6 +175,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and for a word, which the walk keeps two places for, and white space is `bytes`'.
     glob: 5_500,
     handoff: 800,
+    // A playlist read line by line within its limits, the known tags with their forms and the
+    // attributes that are addresses, an attribute list split by its grammar, the types a value is
+    // read as, variables defined and their references replaced within a budget, and a rewrite of
+    // the addresses checked to read back; UTF-8 and the refusal on its line are `bytes`', a
+    // reference resolved and a query decoded `http`'s, the lines `lines`' and the address held
+    // as a secret `secret`'s.
+    hls: 5_800,
     // Addresses and ranges read step for step as the Rust crate reads them, IANA's special-purpose
     // registries, whole, which are near 900 of it, and whether an address is public.
     ip: 3_800,
