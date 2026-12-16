@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "base64url/decode-into/one-byte-short",
+  "input": {
+    "text": "-_8",
+    "room": 1
+  },
+  "expect": {
+    "ok": null
+  }
+}

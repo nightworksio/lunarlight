@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "base64url/decode-into/in-the-standard-alphabet",
+  "input": {
+    "text": "+/8",
+    "room": 8
+  },
+  "expect": {
+    "ok": null
+  }
+}
