@@ -87,10 +87,7 @@ impl Link {
     /// does.
     #[php(getter)]
     pub fn get_relations(&self) -> PhpResult<Vec<String>> {
-        Ok(held(self.0.as_ref())?
-            .relations()
-            .map(str::to_owned)
-            .collect())
+        relations(self.0.as_ref())
     }
 
     /// Its target, as written and unresolved.
@@ -108,7 +105,7 @@ impl Link {
     ///
     /// As `relations`.
     pub fn is(&self, relation: &str) -> PhpResult<bool> {
-        Ok(held(self.0.as_ref())?.is(relation))
+        is(self.0.as_ref(), relation)
     }
 
     /// The value of its parameter `name`, in any case, or `null`.
@@ -117,10 +114,7 @@ impl Link {
     ///
     /// As `relations`.
     pub fn parameter(&self, name: &str) -> PhpResult<Option<SecretText>> {
-        Ok(held(self.0.as_ref())?
-            .parameter(name)
-            .cloned()
-            .map(secret_text))
+        parameter(self.0.as_ref(), name)
     }
 
     /// Each parameter, its name in lower case and its value, empty where
@@ -130,11 +124,7 @@ impl Link {
     ///
     /// As `relations`, and memory for the list.
     pub fn parameters(&self) -> PhpResult<ZBox<ZendHashTable>> {
-        listed(
-            held(self.0.as_ref())?
-                .parameters()
-                .map(|(name, value)| (name.clone(), secret_text(value.clone()))),
-        )
+        parameters(self.0.as_ref())
     }
 
     /// What a dump shows of it: its relations and the names of its
@@ -144,8 +134,7 @@ impl Link {
     ///
     /// As `relations`, and memory for the array.
     pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
-        let link = held(self.0.as_ref())?;
-        shown(link.relations(), link.parameters())
+        shown(self.0.as_ref())
     }
 }
 
@@ -175,10 +164,7 @@ impl WrittenLink {
     /// does.
     #[php(getter)]
     pub fn get_relations(&self) -> PhpResult<Vec<String>> {
-        Ok(held(self.0.as_ref())?
-            .relations()
-            .map(str::to_owned)
-            .collect())
+        relations(self.0.as_ref())
     }
 
     /// Its target as written, unchecked: the caller judges it.
@@ -198,7 +184,7 @@ impl WrittenLink {
     ///
     /// As `relations`.
     pub fn is(&self, relation: &str) -> PhpResult<bool> {
-        Ok(held(self.0.as_ref())?.is(relation))
+        is(self.0.as_ref(), relation)
     }
 
     /// The value of its parameter `name`, in any case, or `null`.
@@ -207,10 +193,7 @@ impl WrittenLink {
     ///
     /// As `relations`.
     pub fn parameter(&self, name: &str) -> PhpResult<Option<SecretText>> {
-        Ok(held(self.0.as_ref())?
-            .parameter(name)
-            .cloned()
-            .map(secret_text))
+        parameter(self.0.as_ref(), name)
     }
 
     /// Each parameter, its name in lower case and its value, in order.
@@ -219,11 +202,7 @@ impl WrittenLink {
     ///
     /// As `relations`, and memory for the list.
     pub fn parameters(&self) -> PhpResult<ZBox<ZendHashTable>> {
-        listed(
-            held(self.0.as_ref())?
-                .parameters()
-                .map(|(name, value)| (name.clone(), secret_text(value.clone()))),
-        )
+        parameters(self.0.as_ref())
     }
 
     /// What a dump shows of it: its relations and the names of its
@@ -233,24 +212,120 @@ impl WrittenLink {
     ///
     /// As `relations`, and memory for the array.
     pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
-        let link = held(self.0.as_ref())?;
-        shown(link.relations(), link.parameters())
+        shown(self.0.as_ref())
     }
 }
 
-/// What a dump shows of a link of `relations` and `parameters`.
-fn shown<'l>(
-    relations: impl Iterator<Item = &'l str>,
-    parameters: impl Iterator<Item = &'l (String, lunarlight_secret::SecretText)>,
-) -> PhpResult<ZBox<ZendHashTable>> {
+/// What a `Link` and a `WrittenLink` both are: the crate's two links,
+/// whose relations and parameters PHP reads the same way.
+trait Linked {
+    /// Its relations, in order.
+    fn relations(&self) -> impl Iterator<Item = &str>;
+
+    /// Whether `relation` is one of its relations, in any case.
+    fn is(&self, relation: &str) -> bool;
+
+    /// The value of its parameter `name`, in any case.
+    fn parameter(&self, name: &str) -> Option<&lunarlight_secret::SecretText>;
+
+    /// Each parameter, its name in lower case and its value, in order.
+    fn parameters(&self) -> std::slice::Iter<'_, (String, lunarlight_secret::SecretText)>;
+}
+
+impl Linked for lunarlight_http::Link {
+    fn relations(&self) -> impl Iterator<Item = &str> {
+        Self::relations(self)
+    }
+
+    fn is(&self, relation: &str) -> bool {
+        Self::is(self, relation)
+    }
+
+    fn parameter(&self, name: &str) -> Option<&lunarlight_secret::SecretText> {
+        Self::parameter(self, name)
+    }
+
+    fn parameters(&self) -> std::slice::Iter<'_, (String, lunarlight_secret::SecretText)> {
+        Self::parameters(self)
+    }
+}
+
+impl Linked for lunarlight_http::WrittenLink {
+    fn relations(&self) -> impl Iterator<Item = &str> {
+        Self::relations(self)
+    }
+
+    fn is(&self, relation: &str) -> bool {
+        Self::is(self, relation)
+    }
+
+    fn parameter(&self, name: &str) -> Option<&lunarlight_secret::SecretText> {
+        Self::parameter(self, name)
+    }
+
+    fn parameters(&self) -> std::slice::Iter<'_, (String, lunarlight_secret::SecretText)> {
+        Self::parameters(self)
+    }
+}
+
+/// The relations of the link `link` holds.
+///
+/// # Errors
+///
+/// As `held()`.
+fn relations(link: Option<&impl Linked>) -> PhpResult<Vec<String>> {
+    Ok(held(link)?.relations().map(str::to_owned).collect())
+}
+
+/// Whether `relation` is one of the relations of the link `link` holds.
+///
+/// # Errors
+///
+/// As `held()`.
+fn is(link: Option<&impl Linked>, relation: &str) -> PhpResult<bool> {
+    Ok(held(link)?.is(relation))
+}
+
+/// The value of the parameter `name` of the link `link` holds.
+///
+/// # Errors
+///
+/// As `held()`.
+fn parameter(link: Option<&impl Linked>, name: &str) -> PhpResult<Option<SecretText>> {
+    Ok(held(link)?.parameter(name).cloned().map(secret_text))
+}
+
+/// Each parameter of the link `link` holds, as PHP lists them.
+///
+/// # Errors
+///
+/// As `held()`, and memory for the list.
+fn parameters(link: Option<&impl Linked>) -> PhpResult<ZBox<ZendHashTable>> {
+    listed(
+        held(link)?
+            .parameters()
+            .map(|(name, value)| (name.clone(), secret_text(value.clone()))),
+    )
+}
+
+/// What a dump shows of the link `link` holds: its relations and the names
+/// of its parameters.
+///
+/// # Errors
+///
+/// As `held()`, and memory for the array.
+fn shown(link: Option<&impl Linked>) -> PhpResult<ZBox<ZendHashTable>> {
+    let link = held(link)?;
     let mut shown = ZendHashTable::new();
     shown.insert(
         "relations",
-        relations.map(str::to_owned).collect::<Vec<_>>(),
+        link.relations().map(str::to_owned).collect::<Vec<_>>(),
     )?;
     shown.insert(
         "parameters",
-        parameters.map(|(name, _)| name.clone()).collect::<Vec<_>>(),
+        link.parameters()
+            .map(|(name, _)| name.clone())
+            .collect::<Vec<_>>(),
     )?;
     Ok(shown)
 }
