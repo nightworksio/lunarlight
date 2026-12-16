@@ -18,6 +18,14 @@
 # `continue-on-error`, every job passes and the workflow's outputs say how
 # each tier ended, for a workflow that holds the kit to a project meant to
 # fail it.
+#
+# The tiers run the kit's scripts and actions themselves, not
+# lunarlight-check, which packs the same scripts and runs them the same
+# way, so each tier's logic has the one home either way. The command is
+# installed only as a check-v release pinned by its SHA-256, and Lunarlight's
+# own gate, which runs this workflow, is what a release waits on: a tier
+# that called it would check each commit with the command of an older one,
+# and the commit that changes a script with the script as it was.
 name: kit-rust
 
 on:
