@@ -2,10 +2,12 @@
 //! Fastly Compute's dynamic backends.
 //!
 //! `client` is an [`Http`](lunarlight_http::Http) that checks every request
-//! against a [`Policy`](lunarlight_egress::Policy) before it is sent. It
-//! exists where a Compute service runs (`wasm32-wasip1`), and sends through a
-//! backend it makes for each origin and each pair of limits, with the
-//! `fastly` crate (<https://docs.rs/fastly/0.13.3/fastly/backend/struct.BackendBuilder.html>).
+//! against a [`Policy`](lunarlight_egress::Policy) before it is sent.
+//!
+//! It exists where a Compute service runs (`wasm32-wasip1`), and sends
+//! through a backend it makes for each origin and each pair of limits, with
+//! the `fastly` crate
+//! (<https://docs.rs/fastly/0.13.3/fastly/backend/struct.BackendBuilder.html>).
 //! Anywhere else this crate holds nothing a program can call.
 //!
 //! The service has to be allowed dynamic backends, which Fastly turns on
@@ -34,22 +36,26 @@
 //!
 //! A backend is made once in a service's run for each origin and each pair
 //! of limits, named by all of them, `1000ms 30000ms https://api.example:443`,
-//! and found by that name after that. It connects to the host and port of
-//! the URL, sends that host as `Host`, and over HTTPS checks the
-//! certificate against the host and names a domain in the handshake. Every
-//! request is passed to the service, so no answer is taken from Fastly's
-//! cache, and none is kept there.
+//! and found by that name after that.
+//!
+//! It connects to the host and port of the URL, sends that host as `Host`,
+//! and over HTTPS checks the certificate against the host and names a
+//! domain in the handshake. Every request is passed to the service, so no
+//! answer is taken from Fastly's cache, and none is kept there.
 //!
 //! A backend found by its name is asked where it leads and what it sends
 //! as `Host` before it is used: one that another part of the service made
 //! under the name, and that leads to another origin or sends another
-//! `Host`, is refused. One of the service's settings under the name is
-//! refused whatever it tells, as Fastly does not tell how a backend checks
-//! a certificate or what it names in the handshake. A backend another part
-//! of the program made under the name is trusted on those two, and on how
-//! long it waits: Viceroy does not tell a backend's timeouts, Fastly's SDK
-//! ends the program where a host does not, and the limits lead the name,
-//! so a backend found by it was made with them.
+//! `Host`, is refused.
+//!
+//! One of the service's settings under the name is refused whatever it
+//! tells, as Fastly does not tell how a backend checks a certificate or
+//! what it names in the handshake.
+//!
+//! A backend another part of the program made under the name is trusted on
+//! those two, and on how long it waits: Viceroy does not tell a backend's
+//! timeouts, Fastly's SDK ends the program where a host does not, and the
+//! limits lead the name, so a backend found by it was made with them.
 //!
 //! # Waiting
 //!
