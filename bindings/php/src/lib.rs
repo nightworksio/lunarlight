@@ -29,6 +29,7 @@
 //!   took of a path and the path written back from it, and paths kept
 //!   below their root;
 //! - `http`: HTTP's values, from headers and credentials to byte ranges;
+//! - `ident`: identifiers a business is given, each read in its one form;
 //! - `ip`: IP addresses and the ranges they are listed in, each read one
 //!   way and written one way;
 //! - `json`: JSON read into a tree that knows the bytes of every value,
@@ -74,7 +75,7 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `codegen`, `crawl`, `crypto`, `csv`, `glob`, `http`, `ip`, `json`, `jsonld`, `named`,
+//! `cbor`, `clock`, `codegen`, `crawl`, `crypto`, `csv`, `glob`, `http`, `ident`, `ip`, `json`, `jsonld`, `named`,
 //! `problem`, `schedule`, `shown`, `sse`, `units` or `yaml`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
@@ -119,6 +120,7 @@ mod bridged;
     feature = "codegen",
     feature = "crypto",
     feature = "glob",
+    feature = "ident",
     feature = "ip",
     feature = "locale",
     feature = "schedule",
@@ -147,6 +149,7 @@ mod csv;
     feature = "crawl",
     feature = "csv",
     feature = "glob",
+    feature = "ident",
     feature = "ip",
     feature = "locale",
     feature = "messageformat",
@@ -163,6 +166,7 @@ mod entries;
     feature = "cbor",
     feature = "codegen",
     feature = "glob",
+    feature = "ident",
     feature = "ip",
     feature = "schedule",
     feature = "units",
@@ -177,6 +181,7 @@ mod enumeration;
     feature = "crawl",
     feature = "csv",
     feature = "glob",
+    feature = "ident",
     feature = "ip",
     feature = "locale",
     feature = "messageformat",
@@ -195,6 +200,8 @@ mod fault;
 mod glob;
 #[cfg(feature = "http")]
 mod http;
+#[cfg(feature = "ident")]
+mod ident;
 #[cfg(any(feature = "messageformat", feature = "secret", feature = "webhook"))]
 mod interface;
 #[cfg(feature = "ip")]
@@ -240,7 +247,7 @@ mod problem;
 mod property;
 #[cfg(feature = "redact")]
 mod redact;
-#[cfg(any(feature = "cbor", feature = "ip", feature = "units"))]
+#[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]
 mod says;
 #[cfg(feature = "schedule")]
 mod schedule;
@@ -260,6 +267,7 @@ mod statement;
     feature = "crypto",
     feature = "csv",
     feature = "glob",
+    feature = "ident",
     feature = "ip",
     feature = "locale",
     feature = "messageformat",

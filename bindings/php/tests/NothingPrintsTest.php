@@ -616,6 +616,7 @@ final class NothingPrintsTest extends TestCase
             ...RedactPrintsNothingTest::made(),
             ...WebhookPrintsNothingTest::made(),
             ...HttpPrintsNothingTest::made(),
+            ...IdentPrintsNothingTest::made(),
         ]);
         sort($made);
         $registered = array_values(array_filter(

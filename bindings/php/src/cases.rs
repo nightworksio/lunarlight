@@ -32,6 +32,7 @@ use ext_php_rs::{args::Arg, convert::FromZval};
     feature = "cbor",
     feature = "codegen",
     feature = "crypto",
+    feature = "ident",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -42,6 +43,7 @@ use ext_php_rs::{convert::FromZendObject, zend::ExecuteData};
     feature = "cbor",
     feature = "codegen",
     feature = "crypto",
+    feature = "ident",
     feature = "ip",
     feature = "locale",
     feature = "statement",
@@ -58,18 +60,8 @@ use ext_php_rs::{
     feature = "cbor",
     feature = "codegen",
     feature = "crypto",
-    feature = "ip",
-    feature = "locale",
-    feature = "units",
-    feature = "webhook"
-))]
-use crate::failure;
-
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crypto",
     feature = "glob",
+    feature = "ident",
     feature = "ip",
     feature = "schedule",
     feature = "units",
@@ -139,6 +131,7 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
     feature = "cbor",
     feature = "codegen",
     feature = "crypto",
+    feature = "ident",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -153,7 +146,7 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
 pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> PhpResult<T> {
     // Made before it is known to be needed, as PHP calls a method of a case
     // on a case, and a closure for it would be code no call runs.
-    let none = failure::failed("a method of a case", "it was called on none");
+    let none = crate::failure::failed("a method of a case", "it was called on none");
     let case = call
         .get_self()
         .and_then(|case| T::from_zend_object(case).ok());
@@ -233,6 +226,7 @@ pub(crate) fn invalid(name: &str) -> PhpException {
     feature = "cbor",
     feature = "codegen",
     feature = "crypto",
+    feature = "ident",
     feature = "ip",
     feature = "locale",
     feature = "statement",

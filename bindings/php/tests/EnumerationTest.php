@@ -23,6 +23,7 @@ final class EnumerationTest extends TestCase
             'Lunarlight\Cbor\Reason: no constructor, 0 constants',
             'Lunarlight\Cbor\Shape: no constructor, 0 constants',
             'Lunarlight\Glob\Reason: no constructor, 0 constants',
+            'Lunarlight\Ident\Reason: no constructor, 0 constants',
             'Lunarlight\Ip\Reason: no constructor, 0 constants',
             'Lunarlight\Json\RpcFlaw: no constructor, 0 constants',
             'Lunarlight\Units\Reason: no constructor, 0 constants',

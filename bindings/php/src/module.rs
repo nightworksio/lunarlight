@@ -31,6 +31,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::glob::register(module);
     #[cfg(feature = "http")]
     let module = crate::http::register(module);
+    #[cfg(feature = "ident")]
+    let module = crate::ident::register(module);
     #[cfg(feature = "ip")]
     let module = crate::ip::register(module);
     #[cfg(feature = "json")]
@@ -71,7 +73,7 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::fault::tests(module);
     #[cfg(all(
         debug_assertions,
-        any(feature = "cbor", feature = "ip", feature = "units")
+        any(feature = "cbor", feature = "ident", feature = "ip", feature = "units")
     ))]
     let module = crate::enumeration::tests(module);
     module
@@ -115,6 +117,10 @@ fn started(kind: i32, module_number: i32) -> i32 {
         // them, which `#[php_enum]` refuses.
         #[cfg(feature = "http")]
         crate::http::startup,
+        // `ident`'s `Reason` has a case named `Empty`, a word of PHP's, which
+        // `#[php_enum]` refuses, and its enums have methods of their cases.
+        #[cfg(feature = "ident")]
+        crate::ident::startup,
         #[cfg(feature = "ip")]
         crate::ip::startup,
         #[cfg(feature = "locale")]

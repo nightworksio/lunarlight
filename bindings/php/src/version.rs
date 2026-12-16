@@ -29,6 +29,8 @@ const COMPONENTS: &[&str] = &[
     "GLOB",
     #[cfg(feature = "http")]
     "HTTP",
+    #[cfg(feature = "ident")]
+    "IDENT",
     #[cfg(feature = "ip")]
     "IP",
     #[cfg(feature = "json")]

@@ -150,6 +150,7 @@ impl Problem {
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
+    feature = "ident",
     feature = "json",
     feature = "jsonld",
     feature = "schedule",

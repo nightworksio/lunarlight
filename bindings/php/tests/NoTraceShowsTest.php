@@ -13,6 +13,7 @@ use Lunarlight\Codegen;
 use Lunarlight\Crypto;
 use Lunarlight\Csv;
 use Lunarlight\Http;
+use Lunarlight\Ident;
 use Lunarlight\Ip\Address;
 use Lunarlight\Ip\Range as IpRange;
 use Lunarlight\Json;
@@ -75,6 +76,21 @@ final class NoTraceShowsTest extends TestCase
                 static fn(): mixed => Breaker::fromArray(['failures' => self::SECRET, 'trips' => 0]),
             ],
             'a kept bucket of another member' => [static fn(): mixed => Bucket::fromArray([self::SECRET => 1])],
+            'a text that is no GTIN' => [static fn(): mixed => Ident\Gtin::read(self::SECRET)],
+            'a text that is no IBAN' => [static fn(): mixed => Ident\Iban::read('NL' . self::SECRET)],
+            'a text that is no KvK number' => [static fn(): mixed => Ident\Kvk::read(self::SECRET)],
+            'a text that is no postcode' => [static fn(): mixed => Ident\Postcode::read(self::SECRET)],
+            'a text that is no VAT number' => [static fn(): mixed => Ident\Vat::read('NL' . self::SECRET)],
+            'a text that is no VAT number of its country' => [
+                static fn(): mixed => Ident\Vat::readIn(Ident\Country::Netherlands, self::SECRET),
+            ],
+            'a text that is no phone number' => [static fn(): mixed => Ident\Phone::read('+' . self::SECRET)],
+            'a text that is no phone number where it is read' => [
+                static fn(): mixed => Ident\Phone::readIn(
+                    self::SECRET,
+                    Ident\Dialling::of(31) ?? throw new RuntimeException('a plan'),
+                ),
+            ],
             'a text that is no address' => [static fn(): mixed => Address::read(self::SECRET)],
             'a range whose prefix is no number' => [
                 static fn(): mixed => IpRange::read('192.0.2.0/' . self::SECRET),

@@ -105,6 +105,7 @@ pub(crate) fn named<T: Copy + RegisteredClass>(
 
 #[cfg(any(
     feature = "cbor",
+    feature = "ident",
     feature = "ip",
     feature = "json",
     feature = "schedule",
@@ -124,11 +125,11 @@ pub(crate) fn case_of<C: Copy, R: PartialEq<W>, W: ?Sized>(
 
 #[cfg(all(
     debug_assertions,
-    any(feature = "cbor", feature = "ip", feature = "units")
+    any(feature = "cbor", feature = "ident", feature = "ip", feature = "units")
 ))]
 mod declared;
 #[cfg(all(
     debug_assertions,
-    any(feature = "cbor", feature = "ip", feature = "units")
+    any(feature = "cbor", feature = "ident", feature = "ip", feature = "units")
 ))]
 pub(crate) use declared::tests;

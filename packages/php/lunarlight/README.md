@@ -17,15 +17,16 @@ composer require nightworksio/lunarlight
 `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`, `ip`, `units`,
 `redact`, `webhook`, `statement`, `locale`, `messageformat`, `json`,
 `csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
-`jsonld`, `trace` and `http`. A component too large for one file, or with a part
+`jsonld`, `trace`, `http` and `ident`. A component too large for one file, or with a part
 a build may leave out, has a file for each of its parts,
 `<component>-<part>.stub.php`: `crypto`'s are `crypto-hashes`,
 `crypto-sealing`, `crypto-keys`, `crypto-der`, `crypto-jose`,
 `crypto-x509`, `crypto-password`, `crypto-vapid` and `crypto-pkcs12`,
 whose classes the extension registers where its build carries
 `crypto-rustcrypto`, `http`'s are `http-headers`, `http-urls`,
-`http-ranges` and `http-cookies`, `redact`'s values learned are
-`redact-learned`, and `webhook`'s signing is `webhook-sign`, whose
+`http-ranges` and `http-cookies`, `ident`'s are `ident-error`,
+`ident-codes`, `ident-vat`, `ident-phone` and `ident-sums`, `redact`'s
+values learned are `redact-learned`, and `webhook`'s signing is `webhook-sign`, whose
 classes it registers where its build carries `webhook-sign`. Each declares the classes the extension
 registers for that component under their final names,
 `Lunarlight\<Component>\`, but for every class of `trace`, which are under

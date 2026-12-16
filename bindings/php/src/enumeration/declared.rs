@@ -30,6 +30,8 @@ extern "C" fn declared_beside_cases(_: &mut ExecuteData, answered: &mut Zval) {
             beside_cases::<crate::cbor::Shape>(),
             #[cfg(feature = "glob")]
             beside_cases::<crate::glob::Reason>(),
+            #[cfg(feature = "ident")]
+            beside_cases::<crate::ident::Reason>(),
             #[cfg(feature = "ip")]
             beside_cases::<crate::ip::Reason>(),
             #[cfg(feature = "json")]

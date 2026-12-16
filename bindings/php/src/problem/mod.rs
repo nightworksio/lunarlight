@@ -42,6 +42,7 @@ const _: fn(&(dyn Explain + 'static), &Code) -> Problem = <dyn Explain>::explain
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
+    feature = "ident",
     feature = "json",
     feature = "jsonld",
     feature = "schedule",

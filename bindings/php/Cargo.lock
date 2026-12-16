@@ -1475,6 +1475,7 @@ name = "lunarlight-ident"
 version = "0.0.0"
 dependencies = [
  "lunarlight-calendar",
+ "lunarlight-problem",
 ]
 
 [[package]]
@@ -1554,6 +1555,7 @@ dependencies = [
  "lunarlight-csv",
  "lunarlight-glob",
  "lunarlight-http",
+ "lunarlight-ident",
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-jsonld",
