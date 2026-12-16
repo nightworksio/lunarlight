@@ -67,6 +67,12 @@
       "sha256": "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43",
       "member": "zizmor"
     },
+    "typos": {
+      "version": "1.52.2",
+      "url": "https://github.com/crate-ci/typos/releases/download/v{version}/typos-v{version}-x86_64-unknown-linux-musl.tar.gz",
+      "sha256": "3b13d1291281d39d01822e54035636487a7a0f228e70097899b1e33aeb0e7e93",
+      "member": "./typos"
+    },
     "wasmtime": {
       "version": "51.0.1",
       "url": "https://github.com/bytecodealliance/wasmtime/releases/download/v{version}/wasmtime-v{version}-x86_64-linux.tar.xz",
