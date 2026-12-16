@@ -74,7 +74,7 @@ test.each([
     ['LONGEST_EDGE', block.LONGEST_EDGE],
     ['MARGIN_SECONDS', Learned.MARGIN],
     ['RETAINED_SECONDS', Learned.RETAINED],
-    ['CROWDED', Learned.CROWDED],
+    ['MANY_VALUES', Learned.MANY_VALUES],
 ])('the Rust crate has the same %s', (name, value) => {
     expect(value).toEqual(rust[name]);
 });

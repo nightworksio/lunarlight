@@ -59,11 +59,11 @@ export class Learned {
      * How many values are many unless the caller says otherwise: past it, every value is still held
      * and removed, and {@link Learned.crowded} says so once.
      */
-    static readonly CROWDED = 4096;
+    static readonly MANY_VALUES = 4096;
 
     readonly #rules: Options;
     readonly #shortest: number;
-    #many: number = Learned.CROWDED;
+    #many: number = Learned.MANY_VALUES;
     #margin: number = Learned.MARGIN * 1000;
     #retained: number = Learned.RETAINED * 1000;
     #spelled = false;
@@ -79,7 +79,7 @@ export class Learned {
      * Values learned for a redactor of `rules`, none of them yet, each left alone where it is
      * shorter than `shortest` characters: a short value stands for every place its characters are.
      *
-     * It lets go of no value until it is given a clock, and takes {@link Learned.CROWDED} values
+     * It lets go of no value until it is given a clock, and takes {@link Learned.MANY_VALUES} values
      * for many.
      *
      * @throws RangeError where `shortest` is not a whole number above 0.
@@ -182,7 +182,7 @@ export class Learned {
     }
 
     /**
-     * How many values are many: {@link Learned.CROWDED}, or what {@link Learned.crowdedPast} set. A
+     * How many values are many: {@link Learned.MANY_VALUES}, or what {@link Learned.crowdedPast} set. A
      * caller that reads its own count of what it handed over warns as it nears this, before
      * {@link Learned.crowded} says it is past.
      */

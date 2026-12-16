@@ -178,7 +178,7 @@ test('the expiry a value is remembered by is the latest it was kept with', () =>
 });
 
 test('a learner says how many values are many, before and past them', () => {
-    expect(new Learned(8).many()).toBe(Learned.CROWDED);
+    expect(new Learned(8).many()).toBe(Learned.MANY_VALUES);
     const learned = new Learned(8).crowdedPast(1);
     expect(learned.many()).toBe(1);
     learned.keep(new Secret('another value'));
