@@ -8,22 +8,28 @@ point carries a credential.
 A feature crate is a part an application may leave out, so it names
 `moth` and the components and no other feature crate, builds for both
 wasm32 targets, and reaches no runtime: a span leaves through the host's
-egress. What a span, a point and an export are, and Trace Context, are
+egress.
+
+What a span, a point and an export are, and Trace Context, are
 `lunarlight-trace`'s, which any service takes; this crate hands them to
-Moth's watch, its extractors and its work after an answer. The outside
-crate its row in the architecture table lists is `http`, whose request
-a span is begun from.
+Moth's watch, its extractors and its work after an answer.
+
+The outside crate its row in the architecture table lists is `http`,
+whose request a span is begun from.
 
 ## An application traced
 
 `Tracing` says how a service traces its work: its name, the collector
 its spans are sent to, and the redactor every text of a span passes
 through. Given the host's clock and random bytes, it starts a
-`Tracer`, and `Traced::traced` hands the tracer to the application,
-which then begins a span for each request it answers and each job it
-runs, through the core's `lunarlight_moth::Watch`. A handler takes the
-`Trace` of its request as an argument, to begin a span of its own
-work and to carry the trace on to a request it sends.
+`Tracer`.
+
+And `Traced::traced` hands the tracer to the application, which then
+begins a span for each request it answers and each job it runs, through
+the core's `lunarlight_moth::Watch`.
+
+A handler takes the `Trace` of its request as an argument, to begin a
+span of its own work and to carry the trace on to a request it sends.
 
 ```rust
 use std::sync::Arc;
@@ -70,21 +76,24 @@ assert!(!sent.contains("hunter2"));
 
 `Metered::metered` hands a `lunarlight_trace` `Meter` to the
 application, which then measures how long each request took in the
-histogram `http.server.request.duration`, in seconds, as HTTP's
-semantic conventions name it, told by its method, its route's template
-and its status: never by its path, whose values may be a credential.
-Any host sends `Meter::flush` to a collector, and a Worker writes
-the points of a meter of delta points to Analytics Engine through
+histogram `http.server.request.duration`, in seconds, as HTTP's semantic
+conventions name it, told by its method, its route's template and its
+status: never by its path, whose values may be a credential.
+
+Any host sends `Meter::flush` to a collector, and a Worker writes the
+points of a meter of delta points to Analytics Engine through
 `lunarlight-moth-workers`' `Analytics`.
 
 `Scraped::prometheus` mounts a `GET` route that answers
 `Meter::prometheus`, the meter's text for a Prometheus server to
-scrape, as `text/plain; version=0.0.4`, which no cache keeps. The text
-names the application's routes and how much each is asked, so the route
-is answered only past a guard the application chooses, as doctor's
-report is, and has no form without one. It is counted from when the
-meter started whatever its temporality, so a scrape takes nothing an
-export would send.
+scrape, as `text/plain; version=0.0.4`, which no cache keeps.
+
+The text names the application's routes and how much each is asked, so
+the route is answered only past a guard the application chooses, as
+doctor's report is, and has no form without one.
+
+It is counted from when the meter started whatever its temporality, so a
+scrape takes nothing an export would send.
 
 ```rust
 use std::sync::Arc;
@@ -146,11 +155,15 @@ The crate reaches no runtime, so nothing here sends a span in its own
 time: `Traced::traced` hands the application, beside the tracer, a
 `lunarlight_moth::After` that sends what is held through the client it
 is given, and every host runs that work where it can do work that
-answers no one. A Worker runs it after its answer, through `waitUntil`;
-a Compute service and a Spin component after their answer is sent;
-Lambda between two invocations; and a native process each second, and
-once more as it stops. Where the host goes on, what is due is sent, one
-send at a time; where it may stop once it is done, all that is held.
+answers no one.
+
+A Worker runs it after its answer, through `waitUntil`; a Compute
+service and a Spin component after their answer is sent; Lambda between
+two invocations; and a native process each second, and once more as it
+stops.
+
+Where the host goes on, what is due is sent, one send at a time; where
+it may stop once it is done, all that is held.
 
 Spans that the collector does not take are counted as failed and not
 sent again. `Tracer::flush`, or `Tracer::take` and `Tracer::settle`,
