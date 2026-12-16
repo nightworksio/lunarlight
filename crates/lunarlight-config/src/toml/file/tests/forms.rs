@@ -4,29 +4,8 @@
 use super::*;
 use crate::toml::value::tests::{inline, table};
 
-fn int(number: i64) -> Value {
-    Value::Integer(number)
-}
-
 fn secret(name: &str) -> Value {
     inline(&[("secret", text(name))])
-}
-
-/// What an edit of `text` is refused for: its kind, its byte and its path,
-/// the file left as it was.
-#[track_caller]
-fn refusal(
-    text: &str,
-    edit: impl Fn(&mut Toml) -> Result<(), Error>,
-) -> (&'static str, Option<usize>, Vec<String>) {
-    let mut file = read(text);
-    let error = edit(&mut file).unwrap_err();
-    assert_eq!(file.text(), text);
-    (
-        error.kind(),
-        error.at(),
-        error.path().map(<[String]>::to_vec).unwrap_or_default(),
-    )
 }
 
 #[test]
