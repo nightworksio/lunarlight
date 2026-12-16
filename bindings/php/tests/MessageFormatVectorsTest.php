@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Lunarlight\Native\MessageFormat\Formatter;
-use Lunarlight\Native\MessageFormat\FunctionError;
-use Lunarlight\Native\MessageFormat\Message;
-use Lunarlight\Native\MessageFormat\MessageFunction;
-use Lunarlight\Native\MessageFormat\Number;
-use Lunarlight\Native\MessageFormat\PluralForms;
-use Lunarlight\Native\MessageFormat\PluralRules;
-use Lunarlight\Native\MessageFormat\Unevaluable;
-use Lunarlight\Native\MessageFormat\Unreadable;
+use Lunarlight\MessageFormat\Formatter;
+use Lunarlight\MessageFormat\FunctionError;
+use Lunarlight\MessageFormat\Message;
+use Lunarlight\MessageFormat\MessageFunction;
+use Lunarlight\MessageFormat\Number;
+use Lunarlight\MessageFormat\PluralForms;
+use Lunarlight\MessageFormat\PluralRules;
+use Lunarlight\MessageFormat\Samples;
+use Lunarlight\MessageFormat\Unevaluable;
+use Lunarlight\MessageFormat\Unreadable;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\Vector;
@@ -507,9 +508,17 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     private static function samples(PluralRules $rules): object
     {
         $samples = $rules->samples();
-        self::assertContainsOnlyArray($samples);
+        self::assertContainsOnlyInstancesOf(Samples::class, $samples);
 
-        return (object) $samples;
+        return (object) array_map(
+            static fn(Samples $of): array => [
+                'integers' => array_map(strval(...), $of->integers),
+                'more_integers' => $of->moreIntegers,
+                'decimals' => array_map(strval(...), $of->decimals),
+                'more_decimals' => $of->moreDecimals,
+            ],
+            $samples,
+        );
     }
 
     /**

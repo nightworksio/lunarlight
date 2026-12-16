@@ -1,5 +1,5 @@
-//! `Lunarlight\Native\MessageFormat\…`: reading, checking and writing
-//! translated messages, over the bridge's `messageformat`.
+//! `Lunarlight\MessageFormat\…`: reading, checking and writing translated
+//! messages, over the bridge's `messageformat`.
 //!
 //! The classes follow the engine's own API, in the shape the extension gives
 //! every component: a `Message` is read once and then asked about, a `Formatter`
@@ -14,12 +14,17 @@
 //! function throws that is no `FunctionError`, or answers that is none of
 //! what it may answer, is thrown from `format`, and no function is asked
 //! anything more.
+//!
+//! A message that cannot be read is an `Unreadable`, an
+//! `InvalidArgumentException` with every error, and an expression of gettext
+//! that has no value for a count an `Unevaluable`, a `RuntimeException` of
+//! its kind: only the extension makes either.
 
 mod function;
 mod gettext;
+mod samples;
 
 use std::collections::BTreeMap;
-use std::convert::identity;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::ModuleBuilder;
@@ -31,11 +36,12 @@ use lunarlight_bridge::messageformat as bridge;
 use lunarlight_bridge::{Failure, Step};
 use serde_json::{Map, Value as Json, json};
 
+use crate::entries::invalid_argument_exception;
 use crate::failure::{refused, value_error};
+use crate::thrown::{Made, made_by_factories};
 use crate::{bridged, failure};
 
 pub(crate) use function::startup;
-pub(crate) use gettext::UNEVALUABLE;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -47,6 +53,10 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Formatted>()
         .class::<PluralRules>()
         .class::<gettext::PluralForms>()
+        .class::<Unreadable>()
+        .class::<gettext::Unevaluable>()
+        .class::<samples::Samples>()
+        .class::<samples::Sample>()
 }
 
 /// The syntax a message is read in unless another is named.
@@ -63,8 +73,8 @@ const REFUSED: &str = "the bridge refused the request it was handed";
 
 /// A number as MF2 writes it, without the rounding of a float.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\MessageFormat\\Number")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\MessageFormat\\Number")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[derive(Clone)]
 pub struct Number(String);
 
@@ -80,6 +90,16 @@ impl Number {
         bridge::number(text)
             .map(Self)
             .map_err(|_| value_error(format!("{text} is not a number")))
+    }
+
+    /// The number `text` writes, as `new Number($text)` reads it.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `text` is no number, or not one this small.
+    #[php(sensitive(text))]
+    pub fn of(text: &str) -> PhpResult<Self> {
+        Self::__construct(text)
     }
 
     /// The number, as it is written.
@@ -156,8 +176,8 @@ fn written(value: &Json) -> PhpResult<Zval> {
 
 /// A message that was read, and has nothing wrong with it.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\MessageFormat\\Message")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\MessageFormat\\Message")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Message(bridge::Message);
 
 #[php_impl]
@@ -206,11 +226,31 @@ impl Message {
 }
 
 /// A message that cannot be read. Its message names the first error, and
-/// its `errors` every one, each `['kind' => …, 'start' => …, 'end' => …]`.
-pub(crate) const UNREADABLE: failure::Exception = failure::Exception {
-    name: "Lunarlight\\Native\\MessageFormat\\Unreadable",
-    fields: &["errors"],
-};
+/// its `errors` every one. Only the extension makes one.
+#[php_class]
+#[php(name = "Lunarlight\\MessageFormat\\Unreadable")]
+#[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[php(no_constructor, modifier = made_by_factories)]
+#[derive(Default)]
+pub struct Unreadable {
+    errors: Json,
+}
+
+#[php_impl]
+impl Unreadable {
+    /// Every error, each `['kind' => …, 'start' => …, 'end' => …]`, its
+    /// place the first byte of the message in UTF-8 and the one after the
+    /// last.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the arrays.
+    #[php(getter)]
+    pub fn get_errors(&self) -> PhpResult<Zval> {
+        bridged::php(&self.errors)
+    }
+}
 
 /// The `Unreadable` of `failure`, with the errors under `errors` in its
 /// detail, or the `ValueError` of one that names no error: a syntax there
@@ -219,15 +259,14 @@ fn unreadable(failure: &Failure) -> PhpException {
     let Some(errors) = failure.detail.get("errors") else {
         return refused(failure);
     };
-    bridged::php(errors).map_or_else(identity, |errors| {
-        UNREADABLE.thrown(&failure.message, vec![errors])
-    })
+    let errors = errors.clone();
+    Made::new(Unreadable { errors }, failure.message.clone()).thrown()
 }
 
 /// Writes messages for a locale.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\MessageFormat\\Formatter")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\MessageFormat\\Formatter")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Formatter {
     locale: String,
     isolate: Option<bool>,
@@ -347,8 +386,8 @@ fn texts(list: &ZendHashTable) -> PhpResult<Vec<String>> {
 
 /// A message that was written: its text, its parts and what was wrong.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\MessageFormat\\Formatted")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\MessageFormat\\Formatted")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Formatted {
     text: String,
     parts: Json,
@@ -402,8 +441,8 @@ const CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
 
 /// The plural rules of a locale, cardinal (`1 file`) or ordinal (`1st`).
 #[php_class]
-#[php(name = "Lunarlight\\Native\\MessageFormat\\PluralRules")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\MessageFormat\\PluralRules")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct PluralRules(bridge::PluralRules);
 
 #[php_impl]
@@ -465,19 +504,18 @@ impl PluralRules {
     }
 
     /// CLDR's samples of the numbers each category is for, by name, in the
-    /// order CLDR writes the categories: `integers` and `decimals`, each as
-    /// CLDR writes them, a number or a range `first~last`, and
-    /// `more_integers` and `more_decimals`, whether CLDR's list goes on.
+    /// order CLDR writes the categories, so that an editor can show them
+    /// beside the field of each: `one` in Russian is for 1, 21, 31 and more.
     ///
     /// # Errors
     ///
-    /// None in practice: memory for the arrays.
+    /// None in practice: the bridge answers the samples it writes.
     pub fn samples(&self) -> PhpResult<ZBox<ZendHashTable>> {
         let samples = bridged::read(&self.0.samples())?;
         let mut ordered = ZendHashTable::new();
         for category in CATEGORIES {
             if let Some(samples) = samples.get(category) {
-                ordered.insert(category, bridged::php(samples)?)?;
+                ordered.insert(category, samples::Samples::read(samples)?)?;
             }
         }
         Ok(ordered)

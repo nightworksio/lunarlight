@@ -11,16 +11,32 @@ use lunarlight_bridge::Failure;
 use lunarlight_bridge::messageformat as bridge;
 
 use super::unreadable;
+use crate::bridged;
+use crate::entries::runtime_exception;
 use crate::failure::refused;
-use crate::{bridged, failure};
+use crate::thrown::{Made, made_by_factories};
 
-/// An expression that has no value for a count. Its message says why, and
-/// its `kind` is the name that has in every language: `division_by_zero` or
-/// `too_deep`.
-pub(crate) const UNEVALUABLE: failure::Exception = failure::Exception {
-    name: "Lunarlight\\Native\\MessageFormat\\Unevaluable",
-    fields: &["kind"],
-};
+/// An expression that has no value for a count. Its message says why.
+/// Only the extension makes one.
+#[php_class]
+#[php(name = "Lunarlight\\MessageFormat\\Unevaluable")]
+#[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[php(no_constructor, modifier = made_by_factories)]
+#[derive(Default)]
+pub struct Unevaluable {
+    kind: &'static str,
+}
+
+#[php_impl]
+impl Unevaluable {
+    /// The name the refusal has in every language: `division_by_zero` or
+    /// `too_deep`.
+    #[php(getter)]
+    pub fn get_kind(&self) -> &'static str {
+        self.kind
+    }
+}
 
 /// The kind of a count that is none, which is refused as a `ValueError` in
 /// the words every language refuses it in.
@@ -32,14 +48,15 @@ fn unevaluable(failure: &Failure) -> PhpException {
     if failure.kind == NOT_A_COUNT {
         return refused(failure);
     }
-    UNEVALUABLE.of_kind(failure)
+    let kind = failure.kind;
+    Made::new(Unevaluable { kind }, failure.message.clone()).thrown()
 }
 
 /// What a `Plural-Forms` field says: how many forms a language has, and
 /// which of them a count takes.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\MessageFormat\\PluralForms")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\MessageFormat\\PluralForms")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct PluralForms(bridge::PluralForms);
 
 #[php_impl]

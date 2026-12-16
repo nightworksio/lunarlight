@@ -1,4 +1,4 @@
-//! `Lunarlight\Native\MessageFormat\MessageFunction` and `FunctionError`:
+//! `Lunarlight\MessageFormat\MessageFunction` and `FunctionError`:
 //! an application's own function, as a message calls it, and what it throws
 //! where it cannot answer.
 //!
@@ -26,7 +26,7 @@ use crate::thrown::{self, Made};
 use crate::{bridged, failure, interface};
 
 /// The name of the interface a function that selects implements.
-const MESSAGE_FUNCTION: &str = "Lunarlight\\Native\\MessageFormat\\MessageFunction";
+const MESSAGE_FUNCTION: &str = "Lunarlight\\MessageFormat\\MessageFunction";
 
 /// Why: what a function answered is neither text nor a resolved value.
 const UNANSWERED: &str = "a function answers text or what it resolved to";
@@ -74,7 +74,7 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 /// the message is written with the error, as it is for a function of the
 /// engine's own.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\MessageFormat\\FunctionError")]
+#[php(name = "Lunarlight\\MessageFormat\\FunctionError")]
 #[php(extends(ce = ce::exception, stub = "\\Exception"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = constructor)]

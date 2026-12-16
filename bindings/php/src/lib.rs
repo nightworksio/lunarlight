@@ -77,8 +77,8 @@
 //! `problem`, `schedule`, `shown`, `sse`, `units` or `yaml`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
-//! The classes of `redact`, `webhook` and `messageformat` that are no
-//! enum, exception or interface, and every class of `trace`, are
+//! The classes of `redact` and `webhook` that are no enum, exception or
+//! interface, and every class of `trace`, are
 //! under `Lunarlight\Native\<Component>\`; every other class is under
 //! `Lunarlight\<Component>\`, as an application names, catches and
 //! implements it whichever build it runs, and the extension declares it
@@ -151,6 +151,7 @@ mod csv;
     feature = "json",
     feature = "jsonld",
     feature = "locale",
+    feature = "messageformat",
     feature = "redact",
     feature = "schedule",
     feature = "secret",

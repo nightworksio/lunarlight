@@ -67,14 +67,14 @@ use Lunarlight\Locale\Languages;
 use Lunarlight\Locale\Range;
 use Lunarlight\Locale\Tag;
 use Lunarlight\Locale\TagError;
+use Lunarlight\MessageFormat\Formatter;
+use Lunarlight\MessageFormat\FunctionError;
+use Lunarlight\MessageFormat\Message;
+use Lunarlight\MessageFormat\Number;
+use Lunarlight\MessageFormat\PluralForms;
+use Lunarlight\MessageFormat\PluralRules;
 use Lunarlight\Named\Budget;
 use Lunarlight\Named\Nearest;
-use Lunarlight\Native\MessageFormat\Formatter;
-use Lunarlight\Native\MessageFormat\FunctionError;
-use Lunarlight\Native\MessageFormat\Message;
-use Lunarlight\Native\MessageFormat\Number;
-use Lunarlight\Native\MessageFormat\PluralForms;
-use Lunarlight\Native\MessageFormat\PluralRules;
 use Lunarlight\Native\Redact\Alike;
 use Lunarlight\Native\Redact\Gate;
 use Lunarlight\Native\Redact\Keys;
@@ -413,20 +413,28 @@ final class NothingPrintsTest extends TestCase
                 self::SHOWN,
             ],
             FunctionError::class => [static fn(): object => new FunctionError('bad_option'), self::SHOWN],
-            'Lunarlight\\Native\\MessageFormat\\Formatted' => [
+            'Lunarlight\\MessageFormat\\Formatted' => [
                 static fn(): object => new Formatter('en')->format(Message::parse('Hello'), ['name' => self::SECRET]),
                 self::SHOWN,
             ],
             PluralRules::class => [static fn(): object => PluralRules::cardinal('en'), self::SHOWN],
+            'Lunarlight\\MessageFormat\\Samples' => [
+                static fn(): object => PluralRules::cardinal('ru')->samples()['one'],
+                self::SHOWN,
+            ],
+            'Lunarlight\\MessageFormat\\Sample' => [
+                static fn(): object => PluralRules::cardinal('ru')->samples()['few']->integers[0],
+                self::SHOWN,
+            ],
             PluralForms::class => [
                 static fn(): object => PluralForms::parse('nplurals=2; plural=n != 1;'),
                 self::SHOWN,
             ],
-            'Lunarlight\\Native\\MessageFormat\\Unreadable' => [
+            'Lunarlight\\MessageFormat\\Unreadable' => [
                 static fn(): object => Printing::thrown(static fn(): mixed => Message::parse('{' . self::SECRET)),
                 self::SHOWN,
             ],
-            'Lunarlight\\Native\\MessageFormat\\Unevaluable' => [
+            'Lunarlight\\MessageFormat\\Unevaluable' => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
                 ),

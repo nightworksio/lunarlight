@@ -1,15 +1,17 @@
 <?php
 
 // The classes ext-lunarlight registers for `messageformat`, as PHP declares them, for an analysis
-// and for an editor: its classes under `Lunarlight\Native\MessageFormat\`. A plain value is a
-// `readonly` property, which the extension serves by a getter; what may hold a credential is behind
-// a method. It is never loaded: the extension defines these classes. The extension's
-// `tests/StubTest.php` holds each class, property and method here to the extension's own.
+// and for an editor, under `Lunarlight\MessageFormat\`. A plain value is a `readonly` property,
+// which the extension serves by a getter; what may hold a credential is behind a method. It is
+// never loaded: the extension defines these classes. The extension's `tests/StubTest.php` holds
+// each class, property and method here to the extension's own.
 
 declare(strict_types=1);
 
-namespace Lunarlight\Native\MessageFormat {
+namespace Lunarlight\MessageFormat {
     use Exception;
+    use InvalidArgumentException;
+    use RuntimeException;
     use SensitiveParameter;
     use TypeError;
     use ValueError;
@@ -18,6 +20,9 @@ namespace Lunarlight\Native\MessageFormat {
     {
         /** @throws ValueError */
         public function __construct(#[SensitiveParameter] string $text) {}
+
+        /** @throws ValueError */
+        public static function of(#[SensitiveParameter] string $text): self {}
 
         public function __toString(): string {}
     }
@@ -159,11 +164,44 @@ namespace Lunarlight\Native\MessageFormat {
         public function categories(): array {}
 
         /**
-         * @return array<string, array{
-         *     integers: list<string>, more_integers: bool, decimals: list<string>, more_decimals: bool
-         * }>
+         * Its categories, each with CLDR's samples of the numbers it is for, by name, in the order of
+         * CLDR, so that an editor can show them beside the field of each.
+         *
+         * @return array<string, Samples>
          */
         public function samples(): array {}
+    }
+
+    /** CLDR's samples of the numbers a plural category is for. Only the extension makes one. */
+    final class Samples
+    {
+        /** @var list<Sample> whole numbers, at most 8 */
+        public readonly array $integers;
+
+        /** Whether CLDR has more whole numbers than these. */
+        public readonly bool $moreIntegers;
+
+        /** @var list<Sample> numbers with a fraction, at most 8: none for a category of whole numbers alone */
+        public readonly array $decimals;
+
+        /** Whether CLDR has more numbers with a fraction than these. */
+        public readonly bool $moreDecimals;
+    }
+
+    /**
+     * A number, or a range of them, as CLDR writes a sample: `2~4` is 2, 3 and 4, and `0.0~1.5` every
+     * number with one digit after the point between. Only the extension makes one.
+     */
+    final class Sample
+    {
+        /** The first number, as CLDR writes it: `1.0` is not `1`. */
+        public readonly string $first;
+
+        /** The last number, which is the first for a sample that is no range. */
+        public readonly string $last;
+
+        /** The sample as CLDR writes it: the number, or a range as `first~last`. */
+        public function __toString(): string {}
     }
 
     final class PluralForms
@@ -197,15 +235,21 @@ namespace Lunarlight\Native\MessageFormat {
         public function __toString(): string {}
     }
 
-    final class Unreadable extends Exception
+    /** A message that cannot be read. Its message names the first error. Only the extension makes one. */
+    final class Unreadable extends InvalidArgumentException
     {
-        /** @var mixed every error, each `['kind' => …, 'start' => …, 'end' => …]` */
-        public $errors;
+        /** @var list<array{kind: string, start: int, end: int}> every error */
+        public readonly array $errors;
+
+        private function __construct() {}
     }
 
-    final class Unevaluable extends Exception
+    /** An expression of gettext that has no value for a count. Only the extension makes one. */
+    final class Unevaluable extends RuntimeException
     {
-        /** @var mixed `division_by_zero` or `too_deep` */
-        public $kind;
+        /** `division_by_zero` or `too_deep`, the name it has in every language. */
+        public readonly string $kind;
+
+        private function __construct() {}
     }
 }

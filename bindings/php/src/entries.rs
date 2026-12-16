@@ -17,6 +17,7 @@ use ext_php_rs::zend::ClassEntry;
     feature = "ip",
     feature = "json",
     feature = "jsonld",
+    feature = "messageformat",
     feature = "redact",
     feature = "schedule",
     feature = "sse",
@@ -37,6 +38,7 @@ pub(crate) fn runtime_exception() -> &'static ClassEntry {
     feature = "cbor",
     feature = "crypto",
     feature = "locale",
+    feature = "messageformat",
     feature = "redact"
 ))]
 /// SPL's `InvalidArgumentException`, for a refusal of what a caller handed
@@ -108,6 +110,7 @@ unsafe extern "C" {
         feature = "ip",
         feature = "json",
         feature = "jsonld",
+        feature = "messageformat",
         feature = "redact",
         feature = "schedule",
         feature = "sse",
@@ -120,6 +123,7 @@ unsafe extern "C" {
         feature = "cbor",
         feature = "crypto",
         feature = "locale",
+        feature = "messageformat",
         feature = "redact"
     ))]
     static spl_ce_InvalidArgumentException: *mut ClassEntry;

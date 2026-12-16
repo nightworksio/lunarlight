@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use Lunarlight\MessageFormat\Formatter;
+use Lunarlight\MessageFormat\Message;
+use Lunarlight\MessageFormat\Number;
+use Lunarlight\MessageFormat\PluralForms;
+use Lunarlight\MessageFormat\PluralRules;
+use Lunarlight\MessageFormat\Sample;
+use Lunarlight\MessageFormat\Unevaluable;
+use Lunarlight\MessageFormat\Unreadable;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * What each of the extension's messageformat classes answers, held to the value: a number as it is
+ * written, a message written, each category's samples, gettext's forms and counts, and what each
+ * refusal holds, each with a value no default holds, so that a method that answered anything else
+ * would be told apart.
+ */
+final class MessageFormatAnswersTest extends TestCase
+{
+    public function testANumberIsWrittenAsItWasGiven(): void
+    {
+        self::assertSame(['1.50', '-20000000'], [(string) Number::of('1.50'), (string) new Number('-2e7')]);
+    }
+
+    public function testAMessageIsWrittenWithItsArguments(): void
+    {
+        $formatted = new Formatter('en', false)->format(Message::parse('Hello {$name}, {$count} left'), [
+            'name' => 'Ada',
+            'count' => 42,
+        ]);
+
+        self::assertSame(['Hello Ada, 42 left', []], [(string) $formatted, $formatted->errors()]);
+    }
+
+    public function testEachCategorySaysItsSamplesAsCldrWritesThem(): void
+    {
+        $samples = PluralRules::cardinal('ru-UA')->samples();
+        $few = $samples['few'];
+        $other = $samples['other'];
+
+        self::assertSame(['one', 'few', 'many', 'other'], array_keys($samples));
+        self::assertSame('few', PluralRules::cardinal('ru-UA')->category(23));
+        self::assertSame(
+            [['2~4', '22~24', '32~34', '42~44', '52~54', '62', '102', '1002'], true, [], false],
+            [array_map(strval(...), $few->integers), $few->moreIntegers, $few->decimals, $few->moreDecimals],
+        );
+        self::assertSame(
+            [[], false, '0.0~1.5', true],
+            [$other->integers, $other->moreIntegers, (string) $other->decimals[0], $other->moreDecimals],
+        );
+        self::assertSame(
+            [['2', '4'], ['62', '62']],
+            array_map(static fn(Sample $sample): array => [$sample->first, $sample->last], [
+                $few->integers[0],
+                $few->integers[5],
+            ]),
+        );
+    }
+
+    public function testGettextsFormsSayHowManyAndWhichACountTakes(): void
+    {
+        $forms = PluralForms::parse('nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2;');
+
+        self::assertSame(
+            [3, '2', 2, 1],
+            [$forms->nplurals(), $forms->evaluate('0'), $forms->form('0'), $forms->form('5')],
+        );
+    }
+
+    public function testARefusalHoldsWhatWasWrong(): void
+    {
+        try {
+            Message::parse('Hello {$name');
+            self::fail('it was read');
+        } catch (Unreadable $refused) {
+            self::assertSame([['kind' => 'syntax_error', 'start' => 12, 'end' => 12]], $refused->errors);
+        }
+        try {
+            PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('7');
+            self::fail('it was evaluated');
+        } catch (Unevaluable $refused) {
+            self::assertSame(['division_by_zero', 'the expression divides by zero'], [
+                $refused->kind,
+                $refused->getMessage(),
+            ]);
+        }
+    }
+}

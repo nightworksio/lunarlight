@@ -91,7 +91,7 @@ extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
 fn started(kind: i32, module_number: i32) -> i32 {
     crate::fault::startup();
     let steps: &[fn() -> ext_php_rs::error::Result<()>] = &[
-        #[cfg(any(feature = "messageformat", feature = "trace"))]
+        #[cfg(feature = "trace")]
         exceptions,
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
@@ -135,14 +135,10 @@ fn started(kind: i32, module_number: i32) -> i32 {
     })
 }
 
-#[cfg(any(feature = "messageformat", feature = "trace"))]
+#[cfg(feature = "trace")]
 /// Registers the exception classes of the extension's own.
 fn exceptions() -> ext_php_rs::error::Result<()> {
     [
-        #[cfg(feature = "messageformat")]
-        crate::messageformat::UNREADABLE,
-        #[cfg(feature = "messageformat")]
-        crate::messageformat::UNEVALUABLE,
         #[cfg(feature = "trace")]
         crate::trace::TRACEPARENT_ERROR,
         #[cfg(feature = "trace")]
