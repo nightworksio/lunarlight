@@ -272,7 +272,7 @@ class _Lent(NamedTuple):
     def place(self, secret: Secret) -> int:
         """The place of ``secret``, which is added."""
         if not isinstance(secret, Secret):
-            raise TypeError("a known value is a Secret")
+            raise TypeError("a known or handed value is a Secret")
         self.values.append(secret.expose())
         self.names.append(secret.name)
         return len(self.values) - 1
@@ -284,9 +284,11 @@ def _rules(
     shapes: Iterable[Shape] | None,
     known: Iterable[Secret],
     named_known: bool,
+    references: Keys | None = None,
+    handed: Iterable[Secret] = (),
 ) -> tuple[str, list[str], list[str | None]]:
     """The rules, written as the engine reads them, what is left out being
-    what ships, and the values they know, handed beside them."""
+    what ships, and the values they know and hand, handed beside them."""
     lent = _Lent([], [])
     rules: dict[str, Any] = {"marker": marker, "named_known": named_known}
     if keys is not None:
@@ -294,6 +296,9 @@ def _rules(
     if shapes is not None:
         rules["shapes"] = [shape._written for shape in shapes]
     rules["known"] = [lent.place(secret) for secret in known]
+    if references is not None:
+        rules["references"] = references._written()
+    rules["handed"] = [lent.place(secret) for secret in handed]
     return json.dumps(rules), lent.values, lent.names
 
 
@@ -326,6 +331,29 @@ class Redactor:
     showing it. A name is shown where it is 1 to 64 ASCII letters, digits,
     ``-``, ``.`` and ``_``; any other, or none, is written as the marker, and
     so is one marker for values of different names.
+
+    With ``references``, a secret's name under one of those keys is left,
+    and so is a marker ``[REDACTED:NAME]`` that names a secret: a text that
+    tells a person how to set a secret up names it, as ``secret = "NAME"``,
+    and one that shows a request whose secrets are withheld writes
+    ``Authorization: Bearer [REDACTED:NAME]``. A name is told from a value
+    by its form alone, which no random value takes: words of capitals, each
+    with digits after it or none, or of digits, joined by ``_`` and
+    beginning with a capital, a word at most 15 long and the name at most
+    64. What else is under one of the keys goes as it would, and so does a
+    marker with anything but such a name in it, or glued to what is around
+    it. Name only the keys whose value is a name in what is redacted: under
+    one, a password written in capitals would be left as a name is. A known
+    value is removed wherever it is, also as a name.
+
+    ``handed`` are values the caller shows a person on purpose, a token made
+    for them or a link signed for them, each left where it stands alone,
+    which a key, a shape or a known value would take. Each is matched as it
+    is written, never by a pattern, and left only with no letter, digit or
+    sign that goes on a value (``%+-./:@_~``, and ``=`` after it) on either
+    side: glued to more, it is part of another value and goes as that goes.
+    What a rule takes that reaches past it goes whole. A blank value is left
+    out, and so is one of several lines.
     """
 
     __slots__ = ("_native",)
@@ -340,9 +368,11 @@ class Redactor:
         shapes: Iterable[Shape] | None = None,
         known: Iterable[Secret] = (),
         named_known: bool = False,
+        references: Keys | None = None,
+        handed: Iterable[Secret] = (),
     ) -> None:
         try:
-            self._native = native.Redactor(*_rules(marker, keys, shapes, known, named_known))
+            self._native = native.Redactor(*_rules(marker, keys, shapes, known, named_known, references, handed))
         except Failure as failure:
             raise _raised(failure) from None
 

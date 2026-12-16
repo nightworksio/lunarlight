@@ -80,6 +80,10 @@ def rules(given: dict[str, Any]) -> dict[str, Any]:
     if "named_known" in held:
         made["named_known"] = held["named_known"]
     made["known"] = [Secret(one["value"], one.get("name")) for one in held.get("known") or []]
+    if "references" in held:
+        made["references"] = keys(held["references"])
+    if "handed" in held:
+        made["handed"] = [Secret(one) for one in held["handed"]]
     return made
 
 
