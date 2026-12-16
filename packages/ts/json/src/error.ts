@@ -1,6 +1,6 @@
 // Why a text is not read, where, and on which line.
 
-import { RefusedOnLine } from '@nightworksio/lunarlight-bytes';
+import { RefusedOnLine, numbered } from '@nightworksio/lunarlight-bytes';
 
 /**
  * Why a text is not read, or an edit not made, by the name it has in every language: `end`,
@@ -37,7 +37,7 @@ const SAYS: Readonly<Record<Reason, (limit: number) => string>> = {
     surrogate: () => 'an escape names half of a character',
     control: () => 'a string holds a control character unescaped',
     trailing: () => 'something follows the value',
-    too_large: (limit) => `the text is longer than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
+    too_large: (limit) => `the text is longer than ${numbered(limit, 'byte', 'bytes')}`,
     too_deep: (limit) => `the text nests deeper than ${limit}`,
     repeated: () => 'an object has a key more than once',
     not_an_object: () => 'the value is no object',
