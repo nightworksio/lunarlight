@@ -420,7 +420,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-secret",
  "lunarlight-socket",
- "url",
+ "lunarlight-url",
 ]
 
 [[package]]
@@ -433,6 +433,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-url",
  "url",
 ]
 
@@ -449,6 +450,10 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-units",
 ]
+
+[[package]]
+name = "lunarlight-idna"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-ip"
@@ -500,6 +505,14 @@ name = "lunarlight-units"
 version = "0.0.0"
 dependencies = [
  "lunarlight-named",
+]
+
+[[package]]
+name = "lunarlight-url"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-idna",
+ "lunarlight-secret",
 ]
 
 [[package]]

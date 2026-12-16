@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use lunarlight_egress::{Policy, counted, held_to_addresses};
 use lunarlight_http::{HttpError, Request, UnansweredKind};
-use url::{Host, Position, Url};
+use lunarlight_url::{Host, Position, Url};
 
 /// The longest name Fastly takes for a backend, in bytes.
 pub(crate) const MOST_NAME_BYTES: usize = 255;
@@ -79,8 +79,9 @@ pub(crate) struct Reach {
 /// A request in the parts a backend and Fastly's request take. It holds
 /// them with their secrets in them, so it has no `Debug`.
 pub(crate) struct Asked {
-    /// The URL, without its fragment, which no service is sent.
-    pub(crate) url: Url,
+    /// The URL, without its fragment, which no service is sent, as Fastly's
+    /// library takes it.
+    pub(crate) url: url::Url,
     /// Whether it is sent over TLS.
     pub(crate) secure: bool,
     /// The host, as the URL spells it: a domain in ASCII, an IPv4 address,
@@ -110,21 +111,33 @@ impl Asked {
         if let Some(why) = held_to_addresses(request.addresses.as_deref()) {
             return Err(refused(why));
         }
-        let mut url =
+        let read =
             Url::parse(&request.url.expose()).map_err(|_| refused("its URL cannot be read"))?;
-        let secure = match url.scheme() {
+        let secure = match read.scheme() {
             "https" => true,
             "http" => false,
             _ => return Err(refused("Fastly sends HTTP and HTTPS alone")),
         };
-        // `url` reads no URL of these schemes without a host, so the empty
-        // one is never taken; and a URL that names no port is sent to its
+        // No URL of these schemes is read without a host, so the empty one
+        // is never taken; and a URL that names no port is sent to its
         // scheme's own.
-        let domain = matches!(url.host(), Some(Host::Domain(_)));
-        let host = url.host_str().unwrap_or_default().to_owned();
-        let port = url.port().unwrap_or(if secure { 443 } else { 80 });
-        url.set_fragment(None);
-        let authority = url[Position::BeforeHost..Position::AfterPort].to_owned();
+        let domain = matches!(read.host(), Some(Host::Domain(_)));
+        let host = read.host_str().unwrap_or_default().to_owned();
+        let port = read.port().unwrap_or(if secure { 443 } else { 80 });
+        // The run of the host and the port holds no login.
+        let authority = read
+            .slice(Position::BeforeHost..Position::AfterPort)
+            .unwrap_or_default()
+            .to_owned();
+        // Fastly's library takes a URL as a type of its own and reads it
+        // again, and a reader that differs on a name may refuse one this
+        // one took: such a request is refused here, rather than handed to a
+        // library that ends the program where it cannot read a URL.
+        let sent = read
+            .expose_slice(..Position::AfterQuery)
+            .unwrap_or_default();
+        let url =
+            url::Url::parse(sent).map_err(|_| refused("Fastly's library cannot read its URL"))?;
         let headers = request
             .headers
             .iter()

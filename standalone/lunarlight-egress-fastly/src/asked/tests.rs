@@ -122,6 +122,12 @@ fn what_the_host_cannot_keep_or_cannot_read_is_refused() {
             "{unread}"
         );
     }
+    // The URL Standard reads an A-label as written, and Fastly's library
+    // reads it through IDNA, which refuses one that writes no name.
+    assert_eq!(
+        refused(&request(Method::Get, "https://xn--a.example/")).as_deref(),
+        Some("Fastly's library cannot read its URL")
+    );
     for other in [
         "ftp://files.example/a",
         "ws://api.example/",

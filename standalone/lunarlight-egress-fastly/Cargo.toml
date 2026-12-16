@@ -46,8 +46,10 @@ publish.workspace = true
 [dependencies]
 lunarlight-egress = { path = "../../crates/lunarlight-egress" }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
-# A URL read as the client that sends it reads it, and handed to Fastly as
-# its own type: Fastly's library takes the `Url` of this crate.
+# A request's URL read as the client that sends it reads it.
+lunarlight-url = { path = "../../crates/lunarlight-url" }
+# The URL handed to Fastly as its own type: Fastly's library takes the `Url`
+# of this crate.
 url = { version = "2.5", default-features = false, features = ["std"] }
 
 # Exactly this one: what deny.toml skips is what it brings.

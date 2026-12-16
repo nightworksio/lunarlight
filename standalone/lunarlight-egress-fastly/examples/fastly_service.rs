@@ -46,7 +46,7 @@ fn run() {
 /// is named.
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 fn elsewhere_refused(service: &str) -> Result<(), String> {
-    let url = url::Url::parse(service).map_err(|error| error.to_string())?;
+    let url = lunarlight_url::Url::parse(service).map_err(|error| error.to_string())?;
     let (Some(host), Some(port)) = (url.host_str(), url.port_or_known_default()) else {
         return Err(format!("the service's URL {service} names no origin"));
     };
@@ -82,7 +82,7 @@ fn refused_under_its_name(
         connect,
         ..Policy::STANDARD.outward(Outward::InternalAllowed)
     };
-    let url = url::Url::parse(service).map_err(|error| error.to_string())?;
+    let url = lunarlight_url::Url::parse(service).map_err(|error| error.to_string())?;
     let (Some(host), Some(port)) = (url.host_str(), url.port_or_known_default()) else {
         return Err(format!("the service's URL {service} names no origin"));
     };
