@@ -296,7 +296,7 @@ impl Explain for AuditError {
                 "The entry kept there is kept as it is, and this one was not written.",
                 "Write the entry again, under a key of its own.",
             ),
-            _ => (
+            Self::Unreadable { .. } => (
                 "The audit log holds what it does not write.",
                 "The log was not read.",
                 "Find what wrote under the log's prefix, as the detail says, and move it.",
