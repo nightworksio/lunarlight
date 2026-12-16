@@ -57,8 +57,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // it: the file's whole structure read as a TOML reader reads it, its tables, keys, strings,
     // arrays and inline tables with where each is written and each refusal of it, and the edits of
     // json's session, a value set or put with a key added where a person would write it, a key
-    // inserted, renamed or taken out. YAML is `yaml`'s and SHA-256 `bytes`'.
-    config: 16_300,
+    // inserted, renamed or taken out. YAML is `yaml`'s and SHA-256 `bytes`'. Raised near 550 for a
+    // table written in braces wherever it goes, its own kind of value with its equality and writer;
+    // a comment written above the line that names a path, with the walk that refuses one within
+    // braces; and whether headers write a table, which tells an array of tables from an array.
+    config: 16_900,
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s. Raised for the generator of a client's types
     // from a schema's model: the plan that names every type, and the writer of each language, near
