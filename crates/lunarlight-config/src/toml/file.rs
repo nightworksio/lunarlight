@@ -40,7 +40,8 @@ mod splice;
 /// in braces wherever it goes, `token = { secret = "NAME" }`. A table set
 /// over one the file has keeps its header and its place, and its keys are
 /// written into it one after another, as [`insert`](Self::insert) writes a
-/// key.
+/// key. [`sectioned`](Self::sectioned) says which of the two ways the file
+/// writes a table or an array of them.
 ///
 /// A key the file does not have is added where a person would write it:
 ///
@@ -584,6 +585,45 @@ impl Toml {
             at = nodes.get(parent).and_then(|held| held.parent);
         }
         false
+    }
+
+    /// Whether the file writes what `path` names as sections of its own,
+    /// each under a header: `Some(true)` for a table a header opens, one
+    /// only named on the way to another's header, an array of tables,
+    /// `[[…]]`, and an item of one; `Some(false)` for a value written on
+    /// the line of its key or within another, an array in brackets, an
+    /// inline table in braces and a table dotted keys write among them.
+    /// Nothing where the path names nothing, and for the empty path, the
+    /// file's own table, which no header writes.
+    ///
+    /// [`get`](Self::get) reads an array of tables and an array of inline
+    /// tables as the same list, and this tells them apart: an item is
+    /// [`push`](Self::push)ed onto either, but only an array of tables
+    /// takes a section [`splice`](Self::splice)d onto it.
+    ///
+    /// ```
+    /// use lunarlight_config::{Limits, Toml};
+    ///
+    /// let file = Toml::read("routes = [{ id = \"a\" }]\n[[hooks]]\nid = \"b\"\n", Limits::new())?;
+    /// assert_eq!(file.sectioned(&["routes"]), Some(false));
+    /// assert_eq!(file.sectioned(&["hooks"]), Some(true));
+    /// assert_eq!(file.sectioned(&["presets"]), None);
+    /// # Ok::<(), lunarlight_config::Error>(())
+    /// ```
+    #[must_use]
+    pub fn sectioned<S: AsRef<str>>(&self, path: &[S]) -> Option<bool> {
+        let steps = steps(path);
+        let node = self
+            .document
+            .walk(&steps)
+            .found()
+            .filter(|_| !steps.is_empty())?;
+        let held = self.document.nodes.get(node)?;
+        Some(match &held.shape {
+            Shape::Tables(_) => true,
+            Shape::Table(table) => matches!(table.how, How::Header | How::Implicit | How::Item),
+            Shape::Array(_) | Shape::Scalar(_) => false,
+        })
     }
 
     /// The text with the item `written` after the last item of the array

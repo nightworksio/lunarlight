@@ -26,7 +26,8 @@ the same bytes.
   of the types every language reads alike, a whole table among them,
   which is written as a section of its own where a header can open it,
   or in braces wherever it goes, `token = { secret = "NAME" }`, as a
-  `toml::Value::Inline`.
+  `toml::Value::Inline`. `sectioned` says which of the two the file
+  writes a table or an array of tables as.
 
 Each of the three is edited with the edits of `lunarlight-json`'s
 session, which mean what they mean there: `set` a value the file has,

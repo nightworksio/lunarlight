@@ -81,6 +81,9 @@
 //!   `from`, read within the default limits, is spliced in at the path.
 //! - `toml/comment/…`: `{ "text", "path", "comment" }`, and the text the
 //!   file is once the comment is written above what the path names.
+//! - `toml/sectioned/…`: `{ "text", "path" }`, and whether the file
+//!   writes what the path names as sections under headers, `true`, or on
+//!   a key's line, `false`, or `null` where it names nothing.
 //! - `toml/refused/…`: `{ "text", "span", "message" }`, what a TOML reader
 //!   refused `text` for: `span` is `{ "start", "end" }`, the bytes it
 //!   names, or `null` where it names none, and `message` its words. It is
@@ -560,6 +563,7 @@ mod runner {
                 file.comment(&path(), &Input::given(input.comment.as_ref(), "comment"))?;
                 Ok(json!(file.text()))
             }
+            "sectioned" => Ok(json!(file.sectioned(&path()))),
             "splice" => {
                 let from = Toml::read(&Input::given(input.from.as_ref(), "from"), Limits::new())?;
                 let from_path = steps(input.from_path.as_ref().expect("the case has a from_path"));

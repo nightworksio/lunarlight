@@ -1,5 +1,5 @@
-//! How a table is written, in braces or as sections, and a comment
-//! written above what a path names.
+//! How a table is written, in braces or as sections, which the file says
+//! of each, and a comment written above what a path names.
 
 use super::*;
 use crate::toml::value::tests::{inline, table};
@@ -256,4 +256,32 @@ fn a_comment_where_no_line_of_its_own_is_the_path_s_is_refused() {
         "too_many_lines"
     );
     assert_eq!(file.text(), "k = 1\n");
+}
+
+#[test]
+fn a_table_or_an_array_of_them_is_sectioned_where_headers_write_it() {
+    let file = read(
+        "[t]\nk = 1\nd.e = 1\ni = { x = 1 }\na = [1]\nr = [{ id = 1 }]\n\
+         [[p]]\nq = 1\n[s.u]\n",
+    );
+    for (path, sectioned) in [
+        (&["t"][..], Some(true)),
+        (&["p"], Some(true)),
+        (&["p", "0"], Some(true)),
+        (&["s"], Some(true)),
+        (&["s", "u"], Some(true)),
+        (&["t", "k"], Some(false)),
+        (&["t", "d"], Some(false)),
+        (&["t", "i"], Some(false)),
+        (&["t", "a"], Some(false)),
+        (&["t", "r"], Some(false)),
+        (&["t", "r", "0"], Some(false)),
+        (&["p", "0", "q"], Some(false)),
+        (&[], None),
+        (&["x"], None),
+        (&["p", "1"], None),
+        (&["t", "k", "z"], None),
+    ] {
+        assert_eq!(file.sectioned(path), sectioned, "{path:?}");
+    }
 }
