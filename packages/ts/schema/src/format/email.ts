@@ -2,7 +2,7 @@
 // SMTPUTF8 widens it to any script (RFC 6531), as the Rust crate reads each.
 
 import { MOST_LABEL_BYTES } from '@nightworksio/lunarlight-http';
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lower } from '@nightworksio/lunarlight-bytes';
 
 import { ascii, idnDomain } from './idna.ts';
 import { ipv6 } from './uri.ts';
@@ -86,7 +86,7 @@ function literal(domain: string): boolean {
         return false;
     }
     const inner = domain.slice(1, -1);
-    if (inner.slice(0, 5).toLowerCase() === 'ipv6:') {
+    if (lower(inner.slice(0, 5)) === 'ipv6:') {
         return ipv6(inner.slice(5));
     }
     return ipv4Literal(inner);

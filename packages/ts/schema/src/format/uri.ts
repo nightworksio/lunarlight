@@ -3,6 +3,7 @@
 // Rust crate reads each. A reference is split into its five parts as `http` splits any text (RFC
 // 3986, appendix B), and each part is then held to its grammar.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
 import { split } from '@nightworksio/lunarlight-http';
 import { Address } from '@nightworksio/lunarlight-ip';
 
@@ -95,7 +96,7 @@ function hostAndPort(rest: string): readonly [string, string | undefined] | unde
 
 /** `IP-literal`: an IPv6 address, or `v`, a version in hexadecimal, `.` and what it writes. */
 function ipLiteral(inside: string): boolean {
-    if (inside[0]?.toLowerCase() === 'v') {
+    if (lower(inside.slice(0, 1)) === 'v') {
         return /^[vV][0-9A-Fa-f]+\.[A-Za-z0-9\-._~!$&'()*+,;=:]+$/u.test(inside);
     }
     return ipv6(inside);

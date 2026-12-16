@@ -20,7 +20,7 @@
  * @module
  */
 
-import { uuidBytes } from '@nightworksio/lunarlight-bytes';
+import { upper, uuidBytes } from '@nightworksio/lunarlight-bytes';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 import { Limits, Pointer } from '@nightworksio/lunarlight-json';
 
@@ -177,11 +177,11 @@ function timeOf(groups: readonly (string | undefined)[]): boolean {
  * either case, as ABNF reads a quoted letter, and ASCII's alone.
  */
 function duration(text: string): boolean {
-    const upper = text.replaceAll(/[a-z]/gu, (letter) => letter.toUpperCase());
-    if (!upper.startsWith('P')) {
+    const written = upper(text);
+    if (!written.startsWith('P')) {
         return false;
     }
-    const rest = upper.slice(1);
+    const rest = written.slice(1);
     const at = rest.indexOf('T');
     const timed = at >= 0;
     const date = units(timed ? rest.slice(0, at) : rest);

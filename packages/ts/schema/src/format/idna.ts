@@ -1,7 +1,7 @@
 // `hostname` and `idn-hostname`: a host name as RFC 1123 writes it, its A-labels among them, and
 // one in any script as IDNA2008 (RFC 5890 to 5893) writes it, as the Rust crate reads each.
 
-import { points } from '@nightworksio/lunarlight-bytes';
+import { lower, points } from '@nightworksio/lunarlight-bytes';
 import { HostName, MOST_BYTES, MOST_LABEL_BYTES } from '@nightworksio/lunarlight-http';
 
 import { decode, encode } from './punycode.ts';
@@ -36,7 +36,7 @@ export function hostname(text: string): boolean {
     }
     const labels: number[][] = [];
     for (const label of text.split('.')) {
-        if (label.slice(0, ACE.length).toLowerCase() === ACE) {
+        if (lower(label.slice(0, ACE.length)) === ACE) {
             const characters = aLabel(label);
             if (characters === undefined) {
                 return false;
@@ -103,7 +103,7 @@ export function idnDomain(domain: string): boolean {
  * Punycode.
  */
 export function aLabel(label: string): number[] | undefined {
-    const encoded = label.toLowerCase().slice(ACE.length);
+    const encoded = lower(label).slice(ACE.length);
     const characters = decode(encoded);
     if (characters === undefined || encode(characters) !== encoded) {
         return undefined;
