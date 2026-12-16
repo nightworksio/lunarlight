@@ -4,13 +4,16 @@
 //! [`Ring`] and [`AwsLc`] sign, verify and seal as every implementation of
 //! the ports does, byte for byte where the port writes out its bytes: the
 //! same signature where an algorithm draws nothing, and the same sealed
-//! value for the same nonce. Each is the library of its name, so a process
-//! that has one of them already, beneath its TLS, signs with the same, and
-//! one held to a validated module signs with AWS-LC's. Both build C of
-//! their own. ring's builds for `wasm32-wasip1` and `wasm32-wasip2` too,
-//! and draws from WASI's source there, so `Ring` serves a WASI component
-//! as it serves a native process; AWS-LC builds for no wasm32 target, and
-//! on `wasm32-unknown-unknown` `lunarlight-crypto-rustcrypto`, the
+//! value for the same nonce.
+//!
+//! Each is the library of its name, so a process that has one of them
+//! already, beneath its TLS, signs with the same, and one held to a
+//! validated module signs with AWS-LC's. Both build C of their own.
+//!
+//! ring's builds for `wasm32-wasip1` and `wasm32-wasip2` too, and draws from
+//! WASI's source there, so `Ring` serves a WASI component as it serves a
+//! native process. AWS-LC builds for no wasm32 target, and on
+//! `wasm32-unknown-unknown` `lunarlight-crypto-rustcrypto`, the
 //! implementation that builds everywhere, is the one.
 //!
 //! Every future either answers with is ready at once, so each port has a
@@ -73,11 +76,13 @@
 //!
 //! On a wasm32 target `aws-lc` takes nothing and the crate carries no
 //! `AwsLc`, and `ring` carries `Ring` on WASI alone, so a build with the
-//! default features is one on every target. ring's C is compiled for WASI
-//! by a clang that has the WebAssembly target, as LLVM's has and Apple's
-//! has not, and archived by the `llvm-ar` beside it: cargo is told them
-//! with `CC_wasm32_wasip2` and `AR_wasm32_wasip2`, or the same for
-//! `wasm32_wasip1`, where the clang on the path is not that one.
+//! default features is one on every target.
+//!
+//! ring's C is compiled for WASI by a clang that has the WebAssembly target,
+//! as LLVM's has and Apple's has not, and archived by the `llvm-ar` beside
+//! it: cargo is told them with `CC_wasm32_wasip2` and `AR_wasm32_wasip2`,
+//! or the same for `wasm32_wasip1`, where the clang on the path is not that
+//! one.
 
 #![forbid(unsafe_code)]
 
