@@ -318,6 +318,35 @@ fn a_meter_and_its_instruments_show_their_names_alone() {
     let _ = histogram.clone();
 }
 
+#[test]
+fn an_instrument_asked_for_by_the_name_of_another_kind_counts_into_neither() {
+    let (meter, clock) = meter(Temporality::Cumulative);
+    let requests = meter.counter("requests", "", "");
+    let took = meter.histogram("took", "", "s", &[1.0]);
+    requests.add(2, [("k", "v")]);
+    took.record(0.5, [("k", "v")]);
+    meter
+        .histogram("requests", "", "s", &[1.0])
+        .record(0.5, [("k", "v")]);
+    meter.counter("took", "", "").add(7, [("k", "v")]);
+    clock.set(at(1));
+    let metrics = meter.collect();
+    assert_eq!(metrics.len(), 2);
+    assert_eq!(
+        sums(&metrics[0]),
+        [(
+            vec![("k".to_owned(), Value::from("v"))],
+            nanos_at(0),
+            nanos_at(1),
+            Number::Int(2)
+        )]
+    );
+    let Data::Histogram { points, .. } = metrics[1].data() else {
+        panic!("a histogram");
+    };
+    assert_eq!(points[0].counted().count, 1);
+}
+
 /// The collector a meter's points are sent to, answering `answer`.
 fn collector(answer: lunarlight_http::Response) -> lunarlight_testkit::ScriptedHttp {
     lunarlight_testkit::ScriptedHttp::default().answering(

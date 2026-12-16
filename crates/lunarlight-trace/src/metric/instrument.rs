@@ -18,26 +18,29 @@ pub(super) struct Handle {
 impl Handle {
     /// Changes what the instrument holds of `told`, as `change` says, where
     /// it has room for the set, and of the set that says it overflowed
-    /// where it has none.
-    fn record(&self, told: Vec<(String, Value)>, change: impl FnOnce(&mut Shape, Vec<Attribute>)) {
+    /// where it has none. `None` where its meter holds no instrument of its
+    /// name, which it always does: a handle is made of an instrument its
+    /// meter holds, which it never lets go of.
+    fn record(
+        &self,
+        told: Vec<(String, Value)>,
+        change: impl FnOnce(&mut Shape, Vec<Attribute>),
+    ) -> Option<()> {
         let attributes = self.meter.attributes(told);
         let mut kept = self.meter.kept();
-        // A handle is made of an instrument its meter holds, which it never
-        // lets go of.
-        if let Some(instrument) = kept
+        let instrument = kept
             .instruments
             .iter_mut()
-            .find(|held| held.name == self.name)
-        {
-            let most = self.meter.limits.most_series();
-            let held = instrument.shape.holds(&attributes);
-            let attributes = if held || instrument.shape.series() < most.saturating_sub(1) {
-                attributes
-            } else {
-                self.meter.overflow()
-            };
-            change(&mut instrument.shape, attributes);
-        }
+            .find(|held| held.name == self.name)?;
+        let most = self.meter.limits.most_series();
+        let held = instrument.shape.holds(&attributes);
+        let attributes = if held || instrument.shape.series() < most.saturating_sub(1) {
+            attributes
+        } else {
+            self.meter.overflow()
+        };
+        change(&mut instrument.shape, attributes);
+        Some(())
     }
 }
 
@@ -61,24 +64,25 @@ impl Shape {
     }
 }
 
-/// The series of `attributes` among `series`, added holding `empty` where
-/// there is none.
-fn series_of<'s, T: Clone>(
-    series: &'s mut Vec<Series<T>>,
+/// Changes the series of `attributes` among `series` as `change` says,
+/// added holding `empty` where there is none.
+fn tell<T: Clone>(
+    series: &mut Vec<Series<T>>,
     attributes: Vec<Attribute>,
     empty: &T,
-) -> Option<&'s mut Series<T>> {
-    let place = if let Some(place) = series.iter().position(|held| held.attributes == attributes) {
-        place
-    } else {
-        series.push(Series {
-            attributes,
-            whole: empty.clone(),
-            since: None,
-        });
-        series.len().saturating_sub(1)
+    change: impl FnOnce(&mut Series<T>),
+) {
+    if let Some(held) = series.iter_mut().find(|held| held.attributes == attributes) {
+        change(held);
+        return;
+    }
+    let mut new = Series {
+        attributes,
+        whole: empty.clone(),
+        since: None,
     };
-    series.get_mut(place)
+    change(&mut new);
+    series.push(new);
 }
 
 /// A sum that only ever grows, told by its attributes: as many requests
@@ -98,11 +102,11 @@ impl Counter {
     {
         let told = told(attributes);
         self.0.record(told, |shape, attributes| {
-            if let Shape::Counter(series) = shape
-                && let Some(series) = series_of(series, attributes, &0)
-            {
-                series.whole = series.whole.saturating_add(value);
-                series.since = Some(series.since.unwrap_or(0).saturating_add(value));
+            if let Shape::Counter(series) = shape {
+                tell(series, attributes, &0, |series| {
+                    series.whole = series.whole.saturating_add(value);
+                    series.since = Some(series.since.unwrap_or(0).saturating_add(value));
+                });
             }
         });
     }
@@ -137,14 +141,13 @@ impl Histogram {
         let told = told(attributes);
         self.0.record(told, |shape, attributes| {
             if let Shape::Histogram { bounds, series } = shape {
-                let empty = Counted::none(bounds);
-                if let Some(series) = series_of(series, attributes, &empty) {
+                tell(series, attributes, &Counted::none(bounds), |series| {
                     series.whole.count(bounds, value);
                     series
                         .since
                         .get_or_insert_with(|| Counted::none(bounds))
                         .count(bounds, value);
-                }
+                });
             }
         });
     }
