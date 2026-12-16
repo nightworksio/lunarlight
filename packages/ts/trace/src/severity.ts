@@ -1,5 +1,7 @@
 // How severe what a log record says is, as OpenTelemetry's six ranges name it.
 
+import { upper } from '@nightworksio/lunarlight-bytes';
+
 /** How severe what a record says is, by the name it has in every language. */
 export type Severity = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
 
@@ -20,5 +22,5 @@ export function severityNumber(severity: Severity): number {
 
 /** The word OpenTelemetry writes as the text of `severity`: `TRACE`, `DEBUG` and the rest. */
 export function severityText(severity: Severity): string {
-    return severity.toUpperCase();
+    return upper(severity);
 }
