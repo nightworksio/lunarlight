@@ -10,7 +10,7 @@ import { aLabel, bidiDomain, idnDomain, normalized, uLabel } from '../src/format
 import { decode, encode, threshold } from '../src/format/punycode.ts';
 import { Runs, Tables } from '../src/format/table.ts';
 import { assertingFormats, FORMATS, holds } from '../src/formats.ts';
-import { Schema } from '../src/index.ts';
+import { Limits, Schema } from '../src/index.ts';
 
 /** Whether `text` is of `format`, which is one of the formats asserted. */
 function of(format: string, text: string): boolean | undefined {
@@ -31,6 +31,13 @@ test('a schema asserts formats only where a caller asks', () => {
     expect(asserting.check('"yesterday"')?.keyword).toBe('format');
     expect(asserting.check('"2026-12-15T09:30:00Z"')).toBeUndefined();
     expect(asserting.limits()).toBe(schema.limits());
+    // A format is a work for each character of the string it reads, and one, after the schema's.
+    const worked = (most: number): unknown =>
+        assertingFormats(
+            Schema.readAll('', [['', '{"format": "date"}']], new Limits().work(most)),
+        ).check('"ab"');
+    expect(worked(4)).toEqual(expect.objectContaining({ keyword: 'format' }));
+    expect(() => worked(3)).toThrow(expect.objectContaining({ kind: 'too_much' }));
     expect(of('colour', 'red')).toBeUndefined();
     for (const format of FORMATS) {
         expect(of(format, '')).toBeTypeOf('boolean');
