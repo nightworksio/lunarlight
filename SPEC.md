@@ -872,7 +872,8 @@ lunarlight/
   for), five of
   `markdown` (`parse` in every combination of its options, front matter
   read and one field written back, `chat` over every kind of profile, a
-  text cut into parts that each fit, and HTML read into its three forms),
+  text cut into parts that each fit, and HTML read into its four forms,
+  the flattened text the text wherever that is not refused),
   three of `json` (`parse` against `serde_json`, every edit read again,
   and any text read as JSON-RPC requests and answers, each refusal
   answered to its id and each request written again reading as itself),

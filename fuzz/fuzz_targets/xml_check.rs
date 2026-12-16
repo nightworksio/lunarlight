@@ -14,11 +14,13 @@ pub struct Chosen {
     pub depth: usize,
     pub text: usize,
     pub html: bool,
+    pub flat: bool,
 }
 
 /// The options `choice` names: a depth of one, two, eight or 128, a bound
 /// on an element's text or none, a document type passed over or refused,
-/// each way to read an entity XML does not define, and XML or HTML.
+/// each way to read an entity XML does not define, XML or HTML, and
+/// whether what nests past the depth is read beside the deepest.
 pub fn chosen(choice: u8) -> Chosen {
     let depth = [1, 2, 8, 128][usize::from(choice & 3)];
     let mut options = Options::new(depth);
@@ -39,11 +41,16 @@ pub fn chosen(choice: u8) -> Chosen {
     if html {
         options = options.html();
     }
+    let flat = choice & 128 != 0;
+    if flat {
+        options = options.flat();
+    }
     Chosen {
         options,
         depth,
         text,
         html,
+        flat,
     }
 }
 
@@ -62,7 +69,10 @@ pub fn refused(text: &str, error: &Error, chosen: &Chosen) {
         format!("line {}: {}", error.line(), error.reason())
     );
     match error.reason() {
-        Kind::TooDeep { limit } => assert_eq!(limit, chosen.depth),
+        Kind::TooDeep { limit } => {
+            assert_eq!(limit, chosen.depth);
+            assert!(!(chosen.html && chosen.flat), "flat HTML refuses no depth");
+        }
         Kind::TooLong { limit } => assert_eq!(limit, chosen.text),
         reason => assert!(
             !chosen.html || matches!(reason, Kind::Syntax | Kind::NoRoot | Kind::SecondRoot),

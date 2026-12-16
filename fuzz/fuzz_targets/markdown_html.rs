@@ -1,5 +1,6 @@
 //! `lunarlight_markdown::html` never stops the process, in any of its
-//! three forms, and refuses HTML only for its size or its depth. One line
+//! four forms, and refuses HTML only for its size or its depth. Text read
+//! flattened is the text, where the text is not refused. One line
 //! is one line, with single spaces between its words. The Markdown, read
 //! as Markdown, holds no HTML and no link but to the web or to mail,
 //! whatever the HTML said. Of text that holds no tag, a reader of the
@@ -25,8 +26,15 @@ fuzz_target!(|data: &[u8]| {
             "{error:?}"
         );
     };
+    let flattened = html::text_flattened(text, limits.most_depth());
+    assert!(!flattened.contains(['\r', '\0']), "{flattened:?}");
+    let shallow = html::text_flattened(text, 2);
+    assert!(!shallow.contains(['\r', '\0']), "{shallow:?}");
     match html::text(text, limits) {
-        Ok(shown) => assert!(!shown.contains(['\r', '\0']), "{shown:?}"),
+        Ok(shown) => {
+            assert!(!shown.contains(['\r', '\0']), "{shown:?}");
+            assert_eq!(flattened, shown);
+        }
         Err(error) => {
             within(&error);
             assert!(error.at() <= text.len(), "{error:?}");
