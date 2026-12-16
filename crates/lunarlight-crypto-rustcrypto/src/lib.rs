@@ -1,48 +1,61 @@
 //! The ports of `lunarlight-crypto` carried out in pure Rust, with the
 //! `RustCrypto` libraries.
 //!
-//! [`RustCrypto`] signs, verifies, seals and agrees secrets. Nothing in it is C or assembly
-//! that a target has to have a compiler for, so it builds wherever a core
-//! crate does, `wasm32-unknown-unknown` and `wasm32-wasip2` among them. It
-//! has no source of random bytes of its own: a nonce, a salt and the
+//! [`RustCrypto`] signs, verifies, seals and agrees secrets. Nothing in it
+//! is C or assembly that a target has to have a compiler for, so it builds
+//! wherever a core crate does, `wasm32-unknown-unknown` and `wasm32-wasip2`
+//! among them.
+//!
+//! It has no source of random bytes of its own: a nonce, a salt and the
 //! blinding of an RSA signature are drawn from the
 //! [`Random`](lunarlight_rand::Random) it is made with, so a Worker hands it
 //! the host's and a test hands it bytes it chose. Checking a signature draws
 //! nothing, and [`RustCrypto::verifying`] is made with no source at all.
-//! Made with a source, it is that source too: a [`Random`](lunarlight_rand::Random)
-//! whose every draw is the source's, so a caller that signs and draws
-//! beside it, an identifier or a key, hands one value to both.
+//!
+//! Made with a source, it is that source too: a
+//! [`Random`](lunarlight_rand::Random) whose every draw is the source's, so
+//! a caller that signs and draws beside it, an identifier or a key, hands
+//! one value to both.
 //!
 //! Every future it answers with is ready at once, so each port has a plain
 //! method beside it, for the caller that is not asynchronous:
-//! [`RustCrypto::signed`], [`RustCrypto::public_half`],
-//! [`RustCrypto::verified`], [`RustCrypto::sealed`],
-//! [`RustCrypto::opened`], [`RustCrypto::sealed_box`],
-//! [`RustCrypto::opened_box`], [`RustCrypto::box_public_half`],
-//! [`RustCrypto::agreed`], [`RustCrypto::agreement_public_half`],
-//! [`RustCrypto::sealed_push`], [`RustCrypto::opened_push`],
-//! [`RustCrypto::sealed_coded`] and [`RustCrypto::opened_coded`].
+//!
+//! - [`RustCrypto::signed`], [`RustCrypto::public_half`] and
+//!   [`RustCrypto::verified`];
+//! - [`RustCrypto::sealed`] and [`RustCrypto::opened`];
+//! - [`RustCrypto::sealed_box`], [`RustCrypto::opened_box`] and
+//!   [`RustCrypto::box_public_half`];
+//! - [`RustCrypto::agreed`] and [`RustCrypto::agreement_public_half`];
+//! - [`RustCrypto::sealed_push`] and [`RustCrypto::opened_push`];
+//! - [`RustCrypto::sealed_coded`] and [`RustCrypto::opened_coded`].
 //!
 //! Beside the ports it writes a certificate and its private key in a
 //! PKCS#12 bundle ([`RustCrypto::bundled`]), as a server that takes the two
 //! as one file reads it: encrypted under PBES2, with AES-256-CBC under
 //! keys PBKDF2-HMAC-SHA256 derives from a password that may be empty, and
 //! held to an HMAC-SHA256, its salts and IVs drawn from the same
-//! [`Random`](lunarlight_rand::Random). Its keys are derived with at
-//! least [`FLOOR_PKCS12_ITERATIONS`] iterations unless the caller asks for
-//! fewer by name with [`Bundling::below_floor`].
+//! [`Random`](lunarlight_rand::Random).
+//!
+//! Its keys are derived with at least [`FLOOR_PKCS12_ITERATIONS`]
+//! iterations unless the caller asks for fewer by name with
+//! [`Bundling::below_floor`].
 //!
 //! It draws a private key from that source too ([`RustCrypto::drawn`]), so
 //! that a certificate made for a server
 //! ([`SelfSigned`](lunarlight_crypto::x509::SelfSigned)) needs no key from
-//! anywhere else: an Ed25519 key from 32 bytes, its seed, and a key on
-//! P-256 or P-384 from the curve's length of bytes, read big-endian and
-//! drawn again where they are zero or not below the curve's order, at most
-//! [`MOST_SCALAR_DRAWS`] times, each written as PKCS#8 as OpenSSL writes
-//! one, so that bytes a test chose make the same key in every language.
-//! An RSA key is drawn by its size ([`RustCrypto::drawn_rsa`]), one of
-//! [`RSA_DRAWN_BITS`], its primes searched for from the same source. Its
-//! RSA is the `rsa` crate's, which carries the Marvin timing advisory
+//! anywhere else:
+//!
+//! - an Ed25519 key from 32 bytes, its seed;
+//! - a key on P-256 or P-384 from the curve's length of bytes, read
+//!   big-endian and drawn again where they are zero or not below the
+//!   curve's order, at most [`MOST_SCALAR_DRAWS`] times.
+//!
+//! Each is written as PKCS#8 as OpenSSL writes one, so that bytes a test
+//! chose make the same key in every language. An RSA key is drawn by its
+//! size ([`RustCrypto::drawn_rsa`]), one of [`RSA_DRAWN_BITS`], its primes
+//! searched for from the same source.
+//!
+//! Its RSA is the `rsa` crate's, which carries the Marvin timing advisory
 //! (RUSTSEC-2023-0071) and answers it from 0.10 on; a native process signs
 //! and draws RSA with `lunarlight-crypto-native` where it can.
 //!
@@ -89,18 +102,21 @@
 //! `rsa`, `ecdsa`, `ed25519`, `ml-dsa`, `seal` for sealing, `sealed-box`
 //! for libsodium's sealed box, `ecdh` for the key agreement, `push` for
 //! the content coding and Web Push, and `pkcs12` for the bundle, each of
-//! the last four a build without it does not carry out at all. A build
-//! that turns one off leaves its arithmetic out, and answers its algorithms
-//! as
+//! the last four a build without it does not carry out at all.
+//!
+//! A build that turns one off leaves its arithmetic out, and answers its
+//! algorithms as
 //! [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported),
 //! and the public half of a key of its kind as
 //! [`CryptoError::UnsupportedKey`](lunarlight_crypto::CryptoError::UnsupportedKey).
+//!
 //! `chacha20-poly1305`, which `seal` turns on, carries
 //! [`RustCrypto::sealed`] and [`RustCrypto::opened`] with that cipher
-//! alone, for a build that has AES-256-GCM elsewhere: without `seal` they
+//! alone, for a build that has AES-256-GCM elsewhere. Without `seal` they
 //! seal nothing with AES-256-GCM and open nothing sealed with it, and the
 //! [`Sealer`](lunarlight_crypto::Sealer) port, which carries both, is not
 //! carried out.
+//!
 //! HMAC, which `lunarlight-crypto` computes, is always there. `sha1`,
 //! which checks RSA over SHA-1, is off unless a build opts in: SHA-1's
 //! collisions are within reach, and what still needs it is a TPM's
