@@ -8,7 +8,7 @@ use crate::entries::runtime_exception;
 use crate::failure;
 use crate::number::whole;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::thrown::{Made, made_by_factories};
 
 /// Why a file was not read, by the name each has in every language. An
@@ -143,7 +143,6 @@ impl CsvError {
 #[php_impl_interface]
 impl Explain for CsvError {
     fn explain(&self, code: &Code) -> Problem {
-        use lunarlight_problem::Explain as _;
-        Problem::of(self.refusal.explain(code.held()))
+        explained(&self.refusal, code)
     }
 }

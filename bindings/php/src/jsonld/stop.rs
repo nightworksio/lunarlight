@@ -6,7 +6,7 @@ use ext_php_rs::prelude::*;
 use super::page::Repaired;
 use crate::number::whole;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::thrown::made_by_factories;
 
 /// Where reading a page stopped before its end, and why: a page of more
@@ -85,7 +85,6 @@ impl Stop {
 #[php_impl_interface]
 impl Explain for Stop {
     fn explain(&self, code: &Code) -> Problem {
-        use lunarlight_problem::Explain as _;
-        Problem::of(self.stop.explain(code.held()))
+        explained(&self.stop, code)
     }
 }

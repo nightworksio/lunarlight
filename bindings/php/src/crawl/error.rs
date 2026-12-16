@@ -9,7 +9,7 @@ use crate::entries::runtime_exception;
 use crate::failure;
 use crate::number::whole;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::thrown::{Made, made_by_factories};
 
 /// Why a sitemap was refused, by the name each has in every language. An
@@ -141,8 +141,7 @@ impl SitemapError {
 #[php_impl_interface]
 impl Explain for SitemapError {
     fn explain(&self, code: &Code) -> Problem {
-        use lunarlight_problem::Explain as _;
-        Problem::of(self.refusal.explain(code.held()))
+        explained(&self.refusal, code)
     }
 }
 
@@ -255,7 +254,6 @@ impl WriteError {
 #[php_impl_interface]
 impl Explain for WriteError {
     fn explain(&self, code: &Code) -> Problem {
-        use lunarlight_problem::Explain as _;
-        Problem::of(self.refusal.explain(code.held()))
+        explained(&self.refusal, code)
     }
 }

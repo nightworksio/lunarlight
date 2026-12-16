@@ -37,6 +37,21 @@ pub trait Explain {
 /// named in every build.
 const _: fn(&dyn Explain, &Code) -> Problem = |error, code| error.explain(code);
 
+#[cfg(any(
+    feature = "crawl",
+    feature = "csv",
+    feature = "json",
+    feature = "jsonld",
+    feature = "sse",
+    feature = "yaml"
+))]
+/// `error` explained as its crate explains it, under `code`: what the
+/// error of a component whose crate explains its errors answers when PHP
+/// asks it to explain itself.
+pub(crate) fn explained(error: &impl lunarlight_problem::Explain, code: &Code) -> Problem {
+    Problem::of(error.explain(code.held()))
+}
+
 /// How much a problem matters, by the word every language spells it with.
 #[php_enum]
 #[php(name = "Lunarlight\\Problem\\Severity")]

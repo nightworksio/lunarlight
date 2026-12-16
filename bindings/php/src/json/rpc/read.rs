@@ -15,7 +15,7 @@ use crate::json::Document;
 use crate::json::tree::{Node, Tree, listed};
 use crate::number::whole;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::thrown::made_by_factories;
 
 /// A call a server received: its version, its method, whether it is
@@ -254,9 +254,8 @@ impl RpcInvalid {
 #[php_impl_interface]
 impl Explain for RpcInvalid {
     fn explain(&self, code: &Code) -> Problem {
-        use lunarlight_problem::Explain as _;
         let invalid = rpc::Invalid::new(self.reason.read(), self.at, self.version.read(), None);
-        Problem::of(invalid.explain(code.held()))
+        explained(&invalid, code)
     }
 }
 

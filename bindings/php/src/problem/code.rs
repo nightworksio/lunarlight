@@ -198,7 +198,14 @@ impl Code {
     }
 }
 
-#[cfg(any(feature = "sse", feature = "yaml"))]
+#[cfg(any(
+    feature = "crawl",
+    feature = "csv",
+    feature = "json",
+    feature = "jsonld",
+    feature = "sse",
+    feature = "yaml"
+))]
 impl Code {
     /// The crate's code this is.
     pub(crate) const fn held(&self) -> lunarlight_problem::Code {
