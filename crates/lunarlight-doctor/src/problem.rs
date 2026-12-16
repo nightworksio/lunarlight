@@ -70,7 +70,7 @@ impl Finding {
     /// ```
     #[must_use]
     pub fn from_problem(status: Status, problem: &Problem) -> Self {
-        let mut finding = Self::plain(status, problem.what())
+        let mut finding = Self::said(status, problem.what())
             .with_means(problem.means())
             .with_todo(problem.todo())
             .with(Evidence::shown("code", problem.code().as_str()));

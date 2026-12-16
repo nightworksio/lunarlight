@@ -40,7 +40,9 @@
 //! that was is a list of segments in their order, each `{ "plain": "…" }`
 //! or `{ "secret": "…", "name": "NAME" | null }`, which is how an
 //! implementation is told which part of a value is a credential. A `warn`
-//! or a `fail` always has its `means` and its `todo`. A line or a column of
+//! or a `fail` whose `means` and `todo` are both `null` was said in the one
+//! sentence of its `what`, and one that has a `means` or a `todo` was said
+//! in one sentence and told the rest after it. A line or a column of
 //! zero, and a column with no line, are in the vectors on purpose: an
 //! implementation takes them as this one does.
 //!
@@ -114,6 +116,17 @@ enum Status {
     Skip,
 }
 
+impl From<Status> for lunarlight_doctor::Status {
+    fn from(status: Status) -> Self {
+        match status {
+            Status::Ok => Self::Ok,
+            Status::Warn => Self::Warn,
+            Status::Fail => Self::Fail,
+            Status::Skip => Self::Skip,
+        }
+    }
+}
+
 /// Where a finding points.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -164,21 +177,16 @@ fn evidence(seen: &Seen) -> Evidence {
     Evidence::shown(&seen.name, value)
 }
 
-/// The finding `checked` describes, or `None` where it warns or fails
-/// without saying what that means or what to do, which no finding can.
-fn finding(checked: &Checked) -> Option<Finding> {
-    let what = checked.what.as_str();
-    let (means, todo) = (checked.means.clone(), checked.todo.clone());
-    let mut finding = match checked.status {
-        Status::Ok => Finding::ok(what),
-        Status::Skip => Finding::skip(what),
-        Status::Warn => Finding::warn(what, means.clone()?, todo.clone()?),
-        Status::Fail => Finding::fail(what, means.clone()?, todo.clone()?),
-    };
-    if let Some(means) = means {
+/// The finding `checked` describes: made with its status and its `what`,
+/// as `Finding::said` makes one, and told its `means` and its `todo` where
+/// it has them, so a finding said in one sentence and one said in three
+/// are both made as a caller makes them.
+fn finding(checked: &Checked) -> Finding {
+    let mut finding = Finding::said(checked.status.into(), checked.what.as_str());
+    if let Some(means) = &checked.means {
         finding = finding.with_means(means);
     }
-    if let Some(todo) = todo {
+    if let Some(todo) = &checked.todo {
         finding = finding.with_todo(todo);
     }
     if let Some(place) = &checked.location {
@@ -189,15 +197,14 @@ fn finding(checked: &Checked) -> Option<Finding> {
     for seen in &checked.evidence {
         finding = finding.with(evidence(seen));
     }
-    Some(finding)
+    finding
 }
 
-/// The report `input` describes, where each of its findings can be made
-/// and its extension is one JSON object.
+/// The report `input` describes, where its extension is one JSON object.
 fn report(input: &Input) -> Option<Report> {
     let mut report = Report::new(&input.name);
     for checked in &input.checks {
-        report.push(&checked.id, &checked.title, finding(checked)?);
+        report.push(&checked.id, &checked.title, finding(checked));
     }
     if let Some(object) = &input.extension {
         report.set_extension(object).ok()?;
@@ -277,10 +284,13 @@ fn every_vector_is_answered_as_it_expects() {
 }
 
 #[test]
-fn a_finding_that_warns_or_fails_without_its_sentences_is_no_vector() {
+fn a_vector_that_asks_what_no_report_holds_is_refused() {
     let text = r#"{ "name": "doctor", "checks": [ { "id": "a", "title": "A", "status": "warn",
         "what": "what", "means": "means", "todo": null, "location": null, "evidence": [] } ] }"#;
-    assert!(answers(&serde_json::from_str(text).unwrap()).is_none());
+    let told = answers(&serde_json::from_str(text).unwrap()).unwrap();
+    assert!(told[0].1.contains("  means: means\n"), "{}", told[0].1);
+    let unobject = text.replace("} ] }", r#"} ], "extension": "[]" }"#);
+    assert!(answers(&serde_json::from_str(&unobject).unwrap()).is_none());
     let unknown = text.replace("\"warn\"", "\"error\"");
     // Each is refused for the one thing that is wrong with it.
     let refused = |text: &str| {
@@ -306,10 +316,11 @@ fn a_finding_that_warns_or_fails_without_its_sentences_is_no_vector() {
 fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
     let vectors = lunarlight_testkit::vectors::read(VECTORS).unwrap();
     let cases: Vec<String> = vectors.into_iter().map(|(case, _)| case).collect();
-    assert!(cases.len() >= 17, "{cases:?}");
+    assert!(cases.len() >= 18, "{cases:?}");
     for case in [
         "empty",
         "every-status",
+        "said-in-one-sentence",
         "secrets",
         "unseen-characters",
         "ci/markup",

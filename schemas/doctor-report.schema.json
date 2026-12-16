@@ -66,7 +66,7 @@
           ]
         },
         "means": {
-          "description": "What that means for whoever runs the system. Null where the finding\nsays nothing more than the fact; never null on `warn` or `fail`.",
+          "description": "What that means for whoever runs the system. Null where the finding\nsays nothing more than the fact, or where `what` says it in the one\nsentence a `warn` or a `fail` was said in.",
           "type": [
             "string",
             "null"
@@ -81,7 +81,7 @@
           "type": "string"
         },
         "todo": {
-          "description": "What to do about it. Null where there is nothing to do; never null\non `warn` or `fail`.",
+          "description": "What to do about it. Null where there is nothing to do, or where\n`what` says it in the one sentence a `warn` or a `fail` was said in.",
           "type": [
             "string",
             "null"

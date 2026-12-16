@@ -23,7 +23,10 @@
 //! - [`Check`], the port a doctor looks through, and [`DynCheck`], which is
 //!   `Check` as a trait object for a list of different checks.
 //! - [`Finding`], [`Status`], [`Evidence`] and [`Location`]: what one check
-//!   found, what it saw and where it points.
+//!   found, what it saw and where it points. A warning or a failure says
+//!   what it means and what to do apart from the fact, or, from a check
+//!   written as sentences, in the one sentence of its fact
+//!   ([`Finding::said`]).
 //! - [`Report`], which runs checks and holds what they found, with its own
 //!   status and the exit code a caller's [`ExitCodes`] give it, and an
 //!   application's own JSON object beside them

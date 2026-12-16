@@ -18,11 +18,16 @@ use crate::status::Status;
 /// `todo` is the repair, phrased as something to do. A doctor that folds
 /// the three into one message leaves the reader to pull them apart again.
 ///
-/// A finding that warns or fails cannot be made without all three
+/// A finding that warns or fails is made with all three
 /// ([`warn`](Self::warn), [`fail`](Self::fail)): a problem that does not say
 /// what to do is a dead end, and "the repair comes later" is how a doctor
 /// turns into a list of complaints. A finding that holds or was skipped
 /// needs only `what`, and may say more.
+///
+/// A doctor whose checks already say each finding in one sentence, the
+/// fact with its consequence and its repair, makes it with
+/// [`said`](Self::said) and leaves `means` and `todo` out, rather than
+/// cutting a sentence that reads well into three that do not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[cfg_attr(test, schemars(transform = crate::schema::every_key))]
@@ -32,10 +37,11 @@ pub struct Finding {
     /// What was found, as a fact. Where the check was skipped, why.
     what: String,
     /// What that means for whoever runs the system. Null where the finding
-    /// says nothing more than the fact; never null on `warn` or `fail`.
+    /// says nothing more than the fact, or where `what` says it in the one
+    /// sentence a `warn` or a `fail` was said in.
     means: Option<String>,
-    /// What to do about it. Null where there is nothing to do; never null
-    /// on `warn` or `fail`.
+    /// What to do about it. Null where there is nothing to do, or where
+    /// `what` says it in the one sentence a `warn` or a `fail` was said in.
     todo: Option<String>,
     /// Where in a file the finding points. Null where it is about no file.
     location: Option<Location>,
@@ -47,14 +53,14 @@ impl Finding {
     /// What was checked holds, and `what` says what that was.
     #[must_use]
     pub fn ok(what: impl Into<String>) -> Self {
-        Self::plain(Status::Ok, what)
+        Self::said(Status::Ok, what)
     }
 
     /// The check did not run, and `what` says why, so a reader does not take
     /// its silence for a pass.
     #[must_use]
     pub fn skip(what: impl Into<String>) -> Self {
-        Self::plain(Status::Skip, what)
+        Self::said(Status::Skip, what)
     }
 
     /// It holds, at a cost or a risk worth knowing.
@@ -64,7 +70,7 @@ impl Finding {
         means: impl Into<String>,
         todo: impl Into<String>,
     ) -> Self {
-        Self::plain(Status::Warn, what)
+        Self::said(Status::Warn, what)
             .with_means(means)
             .with_todo(todo)
     }
@@ -76,17 +82,47 @@ impl Finding {
         means: impl Into<String>,
         todo: impl Into<String>,
     ) -> Self {
-        Self::plain(Status::Fail, what)
+        Self::said(Status::Fail, what)
             .with_means(means)
             .with_todo(todo)
     }
 
-    /// A finding that says only what was found, for the constructors that
-    /// know the status and what else it needs.
-    pub(crate) fn plain(status: Status, what: impl Into<String>) -> Self {
+    /// A finding of `status` said in the one `sentence`, with no `means`
+    /// and no `todo`.
+    ///
+    /// For a warning or a failure the sentence carries all three: what was
+    /// found, what it means and what to do, as in "`render.fuel` is set
+    /// above its default, so a template may run longer; set it back where
+    /// nothing needs it." Every renderer writes it as the finding's `what`.
+    /// A check written for this crate says the three apart with
+    /// [`warn`](Self::warn) and [`fail`](Self::fail), whose readers take
+    /// each on its own; this is for checks that were written as sentences,
+    /// and for a status the caller works out, such as a note that becomes
+    /// a failure in a strict run. `said(Status::Ok, what)` is
+    /// [`ok`](Self::ok)`(what)`, and the same holds for a skip.
+    ///
+    /// ```
+    /// use lunarlight_doctor::{Finding, Report, Status};
+    ///
+    /// let mut report = Report::new("acme doctor");
+    /// report.push(
+    ///     "bounds",
+    ///     "Soundness bounds",
+    ///     Finding::said(
+    ///         Status::Warn,
+    ///         "render.fuel is set above its default, so a template may run longer; set it back where nothing needs it.",
+    ///     ),
+    /// );
+    /// report.set_extension(r#"{"layer":"actions","online":false}"#)?;
+    /// assert_eq!(report.status(), Status::Warn);
+    /// assert!(report.json().to_string().ends_with(r#""extension":{"layer":"actions","online":false}}"#));
+    /// # Ok::<(), lunarlight_json::Error>(())
+    /// ```
+    #[must_use]
+    pub fn said(status: Status, sentence: impl Into<String>) -> Self {
         Self {
             status,
-            what: what.into(),
+            what: sentence.into(),
             means: None,
             todo: None,
             location: None,
@@ -215,6 +251,30 @@ mod tests {
         assert_eq!(failed.what(), "what failed");
         assert_eq!(failed.means(), Some("means failed"));
         assert_eq!(failed.todo(), Some("todo failed"));
+    }
+
+    #[test]
+    fn a_finding_said_in_one_sentence_has_no_other() {
+        for status in Status::ALL {
+            let said = Finding::said(status, "x is above its default; set it back.");
+            assert_eq!(said.status(), status);
+            assert_eq!(said.what(), "x is above its default; set it back.");
+            assert_eq!((said.means(), said.todo()), (None, None));
+            assert_eq!((said.location(), said.evidence()), (None, &[][..]));
+        }
+        assert_eq!(Finding::said(Status::Ok, "held"), Finding::ok("held"));
+        assert_eq!(Finding::said(Status::Skip, "off"), Finding::skip("off"));
+        assert_eq!(
+            serde_json::to_value(Finding::said(Status::Fail, "what")).unwrap(),
+            json!({
+                "status": "fail",
+                "what": "what",
+                "means": null,
+                "todo": null,
+                "location": null,
+                "evidence": [],
+            })
+        );
     }
 
     #[test]

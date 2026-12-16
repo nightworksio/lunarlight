@@ -140,6 +140,8 @@ fn every_report_this_crate_writes_is_valid() {
     each.push("b", "B", Finding::skip("skipped"));
     each.push("c", "C", Finding::warn("warned", "means", "todo"));
     each.push("d", "D", Finding::fail("failed", "means", "todo"));
+    each.push("j", "J", Finding::said(Status::Warn, "warned in one"));
+    each.push("k", "K", Finding::said(Status::Fail, "failed in one"));
     each.push(
         "e",
         "E",
