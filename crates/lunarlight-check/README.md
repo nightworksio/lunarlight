@@ -192,10 +192,13 @@ merge request and a Forgejo pull request too.
 
 The configurations of the tools it runs, for a project to extend, are in
 the crate's `presets/`: gitleaks' rules, the nextest profiles the tiers
-ask for, and a Renovate preset that pins every action by its commit and
-raises the command's version in a wrapper with each `check-v` release.
-They are the npm package `@nightworksio/lunarlight-check-presets` and
-the Composer package `nightworksio/lunarlight-check-presets`.
+ask for, and a Renovate preset that pins every action by its commit, in
+`.forgejo/workflows/` too, and raises the command's version in a wrapper
+with each `check-v` release.
+
+They are the npm package `@nightworksio/lunarlight-check-presets`; a PHP
+project takes a file from the commit of Lunarlight it pins, as the
+presets' README shows.
 
 ## What it found
 

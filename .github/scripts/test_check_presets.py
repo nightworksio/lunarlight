@@ -1,7 +1,7 @@
 """The presets of lunarlight-check's tools, which a project that builds on
-Lunarlight extends: each read by its own tool's format, the npm and the
-Composer package carrying every one of them, and the Renovate preset
-reading the version from the tags check-release.sh publishes under:
+Lunarlight extends: each read by its own tool's format, the npm package
+carrying every one of them, and the Renovate preset reading Forgejo's
+workflows and the version from the tags check-release.sh publishes under:
 python3 -m unittest discover .github/scripts"""
 import json
 import pathlib
@@ -47,16 +47,25 @@ class Presets(unittest.TestCase):
                 pinned = [line for line in lines if not line.lstrip().startswith("#") and pattern.search(line)]
                 self.assertEqual(len(pinned), 1)
 
-    def test_the_npm_and_the_composer_package_carry_every_preset(self):
-        npm = json.loads((PRESETS / "package.json").read_text())
-        composer = json.loads((PRESETS / "composer.json").read_text())
-        self.assertEqual(sorted(npm["files"]), sorted(["README.md", *FILES]))
-        self.assertEqual(sorted(composer["archive"]["exclude"]),
-                         sorted(["*", "!README.md", "!composer.json", *(f"!{name}" for name in FILES)]))
-        self.assertEqual(npm["version"], composer["version"])
-        self.assertEqual(sorted(path.name for path in PRESETS.iterdir()),
-                         sorted(["README.md", "composer.json", "package.json", *FILES]))
+    def test_renovate_reads_forgejo_s_workflows_as_github_s(self):
+        preset = json.loads((PRESETS / "renovate.json").read_text())
+        patterns = [re.compile(pattern.strip("/")) for pattern in preset["github-actions"]["managerFilePatterns"]]
+        for path in [".forgejo/workflows/lunarlight-check.yml", "tools/.forgejo/workflows/ci.yaml"]:
+            with self.subTest(path=path):
+                self.assertTrue(any(pattern.search(path) for pattern in patterns))
+        self.assertFalse(any(pattern.search(".forgejo/actions/x/action.yml") for pattern in patterns))
 
+    def test_the_npm_package_carries_every_preset_and_no_composer_package_is_claimed(self):
+        """Composer installs no package from a directory of a repository,
+        so the presets are no Composer package, and none is claimed."""
+        npm = json.loads((PRESETS / "package.json").read_text())
+        self.assertEqual(sorted(npm["files"]), sorted(["README.md", *FILES]))
+        self.assertEqual(sorted(path.name for path in PRESETS.iterdir()),
+                         sorted(["README.md", "package.json", *FILES]))
+        for path in [PRESETS / "README.md", ROOT / "crates/lunarlight-check/README.md",
+                     ROOT / "crates/lunarlight-check/src/lib.rs", ROOT / ".docs/guides/ci-baseline.md"]:
+            with self.subTest(path=path.name):
+                self.assertNotIn("Composer package", path.read_text())
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Renovate for a project that builds on Lunarlight: every action pinned by its commit, the lockfiles kept fresh, and lunarlight-check's version in the Forgejo and GitLab wrappers raised with each check-v release, whose SHA-256 the pull request asks to be pinned beside it.",
+  "description": "Renovate for a project that builds on Lunarlight: every action pinned by its commit, in .forgejo/workflows/ as in .github/workflows/, the lockfiles kept fresh, and lunarlight-check's version in the Forgejo and GitLab wrappers raised with each check-v release, whose SHA-256 the pull request asks to be pinned beside it.",
   "extends": ["helpers:pinGitHubActionDigests"],
+  "github-actions": {
+    "description": "The workflows Forgejo Actions runs, which Renovate reads as it reads GitHub's: a pattern here is added to the manager's own.",
+    "managerFilePatterns": ["/(^|/)\\.forgejo/workflows/[^/]+\\.ya?ml$/"]
+  },
   "lockFileMaintenance": {
     "enabled": true
   },
