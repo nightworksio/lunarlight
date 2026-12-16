@@ -5,7 +5,7 @@
     "rules": {
       "references": {}
     },
-    "text": "Authorization: Bearer [REDACTED:HERALD_TOKEN]abc123def456\napi_key: abc123def456[REDACTED:API_KEY]"
+    "text": "Authorization: Bearer [REDACTED:SERVER_TOKEN]abc123def456\napi_key: abc123def456[REDACTED:API_KEY]"
   },
   "expect": {
     "ok": {

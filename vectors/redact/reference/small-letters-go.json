@@ -9,7 +9,7 @@
         ]
       }
     },
-    "text": "secret = \"correct_horse\"\nsecret = \"Herald_Token\""
+    "text": "secret = \"correct_horse\"\nsecret = \"Server_Token\""
   },
   "expect": {
     "ok": {

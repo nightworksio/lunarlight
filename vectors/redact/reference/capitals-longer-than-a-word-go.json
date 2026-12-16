@@ -9,7 +9,7 @@
         ]
       }
     },
-    "text": "secret = \"QWERTYUIOPASDFGHJKLZ\"\nsecret = \"HERALD_QWERTYUIOPASDFGHJ\"\nsecret = \"ABCDEFGHIJKLMNO\""
+    "text": "secret = \"QWERTYUIOPASDFGHJKLZ\"\nsecret = \"SERVER_QWERTYUIOPASDFGHJ\"\nsecret = \"ABCDEFGHIJKLMNO\""
   },
   "expect": {
     "ok": {

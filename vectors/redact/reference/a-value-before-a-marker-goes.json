@@ -5,7 +5,7 @@
     "rules": {
       "references": {}
     },
-    "text": "token=\"abc123def456 [REDACTED:HERALD_TOKEN]\""
+    "text": "token=\"abc123def456 [REDACTED:SERVER_TOKEN]\""
   },
   "expect": {
     "ok": {

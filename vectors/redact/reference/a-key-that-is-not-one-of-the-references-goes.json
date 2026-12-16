@@ -9,11 +9,11 @@
         ]
       }
     },
-    "text": "client_secret = \"HERALD_TOKEN\"\nsecrets = \"HERALD_TOKEN\""
+    "text": "client_secret = \"SERVER_TOKEN\"\nsecrets = \"SERVER_TOKEN\""
   },
   "expect": {
     "ok": {
-      "text": "client_secret = \"[REDACTED]\"\nsecrets = \"HERALD_TOKEN\"",
+      "text": "client_secret = \"[REDACTED]\"\nsecrets = \"SERVER_TOKEN\"",
       "report": {
         "key:client_secret": 1
       }

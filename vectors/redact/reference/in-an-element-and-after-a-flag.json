@@ -9,11 +9,11 @@
         ]
       }
     },
-    "text": "<secret>HERALD_TOKEN</secret> and run --secret HERALD_TOKEN --verbose"
+    "text": "<secret>SERVER_TOKEN</secret> and run --secret SERVER_TOKEN --verbose"
   },
   "expect": {
     "ok": {
-      "text": "<secret>HERALD_TOKEN</secret> and run --secret HERALD_TOKEN --verbose",
+      "text": "<secret>SERVER_TOKEN</secret> and run --secret SERVER_TOKEN --verbose",
       "report": {}
     }
   }

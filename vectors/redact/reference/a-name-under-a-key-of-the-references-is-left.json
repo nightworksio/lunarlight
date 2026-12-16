@@ -9,11 +9,11 @@
         ]
       }
     },
-    "text": "token = { secret = \"HERALD_MATRIX_TOKEN\" }\nsecret: S3_KEY\n\"secret\": \"DISCORD_2_WEBHOOK\""
+    "text": "token = { secret = \"SERVER_MATRIX_TOKEN\" }\nsecret: S3_KEY\n\"secret\": \"DISCORD_2_WEBHOOK\""
   },
   "expect": {
     "ok": {
-      "text": "token = { secret = \"HERALD_MATRIX_TOKEN\" }\nsecret: S3_KEY\n\"secret\": \"DISCORD_2_WEBHOOK\"",
+      "text": "token = { secret = \"SERVER_MATRIX_TOKEN\" }\nsecret: S3_KEY\n\"secret\": \"DISCORD_2_WEBHOOK\"",
       "report": {}
     }
   }

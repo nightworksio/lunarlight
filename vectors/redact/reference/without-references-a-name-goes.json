@@ -2,7 +2,7 @@
   "component": "redact",
   "case": "reference/without-references-a-name-goes",
   "input": {
-    "text": "token = { secret = \"HERALD_MATRIX_TOKEN\" }"
+    "text": "token = { secret = \"SERVER_MATRIX_TOKEN\" }"
   },
   "expect": {
     "ok": {

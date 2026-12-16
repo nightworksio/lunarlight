@@ -10,9 +10,9 @@
       }
     },
     "value": {
-      "secret": "HERALD_TOKEN",
-      "password": "HERALD_TOKEN",
-      "authorization": "Bearer [REDACTED:HERALD_TOKEN]",
+      "secret": "SERVER_TOKEN",
+      "password": "SERVER_TOKEN",
+      "authorization": "Bearer [REDACTED:SERVER_TOKEN]",
       "client_secret": "kX9fQ2mZ<>7vB4nR8tY1wP3sL6",
       "headers": {
         "secret": "kX9fQ2mZ<>7vB4nR8tY1wP3sL6"
@@ -22,9 +22,9 @@
   "expect": {
     "ok": {
       "value": {
-        "secret": "HERALD_TOKEN",
+        "secret": "SERVER_TOKEN",
         "password": "[REDACTED]",
-        "authorization": "Bearer [REDACTED:HERALD_TOKEN]",
+        "authorization": "Bearer [REDACTED:SERVER_TOKEN]",
         "client_secret": "[REDACTED]",
         "headers": {
           "secret": "[REDACTED]"

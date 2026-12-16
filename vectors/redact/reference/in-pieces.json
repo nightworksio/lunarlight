@@ -11,15 +11,15 @@
     },
     "pieces": [
       "token = { sec",
-      "ret = \"HERALD_",
+      "ret = \"SERVER_",
       "TOKEN\" }\nAuthorization: Bearer [REDAC",
-      "TED:HERALD_TOKEN]\nsecret = \"kX9f",
+      "TED:SERVER_TOKEN]\nsecret = \"kX9f",
       "Q2mZ<>7vB4nR8tY1wP3sL6\"\n"
     ]
   },
   "expect": {
     "ok": {
-      "text": "token = { secret = \"HERALD_TOKEN\" }\nAuthorization: Bearer [REDACTED:HERALD_TOKEN]\nsecret = \"[REDACTED]\"\n",
+      "text": "token = { secret = \"SERVER_TOKEN\" }\nAuthorization: Bearer [REDACTED:SERVER_TOKEN]\nsecret = \"[REDACTED]\"\n",
       "report": {
         "key:secret": 1
       }
