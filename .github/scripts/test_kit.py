@@ -277,6 +277,16 @@ class Diff(History):
     def test_a_pull_request_without_its_base_is_refused(self):
         self.assertNotEqual(self.diff("from", EVENT="pull_request").returncode, 0)
 
+    def test_a_base_that_starts_with_a_dash_is_never_an_option_of_git(self):
+        # `git merge-base --octopus HEAD` names HEAD and passes, so a base
+        # read as an option would be taken for the start of the change.
+        run = self.diff("from", EVENT="pull_request", BASE="--octopus")
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual(run.stdout, "")
+        pushed = self.diff("in-diff", EVENT="push", BASE="--octopus")
+        self.assertEqual(pushed.stdout, "")
+        self.assertIn("everything is taken", pushed.stderr)
+
     def test_cargo_mutants_is_handed_the_diff_of_the_change(self):
         run = self.diff("in-diff", EVENT="push", BASE=self.commits[1])
         self.assertEqual(run.stdout.strip(), f"--in-diff {self.root}/kit-change.diff")

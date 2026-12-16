@@ -270,11 +270,16 @@ fn seconds(named: Option<&str>) -> Result<String, String> {
     }
 }
 
-/// The commit `--base` names.
+/// The commit `--base` names. A word that starts with `-` is refused: git
+/// is handed it where it takes a commit, and would read it as an option.
 fn commit(named: Option<&str>) -> Result<String, String> {
-    named
-        .map(str::to_owned)
-        .ok_or_else(|| format!("--base names no commit\n{USAGE}"))
+    match named {
+        None => Err(format!("--base names no commit\n{USAGE}")),
+        Some(named) if named.starts_with('-') => Err(format!(
+            "`{named}` is no commit: a commit's name does not start with `-`\n{USAGE}"
+        )),
+        Some(named) => Ok(named.to_owned()),
+    }
 }
 
 /// The floor `--floor` names, a share in percent from 0 to 100.

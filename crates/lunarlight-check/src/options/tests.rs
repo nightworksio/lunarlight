@@ -90,6 +90,14 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
         (&["coverage", "--report"], "--report names no file"),
         (&["mutants", "--base"], "--base names no commit"),
         (&["fuzz", "--base"], "--base names no commit"),
+        (
+            &["mutants", "--base", "--output=/tmp/x"],
+            "`--output=/tmp/x` is no commit: a commit's name does not start with `-`",
+        ),
+        (
+            &["fuzz", "--base", "-"],
+            "`-` is no commit: a commit's name does not start with `-`",
+        ),
         (&["fuzz", "--seconds"], "--seconds names no number"),
         (
             &["fuzz", "--seconds", "0"],

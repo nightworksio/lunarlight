@@ -3,7 +3,9 @@
 # the mutation tools take it. EVENT and BASE are what kit-base.sh gave: a
 # pull request's change starts where it parts from its base, and a push's at
 # BASE, where BASE is a commit of this history; any other run, a push whose
-# BASE is not in the history among them, takes everything.
+# BASE is not in the history among them, takes everything. BASE is handed
+# to git after --end-of-options, so a word that starts with `-` is read as
+# the commit it is not, and never as an option.
 #
 #   kit-diff.sh from               the commit the change starts at, or nothing
 #   kit-diff.sh in-diff            `--in-diff <file>` for cargo-mutants, the
@@ -23,9 +25,9 @@ set -euo pipefail
 
 from() {
   case "${EVENT:-}" in
-    pull_request) git merge-base "${BASE:?BASE is the commit the pull request is made against}" HEAD ;;
+    pull_request) git merge-base --end-of-options "${BASE:?BASE is the commit the pull request is made against}" HEAD ;;
     push)
-      if [[ -n "${BASE:-}" ]] && git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+      if [[ -n "${BASE:-}" ]] && git cat-file -e --end-of-options "${BASE}^{commit}" 2>/dev/null; then
         echo "$BASE"
       else
         echo "kit-diff: ${BASE:-no base} is not a commit of this history, so everything is taken" >&2
@@ -67,7 +69,7 @@ case "${1:-}" in
       # project in a directory of the repository is handed the diff as its
       # directory sees it; a path from the top would match none of its
       # files, and the change would take no mutant.
-      git diff --relative "$start" HEAD > "${RUNNER_TEMP:?}/kit-change.diff"
+      git diff --relative --end-of-options "$start" HEAD > "${RUNNER_TEMP:?}/kit-change.diff"
       echo "--in-diff ${RUNNER_TEMP}/kit-change.diff"
     fi
     ;;
@@ -75,7 +77,7 @@ case "${1:-}" in
     start="$(from)"
     if [[ -n "$start" ]]; then
       prefix="$(git rev-parse --show-prefix)"
-      found="$(git diff -U0 "$start" HEAD -- . | ranges "$prefix" "${2:?name the files to take}")"
+      found="$(git diff -U0 --end-of-options "$start" HEAD -- . | ranges "$prefix" "${2:?name the files to take}")"
       echo "${found:-none}"
     fi
     ;;
