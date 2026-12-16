@@ -9,6 +9,8 @@
 - [languages.md](languages.md): how PHP, TypeScript, WebAssembly, C,
   Python and Go carry the engines, and how the vectors hold them alike.
 - [SPEC.md](../SPEC.md): the design, its layers and its rules.
+- [layout.md](layout.md): where each crate, binding, package and tool
+  lives in the repository.
 - [vectors/README.md](../vectors/README.md): the shared test vectors, the
   contract every implementation passes.
 
