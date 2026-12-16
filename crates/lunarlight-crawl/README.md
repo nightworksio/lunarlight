@@ -27,11 +27,12 @@ of the sitemap protocol.
 A robots.txt is written by the site it guards, which may want a crawler
 to spend its time there. Each rule is matched with one place to go back
 to, so it costs at most its length times the path's, never the time a
-regular expression built from it could take; and `Limits` caps the
-bytes that are read, the rules, a rule's length and wildcards, a path's
-length and the steps a question takes. A rule past its caps is not read,
-and a path past its cap, or a question that spends its steps, is
-disallowed: what was not read to its end has not said yes.
+regular expression built from it could take.
+
+`Limits` caps the bytes that are read, the rules, a rule's length and
+wildcards, a path's length and the steps a question takes. A rule past
+its caps is not read, and a path past its cap, or a question that spends
+its steps, is disallowed: what was not read to its end has not said yes.
 
 A sitemap is read through `lunarlight-xml`, an element at a time, so no
 document type and no entity it declares is ever read. A sitemap is
@@ -64,7 +65,7 @@ assert_eq!(read.entries()[0].loc(), "https://shop.example/a?x=1&y=2");
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.
