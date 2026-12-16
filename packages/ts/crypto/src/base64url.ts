@@ -28,7 +28,8 @@ export function fromBase64url(text: string): Bytes | undefined {
  * The bytes `text` writes in base64url without padding, written at the start of `into`, and how
  * many there are, as the Rust crate's `decode_base64url_into` reads them: `undefined` where
  * {@link fromBase64url} reads nothing, or where the bytes do not fit. A buffer of exactly their
- * length is enough, and one they do not fit in is left as it was.
+ * length is enough. Where the answer is `undefined`, `into` may hold part of the bytes, so nothing
+ * is read from it then.
  */
 export function fromBase64urlInto(text: string, into: Uint8Array): number | undefined {
     return written(fromBase64url(text), into);
