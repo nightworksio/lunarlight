@@ -217,11 +217,27 @@ fn a_host_is_read_as_a_domain_an_address_or_opaque() {
 }
 
 #[test]
+fn only_a_special_scheme_is_special_and_only_a_path_after_no_slash_is_opaque() {
+    assert!(url("file:///x").is_special() && !url("file:///x").has_opaque_path());
+    assert!(!url("sc://h/x").is_special() && !url("sc:/x").has_opaque_path());
+    assert!(!url("mailto:x").is_special() && url("mailto:x").has_opaque_path());
+}
+
+#[test]
 fn a_url_is_compared_and_hashed_by_its_text() {
     let one: Url = "HTTP://Example.com:80".parse().unwrap();
     let other = url("http://example.com/");
     assert_eq!(one, other);
     assert_ne!(one, url("http://example.com/x"));
+    let hashed = |value: &dyn Fn(&mut std::hash::DefaultHasher)| {
+        let mut state = std::hash::DefaultHasher::new();
+        value(&mut state);
+        state.finish()
+    };
+    assert_eq!(
+        hashed(&|state| one.hash(state)),
+        hashed(&|state| "http://example.com/".hash(state))
+    );
     let set: HashSet<Url> = [one, other].into_iter().collect();
     assert_eq!(set.len(), 1);
     assert_eq!("".parse::<Url>(), Err(Error::NoBase));

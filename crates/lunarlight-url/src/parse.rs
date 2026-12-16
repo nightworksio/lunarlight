@@ -85,15 +85,13 @@ impl Record {
     /// but a `file` URL's drive letter, which stays.
     fn shorten(&mut self) {
         let file = self.scheme == "file";
-        if let Path::Segments(segments) = &mut self.path {
-            if file
+        if let Path::Segments(segments) = &mut self.path
+            && !(file
                 && segments.len() == 1
                 && segments
                     .first()
-                    .is_some_and(|first| normalized_drive(first))
-            {
-                return;
-            }
+                    .is_some_and(|first| normalized_drive(first)))
+        {
             segments.pop();
         }
     }
@@ -463,7 +461,14 @@ impl Parser<'_> {
             self.url.host = Some(host::parse(&self.buffer, !self.url.special())?);
             self.buffer.clear();
             self.state = State::Port;
-        } else if ends {
+        } else if let Some(character) = c.filter(|_| !ends) {
+            if character == '[' {
+                self.inside_brackets = true;
+            } else if character == ']' {
+                self.inside_brackets = false;
+            }
+            self.buffer.push(character);
+        } else {
             again = true;
             if self.url.special() && self.buffer.is_empty() {
                 return Err(Error::HostMissing);
@@ -471,13 +476,6 @@ impl Parser<'_> {
             self.url.host = Some(host::parse(&self.buffer, !self.url.special())?);
             self.buffer.clear();
             self.state = State::PathStart;
-        } else if let Some(character) = c {
-            if character == '[' {
-                self.inside_brackets = true;
-            } else if character == ']' {
-                self.inside_brackets = false;
-            }
-            self.buffer.push(character);
         }
         Ok(again)
     }
@@ -605,10 +603,10 @@ impl Parser<'_> {
             self.url.fragment = Some(String::new());
             self.state = State::Fragment;
         } else if c.is_some() {
+            // The host and the port end at the end, a `/`, a `?` or a `#`
+            // where the scheme is not special, so what is left here is the
+            // `/` the path starts with, which the path's state skips.
             self.state = State::Path;
-            if c != Some('/') {
-                again = true;
-            }
         }
         again
     }
@@ -647,29 +645,34 @@ impl Parser<'_> {
     }
 
     /// The standard's *opaque path state*, which reads a path that is not a
-    /// list of segments.
+    /// list of segments. The path is written in the buffer, which is empty
+    /// where this state starts, and is the URL's where it ends.
     fn opaque_path(&mut self, c: Option<char>) -> bool {
-        let next = self.next();
-        if let Path::Opaque(path) = &mut self.url.path {
-            match c {
-                Some('?') => {
-                    self.url.query = Some(String::new());
-                    self.state = State::Query;
-                }
-                Some('#') => {
-                    self.url.fragment = Some(String::new());
-                    self.state = State::Fragment;
-                }
-                // A space before a query or a fragment is escaped,
-                // so that the path does not end in one.
-                Some(' ') if matches!(next, Some('?' | '#')) => {
-                    path.push_str("%20");
-                }
-                Some(character) => percent::encode(path, character, Set::Control),
-                None => {}
+        match c {
+            Some('?') => {
+                self.end_opaque_path();
+                self.url.query = Some(String::new());
+                self.state = State::Query;
             }
+            Some('#') => {
+                self.end_opaque_path();
+                self.url.fragment = Some(String::new());
+                self.state = State::Fragment;
+            }
+            // A space before a query or a fragment is escaped, so that the
+            // path does not end in one.
+            Some(' ') if matches!(self.next(), Some('?' | '#')) => {
+                self.buffer.push_str("%20");
+            }
+            Some(character) => percent::encode(&mut self.buffer, character, Set::Control),
+            None => self.end_opaque_path(),
         }
         false
+    }
+
+    /// The opaque path the buffer holds, made the URL's.
+    fn end_opaque_path(&mut self) {
+        self.url.path = Path::Opaque(std::mem::take(&mut self.buffer));
     }
 
     /// The standard's *query state*.

@@ -67,3 +67,43 @@ fn the_control_characters_at_either_end_and_the_breaks_within_are_dropped() {
     );
     assert!(control_or_space(' ') && control_or_space('\u{1f}') && !control_or_space('!'));
 }
+
+#[test]
+fn a_drive_letter_is_written_with_a_colon_only_as_the_first_segment() {
+    let path = |input: &str| parse(input, None).map(|record| record.path);
+    assert_eq!(
+        path("file:///c|/x"),
+        Ok(Path::Segments(vec!["c:".to_owned(), "x".to_owned()]))
+    );
+    assert_eq!(
+        path("file:///x/c|"),
+        Ok(Path::Segments(vec!["x".to_owned(), "c|".to_owned()]))
+    );
+}
+
+#[test]
+fn a_special_url_of_its_base_s_scheme_with_no_slashes_is_read_against_the_base() {
+    let base = parse("http://h/a/b", None).unwrap();
+    let joined = parse("http:x/", Some(&base)).unwrap();
+    assert_eq!(joined.host, Some(Host::Domain("h".to_owned())));
+    assert_eq!(
+        joined.path,
+        Path::Segments(vec!["a".to_owned(), "x".to_owned(), String::new()])
+    );
+    let other = parse("http://g/y", Some(&base)).unwrap();
+    assert_eq!(other.host, Some(Host::Domain("g".to_owned())));
+}
+
+#[test]
+fn an_opaque_path_ends_where_its_query_its_fragment_or_the_text_does() {
+    let path = |input: &str| parse(input, None).map(|record| record.path);
+    for (input, written) in [
+        ("mailto:a b", "a b"),
+        ("mailto:a b ?q", "a b%20"),
+        ("mailto:a #f", "a%20"),
+        ("mailto:\u{e9}", "%C3%A9"),
+        ("mailto:", ""),
+    ] {
+        assert_eq!(path(input), Ok(Path::Opaque(written.to_owned())), "{input}");
+    }
+}

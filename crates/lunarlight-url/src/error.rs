@@ -68,3 +68,66 @@ impl std::error::Error for Error {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error as _;
+
+    use super::Error;
+
+    #[test]
+    fn each_refusal_has_its_kind_and_its_sentence() {
+        for (error, kind, sentence) in [
+            (
+                Error::NoBase,
+                "no_base",
+                "the text has no scheme and nothing to resolve it against",
+            ),
+            (
+                Error::HostMissing,
+                "host_missing",
+                "the URL has no host where it needs one",
+            ),
+            (Error::EmptyHost, "empty_host", "the host is empty"),
+            (
+                Error::ForbiddenCodePoint,
+                "forbidden_code_point",
+                "the host holds a character no host may hold",
+            ),
+            (
+                Error::Ipv4,
+                "ipv4",
+                "the host ends in a number and is no IPv4 address",
+            ),
+            (
+                Error::Ipv6,
+                "ipv6",
+                "the host in brackets is no IPv6 address",
+            ),
+            (
+                Error::Domain(lunarlight_idna::Error::Bidi),
+                "domain",
+                "the host is no domain: a label of a name written right to left breaks the Bidi rule",
+            ),
+            (
+                Error::Port,
+                "port",
+                "the port is not a number from 0 to 65535",
+            ),
+        ] {
+            assert_eq!(error.kind(), kind, "{error:?}");
+            assert_eq!(error.to_string(), sentence, "{error:?}");
+        }
+    }
+
+    #[test]
+    fn a_refused_domain_is_caused_by_what_uts46_said_and_nothing_else_is_caused() {
+        let domain = Error::Domain(lunarlight_idna::Error::Std3);
+        let source = domain.source().map(ToString::to_string);
+        assert_eq!(
+            source.as_deref(),
+            Some("a label holds ASCII that STD3 does not take")
+        );
+        assert!(Error::Port.source().is_none());
+    }
+}

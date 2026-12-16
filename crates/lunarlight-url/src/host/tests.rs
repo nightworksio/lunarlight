@@ -57,6 +57,7 @@ fn a_name_that_ends_in_a_number_is_an_ipv4_address() {
     }
     // A second empty label is no root's, so the name is a domain.
     assert_eq!(written("1.2.3.4..").as_deref(), Some("1.2.3.4.."));
+    assert!(!ends_in_a_number(""));
     assert!(!ends_in_a_number("."));
     assert!(!ends_in_a_number("a."));
     assert!(ends_in_a_number("a.1."));
@@ -82,6 +83,7 @@ fn an_ipv6_address_is_read_in_every_form_and_written_in_one() {
         ("[::127.0.0.1]", "[::7f00:1]"),
         ("[1:2:3:4:5:6:1.2.3.4]", "[1:2:3:4:5:6:102:304]"),
         ("[0001:2::]", "[1:2::]"),
+        ("[::1.2.3.255]", "[::102:3ff]"),
     ] {
         assert_eq!(written(input).as_deref(), Some(address), "{input}");
         assert_eq!(
@@ -103,11 +105,15 @@ fn an_ipv6_address_is_read_in_every_form_and_written_in_one() {
         "[1:2:3:4:5:6:7:8:9]",
         "[1:2:3:4:5:6:7]",
         "[12345::]",
+        // Four digits are a group's most, even where a fifth adds nothing.
+        "[00001::]",
         "[g::]",
         "[::1.2.3]",
         "[::1.2.3.4.5]",
         "[::01.2.3.4]",
         "[::256.0.0.1]",
+        "[::1.2.3.256]",
+        "[::1.2:3.4]",
         "[1:2:3:4:5:6:7:1.2.3.4]",
         "[::.1.2.3]",
         "[::1.2..3]",

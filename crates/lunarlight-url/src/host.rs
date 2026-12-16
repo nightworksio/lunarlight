@@ -205,24 +205,19 @@ fn opaque_host(input: &str) -> Result<Host, Error> {
 
 /// The URL Standard's *ends in a number* checker (section 3.5): whether
 /// the last label, the root's empty one aside, is all digits or a number
-/// IPv4's parser reads.
+/// IPv4's parser reads. A name that is nothing but the root's label ends
+/// in an empty one, which is no number.
 fn ends_in_a_number(domain: &str) -> bool {
-    let mut labels: Vec<&str> = domain.split('.').collect();
-    if labels.last() == Some(&"") {
-        if labels.len() == 1 {
-            return false;
-        }
-        labels.pop();
-    }
-    let Some(last) = labels.last() else {
-        return false;
-    };
+    let domain = domain.strip_suffix('.').unwrap_or(domain);
+    let last = domain.rsplit_once('.').map_or(domain, |(_, last)| last);
     (!last.is_empty() && last.bytes().all(|byte| byte.is_ascii_digit())) || number(last).is_some()
 }
 
 /// The URL Standard's IPv4 number parser (section 3.5): decimal, octal
 /// after a `0`, or hexadecimal after `0x`, saturating past `u64` where a
-/// part so long could never be an address's.
+/// part so long could never be an address's. A lone `0` is read as the
+/// octal number with no digits after its `0`, which is the zero its
+/// decimal reading is.
 fn number(part: &str) -> Option<u64> {
     if part.is_empty() {
         return None;
@@ -230,9 +225,7 @@ fn number(part: &str) -> Option<u64> {
     let (digits, radix) =
         if let Some(hex) = part.strip_prefix("0x").or_else(|| part.strip_prefix("0X")) {
             (hex, 16)
-        } else if part.len() > 1
-            && let Some(octal) = part.strip_prefix('0')
-        {
+        } else if let Some(octal) = part.strip_prefix('0') {
             (octal, 8)
         } else {
             (part, 10)
@@ -249,10 +242,11 @@ fn number(part: &str) -> Option<u64> {
 
 /// The URL Standard's IPv4 parser (section 3.5): up to four numbers parted
 /// by dots, the root's empty one aside, each but the last at most 255 and
-/// the last filling the bytes the others leave.
+/// the last filling the bytes the others leave. Where the root's label is
+/// all there is, no part is left, which is no address.
 fn ipv4(domain: &str) -> Result<Ipv4Addr, Error> {
     let mut parts: Vec<&str> = domain.split('.').collect();
-    if parts.last() == Some(&"") && parts.len() > 1 {
+    if parts.last() == Some(&"") {
         parts.pop();
     }
     if parts.len() > 4 {
@@ -328,10 +322,11 @@ fn ipv6(input: &str) -> Option<Ipv6Addr> {
             length = length.saturating_add(1);
         }
         match get(at) {
+            // The dotted part is read again from its first digit. Where
+            // there is none, or it would fill past the eighth group, the
+            // dotted reader refuses it: it starts at a digit and writes
+            // two groups.
             Some('.') => {
-                if length == 0 || piece > 6 {
-                    return None;
-                }
                 at = at.checked_sub(length)?;
                 return dotted(&text, at, address, piece, compress).map(Ipv6Addr::from);
             }
@@ -360,8 +355,10 @@ fn dotted(
 ) -> Option<[u16; 8]> {
     let mut seen: usize = 0;
     while let Some(character) = text.get(at).copied() {
+        // A fifth number is read and refused below, as four are all
+        // there may be.
         if seen > 0 {
-            if character == '.' && seen < 4 {
+            if character == '.' {
                 at = at.saturating_add(1);
             } else {
                 return None;
@@ -429,13 +426,8 @@ impl fmt::Display for Ipv6 {
         // The first longest run of two or more zero groups.
         let mut compress: Option<(usize, usize)> = None;
         let mut at = 0;
-        while at < groups.len() {
-            let run = groups
-                .get(at..)
-                .unwrap_or_default()
-                .iter()
-                .take_while(|group| **group == 0)
-                .count();
+        while let Some(rest) = groups.get(at..) {
+            let run = rest.iter().take_while(|group| **group == 0).count();
             if run >= 2 && compress.is_none_or(|(_, longest)| run > longest) {
                 compress = Some((at, run));
             }

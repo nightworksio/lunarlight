@@ -36,14 +36,15 @@ impl Origin {
                 .ok()
                 .filter(|inner| matches!(inner.scheme(), "http" | "https"))
                 .map_or(Self::Opaque, |inner| Self::of(&inner)),
-            "ftp" | "http" | "https" | "ws" | "wss" => match url.host() {
-                Some(host) => Self::Tuple {
+            // A URL of these schemes always has a host; one without is
+            // opaque all the same.
+            "ftp" | "http" | "https" | "ws" | "wss" => {
+                url.host().map_or(Self::Opaque, |host| Self::Tuple {
                     scheme: url.scheme().to_owned(),
                     host: host.to_owned(),
                     port: url.port(),
-                },
-                None => Self::Opaque,
-            },
+                })
+            }
             _ => Self::Opaque,
         }
     }
