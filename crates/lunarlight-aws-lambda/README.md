@@ -8,10 +8,12 @@ A function on a custom runtime, or on an OS-only one such as
 invocation, answers it, and asks again, over a small HTTP API on the
 machine it runs on: the runtime API
 (<https://docs.aws.amazon.com/lambda/latest/dg/runtimes-api.html>, API
-version `2018-06-01`). Every request of that conversation, and how each
-answer is read, is here as values that do no I/O, so it is the same on
-any client and is tested without one; a loop of a few lines sends them
-through whatever `Http` the program hands over.
+version `2018-06-01`).
+
+Every request of that conversation, and how each answer is read, is here
+as values that do no I/O, so it is the same on any client and is tested
+without one. A loop of a few lines sends them through whatever
+`Http` the program hands over.
 
 What is here:
 
@@ -61,12 +63,13 @@ async fn function(
 
 The program hands over the client, and with it the policy it keeps: the
 runtime API is plain HTTP on a loopback address, so a client held to an
-egress policy has to allow internal addresses. Lambda asks a runtime to
-set no timeout on the request for the next invocation, which waits until
-there is one, and a client's timeout counts on while Lambda holds the
-function frozen between invocations. So a wait that timed out is asked
-again, and only a runtime API that cannot be reached, or that answers
-with an error of its own, ends the loop.
+egress policy has to allow internal addresses.
+
+Lambda asks a runtime to set no timeout on the request for the next
+invocation, which waits until there is one, and a client's timeout counts
+on while Lambda holds the function frozen between invocations. So a wait
+that timed out is asked again, and only a runtime API that cannot be
+reached, or that answers with an error of its own, ends the loop.
 
 ## What is not here
 
@@ -78,7 +81,7 @@ there sets it itself.
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.
