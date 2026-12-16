@@ -1,0 +1,62 @@
+{
+  "component": "moth",
+  "case": "hosts/guards/preflight",
+  "input": {
+    "exchanges": [
+      {
+        "method": "OPTIONS",
+        "path": "/hello",
+        "headers": [
+          [
+            "origin",
+            "https://elsewhere.example"
+          ],
+          [
+            "access-control-request-method",
+            "PUT"
+          ],
+          [
+            "access-control-request-headers",
+            "x-note"
+          ]
+        ]
+      },
+      {
+        "method": "OPTIONS",
+        "path": "/hello",
+        "headers": [
+          [
+            "origin",
+            "https://elsewhere.example"
+          ],
+          [
+            "access-control-request-method",
+            "PATCH"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 204,
+        "headers": {
+          "access-control-allow-headers": "x-note",
+          "access-control-allow-methods": "PUT",
+          "access-control-allow-origin": "*",
+          "vary": "origin, access-control-request-method, access-control-request-headers"
+        },
+        "body": ""
+      },
+      {
+        "status": 403,
+        "headers": {
+          "content-type": "application/problem+json",
+          "vary": "origin, access-control-request-method, access-control-request-headers"
+        },
+        "kind": "preflight"
+      }
+    ]
+  }
+}

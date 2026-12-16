@@ -1,0 +1,24 @@
+{
+  "component": "moth",
+  "case": "hosts/body/over",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/echo",
+        "body": "seventeen bytes!!"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 413,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "too_large"
+      }
+    ]
+  }
+}

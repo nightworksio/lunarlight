@@ -1,0 +1,23 @@
+{
+  "component": "moth",
+  "case": "hosts/peer/known",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/peer"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "known"
+      }
+    ]
+  }
+}

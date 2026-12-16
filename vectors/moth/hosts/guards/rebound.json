@@ -1,0 +1,29 @@
+{
+  "component": "moth",
+  "case": "hosts/guards/rebound",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/hello",
+        "headers": [
+          [
+            "host",
+            "attacker.example"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 421,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "misdirected"
+      }
+    ]
+  }
+}

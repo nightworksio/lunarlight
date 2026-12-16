@@ -1,0 +1,46 @@
+{
+  "component": "moth",
+  "case": "hosts/routing/hello",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/hello"
+      },
+      {
+        "method": "HEAD",
+        "path": "/hello"
+      },
+      {
+        "method": "DELETE",
+        "path": "/hello"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "hello"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": ""
+      },
+      {
+        "status": 405,
+        "headers": {
+          "allow": "GET, HEAD",
+          "content-type": "application/problem+json"
+        },
+        "kind": "method_not_allowed"
+      }
+    ]
+  }
+}

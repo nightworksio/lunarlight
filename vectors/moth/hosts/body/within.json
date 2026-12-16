@@ -1,0 +1,24 @@
+{
+  "component": "moth",
+  "case": "hosts/body/within",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/echo",
+        "body": "sixteen bytes ok"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": "sixteen bytes ok"
+      }
+    ]
+  }
+}

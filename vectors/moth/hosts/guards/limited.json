@@ -1,0 +1,46 @@
+{
+  "component": "moth",
+  "case": "hosts/guards/limited",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/limited"
+      },
+      {
+        "method": "GET",
+        "path": "/limited"
+      },
+      {
+        "method": "GET",
+        "path": "/limited"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "counted"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "counted"
+      },
+      {
+        "status": 429,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "rate_limited",
+        "waits": true
+      }
+    ]
+  }
+}
