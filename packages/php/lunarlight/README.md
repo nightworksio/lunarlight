@@ -17,37 +17,46 @@ composer require nightworksio/lunarlight
 `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`, `ip`, `units`,
 `redact`, `webhook`, `statement`, `locale`, `messageformat`, `json`,
 `csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
-`jsonld`, `trace`, `http` and `ident`. A component too large for one file, or with a part
-a build may leave out, has a file for each of its parts,
-`<component>-<part>.stub.php`: `crypto`'s are `crypto-hashes`,
-`crypto-sealing`, `crypto-keys`, `crypto-der`, `crypto-jose`,
-`crypto-x509`, `crypto-password`, `crypto-vapid` and `crypto-pkcs12`,
-whose classes the extension registers where its build carries
-`crypto-rustcrypto`, `http`'s are `http-headers`, `http-urls`,
-`http-ranges`, `http-cookies`, `http-messages`, `http-polls` and
-`http-sessions`, `ident`'s are `ident-error`,
-`ident-codes`, `ident-vat`, `ident-phone` and `ident-sums`, `redact`'s
-values learned are `redact-learned`, and `webhook`'s signing is `webhook-sign`, whose
-classes it registers where its build carries `webhook-sign`. Each declares the classes the extension
-registers for that component under their final names,
-`Lunarlight\<Component>\`, but for every class of `trace`, which are under
-`Lunarlight\Native\<Component>\`. A plain value an object holds is a
-`readonly` property, which the extension serves by a getter; what may
-hold a credential is behind a method, and every parameter that may carry
-one is a `SensitiveParameter`. The extension's README lists each class.
-Besides what each stub says a method throws, any call may throw an
-`Error` saying `the library broke off where it panicked`, where the
-extension panicked, which it never does on purpose; it quotes nothing the
-panic said.
+`jsonld`, `trace`, `http` and `ident`.
+
+A component too large for one file, or with a part a build may leave out,
+has a file for each of its parts, `<component>-<part>.stub.php`:
+
+- `crypto`'s are `crypto-hashes`, `crypto-sealing`, `crypto-keys`,
+  `crypto-der`, `crypto-jose`, `crypto-x509`, `crypto-password`,
+  `crypto-vapid` and `crypto-pkcs12`, whose classes the extension
+  registers where its build carries `crypto-rustcrypto`;
+- `http`'s are `http-headers`, `http-urls`, `http-ranges`,
+  `http-cookies`, `http-messages`, `http-polls` and `http-sessions`;
+- `ident`'s are `ident-error`, `ident-codes`, `ident-vat`, `ident-phone`
+  and `ident-sums`;
+- `redact`'s values learned are `redact-learned`;
+- `webhook`'s signing is `webhook-sign`, whose classes it registers where
+  its build carries `webhook-sign`.
+
+Each declares the classes the extension registers for that component under
+their final names, `Lunarlight\<Component>\`, but for every class of
+`trace`, which are under `Lunarlight\Native\<Component>\`.
+
+A plain value an object holds is a `readonly` property, which the extension
+serves by a getter. What may hold a credential is behind a method, and
+every parameter that may carry one is a `SensitiveParameter`. The
+extension's README lists each class.
+
+Besides what each stub says a method throws, any call may throw an `Error`
+saying `the library broke off where it panicked`, where the extension
+panicked, which it never does on purpose; it quotes nothing the panic
+said.
 
 Everything that reads the time, a check of a delivery, of the token it
 carries or of an ID token, and a breaker or a bucket, is told it by a
 clock: the extension's own, `Lunarlight\Clock\Clock`, or one of PSR-20,
-`Psr\Clock\ClockInterface`, and PHP's own where none is given. Both answer
-`now()` with a `DateTimeImmutable`, so a framework's clock is handed over
-as it is and a test stops time with `Lunarlight\Clock\StoppedClock`. The
-package requires `psr/clock`, which declares PSR-20's, so an analysis
-knows the type.
+`Psr\Clock\ClockInterface`, and PHP's own where none is given.
+
+Both answer `now()` with a `DateTimeImmutable`, so a framework's clock is
+handed over as it is and a test stops time with
+`Lunarlight\Clock\StoppedClock`. The package requires `psr/clock`, which
+declares PSR-20's, so an analysis knows the type.
 
 The stubs are never loaded, and nothing autoloads them: the extension
 defines these classes, and declaring one again is an error. A build of the
