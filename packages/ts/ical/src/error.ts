@@ -1,6 +1,8 @@
 // Why a calendar is not read or not written, by the name each reason has in every language, and the
 // words the Rust crate says it in.
 
+import { numbered } from '@nightworksio/lunarlight-bytes';
+
 /** Why a calendar is not read or not written. */
 export type Reason =
     | 'too_large'
@@ -73,7 +75,7 @@ function limit(kind: Reason, most: number | undefined): string {
         return '';
     }
     const [one, many] = UNITS[kind] ?? ['byte', 'bytes'];
-    return `, which is ${String(most)} ${most === 1 ? one : many}`;
+    return `, which is ${numbered(most, one, many)}`;
 }
 
 /**
