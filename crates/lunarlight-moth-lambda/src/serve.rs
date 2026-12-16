@@ -28,10 +28,10 @@ pub type LambdaHost = Host<Client, SystemClock, SystemRandom>;
 /// failed.
 pub const UNSTARTED: &str = "Moth.Unstarted";
 
-/// The longest a request to the runtime API waits, and the longest it
-/// waits with nothing coming back: as long as Lambda lets an invocation
-/// run. The request for the next invocation is answered nothing until
-/// there is one, and one that timed out is asked again.
+/// The longest a request to the runtime API waits with nothing coming
+/// back: as long as Lambda lets an invocation run. The request for the
+/// next invocation is a waiting call, answered nothing until there is one,
+/// so its policy has no total, and one that timed out is asked again.
 const WAITED: Timeout = Timeout::seconds::<900>();
 
 /// Runs a Moth application as the function of the process Lambda started:
@@ -95,11 +95,7 @@ where
     // The clients are built where tokio's runtime is, which their
     // connections are made on.
     let entered = executor.enter();
-    let waiting = Policy {
-        idle: WAITED,
-        total: Some(WAITED),
-        ..Policy::STANDARD
-    };
+    let waiting = Policy::STANDARD.idle(WAITED).without_total();
     let api = client(waiting.outward(Outward::InternalAllowed)).map_err(Ended::NoClient)?;
     let host = client(policy)
         .map_err(|error| Failure::new(UNSTARTED, error.to_string()))
