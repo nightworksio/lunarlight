@@ -2,7 +2,7 @@
 // by, written in DER and signed through the implementation of the ports a caller hands over, as
 // the Rust crate's `crypto::x509::SelfSigned` makes it, byte for byte.
 
-import { type Bytes, joined, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, holdsControl, joined, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 import { civil } from '@nightworksio/lunarlight-calendar';
 
 import { CryptoError } from '../agreement.ts';
@@ -260,7 +260,7 @@ export class SelfSigned {
     withCommonName(name: string): SelfSigned {
         // Characters, as RFC 5280 counts them: code points, not UTF-16's units.
         const count = Array.from(name).length;
-        if (count === 0 || count > MOST_COMMON_NAME || /\p{Cc}/u.test(name)) {
+        if (count === 0 || count > MOST_COMMON_NAME || holdsControl(name)) {
             throw new MadeError('common_name');
         }
         return new SelfSigned({ ...this.#asked, commonName: name });
