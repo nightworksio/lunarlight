@@ -154,14 +154,18 @@ fn a_name_is_listed_only_as_dns_writes_it() {
     }
 }
 
-/// An A-label is taken as written, and a URL decodes it: one that does not
-/// decode is a name no request reaches.
+/// An A-label is taken as written, as a URL reads one, whether or not it
+/// decodes: the name a request is sent to is the one listed.
 #[test]
-fn an_a_label_no_url_reaches_is_refused() {
-    for entry in ["xn--a.example", "api.XN--A"] {
-        assert_eq!(refused([entry]), (1, "unreached", 0), "{entry:?}");
+fn an_a_label_is_listed_as_a_url_reads_it() {
+    let hosts = list(&["xn--a.example", "api.XN--A", "xn--bcher-kva.example"]);
+    assert_eq!(
+        hosts.iter().collect::<Vec<_>>(),
+        ["api.xn--a", "xn--a.example", "xn--bcher-kva.example"]
+    );
+    for url in ["https://XN--A.example/", "https://api.xn--a/"] {
+        assert_eq!(admitted(&hosts, url), Ok(()), "{url:?}");
     }
-    assert!(Hosts::new(["xn--bcher-kva.example"]).is_ok());
 }
 
 #[test]
@@ -179,12 +183,6 @@ fn a_refused_entry_is_named_by_its_place_and_never_by_what_it_says() {
          hyphen or dot, at byte 5"
     );
     assert!(write!(Refusing, "{refused}").is_err());
-    let unreached = Hosts::new(["xn--a.example"]).unwrap_err();
-    assert_eq!(
-        unreached.to_string(),
-        "host number 1 on the list is not a name or an address on its own: \
-         the host has an A-label no URL reads as written, at byte 0"
-    );
 }
 
 /// `127.1` is `127.0.0.1` to a URL parser, and may not be to whoever wrote

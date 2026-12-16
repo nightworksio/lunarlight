@@ -30,7 +30,7 @@ use std::net::{IpAddr, Ipv6Addr};
 use lunarlight_http::HostName;
 use lunarlight_http::base::bracketed;
 use lunarlight_http::host::Fault;
-use url::Host;
+use lunarlight_url::Host;
 
 /// What is wrong with an entry of a list of hosts or of origins.
 ///
@@ -47,9 +47,6 @@ pub enum EntryFault {
     /// to 255 with no zero before a digit, or IPv6 text as RFC 4291 writes
     /// it, in brackets or without.
     Address,
-    /// The host is a host name with an A-label that a URL does not decode,
-    /// or reads as another name, so no request reaches it.
-    Unreached,
     /// The entry of a list of origins is not an origin on its own: it is
     /// not an `http` or `https` URL with a host, or carries a user, a path,
     /// a query or a fragment.
@@ -65,7 +62,6 @@ impl EntryFault {
         match self {
             Self::Name(fault) => fault.kind(),
             Self::Address => "address",
-            Self::Unreached => "unreached",
             Self::Origin => "not_an_origin",
         }
     }
@@ -78,7 +74,6 @@ impl fmt::Display for EntryFault {
         match self {
             Self::Name(fault) => fmt::Display::fmt(fault, f),
             Self::Address => f.write_str("the host is not written as an address is"),
-            Self::Unreached => f.write_str("the host has an A-label no URL reads as written"),
             Self::Origin => {
                 f.write_str("the entry is not a scheme and a host, with any port, on their own")
             }
@@ -137,18 +132,10 @@ pub(crate) fn host(host: &str) -> Result<String, Misread> {
         return Ok(address.to_string());
     }
     match HostName::new(host) {
-        Ok(name) => {
-            // The grammar takes an A-label as written; a URL decodes it. One
-            // that does not decode, or reads as another name, is a name no
-            // request reaches, so it is refused rather than listed.
-            let folded = name.folded();
-            let reached = url_host(&folded).map(|reached| reached.to_string());
-            if reached.as_deref() == Some(folded.as_str()) {
-                Ok(folded)
-            } else {
-                Err((EntryFault::Unreached, 0))
-            }
-        }
+        // A URL reads a name of ASCII alone as itself in lower case, an
+        // A-label among it, so the name a request is sent to is the one
+        // listed.
+        Ok(name) => Ok(name.folded()),
         // What is bracketed, ends in a number or is read by a URL as an
         // address was meant as one, and is refused as an address is, so
         // its owner reads that it is the spelling that is wrong.
@@ -282,12 +269,10 @@ mod tests {
         ] {
             assert_eq!(host(address), Err((EntryFault::Address, 0)), "{address:?}");
         }
-        for unreached in ["xn--a.example", "api.XN--A"] {
-            assert_eq!(
-                host(unreached),
-                Err((EntryFault::Unreached, 0)),
-                "{unreached:?}"
-            );
+        // An A-label is read as written, as a URL reads it, whether or not
+        // it decodes.
+        for (label, listed) in [("xn--a.example", "xn--a.example"), ("api.XN--A", "api.xn--a")] {
+            assert_eq!(host(label).as_deref(), Ok(listed), "{label:?}");
         }
     }
 
@@ -303,11 +288,6 @@ mod tests {
                 EntryFault::Address,
                 "address",
                 "the host is not written as an address is",
-            ),
-            (
-                EntryFault::Unreached,
-                "unreached",
-                "the host has an A-label no URL reads as written",
             ),
             (
                 EntryFault::Origin,

@@ -2210,9 +2210,9 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-testkit",
+ "lunarlight-url",
  "serde",
  "serde_json",
- "url",
 ]
 
 [[package]]

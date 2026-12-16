@@ -32,7 +32,9 @@ lunarlight-secret.workspace = true
 # The ports a connection is made through, which a policy holds as it holds
 # a request.
 lunarlight-socket.workspace = true
-url.workspace = true
+# A URL read as a browser and every client read it, so what is judged is
+# where the request goes.
+lunarlight-url.workspace = true
 
 [dev-dependencies]
 # Every vector answered, the fakes of both ports a policy stands between,

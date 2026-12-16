@@ -2,7 +2,7 @@
 
 use lunarlight_http::base::has_login;
 use lunarlight_secret::{Secret, SecretText};
-use url::{Host, Url};
+use lunarlight_url::{Host, Url};
 
 use crate::origins;
 use crate::outward::Inward;
@@ -73,9 +73,9 @@ impl Destination {
         if plain {
             given
         } else if given.holds_secret() {
-            SecretText::secret(Secret::new(self.url.as_str()))
+            SecretText::secret(Secret::new(self.url.expose_href()))
         } else {
-            SecretText::plain(self.url.as_str())
+            SecretText::plain(self.url.expose_href())
         }
     }
 

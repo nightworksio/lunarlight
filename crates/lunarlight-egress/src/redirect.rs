@@ -48,7 +48,7 @@ pub(crate) fn next(request: &Request, response: &Response) -> Option<Request> {
     };
     Some(Request {
         // Shown by its origin, since a service signs what it redirects to.
-        url: led(to.as_str(), LED),
+        url: led(to.expose_href(), LED),
         headers,
         // Checked for the host before this one, and no use for the next.
         addresses: None,

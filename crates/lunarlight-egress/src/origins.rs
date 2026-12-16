@@ -28,7 +28,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use lunarlight_secret::SecretText;
-use url::Url;
+use lunarlight_url::Url;
 
 use crate::list::{self, EntryFault, Misread, Refused};
 
@@ -124,7 +124,7 @@ pub(crate) fn origin(url: &str) -> Option<String> {
 /// its scheme, its host in ASCII, and its port where that is not the
 /// scheme's own.
 pub(crate) fn of(url: &Url) -> Option<String> {
-    matches!(url.scheme(), "http" | "https").then(|| url.origin().ascii_serialization())
+    matches!(url.scheme(), "http" | "https").then(|| url.origin().to_string())
 }
 
 /// `entry` as the origin it names, or what is wrong with it where it is
@@ -140,8 +140,7 @@ fn form(entry: &str) -> Result<String, Misread> {
     // are each inside it.
     list::host(host).map_err(|(fault, at)| (fault, start.saturating_add(at)))?;
     let url = Url::parse(entry).map_err(|_| alone)?;
-    let bare = url.username().is_empty()
-        && url.password().is_none()
+    let bare = url.userinfo().is_none()
         && url.path() == "/"
         && url.query().is_none()
         && url.fragment().is_none();

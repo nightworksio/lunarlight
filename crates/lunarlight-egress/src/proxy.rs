@@ -12,6 +12,7 @@ use std::fmt;
 use lunarlight_http::base::unbracketed;
 use lunarlight_http::{Authorization, percent};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_url::Url;
 
 use crate::policy::{Policy, ProxyCredentials};
 
@@ -145,7 +146,7 @@ impl Policy {
     /// in the clear, or carries a user HTTP Basic cannot write.
     pub fn proxy_at(&self, url: &SecretText) -> Result<ProxyAt, NotAProxy> {
         let refused = |fault| NotAProxy { fault };
-        let parsed = url::Url::parse(&url.expose()).map_err(|_| refused(ProxyFault::Unreadable))?;
+        let parsed = Url::parse(&url.expose()).map_err(|_| refused(ProxyFault::Unreadable))?;
         let secured = match parsed.scheme() {
             "http" => false,
             "https" => true,
@@ -154,14 +155,19 @@ impl Policy {
         // An http or https URL always names a host: the reader refuses one
         // without.
         let host = unbracketed(parsed.host_str().unwrap_or_default()).to_owned();
-        let authorization = match parsed.username() {
+        let login = parsed.userinfo();
+        let authorization = match login.map_or("", |login| login.expose_username()) {
             "" => None,
             _ if !secured && self.proxy_basic == ProxyCredentials::OverTls => {
                 return Err(refused(ProxyFault::InTheClear));
             }
             user => {
                 let user = String::from_utf8_lossy(&percent::decode(user)).into_owned();
-                let password = decoded(parsed.password().unwrap_or_default());
+                let password = decoded(
+                    login
+                        .and_then(|login| login.expose_password())
+                        .unwrap_or_default(),
+                );
                 let header = Authorization::basic_header(&user, &password);
                 Some(header.ok_or(refused(ProxyFault::User))?)
             }
