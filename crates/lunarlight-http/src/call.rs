@@ -182,10 +182,8 @@ impl fmt::Display for CallError {
             (CallKind::Status, None) => write!(f, "the service answered {}", self.status),
             (CallKind::TooLong, _) => {
                 f.write_str("the answer is longer than is read")?;
-                match self.long {
-                    Some(long) => write!(f, "{}", long.clause()),
-                    None => Ok(()),
-                }
+                self.long
+                    .map_or(Ok(()), |long| write!(f, "{}", long.clause()))
             }
             (CallKind::NotJson, _) => f.write_str("the answer is not JSON"),
         }
