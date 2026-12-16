@@ -228,3 +228,23 @@ fn a_trace_shows_its_context() {
     assert!(String::from_utf8_lossy(shown.body()).starts_with("Trace(Some(SpanContext {"));
     collector.finish().unwrap();
 }
+
+#[test]
+fn a_request_s_watch_ended_with_no_answer_ends_its_span_named_by_its_method_alone() {
+    let (tracer, _clock) = tracer();
+    let (mut parts, ()) = Request::get("/notes/7").body(()).unwrap().into_parts();
+    let watching = Watched(tracer.clone()).request(&mut parts, None).unwrap();
+    watching.ended(&Ended::Ran);
+    let sent = spans(&tracer.take().unwrap());
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0]["name"], "GET");
+    assert_eq!(sent[0]["kind"], 2);
+    assert_eq!(sent[0].get("status"), None);
+    let keys: Vec<&str> = sent[0]["attributes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|attribute| attribute["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["http.request.method"]);
+}
