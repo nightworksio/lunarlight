@@ -189,3 +189,17 @@ fn annotations_are_kept_for_the_model_and_assert_nothing() {
     assert!(schema.keywords(1).is_none());
     assert!(schema.keywords(2).is_none());
 }
+
+#[test]
+fn a_format_asserts_only_where_the_schema_is_made_to_assert_it() {
+    let schema = Schema::read(r#"{"format": "date-time"}"#).unwrap();
+    assert!(!schema.asserts_formats());
+    assert_eq!(schema.check(r#""yesterday""#).unwrap(), None);
+    let asserting = schema.asserting_formats();
+    assert!(asserting.asserts_formats());
+    let failure = asserting.check(r#""yesterday""#).unwrap();
+    assert_eq!(
+        failure.map(|failure| failure.keyword().to_owned()),
+        Some("format".to_owned())
+    );
+}
