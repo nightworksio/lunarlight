@@ -5,10 +5,12 @@
 //! A signature needs a library, and which one is the host's choice: one that
 //! builds natively, one that builds for a component, or the host's own Web
 //! Crypto. So signing, verifying and sealing are ports, and the libraries
-//! are adapters of them. What every adapter needs alike is here, once: the
-//! algorithms by the names JWS, HTTP Message Signatures and COSE give them,
-//! and the keys, read from every form they are handed out in and checked
-//! before any library is asked to use them.
+//! are adapters of them.
+//!
+//! What every adapter needs alike is here, once: the algorithms by the names
+//! JWS, HTTP Message Signatures and COSE give them, and the keys, read from
+//! every form they are handed out in and checked before any library is
+//! asked to use them.
 //!
 //! What is here:
 //!
@@ -147,13 +149,15 @@
 //! an RSA modulus is at most [`MOST_RSA_BYTES`], and the DER reader never
 //! recurses and never reads past the bytes it was handed.
 //!
-//! A key is made from a [`Secret`](lunarlight_secret::Secret) by one rule.
-//! A constructor that keeps the bytes as they are handed over takes the
-//! secret by value, so that no second copy of the key is made:
-//! [`PrivateKey::from_pkcs8`] and [`SharedKey::new`]. One that reads the
-//! bytes into a form of its own takes it by reference, so the secret is
-//! still the caller's to drop, which zeroes it: every other constructor,
-//! from [`PrivateKey::from_pem`] to [`AuthSecret::new`].
+//! A key is made from a [`Secret`](lunarlight_secret::Secret) by one rule:
+//!
+//! - A constructor that keeps the bytes as they are handed over takes the
+//!   secret by value, so that no second copy of the key is made:
+//!   [`PrivateKey::from_pkcs8`] and [`SharedKey::new`].
+//! - One that reads the bytes into a form of its own takes it by reference,
+//!   so the secret is still the caller's to drop, which zeroes it: every
+//!   other constructor, from [`PrivateKey::from_pem`] to
+//!   [`AuthSecret::new`].
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each

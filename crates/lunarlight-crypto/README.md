@@ -7,10 +7,12 @@ framed parts.
 A signature needs a library, and which one is the host's choice: one that
 builds natively, one that builds for a component, or the host's own Web
 Crypto. So signing, verifying and sealing are ports, and the libraries
-are adapters of them. What every adapter needs alike is here, once: the
-algorithms by the names JWS, HTTP Message Signatures and COSE give them,
-and the keys, read from every form they are handed out in and checked
-before any library is asked to use them.
+are adapters of them.
+
+What every adapter needs alike is here, once: the algorithms by the names
+JWS, HTTP Message Signatures and COSE give them, and the keys, read from
+every form they are handed out in and checked before any library is
+asked to use them.
 
 What is here:
 
@@ -149,17 +151,19 @@ of DER or `MOST_TEXT_BYTES` of text,
 an RSA modulus is at most `MOST_RSA_BYTES`, and the DER reader never
 recurses and never reads past the bytes it was handed.
 
-A key is made from a `Secret` by one rule.
-A constructor that keeps the bytes as they are handed over takes the
-secret by value, so that no second copy of the key is made:
-`PrivateKey::from_pkcs8` and `SharedKey::new`. One that reads the
-bytes into a form of its own takes it by reference, so the secret is
-still the caller's to drop, which zeroes it: every other constructor,
-from `PrivateKey::from_pem` to `AuthSecret::new`.
+A key is made from a `Secret` by one rule:
+
+- A constructor that keeps the bytes as they are handed over takes the
+  secret by value, so that no second copy of the key is made:
+  `PrivateKey::from_pkcs8` and `SharedKey::new`.
+- One that reads the bytes into a form of its own takes it by reference,
+  so the secret is still the caller's to drop, which zeroes it: every
+  other constructor, from `PrivateKey::from_pem` to
+  `AuthSecret::new`.
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.
