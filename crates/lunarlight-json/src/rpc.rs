@@ -210,7 +210,12 @@ pub struct Invalid<'d> {
 }
 
 impl<'d> Invalid<'d> {
-    pub(crate) const fn new(reason: Flaw, at: usize, version: Version, id: Option<Id<'d>>) -> Self {
+    /// The envelope flawed by `reason` at the byte `at`, answered in
+    /// `version`, with the `id` read before the flaw. The reader makes its
+    /// own; a caller makes one to hold an envelope it was told of, or to
+    /// test what it does with one.
+    #[must_use]
+    pub const fn new(reason: Flaw, at: usize, version: Version, id: Option<Id<'d>>) -> Self {
         Self {
             reason,
             at,

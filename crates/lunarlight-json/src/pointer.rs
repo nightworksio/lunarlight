@@ -221,8 +221,11 @@ pub struct PointerError {
 }
 
 impl PointerError {
-    /// The error of `kind` at the byte `at`.
-    const fn new(kind: PointerKind, at: usize) -> Self {
+    /// The error of `kind` at the byte `at`. The reader makes its own; a
+    /// caller makes one to hold a refusal it was told of, or to test what
+    /// it does with one.
+    #[must_use]
+    pub const fn new(kind: PointerKind, at: usize) -> Self {
         Self { kind, at }
     }
 
