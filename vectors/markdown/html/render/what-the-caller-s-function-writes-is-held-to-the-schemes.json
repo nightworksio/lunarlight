@@ -1,0 +1,11 @@
+{
+  "component": "markdown",
+  "case": "html/render/what-the-caller-s-function-writes-is-held-to-the-schemes",
+  "input": {
+    "text": "[a](a.md) <https://example.org>",
+    "links": "script"
+  },
+  "expect": {
+    "ok": "<p>a https://example.org</p>\n"
+  }
+}

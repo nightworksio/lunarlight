@@ -1,0 +1,12 @@
+{
+  "component": "markdown",
+  "case": "html/render/what-the-caller-s-function-writes-is-kept-where-asked",
+  "input": {
+    "text": "[a](a.md) <https://example.org>",
+    "links": "script",
+    "schemes": "any"
+  },
+  "expect": {
+    "ok": "<p><a href=\"javascript:alert(1)\">a</a> <a href=\"javascript:alert(1)\">https://example.org</a></p>\n"
+  }
+}

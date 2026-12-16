@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "html/render/a-link-is-written-as-the-caller-s-function-writes-it",
+  "input": {
+    "text": "[a](a.md) [b][b] [c](c.md?x#y) [d](d.txt) [e](https://example.org/e.md) ![f](f.md) www.example.org/g.md\n\n[b]: b.md\n",
+    "syntax": [
+      "gfm"
+    ],
+    "links": "pages"
+  },
+  "expect": {
+    "ok": "<p><a href=\"a.html\">a</a> <a href=\"b.html\">b</a> <a href=\"c.html?x#y\">c</a> <a href=\"d.txt\">d</a> <a href=\"https://example.org/e.md\">e</a> <img src=\"f.md\" alt=\"f\" /> <a href=\"http://www.example.org/g.md\">www.example.org/g.md</a></p>\n"
+  }
+}
