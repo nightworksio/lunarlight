@@ -132,7 +132,8 @@ function span(span: SpanRecord): string {
         out += `,"droppedAttributesCount":${span.dropped}`;
     }
     const status = span.status;
-    if (status.code === 'error' && status.words() !== '') {
+    // An error alone has words.
+    if (status.words() !== '') {
         out += `,"status":{"message":${quoted(status.words())},"code":${status.number()}}`;
     } else if (status.code !== 'unset') {
         out += `,"status":{"code":${status.number()}}`;

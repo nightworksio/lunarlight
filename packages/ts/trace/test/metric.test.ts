@@ -8,6 +8,7 @@ import { expect, test } from 'vitest';
 import {
     Endpoint,
     ExportError,
+    type HistogramPoint,
     Limits,
     type Metric,
     Metering,
@@ -180,4 +181,23 @@ test('a metric made elsewhere is written as one a meter reads', () => {
         '"sum":{"dataPoints":[{"startTimeUnixNano":"1","timeUnixNano":"2","asDouble":0.5,"attributes":[{"key":"host","value":{"stringValue":"a"}}]},{"startTimeUnixNano":"1","timeUnixNano":"2","asDouble":"NaN"}],"aggregationTemporality":2}',
     );
     expect(protoMetrics(resource, new Scope(), [gauge, spread, flat]).length).toBeGreaterThan(0);
+    // Metrics, and the points of a histogram, are each a member of their list.
+    const twice: Metric = {
+        ...spread,
+        data: {
+            kind: 'histogram',
+            temporality: 'delta',
+            points: [...histogramPoints(spread), ...histogramPoints(spread)],
+        },
+    };
+    const read = JSON.parse(jsonMetrics(resource, new Scope(), [gauge, twice])) as {
+        resourceMetrics: [{ scopeMetrics: [{ metrics: { histogram?: { dataPoints: [] } }[] }] }];
+    };
+    const metrics = read.resourceMetrics[0].scopeMetrics[0].metrics;
+    expect([metrics.length, metrics[1]?.histogram?.dataPoints.length]).toEqual([2, 2]);
 });
+
+/** The points of `metric`, a histogram. */
+function histogramPoints(metric: Metric): HistogramPoint[] {
+    return metric.data.kind === 'histogram' ? [...metric.data.points] : [];
+}

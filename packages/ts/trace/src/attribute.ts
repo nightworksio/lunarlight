@@ -85,10 +85,8 @@ export function unfinite(value: number): string | undefined {
     if (Number.isFinite(value)) {
         return undefined;
     }
-    if (Number.isNaN(value)) {
-        return 'NaN';
-    }
-    return value < 0 ? '-Infinity' : 'Infinity';
+    // A number writes itself by those names.
+    return String(value);
 }
 
 /**
@@ -154,8 +152,9 @@ export class Attribute {
     /** Whether `other` is the same attribute: the same key, and a value of the same kind and the same value. */
     equals(other: Attribute): boolean {
         const [one, two] = [this.#value, other.#value];
-        // A double that is no number is the same as none, as Rust compares one.
-        return this.key === other.key && one.kind === two.kind && one.value === two.value;
+        // Each kind is held as a type of its own, so values of two kinds are never the same. A
+        // double that is no number is the same as none, as Rust compares one.
+        return this.key === other.key && one.value === two.value;
     }
 
     /** Its key and its value's kind: a value may be what a redactor has not seen yet. */

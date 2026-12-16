@@ -1,6 +1,6 @@
 // Where spans, metrics and log records are sent, the request that sends them, and what came of it.
 
-import { MOST_U64, lower, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { jsonMembers, jsonObject, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type HttpRequest,
     type HttpResponse,
@@ -153,8 +153,8 @@ function hostOf(url: string): string {
     const authority = ends < 0 ? rest : rest.slice(0, ends);
     const host = authority.slice(authority.lastIndexOf('@') + 1);
     if (host.startsWith('[')) {
-        const close = host.indexOf(']');
-        return close < 0 ? host : host.slice(0, close + 1);
+        // An address of IPv6 up to its `]`, and the whole of one that has none.
+        return host.slice(0, host.indexOf(']') + 1) || host;
     }
     const port = host.indexOf(':');
     return port < 0 ? host : host.slice(0, port);
@@ -328,10 +328,11 @@ export function settled(signal: Signal, records: number, answer: HttpResponse | 
     }
     const body =
         typeof answer.body === 'string' ? utf8(answer.body) : (answer.body ?? new Uint8Array());
-    const media = lower(header(answer.headers, 'content-type') ?? '');
+    const given = header(answer.headers, 'content-type');
+    const media = given === undefined ? undefined : lower(given);
     const said = header(answer.headers, GRPC_STATUS);
     let rejected: bigint;
-    if (said !== undefined || media.startsWith(GRPC)) {
+    if (said !== undefined || media?.startsWith(GRPC) === true) {
         const status = grpcStatus(said);
         if (status !== GRPC_OK) {
             // Its `grpc-message` is the collector's words, which are not kept: they may say back
@@ -340,43 +341,29 @@ export function settled(signal: Signal, records: number, answer: HttpResponse | 
         }
         const message = unframed(body);
         rejected = message === undefined ? 0n : protoRejected(message);
-    } else if (media.startsWith(PROTOBUF)) {
+    } else if (media?.startsWith(PROTOBUF) === true) {
         rejected = protoRejected(body);
     } else {
         rejected = jsonRejected(signal, body);
     }
-    return rejected >= BigInt(records) ? 0 : records - Number(rejected);
+    // A count past what a number holds is past every count of records, and is still read as one.
+    return Math.max(records - Number(rejected), 0);
 }
 
 /**
  * How many records a collector's answer in JSON says it did not take: its `partialSuccess`'s count
- * of those rejected, a number or a number in a string as proto3's JSON writes one; none where it
- * says nothing that can be read.
+ * of those rejected, a number written as an integer or one in a string, as proto3's JSON writes it;
+ * none where it says nothing that can be read, or a count past what 64 bits hold. The answer is read
+ * as serde_json reads it, so that a count written `5.0` or `1e2` says none in every language.
  */
 function jsonRejected(signal: Signal, body: Uint8Array): bigint {
-    const text = textOf(body);
-    let read: unknown;
-    try {
-        read = text === undefined ? undefined : JSON.parse(text);
-    } catch {
-        return 0n;
+    const partial = jsonMembers(jsonObject(body, true)?.['partialSuccess']);
+    const rejected = partial?.[rejectedOf(signal)];
+    let count = 0n;
+    if (typeof rejected === 'bigint') {
+        count = rejected;
+    } else if (typeof rejected === 'string' && /^\+?\d+$/u.test(rejected)) {
+        count = BigInt(rejected);
     }
-    const rejected = member(member(read, 'partialSuccess'), rejectedOf(signal));
-    if (typeof rejected === 'number' && Number.isSafeInteger(rejected) && rejected >= 0) {
-        return BigInt(rejected);
-    }
-    // A count past what 64 bits hold cannot be read, and says none.
-    const count =
-        typeof rejected === 'string' && /^\+?\d+$/u.test(rejected) ? BigInt(rejected) : 0n;
-    return count > MOST_U64 ? 0n : count;
-}
-
-/** The member `name` of `value`, where it is an object that has one. */
-function member(value: unknown, name: string): unknown {
-    return typeof value === 'object' &&
-        value !== null &&
-        !Array.isArray(value) &&
-        Object.hasOwn(value, name)
-        ? (value as Readonly<Record<string, unknown>>)[name]
-        : undefined;
+    return BigInt.asUintN(64, count) === count ? count : 0n;
 }

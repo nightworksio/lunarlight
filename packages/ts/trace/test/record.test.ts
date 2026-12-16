@@ -217,4 +217,6 @@ test('a record of work timed elsewhere is kept through a redactor alike, and sho
     ]);
     expect(nanos({ now: () => new Date(-5) })).toBe(0n);
     expect(nanos({ now: () => new Date(NaN) })).toBe(0n);
+    expect(nanos({ now: () => new Date(0) })).toBe(0n);
+    expect(nanos({ now: () => new Date(3) })).toBe(3_000_000n);
 });

@@ -7,6 +7,6 @@ import type { Clock } from '@nightworksio/lunarlight-clock';
  * none before it, which no host's clock reads, nor for an Invalid Date, which is no instant.
  */
 export function nanos(clock: Clock): bigint {
-    const milliseconds = clock.now().getTime();
-    return milliseconds > 0 ? BigInt(milliseconds) * 1_000_000n : 0n;
+    const milliseconds = Math.max(clock.now().getTime(), 0);
+    return Number.isNaN(milliseconds) ? 0n : BigInt(milliseconds) * 1_000_000n;
 }

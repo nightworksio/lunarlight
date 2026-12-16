@@ -31,6 +31,12 @@ test('an id is its bytes, not all zero, and shows its digits', () => {
     expect(span?.toString()).toBe(SpanId.fromHex('0102030405060708')?.toString());
     const other = SpanId.fromHex('0102030405060709');
     expect(other !== undefined && span?.equals(other)).toBe(false);
+    const same = SpanId.fromHex('0102030405060708');
+    expect(same !== undefined && span?.equals(same)).toBe(true);
+    // An id may hold a zero byte, so long as not every one is; and it is of its own length alone.
+    expect(TraceId.fromHex(`00${'1'.repeat(30)}`)?.toString()).toBe(`00${'1'.repeat(30)}`);
+    expect(SpanId.fromBytes(new Uint8Array(9).fill(1))).toBeUndefined();
+    expect(SpanId.fromHex('0102')).toBeUndefined();
     // An id drawn all zero is none, so its last byte is one.
     expect(SpanId.drawn(() => undefined).toString()).toBe('0000000000000001');
     expect(TraceId.drawn((bytes) => bytes.fill(7)).toString()).toBe('07'.repeat(16));
@@ -54,8 +60,23 @@ test('a traceparent is read by its grammar, and refused by a kind', () => {
     ]);
     expect(kinds(`cc${PARENT.slice(2)}x`)).toEqual(['malformed', expect.any(String)]);
     expect(kinds(`cc${PARENT.slice(2)}-x`)).toBe('read');
-    expect(kinds(`ff${PARENT.slice(2)}`)).toEqual(['forbidden_version', expect.any(String)]);
-    expect(kinds(`${PARENT}-x`)).toEqual(['trailing', expect.any(String)]);
+    expect(kinds(`ff${PARENT.slice(2)}`)).toEqual([
+        'forbidden_version',
+        'the traceparent is of the version ff, which is none',
+    ]);
+    expect(kinds(`${PARENT}-x`)).toEqual([
+        'trailing',
+        'the traceparent of version 00 has more after its flags',
+    ]);
+    expect(kinds(PARENT.replace(/-0af[^-]+-/u, `-${'0'.repeat(32)}-`))).toEqual([
+        'zero_trace_id',
+        'the traceparent names a trace that is all zero',
+    ]);
+    expect(kinds(PARENT.replace(/-b7a[^-]+-/u, `-${'0'.repeat(16)}-`))).toEqual([
+        'zero_parent_id',
+        'the traceparent names a parent that is all zero',
+    ]);
+    expect(new TraceparentError('malformed').name).toBe('TraceparentError');
 });
 
 test('a tracestate is read in order and written back, and refused by a kind', () => {
@@ -79,11 +100,26 @@ test('a tracestate is read in order and written back, and refused by a kind', ()
         return 'read';
     };
     expect(refused('a')).toEqual(['member', 'a member of the tracestate has no `=`']);
-    expect(refused('A=1')).toEqual(['key', expect.any(String)]);
-    expect(refused('a@1=1')).toEqual(['key', expect.any(String)]);
+    const key = ['key', 'a key of the tracestate is not of the form W3C Trace Context writes'];
+    expect(refused('A=1')).toEqual(key);
+    expect(refused('a@1=1')).toEqual(key);
+    expect(refused('=1')).toEqual(key);
+    expect(refused('aB=1')).toEqual(key);
+    expect(refused('a@b@c=1')).toEqual(key);
+    expect(refused('_a@b=1')).toEqual(key);
     expect(refused('1@a=1')).toBe('read');
     expect(refused('a=1 ')).toBe('read');
-    expect(refused('a= ')).toEqual(['value', expect.any(String)]);
+    expect(refused('a= ')).toEqual([
+        'value',
+        'a value of the tracestate is not of the form W3C Trace Context writes',
+    ]);
+    // A value holds at most 256 characters.
+    expect(refused(`a=${'v'.repeat(256)}`)).toBe('read');
+    expect(refused(`a=${'v'.repeat(257)}`)).toEqual(['value', expect.any(String)]);
+    expect(refused('a=1,a=2')).toEqual(['repeated', 'a key of the tracestate is given twice']);
+    const crowded = Array.from({ length: 33 }, (_, at) => `k${at}=1`).join(',');
+    expect(refused(crowded)).toEqual(['too_many', 'the tracestate holds more than 32 members']);
+    expect(new TraceStateError('member').name).toBe('TraceStateError');
 });
 
 test('a request carries the trace on that it was sent with, read in any case', () => {
@@ -99,6 +135,20 @@ test('a request carries the trace on that it was sent with, read in any case', (
         ['tracestate', new Uint8Array([0xff])],
     ]);
     expect(unread?.state.isEmpty()).toBe(true);
+    // A state of bytes that are no UTF-8 leaves the whole of it unread, and a header of another
+    // name is none of it.
+    const halved = SpanContext.received([
+        ['traceparent', PARENT],
+        ['tracestate', new Uint8Array([0xff])],
+        ['tracestate', 'a=1'],
+    ]);
+    expect(halved?.state.isEmpty()).toBe(true);
+    const others = SpanContext.received([
+        ['traceparent', PARENT],
+        ['tracestate', 'a=1'],
+        ['other', 'A'],
+    ]);
+    expect(others?.state.toString()).toBe('a=1');
     expect(
         SpanContext.received([
             ['traceparent', PARENT],
@@ -134,4 +184,5 @@ test('a request is written carrying a context, in place of what it carried', () 
         '{"trace":"0af7651916cd43dd8448eb211c80319c","span":"b7ad6b7169203331","sampled":false,"remote":false,"state":[]}',
     );
     expect(inspect(context.withState(TraceState.read(['a=secret'])))).not.toContain('secret');
+    expect(inspect(unsampled)).toMatch(/^SpanContext \{/u);
 });

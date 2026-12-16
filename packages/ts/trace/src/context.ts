@@ -1,7 +1,7 @@
 // Where a span stands in its trace, read from a request's `traceparent` and `tracestate` and
 // written onto the requests it sends on, as W3C Trace Context has it.
 
-import { sameAscii, textOf, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, sameAscii, textOf, trimmed } from '@nightworksio/lunarlight-bytes';
 import { type HttpRequest, replacing } from '@nightworksio/lunarlight-http';
 import { SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
 
@@ -360,13 +360,12 @@ export function readTraceparent(text: string): SpanContext {
  * letter or a digit and up to 240 more, its system a lower-case letter and up to 13 more.
  */
 function isKey(key: string): boolean {
-    const at = key.indexOf('@');
-    if (at < 0) {
+    const tenanted = cut(key, '@');
+    if (tenanted === undefined) {
         return isPart(key, MOST_KEY, false);
     }
-    return (
-        isPart(key.slice(0, at), MOST_TENANT, true) && isPart(key.slice(at + 1), MOST_SYSTEM, false)
-    );
+    const [tenant, system] = tenanted;
+    return isPart(tenant, MOST_TENANT, true) && isPart(system, MOST_SYSTEM, false);
 }
 
 /**

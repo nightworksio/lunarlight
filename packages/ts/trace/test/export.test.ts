@@ -68,6 +68,15 @@ test('the host of an address is what stands between its scheme and its path, wit
     expect(Endpoint.protobuf('https://[::1]:4318/v1').host).toBe('[::1]');
     expect(Endpoint.protobuf('https://[::1').host).toBe('[::1');
     expect(Endpoint.protobuf(new Secret('https://a@b@host.example?x#y')).host).toBe('host.example');
+    // An address that is a path, a port or a scheme alone names no host; one that names no scheme
+    // starts with its host.
+    expect(Endpoint.protobuf('https:///v1').host).toBe('');
+    expect(Endpoint.protobuf('https://:4318/v1').host).toBe('');
+    expect(Endpoint.protobuf('://host.example/v1').host).toBe('host.example');
+    expect(Endpoint.protobuf('host.example').host).toBe('host.example');
+    expect(inspect(Endpoint.json('https://host.example'))).toBe(
+        "Endpoint { encoding: 'json', host: 'host.example' }",
+    );
 });
 
 test('an export over gRPC is framed, to the path of its signal, asking for trailers', () => {
@@ -84,6 +93,7 @@ test('an export over gRPC is framed, to the path of its signal, asking for trail
         ['content-type', 'application/grpc'],
         ['te', 'trailers'],
     ]);
+    expect(sent?.request.method).toBe('POST');
     const body = sent?.request.body as Uint8Array;
     expect([...body.subarray(0, 5)]).toEqual([0, 0, 0, 0, body.length - 5]);
 });
@@ -98,6 +108,16 @@ test('a frame of gRPC is read whole, uncompressed and within bounds', () => {
         2, 14, 0, 2,
     ]);
     expect(grpcStatus('4294967296')).toBe(2);
+    // A status is digits alone, with a `+` before them or none, up to what 32 bits hold.
+    expect(
+        ['', '-1', '0x1', '1e1', '1.5', 'x7', '7x', '17', '7', '4294967295'].map(grpcStatus),
+    ).toEqual([2, 2, 2, 2, 2, 2, 2, 17, 7, 4294967295]);
+    // A frame holds five bytes before its message, which may be empty, and the message holds at most
+    // 64 KiB.
+    expect(unframed(new Uint8Array(5))).toEqual(new Uint8Array());
+    const most = 64 << 10;
+    expect(unframed(framed(new Uint8Array(most)))?.length).toBe(most);
+    expect(unframed(framed(new Uint8Array(most + 1)))).toBeUndefined();
 });
 
 /** A tracer of two spans held, and the export that takes them. */
@@ -137,6 +157,26 @@ test('a collector’s answer is read in the encoding it says it is written in', 
         expect.anything(),
     ]);
     expect(json('{"partialSuccess":{"rejectedSpans":-1}}')).toEqual([2, expect.anything()]);
+    // A count is a number written as an integer, or digits in a string, of 64 bits; more than were
+    // sent rejects them all.
+    expect(json('{"partialSuccess":{"rejectedSpans":"1"}}')).toEqual([1, expect.anything()]);
+    expect(json('{"partialSuccess":{"rejectedSpans":"01"}}')).toEqual([1, expect.anything()]);
+    expect(json('{"partialSuccess":{"rejectedSpans":3}}')).toEqual([0, expect.anything()]);
+    expect(json('{"partialSuccess":{"rejectedSpans":"18446744073709551615"}}')).toEqual([
+        0,
+        expect.anything(),
+    ]);
+    expect(json('{"partialSuccess":{"rejectedSpans":18446744073709551616}}')).toEqual([
+        2,
+        expect.anything(),
+    ]);
+    for (const unread of ['1.0', '1e0', '"x1"', '"1x"', '" 1"', '"-1"', 'true']) {
+        expect(json(`{"partialSuccess":{"rejectedSpans":${unread}}}`)).toEqual([
+            2,
+            expect.anything(),
+        ]);
+    }
+    expect(json('{"partialSuccess":{"rejectedLogRecords":1}}')).toEqual([2, expect.anything()]);
     expect(json('{"partialSuccess":[]}')).toEqual([2, expect.anything()]);
     expect(json('nothing')).toEqual([2, expect.anything()]);
     expect(taken().settle(response([], new Uint8Array([0xff])))).toEqual([2, expect.anything()]);
@@ -185,6 +225,18 @@ test('a collector’s answer is read in the encoding it says it is written in', 
     ).toEqual([0, expect.anything()]);
     expect(taken().settle(response(grpc, 'x'))).toEqual([2, expect.anything()]);
     expect(taken().settle(response([['content-type', 'application/grpc']], ''))[0]).toBe('failed');
+    // A media type is read by how it starts, its parameters and its suffix after it.
+    expect(taken().settle(response([['content-type', 'application/grpc+proto']], ''))[0]).toBe(
+        'failed',
+    );
+    expect(
+        taken().settle(
+            response(
+                [['content-type', 'application/x-protobuf; charset=binary']],
+                new Uint8Array([0x0a, 0x02, 0x08, 0x01]),
+            ),
+        ),
+    ).toEqual([1, expect.anything()]);
     expect(taken().settle(response([['grpc-status', '14']], ''))).toEqual([
         'failed',
         'the collector answered with gRPC status 14, and 2 spans were lost',
@@ -213,4 +265,8 @@ test('a collector that refuses or does not answer loses what was sent, which may
         2,
     ]);
     expect(unanswered('refused')).toEqual(['unanswered', expect.any(String), false, 2]);
+    const broken = (kind: 'unconnected' | 'broken'): unknown =>
+        taken().settle(new HttpError(kind, URL, 'no'))[2];
+    expect([broken('unconnected'), broken('broken')]).toEqual([true, true]);
+    expect(ExportError.refused('traces', 503, 1).name).toBe('ExportError');
 });

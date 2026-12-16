@@ -4,7 +4,7 @@ import { Redactor } from '@nightworksio/lunarlight-redact';
 import { expect, test } from 'vitest';
 
 import { Attribute, Double, type Scrub, held } from '../src/index.ts';
-import { cut } from '../src/attribute.ts';
+import { cut, unfinite } from '../src/attribute.ts';
 
 const SHIPPED = new Redactor();
 
@@ -16,7 +16,21 @@ test('a value is held as the kind it is', () => {
     expect(held(0.5)).toEqual({ kind: 'double', value: 0.5 });
     expect(held(new Double(2))).toEqual({ kind: 'double', value: 2 });
     expect(() => held(2n ** 63n)).toThrow(RangeError);
-    expect(() => held(-(2n ** 63n) - 1n)).toThrow(RangeError);
+    expect(() => held(-(2n ** 63n) - 1n)).toThrow(
+        '-9223372036854775809 is past what a whole number of 64 bits holds',
+    );
+    // The bounds themselves are held.
+    expect(held(2n ** 63n - 1n)).toEqual({ kind: 'int', value: 2n ** 63n - 1n });
+    expect(held(-(2n ** 63n))).toEqual({ kind: 'int', value: -(2n ** 63n) });
+});
+
+test('a double that is no number is named as proto3’s JSON writes it', () => {
+    expect([NaN, Infinity, -Infinity, 1.5].map(unfinite)).toEqual([
+        'NaN',
+        'Infinity',
+        '-Infinity',
+        undefined,
+    ]);
 });
 
 test('an attribute is kept as the redactor leaves it, its text cut at a character’s edge', () => {

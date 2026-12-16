@@ -140,5 +140,5 @@ function double(value: number): string {
     if (Number.isNaN(value)) {
         return 'NaN';
     }
-    return value > 0 ? '+Inf' : '-Inf';
+    return value === Infinity ? '+Inf' : '-Inf';
 }

@@ -18,6 +18,7 @@ import type { HttpError, HttpResponse, Send } from '@nightworksio/lunarlight-htt
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { type Attribute, type Scrub, type Value, scrubbedAll } from './attribute.ts';
+import { least } from './least.ts';
 import { nanos } from './clock.ts';
 import {
     type Counting,
@@ -338,7 +339,8 @@ export class Meter {
                 (one, other) =>
                     one - other || Number(Object.is(other, -0)) - Number(Object.is(one, -0)),
             );
-        const kept = sorted.filter((bound, at) => at === 0 || bound !== sorted[at - 1]);
+        // The first has none before it, and is kept.
+        const kept = sorted.filter((bound, at) => bound !== sorted[at - 1]);
         const instrument = this.#instrument({
             name,
             description,
@@ -532,8 +534,7 @@ export class Meter {
                     if (sum === undefined) {
                         return [];
                     }
-                    // Math.min takes no bigint, so the most is kept by a comparison.
-                    const value = sum > MOST_I64 ? MOST_I64 : sum; // NOSONAR(S7766)
+                    const value = least(sum, MOST_I64);
                     return [
                         {
                             attributes: series.attributes,
@@ -691,5 +692,5 @@ function whole(value: number | bigint): bigint {
 
 /** `value`, or the most 64 bits hold where it is past them. */
 function saturated(value: bigint): bigint {
-    return value > MOST_U64 ? MOST_U64 : value;
+    return least(value, MOST_U64);
 }

@@ -186,8 +186,8 @@ class Writer {
     }
 
     /** A varint field, left out where it is zero. */
-    uint(field: number, value: number | bigint): void {
-        if (value !== 0 && value !== 0n) {
+    uint(field: number, value: number): void {
+        if (value !== 0) {
             this.tag(field, VARINT);
             this.varint(BigInt(value));
         }
@@ -511,7 +511,7 @@ function fields(bytes: Uint8Array): [number, Read][] {
 
 /**
  * The value of wire type `wire` that begins at `at` in `bytes`, and where what follows it begins;
- * none where it runs past them or is of a wire type no field of OTLP's is.
+ * none where a varint or a length runs past them, or it is of a wire type no field of OTLP's is.
  */
 function fieldAt(bytes: Uint8Array, at: number, wire: number): [Read, number] | undefined {
     if (wire === VARINT) {
@@ -529,8 +529,8 @@ function fieldAt(bytes: Uint8Array, at: number, wire: number): [Read, number] | 
     if (wire !== FIXED64 && wire !== FIXED32) {
         return undefined;
     }
-    const end = at + (wire === FIXED64 ? 8 : 4);
-    return end <= bytes.length ? [{ wire: 'other' }, end] : undefined;
+    // One that runs past them is the last: nothing is read past their end.
+    return [{ wire: 'other' }, at + (wire === FIXED64 ? 8 : 4)];
 }
 
 /**

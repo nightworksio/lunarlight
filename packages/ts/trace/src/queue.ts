@@ -13,6 +13,7 @@ import {
     settleCounts,
     settled,
 } from './export.ts';
+import { least } from './least.ts';
 import type { Limits } from './limits.ts';
 import type { Resource, Scope } from './otlp.ts';
 import type { Signal } from './signal.ts';
@@ -175,5 +176,5 @@ export async function answered(
 
 /** How long a record that ended at `ended` has waited at `now`: none where the clock reads earlier. */
 function waited(now: bigint, ended: bigint): bigint {
-    return now > ended ? now - ended : 0n;
+    return now - least(now, ended);
 }

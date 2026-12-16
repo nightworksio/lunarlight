@@ -57,7 +57,7 @@ export class TraceId extends Id {
 
     /** The id `text` writes: 32 hexadecimal digits in lower case, not all of them zero. */
     static fromHex(text: string): TraceId | undefined {
-        const bytes = lowerHex(text, 16);
+        const bytes = lowerHex(text);
         return bytes === undefined ? undefined : TraceId.fromBytes(bytes);
     }
 
@@ -82,7 +82,7 @@ export class SpanId extends Id {
 
     /** The id `text` writes: 16 hexadecimal digits in lower case, not all of them zero. */
     static fromHex(text: string): SpanId | undefined {
-        const bytes = lowerHex(text, 8);
+        const bytes = lowerHex(text);
         return bytes === undefined ? undefined : SpanId.fromBytes(bytes);
     }
 
@@ -98,14 +98,11 @@ export function isLowerHex(text: string): boolean {
 }
 
 /**
- * The `length` bytes `text` writes in hexadecimal digits in lower case, two to a byte; none where it
- * writes any other number of bytes, or anything else.
+ * The bytes `text` writes in hexadecimal digits in lower case, two to a byte; none where it writes
+ * anything else. How many there must be is the id's to say.
  */
-function lowerHex(text: string, length: number): Uint8Array<ArrayBuffer> | undefined {
-    if (text.length !== length * 2 || !isLowerHex(text)) {
-        return undefined;
-    }
-    return fromHex(text);
+function lowerHex(text: string): Uint8Array<ArrayBuffer> | undefined {
+    return isLowerHex(text) ? fromHex(text) : undefined;
 }
 
 /**
