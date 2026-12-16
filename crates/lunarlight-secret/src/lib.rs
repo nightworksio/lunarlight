@@ -4,10 +4,11 @@
 //! there through a derived `Debug` nobody thought about. So a credential is
 //! held in a type whose `Debug`, `Display` and `Serialize` write a marker
 //! instead of the value, whose memory is zeroed when it is dropped, and
-//! whose value leaves only through an explicit `expose`. Every other
-//! component that carries a credential carries it in one of these types,
-//! which is why this crate is in the lowest layer and depends on no other
-//! component.
+//! whose value leaves only through an explicit `expose`.
+//!
+//! Every other component that carries a credential carries it in one of
+//! these types, which is why this crate is in the lowest layer and depends
+//! on no other component.
 //!
 //! What is here:
 //!
