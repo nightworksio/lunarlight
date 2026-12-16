@@ -1,7 +1,8 @@
 //! JSON values as PHP writes them when it decodes JSON into arrays: an
 //! object is a map, in the order of its fields, and a list is a list. What
-//! the bridge answers as JSON reaches PHP through here, and every secret a
-//! request names is lent to the bridge through here, beside the request.
+//! the bridge answers as JSON reaches PHP through here, as do the claims a
+//! token makes of itself, and every secret a request names is lent to the
+//! bridge through here, beside the request.
 
 #[cfg(any(feature = "redact", feature = "webhook"))]
 use std::borrow::Cow;
@@ -9,13 +10,25 @@ use std::borrow::Cow;
 use std::ops::Deref;
 
 use ext_php_rs::exception::PhpException;
-#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
+#[cfg(any(
+    feature = "crypto",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement"
+))]
 use ext_php_rs::{
     convert::IntoZval,
     types::{ZendHashTable, Zval},
 };
 #[cfg(any(feature = "redact", feature = "webhook"))]
 use lunarlight_bridge::secret::Secret;
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -36,6 +49,13 @@ pub(crate) fn read(answer: &str) -> Result<Value, PhpException> {
     typed(answer)
 }
 
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 /// The JSON the bridge answered, or that it checked, read as the shape it
 /// writes.
 ///
@@ -50,6 +70,13 @@ pub(crate) fn typed<T: DeserializeOwned>(answer: impl AsRef<[u8]>) -> Result<T, 
     serde_json::from_slice(answer.as_ref()).or(Err(unread))
 }
 
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 /// What an answer of the bridge that cannot be read is refused with.
 const UNREAD: &str = "the bridge's answer cannot be read";
 
@@ -63,7 +90,12 @@ pub(crate) fn answer(answer: &str) -> Result<Zval, PhpException> {
     php(&read(answer)?)
 }
 
-#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
+#[cfg(any(
+    feature = "crypto",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement"
+))]
 /// `value` as `json_decode($json, true)` reads it.
 ///
 /// # Errors

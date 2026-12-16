@@ -106,6 +106,7 @@ mod asked;
 #[cfg(feature = "backoff")]
 mod backoff;
 #[cfg(any(
+    feature = "crypto",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",

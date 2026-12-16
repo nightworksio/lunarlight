@@ -131,6 +131,17 @@ final class CryptoJwsTest extends TestCase
         self::assertStringNotContainsString('a person', print_r($claims, true));
     }
 
+    public function testTheClaimsATokenMakesAreReadInTheirOrderAsJsonDecodeReadsThem(): void
+    {
+        $claims = '{"sub":"joe","0":[1,{"a":null}],"exp":1.5}';
+        $signed = Compact::read(Jws::compact(Jws::signingInput('{"alg":"HS256"}', $claims), 'signature'));
+        $unsigned = Compact::read(Jws::compact(Jws::signingInput('{"alg":"HS256"}', $claims), ''));
+
+        self::assertSame(json_decode($claims, true), $signed->unverifiedClaims());
+        self::assertSame(['sub', 0, 'exp'], array_keys($signed->unverifiedClaims()));
+        self::assertSame(JwsReason::Malformed, self::refusal(static fn() => $unsigned->unverifiedClaims()));
+    }
+
     public function testARefusalSaysWhyAndExplainsItselfAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0034', 401, 'Unsigned', 'Sign it again.', 'https://acme.example/errors');

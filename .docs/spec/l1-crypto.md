@@ -447,3 +447,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   token signs, a token and a JWT's header, and signs one into a `Secret`;
   `Claims` are written in the order they are added. A token and claims
   are held as secrets: a dump shows what names them alone.
+- It answers `claims/` too: `Compact::unverifiedClaims()` reads the
+  claims a token makes of itself, unchecked, as `json_decode` reads them,
+  in their order, and refuses a token with no signature or a payload that
+  is no JSON object as `JwsReason::Malformed`.

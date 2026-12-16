@@ -16,15 +16,15 @@ use RuntimeException;
 use stdClass;
 
 /**
- * What the classes of `Lunarlight\Crypto\` answer the vectors of `jwk-set/`, `jwk-write/`, `jws/`
- * and `jwt/`, as the crate's own runner answers them: each member of a set is read or passed over,
+ * What the classes of `Lunarlight\Crypto\` answer the vectors of `jwk-set/`, `jwk-write/`, `jws/`,
+ * `claims/` and `jwt/`, as the crate's own runner answers them: each member of a set is read or passed over,
  * and a member passed over that names itself is one the set skips; every token a case that is not
  * checked accepts is its key's signature, which is checked too.
  */
 final class JoseAnswers
 {
     /** The kinds of case answered here, by how a case's name starts. */
-    public const array KINDS = ['jwk-set/', 'jwk-write/', 'jws/', 'jwt/'];
+    public const array KINDS = ['jwk-set/', 'jwk-write/', 'jws/', 'claims/', 'jwt/'];
 
     /** What the case `case` of one of {@see self::KINDS} answers. */
     public static function answer(string $case, Input $input): mixed
@@ -36,6 +36,7 @@ final class JoseAnswers
                 $input->list('keys'),
             ))->toJson(),
             str_starts_with($case, 'jws/') => self::token($input),
+            str_starts_with($case, 'claims/') => (object) Compact::read($input->text('token'))->unverifiedClaims(),
             str_starts_with($case, 'jwt/') => self::jwt($input),
             default => throw new RuntimeException("no kind of case {$case}"),
         };

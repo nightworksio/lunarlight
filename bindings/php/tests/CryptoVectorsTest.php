@@ -50,7 +50,6 @@ final class CryptoVectorsTest extends VectorsTestCase
 
     /** The kinds of case the classes of this build do not answer yet. */
     protected const array PASSED_OVER = [
-        'claims/',
         'cose-key/',
         'password/',
         'pkcs12/',

@@ -169,6 +169,24 @@ impl Compact {
         Ok(Binary::from(self.token()?.signature().to_vec()))
     }
 
+    /// The claims the token makes of itself, its payload as the JSON
+    /// object it is, as `json_decode($payload, true)` reads it, without its
+    /// signature checked: for a party that hands a token on and has to know
+    /// what it says of itself first. Whoever the token is for checks its
+    /// signature. A token with no signature is not taken for one.
+    ///
+    /// # Errors
+    ///
+    /// A `JwsError` of `JwsReason::Malformed` where the signature is empty
+    /// or the payload is not a JSON object.
+    pub fn unverified_claims(&self) -> PhpResult<Zval> {
+        let claims = self
+            .token()?
+            .unverified_claims()
+            .map_err(JwsError::thrown)?;
+        crate::bridged::php(&serde_json::Value::Object(claims))
+    }
+
     /// The algorithm the header names, where it is one of `accepted` and
     /// the header marks no member as critical: no token chooses how it is
     /// checked.

@@ -256,6 +256,16 @@ namespace Lunarlight\Crypto {
         public function signature(): string {}
 
         /**
+         * The claims the token makes of itself, its payload as `json_decode($payload, true)` reads
+         * it, without its signature checked: whoever the token is for checks it.
+         *
+         * @return array<string, mixed>
+         *
+         * @throws JwsError of `malformed` where the signature is empty or the payload is no JSON object
+         */
+        public function unverifiedClaims(): array {}
+
+        /**
          * The algorithm the header names, where it is one of `accepted` and the header marks no
          * member as critical.
          *

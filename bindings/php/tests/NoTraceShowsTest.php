@@ -275,6 +275,12 @@ final class NoTraceShowsTest extends TestCase
                 ),
             ],
             'a compact token that is none' => [static fn(): mixed => Crypto\Compact::read(self::SECRET)],
+            'a token whose claims are no object' => [
+                static fn(): mixed => Crypto\Compact::read(Crypto\Jws::compact(
+                    Crypto\Jws::signingInput('{"alg":"HS256"}', '"' . self::SECRET . '"'),
+                    self::SECRET,
+                ))->unverifiedClaims(),
+            ],
             'a token past its bound' => [static fn(): mixed => Crypto\Compact::read(self::SECRET, 4)],
             'a token whose signature is not its key\'s' => [
                 static function (): mixed {
