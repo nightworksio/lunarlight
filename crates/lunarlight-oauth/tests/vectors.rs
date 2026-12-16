@@ -140,7 +140,6 @@
 
 #[cfg(test)]
 mod runner {
-    use std::future::Future;
     use std::time::Duration;
 
     use jiff::Timestamp;
@@ -187,10 +186,6 @@ mod runner {
 
     fn time(value: &Value) -> Timestamp {
         text(value).parse().unwrap()
-    }
-
-    fn now<F: Future>(future: F) -> F::Output {
-        lunarlight_testkit::answered(future).unwrap()
     }
 
     fn client(value: &Value) -> Client {
@@ -612,11 +607,12 @@ mod runner {
             return Ok(json!({ "signing_input": signing_input }));
         };
         let key = Jwk::read(key.to_string().as_bytes()).unwrap();
-        let signed = now(assertion.sign(
+        let signed = lunarlight_testkit::answered(assertion.sign(
             &RustCrypto::new(FakeRandom::seeded(7)),
             algorithm,
             key.signing().unwrap(),
         ))
+        .unwrap()
         .map_err(|error| error.kind())?;
         Ok(json!({ "signing_input": signing_input, "assertion": signed.expose() }))
     }

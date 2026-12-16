@@ -1,5 +1,3 @@
-use std::future::Future;
-
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_crypto::{CryptoError, Jwk};
@@ -17,10 +15,6 @@ const ED25519: &str = r#"{"kty":"OKP","crv":"Ed25519","d":"nWGxne_9WmC6hEr0kuwsx
 
 fn at(seconds: i64) -> Timestamp {
     Timestamp::from_second(seconds).unwrap()
-}
-
-fn now<F: Future>(future: F) -> F::Output {
-    lunarlight_testkit::answered(future).unwrap()
 }
 
 fn decoded(part: &str) -> Value {
@@ -103,11 +97,12 @@ fn a_string_is_escaped_as_json_stringify_escapes_it() {
 #[test]
 fn a_shared_secret_signs_what_hmac_signs() {
     let key = Jwk::read(SHARED.as_bytes()).unwrap();
-    let signed = now(client(at(1_300_819_380)).sign(
+    let signed = lunarlight_testkit::answered(client(at(1_300_819_380)).sign(
         &RustCrypto::new(FakeRandom::seeded(7)),
         Algorithm::HmacSha256,
         key.signing().unwrap(),
     ))
+    .unwrap()
     .unwrap();
     // The signing input, and its HMAC as Python's `hmac` makes it.
     assert_eq!(
@@ -121,21 +116,23 @@ fn a_shared_secret_signs_what_hmac_signs() {
 #[test]
 fn a_signer_that_does_not_sign_says_why() {
     let key = Jwk::read(ED25519.as_bytes()).unwrap();
-    let error = now(client(at(0)).sign(
+    let error = lunarlight_testkit::answered(client(at(0)).sign(
         &RustCrypto::new(FakeRandom::seeded(7)),
         Algorithm::HmacSha256,
         key.signing().unwrap(),
     ))
+    .unwrap()
     .unwrap_err();
     assert_eq!(error.reason(), Reason::Unsigned);
     assert!(matches!(error.crypto(), Some(CryptoError::WrongKey { .. })));
-    let refused = now(
+    let refused = lunarlight_testkit::answered(
         Assertion::new("", "app", "aud", at(0), Duration::ZERO).sign(
             &RustCrypto::new(FakeRandom::seeded(7)),
             Algorithm::Ed25519,
             key.signing().unwrap(),
         ),
     )
+    .unwrap()
     .unwrap_err();
     assert_eq!(refused.reason(), Reason::Setting);
 }
