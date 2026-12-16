@@ -1,5 +1,6 @@
 // Which characters are written as escapes, and how each language spells one.
 
+import { isControl } from '@nightworksio/lunarlight-bytes';
 import { isInvisible } from '@nightworksio/lunarlight-shown';
 
 /**
@@ -43,16 +44,13 @@ export function* characters(text: string): Generator<[string, number]> {
 
 /**
  * Whether the character `character`, whose code point is `point`, is written as an escape wherever
- * it stands: a control character (U+0000 to U+001F and U+007F to U+009F), one that shows as nothing
- * or ends a line without being a line feed ({@link isInvisible}), a space that is not U+0020, and,
- * where only ASCII is written, every character beyond it.
+ * it stands: a control character ({@link isControl}), one that shows as nothing or ends a line
+ * without being a line feed ({@link isInvisible}), a space that is not U+0020, and, where only ASCII
+ * is written, every character past `~`, the last that ASCII prints.
  */
 export function hidden(character: string, point: number, ascii: boolean): boolean {
     return (
-        point <= 0x1f ||
-        (point >= 0x7f && (ascii || point <= 0x9f)) ||
-        SPACES.has(point) ||
-        isInvisible(character)
+        isControl(point) || (ascii && point > 0x7e) || SPACES.has(point) || isInvisible(character)
     );
 }
 
