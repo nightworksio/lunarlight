@@ -26,7 +26,9 @@ code, err := report.ExitCode(1, 2)
 ```
 
 A `Check` says how it came out, `OK`, `Warn`, `Fail` or `Skip`, what it
-found, and for a warning or a failure what it means and what to do, with
+found, and for a warning or a failure what it means and what to do, or
+all three in the one sentence of `What` from a check written as
+sentences, with
 the `Location` it points at and the `Evidence` it saw, each value a
 `secret.Text`. No rendering shows a secret's value: it is written as its
 redaction, and a value that is a credential and nothing else is `null` in

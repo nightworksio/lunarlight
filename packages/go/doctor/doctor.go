@@ -41,8 +41,9 @@ type Evidence struct {
 // Check is one check, and what it found: its ID and Title, its Status, What
 // it found, what it Means and what to do about it, and the Location it
 // points at and the Evidence it saw. A [Warn] or a [Fail] says what it
-// means and what to do; an [OK] or a [Skip] may say either or neither,
-// empty where it says none.
+// means and what to do, or, from a check written as sentences, says all
+// three in the one sentence of What and leaves Means and Todo empty; any
+// check may say either or neither, empty where it says none.
 type Check struct {
 	ID       string
 	Title    string
@@ -64,10 +65,9 @@ type Report struct {
 // extension, the JSON text of the application's own object, none where it
 // is empty. The JSON and the SARIF renderings write the object as the
 // application wrote it, with the space between its tokens taken out. It
-// refuses, with an error of kind `request`, a finding that warns or fails
-// without saying what it means and what to do, and an extension that is
-// not one JSON object with each key once, and quotes nothing of what it
-// was handed.
+// refuses, with an error of kind `request`, an extension that is not one
+// JSON object with each key once, and quotes nothing of what it was
+// handed.
 func NewReport(name string, checks []Check, extension string) (*Report, error) {
 	var secrets []secret.Secret
 	written := make([]map[string]any, 0, len(checks))
