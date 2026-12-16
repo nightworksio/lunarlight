@@ -2,6 +2,10 @@
 //! of the kit's workflows and the command both do is written once, in the
 //! script, and the command runs the one it was built with.
 
+use std::collections::hash_map::RandomState;
+use std::fs::DirBuilder;
+use std::hash::BuildHasher;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -52,6 +56,11 @@ const SCRIPTS: [(&str, &str); 10] = [
 /// runs at once, as tests run, never share one.
 static UNPACKED: AtomicU32 = AtomicU32::new(0);
 
+/// How many names a run tries for its directory before it gives up: the
+/// first is the process's own, and each after it carries a random suffix,
+/// so only a path made on purpose and in the moment stands in the way.
+const TRIES: u32 = 8;
+
 /// The scripts, unpacked into a directory of their own for one run, which
 /// is removed when the run is done with it.
 #[derive(Debug)]
@@ -65,21 +74,59 @@ impl Kit {
     /// manifest of pins the run holds its tools to, or why they could not
     /// be.
     ///
+    /// The directory is made by this run, readable by its owner alone, and
+    /// never one that was there before: a directory of temporary files is
+    /// shared, and a directory or a link another user put at the name
+    /// would hand them the scripts the run starts.
+    ///
     /// # Errors
     ///
     /// What the filesystem said where the directory or a script could not
-    /// be written.
+    /// be written, and `AlreadyExists` where every name tried was taken.
     pub fn unpack(under: &Path, manifest: &str) -> std::io::Result<Self> {
-        let directory = under.join(format!(
+        let first = format!(
             "lunarlight-check-{}-{}",
             std::process::id(),
             UNPACKED.fetch_add(1, Ordering::Relaxed)
-        ));
-        // One left by a process of the same number that was ended before it
-        // could remove it is no run's any more.
-        let _ = std::fs::remove_dir_all(&directory);
-        std::fs::create_dir_all(directory.join("scripts"))?;
+        );
+        Self::unpack_at(under, &first, manifest, random)
+    }
+
+    /// The same, the directory named `first`, or where that is taken,
+    /// `first` and a suffix `suffix` draws.
+    fn unpack_at(
+        under: &Path,
+        first: &str,
+        manifest: &str,
+        mut suffix: impl FnMut() -> u64,
+    ) -> std::io::Result<Self> {
+        let mut name = first.to_owned();
+        let mut tries = 0;
+        let directory = loop {
+            let directory = under.join(&name);
+            match private(&directory) {
+                Ok(()) => break directory,
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+                    tries += 1;
+                    if tries == TRIES {
+                        return Err(std::io::Error::new(
+                            ErrorKind::AlreadyExists,
+                            format!(
+                                "every one of {TRIES} names for the kit's directory under {} \
+                                 was taken",
+                                under.display()
+                            ),
+                        ));
+                    }
+                    name = format!("{first}-{:016x}", suffix());
+                }
+                Err(error) => return Err(error),
+            }
+        };
+        // The directory is this run's from here on, and only then is it
+        // the kit's to remove.
         let kit = Self { directory };
+        private(&kit.directory.join("scripts"))?;
         std::fs::write(kit.directory.join("tools.json"), manifest)?;
         for (name, text) in SCRIPTS {
             let file = kit.script(name);
@@ -111,6 +158,27 @@ impl Drop for Kit {
     }
 }
 
+/// A suffix no one can foresee: the standard library seeds each
+/// `RandomState` from the system's source of randomness.
+fn random() -> u64 {
+    RandomState::new().hash_one(UNPACKED.load(Ordering::Relaxed))
+}
+
+/// `directory` made, and readable by its owner alone where the system
+/// keeps owners, or `AlreadyExists` where anything, a link among them, is
+/// at its name: what is there is never taken for the kit's.
+#[cfg(unix)]
+fn private(directory: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    DirBuilder::new().mode(0o700).create(directory)
+}
+
+/// Elsewhere it is made with what the system gives a new directory.
+#[cfg(not(unix))]
+fn private(directory: &Path) -> std::io::Result<()> {
+    DirBuilder::new().create(directory)
+}
+
 /// `file` made a program its owner may run, as a script that starts
 /// another of the kit's by its path needs it to be.
 #[cfg(unix)]
@@ -124,3 +192,6 @@ fn runnable(file: &Path) -> std::io::Result<()> {
 fn runnable(_: &Path) -> std::io::Result<()> {
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
