@@ -79,10 +79,17 @@ impl<R: Random> RustCrypto<R> {
     /// As [`Signer::public`], and [`CryptoError::UnsupportedKey`] for a key
     /// of a kind whose family of algorithms the build was made without.
     pub fn public_half(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
+        // Where nothing here reads a key of the kind, that is no refusal
+        // of the key, which another build or implementation would take.
+        let unsupported = CryptoError::UnsupportedKey {
+            kind: key.kind(),
+            name: key.name().map(str::to_owned),
+        };
         #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
-        if let Some(scheme) = scheme::reading(key.kind()) {
+        {
             #[cfg(feature = "ecdsa")]
             use lunarlight_crypto::Curve;
+            let scheme = scheme::reading(key.kind()).ok_or(unsupported)?;
             // The public half, worked out under `scheme`, a scheme of the
             // key's kind, or nothing where the library refuses the key.
             let half = || -> Option<PublicKey> {
@@ -105,14 +112,10 @@ impl<R: Random> RustCrypto<R> {
                     }
                 }
             };
-            return half().ok_or_else(|| refused(SigningKey::Private(key)));
+            half().ok_or_else(|| refused(SigningKey::Private(key)))
         }
-        // Nothing here reads a key of the kind: that is no refusal of the
-        // key, which another build or implementation would take.
-        Err(CryptoError::UnsupportedKey {
-            kind: key.kind(),
-            name: key.name().map(str::to_owned),
-        })
+        #[cfg(not(any(feature = "ecdsa", feature = "ed25519", feature = "rsa")))]
+        Err(unsupported)
     }
 }
 
