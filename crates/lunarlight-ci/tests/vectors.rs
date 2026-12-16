@@ -121,7 +121,7 @@ mod runner {
     };
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, error_on_line};
     use serde_json::{Value, json};
 
     /// `vectors/ci/`, read when each test runs.
@@ -454,7 +454,7 @@ mod runner {
 
     fn action(input: &Value) -> Result<Value, Value> {
         let action = ActionFile::read(text(input, "text"), &options(input))
-            .map_err(|error| json!({ "error": error.kind(), "line": error.line() }))?;
+            .map_err(|error| error_on_line(error.kind(), Some(error.line())))?;
         Ok(
             json!({ "name": action.name(), "using": action.using(), "steps": steps(action.steps()) }),
         )
@@ -462,7 +462,7 @@ mod runner {
 
     fn workflow(input: &Value) -> Result<Value, Value> {
         let workflow = Workflow::read(text(input, "text"), &options(input))
-            .map_err(|error| json!({ "error": error.kind(), "line": error.line() }))?;
+            .map_err(|error| error_on_line(error.kind(), Some(error.line())))?;
         let triggers: Vec<Value> = workflow
             .triggers()
             .iter()
