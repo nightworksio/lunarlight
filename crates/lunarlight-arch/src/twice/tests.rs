@@ -151,6 +151,44 @@ fn a_function_of_its_own_called_by_its_path_is_no_copy() {
     );
 }
 
+#[test]
+fn a_call_through_another_value_or_type_is_no_call_of_the_file_s_own() {
+    let copied = |file: &dyn Fn(&str) -> String, pair: &str, why: &str| {
+        assert_eq!(
+            pairs(&file("a.split(',').count()"), &file("a.lines().count()")),
+            [pair],
+            "{why}"
+        );
+    };
+    copied(
+        &|helper| {
+            format!(
+                "fn read(a: &str) -> usize {{ {helper} }}\nfn first(a: &[&str]) -> usize {{ let b = a[0].read(); let c = a[1].read(); b + c + 1 }}"
+            )
+        },
+        "one.rs:first ~ other.rs:first",
+        "a method of another value, named as a function of the file",
+    );
+    copied(
+        &|helper| {
+            format!(
+                "impl A {{ fn read(&self, a: &str) -> usize {{ {helper} }} fn first(&self, b: &B) -> usize {{ let c = b.read(); let d = b.read(); c + d + 1 }} }}"
+            )
+        },
+        "one.rs:A::first ~ other.rs:A::first",
+        "a method of another value, named as a method of the file",
+    );
+    copied(
+        &|helper| {
+            format!(
+                "impl A {{ fn read(&self, a: &str) -> usize {{ {helper} }} fn first(&self, b: &B) -> usize {{ let c = B::read(b); let d = B::read(b); c + d + 1 }} }}"
+            )
+        },
+        "one.rs:A::first ~ other.rs:A::first",
+        "a function of another type, named as a method of the file",
+    );
+}
+
 /// How many sets of copies two files hold, each read as its crate ships it
 /// or not.
 fn sets(one: &str, one_shipped: bool, other: &str, other_shipped: bool) -> usize {

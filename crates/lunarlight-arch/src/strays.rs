@@ -288,6 +288,12 @@ fn keyed(owner: Option<&str>, name: &str) -> String {
     owner.map_or_else(|| name.to_owned(), |owner| format!("{owner}::{name}"))
 }
 
+/// Whether `first` and `second`, one after the other, are the `::` of a
+/// path.
+fn colons(first: Option<&TokenTree>, second: Option<&TokenTree>) -> bool {
+    is_punct(first, ':') && is_punct(second, ':')
+}
+
 /// Reads what a body makes, ends and calls into `read`, at every depth.
 fn calls(tokens: &[TokenTree], owner: Option<&str>, read: &mut Function) {
     for (at, tree) in tokens.iter().enumerate() {
@@ -298,7 +304,7 @@ fn calls(tokens: &[TokenTree], owner: Option<&str>, read: &mut Function) {
             continue;
         };
         let name = ident.to_string();
-        let pathed = is_punct(tokens.get(at + 1), ':') && is_punct(tokens.get(at + 2), ':');
+        let pathed = colons(tokens.get(at + 1), tokens.get(at + 2));
         read.makes |= pathed && FAKES.contains(&name.as_str());
         if group(tokens.get(at + 1), Delimiter::Parenthesis).is_none() {
             continue;
@@ -308,7 +314,7 @@ fn calls(tokens: &[TokenTree], owner: Option<&str>, read: &mut Function) {
             read.ends |= ENDS.contains(&name.as_str());
             continue;
         }
-        let path = is_punct(before(1), ':') && is_punct(before(2), ':');
+        let path = colons(before(2), before(1));
         let of = match before(3) {
             Some(TokenTree::Ident(of)) if path => Some(of.to_string()),
             _ => None,

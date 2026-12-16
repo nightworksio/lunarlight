@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::*;
+use crate::workspace::Package;
 
 fn test_file(file: &str, text: &str) -> Source {
     Source {
@@ -249,4 +250,50 @@ fn what_is_built_together_is_read_together() {
     assert_eq!(built("tests/table/model.rs"), "tests/table");
     assert_eq!(built("examples/race.rs"), "examples/race");
     assert_eq!(together(directory, Path::new("/w/lib.rs")), "/w/lib.rs");
+}
+
+#[test]
+fn every_package_of_a_workspace_is_read_by_what_is_built_together() {
+    let scratch = lunarlight_testkit::Scratch::new("lunarlight-arch-strays-findings")
+        .expect("the directory is made");
+    let write = |path: &str, text: &str| {
+        scratch.write(path, text).expect("the file is written");
+    };
+    write(
+        "crates/a/src/lib.rs",
+        "pub fn shipped() -> u8 { 1 }\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn inside() { let http = ScriptedHttp::default(); send(&http); }\n}\n",
+    );
+    write(
+        "crates/a/tests/flows.rs",
+        "mod shared;\n\n#[test]\nfn uses() { let http = shared::answering(); send(&http); }\n",
+    );
+    write(
+        "crates/a/tests/flows/shared.rs",
+        "pub(crate) fn answering() -> ScriptedHttp { ScriptedHttp::default() }\n",
+    );
+    write(
+        "crates/a/tests/apart.rs",
+        "#[test]\nfn ended() { let http = answering(); http.finish(); }\n",
+    );
+    let directory = scratch.join("crates/a");
+    let package = Package {
+        name: "a".to_owned(),
+        library: Some(directory.join("src/lib.rs")),
+        roots: vec![directory.join("src/lib.rs")],
+        directory,
+        ..Package::default()
+    };
+    let workspace = Workspace {
+        root: scratch.to_path_buf(),
+        packages: vec![package],
+    };
+    let found = findings(&workspace).expect("every file is read");
+    let places: Vec<&str> = found
+        .iter()
+        .map(|sentence| sentence.split_once(": `").unwrap().0)
+        .collect();
+    assert_eq!(
+        places,
+        ["crates/a/src/lib.rs:6", "crates/a/tests/flows.rs:4"]
+    );
 }
