@@ -2,7 +2,7 @@
 // space is Unicode's `White_Space`, a length is in bytes of UTF-8, and a text that holds half a
 // character is read with U+FFFD in its place, as a string of Rust holds it.
 
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { isControl, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /** The printable ASCII an atom holds besides letters and digits (RFC 5322 §3.2.3, `atext`). */
 export const ATEXT = "!#$%&'*+-/=?^_`{|}~";
@@ -17,7 +17,7 @@ export function wellFormed(text: string): string {
 
 /** Whether `text` holds a control character. */
 export function control(text: string): boolean {
-    return /\p{Cc}/u.test(text);
+    return Array.from(text).some((character) => isControl(Number(character.codePointAt(0))));
 }
 
 /** Whether `text` holds white space. */
