@@ -42,6 +42,45 @@ class Reading(unittest.TestCase):
     def test_a_quote_is_read_as_its_prose(self):
         self.assertEqual(paragraphs.paragraphs("> " + "\n> ".join([LINE] * 7) + "\n"), [(1, 7)])
 
+    def test_a_line_that_only_starts_with_a_tag_is_prose(self):
+        for start in ["<https://example.com> ", "<kbd>Ctrl</kbd> ", "<span>a</span> "]:
+            self.assertEqual(paragraphs.paragraphs(start + prose(7)), [(1, 8)], start)
+
+    def test_a_block_of_html_is_passed_over_by_commonmark(self):
+        self.assertEqual(paragraphs.paragraphs("<div class=\"a\">\n" + prose(9)), [])
+        self.assertEqual(paragraphs.paragraphs("</details>\n" + prose(9)), [])
+        self.assertEqual(paragraphs.paragraphs("<kbd>\n" + prose(9)), [])
+        self.assertEqual(paragraphs.paragraphs("   <p/>\n" + prose(9)), [])
+        self.assertEqual(paragraphs.paragraphs("<!--\n" + prose(3) + "\n" + prose(3) + "-->\n"), [])
+        self.assertEqual(paragraphs.paragraphs("<pre>\n" + prose(3) + "\n" + prose(3) + "</PRE>\n"), [])
+        for start, end in [("<?a", "?>"), ("<!DOCTYPE", ">"), ("<![CDATA[", "]]>")]:
+            self.assertEqual(paragraphs.paragraphs(start + "\n\n" + prose(9) + end + "\n"), [], start)
+
+    def test_a_comment_on_its_line_ends_there(self):
+        self.assertEqual(paragraphs.paragraphs("<!-- a -->\n" + prose(7)), [(2, 7)])
+        self.assertEqual(paragraphs.paragraphs("<!-- a\n-->\n" + prose(7)), [(3, 7)])
+
+    def test_a_block_of_html_under_a_paragraph_ends_it_where_commonmark_says(self):
+        self.assertEqual(paragraphs.paragraphs(prose(2) + "<div>\n" + prose(9)), [(1, 2)])
+        self.assertEqual(paragraphs.paragraphs(prose(2) + "<!--\n\n" + prose(9) + "-->\n"), [(1, 2)])
+        self.assertEqual(paragraphs.paragraphs(prose(2) + "<kbd>\n" + prose(1)), [(1, 4)])
+
+    def test_a_fence_in_a_quote_is_passed_over(self):
+        self.assertEqual(paragraphs.paragraphs("> ```\n" + "> " + "\n> ".join([LINE] * 9) + "\n> ```\n"), [])
+        self.assertEqual(paragraphs.paragraphs("> > ~~~\n" + "> > " + "\n> > ".join([LINE] * 9) + "\n"), [])
+
+    def test_a_quote_that_ends_ends_its_fence(self):
+        self.assertEqual(paragraphs.paragraphs("> ```\n> a\n\n" + prose(7)), [(4, 7)])
+
+    def test_a_fence_closes_on_its_character_and_at_least_its_length(self):
+        inner = "```rust\n" + prose(3) + "```\n"
+        self.assertEqual(paragraphs.paragraphs("````\n" + inner + prose(3) + "````\n" + prose(1)), [(11, 1)])
+        self.assertEqual(paragraphs.paragraphs("```\n~~~\n" + prose(9) + "`````\n" + prose(1)), [(13, 1)])
+        self.assertEqual(paragraphs.paragraphs("```\n``` a\n" + prose(9) + "```\n"), [])
+
+    def test_inline_code_of_three_backticks_is_no_fence(self):
+        self.assertEqual(paragraphs.paragraphs("```a``` " + prose(7)), [(1, 8)])
+
     def test_front_matter_is_passed_over(self):
         self.assertEqual(paragraphs.paragraphs("---\nname: a\n---\n\n" + prose(1)), [(5, 1)])
 
