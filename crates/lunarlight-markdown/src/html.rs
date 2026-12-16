@@ -52,7 +52,7 @@ use crate::escape::{SCHEMES, safe_url};
 use crate::{Error, Kind, Limits, line};
 use escape::{escaped, reference, shown, unfinished, unreferenced};
 #[cfg(feature = "parse")]
-pub use render::{Options, Raw, Schemes, render};
+pub use render::{Options, Raw, Relink, Schemes, render};
 
 mod escape;
 #[cfg(feature = "parse")]

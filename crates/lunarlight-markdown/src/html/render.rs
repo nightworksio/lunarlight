@@ -15,6 +15,12 @@
 //! `data:` among them, is its text alone ([`Schemes::Safe`]). A caller
 //! that trusts the document says otherwise, each by its own option.
 //!
+//! A caller that publishes documents as pages of a site names a function
+//! each link's target is passed through first ([`Options::links`]), such
+//! as one that points a link to `guide.md` at `guide.html`. What it gives
+//! back is written as any target is, percent-encoded and held to the
+//! schemes taken, so a function cannot write what the document could not.
+//!
 //! Time is linear in the document, and the tree is walked by a list of its
 //! own, so a deep document takes no more stack than a shallow one.
 
@@ -35,12 +41,23 @@ use crate::{Error, Limits, parse, tree};
 /// [`Options::new`] reads `CommonMark` alone, with the default [`Limits`],
 /// and trusts nothing: raw HTML is shown as its text and a link keeps only
 /// a safe target.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+///
+/// The options are a value, copied as freely as a number, so the function
+/// [`links`](Self::links) names is a plain `fn`, which is `Copy` and has a
+/// `Debug`, and not a closure, which would be neither. They have no
+/// equality: two pointers to one function need not compare equal, so an
+/// answer would say more than it knows.
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Options {
     reading: crate::Options,
     raw: Raw,
     schemes: Schemes,
+    links: Option<Relink>,
 }
+
+/// What a link's target is written as, given the target the document
+/// writes.
+pub type Relink = fn(&str) -> Cow<'_, str>;
 
 /// What is written for HTML in the Markdown, a block of it or a tag
 /// within a line.
@@ -120,6 +137,49 @@ impl Options {
     #[must_use]
     pub const fn schemes(self, schemes: Schemes) -> Self {
         Self { schemes, ..self }
+    }
+
+    /// With each link's target passed through `links` before it is
+    /// written: a link's own, one a reference finds in its definition, and
+    /// an address GitHub's additions link on their own. An image's target
+    /// is written as the document writes it, and so is a footnote's link
+    /// within the page.
+    ///
+    /// `links` is given the target as the document means it, its escapes
+    /// and entities read, and gives back the one to write: borrowed where
+    /// it is the same. What it gives back is percent-encoded and held to
+    /// [`schemes`](Self::schemes) as the document's own would be, so a
+    /// function that writes a `javascript:` target writes the link's text
+    /// alone under [`Schemes::Safe`].
+    ///
+    /// ```
+    /// use std::borrow::Cow;
+    ///
+    /// use lunarlight_markdown::html::{self, Options};
+    ///
+    /// /// A page's HTML where a relative link names its Markdown.
+    /// fn paged(target: &str) -> Cow<'_, str> {
+    ///     let end = target.find(['?', '#']).unwrap_or(target.len());
+    ///     let (path, rest) = target.split_at(end);
+    ///     match path.strip_suffix(".md") {
+    ///         Some(stem) if !path.contains(':') => Cow::Owned(format!("{stem}.html{rest}")),
+    ///         _ => Cow::Borrowed(target),
+    ///     }
+    /// }
+    ///
+    /// let text = "[Guide](guide.md#start), [spec](https://example.org/a.md), ![map](map.md)";
+    /// assert_eq!(
+    ///     html::render(text, Options::new().links(paged))?,
+    ///     "<p><a href=\"guide.html#start\">Guide</a>, <a href=\"https://example.org/a.md\">spec</a>, <img src=\"map.md\" alt=\"map\" /></p>\n"
+    /// );
+    /// # Ok::<(), lunarlight_markdown::Error>(())
+    /// ```
+    #[must_use]
+    pub const fn links(self, links: Relink) -> Self {
+        Self {
+            links: Some(links),
+            ..self
+        }
     }
 }
 
@@ -210,6 +270,7 @@ struct Writer<'t> {
     source: &'t str,
     raw: Raw,
     schemes: Schemes,
+    links: Option<Relink>,
     gfm: bool,
     out: String,
     /// Every definition, by its identifier, the first where two define
@@ -240,6 +301,7 @@ impl<'t> Writer<'t> {
             source,
             raw: options.raw,
             schemes: options.schemes,
+            links: options.links,
             gfm: options.reading.gfm,
             out: String::new(),
             definitions,
@@ -546,11 +608,13 @@ impl<'t> Writer<'t> {
         self.out.push_str(" /> ");
     }
 
-    /// A link to `url` around `node`'s children, or the children alone
-    /// where the target is not kept.
+    /// A link to `url`, as the caller's [`Options::links`] writes it,
+    /// around `node`'s children, or the children alone where the target is
+    /// not kept.
     fn link(&mut self, node: &'t Node, url: &str, title: Option<&str>) -> Vec<Step<'t>> {
         let mut next: Vec<_> = children(node, Place::LINE).collect();
-        if let Some(target) = self.target(url) {
+        let url = self.links.map_or(Cow::Borrowed(url), |links| links(url));
+        if let Some(target) = self.target(&url) {
             let _ = write!(
                 self.out,
                 "<a href=\"{}\"",

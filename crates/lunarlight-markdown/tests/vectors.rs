@@ -45,10 +45,16 @@
 //!   `{ "text", "limits" }`, the HTML, and `expect` is `{ "ok": "<what it
 //!   is read into>" }`.
 //! - `html/render/…`: `input` is `{ "text", "syntax", "front_matter",
-//!   "limits", "raw", "schemes" }`, the Markdown and what it is read as, as
-//!   for `parse/`, with `raw` `"shown"` or `"kept"` and `schemes` `"safe"`
-//!   or `"any"`, the first of each where it is left out. `expect` is
-//!   `{ "ok": "<the HTML it is written as>" }`.
+//!   "limits", "raw", "schemes", "links" }`, the Markdown and what it is
+//!   read as, as for `parse/`, with `raw` `"shown"` or `"kept"` and
+//!   `schemes` `"safe"` or `"any"`, the first of each where it is left out.
+//!   `links`, where it is given, names the function each link's target is
+//!   passed through, which every implementation writes alike: `"pages"`,
+//!   which writes a target with no `:` whose part before any `?` or `#`
+//!   ends in `.md` as ending in `.html` instead, and leaves every other as
+//!   it is; and `"script"`, which writes every target as
+//!   `javascript:alert(1)`. `expect` is `{ "ok": "<the HTML it is written
+//!   as>" }`.
 //! - `html/render/spec/…`: the examples of one section of the `CommonMark`
 //!   spec, at the version `html/render/spec/convert.py` names and under
 //!   the licence in `html/render/spec/LICENSE.txt`. `input` is `{ "raw",
@@ -98,6 +104,8 @@
 
 #[cfg(test)]
 mod runner {
+    use std::borrow::Cow;
+
     use lunarlight_markdown::chat::{
         Escape, Fences, Heading, LastResort, Links, Measure, Message, Part, Profile, Written,
     };
@@ -128,6 +136,7 @@ mod runner {
         fits: Option<Fitting>,
         raw: Option<Rawness>,
         schemes: Option<Targets>,
+        links: Option<Relinking>,
         examples: Option<Vec<Example>>,
     }
 
@@ -153,6 +162,34 @@ mod runner {
     enum Targets {
         Safe,
         Any,
+    }
+
+    /// The function a vector of `html/render/` passes each link's target
+    /// through.
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(rename_all = "lowercase")]
+    enum Relinking {
+        Pages,
+        Script,
+    }
+
+    impl Relinking {
+        fn relink(self) -> html::Relink {
+            match self {
+                Self::Pages => pages,
+                Self::Script => |_| Cow::Borrowed("javascript:alert(1)"),
+            }
+        }
+    }
+
+    /// A page's HTML where a relative link names its Markdown.
+    fn pages(target: &str) -> Cow<'_, str> {
+        let end = target.find(['?', '#']).unwrap_or(target.len());
+        let (path, rest) = target.split_at(end);
+        match path.strip_suffix(".md") {
+            Some(stem) if !path.contains(':') => Cow::Owned(format!("{stem}.html{rest}")),
+            _ => Cow::Borrowed(target),
+        }
     }
 
     /// A caller's own test of what fits, as a vector describes it.
@@ -381,6 +418,9 @@ mod runner {
                 Some(Rawness::Kept) => options.raw(html::Raw::Kept),
                 Some(Rawness::Shown) | None => options.raw(html::Raw::Shown),
             };
+            if let Some(links) = self.links {
+                options = options.links(links.relink());
+            }
             match self.schemes {
                 Some(Targets::Any) => options.schemes(html::Schemes::Any),
                 Some(Targets::Safe) | None => options.schemes(html::Schemes::Safe),

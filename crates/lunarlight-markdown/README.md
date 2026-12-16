@@ -24,7 +24,9 @@ writes a new value in the field's own style.
   they refuse is written as its text, saying why.
 - With the `html` feature, which is off by default, `html` reads HTML
   from anyone into Markdown or plain text, and, with `parse` too,
-  `html::render` writes Markdown as HTML, safe to show by default.
+  `html::render` writes Markdown as HTML, safe to show by default, each
+  link's target passed through a function of the caller's where it
+  names one, as a site of documents links its pages.
 - `escaped` writes a text as Markdown that shows it as it is, for a
   name or a title put into Markdown a caller writes.
 

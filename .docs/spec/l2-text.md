@@ -163,11 +163,19 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   shown as its text (`Raw::Shown`) and a link or an image whose scheme is
   not `http`, `https` or `mailto` is its text alone (`Schemes::Safe`);
   `Raw::Kept` keeps the HTML, through GFM's tag filter where GFM is read,
-  and `Schemes::Any` every target. Its vectors hold the CommonMark spec's
-  examples and the GFM spec's examples of its extensions, each at a pinned
-  version and each section a file, compared as an HTML reader reads them
-  and under the specs' CC-BY-SA 4.0; an example the parser cannot give the
-  answer to is left out by its converter with its reason.
+  and `Schemes::Any` every target. `Options::links` names a plain
+  `fn(&str) -> Cow<str>` that each link's target, and no image's, is
+  passed through first, such as one that writes `guide.md` as
+  `guide.html` for a site of documents; what it gives back is
+  percent-encoded and held to the schemes as the document's own target is.
+  A plain `fn` keeps `Options` a `Copy` value with a `Debug`, and a twin
+  takes a function of its language in the same place; the vectors name the
+  function by a word each runner writes alike. Its vectors hold the
+  CommonMark spec's examples and the GFM spec's examples of its extensions,
+  each at a pinned version and each section a file, compared as an HTML
+  reader reads them and under the specs' CC-BY-SA 4.0; an example the
+  parser cannot give the answer to is left out by its converter with its
+  reason.
 - An error is a kind, a byte offset and a line, never a part of the
   document. Behind the `problem` feature it explains itself as a `Problem`.
 - Rust only, as `facts` is: the tools that change documents are Rust. Its

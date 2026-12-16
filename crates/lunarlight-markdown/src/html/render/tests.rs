@@ -107,6 +107,14 @@ fn a_target_with_a_scheme_not_of_the_web_or_mail_is_left_out() {
         trusted("[a](javascript:alert(1))"),
         "<p><a href=\"javascript:alert(1)\">a</a></p>\n"
     );
+    assert_eq!(
+        render(
+            "<https://example.org> www.example.org",
+            Options::new().gfm().links(scripted).schemes(Schemes::Any)
+        )
+        .unwrap(),
+        "<p><a href=\"javascript:alert(1)\">https://example.org</a> <a href=\"javascript:alert(1)\">www.example.org</a></p>\n"
+    );
 }
 
 #[test]
@@ -298,7 +306,11 @@ fn a_deep_document_takes_no_more_stack_than_a_shallow_one() {
 
 #[test]
 fn the_options_are_safe_by_default() {
-    assert_eq!(Options::new(), Options::default());
+    assert_eq!(
+        format!("{:?}", Options::new()),
+        format!("{:?}", Options::default())
+    );
+    assert!(Options::new().links.is_none());
     assert_eq!(Raw::default(), Raw::Shown);
     assert_eq!(Schemes::default(), Schemes::Safe);
     let options = Options::new()
@@ -308,4 +320,76 @@ fn the_options_are_safe_by_default() {
         .schemes(Schemes::Any);
     assert!(options.reading.gfm && options.reading.front_matter);
     assert_eq!((options.raw, options.schemes), (Raw::Kept, Schemes::Any));
+}
+
+/// A page's HTML where a relative link names its Markdown, as a site of
+/// documents links its pages.
+fn paged(target: &str) -> Cow<'_, str> {
+    let end = target.find(['?', '#']).unwrap_or(target.len());
+    let (path, rest) = target.split_at(end);
+    match path.strip_suffix(".md") {
+        Some(stem) if !path.contains(':') => Cow::Owned(format!("{stem}.html{rest}")),
+        _ => Cow::Borrowed(target),
+    }
+}
+
+/// A function that writes every link as a script.
+fn scripted(_: &str) -> Cow<'static, str> {
+    Cow::Borrowed("javascript:alert(1)")
+}
+
+#[test]
+fn every_link_s_target_is_passed_through_the_caller_s_function() {
+    let paged = |markdown: &str| render(markdown, Options::new().gfm().links(paged)).unwrap();
+    assert_eq!(
+        paged(
+            "[a](a.md) [b][b] <https://example.org/c.md> [d](d.md?x#y) [e](e.txt) [f](https://example.org/f.md)\n\n[b]: b.md\n"
+        ),
+        "<p><a href=\"a.html\">a</a> <a href=\"b.html\">b</a> <a href=\"https://example.org/c.md\">https://example.org/c.md</a> \
+         <a href=\"d.html?x#y\">d</a> <a href=\"e.txt\">e</a> <a href=\"https://example.org/f.md\">f</a></p>\n"
+    );
+    assert_eq!(
+        paged("www.example.org/a.md"),
+        "<p><a href=\"http://www.example.org/a.md\">www.example.org/a.md</a></p>\n"
+    );
+    assert_eq!(
+        paged("![a](a.md) ![b][b]\n\n[b]: b.md\n"),
+        "<p><img src=\"a.md\" alt=\"a\" /> <img src=\"b.md\" alt=\"b\" /></p>\n"
+    );
+    let noted = paged("A[^n].\n\n[^n]: [b](b.md)\n");
+    assert!(noted.contains("href=\"#user-content-fn-n\""), "{noted}");
+    assert!(noted.contains("<a href=\"b.html\">b</a>"), "{noted}");
+}
+
+#[test]
+fn what_the_caller_s_function_writes_is_held_as_the_document_s_target_is() {
+    let spaced = |_: &str| -> Cow<'_, str> { Cow::Borrowed("a page.html") };
+    assert_eq!(
+        render("[a](a)", Options::new().links(spaced)).unwrap(),
+        "<p><a href=\"a%20page.html\">a</a></p>\n"
+    );
+    assert_eq!(
+        render("[a](a.md)", Options::new().links(scripted)).unwrap(),
+        "<p>a</p>\n"
+    );
+    assert_eq!(
+        render(
+            "[a](a.md)",
+            Options::new().links(scripted).schemes(Schemes::Any)
+        )
+        .unwrap(),
+        "<p><a href=\"javascript:alert(1)\">a</a></p>\n"
+    );
+    assert_eq!(
+        render(
+            "<https://example.org> www.example.org",
+            Options::new().gfm().links(scripted).schemes(Schemes::Any)
+        )
+        .unwrap(),
+        "<p><a href=\"javascript:alert(1)\">https://example.org</a> <a href=\"javascript:alert(1)\">www.example.org</a></p>\n"
+    );
+    assert_eq!(
+        render("[a](javascript:x)", Options::new().links(paged)).unwrap(),
+        "<p>a</p>\n"
+    );
 }
