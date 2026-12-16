@@ -617,6 +617,20 @@ fn a_carriage_return_a_reference_gives_is_a_space() {
     assert_eq!(plain("a\u{0}b"), "ab");
 }
 
+/// A vertical tab or a no-break space a reference gives is text, and is
+/// kept at the ends as well: the `+` after it is no marker, so is not
+/// escaped, and trimmed off it would start a list. The first is what
+/// fuzzing found.
+#[test]
+fn a_character_only_unicode_calls_space_is_kept_at_the_ends() {
+    assert_eq!(md(" &#11+&#11"), "\u{b}+\u{b}");
+    assert_eq!(plain(" &#11+&#11"), "\u{b}+\u{b}");
+    assert_eq!(title(" &#11+&#11"), "+");
+    assert_eq!(md("&nbsp;+ <br>"), "\u{a0}+");
+    assert_eq!(md("+&#11"), "\\+\u{b}");
+    assert_eq!(super::text_flattened(" &#11+&#11", 128), "\u{b}+\u{b}");
+}
+
 #[cfg(feature = "parse")]
 mod read;
 mod references;

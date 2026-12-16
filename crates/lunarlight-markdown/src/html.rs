@@ -321,11 +321,19 @@ impl Writer {
 
     /// The Markdown, with every element still open closed: after a tag the
     /// text ends in, the reader stops with them open.
+    ///
+    /// Only the white space the writer lays out is trimmed, the ASCII
+    /// white space text is split at. A vertical tab, a no-break space or
+    /// another character a reference gives is text, and was escaped as
+    /// text that follows it: trimmed away, it would leave a `+` it stood
+    /// before at the start of the line, where Markdown reads a list.
     fn finish(mut self) -> String {
         while let Some(open) = self.open.pop() {
             self.shut(&open);
         }
-        self.out.trim().to_owned()
+        self.out
+            .trim_matches(|character: char| character.is_ascii_whitespace())
+            .to_owned()
     }
 
     fn shut(&mut self, open: &Open) {
