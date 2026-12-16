@@ -4,9 +4,11 @@
 //! `impl Future + Send` (ADR-0002). Such a trait cannot be a trait object,
 //! because each implementation names its own future, so beside each port is
 //! a twin, `Dyn…`, with the futures boxed, for the caller that chooses an
-//! implementation at run time. A `dyn Dyn…` is the port again, and so are a
-//! reference to a port, a `Box` of one and an `Arc` of one, so code written
-//! against `impl Port` takes any of them with no wrapper type between.
+//! implementation at run time.
+//!
+//! A `dyn Dyn…` is the port again, and so are a reference to a port, a
+//! `Box` of one and an `Arc` of one, so code written against `impl Port`
+//! takes any of them with no wrapper type between.
 //!
 //! That is the same dozen impls for every port, and a port that forgets one
 //! is a port some caller cannot use. [`port!`] writes them from the trait:
