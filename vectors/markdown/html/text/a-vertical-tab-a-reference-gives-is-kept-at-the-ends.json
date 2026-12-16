@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/text/a-vertical-tab-a-reference-gives-is-kept-at-the-ends",
+  "input": {
+    "text": " &#11+&#11"
+  },
+  "expect": {
+    "ok": "\u000b+\u000b"
+  }
+}
