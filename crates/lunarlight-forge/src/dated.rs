@@ -67,10 +67,8 @@ impl<T> Flow for Dating<T> {
     /// As [`Get`]'s.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         let date = response.date();
-        Ok(match self.0.answer(response)? {
-            Step::Send(next) => Step::Send(next),
-            Step::Done(found) => Step::Done(found.map(|item| Dated { item, date })),
-        })
+        let found = self.0.found(&response)?;
+        Ok(Step::Done(found.map(|item| Dated { item, date })))
     }
 }
 
@@ -89,9 +87,13 @@ mod tests {
         let first = read.start();
         assert!(first.url.expose().ends_with("/releases/tags/v1"));
         let sent = ("Date", "Sun, 08 Nov 2026 22:00:00 GMT");
-        let Step::Done(Some(found)) = read.answer(response(200, &[sent], release)).unwrap() else {
-            panic!("a release is read in one answer");
+        let release_read = read.0.found(&response(200, &[sent], release));
+        let found = Dated {
+            item: release_read.unwrap().unwrap(),
+            date: Some("2026-11-08T22:00:00Z".parse().unwrap()),
         };
+        let dated = read.answer(response(200, &[sent], release)).unwrap();
+        assert!(matches!(&dated, Step::Done(Some(dated)) if *dated == found));
         assert_eq!(
             found.date().map(|date| date.to_string()).as_deref(),
             Some("2026-11-08T22:00:00Z")
@@ -99,10 +101,11 @@ mod tests {
         assert_eq!(found.item().tag(), "v1");
         assert_eq!(found.clone().into_item().tag(), "v1");
         let undated = read.answer(response(200, &[("Date", "yesterday")], release));
-        let Ok(Step::Done(Some(undated))) = undated else {
-            panic!("a release is read in one answer");
+        let unwritten = Dated {
+            date: None,
+            ..found
         };
-        assert_eq!(undated.date(), None);
+        assert!(matches!(&undated, Ok(Step::Done(Some(undated))) if *undated == unwritten));
         let gone = read.answer(response(404, &[sent], "{}")).unwrap();
         assert!(matches!(gone, Step::Done(None)));
     }

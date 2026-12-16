@@ -39,13 +39,14 @@ fn data_is_kept_beside_the_errors_it_came_with() {
         r#"{"data": {"a": 1, "b": null}, "errors": [
             {"message": "no b", "type": "FORBIDDEN", "path": ["b", 0, "c"]},
             {"message": {"x": 1}, "extensions": {"code": "E"}},
-            {"message": "  "}
+            {"message": "  "},
+            {"message": null}
         ]}"#,
     )
     .unwrap();
     assert_eq!(answered.data(), Some(&json!({ "a": 1, "b": null })));
-    let [forbidden, coded, blank] = answered.errors() else {
-        panic!("three errors are listed");
+    let [forbidden, coded, blank, unsaid] = answered.errors() else {
+        panic!("four errors are listed");
     };
     assert_eq!(forbidden.message().map(Quoted::as_str), Some("no b"));
     assert_eq!(forbidden.kind(), Some("FORBIDDEN"));
@@ -60,6 +61,7 @@ fn data_is_kept_beside_the_errors_it_came_with() {
     assert_eq!(coded.message().map(Quoted::as_str), Some(r#"{"x":1}"#));
     assert_eq!((coded.kind(), coded.path()), (Some("E"), &[][..]));
     assert_eq!((blank.message(), blank.kind()), (None, None));
+    assert_eq!(unsaid.message(), None);
     assert_eq!(
         asked(&[], r#"{"data": {"a": 1}}"#).unwrap().into_data(),
         Some(json!({ "a": 1 }))

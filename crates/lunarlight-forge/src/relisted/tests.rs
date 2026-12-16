@@ -254,3 +254,35 @@ fn a_graphql_listing_is_not_relisted_and_starting_again_starts_afresh() {
     let again = relisting.start();
     assert_eq!(again.url.expose().as_str(), FIRST);
 }
+
+#[test]
+fn a_tree_github_answers_in_one_page_is_relisted_whole_or_cut_as_it_says() {
+    for (truncated, whole) in [(false, true), (true, false)] {
+        let tree = github(Limits::default()).tree("main", None).unwrap();
+        let mut relisting = tree.relisted(vec![etag("\"1\"")]).unwrap();
+        let body = format!(
+            r#"{{"sha":"t","truncated":{truncated},"tree":[{{"path":"a","mode":"100644","type":"blob","sha":"1"}}]}}"#
+        );
+        let ran = driven(&mut relisting, &mut vec![page("\"2\"", body)].into_iter());
+        assert_eq!(ran.sent.len(), 1, "one page is all GitHub lists");
+        let found = ran.came.unwrap().unwrap().map(|relisted| match relisted {
+            Relisted::Unchanged => Relisted::Unchanged,
+            Relisted::Listed { listed, validators } => Relisted::Listed {
+                listed: Listed::new(
+                    listed
+                        .items()
+                        .iter()
+                        .map(|entry| entry.path().to_owned())
+                        .collect(),
+                    listed.whole(),
+                ),
+                validators,
+            },
+        });
+        assert_eq!(
+            found,
+            Some(listed(&["a"], whole, &["\"2\""])),
+            "{truncated}"
+        );
+    }
+}

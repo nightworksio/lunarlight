@@ -31,6 +31,19 @@ impl<T> Get<T> {
             read,
         }
     }
+
+    /// The item `response` holds, or nothing where the forge has none, or
+    /// shows none to the token: one answer is all a read takes.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge refuses, or answers what is too long or not the item.
+    pub(crate) fn found(&self, response: &Response) -> Result<Option<T>, Error> {
+        if response.status == status::NOT_FOUND {
+            return Ok(None);
+        }
+        (self.read)(self.forge, checked(self.forge, response)?)
+    }
 }
 
 impl<T> Flow for Get<T> {
@@ -45,10 +58,7 @@ impl<T> Flow for Get<T> {
     ///
     /// Where the forge refuses, or answers what is too long or not the item.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        if response.status == status::NOT_FOUND {
-            return Ok(Step::Done(None));
-        }
-        (self.read)(self.forge, checked(self.forge, &response)?).map(Step::Done)
+        self.found(&response).map(Step::Done)
     }
 }
 

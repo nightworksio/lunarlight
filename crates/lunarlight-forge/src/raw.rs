@@ -219,12 +219,14 @@ mod tests {
         let gitlab = Api::gitlab().repository("g/p").unwrap();
         let mut read = gitlab.raw("a", None).unwrap();
         read.start();
-        let Step::Done(Some(RawRead::Read(raw))) = read
-            .answer(response(200, &[("ETag", "\"7\"")], "token = x"))
-            .unwrap()
-        else {
-            panic!("the bytes are not read");
+        let raw = Raw {
+            content: b"token = x".to_vec(),
+            etag: Some("\"7\"".to_owned()),
         };
+        let came = read
+            .answer(response(200, &[("ETag", "\"7\"")], "token = x"))
+            .unwrap();
+        assert!(matches!(&came, Step::Done(Some(RawRead::Read(read))) if *read == raw));
         assert_eq!(
             (raw.content(), raw.etag()),
             (&b"token = x"[..], Some("\"7\""))
@@ -250,10 +252,12 @@ mod tests {
             None
         );
         let untagged = answered(gitlab.raw("a", None).unwrap(), 200, "x").unwrap();
-        let Some(RawRead::Read(raw)) = untagged else {
-            panic!("the bytes are not read");
+        let bare = Raw {
+            content: b"x".to_vec(),
+            etag: None,
         };
-        assert_eq!(raw.etag(), None);
+        assert_eq!(bare.etag(), None);
+        assert_eq!(untagged, Some(RawRead::Read(bare)));
         let refused = answered(gitlab.raw("a", None).unwrap(), 403, "").unwrap_err();
         assert_eq!(refused.reason(), Kind::Forbidden);
         let unasked = gitlab.raw("a", None).unwrap().conditional("\"é\"");

@@ -388,18 +388,14 @@ struct LabHead {
     active: Option<bool>,
 }
 
-/// What `node`, a hook or an integration as GitLab writes one, says: what
-/// it says but its flags, and the name of each of its flags that is on,
-/// in the order of their names.
+/// What `fields`, a hook or an integration as GitLab writes one, say:
+/// what they say but its flags, and the name of each of its flags that is
+/// on, in the order of their names.
 ///
 /// # Errors
 ///
-/// [`Kind::Malformed`] where it is not an object, or a flag is not true
-/// or false.
-fn flagged(node: Value) -> Result<(LabHead, Vec<String>), Error> {
-    let Value::Object(fields) = node else {
-        return Err(Error::new(Kind::Malformed));
-    };
+/// [`Kind::Malformed`] where a flag is not true or false.
+fn flagged(fields: Map<String, Value>) -> Result<(LabHead, Vec<String>), Error> {
     let mut events = Vec::new();
     for (name, value) in &fields {
         if !name.ends_with(GITLAB_EVENTS) {
@@ -420,9 +416,9 @@ fn flagged(node: Value) -> Result<(LabHead, Vec<String>), Error> {
     Ok((head, events))
 }
 
-/// The hook `node` is, as GitLab writes one.
-fn lab_hook(node: Value) -> Result<Hook, Error> {
-    let (head, events) = flagged(node)?;
+/// The hook `fields` are, as GitLab writes one.
+fn lab_hook(fields: Map<String, Value>) -> Result<Hook, Error> {
+    let (head, events) = flagged(fields)?;
     let Some(Counted(id)) = head.id else {
         return Err(Error::new(Kind::Malformed));
     };
@@ -435,9 +431,8 @@ fn lab_hook(node: Value) -> Result<Hook, Error> {
 }
 
 /// Each item of the list `body` holds, each an object.
-fn objects(body: &[u8]) -> Result<Vec<Value>, Error> {
-    let read: Vec<Map<String, Value>> = json(body)?;
-    Ok(read.into_iter().map(Value::Object).collect())
+fn objects(body: &[u8]) -> Result<Vec<Map<String, Value>>, Error> {
+    json(body)
 }
 
 /// The hooks one page of `forge`'s lists, and how many.
@@ -459,7 +454,7 @@ fn hooks(forge: Forge, body: &[u8]) -> Result<(Vec<Hook>, usize), Error> {
 /// The hook `forge` answered with.
 fn one(forge: Forge, body: &[u8]) -> Result<Option<Hook>, Error> {
     Ok(Some(match forge {
-        Forge::GitLab => lab_hook(Value::Object(json(body)?))?,
+        Forge::GitLab => lab_hook(json(body)?)?,
         Forge::GitHub | Forge::Forgejo => json::<HubHook>(body)?.into(),
     }))
 }
@@ -468,8 +463,8 @@ fn one(forge: Forge, body: &[u8]) -> Result<Option<Hook>, Error> {
 fn integrations(_: Forge, body: &[u8]) -> Result<(Vec<Integration>, usize), Error> {
     let read = objects(body)?
         .into_iter()
-        .map(|node| {
-            let (head, events) = flagged(node)?;
+        .map(|fields| {
+            let (head, events) = flagged(fields)?;
             let (Some(slug), Some(title)) = (head.slug, head.title) else {
                 return Err(Error::new(Kind::Malformed));
             };
