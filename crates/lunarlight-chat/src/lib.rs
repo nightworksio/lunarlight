@@ -4,18 +4,23 @@
 //! An application that tells a team something posts the same thing to
 //! whichever chat the team reads: Slack, Discord, Microsoft Teams, a Matrix
 //! room or a Mastodon account, or pushes it as a notice to an ntfy topic or
-//! a Gotify server. Each vendor takes its post its own way, and
-//! each refuses one that is a character too long, so every application
-//! that writes the payloads by hand learns each limit from a refusal. Each
-//! limit is counted the vendor's way, too: Slack's and Discord's in
-//! characters, Teams' in the bytes of the whole request, as UTF-16 for a
-//! bot, Matrix's in the
-//! bytes of an event, ntfy's in the bytes of a notice's message, Mastodon's
-//! in what a reader sees as characters, with a web address counted as 23
-//! of them however long it is. That is written
-//! here once, from each vendor's own documentation, which each item cites,
-//! and no I/O is done: the caller sends each request through whatever
-//! client it has.
+//! a Gotify server.
+//!
+//! Each vendor takes its post its own way, and each refuses one that is a
+//! character too long, so every application that writes the payloads by
+//! hand learns each limit from a refusal. Each limit is counted the vendor's
+//! way, too:
+//!
+//! - Slack's and Discord's in characters;
+//! - Teams' in the bytes of the whole request, as UTF-16 for a bot;
+//! - Matrix's in the bytes of an event;
+//! - ntfy's in the bytes of a notice's message;
+//! - Mastodon's in what a reader sees as characters, with a web address
+//!   counted as 23 of them however long it is.
+//!
+//! That is written here once, from each vendor's own documentation, which
+//! each item cites, and no I/O is done: the caller sends each request
+//! through whatever client it has.
 //!
 //! What is here:
 //!
