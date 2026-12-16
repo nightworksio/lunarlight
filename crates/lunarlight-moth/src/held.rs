@@ -128,27 +128,15 @@ type AsHeld = PhantomData<Box<dyn FnOnce() + Send>>;
 /// nothing makes one, and [`Connection::Events`] holds it so that a host's
 /// match on a connection is the same whatever features a build turns on.
 #[cfg(not(feature = "sse"))]
+#[derive(Debug)]
 pub struct Events(Infallible, AsHeld);
-
-#[cfg(not(feature = "sse"))]
-impl fmt::Debug for Events {
-    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.0 {}
-    }
-}
 
 /// A WebSocket, in a build without the `socket` feature: nothing makes
 /// one, and [`Connection::Socket`] holds it so that a host's match on a
 /// connection is the same whatever features a build turns on.
 #[cfg(not(feature = "socket"))]
+#[derive(Debug)]
 pub struct Accepted(Infallible, AsHeld);
-
-#[cfg(not(feature = "socket"))]
-impl fmt::Debug for Accepted {
-    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.0 {}
-    }
-}
 
 /// Where an answer keeps the connection it holds, beside its response: the
 /// `http` crate keeps a value there only where it can be cloned, so a clone
