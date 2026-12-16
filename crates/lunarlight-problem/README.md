@@ -5,11 +5,12 @@ to do about it.
 
 An error that only names itself sends its reader to the source code. A
 `Problem` cannot be built without its three explanations, so one that
-explains nothing does not exist. Its code comes from a registry the
-calling project declares: Lunarlight registers no codes of its own, so no
-project's code space is decided here. It is always opt-in. A component
-converts its own error into a `Problem` only behind a feature that is off
-by default.
+explains nothing does not exist.
+
+Its code comes from a registry the calling project declares: Lunarlight
+registers no codes of its own, so no project's code space is decided
+here. It is always opt-in. A component converts its own error into a
+`Problem` only behind a feature that is off by default.
 
 What is here:
 
