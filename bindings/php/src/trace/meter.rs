@@ -122,12 +122,13 @@ impl Meter {
                     .collect::<Vec<_>>()
             )
         });
-        let engine = called(self.engine.histogram(
+        let engine = self.engine.histogram(
             name,
             description.unwrap_or_default(),
             unit.unwrap_or_default(),
             &bounds.to_string(),
-        ))?;
+        );
+        let engine = called(engine)?;
         Ok(Histogram {
             engine,
             name: name.to_owned(),

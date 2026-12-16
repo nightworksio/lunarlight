@@ -58,11 +58,8 @@ impl Tracer {
         let mut described = described(service, resource, limits, scope)?;
         described.insert("restarting".to_owned(), json!(restarting));
         let described = Value::Object(described).to_string();
-        let engine = called(bridge::Tracer::new(
-            &described,
-            &endpoint.engine,
-            redactor.bridge(),
-        ))?;
+        let engine = bridge::Tracer::new(&described, &endpoint.engine, redactor.bridge());
+        let engine = called(engine)?;
         Ok(Self {
             engine,
             batch: limits.map_or(512, |limits| usize::try_from(limits.batch).unwrap_or(1)),

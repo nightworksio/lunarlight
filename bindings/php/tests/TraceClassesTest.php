@@ -246,6 +246,44 @@ final class TraceClassesTest extends TestCase
         $tracer->begin('x', random: new stdClass());
     }
 
+    public function testALimitOfNoneIsTakenAndOneBelowNoneOrNoRecordsHeldIsRefused(): void
+    {
+        $none = new Limits(attributes: 0, value: 0, wait_ms: 0, series: 0);
+        self::assertSame([0, 0, 0, 0], [$none->attributes, $none->value, $none->waitMs, $none->series]);
+        $refusals = [
+            static fn(): Limits => new Limits(records: 0),
+            static fn(): Limits => new Limits(batch: 0),
+            static fn(): Limits => new Limits(attributes: -1),
+            static fn(): Limits => new Limits(series: -1),
+        ];
+        foreach ($refusals as $refused) {
+            try {
+                $refused();
+                self::fail('a limit below none, or no records or batch held, is refused');
+            } catch (ValueError) {
+            }
+        }
+    }
+
+    public function testAnInstantPastTheThirtyTwoBitsOfASecondIsToldWhole(): void
+    {
+        // 2200 is past the 2^32 seconds of 2106, so the high half of the second is read too.
+        $clock = Stopped::at('2200-01-01T00:00:00Z');
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/traces'));
+        $tracer = new Tracer('notes', $endpoint, new Redactor());
+        $tracer->begin('work', clock: $clock)?->end($clock);
+        $export = $tracer->take();
+        self::assertNotNull($export);
+        self::assertStringContainsString('"startTimeUnixNano":"7258118400000000000"', $export->body());
+    }
+
+    public function testAMeterOfATemporalityThereIsNotIsRefused(): void
+    {
+        $this->expectException(ValueError::class);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        new Meter('notes', new Redactor(), 'weekly');
+    }
+
     public function testALoggerHoldsWhatItIsToldUntilItIsSettled(): void
     {
         $clock = Stopped::at('2027-01-15T08:00:00Z');
