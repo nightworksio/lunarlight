@@ -40,9 +40,14 @@ impl Toml {
     /// - Onto an array of tables it is the array's last item, after the run
     ///   of sections of the last item and the tables within it.
     /// - Where the file has nothing at `path`, it goes where
-    ///   [`put`](Self::put) writes a table, after a blank line. Over any
-    ///   other value, a table dotted keys write among them, that value is
-    ///   taken out as [`remove`](Self::remove) takes it first.
+    ///   [`put`](Self::put) writes a table, after a blank line.
+    ///
+    /// Over any other value it is refused, and the value stays: an array,
+    /// an array of inline tables, `routes = [{ … }]`, among them, which
+    /// [`sectioned`](Self::sectioned) tells from an array of tables, an
+    /// inline table, a table dotted keys write, and a value of one line. A
+    /// caller that means to write the sections in its place
+    /// [`remove`](Self::remove)s it first.
     ///
     /// A last line with no line end is given the file's.
     ///
@@ -53,9 +58,10 @@ impl Toml {
     /// `from_path`, and [`Kind::Mismatch`] where what it names is no table
     /// a header opens and no item of an array of tables. As for
     /// [`set`](Self::set) about this file where `path` is empty or steps
-    /// into a value of another kind, and [`Kind::Mismatch`] where it is
-    /// within an inline table, a table dotted keys write or an array, which
-    /// no header can open. The bounds of the limits this file was read
+    /// into a value of another kind, and [`Kind::Mismatch`] where it names a
+    /// value that is neither a table a header can open nor an array of
+    /// tables, or is within one, an inline table, a table dotted keys write
+    /// or an array, which no header can open. The bounds of the limits this file was read
     /// within over the file it would make, and a refusal of what it would
     /// make as [`read`](Self::read) refuses a file, a key the spliced table
     /// and the file both define, or a table defined twice, among it, at its
@@ -98,17 +104,11 @@ impl Toml {
                     let at = self.document.region_end(node);
                     (Into::After { at }, true, keys)
                 }
-                _ => {
-                    let parent = self.document.nodes.get(node).and_then(|held| held.parent);
-                    if !parent.is_some_and(|parent| self.headed_table(parent)) {
-                        return Err(self.refusal(Kind::Mismatch, node, &path));
-                    }
-                    let mut taken = self.clone();
-                    taken.cut(node)?;
-                    taken.splice(&path, from, &from_steps)?;
-                    *self = taken;
-                    return Ok(());
-                }
+                // Any other value is what the file says at `path`, an array
+                // of inline tables among it, which the sections would take
+                // the place of: a caller that means to replace it says so,
+                // and takes it out first.
+                _ => return Err(self.refusal(Kind::Mismatch, node, &path)),
             }
         };
         let end = line_end(&self.text);

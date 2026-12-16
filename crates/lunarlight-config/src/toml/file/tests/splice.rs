@@ -77,11 +77,6 @@ fn a_table_is_spliced_in_with_its_own_bytes() {
         "[tool]\nx = 1\n\n[tool.app] # the dark one\n# colours\nbg = \"#000\"   # black\n\
          fg = 1\n\n[tool.app.extra]\nk = true\n[other]\n"
     );
-    // Over a value, which is taken out first.
-    assert_eq!(
-        spliced("theme = 1\n", &["theme"], "[t]\nk = 1\n", &["t"]),
-        "[theme]\nk = 1\n"
-    );
     // Quoted keys and spaced headers are written again with the path.
     assert_eq!(
         spliced(
@@ -268,6 +263,33 @@ fn what_is_no_section_is_not_spliced() {
     assert_eq!(
         refused("x = 1\n", &["x", "y"], "[t]\n", &["t"]),
         ("mismatch", Some(0), steps(&["x", "y"]))
+    );
+    // Over a value that is neither a table a header opens nor an array of
+    // tables, which stays: an array of inline tables among them.
+    assert_eq!(
+        refused(
+            "routes = [{ id = \"a\" }]\n",
+            &["routes"],
+            "[[r]]\nid = \"b\"\n",
+            &["r", "0"]
+        ),
+        ("mismatch", Some(0), steps(&["routes"]))
+    );
+    assert_eq!(
+        refused("a = 0\ntheme = 1\n", &["theme"], "[t]\nk = 1\n", &["t"]),
+        ("mismatch", Some(6), steps(&["theme"]))
+    );
+    assert_eq!(
+        refused("t = { k = 1 }\n", &["t"], "[t]\n", &["t"]),
+        ("mismatch", Some(0), steps(&["t"]))
+    );
+    assert_eq!(
+        refused("[s]\nt.k = 1\n", &["s", "t"], "[t]\n", &["t"]),
+        ("mismatch", Some(4), steps(&["s", "t"]))
+    );
+    assert_eq!(
+        refused("a = []\n", &["a"], "[[p]]\n", &["p", "0"]),
+        ("mismatch", Some(0), steps(&["a"]))
     );
 }
 
