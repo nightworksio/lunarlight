@@ -327,10 +327,10 @@ function periods(
     const times = hours.flatMap((hour) =>
         minutes.flatMap((minute) => seconds.map((second) => hour * 3600 + minute * 60 + second)),
     );
-    // The `index`-th week starts on `7 * index` plus this, from 1970. The 1st of January 1970 was a
-    // Thursday, so the first Monday was four days on, and a week from another day starts as many
-    // days later again; a whole week more starts the same weeks.
-    const weekOffset = filter.weekStart + 4;
+    // The `index`-th week starts on `7 * index` plus this, from 1970: the days from the 1st of
+    // January 1970 to the week's first day nearest it, by the weekday `calendar` says that day was,
+    // so that no week here counts from a day of its own. A whole week more starts the same weeks.
+    const weekOffset = filter.weekStart - weekday(0);
     const indexOf = (day: number): number => {
         const [year, month] = civil(day);
         switch (rule.frequency) {
