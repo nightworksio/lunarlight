@@ -77,7 +77,6 @@ describe('a TOML section spliced in', () => {
             '[tool]\nx = 1\n\n[tool.app] # the dark one\n# colours\nbg = "#000"   # black\n' +
                 'fg = 1\n\n[tool.app.extra]\nk = true\n[other]\n',
         );
-        expect(spliced('theme = 1\n', ['theme'], '[t]\nk = 1\n', ['t'])).toBe('[theme]\nk = 1\n');
         expect(
             spliced('', ['a b'], '[ "pre set" . dark ] # c\nk = 1\n["pre set".dark.sub]\nj = 2\n', [
                 'pre set',
@@ -182,6 +181,24 @@ describe('a TOML section spliced in', () => {
             ['a', '0'],
         ]);
         expect(refused('x = 1\n', ['x', 'y'], '[t]\n', ['t'])).toEqual(['mismatch', 0, ['x', 'y']]);
+    });
+
+    test('over a value that is no section is refused, and the value stays', () => {
+        expect(
+            refused('routes = [{ id = "a" }]\n', ['routes'], '[[r]]\nid = "b"\n', ['r', '0']),
+        ).toEqual(['mismatch', 0, ['routes']]);
+        expect(refused('a = 0\ntheme = 1\n', ['theme'], '[t]\nk = 1\n', ['t'])).toEqual([
+            'mismatch',
+            6,
+            ['theme'],
+        ]);
+        expect(refused('t = { k = 1 }\n', ['t'], '[t]\n', ['t'])).toEqual(['mismatch', 0, ['t']]);
+        expect(refused('[s]\nt.k = 1\n', ['s', 't'], '[t]\n', ['t'])).toEqual([
+            'mismatch',
+            4,
+            ['s', 't'],
+        ]);
+        expect(refused('a = []\n', ['a'], '[[p]]\n', ['p', '0'])).toEqual(['mismatch', 0, ['a']]);
     });
 
     test('past the limits is refused', () => {
