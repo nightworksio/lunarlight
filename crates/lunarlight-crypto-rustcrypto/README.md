@@ -11,6 +11,9 @@ blinding of an RSA signature are drawn from the
 `Random` it is made with, so a Worker hands it
 the host's and a test hands it bytes it chose. Checking a signature draws
 nothing, and `RustCrypto::verifying` is made with no source at all.
+Made with a source, it is that source too: a `Random`
+whose every draw is the source's, so a caller that signs and draws
+beside it, an identifier or a key, hands one value to both.
 
 Every future it answers with is ready at once, so each port has a plain
 method beside it, for the caller that is not asynchronous:

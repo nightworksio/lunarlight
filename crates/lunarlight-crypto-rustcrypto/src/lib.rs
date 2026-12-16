@@ -9,6 +9,9 @@
 //! [`Random`](lunarlight_rand::Random) it is made with, so a Worker hands it
 //! the host's and a test hands it bytes it chose. Checking a signature draws
 //! nothing, and [`RustCrypto::verifying`] is made with no source at all.
+//! Made with a source, it is that source too: a [`Random`](lunarlight_rand::Random)
+//! whose every draw is the source's, so a caller that signs and draws
+//! beside it, an identifier or a key, hands one value to both.
 //!
 //! Every future it answers with is ready at once, so each port has a plain
 //! method beside it, for the caller that is not asynchronous:
@@ -187,6 +190,17 @@ impl<R> RustCrypto<R> {
     #[must_use]
     pub const fn random(&self) -> &R {
         &self.random
+    }
+}
+
+/// A `RustCrypto` is a source of random bytes too, the one it is made with,
+/// so a caller that signs with it and draws beside it, a token's identifier
+/// or a key's, holds one value rather than the implementation and its
+/// source apart. Each draw is the inner source's, so a test that hands it a
+/// chosen source reads back the bytes it chose.
+impl<R: lunarlight_rand::Random> lunarlight_rand::Random for RustCrypto<R> {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), lunarlight_rand::RandomError> {
+        self.random.fill(bytes)
     }
 }
 
