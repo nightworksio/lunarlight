@@ -6,7 +6,7 @@ import { cases } from './cases.ts';
 
 test('every vector of vectors/trace/ is answered', async () => {
     const all = cases();
-    expect(all).toHaveLength(91);
+    expect(all).toHaveLength(131);
     expect(await failures(all, answer)).toEqual([]);
 });
 

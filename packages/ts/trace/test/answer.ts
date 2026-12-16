@@ -4,6 +4,7 @@
 
 import { fromHex, hex, textOf } from '@nightworksio/lunarlight-bytes';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import type { HttpResponse } from '@nightworksio/lunarlight-http';
 import { Redactor } from '@nightworksio/lunarlight-redact';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
@@ -46,6 +47,8 @@ export function answer(input: Fields): unknown {
             return metrics(String(encoding), rest);
         case 'logs':
             return logs(String(encoding), rest);
+        case 'answers':
+            return answers(rest);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -289,4 +292,47 @@ function logs(encoding: string, input: Fields): unknown {
         );
     }
     return written(encoding, logger.take());
+}
+
+/**
+ * How many of `records` records of `signal`, taken in one export, the collector took of those it
+ * answered `body` of, in JSON.
+ */
+function answers(input: Fields): unknown {
+    const read = fields(input, ['signal', 'records', 'body']);
+    const records = number(read['records']);
+    const answer: HttpResponse = {
+        status: 200,
+        headers: [['content-type', 'application/json']],
+        body: text(read['body']),
+    };
+    const sending = Endpoint.json(COLLECTOR);
+    const clock = new StoppedClock(new Date(0));
+    const sent = (taken: Export | undefined): number => Number(taken?.records);
+    switch (read['signal']) {
+        case 'traces': {
+            const tracer = new Tracing('answered', sending, new Redactor()).start(clock);
+            for (let made = 0; made < records; made++) {
+                tracer.begin('sent', 'internal')?.end();
+            }
+            return tracer.settle(sent(tracer.take()), answer);
+        }
+        case 'metrics': {
+            const meter = new Metering('answered', new Redactor(), 'cumulative').start(clock);
+            const counter = meter.counter('sent');
+            for (let made = 0; made < records; made++) {
+                counter.add(1, [['record', BigInt(made)]]);
+            }
+            return meter.settle(sent(meter.take(sending)), answer);
+        }
+        case 'logs': {
+            const logger = new Logging('answered', sending, new Redactor()).start(clock);
+            for (let made = 0; made < records; made++) {
+                logger.emit('info', 'sent');
+            }
+            return logger.settle(sent(logger.take()), answer);
+        }
+        default:
+            throw new TypeError(`no signal ${String(read['signal'])}`);
+    }
 }
