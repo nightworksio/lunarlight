@@ -830,19 +830,19 @@ fn referring() -> Redactor {
 #[test]
 fn a_name_under_a_key_of_the_references_is_left() {
     let advice =
-        "token = { secret = \"HERALD_TOKEN\" }\n<secret>S3_KEY</secret> --secret A_2 --verbose";
+        "token = { secret = \"SERVER_TOKEN\" }\n<secret>S3_KEY</secret> --secret A_2 --verbose";
     assert_eq!(
         standard().text(advice),
         advice
-            .replace("HERALD_TOKEN", "[REDACTED]")
+            .replace("SERVER_TOKEN", "[REDACTED]")
             .replace("S3_KEY", "[REDACTED]")
             .replace("A_2", "[REDACTED]")
     );
     assert!(matches!(referring().text(advice), Cow::Borrowed(_)));
-    let value = json!({ "secret": "HERALD_TOKEN", "password": "HERALD_TOKEN" });
+    let value = json!({ "secret": "SERVER_TOKEN", "password": "SERVER_TOKEN" });
     assert_eq!(
         cleaned(&referring(), value),
-        json!({ "secret": "HERALD_TOKEN", "password": "[REDACTED]" })
+        json!({ "secret": "SERVER_TOKEN", "password": "[REDACTED]" })
     );
 }
 
@@ -867,14 +867,14 @@ fn a_value_dressed_as_a_name_goes() {
         assert_eq!(value, json!({ "secret": "[REDACTED]" }));
     }
     assert_eq!(
-        redactor.text("client_secret = \"HERALD_TOKEN\""),
+        redactor.text("client_secret = \"SERVER_TOKEN\""),
         "client_secret = \"[REDACTED]\""
     );
 }
 
 #[test]
 fn a_marker_that_names_a_secret_is_left_with_its_scheme() {
-    let shown = "Authorization: Bearer [REDACTED:HERALD_TOKEN]\nX-Api-Key: [REDACTED:API_KEY]";
+    let shown = "Authorization: Bearer [REDACTED:SERVER_TOKEN]\nX-Api-Key: [REDACTED:API_KEY]";
     assert_eq!(
         standard().text(shown),
         "Authorization: [REDACTED]\nX-Api-Key: [REDACTED]"
@@ -884,11 +884,11 @@ fn a_marker_that_names_a_secret_is_left_with_its_scheme() {
         .build()
         .unwrap();
     assert!(matches!(names.text(shown), Cow::Borrowed(_)));
-    let mut value = json!({ "authorization": "Bearer [REDACTED:HERALD_TOKEN]" });
+    let mut value = json!({ "authorization": "Bearer [REDACTED:SERVER_TOKEN]" });
     names.value(&mut value).unwrap();
     assert_eq!(
         value,
-        json!({ "authorization": "Bearer [REDACTED:HERALD_TOKEN]" })
+        json!({ "authorization": "Bearer [REDACTED:SERVER_TOKEN]" })
     );
     for glued in [
         "Authorization: Bearer [REDACTED:A]abc123def456",

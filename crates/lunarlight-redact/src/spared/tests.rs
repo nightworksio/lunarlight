@@ -19,7 +19,7 @@ fn a_name_is_words_of_capitals_or_of_digits_joined_by_underscores() {
     for name in [
         "A",
         "TOKEN",
-        "HERALD_TOKEN",
+        "SERVER_TOKEN",
         "S3_KEY",
         "DISCORD_2_WEBHOOK",
         "OAUTH2",
@@ -33,19 +33,20 @@ fn a_name_is_words_of_capitals_or_of_digits_joined_by_underscores() {
         "",
         "token",
         "Token",
-        "HERALD_token",
+        "SERVER_token",
         "2FA_KEY",
+        "2_KEY",
         "_TOKEN",
         "TOKEN_",
-        "HERALD__TOKEN",
-        "HERALD-TOKEN",
-        "HERALD.TOKEN",
+        "SERVER__TOKEN",
+        "SERVER-TOKEN",
+        "SERVER.TOKEN",
         "S3K",
         "JBSWY3DPEHPK3PXP",
         "ABCDEFGHIJKLMNOP",
         "ABCDEFGHIJKLMNO5",
         "A_1234567890123456",
-        "HERALD TOKEN",
+        "SERVER TOKEN",
     ] {
         assert!(!is_reference(value.as_bytes()), "{value}");
     }
@@ -127,11 +128,11 @@ fn a_range_is_held_only_within_one_place() {
 #[test]
 fn a_name_is_spared_only_under_a_key_of_the_references() {
     let spared = reading();
-    assert!(spared.is_named("secret", b"HERALD_TOKEN"));
-    assert!(spared.is_named("SECRET", b"HERALD_TOKEN"));
-    assert!(!spared.is_named("client_secret", b"HERALD_TOKEN"));
-    assert!(!spared.is_named("secret", b"herald_token"));
-    assert!(!Spared::new(None).is_named("secret", b"HERALD_TOKEN"));
+    assert!(spared.is_named("secret", b"SERVER_TOKEN"));
+    assert!(spared.is_named("SECRET", b"SERVER_TOKEN"));
+    assert!(!spared.is_named("client_secret", b"SERVER_TOKEN"));
+    assert!(!spared.is_named("secret", b"server_token"));
+    assert!(!Spared::new(None).is_named("secret", b"SERVER_TOKEN"));
     assert!(!named(
         Some(&Keys::none().named(&["secret"])),
         b"\xff",
@@ -142,19 +143,19 @@ fn a_name_is_spared_only_under_a_key_of_the_references() {
 #[test]
 fn a_document_keeps_a_name_a_marker_or_a_value_handed() {
     let spared = reading().handing(&known(&["t0ken"])).unwrap();
-    assert!(spared.spares("secret", "HERALD_TOKEN"));
+    assert!(spared.spares("secret", "SERVER_TOKEN"));
     assert!(spared.spares("token", "t0ken"));
     assert!(!spared.spares("token", "t0kens"));
     assert!(!spared.spares("token", " t0ken"));
-    assert!(spared.spares("authorization", "Bearer [REDACTED:HERALD_TOKEN]"));
-    assert!(spared.spares("token", "[REDACTED:HERALD_TOKEN]"));
-    assert!(!spared.spares("token", "x [REDACTED:HERALD_TOKEN]"));
-    assert!(!spared.spares("token", "[REDACTED:HERALD_TOKEN] x"));
-    assert!(!spared.spares("token", "[REDACTED:herald]"));
+    assert!(spared.spares("authorization", "Bearer [REDACTED:SERVER_TOKEN]"));
+    assert!(spared.spares("token", "[REDACTED:SERVER_TOKEN]"));
+    assert!(!spared.spares("token", "x [REDACTED:SERVER_TOKEN]"));
+    assert!(!spared.spares("token", "[REDACTED:SERVER_TOKEN] x"));
+    assert!(!spared.spares("token", "[REDACTED:server]"));
     assert!(!spared.spares("token", ""));
     let unread = handing(&["t0ken"]);
-    assert!(!unread.spares("secret", "HERALD_TOKEN"));
-    assert!(!unread.spares("token", "[REDACTED:HERALD_TOKEN]"));
+    assert!(!unread.spares("secret", "SERVER_TOKEN"));
+    assert!(!unread.spares("token", "[REDACTED:SERVER_TOKEN]"));
 }
 
 #[test]

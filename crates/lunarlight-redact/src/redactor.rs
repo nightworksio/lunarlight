@@ -90,7 +90,7 @@ impl Builder {
     /// A name is told from a value by its form alone, which no random value
     /// takes: words of capitals, each with digits after it or none, or of
     /// digits, joined by `_` and beginning with a capital, a word at most 15
-    /// long and the name at most 64 (`HERALD_TOKEN`, `S3_KEY`). What else is
+    /// long and the name at most 64 (`SERVER_TOKEN`, `S3_KEY`). What else is
     /// under one of `keys` goes as it would, and so does a marker with
     /// anything but such a name in it, or glued to what is around it, as
     /// `[REDACTED:A]x9` is the end of a value. A scheme before a marker,

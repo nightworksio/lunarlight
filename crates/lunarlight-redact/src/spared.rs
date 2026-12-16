@@ -62,7 +62,7 @@ static FOUND: LazyLock<Result<Regex, RuleError>> =
 
 /// Whether `name` is plainly the name of a secret and no secret: words of
 /// capitals, each with digits after it or none, or of digits alone, joined by
-/// `_`, beginning with a capital: `HERALD_TOKEN`, `S3_KEY`,
+/// `_`, beginning with a capital: `SERVER_TOKEN`, `S3_KEY`,
 /// `DISCORD_2_WEBHOOK`. Each word is at most [`LONGEST_WORD`] long and the
 /// name at most [`LONGEST_REFERENCE`].
 ///
