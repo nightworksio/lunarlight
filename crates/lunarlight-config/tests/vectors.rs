@@ -79,6 +79,8 @@
 //! - `toml/splice/…`: `{ "text", "path", "from", "from_path" }`, and the
 //!   text the file is once the table at `from_path` of the TOML file
 //!   `from`, read within the default limits, is spliced in at the path.
+//! - `toml/comment/…`: `{ "text", "path", "comment" }`, and the text the
+//!   file is once the comment is written above what the path names.
 //! - `toml/refused/…`: `{ "text", "span", "message" }`, what a TOML reader
 //!   refused `text` for: `span` is `{ "start", "end" }`, the bytes it
 //!   names, or `null` where it names none, and `message` its words. It is
@@ -162,6 +164,8 @@ mod runner {
         from: Option<String>,
         /// The path of the table spliced from it.
         from_path: Option<Json>,
+        /// A comment written above a TOML setting.
+        comment: Option<String>,
     }
 
     /// The bytes a TOML reader's refusal names.
@@ -550,6 +554,10 @@ mod runner {
             }
             "clear" => {
                 file.clear(&path())?;
+                Ok(json!(file.text()))
+            }
+            "comment" => {
+                file.comment(&path(), &Input::given(input.comment.as_ref(), "comment"))?;
                 Ok(json!(file.text()))
             }
             "splice" => {

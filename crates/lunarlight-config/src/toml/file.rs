@@ -22,8 +22,9 @@ mod splice;
 /// members, [`remove`](Self::remove) and [`rename`](Self::rename), and a
 /// path that names nothing is refused as there. Two are TOML's own:
 /// [`push`](Self::push) an item onto an array or an array of tables, and
-/// [`clear`](Self::clear) a table of every key it holds. A refused edit
-/// leaves the file as it was.
+/// [`clear`](Self::clear) a table of every key it holds; and
+/// [`comment`](Self::comment) writes a comment above what a path names. A
+/// refused edit leaves the file as it was.
 ///
 /// A key path names a value as [`Error::path`] holds one: each step a key
 /// of a table, the empty key `""` among them, or the index of an item of
@@ -502,6 +503,87 @@ impl Toml {
             _ => return Err(self.refusal(Kind::Mismatch, node, &steps)),
         };
         self.made(&text)
+    }
+
+    /// Writes `comment` on lines of its own, each `# ` and one of its lines,
+    /// straight before the line that first names what `path` names, with
+    /// that line's indentation: a key's line, or the header of a table or
+    /// of an item of an array of tables. A line the comment holds is ended
+    /// by `\n`, and a `\r` before it is the line end's, not the comment's;
+    /// an empty one is written `#`.
+    ///
+    /// A comment says why a setting is there, so it goes where a person
+    /// reads it, above the setting, after any comment already above it.
+    /// What [`put`](Self::put), [`push`](Self::push) or
+    /// [`insert`](Self::insert) adds is commented by naming it next: a
+    /// table added as a section after a blank line has its comment between
+    /// the two, and a new item of an array of tables, `["routes", "2"]`,
+    /// above its `[[routes]]`.
+    ///
+    /// ```
+    /// use lunarlight_config::{Limits, Toml, toml::Value};
+    ///
+    /// let mut file = Toml::read("[[routes]]\nid = \"a\"\n", Limits::new())?;
+    /// file.push(&["routes"], &Value::Table(vec![("id".to_owned(), Value::Text("b".to_owned()))]))?;
+    /// file.comment(&["routes", "1"], "imported from a.toml")?;
+    /// assert_eq!(
+    ///     file.text(),
+    ///     "[[routes]]\nid = \"a\"\n\n# imported from a.toml\n[[routes]]\nid = \"b\"\n",
+    /// );
+    /// # Ok::<(), lunarlight_config::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::NoPath`] and [`Kind::Mismatch`] as for [`set`](Self::set),
+    /// and [`Kind::Mismatch`] where what `path` names is within an array or
+    /// an inline table, whose members a line of their own need not hold. The
+    /// bounds of the limits it was read within over the file it would make,
+    /// and a refusal of what it would make as [`read`](Self::read) refuses
+    /// a file, a control character in the comment among it, at its byte in
+    /// that text.
+    pub fn comment<S: AsRef<str>>(&mut self, path: &[S], comment: &str) -> Result<(), Error> {
+        let steps = steps(path);
+        let node = self.found(&steps)?;
+        if self.braced(node) {
+            return Err(self.refusal(Kind::Mismatch, node, &steps));
+        }
+        let end = line_end(&self.text);
+        let lines: Vec<String> = comment
+            .split('\n')
+            .map(|line| {
+                let line = line.strip_suffix('\r').unwrap_or(line);
+                if line.is_empty() {
+                    "#".to_owned()
+                } else {
+                    format!("# {line}")
+                }
+            })
+            .collect();
+        let at = self.document.nodes.get(node).map_or(0, |held| held.at);
+        let text = self.line_before(at, &lines.join(end));
+        self.made(&text)
+    }
+
+    /// Whether the node `node` is within an array or an inline table: an
+    /// item or an entry of one, or a table or a value within one.
+    fn braced(&self, node: usize) -> bool {
+        let nodes = &self.document.nodes;
+        let mut at = nodes.get(node).and_then(|held| held.parent);
+        // Each step goes to a parent, which is read before its child, so
+        // the walk ends within as many steps as there are nodes.
+        while let Some(parent) = at {
+            let braces = nodes.get(parent).is_some_and(|held| match &held.shape {
+                Shape::Array(_) => true,
+                Shape::Table(table) => table.how == How::Inline,
+                _ => false,
+            });
+            if braces {
+                return true;
+            }
+            at = nodes.get(parent).and_then(|held| held.parent);
+        }
+        false
     }
 
     /// The text with the item `written` after the last item of the array
