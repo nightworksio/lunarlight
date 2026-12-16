@@ -141,9 +141,11 @@
 //! A token spent once, such as a magic link, is written to the caller's
 //! store under its [`Spend`]'s key with a write that succeeds only where
 //! nothing is there yet, such as the `Kv` port's `set_if` expecting none.
+//!
 //! That is one compare-and-set: a read and then a write would let two
-//! claims that arrive together both find nothing and both succeed. The
-//! record is kept until [`Spend::until`], the token's expiry and the
+//! claims that arrive together both find nothing and both succeed.
+//!
+//! The record is kept until [`Spend::until`], the token's expiry and the
 //! leeway, after which the token is refused as expired whatever the store
 //! holds. Nothing here reads or writes the store.
 //!
