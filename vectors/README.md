@@ -3,21 +3,27 @@
 A vector is one input and the answer every implementation must give for it.
 The Rust crate, the bridge and the C ABI over it, the PHP extension, the
 Python packages, the Go module, the TypeScript package and the wasm build
-each read the same files for the components they carry, so "the same input gives the
-same answer in every language" is a test that runs, not a promise (SPEC 2.1, principle 7; [ADR-0003](../.docs/adr/0003-one-answer-in-three-languages.md)).
+each read the same files for the components they carry.
+
+So "the same input gives the same answer in every language" is a test that
+runs, not a promise (SPEC 2.1, principle 7;
+[ADR-0003](../.docs/adr/0003-one-answer-in-three-languages.md)).
 
 An implementation outside this repository can be held to the same answers:
 a project's own code in Rust, PHP, Python, TypeScript or any other language
 reads these files and needs no Lunarlight package to do it. This page is the
 whole contract for that: the format of a file, what each component's cases
 ask, when an answer passes, and [what a runner does](#a-runner) and reports.
-[`schemas/vector.schema.json`](../schemas/vector.schema.json) is the part of
-the format a validator can check, `schemas/vectors/<component>.schema.json`
-adds each component's kinds of case to it, and
-[`schemas/vector-result.schema.json`](../schemas/vector-result.schema.json)
-is a runner's report. [`vector_runner.py`](../.github/scripts/vector_runner.py)
-is a runner written from this page alone, in Python's standard library, for
-`backoff`.
+
+- [`schemas/vector.schema.json`](../schemas/vector.schema.json) is the part
+  of the format a validator can check.
+- `schemas/vectors/<component>.schema.json` adds each component's kinds of
+  case to it.
+- [`schemas/vector-result.schema.json`](../schemas/vector-result.schema.json)
+  is a runner's report.
+- [`vector_runner.py`](../.github/scripts/vector_runner.py) is a runner
+  written from this page alone, in Python's standard library, for
+  `backoff`.
 
 ## Where a vector lives
 
@@ -154,7 +160,9 @@ lists its kinds.
 Where every implementation's refusal names what it is about, the vector
 expects that too, beside the kind: each place under a `snake_case` key the
 component's shape names, as a word or a whole number, never a part of the
-input. A whole number is written without a fraction or an exponent, `3`
+input.
+
+A whole number is written without a fraction or an exponent, `3`
 and never `3.0`, which PHP and Rust read as a float that is not equal to
 `3`; `lunarlight-arch` refuses the second, and the schema, to which the
 two are one number, cannot. `schedule` names the field of an expression,
@@ -283,8 +291,9 @@ refusal of another kind, or a refusal or crash that has no kind at all.
 
 An implementation passes a component when it meets the `expect` of every
 case below the component's directory, or below each directory of it the
-implementation says it covers, such as one vendor of `webhook`. Passing a
-part is passing that part: a case below a covered directory that the
+implementation says it covers, such as one vendor of `webhook`.
+
+Passing a part is passing that part: a case below a covered directory that the
 implementation cannot run, because it does not know the kind or a key, is a
 failure and not a skip. Nothing in a case's name or order matters to the
 answer, so cases may be run in any order and side by side.
@@ -354,11 +363,14 @@ where it exits with `0`.
 
 Every crate and package of Lunarlight is at one version (SPEC 1.5), and a
 release is tagged `v<version>`. The vectors at that tag are the answers of
-every implementation at that version, and an implementation outside this
-repository pins them by the tag: it records the release it was last held
-to, and takes `vectors/` and `schemas/` from that tag, by a sparse checkout
-or an archive of the two directories. Until the first release is tagged, a
-commit's hash is the pin, the same way. The answers at one pin are
+every implementation at that version.
+
+An implementation outside this repository pins them by the tag: it records
+the release it was last held to, and takes `vectors/` and `schemas/` from
+that tag, by a sparse checkout or an archive of the two directories. Until
+the first release is tagged, a commit's hash is the pin, the same way.
+
+The answers at one pin are
 consistent with each other and with the code at that pin; a change to an
 answer is in the commit that changed the code, and
 `git log <pin>.. -- vectors/<component>` lists those since a pin.
@@ -371,21 +383,27 @@ for the vectors at that pin.
 
 ## Checking the format
 
-`lunarlight-arch` holds every file to this format in its
-`every_vector_is_in_the_format` test, before any implementation reads one,
-and its `every_vector_is_valid_against_the_published_schema` test holds them
-to the schema an outside implementation is handed. A second test there
-refuses with the schema every file the rule refuses, so the two cannot drift
-apart. Its `every_vector_is_read_alike_in_every_language` test holds the
-numbers and names above: an integer a double does not hold, an answer of
-`-0`, and a name that begins with `.` all fail it. Its
-`the_table_of_components_names_every_component_and_kind` test
-holds [the table](#the-components) to the directories of `vectors/`, each
-row's kinds to its component's cases and to the code of its Rust runner,
-and each `schemas/vectors/<component>.schema.json` to what
-`cargo run -p lunarlight-arch -- vector-schema <component>` writes from the
-row, and `every_vector_is_valid_against_its_component_s_schema` holds every
-vector to that schema. The scripts' tests run [`vector_runner.py`](../.github/scripts/vector_runner.py)
+`lunarlight-arch` holds every file to this format in its tests, before any
+implementation reads one:
+
+- `every_vector_is_in_the_format` holds every file to this format.
+- `every_vector_is_valid_against_the_published_schema` holds them to the
+  schema an outside implementation is handed. A second test there refuses
+  with the schema every file the rule refuses, so the two cannot drift
+  apart.
+- `every_vector_is_read_alike_in_every_language` holds the numbers and
+  names above: an integer a double does not hold, an answer of `-0`, and a
+  name that begins with `.` all fail it.
+- `the_table_of_components_names_every_component_and_kind` holds
+  [the table](#the-components) to the directories of `vectors/`, each
+  row's kinds to its component's cases and to the code of its Rust runner,
+  and each `schemas/vectors/<component>.schema.json` to what
+  `cargo run -p lunarlight-arch -- vector-schema <component>` writes from
+  the row.
+- `every_vector_is_valid_against_its_component_s_schema` holds every
+  vector to that schema.
+
+The scripts' tests run [`vector_runner.py`](../.github/scripts/vector_runner.py)
 over `vectors/backoff/` and over broken copies of it, so the contract above
 is enough to write a runner from.
 
@@ -432,11 +450,14 @@ The Rust runner reads its directory when the test runs, through
 where it first takes out its component's seams or passes over the cases of
 a feature it was built without, with the directory named from its own
 manifest's: `concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/<component>")`.
+
 Each file is read as testkit's one `Vector`, with the runner's own types
 for its `input` and `expect`, and held to its component and its case. A
 vector that was just added is run by the next `just vectors` or `just test`
 without a build script, and the published crate builds nothing from
-outside its package. The test kit reads a component's directory at most 16
+outside its package.
+
+The test kit reads a component's directory at most 16
 directories deep and 4096 files in all, and fails a run past either.
 `lunarlight-arch` fails while a runner reads its vectors any other way, or
 defines a `Vector` of its own.
@@ -445,13 +466,18 @@ defines a `Vector` of its own.
 
 A commit that changes an engine (a crate of layer 2), or any other
 component that has vectors, changes that component's vectors in the same
-commit or in another of the same push. CI's `vectors-touched` step fails a
-push to `main` that changes a component's `src/` and not its vectors, held
-against the merge base with the newest commit on `main` where its job
-passed, so what one push leaves red is asked again of the next, and `just
-vectors-touched` runs the same before a push. Which implementations a component has does not
-matter here: one that exists only in Rust is held to its vectors by its
-Rust runner alone. A change that cannot alter an answer, such as a comment
+commit or in another of the same push.
+
+CI's `vectors-touched` step fails a push to `main` that changes a
+component's `src/` and not its vectors. It is held against the merge base
+with the newest commit on `main` where its job passed, so what one push
+leaves red is asked again of the next, and `just vectors-touched` runs the
+same before a push.
+
+Which implementations a component has does not matter here: one that
+exists only in Rust is held to its vectors by its Rust runner alone.
+
+A change that cannot alter an answer, such as a comment
 or a rename inside the crate, says so with a line
 `Vectors: unchanged (<component>[, <component>...]), <why>` in one of the
 commit messages of the push. It waives the components it names and no
