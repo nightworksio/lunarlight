@@ -330,3 +330,12 @@ fn a_take_counts_what_goes_marks_the_first_refusal_and_else_leaves_the_tally() {
     );
     assert_eq!(open, tally(0, 3, true));
 }
+
+#[test]
+fn a_take_says_what_the_window_holds_after_it_and_a_tally_that_refused_nothing_says_so() {
+    let window = Window::of(MINUTE).holds(3);
+    let mut kept = Tally::NONE;
+    let went = kept.take(window, at(125_000), 1);
+    assert_eq!((went.admitted(), went.remaining()), (true, 2));
+    assert_eq!((kept.count(), kept.refused()), (1, false));
+}
