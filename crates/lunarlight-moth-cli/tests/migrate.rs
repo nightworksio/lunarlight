@@ -15,12 +15,14 @@ mod support;
 mod migrate {
     use std::io;
     use std::sync::Arc;
+    use std::time::Duration;
 
     use lunarlight_moth::App;
     use lunarlight_moth_cli::{Cli, Outcome};
-    use lunarlight_moth_sql::{AppSql, Ddl, Migrations};
+    use lunarlight_moth_sql::{AppSql, Ddl, Migrations, Migrator};
+    use lunarlight_store::{Leases, Sql as _, SqlKv, Statement, Taken};
     use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::{FakeClock, answered};
+    use lunarlight_testkit::{FakeClock, FakeTimer, answered};
 
     use super::support::{LEASES, laid_out, list, runner, sqlite};
 
@@ -346,6 +348,69 @@ mod migrate {
         )
         .await;
         assert_eq!(unknown.code(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_run_that_takes_over_a_lease_let_lapse_says_so_before_what_it_ran() {
+        let sqlite = sqlite();
+        let clock = FakeClock::default();
+        let leases = || {
+            let kv = SqlKv::new(Arc::clone(&sqlite), LEASES);
+            let prefix = vec!["migrations".to_owned()];
+            Leases::new(kv, clock.clone(), prefix, Duration::from_secs(300)).unwrap()
+        };
+        SqlKv::new(Arc::clone(&sqlite), LEASES)
+            .lay_out()
+            .await
+            .unwrap();
+        // web-0 stopped without letting its lease go, which lapses at its
+        // time.
+        let taken = leases().lease("app").take("web-0").await.unwrap();
+        assert!(matches!(taken, Taken::Held(_)));
+        clock.advance(Duration::from_secs(300));
+        let runner = Migrator::new(
+            Arc::clone(&sqlite),
+            leases(),
+            FakeTimer::new(&clock),
+            "web-1",
+        );
+        let app = laid_out(&sqlite).migrate(runner, app_list()).unwrap();
+        let ran = run(program(app), &["migrate", "run"]).await;
+        assert_eq!(ran.code(), 0, "{}", ran.err());
+        assert_eq!(
+            ran.out(),
+            "app: took the lease after 1 runners in a row let it lapse\napp: ran 1 notes\napp: ran 2 tags\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_record_that_cannot_be_read_fails_the_status_and_the_repair() {
+        let sqlite = sqlite();
+        let foreign = Statement::change("CREATE TABLE moth_migrations (history TEXT)", Vec::new());
+        sqlite.transaction(vec![foreign]).await.unwrap();
+        let status = run(cli(&sqlite, vec![app_list()]), &["migrate", "status"]).await;
+        assert_eq!(status.code(), 1);
+        assert_eq!(status.out(), "");
+        let unread = "error app: the record of the migrations, or their lease, could not be read or written: ";
+        assert!(status.err().starts_with(unread), "{}", status.err());
+        assert!(
+            status.err().contains("FROM moth_migrations"),
+            "{}",
+            status.err()
+        );
+        let repaired = run(
+            cli(&sqlite, vec![app_list()]),
+            &["migrate", "repair", "1", "--undone"],
+        )
+        .await;
+        assert_eq!(repaired.code(), 1);
+        assert_eq!(repaired.out(), "");
+        assert!(repaired.err().starts_with(unread), "{}", repaired.err());
+        assert!(
+            repaired.err().contains("DELETE FROM moth_migrations"),
+            "{}",
+            repaired.err()
+        );
     }
 
     #[test]

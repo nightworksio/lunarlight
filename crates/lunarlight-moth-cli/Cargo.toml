@@ -47,7 +47,8 @@ lunarlight-schedule.workspace = true
 # A secret an application's own redactor knows, in the tests of what a
 # failure says.
 lunarlight-secret.workspace = true
-# The leases of the tests' migrations, kept in a table of their database.
+# The leases of the tests' migrations, kept in a table of their database,
+# and a statement that lays a record out as no migrator would.
 lunarlight-store.workspace = true
 # SQLite in memory, the database the migrations are proved on, which runs
 # each transaction on one of tokio's blocking threads.
@@ -55,12 +56,6 @@ lunarlight-store-sqlite.workspace = true
 # A clock that reads what a test set, and its timer.
 lunarlight-testkit = { workspace = true, features = ["clock"] }
 tokio = { workspace = true, features = ["macros", "rt"] }
-
-# The tests' migrations are built by a support file of lunarlight-moth-sql,
-# reached by its path, which is where they name the store; cargo machete
-# reads this crate's own files alone.
-[package.metadata.cargo-machete]
-ignored = ["lunarlight-store"]
 
 [lints]
 workspace = true
