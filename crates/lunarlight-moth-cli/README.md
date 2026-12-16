@@ -5,12 +5,15 @@ for migrations, administration and a tool's own commands.
 
 It is a tool that drives an application, so it stands on the hosts'
 line: it names `moth`, the components and the feature crates whose
-commands it runs, the migrations of `moth-sql` among them. It is a core
-crate all the same, so it builds for both wasm32 targets and reaches no
-runtime: it reads the arguments it is handed, and answers what it has to
-say as text, which the application's `main` writes. The outside crates
-its row in the architecture table lists are `clap`, which reads the
-command line, and `jiff`, which reads the instant a job is run for.
+commands it runs, the migrations of `moth-sql` among them.
+
+It is a core crate all the same, so it builds for both wasm32 targets
+and reaches no runtime: it reads the arguments it is handed, and answers
+what it has to say as text, which the application's `main` writes.
+
+The outside crates its row in the architecture table lists are `clap`,
+which reads the command line, and `jiff`, which reads the instant a job
+is run for.
 
 ```rust
 use std::task::Poll;
@@ -41,18 +44,22 @@ assert_eq!(outcome.out(), "hello, Ada\n");
 
 ## A program
 
-An application's `main` builds its context from what its host hands
-out, builds the application over it, and hands both to a `Cli`, with
-the host's serving, `Cli::serve`, and each command of its own,
-`Cli::command`. The migrations it runs are those the application
-keeps: each list given once, with its runner, to `moth-sql`'s
-`AppSql::migrate`, and each step before them to
-`AppSql::before_migrations`, which its start and the program's
-commands both read. It then runs the command the program's arguments
-name, writes what it came to, and ends with its code. On a native
-process, whose migrations run as it starts and from `notes migrate
-run` alike, through one runner over the host's database and the leases
-in its `lunarlight_kv`:
+An application's `main` builds its context from what its host hands out,
+builds the application over it, and hands both to a `Cli`, with the
+host's serving, `Cli::serve`, and each command of its own,
+`Cli::command`.
+
+The migrations it runs are those the application keeps: each list given
+once, with its runner, to `moth-sql`'s `AppSql::migrate`, and each step
+before them to `AppSql::before_migrations`, which its start and the
+program's commands both read.
+
+It then runs the command the program's arguments name, writes what it
+came to, and ends with its code.
+
+On a native process, whose migrations run as it starts and from `notes
+migrate run` alike, through one runner over the host's database and the
+leases in its `lunarlight_kv`:
 
 ```text
 let host = Host::open(Config::from_environment(|name| std::env::var(name).ok())?).await?;
@@ -99,12 +106,15 @@ command of the application's takes one (`RESERVED`):
   the command handed its context and what `clap` read of its arguments.
 
 A command that does what it was asked ends with `0`, and says its answer
-on the standard output. One that failed ends with `1`, and says why on
-the standard error, the words of the error and of each beneath it,
-which may quote what it connected to, through a redactor: the
-application's, given with `Cli::redactor`, or one of the rules that
-ship. A command line that is not one of the program's ends with `2`, as
-`clap` says it.
+on the standard output.
+
+One that failed ends with `1`, and says why on the standard error, the
+words of the error and of each beneath it, which may quote what it
+connected to, through a redactor: the application's, given with
+`Cli::redactor`, or one of the rules that ship.
+
+A command line that is not one of the program's ends with `2`, as `clap`
+says it.
 
 ## What is here
 
