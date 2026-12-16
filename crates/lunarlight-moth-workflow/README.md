@@ -4,12 +4,14 @@ Moth's workflows: work in steps that survives a restart, each step's
 value recorded before the next step runs, and a run after a restart
 going on at the first step that was not.
 
-Work that takes longer than a request, waits between its parts, or
-must not be lost half way is a workflow: an order charged, then its
-goods reserved, then its receipt sent an hour later. Each part is a
-step, and what a step answered is kept, so that a process that stops
-after the charge does not charge again when the work goes on. Each
-host has its own way to run such work, or none, and an application
+Work that takes longer than a request, waits between its parts, or must
+not be lost half way is a workflow: an order charged, then its goods
+reserved, then its receipt sent an hour later.
+
+Each part is a step, and what a step answered is kept, so that a process
+that stops after the charge does not charge again when the work goes on.
+
+Each host has its own way to run such work, or none, and an application
 names none of that: it declares a workflow once, starts an instance of
 it with an input of its own type, and the host runs it.
 
@@ -43,46 +45,60 @@ What is here:
 A body is an `async` closure of the steps and the input. Each step's
 work runs once its step is asked for and has no record; what it answers
 is written as the step's value, through `lunarlight-store`'s `Record`,
-and recorded before the step answers it. A run after a restart calls
-the body again from its start: each step recorded answers its value and
-does no work, and the first that was not does its work. So a body does
-all it does through its steps, and asks for them in the same order on
-every run.
+and recorded before the step answers it.
+
+A run after a restart calls the body again from its start: each step
+recorded answers its value and does no work, and the first that was not
+does its work.
+
+So a body does all it does through its steps, and asks for them in the
+same order on every run.
 
 A step whose work fails in a way that may pass is tried again after
 `lunarlight-backoff`'s doubling wait, spread at random, or after the
 wait its failure names, by the rule Moth's core's
 `Failure::decide` holds for a
-queue's message as well; each try is a step of its own, and so is each
-wait, so a restart between two tries waits the rest of the wait and no
-more. A step that fails for good, after its last try, or naming a wait
-longer than its `Tries::longest_named`, fails its instance, which
-keeps why.
+queue's message as well.
 
-A step's work is done at least once: a runner that stops after the
-work and before its record leaves the work to be done again by the run
-that goes on. So work that must not be done twice is keyed by its try's
-`Attempt::key`, as a request's `Idempotency-Key` or a row's key. The
-key carries the instance's start, a name the host gives each start of
-an instance through `Journal::start`, so that an instance forgotten
-and started again under its id keys its work afresh, and a service
-does not answer it with what an earlier start's work came to.
+Each try is a step of its own, and so is each wait, so a restart between
+two tries waits the rest of the wait and no more.
+
+A step that fails for good, after its last try, or naming a wait longer
+than its `Tries::longest_named`, fails its instance, which keeps why.
+
+A step's work is done at least once: a runner that stops after the work
+and before its record leaves the work to be done again by the run that
+goes on.
+
+So work that must not be done twice is keyed by its try's
+`Attempt::key`, as a request's `Idempotency-Key` or a row's key.
+
+The key carries the instance's start, a name the host gives each start
+of an instance through `Journal::start`, so that an instance forgotten
+and started again under its id keys its work afresh, and a service does
+not answer it with what an earlier start's work came to.
 
 ## Hosts
 
-A host with workflows of its own gives its own `Instances` and
-records each run's steps in its own `Journal`: Cloudflare's Workflows
-on Workers, through `lunarlight-moth-workers`. The tries, the waits
-and what each try came to are this crate's on every host, written into
-the host's steps, so that a workflow does the same everywhere.
+A host with workflows of its own gives its own `Instances` and records
+each run's steps in its own `Journal`: Cloudflare's Workflows on
+Workers, through `lunarlight-moth-workers`.
+
+The tries, the waits and what each try came to are this crate's on every
+host, written into the host's steps, so that a workflow does the same
+everywhere.
 
 A host with a store and scheduled jobs, and no workflows of its own,
 runs them over `Engine`: natively, on Spin and on AWS Lambda, each
 over the `Kv` its host gives, from a job `AppWorkflows::run_workflows`
-adds. Each instance is run by one runner at a time, under its lease, so
-the copies of an application that run the job together share the work
-between them. A host without scheduled jobs, Fastly Compute, has no
-runner, and runs no workflow.
+adds.
+
+Each instance is run by one runner at a time, under its lease, so the
+copies of an application that run the job together share the work
+between them.
+
+A host without scheduled jobs, Fastly Compute, has no runner, and runs
+no workflow.
 
 A feature crate is a part an application may leave out, so it names no
 other feature crate, builds for both wasm32 targets, and reaches no
