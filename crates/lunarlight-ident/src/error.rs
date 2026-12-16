@@ -172,8 +172,11 @@ pub struct Error {
 }
 
 impl Error {
-    /// The text is not one of `scheme`, for `kind`.
-    pub(crate) const fn new(scheme: Scheme, kind: Kind) -> Self {
+    /// The text is not one of `scheme`, for `kind`: what a binding that
+    /// holds a refusal by its scheme and its kind makes again, to have it
+    /// explained.
+    #[must_use]
+    pub const fn new(scheme: Scheme, kind: Kind) -> Self {
         Self { scheme, kind }
     }
 
