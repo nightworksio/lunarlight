@@ -55,14 +55,18 @@ What is here:
 - `deliver`, which carries a dialogue over a connection a dialer
   makes, within the `Waits` of each stage.
 
-No text a message is handed adds a field, a recipient or a part: an
-address holds no space, comma, quote, bracket or control character, a
-name none that ends a line or a quoted string, an attachment's name,
-media type and content id none that ends a line, closes a parameter or
-names a boundary, and every other text is written so that it ends no line. A
-message over the bound `Message::written` is given is refused before
-its attachments are written in base64. A message to send holds no CR or LF
-outside a CRLF pair, so no server reads its end where another does not.
+No text a message is handed adds a field, a recipient or a part:
+
+- an address holds no space, comma, quote, bracket or control character;
+- a name holds none that ends a line or a quoted string;
+- an attachment's name, media type and content id hold none that ends a
+  line, closes a parameter or names a boundary;
+- every other text is written so that it ends no line.
+
+A message over the bound `Message::written` is given is refused before
+its attachments are written in base64. A message to send holds no CR or
+LF outside a CRLF pair, so no server reads its end where another does
+not.
 
 A password and a token are `Secret`s, and
 the `AUTH` lines that carry them hold them as secrets, so no `Debug` or
@@ -72,34 +76,43 @@ where they are part of it, and never the server's words, which may
 repeat what the client said.
 
 Nothing here opens a connection but `deliver`, and it only through
-the `lunarlight_socket::Dialer` it is handed. It carries a dialogue to
-its end over a connection to the server's host and port
-(`Opening::port`), TLS from the first byte or begun in place when the
-dialogue asks, nothing read ahead of TLS and no credential written
-before it. It waits at each stage as long as RFC 5321 §4.5.3.2 asks,
-or as its `Waits` say, by the caller's clock and timer, so it runs on
-any runtime and in a test that moves time itself; a connection that
-fails or a server that falls silent is `Kind::Unanswered`, and one
-that fell silent after the whole message was written says that the
-message may have arrived. A caller that holds its own stream drives a
-`Dialogue` itself.
+the `lunarlight_socket::Dialer` it is handed. A caller that holds its own
+stream drives a `Dialogue` itself.
+
+`deliver` carries a dialogue to its end over a connection to the
+server's host and port (`Opening::port`), TLS from the first byte or
+begun in place when the dialogue asks, nothing read ahead of TLS and no
+credential written before it.
+
+It waits at each stage as long as RFC 5321 §4.5.3.2 asks, or as its
+`Waits` say, by the caller's clock and timer, so it runs on any runtime
+and in a test that moves time itself. A connection that fails or a
+server that falls silent is `Kind::Unanswered`, and one that fell
+silent after the whole message was written says that the message may
+have arrived.
 
 With the `vendors` feature, which is off by default, `vendors` hands a
 message to a mail provider's HTTP API, for a host that cannot open the
-connection SMTP needs: Postmark and Resend take its parts as JSON,
-Mailgun takes it whole as a file of a form, Microsoft Graph takes it
-whole in base64, Gmail takes it whole as an upload, and Amazon SES takes
-it whole in a request the caller signs with `lunarlight_aws`. Each
-provider's bounds on recipients and size are kept before a request is
-written, and each answer is read as the message sent, with the
-provider's id for it, or as a refusal of a known kind: a rejected
-recipient, a rate limit with the wait asked for, a message too large, a
-credential refused, a provider that is down. A list of providers is
-asked in turn, the next where one refuses the message for a reason
-another may not share or leaves it unanswered, each step handing out
-the request to send, and the outcome naming each provider that may have
-sent it without saying so. It is apart from the rest, which names no
+connection SMTP needs. It is apart from the rest, which names no
 provider.
+
+- Postmark and Resend take its parts as JSON.
+- Mailgun takes it whole as a file of a form.
+- Microsoft Graph takes it whole in base64.
+- Gmail takes it whole as an upload.
+- Amazon SES takes it whole in a request the caller signs with
+  `lunarlight_aws`.
+
+Each provider's bounds on recipients and size are kept before a request
+is written. Each answer is read as the message sent, with the provider's
+id for it, or as a refusal of a known kind: a rejected recipient, a rate
+limit with the wait asked for, a message too large, a credential
+refused, a provider that is down.
+
+A list of providers is asked in turn, the next where one refuses the
+message for a reason another may not share or leaves it unanswered. Each
+step hands out the request to send, and the outcome names each provider
+that may have sent it without saying so.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`, and so does a
