@@ -19,8 +19,10 @@
 //! two functions that differ only in a message or a bound are two
 //! functions, and statements are read in their order.
 //!
-//! A call of a function of the same file, by its name or through `self.`
-//! or `Self::`, is written with the mark of the callee's body. A helper of
+//! A call of a function of the same file, by its name, through `self.` or
+//! `Self::`, or by the path the file names it by below a module or a type
+//! of its own, `service::run`, is written with the mark of the callee's
+//! body, its own calls written so in turn, a few calls deep. A helper of
 //! one module is often named as another's, `read` or `parse`, and does
 //! another thing: two bodies that call each their own `read` are two
 //! bodies, and two that call copies of one `read` are still copies.
@@ -75,6 +77,11 @@ use crate::workspace::{Package, ReadError, Workspace, entries};
 /// builders of unrelated types, and from 20 every pair found is a copy. The
 /// TypeScript check holds the same floor.
 pub const FLOOR: usize = 20;
+
+/// How many calls down a callee's mark is read: the mark of a body that
+/// calls a function of its own file holds that function's body as it
+/// resolves, to this depth, which a recursive function stops at.
+const DEPTH: usize = 4;
 
 /// The fewest tokens of a helper's body that are compared: a function of a
 /// module in what a crate ships. A one-line helper, as the host's source of
@@ -174,27 +181,47 @@ pub fn functions(file: &str, text: &str, shipped: bool) -> Vec<Function> {
         .iter()
         .map(|each| normal(&each.parameters, &each.body, &kept))
         .collect();
-    let of_kind = |method: bool| {
-        reading
-            .found
-            .iter()
-            .zip(&bodies)
-            .filter(move |(each, _)| each.method == method)
-            .map(|(each, body)| (simple(&each.name), body.as_slice()))
-    };
-    let free = marks(of_kind(false));
-    let methods = marks(of_kind(true));
     let values = marks(
         reading
             .constants
             .iter()
             .map(|(name, value)| (name.as_str(), value.as_slice())),
     );
+    // A callee's mark is that of its body as it resolves in turn, so that
+    // two callers of copies that call helpers of their own are told apart
+    // as far as [`DEPTH`] calls down.
+    let mut resolving = bodies.clone();
+    for _ in 0..DEPTH {
+        let of_kind = |method: bool| {
+            reading
+                .found
+                .iter()
+                .zip(&resolving)
+                .filter(move |(each, _)| each.method == method)
+                .map(|(each, body)| (simple(&each.name), body.as_slice()))
+        };
+        let free = marks(of_kind(false));
+        let methods = marks(of_kind(true));
+        let named = marks(
+            reading
+                .found
+                .iter()
+                .zip(&resolving)
+                .map(|(each, body)| (each.name.as_str(), body.as_slice())),
+        );
+        let marks = Marks {
+            free: &free,
+            methods: &methods,
+            named: &named,
+            values: &values,
+        };
+        resolving = bodies.iter().map(|body| resolved(body, &marks)).collect();
+    }
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
     reading
         .found
         .iter()
-        .zip(&bodies)
+        .zip(resolving)
         .map(|(each, body)| {
             let count = seen.entry(each.name.clone()).or_default();
             *count += 1;
@@ -206,7 +233,7 @@ pub fn functions(file: &str, text: &str, shipped: bool) -> Vec<Function> {
                     each.name.clone()
                 },
                 line: each.line,
-                body: resolved(body, &free, &methods, &values),
+                body,
                 helper: shipped && !each.method && !each.test,
             }
         })
@@ -215,7 +242,7 @@ pub fn functions(file: &str, text: &str, shipped: bool) -> Vec<Function> {
 
 /// The mark of the bodies each name is given in a file, all of them
 /// together.
-fn marks<'a>(named: impl Iterator<Item = (&'a str, &'a [String])>) -> BTreeMap<&'a str, u64> {
+fn marks<'a, 'b>(named: impl Iterator<Item = (&'a str, &'b [String])>) -> BTreeMap<&'a str, u64> {
     let mut bodies: BTreeMap<&str, Vec<&[String]>> = BTreeMap::new();
     for (name, body) in named {
         bodies.entry(name).or_default().push(body);
@@ -235,18 +262,28 @@ fn simple(name: &str) -> &str {
     name.rsplit("::").next().unwrap_or_default()
 }
 
+/// The marks of one file's bodies, by how a call reaches each.
+struct Marks<'m, 'a> {
+    /// A function of a module, by its name alone.
+    free: &'m BTreeMap<&'a str, u64>,
+    /// A method, by its name alone.
+    methods: &'m BTreeMap<&'a str, u64>,
+    /// Every function, by the path below the file it is named by, such as
+    /// `service::run` or `Reader::new`.
+    named: &'m BTreeMap<&'a str, u64>,
+    /// A constant of a module, by its name alone.
+    values: &'m BTreeMap<&'a str, u64>,
+}
+
 /// A body with each call of a function of its own file written with the
 /// mark of the callee's body: by its name alone for a function of a
-/// module, through `self.` or `Self::` for a method. A function of a
-/// module named alone where it is not called, as one handed to `map` is,
-/// is written with its mark too, and so is a constant of a module of the
-/// file, read by its name alone, with the mark of its value.
-fn resolved(
-    body: &[String],
-    free: &BTreeMap<&str, u64>,
-    methods: &BTreeMap<&str, u64>,
-    values: &BTreeMap<&str, u64>,
-) -> Vec<String> {
+/// module, through `self.` or `Self::` for a method, and through the path
+/// of a module or a type of the file, `owner::name`, where the file names
+/// a function so. A function of a module named alone where it is not
+/// called, as one handed to `map` is, is written with its mark too, and so
+/// is a constant of a module of the file, read by its name alone, with the
+/// mark of its value.
+fn resolved(body: &[String], marks: &Marks<'_, '_>) -> Vec<String> {
     body.iter()
         .enumerate()
         .map(|(at, token)| {
@@ -258,17 +295,24 @@ fn resolved(
             let reached = matches!(back(1), Some("." | ":"));
             let on_self = (back(1) == Some(".") && back(2) == Some("self"))
                 || (back(1) == Some(":") && back(3) == Some("Self"));
+            // `owner::name`, where the file has a function of that path.
+            let owned = (back(1) == Some(":") && back(2) == Some(":"))
+                .then(|| back(3))
+                .flatten()
+                .and_then(|owner| marks.named.get(format!("{owner}::{token}").as_str()));
             let mark = match body.get(at + 1).map(String::as_str) {
-                Some("(") if on_self => methods.get(token.as_str()),
+                Some("(") if on_self => marks.methods.get(token.as_str()),
+                Some("(") if owned.is_some() => owned,
                 _ if reached => None,
                 // A path, a macro and a field of a struct's literal name no
                 // function of the file.
                 Some(":" | "!") => None,
                 // A name called, handed on or read: a constant called is a
                 // function's pointer, so a constant's mark comes first.
-                _ => values
+                _ => marks
+                    .values
                     .get(token.as_str())
-                    .or_else(|| free.get(token.as_str())),
+                    .or_else(|| marks.free.get(token.as_str())),
             };
             mark.map_or_else(|| token.clone(), |mark| format!("{token}@{mark:016x}"))
         })

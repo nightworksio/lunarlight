@@ -125,6 +125,32 @@ fn helpers_of_their_own_called_alike_are_no_copies() {
     );
 }
 
+#[test]
+fn a_function_of_its_own_called_by_its_path_is_no_copy() {
+    // Two programs' `main`, each calling the `run` of a module of its own
+    // file, which serves an application of its own.
+    let program = |served: &str| {
+        format!(
+            "mod service {{ fn application() -> App {{ {served} }} pub fn run() {{ serve(application); }} }}\nfn main() {{ #[cfg(all(target_arch = \"wasm32\", target_os = \"wasi\"))] service::run(); }}"
+        )
+    };
+    assert_eq!(
+        pairs(
+            &program("App::new(()).get(\"/\", hello).unwrap()"),
+            &program("conformance::application(limiter).unwrap()")
+        ),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        pairs(
+            &program("App::new(()).get(\"/\", hello).unwrap()"),
+            &program("App::new(()).get(\"/\", hello).unwrap()")
+        ),
+        ["one.rs:main ~ other.rs:main"],
+        "two programs that serve one application are copies"
+    );
+}
+
 /// How many sets of copies two files hold, each read as its crate ships it
 /// or not.
 fn sets(one: &str, one_shipped: bool, other: &str, other_shipped: bool) -> usize {
