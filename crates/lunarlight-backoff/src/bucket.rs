@@ -9,7 +9,7 @@ use serde::de::value::MapAccessDeserializer;
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::breaker::{MOST_INSTANT_MS, instant};
+use crate::breaker::{MOST_INSTANT_MS, instant_ms};
 
 /// How fast requests may go: `burst` at once, and one more each `every`.
 ///
@@ -130,7 +130,7 @@ impl Bucket {
     /// [`full_at_ms`](Self::full_at_ms) says it exactly.
     #[must_use]
     pub fn full_at(&self) -> Timestamp {
-        crate::breaker::timestamp(self.full_at)
+        crate::breaker::at_ms(self.full_at)
     }
 
     /// When it is full again, in milliseconds since 1970, as it is kept:
@@ -162,7 +162,7 @@ impl Bucket {
     pub fn peek(&self, rate: Rate, now: Timestamp, cost: u32) -> Taken {
         let every = rate.every_ms();
         let held = rate.held();
-        let now = instant(now);
+        let now = instant_ms(now);
         if every == 0 {
             return Taken {
                 admitted: true,

@@ -124,7 +124,7 @@ impl Breaker {
     /// request's outcome, which is how a late answer is told from the
     /// trial's.
     pub fn admit(&mut self, trip: &Trip, now: Timestamp) -> Admission {
-        let now = instant(now);
+        let now = instant_ms(now);
         let Some(open_until) = self.open_until else {
             return Admission::of(AdmissionKind::Closed, now);
         };
@@ -158,7 +158,7 @@ impl Breaker {
         if !admission.admitted() {
             return;
         }
-        let now = instant(now);
+        let now = instant_ms(now);
         let trial = self.is_trial(admission);
         match outcome {
             Outcome::Answered => *self = Self::CLOSED,
@@ -208,7 +208,7 @@ impl Breaker {
     /// one holds; [`open_until_ms`](Self::open_until_ms) says it exactly.
     #[must_use]
     pub fn open_until(&self) -> Option<Timestamp> {
-        self.open_until.map(timestamp)
+        self.open_until.map(at_ms)
     }
 
     /// When its pause ends, in milliseconds since 1970, as it is kept:
@@ -224,7 +224,7 @@ impl Breaker {
     /// [`open_until`](Self::open_until) is.
     #[must_use]
     pub fn trial_until(&self) -> Option<Timestamp> {
-        self.trial_until.map(timestamp)
+        self.trial_until.map(at_ms)
     }
 
     /// When the trial that holds it stops holding it, in milliseconds since
@@ -276,7 +276,11 @@ impl Breaker {
 /// `now` in whole milliseconds since 1970, held to the instants a breaker
 /// and a bucket hold: one before 1970 is 1970. The latest timestamp, at the
 /// end of the year 9999, is long before the latest instant.
-pub(crate) fn instant(now: Timestamp) -> u64 {
+///
+/// Public so that a crate that keeps an instant of its own beside a
+/// bucket, a window's start say, keeps it as the bucket does.
+#[must_use]
+pub fn instant_ms(now: Timestamp) -> u64 {
     u64::try_from(now.as_millisecond()).unwrap_or(0)
 }
 
@@ -285,9 +289,11 @@ pub(crate) fn instant(now: Timestamp) -> u64 {
 /// as, alike in every language, since a date in JavaScript holds no finer.
 const LATEST: Timestamp = Timestamp::constant(253_402_207_200, 999_000_000);
 
-/// The instant `ms` milliseconds after 1970, or [`LATEST`] where it is
-/// later.
-pub(crate) fn timestamp(ms: u64) -> Timestamp {
+/// The instant `ms` milliseconds after 1970, or the last whole
+/// millisecond a timestamp holds, at the end of the year 9999, where it is
+/// later: an instant [`instant_ms`] keeps, read back.
+#[must_use]
+pub fn at_ms(ms: u64) -> Timestamp {
     i64::try_from(ms)
         .ok()
         .and_then(|ms| Timestamp::from_millisecond(ms).ok())
@@ -328,7 +334,7 @@ impl Admission {
     /// says it exactly.
     #[must_use]
     pub fn until(self) -> Option<Timestamp> {
-        self.until_ms().map(timestamp)
+        self.until_ms().map(at_ms)
     }
 
     /// The same instant in milliseconds since 1970, exact up to

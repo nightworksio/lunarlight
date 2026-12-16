@@ -39,7 +39,10 @@
 //!
 //! A breaker and a bucket read no clock: each call is handed the time, in
 //! every language, and each is kept as the same JSON in each, so processes
-//! in different languages can keep one in one store.
+//! in different languages can keep one in one store. Each instant is kept
+//! in whole milliseconds since 1970, as [`instant_ms`] writes a timestamp
+//! and [`at_ms`] reads one back, for a crate that keeps an instant of its
+//! own beside them.
 //!
 //! ```
 //! use std::time::Duration;
@@ -68,7 +71,7 @@ mod target;
 mod trip;
 
 pub use backoff::Backoff;
-pub use breaker::{Admission, AdmissionKind, Breaker, MOST_INSTANT_MS, Outcome};
+pub use breaker::{Admission, AdmissionKind, Breaker, MOST_INSTANT_MS, Outcome, at_ms, instant_ms};
 pub use bucket::{Bucket, Rate, Taken};
 pub use draw::share;
 pub use jitter::Jitter;
