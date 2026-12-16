@@ -1,0 +1,188 @@
+{
+  "AUTHORIZATION": {
+    "MOST_BYTES": 16384,
+    "MOST_PARAMETERS": 16
+  },
+  "BASE": {
+    "AUTHORITY_KINDS": [
+      "host",
+      "port"
+    ],
+    "KINDS": [
+      "character",
+      "scheme",
+      "plain",
+      "login",
+      "host",
+      "query",
+      "fragment"
+    ],
+    "LED": "a URL the service led to"
+  },
+  "COOKIE": {
+    "KINDS": [
+      "name",
+      "value",
+      "attribute"
+    ],
+    "MOST_BYTES": 4096,
+    "MOST_HEADER_BYTES": 16384,
+    "MOST_MAX_AGE": 34560000,
+    "SAME_SITE": [
+      "Strict",
+      "Lax",
+      "None"
+    ]
+  },
+  "CREDENTIAL_KINDS": [
+    "empty",
+    "character"
+  ],
+  "FORM_KINDS": [
+    "too_long",
+    "too_many",
+    "repeated"
+  ],
+  "FORWARDING": [
+    "Forwarded",
+    "X-Forwarded-For"
+  ],
+  "HEADER_KINDS": [
+    "name",
+    "value"
+  ],
+  "HOST": {
+    "KINDS": [
+      "empty",
+      "too_long",
+      "empty_label",
+      "label_too_long",
+      "character",
+      "hyphen",
+      "numeric"
+    ],
+    "MOST_BYTES": 253,
+    "MOST_LABEL_BYTES": 63
+  },
+  "IDEMPOTENCY": {
+    "HEADER": "Idempotency-Key",
+    "KINDS": [
+      "empty",
+      "too_long",
+      "character"
+    ],
+    "MOST_BYTES": 255
+  },
+  "JAR": {
+    "KINDS": [
+      "url",
+      "character",
+      "too_long",
+      "domain",
+      "public_suffix",
+      "secure",
+      "overwrite",
+      "same_site",
+      "prefix"
+    ],
+    "PER_KEY": 50,
+    "SCOPES": [
+      "origin",
+      "host"
+    ],
+    "TOTAL": 3000
+  },
+  "LINK": {
+    "KINDS": [
+      "too_long",
+      "too_many",
+      "malformed"
+    ],
+    "MOST_BYTES": 16384,
+    "MOST_LINKS": 64,
+    "MOST_PARAMETERS": 16
+  },
+  "MEDIA": {
+    "FORM": "application/x-www-form-urlencoded",
+    "HTML": "text/html",
+    "JSON": "application/json",
+    "MOST_BYTES": 1024,
+    "OCTET_STREAM": "application/octet-stream",
+    "PROBLEM": "application/problem+json",
+    "TEXT": "text/plain",
+    "XML": "application/xml"
+  },
+  "METHODS": [
+    "GET",
+    "HEAD",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE"
+  ],
+  "NOT_HERE_KINDS": [
+    "host",
+    "origin"
+  ],
+  "PERCENT_KINDS": [
+    "escape",
+    "text"
+  ],
+  "RANGE": {
+    "KINDS": [
+      "unit",
+      "malformed",
+      "number",
+      "backwards",
+      "beyond",
+      "too_many"
+    ],
+    "MOST_RANGES": 100
+  },
+  "STRUCTURED": {
+    "KINDS": [
+      "malformed",
+      "unwritable"
+    ],
+    "MOST_INTEGER": 999999999999999
+  },
+  "TARGET": {
+    "KINDS": [
+      "too_long",
+      "not_origin",
+      "segment",
+      "character",
+      "escape",
+      "control",
+      "needless_escape",
+      "text",
+      "trimmed",
+      "encoded_name"
+    ],
+    "MOST_BYTES": 8000
+  },
+  "TEMPLATE": {
+    "FILL_KINDS": [
+      "missing",
+      "unknown",
+      "repeated",
+      "empty",
+      "dot",
+      "base"
+    ],
+    "KINDS": [
+      "too_long",
+      "relative",
+      "character",
+      "empty_segment",
+      "dot_segment",
+      "unclosed",
+      "unopened",
+      "nested",
+      "name",
+      "repeated",
+      "adjacent"
+    ],
+    "MOST_BYTES": 2048
+  }
+}

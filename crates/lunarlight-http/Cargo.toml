@@ -42,8 +42,9 @@ lunarlight-units.workspace = true
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, a clock a
 # jar's cookies expire by that a test sets, and a poll's cursor read and
-# written as every runner of a poll reads and writes it.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "vectors"] }
+# written as every runner of a poll reads and writes it, and the tables the
+# twins read written.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

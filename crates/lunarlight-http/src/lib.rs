@@ -205,6 +205,8 @@ pub mod target;
 pub mod template;
 
 #[cfg(test)]
+mod tables;
+#[cfg(test)]
 mod testing;
 
 pub use authorization::Authorization;
