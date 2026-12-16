@@ -407,7 +407,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "syn",
             "toml",
             "unicode-segmentation",
-            "url",
             "zeroize",
         ],
     },
@@ -421,7 +420,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "jiff",
             "serde_json",
             "unicode-segmentation",
-            "url",
         ],
     },
     Allows {
