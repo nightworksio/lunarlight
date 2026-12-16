@@ -6,13 +6,17 @@ writes, so that what it writes compiles and says what it was given.
 A generator of SDKs, of typed accessors or of a plugin's code takes
 names and texts from a description someone else wrote, and writes them
 into code in several languages. Each such generator writes the same
-few pieces again, and each gets a different one wrong: a field called
-`type` that does not compile in Rust, a class called `List` that does
-not in PHP, `IPv4` cased two ways in two languages, a description with
-`*/` in it that ends a comment early, a `$` that PHP works out as a
-variable, a right-to-left override that shows a literal backwards. They
-are written once here, for `Language::Rust`, `Language::TypeScript`,
-`Language::Php` and `Language::Python`:
+few pieces again, and each gets a different one wrong:
+
+- a field called `type` that does not compile in Rust;
+- a class called `List` that does not in PHP;
+- `IPv4` cased two ways in two languages;
+- a description with `*/` in it that ends a comment early;
+- a `$` that PHP works out as a variable;
+- a right-to-left override that shows a literal backwards.
+
+They are written once here, for `Language::Rust`,
+`Language::TypeScript`, `Language::Php` and `Language::Python`:
 
 - `words` and `Casing`: a name split into words and joined in any
   case, by one rule for acronyms and digits.
@@ -60,7 +64,7 @@ assert_eq!(
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.
