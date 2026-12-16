@@ -18,7 +18,7 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpResult;
 use ext_php_rs::types::{ZendObject, Zval};
-use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
+use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_rand::{Random, RandomError};
 
 use super::CryptoError;
@@ -86,11 +86,7 @@ pub(crate) fn drawing<T>(
 ) -> PhpResult<T> {
     let random = random.filter(|random| !random.is_null());
     if let Some(random) = random {
-        let randomizer = ClassEntry::try_find("Random\\Randomizer");
-        let object = random
-            .object()
-            .filter(|random| randomizer.is_some_and(|entry| random.instance_of(entry)));
-        object.ok_or_else(|| failure::type_error("a Random\\Randomizer was expected"))?;
+        failure::randomizer(random)?;
     }
     let handed = Handed {
         random: random.map(Zval::shallow_clone),

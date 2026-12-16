@@ -260,6 +260,23 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::type_error())
 }
 
+#[cfg(any(feature = "crypto", feature = "trace"))]
+/// The `Random\Randomizer` `random` is, which a caller hands over to draw
+/// random bytes from: a span's ids, a sealed value's nonce or a key.
+///
+/// # Errors
+///
+/// A `TypeError` where it is anything else.
+pub(crate) fn randomizer(
+    random: &ext_php_rs::types::Zval,
+) -> Result<&ext_php_rs::types::ZendObject, PhpException> {
+    let randomizer = ext_php_rs::zend::ClassEntry::try_find("Random\\Randomizer");
+    random
+        .object()
+        .filter(|random| randomizer.is_some_and(|entry| random.instance_of(entry)))
+        .ok_or_else(|| type_error("a Random\\Randomizer was expected"))
+}
+
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",

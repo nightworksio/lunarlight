@@ -4,7 +4,6 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use ext_php_rs::zend::ClassEntry;
 use lunarlight_bridge::Failure;
 use lunarlight_bridge::trace as bridge;
 use serde_json::{Value, json};
@@ -201,14 +200,7 @@ fn draw(random: Option<&Zval>) -> PhpResult<Vec<u8>> {
     let Some(random) = random.filter(|random| !random.is_null()) else {
         return failure::call("random_bytes", vec![&most]).and_then(|bytes| drawn(&bytes));
     };
-    let randomizer = random
-        .object()
-        .filter(|random| {
-            ClassEntry::try_find("Random\\Randomizer")
-                .is_some_and(|entry| random.instance_of(entry))
-        })
-        .ok_or_else(|| failure::type_error("a Random\\Randomizer was expected"))?;
-    let bytes = randomizer.try_call_method("getBytes", vec![&most])?;
+    let bytes = failure::randomizer(random)?.try_call_method("getBytes", vec![&most])?;
     drawn(&bytes)
 }
 
