@@ -1,0 +1,59 @@
+{
+  "component": "doctor",
+  "case": "said-in-one-sentence",
+  "input": {
+    "name": "acme doctor",
+    "checks": [
+      {
+        "id": "bounds",
+        "title": "Soundness bounds",
+        "status": "warn",
+        "what": "render.fuel is set above its default, so a template may run longer; set it back where nothing needs it.",
+        "means": null,
+        "todo": null,
+        "location": {
+          "file": "app.toml",
+          "line": 4,
+          "column": null
+        },
+        "evidence": []
+      },
+      {
+        "id": "apps",
+        "title": "The App",
+        "status": "fail",
+        "what": "The App acme-bot is refused by the forge: install it on the repository, or name another in [apps].",
+        "means": null,
+        "todo": null,
+        "location": null,
+        "evidence": [
+          {
+            "name": "APP_KEY",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": "layer",
+        "title": "What the layer serves",
+        "status": "fail",
+        "what": "routes.inbox cannot be served on the actions layer: it is served at an endpoint, which this layer has none of.",
+        "means": null,
+        "todo": "Run it on the serverless layer, the first that serves it.",
+        "location": null,
+        "evidence": []
+      }
+    ],
+    "extension": "{\"layer\": \"actions\", \"online\": false, \"gaps\": [{\"key\": \"routes.inbox\", \"first_layer\": \"serverless\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "code_quality": "[{\"description\":\"render.fuel is set above its default, so a template may run longer; set it back where nothing needs it.\",\"check_name\":\"bounds\",\"fingerprint\":\"88dfffadef028f5f63cccc157f53c10e693d35f20419b9582b01637b139bf741\",\"severity\":\"minor\",\"location\":{\"path\":\"app.toml\",\"lines\":{\"begin\":4}}}]",
+      "github": "::warning title=acme doctor%3A Soundness bounds,file=app.toml,line=4::render.fuel is set above its default, so a template may run longer; set it back where nothing needs it.\n::error title=acme doctor%3A The App::The App acme-bot is refused by the forge: install it on the repository, or name another in [apps].%0AAPP_KEY: [REDACTED]\n::error title=acme doctor%3A What the layer serves::routes.inbox cannot be served on the actions layer: it is served at an endpoint, which this layer has none of.%0ARun it on the serverless layer, the first that serves it.\n",
+      "json": "{\"version\":1,\"name\":\"acme doctor\",\"status\":\"fail\",\"checks\":[{\"id\":\"bounds\",\"title\":\"Soundness bounds\",\"status\":\"warn\",\"what\":\"render.fuel is set above its default, so a template may run longer; set it back where nothing needs it.\",\"means\":null,\"todo\":null,\"location\":{\"file\":\"app.toml\",\"line\":4,\"column\":null},\"evidence\":[]},{\"id\":\"apps\",\"title\":\"The App\",\"status\":\"fail\",\"what\":\"The App acme-bot is refused by the forge: install it on the repository, or name another in [apps].\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[{\"name\":\"APP_KEY\",\"value\":null}]},{\"id\":\"layer\",\"title\":\"What the layer serves\",\"status\":\"fail\",\"what\":\"routes.inbox cannot be served on the actions layer: it is served at an endpoint, which this layer has none of.\",\"means\":null,\"todo\":\"Run it on the serverless layer, the first that serves it.\",\"location\":null,\"evidence\":[]}],\"extension\":{\"layer\":\"actions\",\"online\":false,\"gaps\":[{\"key\":\"routes.inbox\",\"first_layer\":\"serverless\"}]}}",
+      "markdown": "## acme doctor: fail\n\n2 failed, 1 warned, 0 ok, 0 skipped\n\n### fail: The App\n\n- id: <code>apps</code>\n- what: The App acme-bot is refused by the forge&#58; install it on the repository, or name another in &#91;apps&#93;.\n- evidence:\n  - <code>APP&#95;KEY</code>: &#91;REDACTED&#93;\n\n### fail: What the layer serves\n\n- id: <code>layer</code>\n- what: routes.inbox cannot be served on the actions layer&#58; it is served at an endpoint, which this layer has none of.\n- todo: Run it on the serverless layer, the first that serves it.\n\n### warn: Soundness bounds\n\n- id: <code>bounds</code>\n- what: render.fuel is set above its default, so a template may run longer; set it back where nothing needs it.\n- at: <code>app.toml&#58;4</code>\n",
+      "sarif": "{\"$schema\":\"https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"acme doctor\",\"rules\":[{\"id\":\"bounds\",\"shortDescription\":{\"text\":\"Soundness bounds\"}},{\"id\":\"apps\",\"shortDescription\":{\"text\":\"The App\"}},{\"id\":\"layer\",\"shortDescription\":{\"text\":\"What the layer serves\"}}]}},\"originalUriBaseIds\":{\"%SRCROOT%\":{\"description\":{\"text\":\"The root of what the doctor looks at, which every file is written from.\"}}},\"columnKind\":\"unicodeCodePoints\",\"results\":[{\"ruleId\":\"bounds\",\"ruleIndex\":0,\"kind\":\"fail\",\"level\":\"warning\",\"message\":{\"text\":\"render.fuel is set above its default, so a template may run longer; set it back where nothing needs it.\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"app.toml\",\"uriBaseId\":\"%SRCROOT%\"},\"region\":{\"startLine\":4}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"88dfffadef028f5f63cccc157f53c10e693d35f20419b9582b01637b139bf741\"}},{\"ruleId\":\"apps\",\"ruleIndex\":1,\"kind\":\"fail\",\"level\":\"error\",\"message\":{\"text\":\"The App acme-bot is refused by the forge: install it on the repository, or name another in \\\\[apps\\\\].\\nAPP_KEY: \\\\[REDACTED\\\\]\"},\"partialFingerprints\":{\"primaryLocationLineHash\":\"ad85a1fe11fd1b8adb9444198a5ebc2822d6f90772217f10f3cd14a61f1a1a3a\"}},{\"ruleId\":\"layer\",\"ruleIndex\":2,\"kind\":\"fail\",\"level\":\"error\",\"message\":{\"text\":\"routes.inbox cannot be served on the actions layer: it is served at an endpoint, which this layer has none of.\\nRun it on the serverless layer, the first that serves it.\"},\"partialFingerprints\":{\"primaryLocationLineHash\":\"6bdb586e8c1cccd93bdfdb03be7feec9f9135ceb38c38b0331a8bf4ff2a0b472\"}}],\"properties\":{\"extension\":{\"layer\":\"actions\",\"online\":false,\"gaps\":[{\"key\":\"routes.inbox\",\"first_layer\":\"serverless\"}]}}}]}",
+      "text": "[warn] bounds: Soundness bounds\n  what:  render.fuel is set above its default, so a template may run longer; set it back where nothing needs it.\n  at:    app.toml:4\n[fail] apps: The App\n  what:  The App acme-bot is refused by the forge: install it on the repository, or name another in [apps].\n  - APP_KEY: [REDACTED]\n[fail] layer: What the layer serves\n  what:  routes.inbox cannot be served on the actions layer: it is served at an endpoint, which this layer has none of.\n  todo:  Run it on the serverless layer, the first that serves it.\n[fail] acme doctor: 2 failed, 1 warned, 0 ok, 0 skipped\n"
+    }
+  }
+}
