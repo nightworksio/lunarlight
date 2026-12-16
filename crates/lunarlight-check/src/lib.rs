@@ -194,9 +194,8 @@
 //! `.forgejo/workflows/` too, and raises the command's version in a wrapper
 //! with each `check-v` release.
 //!
-//! They are the npm package `@nightworksio/lunarlight-check-presets`; a PHP
-//! project takes a file from the commit of Lunarlight it pins, as the
-//! presets' README shows.
+//! They are no package: a project takes a file from the commit of
+//! Lunarlight it pins, as the presets' README shows.
 //!
 //! # What it found
 //!

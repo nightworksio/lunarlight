@@ -1,7 +1,8 @@
 """The presets of lunarlight-check's tools, which a project that builds on
-Lunarlight extends: each read by its own tool's format, the npm package
-carrying every one of them, and the Renovate preset reading Forgejo's
-workflows and the version from the tags check-release.sh publishes under:
+Lunarlight extends: each read by its own tool's format, taken from the
+commit a project pins and claimed as no package, and the Renovate preset
+reading Forgejo's workflows and the version from the tags check-release.sh
+publishes under:
 python3 -m unittest discover .github/scripts"""
 import json
 import pathlib
@@ -55,17 +56,24 @@ class Presets(unittest.TestCase):
                 self.assertTrue(any(pattern.search(path) for pattern in patterns))
         self.assertFalse(any(pattern.search(".forgejo/actions/x/action.yml") for pattern in patterns))
 
-    def test_the_npm_package_carries_every_preset_and_no_composer_package_is_claimed(self):
-        """Composer installs no package from a directory of a repository,
-        so the presets are no Composer package, and none is claimed."""
-        npm = json.loads((PRESETS / "package.json").read_text())
-        self.assertEqual(sorted(npm["files"]), sorted(["README.md", *FILES]))
-        self.assertEqual(sorted(path.name for path in PRESETS.iterdir()),
-                         sorted(["README.md", "package.json", *FILES]))
-        for path in [PRESETS / "README.md", ROOT / "crates/lunarlight-check/README.md",
+    def test_the_presets_are_taken_by_their_commit_and_claimed_as_no_package(self):
+        """npm and Composer install no package from a directory of a
+        repository, and no release publishes one, so none is claimed: a
+        project fetches a file from the commit it pins, and extends it
+        from where it keeps it."""
+        self.assertEqual(sorted(path.name for path in PRESETS.iterdir()), sorted(["README.md", *FILES]))
+        readme = (PRESETS / "README.md").read_text()
+        fetched = re.search(r"https://raw\.githubusercontent\.com/nightworksio/lunarlight/<commit>/"
+                            r"crates/lunarlight-check/presets/(\S+)", readme)
+        self.assertIn(fetched.group(1), FILES)
+        kept = re.search(r"-o (\S+)", readme).group(1)
+        self.assertIn(f'path = "{kept}"', (PRESETS / "gitleaks.toml").read_text())
+        for path in [PRESETS / "README.md", PRESETS / "gitleaks.toml", ROOT / "crates/lunarlight-check/README.md",
                      ROOT / "crates/lunarlight-check/src/lib.rs", ROOT / ".docs/guides/ci-baseline.md"]:
             with self.subTest(path=path.name):
-                self.assertNotIn("Composer package", path.read_text())
+                text = path.read_text()
+                self.assertNotRegex(text, r"(npm|Composer) package|node_modules|lunarlight-check-presets")
+
 
 if __name__ == "__main__":
     unittest.main()

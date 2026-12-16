@@ -248,8 +248,7 @@ and run in a merge request's pipeline and in a branch's where no merge
 request is open.
 
 The configurations of the tools, for a project to extend, are in
-`crates/lunarlight-check/presets`, which is the npm package
-`@nightworksio/lunarlight-check-presets`:
+`crates/lunarlight-check/presets`:
 
 - gitleaks' rules;
 - the nextest profiles the tiers ask for;
@@ -257,9 +256,9 @@ The configurations of the tools, for a project to extend, are in
   `.forgejo/workflows/` too, and raises `LUNARLIGHT_CHECK_VERSION` in a
   wrapper with each `check-v` release.
 
-Composer installs no package from a directory of a repository, so a PHP
-project takes a file from the commit of Lunarlight it pins, as the
-presets' README shows.
+They are no package, since npm and Composer install none from a
+directory of a repository: a project takes a file from the commit of
+Lunarlight it pins, as the presets' README shows.
 
 The `check-wrappers` workflow runs every job of both wrappers over the
 kit's Rust project in `examples/ci`, as a branch's first push, and the

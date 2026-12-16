@@ -1,6 +1,7 @@
 # gitleaks for a project that builds on Lunarlight: gitleaks' own rules
-# over every commit, and nothing allowed. A project extends it from where
-# its package manager put it.
+# over every commit, and nothing allowed. A project takes it from the
+# commit of Lunarlight it pins, keeps it in its own tree, and extends it
+# from there.
 #
 # What a project must allow it allows in its own file, beside the
 # extension: each allowlist names what it lets through, as narrowly as
@@ -8,7 +9,7 @@
 # in its description, so a reader of the history sees the reason.
 #
 #   [extend]
-#   path = "node_modules/@nightworksio/lunarlight-check-presets/gitleaks.toml"
+#   path = ".config/lunarlight/gitleaks.toml"
 #
 #   [[allowlists]]
 #   description = "the key a test signs with, made up for the test and never issued"
