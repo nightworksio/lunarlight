@@ -4,8 +4,9 @@
 //! [`S3Objects`] is `lunarlight-files`' [`Objects`] over a bucket, reached
 //! through any [`Http`] with each request signed by `lunarlight-aws`, so it
 //! needs no SDK and runs wherever something can send a request: a native
-//! process, a Lambda function, a Spin component, a Fastly service. Its
-//! requests and its readings of S3's answers are `lunarlight_aws::s3`'s,
+//! process, a Lambda function, a Spin component, a Fastly service.
+//!
+//! Its requests and its readings of S3's answers are `lunarlight_aws::s3`'s,
 //! held to the shared vectors there. [`S3Files`] is the files port kept in
 //! it, each directory a marker, as `ObjectFiles` keeps them.
 //!
@@ -35,13 +36,14 @@
 //!
 //! # What S3 is asked
 //!
-//! A read is a `GET` of the object, held to its bound; where there is none,
-//! a `HEAD` of its name's marker and of each directory on the way. A write
-//! is a `HEAD` of its directory's marker and of its name's, the markers on
-//! the way put where they are missing, and a `PUT`. A removal is a `HEAD`
-//! and a `DELETE`. A `PUT` and a `DELETE` may be sent again where they went
-//! unanswered, as a client that retries does: each changes nothing the
-//! second time.
+//! - A read is a `GET` of the object, held to its bound; where there is
+//!   none, a `HEAD` of its name's marker and of each directory on the way.
+//! - A write is a `HEAD` of its directory's marker and of its name's, the
+//!   markers on the way put where they are missing, and a `PUT`.
+//! - A removal is a `HEAD` and a `DELETE`.
+//!
+//! A `PUT` and a `DELETE` may be sent again where they went unanswered, as a
+//! client that retries does: each changes nothing the second time.
 //!
 //! The role needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on
 //! the bucket's objects, and `s3:ListBucket` on the bucket: without it, S3
