@@ -25,7 +25,6 @@ base64.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-testkit = { workspace = true, features = ["lease", "limit", "rand"] }
 tokio = { workspace = true, features = ["macros", "rt"] }
-url.workspace = true
 
 [lints]
 workspace = true

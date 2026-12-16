@@ -25,6 +25,7 @@ use std::task::{Context, Poll};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_forge::{Forge, Repository};
+use lunarlight_http::form::{Form, Limits};
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::SecretText;
 use serde_json::{Value, json};
@@ -286,8 +287,10 @@ impl Model {
             None => {}
         }
         let (path, query) = below.split_once('?').unwrap_or((&below, ""));
-        let query: BTreeMap<String, String> = url::form_urlencoded::parse(query.as_bytes())
-            .into_owned()
+        let query: BTreeMap<String, String> = Form::read(query.as_bytes(), Limits::new())
+            .unwrap()
+            .fields()
+            .map(|(name, value)| (name.to_owned(), value.expose().clone()))
             .collect();
         let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
         let graphql = match self.forge {
