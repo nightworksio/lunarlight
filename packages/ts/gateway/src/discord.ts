@@ -17,6 +17,7 @@ import {
     debugQuoted,
     draw,
     longerThan,
+    numbered,
     type Random,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
@@ -402,7 +403,7 @@ export class Dispatch {
     /** How long its data is, in words that agree with the number: `1 byte`, `2 bytes`. */
     #length(): string {
         const length = utf8(this.#data).length;
-        return `${length} ${length === 1 ? 'byte' : 'bytes'}`;
+        return numbered(length, 'byte', 'bytes');
     }
 }
 

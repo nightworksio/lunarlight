@@ -9,7 +9,15 @@
 // `tick` once the time `deadline` names has come.
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
-import { counted, cut, debugQuoted, draw, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    counted,
+    cut,
+    debugQuoted,
+    draw,
+    numbered,
+    type Random,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import {
     Credential,
     type HttpRequest,
@@ -307,7 +315,7 @@ export class Envelope {
     /** How long its payload is, in words that agree with the number: `1 byte`, `2 bytes`. */
     #length(): string {
         const length = utf8(this.#payload).length;
-        return `${length} ${length === 1 ? 'byte' : 'bytes'}`;
+        return numbered(length, 'byte', 'bytes');
     }
 }
 
