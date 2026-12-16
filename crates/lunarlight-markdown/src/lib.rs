@@ -42,11 +42,13 @@
 //! The tree is `markdown-rs`'s, re-exported as [`mdast`] and [`unist`], so
 //! a caller matches on it without a dependency of its own. `markdown-rs` is
 //! the one parser in Rust that reads `CommonMark`, GFM and MDX with the
-//! bytes of every node and builds for wasm. It stops the process on some
-//! documents rather than refuse them, and on wasm that cannot be caught:
-//! [`parse`] refuses each such document before the parser sees it, and a
-//! fuzz target holds it to that. Its time grows faster than the text for
-//! some shapes, so [`Limits`] bound the size and the depth of what is read.
+//! bytes of every node and builds for wasm.
+//!
+//! It stops the process on some documents rather than refuse them, and on
+//! wasm that cannot be caught: [`parse`] refuses each such document before
+//! the parser sees it, and a fuzz target holds it to that. Its time grows
+//! faster than the text for some shapes, so [`Limits`] bound the size and
+//! the depth of what is read.
 //!
 //! An [`Error`] says what is wrong and where, and never quotes the
 //! document. With the `problem` feature, which is off by default, it
