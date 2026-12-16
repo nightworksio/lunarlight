@@ -1,12 +1,9 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::task::Poll;
 
 use http::header::{AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER};
 use http::{Method, Request, StatusCode};
-use lunarlight_port::poll_once;
-use serde_json::Value;
 
 use crate::testing::{answered, kind, listening};
 use crate::{App, Cors, Peer};
@@ -326,10 +323,13 @@ fn a_request_refused_past_the_router_carries_what_its_cors_says_of_it() {
 #[cfg(feature = "limit")]
 mod limits {
     use std::sync::Mutex;
+    use std::task::Poll;
     use std::time::Duration;
 
+    use lunarlight_port::poll_once;
     use lunarlight_store::{Kv, Limit, Limiter, Pair, Rate, Stamped, StoreError, Versionstamp};
     use lunarlight_testkit::{FakeClock, FakeKv};
+    use serde_json::Value;
 
     use super::*;
     use crate::{Fails, Line, RateLimits};
