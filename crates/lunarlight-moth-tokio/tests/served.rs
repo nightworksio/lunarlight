@@ -405,7 +405,7 @@ mod served {
     #[tokio::test]
     async fn the_queues_are_polled_while_it_serves() {
         let (host, _) = opened(Backend::Memory).await;
-        assert_eq!(polled(host, &[("a", 1), ("b", 2)]).await, [1, 2]);
+        assert_eq!(Box::pin(polled(host, &[("a", 1), ("b", 2)])).await, [1, 2]);
     }
 
     #[tokio::test]
@@ -688,6 +688,6 @@ mod served {
         let backend = Backend::from_address(Secret::named(DATABASE_URL, address)).unwrap();
         let (host, _) = opened(backend).await;
         assert_eq!(host.store().dialect(), Dialect::Postgres);
-        assert_eq!(polled(host, &[("a", 1), ("b", 2)]).await, [1, 2]);
+        assert_eq!(Box::pin(polled(host, &[("a", 1), ("b", 2)])).await, [1, 2]);
     }
 }
