@@ -21,7 +21,11 @@ use std::fmt;
 use std::io;
 use std::process::Output;
 
-#[cfg(all(feature = "egress", feature = "http", target_family = "wasm"))]
+#[cfg(all(
+    feature = "egress",
+    feature = "http",
+    any(test, target_family = "wasm")
+))]
 mod egress;
 
 #[cfg(all(feature = "egress", feature = "http", target_family = "wasm"))]

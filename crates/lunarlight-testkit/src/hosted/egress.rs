@@ -4,7 +4,9 @@
 //! serves.
 //!
 //! Every such host runs a component built for wasm, and nothing serves the
-//! suite where a test runs natively, so it is built for wasm alone.
+//! suite where a test runs natively, so it is built for wasm, and for this
+//! crate's own tests, which hold what the suite asks to a host that answers
+//! nothing as the service would.
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
@@ -15,12 +17,19 @@ use lunarlight_secret::{Secret, SecretText};
 
 use super::said;
 
-/// How long a service is waited for that never answers to the end.
-const BRIEF: Duration = Duration::from_millis(400);
+/// How long a service is waited for that never answers to the end. It is
+/// some time, so the second that stands in for none is never taken.
+const BRIEF: Timeout = match Timeout::new(Duration::from_millis(400)) {
+    Ok(brief) => brief,
+    Err(_) => Timeout::seconds::<1>(),
+};
 
 /// How long a service is waited for that answers at a pace too slow to
 /// fill [`Policy::MOST_BODY_BYTES`] in it.
-const BRIEFER: Duration = Duration::from_millis(100);
+const BRIEFER: Timeout = match Timeout::new(Duration::from_millis(100)) {
+    Ok(briefer) => briefer,
+    Err(_) => Timeout::seconds::<1>(),
+};
 
 /// A body of a mebibyte, which is sent whole, and read up to.
 const MEBIBYTE: usize = 1_048_576;
@@ -103,19 +112,12 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
     }
 
     /// The policy that waits `total` for a request and reads as much as
-    /// any policy may, or none, named as a failure, where `total` is no
-    /// timeout.
-    fn within(&mut self, total: Duration) -> Option<Policy> {
-        match Timeout::new(total) {
-            Ok(total) => Some(Policy {
-                total: Some(total),
-                body_most: Policy::MOST_BODY_BYTES,
-                ..Policy::STANDARD.outward(Outward::InternalAllowed)
-            }),
-            Err(refused) => {
-                self.failures.push(format!("{total:?}: {refused}"));
-                None
-            }
+    /// any policy may.
+    fn within(total: Timeout) -> Policy {
+        Policy {
+            total: Some(total),
+            body_most: Policy::MOST_BODY_BYTES,
+            ..Policy::STANDARD.outward(Outward::InternalAllowed)
         }
     }
 
@@ -146,16 +148,16 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
     }
 
     async fn exchanged(&mut self, client: &H) {
-        let token = Credential::new(Secret::named("TOKEN", ["hunter", "2"].concat()));
-        let Ok(token) = token else {
-            return self.check("a token a header carries", "refused", "taken");
-        };
+        // A token no header could carry is sent with none, which the
+        // service's echo shows.
+        let token = Credential::new(Secret::named("TOKEN", ["hunter", "2"].concat())).ok();
         for method in [Method::Post, Method::Put, Method::Patch, Method::Delete] {
             let request = Request {
                 method,
                 ..self.get("echo?a=b%20c#part")
             };
-            let answered = client.send(request.bearer(&token).body("{}")).await;
+            let request = token.iter().fold(request, Request::bearer);
+            let answered = client.send(request.body("{}")).await;
             let said = format!("201 {method} /echo?a=b%20c Bearer hunter2 2 {{}}");
             self.check("a request as given", &came(&answered), &said);
             let headers = answered
@@ -216,10 +218,7 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         let much = endless.at_most(MEBIBYTE);
         self.sent(client, much, "200 [too long]").await;
 
-        let Some(within) = self.within(BRIEF) else {
-            return Ok(());
-        };
-        let brief = (self.client)(within)?;
+        let brief = (self.client)(Self::within(BRIEF))?;
         for path in ["silent", "dripping", "stalled"] {
             self.sent(&brief, self.get(path), "timed_out").await;
         }
@@ -229,19 +228,13 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         // It always has more to read, and is given up all the same. It comes
         // at a pace that cannot reach the ceiling within the time, so that
         // what ends it is the time, on a host of any speed.
-        let Some(within) = self.within(BRIEFER) else {
-            return Ok(());
-        };
-        let brief = (self.client)(within)?;
+        let brief = (self.client)(Self::within(BRIEFER))?;
         let torrent = self.get("torrent").at_most(Policy::MOST_BODY_BYTES);
         self.sent(&brief, torrent, "timed_out").await;
         // A waiting call has no total, and what never answers and what
         // stops between two parts are given up on at its idle all the same.
-        let Some(within) = self.within(BRIEF) else {
-            return Ok(());
-        };
-        let quiet = within.longest_wait();
-        let waiting = (self.client)(within.idle(quiet).without_total())?;
+        let waiting = Self::within(BRIEF).idle(BRIEF).without_total();
+        let waiting = (self.client)(waiting)?;
         for path in ["silent", "stalled"] {
             self.sent(&waiting, self.get(path), "timed_out").await;
         }
@@ -277,3 +270,6 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         self.sent(client, broken, "unsendable").await;
     }
 }
+
+#[cfg(test)]
+mod tests;
