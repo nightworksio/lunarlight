@@ -68,9 +68,11 @@ lunarlight-redact = { path = "../../crates/lunarlight-redact" }
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]
 fastly = { version = "=0.13.3", default-features = false }
 
-# The port the example's handlers read and write its KV store through.
+# The port the example's handlers read and write its KV store through, and
+# the limiter the rate limit of the application every host is held to
+# keeps its buckets with.
 [dev-dependencies]
-lunarlight-store = { path = "../../crates/lunarlight-store" }
+lunarlight-store = { path = "../../crates/lunarlight-store", features = ["limit"] }
 # Doctor's report behind an operator's bearer token, checked in HMAC.
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
 lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
