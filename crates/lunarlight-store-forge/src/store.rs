@@ -545,10 +545,11 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
         let flow = self.repository.api().graphql(query, variables);
         match run(flow, &self.http).await {
-            Ok(answered) => Ok(answered.data().map_or_else(
-                || vec![None; asked.len()],
-                |data| graphql::read(self.repository.forge(), data, asked),
-            )),
+            // A query answered with no data is refused, so an answer holds
+            // some; were it none, each file would be read through REST.
+            Ok(answered) => Ok(answered.data().map_or(vec![None; asked.len()], |data| {
+                graphql::read(self.repository.forge(), data, asked)
+            })),
             Err(error) => {
                 let failed = failed(error);
                 if failed.failed() == FailedKind::Unavailable {

@@ -1,6 +1,8 @@
 //! The store against the model of the forges in `model.rs`.
 
-use lunarlight_forge::{Api, Change, Forge, Limits, Repository, Revision, Token, public_api, run};
+use lunarlight_forge::{
+    Api, Change, Forge, Limits, MOST_CHANGED, Repository, Revision, Token, public_api, run,
+};
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::Secret;
 use lunarlight_store::{FailedKind, Kv as _, Pair, StoreError, Versionstamp};
@@ -694,6 +696,24 @@ async fn an_import_writes_many_values_a_commit_and_leaves_those_held() {
         let again = kv.import(pairs).await.unwrap();
         assert!(again.iter().all(Option::is_none), "{forge:?}");
         assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_import_of_as_many_values_as_a_commit_takes_is_one_commit() {
+    for forge in [Forge::GitHub, Forge::Forgejo] {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let pairs: Vec<Pair> = (0..MOST_CHANGED)
+            .map(|at| Pair {
+                key: vec!["k".to_owned(), at.to_string()],
+                value: b"1".to_vec(),
+            })
+            .collect();
+        let commits = model.messages().len();
+        assert_eq!(kv.import(pairs).await.unwrap().len(), MOST_CHANGED);
+        assert_eq!(model.messages().len() - commits, 1, "{forge:?}");
     }
 }
 

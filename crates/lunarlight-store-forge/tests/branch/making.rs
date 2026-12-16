@@ -180,6 +180,24 @@ async fn a_branch_the_forge_does_not_make_there_is_refused() {
     }
 }
 
+#[tokio::test]
+async fn a_branch_the_forge_refuses_to_make_is_refused_as_it_said() {
+    // Refused as no conflict, and as nothing the forge cannot do, the
+    // branch is not read again.
+    let repository = repository(Forge::GitLab, 100);
+    let model = Model::new(&repository).empty();
+    let kv = store(&model, repository, 7);
+    model.failing_write(403);
+    let refused = kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Refused);
+    let asked = model.asked();
+    assert!(
+        asked.last().is_some_and(|last| last.starts_with("POST ")),
+        "{asked:?}"
+    );
+    assert_eq!(model.messages(), Vec::<String>::new());
+}
+
 #[test]
 fn a_first_commit_no_branch_can_begin_with_is_refused() {
     let repository = repository(Forge::GitHub, 100);
