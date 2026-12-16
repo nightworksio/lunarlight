@@ -4,12 +4,15 @@ Above the layers: every Lunarlight component in one dependency, each
 under its short name.
 
 The components are crates of their own, and an application can take any
-of them alone. This crate is a convenience over them, not a requirement:
-it holds no code, and re-exports each component behind a Cargo feature
-of the component's short name, so `lunarlight::redact` is
-`lunarlight-redact` and `lunarlight::egress_reqwest` is
-`lunarlight-egress-reqwest`. A component is the same crate whether it is
-taken alone or through here.
+of them alone.
+
+This crate is a convenience over them, not a requirement: it holds no
+code, and re-exports each component behind a Cargo feature of the
+component's short name,
+
+so `lunarlight::redact` is `lunarlight-redact` and
+`lunarlight::egress_reqwest` is `lunarlight-egress-reqwest`. A component
+is the same crate whether it is taken alone or through here.
 
 ## Everything by default, a variant on request
 
@@ -38,8 +41,10 @@ its adapters, so each builds for `wasm32-unknown-unknown` and
 An adapter is a feature like a component. `crypto-native`,
 `egress-reqwest`, `egress-tokio`, `store-postgres` and `store-sqlite`
 reach a runtime or a C library that no wasm32 target has, so they are
-compiled off wasm32 alone and the default builds on every target. The
-adapters of Workers and of Spin are empty off their host.
+compiled off wasm32 alone and the default builds on every target.
+
+The adapters of Workers and of Spin are empty off their host.
+
 `lunarlight-egress-fastly` and `lunarlight-store-fastly-kv` are each a
 workspace of its own and are taken alone, and `lunarlight-testkit` is
 only ever a dev-dependency, so none of them is here.
