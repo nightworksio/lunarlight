@@ -138,6 +138,12 @@ fn trimmed(events: &mut [Event]) {
             first = first.or(Some((index, code)));
             last = Some((index, code));
         }
+        // A link's end writes its target, so the text before it is not at
+        // the end of the part, even where the link has no text of its own:
+        // `a [](u)` keeps the space before `u`.
+        if matches!(event, Event::End(End::Link)) {
+            last = Some((index, code));
+        }
     }
     if let Some((index, false)) = first {
         edge(events.get_mut(index), |text| {
@@ -358,13 +364,19 @@ fn unlinked(piece: &Piece) -> Option<Piece> {
             }
             // A piece is never cut within a link, so its end closes the
             // link it opened.
-            // A link of no text is its target alone: the space before it
-            // is at the piece's edge, where a part leaves it out.
+            // The target follows a space, but one the text before it
+            // already ends in: a link of no text after `a ` is `a url`. A
+            // space at the piece's edge is one a part leaves out.
             Event::End(End::Link) => {
                 if let Some((url, text)) = link.take()
                     && text != url
                 {
-                    events.push(Event::Text(format!(" {url}")));
+                    let spaced = matches!(
+                        events.last(),
+                        Some(Event::Text(before)) if before.ends_with([' ', '\n'])
+                    );
+                    let space = if spaced { "" } else { " " };
+                    events.push(Event::Text(format!("{space}{url}")));
                 }
             }
             event => {

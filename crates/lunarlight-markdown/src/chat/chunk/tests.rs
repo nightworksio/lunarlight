@@ -605,3 +605,27 @@ fn under_the_last_resort_every_part_fits_but_a_character_of_its_own() {
         }
     }
 }
+
+/// A link of no text is written as its target, after the space before it:
+/// the space is not at the end of the part, nor written twice where the
+/// link is written as text. The first is what was found.
+#[test]
+fn a_link_of_no_text_keeps_one_space_before_it() {
+    let markdown = "a [](https://example.org/n)";
+    assert_eq!(
+        cut_anyway(markdown, &room(plain(), 24, 24)),
+        ["a https://example.org/n"]
+    );
+    assert_eq!(
+        cut_anyway(markdown, &room(plain(), 20, 20)),
+        ["a https://example.or", "g/n"]
+    );
+    assert_eq!(
+        cut_anyway(markdown, &room(piped(), 26, 26)),
+        ["a <https://example.org/n>"]
+    );
+    assert_eq!(
+        cut_anyway("a\n[](https://example.org/n)", &room(plain(), 23, 23)),
+        ["a\nhttps://example.org/n"]
+    );
+}
