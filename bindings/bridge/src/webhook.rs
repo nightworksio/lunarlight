@@ -71,6 +71,21 @@
 //! implementation of them, which answers at once: each engine's future is
 //! polled once, and is ready.
 
+// A build without a part has none of its functions, so their names link
+// to the list of what each feature carries.
+#![cfg_attr(
+    not(feature = "webhook-id-token"),
+    doc = "",
+    doc = "[`check_id_token`]: crate#the-surface",
+    doc = "[`screen_id_token`]: crate#the-surface",
+    doc = "[`check_bot_framework`]: crate#the-surface"
+)]
+#![cfg_attr(
+    not(feature = "webhook-sign"),
+    doc = "",
+    doc = "[`sign`]: crate#the-surface"
+)]
+
 #[cfg(feature = "webhook-id-token")]
 mod id_token;
 #[cfg(feature = "webhook-sign")]
