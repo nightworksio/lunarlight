@@ -1,5 +1,7 @@
 // Why a text is not a schedule or a quiet window.
 
+import { numbered } from '@nightworksio/lunarlight-bytes';
+
 /** A field of a cron expression, by where it stands, under the name it has in every language. */
 export type Field = 'minute' | 'hour' | 'day' | 'month' | 'weekday';
 
@@ -44,7 +46,7 @@ const SAYS: Readonly<
 > = {
     too_long: () => 'the text is longer than 1024 bytes',
     fields: (_, __, ___, found) =>
-        `the expression has ${String(found)} ${found === 1 ? 'field' : 'fields'} where it needs five`,
+        `the expression has ${numbered(found, 'field', 'fields')} where it needs five`,
     shortcut: () => 'the shortcut is none of @hourly, @daily, @weekly and @monthly',
     name: (field) => `the ${field} field names a word where it needs a number`,
     special: (field) => `the ${field} field holds L, W, # or ?, which this cron does not read`,
