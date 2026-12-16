@@ -17,7 +17,8 @@
 # build packs under any TAG, and publish says what it would release.
 #
 # A release made by a workflow's own token starts no workflow, so release.yml,
-# which builds what the components' releases attach, never runs for it.
+# which builds what the components' releases attach, never runs for it, and
+# each of its jobs passes over a check-v release made by hand.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."

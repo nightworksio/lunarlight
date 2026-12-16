@@ -51,6 +51,22 @@ class Branches(unittest.TestCase):
                 self.assertEqual(tags and [tag.strip('"') for tag in tags.group(1).split(", ")],
                                  TAGGED.get(path.stem))
 
+    def test_no_job_of_the_components_releases_runs_for_a_tag_of_another_workflow(self):
+        """A release made by hand for a tag TAGGED names, which another
+        workflow releases, starts release.yml too: each of its jobs passes
+        over it."""
+        text = (ROOT / ".github/workflows/release.yml").read_text()
+        jobs = re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", text.split("\njobs:\n", 1)[1])
+        self.assertTrue(jobs)
+        for name, body in jobs:
+            condition = re.search(r"(?m)^    if: \$\{\{ (.*) \}\}$", body)
+            with self.subTest(job=name):
+                self.assertIsNotNone(condition)
+                for tags in TAGGED.values():
+                    for tag in tags:
+                        self.assertIn(f"!startsWith(github.event.release.tag_name, '{tag.rstrip('*')}')",
+                                      condition.group(1))
+
     def test_a_workflow_s_paths_are_those_of_the_push_to_main(self):
         for workflow in PATHS:
             block = re.search(r"(?ms)^  push:\n(.*?)(?=^  \S|\Z)", on(ROOT / f".github/workflows/{workflow}.yml"))

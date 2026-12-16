@@ -12,6 +12,11 @@
 # uploaded, from 0.1.0 (the job pypi), and the Go module, which its own
 # repository takes from 0.1.0 (the job go-publish).
 #
+# A check-v<version> tag is lunarlight-check's, which check-release.yml
+# releases: every job here passes over its release, should one be made by
+# hand, so a release of the command never builds what the components'
+# releases attach.
+#
 # Every night, and when started by hand, the same is built from main and
 # packed, and nothing is attached (release.sh's DRY_RUN), so a build a
 # release needs is known to work before a release is cut.
@@ -41,6 +46,7 @@ env:
 
 jobs:
   ext:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') }}
     name: ext-lunarlight ${{ matrix.php }} ${{ matrix.ts }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -84,6 +90,7 @@ jobs:
           subject-path: ${{ steps.built.outputs.archive }}
 
   wasm:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -112,7 +119,7 @@ jobs:
   # The dependencies of every manifest and lockfile, as GitHub's dependency
   # graph reads them, in SPDX, attached as lunarlight-<tag>.spdx.json.
   sbom:
-    if: github.event_name == 'release'
+    if: ${{ github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'check-v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -132,6 +139,7 @@ jobs:
   # on x64, each against the stable ABI of Python 3.11, by the maturin
   # .github/tools.json pins (python-wheel.sh).
   python-wheels:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') }}
     name: wheel ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -176,6 +184,7 @@ jobs:
   # The extension's source distribution, by maturin, and each package's
   # wheel and source distribution, by uv, which are Python alone.
   python-packages:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -212,7 +221,7 @@ jobs:
   # says `Private :: Do Not Upload`, which PyPI refuses to take, and this
   # job uploads only where none says it.
   pypi:
-    if: github.event_name == 'release'
+    if: ${{ github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'check-v') }}
     needs: [python-wheels, python-packages]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -248,6 +257,7 @@ jobs:
   # their tests, the engine built from the tag, which the tests answer the
   # vectors with first, and the licence, kept as an artifact.
   go-module:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -282,7 +292,7 @@ jobs:
   # no crate is published before it: version.go says 0.0, and this job
   # pushes only where it says another.
   go-publish:
-    if: github.event_name == 'release'
+    if: ${{ github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'check-v') }}
     needs: go-module
     runs-on: ubuntu-latest
     timeout-minutes: 10
