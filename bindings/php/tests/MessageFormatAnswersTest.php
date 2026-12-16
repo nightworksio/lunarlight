@@ -12,7 +12,9 @@ use Lunarlight\MessageFormat\PluralRules;
 use Lunarlight\MessageFormat\Sample;
 use Lunarlight\MessageFormat\Unevaluable;
 use Lunarlight\MessageFormat\Unreadable;
+use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
+use ReflectionClassConstant;
 
 /**
  * What each of the extension's messageformat classes answers, held to the value: a number as it is
@@ -22,6 +24,26 @@ use PHPUnit\Framework\TestCase;
  */
 final class MessageFormatAnswersTest extends TestCase
 {
+    public function testTheBoundsAreTheCratesOwn(): void
+    {
+        $tables = Tables::of('messageformat');
+        $bounds = [
+            'MESSAGE_MOST_BYTES' => [Message::class, 'MOST_BYTES'],
+            'MESSAGE_MOST_DEPTH' => [Message::class, 'MOST_DEPTH'],
+            'FORMATTER_MOST_BYTES' => [Formatter::class, 'MOST_BYTES'],
+            'FORMATTER_MOST_CALLS' => [Formatter::class, 'MOST_CALLS'],
+            'PLURAL_FORMS_MOST_BYTES' => [PluralForms::class, 'MOST_BYTES'],
+            'PLURAL_FORMS_MOST_NODES' => [PluralForms::class, 'MOST_NODES'],
+            'PLURAL_FORMS_MOST_DEPTH' => [PluralForms::class, 'MOST_DEPTH'],
+            'PLURAL_FORMS_MOST_FORMS' => [PluralForms::class, 'MOST_FORMS'],
+            'PLURAL_FORMS_EVALUATED_DEPTH' => [PluralForms::class, 'EVALUATED_DEPTH'],
+        ];
+        foreach ($bounds as $name => [$class, $constant]) {
+            self::assertArrayHasKey($name, $tables);
+            self::assertSame($tables[$name], new ReflectionClassConstant($class, $constant)->getValue(), $name);
+        }
+    }
+
     public function testANumberIsWrittenAsItWasGiven(): void
     {
         self::assertSame(['1.50', '-20000000'], [(string) Number::of('1.50'), (string) new Number('-2e7')]);

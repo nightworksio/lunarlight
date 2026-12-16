@@ -61,6 +61,21 @@ pub struct PluralForms(bridge::PluralForms);
 
 #[php_impl]
 impl PluralForms {
+    /// The longest expression that is read, in bytes.
+    const MOST_BYTES: i64 = 1024;
+
+    /// The most nodes an expression has.
+    const MOST_NODES: i64 = 256;
+
+    /// How deep an expression is nested, at most.
+    const MOST_DEPTH: i64 = 32;
+
+    /// The most forms a header names.
+    const MOST_FORMS: i64 = 6;
+
+    /// How deep an evaluation goes before it stops.
+    const EVALUATED_DEPTH: i64 = 100;
+
     /// The value of a `Plural-Forms` field, `nplurals=N; plural=EXPR;`.
     ///
     /// # Errors

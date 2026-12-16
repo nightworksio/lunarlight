@@ -29,6 +29,12 @@ namespace Lunarlight\MessageFormat {
 
     final class Message
     {
+        /** The longest message that is read, in bytes. */
+        public const int MOST_BYTES = 65_536;
+
+        /** How deep messages within a message are nested, at most. */
+        public const int MOST_DEPTH = 32;
+
         /** @throws Unreadable|ValueError */
         public static function parse(#[SensitiveParameter] string $text, string $syntax = 'mf2'): self {}
 
@@ -118,6 +124,12 @@ namespace Lunarlight\MessageFormat {
 
     final class Formatter
     {
+        /** How many bytes of values are written before the rest are left out. */
+        public const int MOST_BYTES = 1_048_576;
+
+        /** How many times one message calls the application's functions; a call past it is `too_many_calls`. */
+        public const int MOST_CALLS = 64;
+
         /**
          * `$functions` are the application's own, by their names: a `MessageFunction`, or a callable
          * that only formats.
@@ -206,6 +218,21 @@ namespace Lunarlight\MessageFormat {
 
     final class PluralForms
     {
+        /** The longest expression that is read, in bytes. */
+        public const int MOST_BYTES = 1024;
+
+        /** The most nodes an expression has. */
+        public const int MOST_NODES = 256;
+
+        /** How deep an expression is nested, at most. */
+        public const int MOST_DEPTH = 32;
+
+        /** The most forms a header names. */
+        public const int MOST_FORMS = 6;
+
+        /** How deep an evaluation goes before it stops. */
+        public const int EVALUATED_DEPTH = 100;
+
         /** @throws Unreadable */
         public static function parse(#[SensitiveParameter] string $value): self {}
 

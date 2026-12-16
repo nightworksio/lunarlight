@@ -182,6 +182,12 @@ pub struct Message(bridge::Message);
 
 #[php_impl]
 impl Message {
+    /// The longest message that is read, in bytes.
+    const MOST_BYTES: i64 = 65_536;
+
+    /// How deep messages within a message are nested, at most.
+    const MOST_DEPTH: i64 = 32;
+
     /// The message `text` writes, in `syntax`: `mf1` or `mf2`.
     ///
     /// # Errors
@@ -275,6 +281,13 @@ pub struct Formatter {
 
 #[php_impl]
 impl Formatter {
+    /// How many bytes of values are written before the rest are left out.
+    const MOST_BYTES: i64 = 1_048_576;
+
+    /// How many times one message calls the application's functions: a
+    /// call past it is not made, and is a `too_many_calls` error.
+    const MOST_CALLS: i64 = 64;
+
     /// A formatter for `locale`. With `isolate`, the characters are written
     /// that keep the direction of a value from moving the text around it;
     /// where it is `null` they are, in MF2 and not in MF1. `functions` are
