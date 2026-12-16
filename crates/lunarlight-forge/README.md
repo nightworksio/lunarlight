@@ -69,28 +69,31 @@ What is here:
   branch protection and rulesets together; and `Keeping` keeps a
   comment up to date, found by a marker it carries and the account that
   wrote it, and edited in place, or made where there is none.
-- The rest of a repository and of its owner: `Tag`s, listed, or read
-  one at a time by `Tagging`, which follows an annotated tag to its
-  commit; `Milestone`s; GitHub's and GitLab's `Deployment`s, and a
-  GitHub deployment's `DeploymentStatus`es, each read into one
-  `DeploymentState`; CI `Variable`s, listed, read and written, kept
-  as `VariableOptions` say on GitLab, a value shown by its length
-  alone; a run or a job started again, as an
-  `Acting` that reads only whether the forge did it; a pull request
-  handed to its merge queue or taken out of it by `Queueing`, and the
-  `QueueEntry`s that wait in a branch's queue, each read into one
-  `QueueState`; and the alerts of a repository's security tools,
-  GitHub's code scanning, Dependabot and secret scanning alerts and
-  GitLab's vulnerabilities, as one `List`, each an `Alert` read into
-  one `AlertTool`, `AlertState` and `Severity`, a secret's value
-  never read. An `Owner`, an organization, a GitLab group or a user,
-  lists its `OwnedRepository`s, each of one `Visibility`, its
-  `Package`s and its `Activity`. GitHub's merge queue, GitHub's and
-  GitLab's listings of an owner's repositories and GitLab's
+- The rest of a repository: `Tag`s, listed, or read one at a time by
+  `Tagging`, which follows an annotated tag to its commit;
+  `Milestone`s; GitHub's and GitLab's `Deployment`s, and a GitHub
+  deployment's `DeploymentStatus`es, each read into one
+  `DeploymentState`.
+- CI `Variable`s, listed, read and written, kept as
+  `VariableOptions` say on GitLab, a value shown by its length alone;
+  and a run or a job started again, as an `Acting` that reads only
+  whether the forge did it.
+- A merge queue: a pull request handed to it or taken out of it by
+  `Queueing`, and the `QueueEntry`s that wait in a branch's queue,
+  each read into one `QueueState`.
+- The alerts of a repository's security tools, GitHub's code scanning,
+  Dependabot and secret scanning alerts and GitLab's vulnerabilities, as
+  one `List`. Each is an `Alert` read into one `AlertTool`,
+  `AlertState` and `Severity`, a secret's value never read.
+- An `Owner`, an organization, a GitLab group or a user, lists its
+  `OwnedRepository`s, each of one `Visibility`, its `Package`s and
+  its `Activity`.
+- GraphQL where a forge answers only there: GitHub's merge queue,
+  GitHub's and GitLab's listings of an owner's repositories and GitLab's
   vulnerabilities are asked through each forge's GraphQL API, with the
   same token, a connection a page at a time by the cursor each page ends
-  at. A refusal a GraphQL answer lists is `Kind::Declined`, and one
-  that is the rate limit's, which GitHub answers with `200`, is
+  at. A refusal a GraphQL answer lists is `Kind::Declined`. One that
+  is the rate limit's, which GitHub answers with `200`, is
   `Kind::RateLimited`, told by the error's type
   `GRAPHQL_RATE_LIMITED` where `GRAPHQL_RATE_LIMITED_AT` says.
 - Pull requests past opening one: a `PullRequest` read in detail,
@@ -137,7 +140,7 @@ What is here:
   `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` read in that
   order, as Forgejo and Gitea send GitHub's header too and Forgejo
   Gitea's; GitLab's `Push Hook` and `Tag Push Hook` are both a push.
-  Its body is read within `EventLimits` into an `Event`: a `Push`
+- A delivery's body, read within `EventLimits` into an `Event`: a `Push`
   with its reference, the commits before and after, its
   `PushedCommit`s, every path they changed, and whether the forge cut
   the list short, as GitHub, which lists at most `GITHUB_PUSHED` and
@@ -163,25 +166,29 @@ What is here:
 
 A write is refused as a `Kind::Conflict` where the branch does not
 hold what it expects, as each forge tells by its own statuses, and
-nothing is written. A blob sha is the hash of a file's content, so a
-file written back as it was carries the sha it had before: a caller that
-must tell every write from every other writes something new into each,
-such as a count or a random id beside its value. GitLab compares the
-last commit that changed a file in place of its sha, and GitHub takes
-several files only through its Git data API, which compares each at the
-branch's head and moves the branch on from that head alone. A file's
-content is sent as a sealed body, shown by its length alone, and no
-`Debug` shows it.
+nothing is written.
+
+A blob sha is the hash of a file's content, so a file written back as it
+was carries the sha it had before. A caller that must tell every write
+from every other writes something new into each, such as a count or a
+random id beside its value.
+
+GitLab compares the last commit that changed a file in place of its sha.
+GitHub takes several files only through its Git data API, which compares
+each at the branch's head and moves the branch on from that head alone.
+A file's content is sent as a sealed body, shown by its length alone, and
+no `Debug` shows it.
 
 A listing follows each page's `Link` to the next, as RFC 8288 writes it,
-only below the API it was asked of, where its token may go; a link
+only below the API it was asked of, where its token may go. A link
 anywhere else is refused as `Kind::Elsewhere`, or ends the listing
-there as one not whole where `Limits::stop_outside` asks. A rate limit
-reached is told from a token refused, as GitHub answers both with `403`,
-and says when it resets. A refusal keeps what the forge said of it, with
-anything that reads as a credential withheld, and a token is held as a
-secret, so no `Debug` or error shows one. An error says what went wrong
-by its `Kind`.
+there as one not whole where `Limits::stop_outside` asks.
+
+A rate limit reached is told from a token refused, as GitHub answers
+both with `403`, and says when it resets. A refusal keeps what the forge
+said of it, with anything that reads as a credential withheld, and a
+token is held as a secret, so no `Debug` or error shows one. An error
+says what went wrong by its `Kind`.
 
 Whether a delivery came from its forge is `lunarlight-webhook`'s to
 verify, and a delivery is read once it is: its headers name the forge,
