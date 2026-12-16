@@ -23,7 +23,8 @@ const back = lines.offset(new Position(line, column), 'utf16');
   UTF-8 into a line and a column, `offset` turns them back, `line(n)`
   is a line's bytes with and without its line end, and `lineOf` is the
   line an offset is on. `split` and `lineOf` answer without an index, for
-  a text asked about once.
+  a text asked about once, and `linesIn` walks the lines of bytes a
+  reader holds already, without encoding its text again.
 - Lines and columns count from 1. A column counts `byte`s, `char`s (code
   points) or `utf16` code units, as the caller asks: the Language Server
   Protocol and JavaScript count the last.

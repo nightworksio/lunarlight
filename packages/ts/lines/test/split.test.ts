@@ -1,7 +1,16 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { expect, test } from 'vitest';
 
-import { type Ends, MEASURES, Place, fits, lineOf, measured, split } from '../src/index.ts';
+import {
+    type Ends,
+    MEASURES,
+    Place,
+    fits,
+    lineOf,
+    linesIn,
+    measured,
+    split,
+} from '../src/index.ts';
 
 /** The content and the whole of each line of `text`, as text. */
 function lines(text: string, ends: Ends): [string, string][] {
@@ -83,6 +92,17 @@ test('lines are numbered from one and follow each other', () => {
         }
         expect(next).toBe(utf8(text).length);
     }
+});
+
+test('the lines of bytes held are those of their text, and bytes that are no UTF-8 have lines too', () => {
+    const text = 'ä\nb\r\nc\rd';
+    for (const ends of ['all', 'newline'] as const) {
+        expect([...linesIn(utf8(text), ends)]).toEqual([...split(text, ends)]);
+    }
+    expect([...linesIn(Uint8Array.of(0xff, 0x0a, 0xc3), 'newline')]).toEqual([
+        { number: 1, content: [0, 1], whole: [0, 2] },
+        { number: 2, content: [2, 3], whole: [2, 3] },
+    ]);
 });
 
 test('the lines stop after the last', () => {

@@ -11,8 +11,9 @@
  *
  * - {@link Lines} indexes a text once, and then answers the line of an offset, the
  *   {@link Position} of an offset, the offset of a position, and the bytes of a line.
- * - {@link split} walks the lines of a text and {@link lineOf} finds the line of one offset, both
- *   without an index, for a text asked about once.
+ * - {@link split} walks the lines of a text, {@link linesIn} those of bytes already held, which
+ *   need not all be UTF-8, and {@link lineOf} finds the line of one offset, each without an index,
+ *   for a text asked about once.
  * - {@link Place} is where a reader that refuses a text says the fault is: the byte and its line,
  *   written `line 3`. {@link Refusal} is the error such a reader gives, and {@link Limits} the bytes
  *   and the depth it takes on, with the reader's own defaults.
@@ -43,4 +44,4 @@ export { Lines } from './lines.ts';
 export { MEASURES, type Measure, fits, measured } from './measure.ts';
 export { Place } from './place.ts';
 export { Position, type Unit } from './position.ts';
-export { type Ends, type Line, type Range, lineOf, split } from './split.ts';
+export { type Ends, type Line, type Range, lineOf, linesIn, split } from './split.ts';
