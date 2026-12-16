@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/a-link-of-no-text-after-a-hard-break-gains-no-space",
+  "input": {
+    "text": "a\\\n[](https://example.org/n)",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 12
+      },
+      "last_resort": "cut"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "a\nhttps://ex",
+        "html": null
+      },
+      {
+        "body": "ample.org/n",
+        "html": null
+      }
+    ]
+  }
+}

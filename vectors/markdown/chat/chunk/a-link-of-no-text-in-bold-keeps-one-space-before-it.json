@@ -1,0 +1,30 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/a-link-of-no-text-in-bold-keeps-one-space-before-it",
+  "input": {
+    "text": "a **[](https://example.org/n)** b",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 12
+      },
+      "last_resort": "cut"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "a https://ex",
+        "html": null
+      },
+      {
+        "body": "ample.org/n",
+        "html": null
+      },
+      {
+        "body": "b",
+        "html": null
+      }
+    ]
+  }
+}

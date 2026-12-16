@@ -629,3 +629,29 @@ fn a_link_of_no_text_keeps_one_space_before_it() {
         ["a\nhttps://example.org/n"]
     );
 }
+
+/// After a hard break, or where the link is the first thing in its piece,
+/// nothing goes before its target: the break already ends the line, and a
+/// space at the start would be the first thing on it. In bold, the space
+/// that comes before the bold text is the only one.
+#[test]
+fn a_link_of_no_text_after_a_break_or_a_mark_gains_no_space() {
+    for markdown in [
+        "a\\\n[](https://example.org/n)",
+        "a  \n[](https://example.org/n)",
+    ] {
+        assert_eq!(
+            cut_anyway(markdown, &room(plain(), 12, 12)),
+            ["a\nhttps://ex", "ample.org/n"],
+            "{markdown:?}"
+        );
+    }
+    assert_eq!(
+        cut_anyway("a **[](https://example.org/n)** b", &room(plain(), 12, 12)),
+        ["a https://ex", "ample.org/n", "b"]
+    );
+    assert_eq!(
+        cut_anyway("[](https://example.org/n) b", &room(plain(), 12, 12)),
+        ["https://exam", "ple.org/n b"]
+    );
+}
