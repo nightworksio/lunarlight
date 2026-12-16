@@ -415,12 +415,7 @@ pub const ALLOWS: &[Allows<Layer>] = &[
         // `serde_json` reads and writes the requests and answers of
         // DynamoDB's API, for `store-dynamodb`; `unicode-segmentation` says
         // where a grapheme ends, so `chat` never shortens a title inside one.
-        outside: &[
-            "base16ct",
-            "jiff",
-            "serde_json",
-            "unicode-segmentation",
-        ],
+        outside: &["base16ct", "jiff", "serde_json", "unicode-segmentation"],
     },
     Allows {
         layer: Layer::Proof,

@@ -755,9 +755,6 @@ fn a_name_and_a_value_handed_are_left_where_the_rules_say() {
 #[test]
 fn values_learned_hand_none() {
     let refused = Learned::new(r#"{ "handed": [0] }"#, 1, &[]).unwrap_err();
-    assert_eq!(
-        (refused.kind, refused.message.as_str()),
-        ("request", HANDS)
-    );
+    assert_eq!((refused.kind, refused.message.as_str()), ("request", HANDS));
     assert!(Learned::new(r#"{ "references": {} }"#, 1, &[]).is_ok());
 }
