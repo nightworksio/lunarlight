@@ -7,6 +7,7 @@
 //! it is in, what it builds, for which pull request, and where its outputs
 //! and its summary go. Each CI answers in variables of its own, and a tool
 //! that reads them itself reads one or two CIs and guesses at the rest.
+//!
 //! Then it writes to the run's log, where a line that starts with `::` is a
 //! command, and quotes text from outside in it: a test's name, an
 //! analyser's message, a branch's name, any of which can mask a value,

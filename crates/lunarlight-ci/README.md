@@ -9,6 +9,7 @@ A tool that runs in CI asks the same few things of every CI: which one
 it is in, what it builds, for which pull request, and where its outputs
 and its summary go. Each CI answers in variables of its own, and a tool
 that reads them itself reads one or two CIs and guesses at the rest.
+
 Then it writes to the run's log, where a line that starts with `::` is a
 command, and quotes text from outside in it: a test's name, an
 analyser's message, a branch's name, any of which can mask a value,
@@ -78,7 +79,7 @@ With the `problem` feature, which is off by default, `OutputError`,
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.
