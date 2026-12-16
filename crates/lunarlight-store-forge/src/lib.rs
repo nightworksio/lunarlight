@@ -8,29 +8,38 @@
 //! history, with no database beside it.
 //!
 //! Each file holds, before its value, a write stamp drawn for that write
-//! alone, and a write compares that stamp with the one the caller read. A
-//! forge compares a file by its blob sha, which is the hash of what it holds,
-//! so a value written back as it was has the sha it had: a write that saw the
-//! first value would be taken over one it never saw. The stamp makes every
-//! write's file one no earlier write made, so the blob sha the forge compares
-//! changes with each write, and the versionstamp the store answers is the
-//! stamp. GitLab compares the revision a write names apart from the commit
-//! it makes, so a write landing between the two would be taken over: there
-//! each value is kept beside a mark of its stamp, which a write deletes as
-//! it makes its own, in one commit, and GitLab, which refuses a commit that
-//! deletes a file not on the head it is made on, takes one write of a stamp
-//! alone.
+//! alone, and a write compares that stamp with the one the caller read.
+//!
+//! A forge compares a file by its blob sha, which is the hash of what it
+//! holds, so a value written back as it was has the sha it had: a write
+//! that saw the first value would be taken over one it never saw.
+//!
+//! The stamp makes every write's file one no earlier write made, so the
+//! blob sha the forge compares changes with each write, and the
+//! versionstamp the store answers is the stamp.
+//!
+//! GitLab compares the revision a write names apart from the commit it
+//! makes, so a write landing between the two would be taken over.
+//!
+//! There each value is kept beside a mark of its stamp, which a write
+//! deletes as it makes its own, in one commit, and GitLab, which refuses a
+//! commit that deletes a file not on the head it is made on, takes one
+//! write of a stamp alone.
 //!
 //! GitHub may answer a read of the branch with a file as it was before a
-//! write it has just taken, while it checks each write against the
-//! branch's head, so a store that read its own write back would take it for
-//! another's. On GitHub the store keeps, for each path it wrote, the commit
-//! its last write of it made and the revisions the path had before: a read
-//! of the branch, or a tree of it, that answers one of those reads the path
-//! at that commit, and one that answers anything else is of that write or a
-//! later one, and the path is read at the branch from then on. A path
-//! another store removed after this one made it is read as this one made it
-//! until this one writes it again, which the forge refuses.
+//! write it has just taken, while it checks each write against the branch's
+//! head, so a store that read its own write back would take it for
+//! another's.
+//!
+//! On GitHub the store keeps, for each path it wrote, the commit its last
+//! write of it made and the revisions the path had before.
+//!
+//! A read of the branch, or a tree of it, that answers one of those reads
+//! the path at that commit, and one that answers anything else is of that
+//! write or a later one, and the path is read at the branch from then on.
+//!
+//! A path another store removed after this one made it is read as this one
+//! made it until this one writes it again, which the forge refuses.
 //!
 //! A list reads the tree below its prefix once, and its values a hundred to
 //! a query of GitHub's or GitLab's GraphQL API, where the forge has one that
@@ -41,18 +50,23 @@
 //! writes many a commit: [`BranchKv::import`] writes each value whose key
 //! holds none, as few commits of at most `lunarlight-forge`'s
 //! [`MOST_CHANGED`](lunarlight_forge::MOST_CHANGED) files as it takes, and
-//! is run again to finish where it stopped; [`BranchKv::creating`] adds the
-//! files of one value to a change the caller commits, beside the removal
-//! of its old file, so each commit leaves each value in one place alone.
+//! is run again to finish where it stopped.
+//!
+//! [`BranchKv::creating`] adds the files of one value to a change the
+//! caller commits, beside the removal of its old file, so each commit
+//! leaves each value in one place alone.
 //!
 //! A store given the first commit of its branch,
 //! [`BranchKv::making_branch`], makes the branch where a write finds it not
 //! there, with no history, through `lunarlight-forge`'s
 //! [`create_orphan_branch`](lunarlight_forge::Repository::create_orphan_branch),
-//! so none of the repository's files or workflows ride on it: GitHub in any
-//! repository that holds a commit, and GitLab and Forgejo in one that holds
-//! none. Of two stores that make one branch, one makes it, and the other
-//! reads it and writes on it.
+//! so none of the repository's files or workflows ride on it.
+//!
+//! It does so on GitHub in any repository that holds a commit, and on
+//! GitLab and Forgejo in one that holds none.
+//!
+//! Of two stores that make one branch, one makes it, and the other reads it
+//! and writes on it.
 //!
 //! A write is a commit, so a branch keeps what is written seldom: settings, a
 //! cursor, a lease, the state of a scheduled job. Every write is a request or
