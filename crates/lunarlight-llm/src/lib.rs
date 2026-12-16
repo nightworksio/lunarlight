@@ -69,16 +69,21 @@
 //!   safety layer, an answer cut off, an answer that is not JSON or does
 //!   not meet the schema, and a failure on the provider's side apart.
 //!
-//! Each provider holds the answer to the schema its own way: Anthropic by
-//! `output_config.format`, `OpenAI`'s Responses API by `text.format`, a
-//! chat-completions server by `response_format`, or by telling the model
-//! the schema where it holds none ([`ChatFormat`]), Gemini by
-//! `responseJsonSchema`, Bedrock's Converse API by
-//! `outputConfig.textFormat`, Workers AI by `response_format` as a chat
-//! server does, and Spin not at all, its model told the schema in the
-//! prompt. None needs a stream to do so, so none is read as one. Whatever
-//! the provider promises, every answer is checked against the schema here,
-//! so a server that holds it less strictly is held to it all the same.
+//! Each provider holds the answer to the schema its own way:
+//!
+//! | Provider | How |
+//! |---|---|
+//! | Anthropic | `output_config.format` |
+//! | `OpenAI`'s Responses API | `text.format` |
+//! | A chat-completions server | `response_format`, or by telling the model the schema where it holds none ([`ChatFormat`]) |
+//! | Gemini | `responseJsonSchema` |
+//! | Bedrock's Converse API | `outputConfig.textFormat` |
+//! | Workers AI | `response_format`, as a chat server does |
+//! | Spin | not at all: its model is told the schema in the prompt |
+//!
+//! None needs a stream to do so, so none is read as one. Whatever the
+//! provider promises, every answer is checked against the schema here, so a
+//! server that holds it less strictly is held to it all the same.
 //!
 //! An answer is read within bounds: its bytes, how deep its JSON nests, the
 //! provider's and the model's alike, and how much of what was said an
