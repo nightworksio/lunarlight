@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\Clock\Clock;
 use Lunarlight\Http\After;
 use Lunarlight\Http\ByteRange;
 use Lunarlight\Http\CallError;
@@ -385,6 +386,30 @@ final class HttpAnswersTest extends TestCase
         $jar = new Jar();
         Session::handed($jar, 'X-Session');
 
+        $this->expectException(ValueError::class);
+        Session::handed($jar, 'X-Session');
+    }
+
+    public function testAJarWhoseClockOpensASessionOverItIsReadAsThatSession(): void
+    {
+        $clock = new class implements Clock {
+            public ?Jar $jar = null;
+
+            public function now(): DateTimeImmutable
+            {
+                $jar = $this->jar;
+                $this->jar = null;
+                if ($jar !== null) {
+                    Session::handed($jar, 'X-Session');
+                }
+
+                return new DateTimeImmutable('@0');
+            }
+        };
+        $jar = new Jar($clock);
+        $clock->jar = $jar;
+
+        self::assertSame(0, $jar->count());
         $this->expectException(ValueError::class);
         Session::handed($jar, 'X-Session');
     }

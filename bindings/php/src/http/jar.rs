@@ -236,9 +236,10 @@ impl Jar {
     /// What `time::told()` refuses, and an `Error` where PHP made it with
     /// no constructor.
     pub(crate) fn told(&self) -> PhpResult<Ref<'_, jar::Jar<Told>>> {
-        let jar = self.kept()?;
+        // The clock is PHP's, and may call back into the jar, so it is asked
+        // before the jar is borrowed.
         tell(self.clock.as_ref())?;
-        Ok(jar)
+        self.kept()
     }
 
     /// The crate's jar, wherever it is kept.
@@ -256,13 +257,17 @@ impl Jar {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where the jar is a session's already, and an `Error`
-    /// where PHP made it with no constructor.
+    /// A `ValueError` where the jar is a session's already, or is being
+    /// read, as it is by a clock that opens a session over the jar it tells
+    /// the time, and an `Error` where PHP made it with no constructor.
     pub(crate) fn opened(
         &self,
         open: impl FnOnce(jar::Jar<Told>) -> lunarlight_http::Session<Told>,
     ) -> PhpResult<(Rc<lunarlight_http::Session<Told>>, Option<Zval>)> {
-        let mut kept = self.kept.borrow_mut();
+        let mut kept = self
+            .kept
+            .try_borrow_mut()
+            .map_err(|_| failure::value_error("a jar that is being read opens no session"))?;
         let session = match std::mem::take(&mut *kept) {
             Keeping::Own(jar) => Rc::new(open(jar)),
             Keeping::Session(session) => {
