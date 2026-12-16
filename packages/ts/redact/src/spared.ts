@@ -75,14 +75,12 @@ export function isReference(name: Uint8Array): boolean {
 
 /** Whether `word` is one word of a reference's name. */
 function isWord(word: Uint8Array): boolean {
-    let letters = 0;
-    while (letters < word.length && isCapital(word[letters])) {
-        letters++;
-    }
+    // Where the capitals end, which is nowhere where the word is all capitals.
+    const letters = word.findIndex((byte) => !isCapital(byte));
     return (
         word.length >= 1 &&
         word.length <= LONGEST_WORD &&
-        word.subarray(letters).every((byte) => isDigit(byte))
+        (letters < 0 || word.subarray(letters).every((byte) => isDigit(byte)))
     );
 }
 

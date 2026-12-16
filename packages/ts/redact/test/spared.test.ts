@@ -172,6 +172,8 @@ test('a marker names a secret where it stands alone with a name in it', () => {
         'x: [REDACTED]',
         'x: [REDACTED:]',
         'x: [REDACTED:A',
+        'x: [REDACTXD:A]',
+        'x: [redacted:A]',
         `[REDACTED:${'A'.repeat(65)}]`,
     ]) {
         expect(found(none), none).toEqual([]);
