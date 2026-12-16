@@ -36,7 +36,9 @@
 // the reading such a copy cannot help but write is looked for too: a byte read from two hexadecimal
 // digits, `parseInt(text.slice(at, at + 2), 16)`, is written under a package's `src/` in bytes'
 // `fromHex` alone, which reads hexadecimal as the crates' `base16ct` does, and every other package
-// calls it.
+// calls it. So is a count with the word for what it counts, `${n} ${n === 1 ? 'byte' : 'bytes'}`,
+// which bytes' `numbered` alone writes, and a control character told as Unicode's `Cc`, by
+// `\p{Cc}` or by the end of C1, `<= 0x9f`, which bytes' `isControl` alone tells.
 import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -424,21 +426,28 @@ const HEX_SEARCHES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Each function of `text` that reads a byte from two hexadecimal digits, as
- * `parseInt(text.slice(at, at + 2), 16)` does, by its `file:name`.
+ * Each function of `text` that writes what `writes` looks for, by its `file:name`: the function, the
+ * method or the `const` it is written in, the innermost that has a name.
  */
-function hexReads(file: string, text: string): string[] {
+function writing(
+    file: string,
+    text: string,
+    writes: (node: ts.Node, tree: ts.SourceFile) => boolean,
+): string[] {
     const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const found: string[] = [];
     const visit = (node: ts.Node, owner: string): void => {
-        const named =
-            (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) &&
-            node.name !== undefined
-                ? node.name.getText(tree)
-                : ts.isVariableDeclaration(node)
-                  ? node.name.getText(tree)
-                  : owner;
-        if (readsAByte(node, tree)) {
+        let named = owner;
+        if (
+            ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) &&
+                node.name !== undefined) ||
+            ts.isVariableDeclaration(node)
+        ) {
+            named = node.name?.getText(tree) ?? owner;
+        } else if (ts.isConstructorDeclaration(node)) {
+            named = 'constructor';
+        }
+        if (writes(node, tree)) {
             found.push(`${file}:${named}`);
         }
         ts.forEachChild(node, (child) => {
@@ -447,6 +456,14 @@ function hexReads(file: string, text: string): string[] {
     };
     visit(tree, '');
     return found;
+}
+
+/**
+ * Each function of `text` that reads a byte from two hexadecimal digits, as
+ * `parseInt(text.slice(at, at + 2), 16)` does, by its `file:name`.
+ */
+function hexReads(file: string, text: string): string[] {
+    return writing(file, text, readsAByte);
 }
 
 /** Whether `node` is `parseInt(text.slice(at, at + 2), 16)`, written with any names. */
@@ -474,15 +491,20 @@ function readsAByte(node: ts.Node, tree: ts.SourceFile): boolean {
     );
 }
 
-test('a byte is read from two hexadecimal digits by bytes alone', () => {
-    const reads = globSync('*/src/**/*.ts', { cwd: here })
+/** What `find` finds in every file under a package's `src/`, by `file:name`. */
+function underSources(find: (file: string, text: string) => string[]): string[] {
+    return globSync('*/src/**/*.ts', { cwd: here })
         .sort()
         .flatMap((path) =>
-            hexReads(
+            find(
                 join(here, path).slice(repository.length + 1),
                 readFileSync(join(here, path), 'utf8'),
             ),
         );
+}
+
+test('a byte is read from two hexadecimal digits by bytes alone', () => {
+    const reads = underSources(hexReads);
     expect(reads).toContain(HEX_READER);
     expect(
         reads.filter((label) => label !== HEX_READER && !(label in HEX_SEARCHES)),
@@ -543,6 +565,159 @@ test.each([
     ],
 ] as const)('%s: a byte read from two hexadecimal digits is found', (_, text, found) => {
     expect(hexReads('one.ts', text)).toEqual(found);
+});
+
+/** The one function under the packages' `src/` that writes a count with its word. */
+const COUNT_WRITER = 'packages/ts/bytes/src/bounds.ts:numbered';
+
+/**
+ * Whether `node` is a template that writes a count and then its word, `${n} ${n === 1 ? a : b}`,
+ * or with `String(n)`, written with any names.
+ */
+function countsInWords(node: ts.Node, tree: ts.SourceFile): boolean {
+    if (!ts.isTemplateExpression(node)) {
+        return false;
+    }
+    return node.templateSpans.some((span, at) => {
+        const word = span.expression;
+        const before = node.templateSpans[at - 1];
+        if (
+            before?.literal.text !== ' ' ||
+            !ts.isConditionalExpression(word) ||
+            !ts.isBinaryExpression(word.condition) ||
+            word.condition.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken ||
+            word.condition.right.getText(tree) !== '1'
+        ) {
+            return false;
+        }
+        const count = word.condition.left.getText(tree);
+        return [count, `String(${count})`].includes(before.expression.getText(tree));
+    });
+}
+
+/** Each function of `text` that writes a count with its word by hand, by its `file:name`. */
+function countWords(file: string, text: string): string[] {
+    return writing(file, text, countsInWords);
+}
+
+test('a count is written with its word by bytes alone', () => {
+    const writes = underSources(countWords);
+    expect(writes).toContain(COUNT_WRITER);
+    expect(
+        writes.filter((label) => label !== COUNT_WRITER),
+        'write a count with its word with `numbered` of @nightworksio/lunarlight-bytes',
+    ).toEqual([]);
+});
+
+test.each([
+    ['a count', 'const a = (n: number) => `${n} ${n === 1 ? "byte" : "bytes"}`;', ['one.ts:a']],
+    [
+        'a count written as a string, in a sentence',
+        'function b(n: number) { return `at most ${String(n)} ${n === 1 ? one : many} are read`; }',
+        ['one.ts:b'],
+    ],
+    [
+        'a method',
+        'class C { d(o: { n: number }) { return `${o.n} ${o.n === 1 ? "line" : "lines"}`; } }',
+        ['one.ts:d'],
+    ],
+    [
+        'a constructor',
+        'class D { constructor(n: number) { this.s = `${n} ${n === 1 ? "is" : "are"}`; } }',
+        ['one.ts:constructor'],
+    ],
+    ['a word alone', 'function e(n: number) { return `${n === 1 ? "is" : "are"}`; }', []],
+    [
+        'a word apart from its count',
+        'function f(n: number) { return `${n} more ${n === 1 ? "byte" : "bytes"}`; }',
+        [],
+    ],
+    [
+        'the word of another count',
+        'function g(n: number, m: number) { return `${n} ${m === 1 ? "byte" : "bytes"}`; }',
+        [],
+    ],
+    [
+        'another test',
+        'function h(n: number) { return `${n} ${n === 2 ? "pair" : "bytes"}` + `${n} ${n > 1 ? "a" : "b"}`; }',
+        [],
+    ],
+] as const)('%s: a count with its word is found', (_, text, found) => {
+    expect(countWords('one.ts', text)).toEqual(found);
+});
+
+/** The one function under the packages' `src/` that tells a control character. */
+const CONTROL_TELLER = 'packages/ts/bytes/src/text.ts:isControl';
+
+/**
+ * The functions that name Unicode's `Cc` or the end of C1 and tell no control character as
+ * `isControl` does, each with why it writes its own.
+ */
+const CONTROL_OTHERS: Readonly<Record<string, string>> = {
+    'packages/ts/bytes/src/text.ts:ESCAPED':
+        "it is the set Rust's `escape_debug` escapes, of which `Cc` is one category among several, read in one pattern over a text",
+    'packages/ts/jsonld/src/html/decode.ts:character':
+        'it is the range of a numeric reference that HTML reads as Windows-1252, which is no question of a control',
+    'packages/ts/yaml/src/spell.ts:escaped':
+        "it chooses YAML's `\\x` escape of two digits, which reaches U+009F, over `\\u` of four",
+};
+
+/**
+ * Whether `node` tells a control character as Unicode's `Cc` by hand: a pattern that names `Cc`, or
+ * a comparison with the end of C1, U+009F.
+ */
+function tellsControls(node: ts.Node, tree: ts.SourceFile): boolean {
+    if (ts.isRegularExpressionLiteral(node)) {
+        return /\\p\{(?:Cc|Control|gc=Cc|General_Category=Cc)\}/u.test(node.text);
+    }
+    if (!ts.isBinaryExpression(node) || !ts.isNumericLiteral(node.right)) {
+        return false;
+    }
+    const bound = Number(node.right.getText(tree).replaceAll('_', ''));
+    const operator = node.operatorToken.kind;
+    return (
+        (operator === ts.SyntaxKind.LessThanEqualsToken && bound === 0x9f) ||
+        (operator === ts.SyntaxKind.LessThanToken && bound === 0xa0)
+    );
+}
+
+/** Each function of `text` that tells a control character by hand, by its `file:name`. */
+function controlTells(file: string, text: string): string[] {
+    return writing(file, text, tellsControls);
+}
+
+test('a control character is told by bytes alone', () => {
+    const tells = underSources(controlTells);
+    expect(tells).toContain(CONTROL_TELLER);
+    expect(
+        tells.filter((label) => label !== CONTROL_TELLER && !(label in CONTROL_OTHERS)),
+        'tell a control character with `isControl` or `holdsControl` of @nightworksio/lunarlight-bytes',
+    ).toEqual([]);
+    expect(
+        Object.keys(CONTROL_OTHERS).filter((label) => !tells.includes(label)),
+        'a function that names Cc or C1 no more is taken out of CONTROL_OTHERS',
+    ).toEqual([]);
+});
+
+test.each([
+    ['a pattern', 'const a = (t: string) => /\\p{Cc}/u.test(t);', ['one.ts:a']],
+    [
+        'a pattern in a class',
+        'function b(t: string) { return /[;\\p{Cc}]/u.test(t); }',
+        ['one.ts:b'],
+    ],
+    ['a pattern by its long name', 'const c = /\\p{Control}/u;', ['one.ts:c']],
+    [
+        'the ranges by hand',
+        'class C { d(p: number) { return p <= 0x1f || (p >= 0x7f && p <= 0x9f); } }',
+        ['one.ts:d'],
+    ],
+    ['short of the end', 'function e(p: number) { return p < 0xa0; }', ['one.ts:e']],
+    ['C0 alone', 'function f(p: number) { return p < 0x20 || p === 0x7f; }', []],
+    ['another category', 'const g = /\\p{Cf}/u;', []],
+    ['another bound', 'function h(p: number) { return p <= 0x9e || p >= 0x9f; }', []],
+] as const)('%s: a control told by hand is found', (_, text, found) => {
+    expect(controlTells('one.ts', text)).toEqual(found);
 });
 
 test('no function is written twice but those the list holds', () => {
