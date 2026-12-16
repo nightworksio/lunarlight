@@ -113,24 +113,6 @@ namespace Lunarlight\Webhook {
         public function message(string $what, ?Timing $timing = null): string {}
     }
 
-    /** Why a delivery cannot be signed. */
-    enum UnsignedReason: string
-    {
-        case Presented = 'presented';
-        case WrongKey = 'wrong_key';
-        case UnusableKey = 'unusable_key';
-        case Unaddressed = 'unaddressed';
-        case NoId = 'no_id';
-        case NoKeyId = 'no_key_id';
-        case Time = 'time';
-        case Encoding = 'encoding';
-        case Label = 'label';
-        case Unwritable = 'unwritable';
-
-        /** What a refusal to sign says, in the engine's words. */
-        public function message(): string {}
-    }
-
     /** Why a delivery is refused. Answer every one the same way, and keep the reason for your own log. */
     final class Refused extends \RuntimeException
     {
@@ -151,14 +133,6 @@ namespace Lunarlight\Webhook {
 
         /** The refusal of a delivery whose store threw `$failed`, which it keeps withheld. */
         public static function unkept(#[\SensitiveParameter] \Throwable $failed): self {}
-    }
-
-    /** Why a delivery cannot be signed. */
-    final class Unsigned extends \RuntimeException
-    {
-        public readonly UnsignedReason $reason;
-
-        public function __construct(UnsignedReason $reason) {}
     }
 
     /** Where the deliveries that were accepted are remembered: only the application knows what its processes share. */
@@ -257,36 +231,6 @@ namespace Lunarlight\Native\Webhook {
             ?Sent $sent = null,
             \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
         ): Verified {}
-    }
-
-    final class PrivateKey
-    {
-        public readonly ?string $id;
-
-        public function __construct(#[\SensitiveParameter] string $pem, #[\SensitiveParameter] ?string $id = null) {}
-    }
-
-    final class Signer
-    {
-        public function __construct(
-            \Lunarlight\Webhook\Vendor|Scheme|string $vendor,
-            #[\SensitiveParameter]
-            Key|PrivateKey|string $key,
-        ) {}
-
-        /**
-         * @return array<string, string>
-         *
-         * @throws \Lunarlight\Webhook\Unsigned
-         */
-        public function sign(
-            #[\SensitiveParameter]
-            string $body,
-            ?\DateTimeInterface $at = null,
-            #[\SensitiveParameter]
-            ?string $id = null,
-            ?Sent $sent = null,
-        ): array {}
     }
 
     final class Verified
