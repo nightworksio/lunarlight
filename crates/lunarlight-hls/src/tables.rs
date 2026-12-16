@@ -11,6 +11,21 @@ use crate::tags::{self, Form, Group, INTERSTITIAL, KNOWN, PRELOAD};
 use crate::value::MOST_DIGITS;
 use crate::{Kind, Limits, PlaylistKind, Role, Skip};
 
+/// Every variant of the enum `$kind`, in the order listed, each with the
+/// fields it is given. The list is matched too, with no wildcard, so a
+/// variant added to the enum fails to build here until it has its place in
+/// the table, where the twins would otherwise never learn of it.
+macro_rules! every {
+    ($kind:ident: $($variant:ident $({ $($field:ident: $value:expr),* })?),+ $(,)?) => {{
+        fn listed(kind: $kind) -> $kind {
+            match kind {
+                $($kind::$variant { .. })|+ => kind,
+            }
+        }
+        [$($kind::$variant $({ $($field: $value),* })?),+].map(listed)
+    }};
+}
+
 /// The form's name, in `snake_case`.
 const fn form(form: Form) -> &'static str {
     match form {
@@ -35,31 +50,31 @@ const fn group(group: Group) -> &'static str {
 
 #[test]
 fn the_tables_are_the_constants() {
-    let kinds = [
-        Kind::TooLarge { limit: 0 },
-        Kind::TooManyLines { limit: 0 },
-        Kind::TooExpanded { limit: 0 },
-        Kind::Encoding,
-        Kind::ByteOrderMark,
-        Kind::ControlCharacter,
-        Kind::NotAPlaylist,
-        Kind::BadTag,
-        Kind::BadAttributes,
-        Kind::RepeatedAttribute,
-        Kind::RepeatedTag,
-        Kind::MixedKinds,
-        Kind::VariantWithoutAddress,
-        Kind::UnquotedAddress,
-        Kind::EmptyAddress,
-        Kind::BadDefine,
-        Kind::RepeatedVariable,
-        Kind::UndefinedVariable,
-        Kind::UnimportedVariable,
-        Kind::MissingQueryParameter,
-        Kind::BadQueryParameter,
-        Kind::RelativeBase,
-        Kind::BadReplacement,
-    ]
+    let kinds = every!(Kind:
+        TooLarge { limit: 0 },
+        TooManyLines { limit: 0 },
+        TooExpanded { limit: 0 },
+        Encoding,
+        ByteOrderMark,
+        ControlCharacter,
+        NotAPlaylist,
+        BadTag,
+        BadAttributes,
+        RepeatedAttribute,
+        RepeatedTag,
+        MixedKinds,
+        VariantWithoutAddress,
+        UnquotedAddress,
+        EmptyAddress,
+        BadDefine,
+        RepeatedVariable,
+        UndefinedVariable,
+        UnimportedVariable,
+        MissingQueryParameter,
+        BadQueryParameter,
+        RelativeBase,
+        BadReplacement,
+    )
     .map(|kind| json!([kind.name(), kind.to_string()]));
     let known: Vec<_> = KNOWN
         .iter()
@@ -83,18 +98,17 @@ fn the_tables_are_the_constants() {
         .filter(|known| tags::knows_required(known.name, "REQ-VIDEO-LAYOUT"))
         .map(|known| known.name)
         .collect();
-    let skips = [
-        Skip::Blank,
-        Skip::Comment,
-        Skip::TagCase,
-        Skip::UnknownTag,
-        Skip::RequiredAttribute,
-        Skip::SkippedVariant,
-    ]
+    let skips = every!(Skip:
+        Blank,
+        Comment,
+        TagCase,
+        UnknownTag,
+        RequiredAttribute,
+        SkippedVariant,
+    )
     .map(Skip::name);
-    let kinds_of_playlist =
-        [PlaylistKind::Media, PlaylistKind::Multivariant].map(PlaylistKind::name);
-    let roles = [Role::Segment, Role::Variant, Role::Attribute].map(Role::name);
+    let kinds_of_playlist = every!(PlaylistKind: Media, Multivariant).map(PlaylistKind::name);
+    let roles = every!(Role: Segment, Variant, Attribute).map(Role::name);
     let limits = Limits::new();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
