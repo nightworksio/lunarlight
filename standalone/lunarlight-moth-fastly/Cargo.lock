@@ -607,6 +607,7 @@ dependencies = [
  "base16ct",
  "lunarlight-clock",
  "lunarlight-http",
+ "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-named",
  "lunarlight-port",

@@ -454,27 +454,6 @@ fn a_table_that_is_missing_is_a_header_of_its_own() {
 /// An edit of a file, made or refused.
 type Edit<'a> = &'a dyn Fn(&mut Toml) -> Result<(), Error>;
 
-fn int(number: i64) -> Value {
-    Value::Integer(number)
-}
-
-/// What an edit of `text` is refused for: its kind, its byte and its path,
-/// the file left as it was.
-#[track_caller]
-fn refusal(
-    text: &str,
-    edit: impl Fn(&mut Toml) -> Result<(), Error>,
-) -> (&'static str, Option<usize>, Vec<String>) {
-    let mut file = read(text);
-    let error = edit(&mut file).unwrap_err();
-    assert_eq!(file.text(), text);
-    (
-        error.kind(),
-        error.at(),
-        error.path().map(<[String]>::to_vec).unwrap_or_default(),
-    )
-}
-
 /// What each edit of `text` at `path` is refused for: its kind, its byte
 /// and its path, the same for every edit, the file left as it was.
 #[track_caller]
