@@ -93,17 +93,27 @@ final class LoggingTest extends TestCase
         $container = new Container();
         $config = new Repository(['logging' => ['channels' => [
             'single' => ['driver' => 'single', 'tap' => ['Theirs']],
-            'stack' => ['driver' => 'stack'],
+            'stack' => ['driver' => 'stack', 'channels' => ['single']],
             'daily' => ['driver' => 'daily', 'tap' => 'Theirs'],
             'odd' => 'not a channel',
+            'with.dot' => ['driver' => 'errorlog'],
         ]]]);
         $provider = self::provider($container);
         $provider->register();
         self::assertSame($container->make(Redactor::class), $container->make(Redactor::class));
         $provider->boot($config);
-        self::assertSame([RedactsLogs::class, 'Theirs'], $config->get('logging.channels.single.tap'));
-        self::assertSame([RedactsLogs::class], $config->get('logging.channels.stack.tap'));
-        self::assertSame([RedactsLogs::class, 'Theirs'], $config->get('logging.channels.daily.tap'));
+        // A configuration cached with the tap in it is booted over again.
+        $provider->boot($config);
+        self::assertSame(
+            [
+                'single' => ['driver' => 'single', 'tap' => [RedactsLogs::class, 'Theirs']],
+                'stack' => ['driver' => 'stack', 'channels' => ['single']],
+                'daily' => ['driver' => 'daily', 'tap' => [RedactsLogs::class, 'Theirs']],
+                'odd' => 'not a channel',
+                'with.dot' => ['driver' => 'errorlog', 'tap' => [RedactsLogs::class]],
+            ],
+            $config->get('logging.channels'),
+        );
 
         $container = new Container();
         $container->instance(Redactor::class, new Redactor(known: ['token' => 'ours']));
@@ -114,6 +124,28 @@ final class LoggingTest extends TestCase
         $redacts($logger);
         $logger->info('this is ours');
         self::assertSame('this is [REDACTED]', $handler->getRecords()[0]->message);
+    }
+
+    public function testALoggerThatRedactsAlreadyIsNotTappedAgain(): void
+    {
+        // A stack runs the processors of its channels, which the channel's tap added: a tap of
+        // the stack, as an older configuration holds, adds none of its own.
+        $handler = new TestHandler();
+        $single = new LaravelLogger(new Logger('single', [$handler]));
+        $redacts = new RedactsLogs(new Redactor());
+        $redacts($single);
+        $redacts($single);
+        $monolog = $single->getLogger();
+        self::assertInstanceOf(Logger::class, $monolog);
+        $stack = new LaravelLogger(new Logger('stack', $monolog->getHandlers(), $monolog->getProcessors()));
+        $redacts($stack);
+
+        $stacked = $stack->getLogger();
+        self::assertInstanceOf(Logger::class, $stacked);
+        self::assertCount(1, $monolog->getProcessors());
+        self::assertCount(1, $stacked->getProcessors());
+        $stack->info('password=hunter2');
+        self::assertSame('password=[REDACTED]', $handler->getRecords()[0]->message);
     }
 
     public function testWhatHasNoChannelsAndWhatIsNoMonologIsLeft(): void
