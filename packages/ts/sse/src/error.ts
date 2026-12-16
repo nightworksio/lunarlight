@@ -1,5 +1,7 @@
 // Why a stream was not read on, or an event not written.
 
+import { numbered } from '@nightworksio/lunarlight-bytes';
+
 /**
  * Why a stream was not read on, or an event not written, by the name it has in every language:
  * `line_too_long`, `event_too_large` and `held_too_much` for a stream, `id_breaks_line`,
@@ -19,11 +21,11 @@ export type Reason =
 /** What each reason means, with the limit it went past where it has one. */
 const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
     line_too_long: (limit) =>
-        `the stream has a line longer than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
+        `the stream has a line longer than ${numbered(Number(limit), 'byte', 'bytes')}`,
     event_too_large: (limit) =>
-        `the stream has an event larger than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
+        `the stream has an event larger than ${numbered(Number(limit), 'byte', 'bytes')}`,
     held_too_much: (limit) =>
-        `the stream asks to hold more than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
+        `the stream asks to hold more than ${numbered(Number(limit), 'byte', 'bytes')}`,
     id_breaks_line: () => 'the id holds a line break',
     id_holds_null: () => 'the id holds NUL',
     id_unsendable: () => 'the id cannot be sent back in a header',
