@@ -1,6 +1,6 @@
 // The parts of a message written alone, and a message as `DATA` carries it.
 
-import { byteLength, upperHex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength, isControl, upperHex, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import type { Mailbox } from './address.ts';
 import { wellFormed } from './characters.ts';
@@ -125,7 +125,11 @@ export function oneLine(text: string): string {
         wellFormed(text)
             // The empty words between two white spaces are dropped with those at either end.
             .split(/\p{White_Space}/u)
-            .map((word) => word.replace(/\p{Cc}/gu, ''))
+            .map((word) =>
+                Array.from(word)
+                    .filter((character) => !isControl(Number(character.codePointAt(0))))
+                    .join(''),
+            )
             .filter((word) => word !== '')
             .join(' ')
     );

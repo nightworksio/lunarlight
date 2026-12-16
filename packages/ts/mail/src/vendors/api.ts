@@ -1,7 +1,14 @@
 // A provider's API at its base, and the request it writes for one message, as the Rust crate's
 // `vendors` module writes it.
 
-import { base64, byteLength, lower, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    base64,
+    byteLength,
+    holdsControl,
+    lower,
+    trimmedEnd,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import {
     Authorization,
     Base,
@@ -20,7 +27,7 @@ import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret
 
 import type { Mailbox } from '../address.ts';
 import type { Attachment } from '../attachment.ts';
-import { control, hostName } from '../characters.ts';
+import { hostName } from '../characters.ts';
 import type { MailError } from '../error.ts';
 import { type Message, type Parts, type Written, partsOf } from '../message.ts';
 import { MOST_ANSWER_BYTES, type Sent, keptId, read } from './answer.ts';
@@ -555,7 +562,7 @@ function whole(settings: Settings, message: Message, parts: Parts): Written {
 /** Whether `text` has no control character and at most `most` characters, one at least unless `empty`. */
 function plain(text: string, most: number, empty: boolean): boolean {
     const characters = Array.from(text).length;
-    return (empty || characters > 0) && characters <= most && !control(text);
+    return (empty || characters > 0) && characters <= most && !holdsControl(text);
 }
 
 /** Whether no key of `metadata` is given twice, in any case of ASCII where `anyCase`. */
@@ -773,7 +780,7 @@ function mailgun(settings: Mailgun, message: Message, extras: Extras): HttpReque
                 !tags.slice(at + 1).some((other) => lower(other) === lower(tag)),
         ) &&
         metadata.every(
-            ([key, value]) => key !== '' && worded(key) && !control(value) && !bounding(value),
+            ([key, value]) => key !== '' && worded(key) && !holdsControl(value) && !bounding(value),
         ) &&
         once(metadata, false) &&
         options.reduce((sum, [name, value]) => sum + byteLength(name) + byteLength(value), 0) <=

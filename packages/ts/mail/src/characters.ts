@@ -2,7 +2,7 @@
 // space is Unicode's `White_Space`, a length is in bytes of UTF-8, and a text that holds half a
 // character is read with U+FFFD in its place, as a string of Rust holds it.
 
-import { isControl, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /** The printable ASCII an atom holds besides letters and digits (RFC 5322 §3.2.3, `atext`). */
 export const ATEXT = "!#$%&'*+-/=?^_`{|}~";
@@ -13,11 +13,6 @@ export const ATEXT = "!#$%&'*+-/=?^_`{|}~";
  */
 export function wellFormed(text: string): string {
     return lossy(utf8(text));
-}
-
-/** Whether `text` holds a control character. */
-export function control(text: string): boolean {
-    return Array.from(text).some((character) => isControl(Number(character.codePointAt(0))));
 }
 
 /** Whether `text` holds white space. */
@@ -88,7 +83,9 @@ export function dotAtom(text: string, utf8Allowed: boolean): boolean {
  * character that hides or reorders text, so an address reads as what it is.
  */
 function beyondAscii(character: string): boolean {
-    return !ascii(character) && !control(character) && !whitespace(character) && !hides(character);
+    return (
+        !ascii(character) && !holdsControl(character) && !whitespace(character) && !hides(character)
+    );
 }
 
 /** Whether `text` is ASCII alone. */

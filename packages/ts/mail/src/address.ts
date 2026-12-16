@@ -1,9 +1,14 @@
 // An address, `local@domain`, a mailbox, an address with the name it is shown by, and a message's
 // id, each read from what a person or a configuration writes.
 
-import { byteLength, lower as lowered, trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import {
+    byteLength,
+    holdsControl,
+    lower as lowered,
+    trimmedWhite,
+} from '@nightworksio/lunarlight-bytes';
 
-import { ascii, control, dotAtom, hostName, wellFormed, whitespace } from './characters.ts';
+import { ascii, dotAtom, hostName, wellFormed, whitespace } from './characters.ts';
 import { MOST_ADDRESS, MOST_LOCAL, MOST_MESSAGE_ID, MOST_NAME, MailError } from './error.ts';
 
 export { MOST_MESSAGE_ID };
@@ -107,7 +112,11 @@ export class Mailbox {
         if (shown === '') {
             return new Mailbox(undefined, address);
         }
-        if (byteLength(shown) > MOST_NAME || control(shown) || /[\u2028\u2029"\\<>]/.test(shown)) {
+        if (
+            byteLength(shown) > MOST_NAME ||
+            holdsControl(shown) ||
+            /[\u2028\u2029"\\<>]/.test(shown)
+        ) {
             throw new MailError('bad_name');
         }
         return new Mailbox(shown, address);
@@ -131,7 +140,7 @@ export class Mailbox {
 
     private static parsedAs(given: string, utf8: boolean): Mailbox {
         const whole = wellFormed(given);
-        if (control(whole)) {
+        if (holdsControl(whole)) {
             throw new MailError('control');
         }
         // An empty text is refused as the empty address it would hold.
