@@ -16,11 +16,12 @@ use ReflectionExtension;
  * properties, and each method's name, whether it is static, and its parameters by name, in order,
  * whether each may be left out, and whether each is a `SensitiveParameter`, which no trace shows.
  * A file declares the classes of its own component alone, under `Lunarlight\<Component>\` or
- * `Lunarlight\Native\<Component>\`.
+ * `Lunarlight\Native\<Component>\`. A component too large for one file has a file for each of its
+ * parts, `<component>-<part>.stub.php`, so the name before the dash is the component's.
  */
 final class StubTest extends TestCase
 {
-    /** The stubs, a file for each component the extension carries, named for it. */
+    /** The stubs, a file for each component the extension carries, or for each of its parts, named for it. */
     private const string STUBS = '/packages/php/lunarlight/stubs';
 
     /** A class of the extension, its component's name in the first group, as its stub is named. */
@@ -33,23 +34,25 @@ final class StubTest extends TestCase
         self::assertNotSame([], $stubs);
         $declaration = __DIR__ . '/declared.php';
         // The stubs declare the extension's classes, so they are read by a PHP without the extension.
-        // A class of one component may implement an interface of another, so a stub is read when a
-        // class of its component is first named, and each class is of the stub that declares it.
+        // A class of one component may implement an interface of another, so a component's stubs are
+        // read when a class of it is first named, and each class is of the component whose stub
+        // declares it.
         $script = \sprintf(
             '$of = require %1$s; $stubs = %2$s;'
                 . ' spl_autoload_register(static function (string $class) use ($stubs): void {'
                 . ' if (preg_match(%3$s, $class, $match) === 1) {'
-                . ' $stub = %4$s . "/" . strtolower($match[1]) . ".stub.php";'
-                . ' if (\\in_array($stub, $stubs, true)) { require_once $stub; } } });'
+                . ' $component = strtolower($match[1]);'
+                . ' foreach ($stubs as $stub) { if (strtok(basename($stub, ".stub.php"), "-") === $component) {'
+                . ' require_once $stub; } } } });'
                 . ' foreach ($stubs as $stub) { require_once $stub; } $declared = [];'
                 . ' foreach ([...get_declared_classes(), ...get_declared_interfaces()] as $class) {'
                 . ' $reflected = new ReflectionClass($class); if ($reflected->isInternal()) { continue; }'
-                . ' $declared[$class] = [basename((string) $reflected->getFileName(), ".stub.php"), $of($reflected)]; }'
+                . ' $declared[$class] = [strtok(basename((string) $reflected->getFileName(), ".stub.php"), "-"),'
+                . ' $of($reflected)]; }'
                 . ' echo json_encode($declared);',
             var_export($declaration, true),
             var_export($stubs, true),
             var_export(self::COMPONENT, true),
-            var_export(\dirname(__DIR__, 3) . self::STUBS, true),
         );
         $output = [];
         exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-n', '-r', $script])), $output, $status);
