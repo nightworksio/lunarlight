@@ -1,5 +1,7 @@
 // Why an offset or a position has no answer.
 
+import { numbered } from '@nightworksio/lunarlight-bytes';
+
 /** Each way an offset has no position, or a position no offset, by its name in every language. */
 export type LinesKind = 'past_end' | 'inside_character' | 'no_line' | 'no_column';
 
@@ -21,7 +23,7 @@ export class LinesError extends Error {
     static pastEnd(offset: number, length: number): LinesError {
         return new LinesError(
             'past_end',
-            `byte ${offset} is past the end of a text of ${length} ${length === 1 ? 'byte' : 'bytes'}`,
+            `byte ${offset} is past the end of a text of ${numbered(length, 'byte', 'bytes')}`,
         );
     }
 
