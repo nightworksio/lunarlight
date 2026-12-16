@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds every core crate for both wasm32 targets (SPEC 2.1, principle 2),
-# and each one that has a `js` feature once more with it, and the
-# `lunarlight` crate with its layers, by default and with `js`.
+# and each one that has a `js` feature once more with it, the `lunarlight`
+# crate with its layers, by default and with `js`, and
+# lunarlight-crypto-native's `Ring` for wasm32-wasip1 and wasm32-wasip2.
 # The list of core crates is asked of lunarlight-arch, whose table is the one
 # place that says which crates are core and which are runtime adapters.
 set -euo pipefail
@@ -39,6 +40,52 @@ for target in wasm32-unknown-unknown wasm32-wasip2; do
     --no-default-features --features base,values,engines,edges,proof
   build --target "$target" -p lunarlight
 done
+
+# lunarlight-crypto-native is an adapter, not a core crate, since AWS-LC
+# builds for no wasm32 target and its feature takes nothing there, but its
+# `Ring` builds for both of WASI's, by default and with every feature:
+# ring compiles C of its own with no sysroot, so what it needs is a clang
+# that has the WebAssembly target and the llvm-ar beside it. Ubuntu's
+# clang has it and Apple's has not, so the first clang that compiles for
+# the target is taken, Homebrew's LLVM after the one on the path, and
+# cargo is told it for the target alone. The toolchain file installs
+# wasm32-wasip2, and wasm32-wasip1 is added here; adding one that is
+# installed does nothing. clippy's lints are held here too, since no
+# other gate checks the crate for a wasm32 target.
+wasi_cc=""
+for cc in clang "$(brew --prefix llvm 2>/dev/null || true)/bin/clang"; do
+  if command -v "$cc" >/dev/null &&
+    echo 'int f(void) { return 0; }' |
+    "$cc" --target=wasm32-wasip1 -nostdlibinc -x c -c -o /dev/null - 2>/dev/null; then
+    wasi_cc="$(command -v "$cc")"
+    break
+  fi
+done
+if [[ -z "$wasi_cc" ]]; then
+  echo "wasm: no clang compiles for wasm32, which ring needs for WASI" >&2
+  exit 1
+fi
+wasi_ar="$(dirname "$(realpath "$wasi_cc")")/llvm-ar"
+if [[ ! -x "$wasi_ar" ]]; then
+  echo "wasm: ${wasi_cc} has no llvm-ar beside it, at ${wasi_ar}" >&2
+  exit 1
+fi
+for target in wasm32-wasip1 wasm32-wasip2; do
+  echo "wasm: ${target}, lunarlight-crypto-native with ring, by ${wasi_cc}"
+  rustup target add "$target"
+  (
+    under="${target//-/_}"
+    export "CC_${under}=${wasi_cc}" "AR_${under}=${wasi_ar}"
+    RUSTFLAGS="-D warnings" cargo clippy --locked --target "$target" \
+      -p lunarlight-crypto-native --all-features
+    build --target "$target" -p lunarlight-crypto-native
+  )
+done
+# On wasm32-unknown-unknown neither library is built and the crate carries
+# neither implementation, which is held to build without a warning too.
+echo "wasm: wasm32-unknown-unknown, lunarlight-crypto-native with neither library"
+RUSTFLAGS="-D warnings" cargo clippy --locked --target wasm32-unknown-unknown \
+  -p lunarlight-crypto-native --all-features
 
 # A `js` feature is what a core crate is on wasm32-unknown-unknown beside a
 # JavaScript host, and no default build compiles it. Each core crate whose
