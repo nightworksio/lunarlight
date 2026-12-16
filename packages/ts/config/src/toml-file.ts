@@ -489,8 +489,7 @@ export class Toml {
         if (!text.slice(held.value[0], start).includes('\n')) {
             return this.#spliced([end, end], `, ${written}`);
         }
-        // The last item's first character is never a line end, so the search may start on it.
-        const indent = indentAt(text, text.lastIndexOf('\n', start) + 1);
+        const indent = indentAt(text, lineOf(text, start));
         const ending = lineEnd(text);
         // Where the last item's line holds nothing after it but a `,` and a comment, the new item is
         // a line of its own after that line, and the comment stays with the item it is about. A `,`
@@ -645,7 +644,13 @@ export class Toml {
         let out = '';
         for (const [start, stop] of this.#ordered(source, item)) {
             let kept = start;
-            for (const [from, to] of names.filter(([at]) => at >= start && at < stop)) {
+            // A name is the run's where its header's line is: a run starts at a header's line, and
+            // the next run, or the item's own section, at the line it ends before.
+            const within = names.filter(([at]) => {
+                const line = lineOf(text, at);
+                return line >= start && line < stop;
+            });
+            for (const [from, to] of within) {
                 const [cut, resume, replaced] = renamed(text, from, to, table.header, named, item);
                 out += text.slice(kept, Math.max(cut, kept)) + replaced;
                 kept = Math.max(kept, resume);
@@ -884,8 +889,7 @@ function renamed(
     named: string,
     item: boolean,
 ): [number, number, string] {
-    // The key's own first character is never a line end, so the search may start on it.
-    const line = text.lastIndexOf('\n', from) + 1;
+    const line = lineOf(text, from);
     const open = line + spaces(text, line);
     const brackets = text.startsWith('[[', open) ? 2 : 1;
     if (line === header) {
@@ -901,4 +905,12 @@ function spaces(text: string, at: number): number {
         end += 1;
     }
     return end - at;
+}
+
+/**
+ * Where the line of `text` that the character `at` is on starts. `at` is a key's or an item's first
+ * character, never a line end, so the search may start on it.
+ */
+function lineOf(text: string, at: number): number {
+    return text.lastIndexOf('\n', at) + 1;
 }
