@@ -316,3 +316,30 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^packages/ts/crypto-rustcrypto/test/drawing\.test\.ts$''']
 regexes = ['''c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721''']
+
+# The PHP crypto DER test's refusal of a private key: a block made up for
+# the test, whose body is `AQ==` and which is no key. The line around it is
+# matched, so this file does not hold a PEM block for another scanner to
+# find.
+[[allowlists]]
+description = "a made-up PEM block that is no key, in the PHP crypto DER refusal test"
+condition = "AND"
+targetRules = ["private-key"]
+paths = ['''^bindings/php/tests/CryptoDerTest\.php$''']
+regexTarget = "line"
+regexes = ['''Pem::unarmour\("-{5}BEGIN EC PRIVATE KEY-{5}\\nAQ==\\n-{5}END EC PRIVATE KEY-{5}\\n"\)''']
+
+# The PHP crypto sealing test: the browser's side of RFC 8291's example
+# (section 5, Appendix A), published with the RFC: the browser's private
+# key, its authentication secret and its P-256 point, in base64url, which
+# the test seals web push messages to and checks against the RFC.
+[[allowlists]]
+description = "RFC 8291's example browser key, auth secret and point in the PHP crypto sealing test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^bindings/php/tests/CryptoSealingTest\.php$''']
+regexes = [
+    '''^BTBZMqHH6r4Tts7J_aSIgg$''',
+    '''^q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94$''',
+    '''^BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4$''',
+]
