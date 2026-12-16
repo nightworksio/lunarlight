@@ -22,22 +22,29 @@ it is.
   `Entry::time` fall back from one field to the next as readers do.
 
 Nothing is fetched: the caller fetches the feed and hands over its
-bytes. A feed a reader follows is polled: `Poll` is a
+bytes.
+
+A feed a reader follows is polled: `Poll` is a
 `Flow` that asks for each page and sends
 nothing itself, reading the feed back to where the poll that left a
 `Cursor` stopped, through `lunarlight_http`'s
-`ReadBack`: its address asked only for what
-changed, then, where it is paged, each next page while the
-last held no entry read before, up to the most pages the caller reads.
+`ReadBack`.
+
+Its address is asked only for what changed, then, where it is paged,
+each next page while the last held no entry read before,
+up to the most pages the caller reads.
+
 It finds the entries the poll before had not read, `lunarlight_http`'s
 `Polled` with the next cursor and whether the read was cut, each entry
 told by its identifier or its link as written, never by its times, which
-its author writes; and beside them, as a `Found`, the feed's `Head`,
+its author writes. Beside them, as a `Found`, are the feed's `Head`,
 its title and link as its first page says them, and the first page's
-`Date`. A feed is a stranger's text, so `Limits` bound its size and
-its depth, `Options::entries` how many entries it holds, and no entity
-a document declares is ever expanded. HTML's named references, which
-feeds write as if XML had them, read as HTML reads them.
+`Date`.
+
+A feed is a stranger's text, so `Limits` bound its size and its depth,
+`Options::entries` how many entries it holds, and no entity a document
+declares is ever expanded. HTML's named references, which feeds write as
+if XML had them, read as HTML reads them.
 
 An `Error` says what is wrong, where, and on which line, and never
 quotes the feed. With the `problem` feature, which is off by default, it
@@ -65,7 +72,7 @@ assert_eq!(entry.time().map(|time| time.to_string()).as_deref(), Some("2026-10-3
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.
