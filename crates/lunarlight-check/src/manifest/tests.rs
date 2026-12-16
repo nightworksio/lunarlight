@@ -19,13 +19,15 @@ fn a_pin_is_read_with_its_version_and_digest_and_whatever_else_it_holds() {
 }
 
 #[test]
-fn lunarlight_s_own_manifest_is_read() {
+fn the_kit_s_own_manifest_is_carried_and_read() {
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../.github/tools.json"
     ))
     .unwrap();
-    let read = Manifest::parse(&text).unwrap();
+    assert_eq!(KIT, text);
+    let read = Manifest::parse(KIT).unwrap();
+    assert!(read.pin("typos").is_some());
     assert!(read.pin("actionlint").is_some());
     assert!(read.pin("zizmor").is_some());
 }

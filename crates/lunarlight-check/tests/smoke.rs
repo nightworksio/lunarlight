@@ -424,6 +424,40 @@ mod smoke {
         );
     }
 
+    #[test]
+    fn the_kit_s_own_manifest_is_the_one_held_to_where_none_is_named() {
+        let kit = lunarlight_check::Manifest::parse(lunarlight_check::KIT).unwrap();
+        let project = Project::sound("kit-manifest");
+        let path = project.file("bin").display().to_string();
+        let variables: Variables = [("PATH", path.as_str())].into_iter().collect();
+        for (zizmor, code) in [(kit.pin("zizmor").unwrap().version(), 0), ("0.0.1", 1)] {
+            project.tool(
+                "actionlint",
+                &format!(
+                    r#"if [ "$1" = --version ]; then echo {}; else [ $# -eq 0 ]; fi"#,
+                    kit.pin("actionlint").unwrap().version()
+                ),
+            );
+            project.tool(
+                "zizmor",
+                &format!(
+                    r#"if [ "$1" = --version ]; then echo "zizmor {zizmor}"; else [ "$*" = . ]; fi"#
+                ),
+            );
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let answer = run(
+                &["smoke", "--no-typos"],
+                &variables,
+                &project.root,
+                &mut out,
+                &mut err,
+            );
+            let out = String::from_utf8(out).unwrap();
+            assert_eq!(answer, code, "{out}");
+            assert_eq!(out.contains("another version than the"), code == 1, "{out}");
+        }
+    }
+
     /// A writer that takes nothing.
     struct Refusing;
 

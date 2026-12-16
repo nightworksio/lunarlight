@@ -4,72 +4,123 @@ use lunarlight_named::{Budget, nearest};
 
 use crate::Smoke;
 
-/// How the command is written.
-pub const USAGE: &str = "usage: lunarlight-check smoke [--manifest <file>] [--sarif <file>] [--no-typos] [--no-workflows] [-- <command>...]";
+/// How the command is written: the options every tier takes, then each
+/// tier's own.
+pub const USAGE: &str =
+    "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [<option>...]
+  smoke [--no-typos] [--no-workflows] [-- <command>...]";
 
 /// The tiers this checks.
 const TIERS: [&str; 1] = ["smoke"];
 
-/// The options of `smoke`.
-const SMOKE_OPTIONS: [&str; 5] = [
-    "--manifest",
-    "--sarif",
-    "--no-typos",
-    "--no-workflows",
-    "--",
-];
-
-/// The manifest read where none is named: the kit's, at the root of the
-/// repository the kit is checked out from.
-pub const MANIFEST: &str = ".github/tools.json";
+/// The options every tier takes.
+const COMMON: [&str; 2] = ["--manifest", "--sarif"];
 
 /// What one run is asked to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
-    /// The manifest of the tools' pins, relative to the directory checked.
-    pub manifest: String,
+    /// The manifest of the tools' pins, relative to the directory checked,
+    /// or nothing for the kit's own, which the command carries.
+    pub manifest: Option<String>,
     /// Where the SARIF log is written, relative to the directory checked,
     /// if anywhere.
     pub sarif: Option<String>,
-    /// What the smoke tier runs.
-    pub smoke: Smoke,
+    /// The tier run, with what it is asked to run.
+    pub tier: Tier,
+}
+
+/// A tier, with what it is asked to run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Tier {
+    /// What is checked before anything is built.
+    Smoke(Smoke),
+}
+
+impl Tier {
+    /// The tier `name` names, as it runs where nothing more is asked.
+    fn named(name: &str) -> Option<Self> {
+        match name {
+            "smoke" => Some(Self::Smoke(Smoke {
+                typos: true,
+                workflows: true,
+                commands: Vec::new(),
+            })),
+            _ => None,
+        }
+    }
+
+    /// The tier's name, as the command line writes it.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        match self {
+            Self::Smoke(_) => "smoke",
+        }
+    }
+
+    /// The options the tier takes of its own, `--` among them.
+    const fn known(&self) -> &'static [&'static str] {
+        match self {
+            Self::Smoke(_) => &["--no-typos", "--no-workflows", "--"],
+        }
+    }
+
+    /// The tier as `option` asks, which may take the word after it from
+    /// `words`, or why it cannot be read.
+    fn read<'a>(
+        &mut self,
+        option: &str,
+        _words: &mut impl Iterator<Item = &'a str>,
+    ) -> Result<(), String> {
+        match (self, option) {
+            (Self::Smoke(smoke), "--no-typos") => smoke.typos = false,
+            (Self::Smoke(smoke), "--no-workflows") => smoke.workflows = false,
+            (tier, other) => {
+                let what = format!("no option of `{}`", tier.name());
+                let known: Vec<&str> = COMMON.iter().chain(tier.known()).copied().collect();
+                return Err(refused(other, &what, &known));
+            }
+        }
+        Ok(())
+    }
+
+    /// The tier with `rest`, every word after `--`.
+    fn rest(&mut self, rest: Vec<String>) {
+        match self {
+            Self::Smoke(smoke) => smoke.commands = rest,
+        }
+    }
 }
 
 /// What `arguments`, the command line after the program's name, ask for,
-/// or why they cannot be read, the usage with it. The first is the tier,
-/// and `smoke` is the one there is. Every word after `--` is one of the
-/// project's own commands. A tier or an option there is not is refused
-/// with the one it most likely meant, where one is near it.
+/// or why they cannot be read, the usage with it. The first is the tier.
+/// Every word after `--` is the tier's: for `smoke`, each is one of the
+/// project's own commands. A tier or an option there is not is refused with
+/// the one it most likely meant, where one is near it.
 ///
 /// # Errors
 ///
 /// What is wrong with the arguments, followed by [`USAGE`].
 pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, String> {
     let mut words = arguments.iter().map(AsRef::as_ref);
-    match words.next() {
-        Some("smoke") => {}
-        Some(tier) => return Err(refused(tier, "no tier this checks", &TIERS)),
+    let tier = match words.next() {
+        Some(name) => {
+            Tier::named(name).ok_or_else(|| refused(name, "no tier this checks", &TIERS))?
+        }
         None => return Err(USAGE.to_owned()),
-    }
+    };
     let mut options = Options {
-        manifest: MANIFEST.to_owned(),
+        manifest: None,
         sarif: None,
-        smoke: Smoke {
-            typos: true,
-            workflows: true,
-            commands: Vec::new(),
-        },
+        tier,
     };
     while let Some(word) = words.next() {
         match word {
-            "--manifest" => options.manifest = file(word, words.next())?,
+            "--manifest" => options.manifest = Some(file(word, words.next())?),
             "--sarif" => options.sarif = Some(file(word, words.next())?),
-            "--no-typos" => options.smoke.typos = false,
-            "--no-workflows" => options.smoke.workflows = false,
-            "--" => {
-                options.smoke.commands = words.by_ref().map(str::to_owned).collect();
-            }
-            other => return Err(refused(other, "no option of `smoke`", &SMOKE_OPTIONS)),
+            "--" => options
+                .tier
+                .rest(words.by_ref().map(str::to_owned).collect()),
+            other => options.tier.read(other, &mut words)?,
         }
     }
     Ok(options)

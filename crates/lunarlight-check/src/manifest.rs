@@ -30,6 +30,11 @@ impl Pin {
     }
 }
 
+/// The kit's own manifest, `.github/tools.json` at the commit the command
+/// was built from, which the command carries so it holds a tool to the pin
+/// the kit's install script installs it by, with no checkout of the kit.
+pub const KIT: &str = include_str!("../../../.github/tools.json");
+
 /// Every tool's pin, by the tool's name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Manifest {

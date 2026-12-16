@@ -1,13 +1,15 @@
 //! The tools a check starts, found on a PATH and run in the project's
-//! directory.
+//! directory, with that PATH, so a script a tier runs finds the same tools
+//! the tier does.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::process::Command;
 
 /// Where the checks find their tools, and the directory they run them in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tools {
+    variable: OsString,
     path: Vec<PathBuf>,
     directory: PathBuf,
 }
@@ -26,6 +28,7 @@ impl Tools {
     #[must_use]
     pub fn new(path: &OsStr, directory: impl Into<PathBuf>) -> Self {
         Self {
+            variable: path.to_owned(),
             path: std::env::split_paths(path).collect(),
             directory: directory.into(),
         }
@@ -41,16 +44,36 @@ impl Tools {
             .find(|file| file.is_file())
     }
 
+    /// The directory the tools run in, the project's.
+    #[must_use]
+    pub fn directory(&self) -> &std::path::Path {
+        &self.directory
+    }
+
     /// `program` run with `arguments`, or nothing where no directory of the
     /// PATH holds it. Its output is what it wrote to its standard output and
     /// then to its standard error. One that cannot be started fails, and its
     /// output says why.
     #[must_use]
     pub fn run<S: AsRef<OsStr>>(&self, program: &str, arguments: &[S]) -> Option<Ran> {
+        self.run_with(program, arguments, &[])
+    }
+
+    /// [`Tools::run`], with each of `variables` set in the tool's
+    /// environment beside the PATH it was found on.
+    #[must_use]
+    pub fn run_with<S: AsRef<OsStr>>(
+        &self,
+        program: &str,
+        arguments: &[S],
+        variables: &[(&str, &OsStr)],
+    ) -> Option<Ran> {
         let file = self.find(program)?;
         let ran = Command::new(&file)
             .args(arguments)
             .current_dir(&self.directory)
+            .env("PATH", &self.variable)
+            .envs(variables.iter().copied())
             .output();
         Some(match ran {
             Ok(output) => {

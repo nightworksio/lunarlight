@@ -1,14 +1,14 @@
 use super::*;
 
-fn smoke(typos: bool, workflows: bool, commands: &[&str]) -> Smoke {
-    Smoke {
+fn smoke(typos: bool, workflows: bool, commands: &[&str]) -> Tier {
+    Tier::Smoke(Smoke {
         typos,
         workflows,
         commands: commands
             .iter()
             .map(|command| (*command).to_owned())
             .collect(),
-    }
+    })
 }
 
 #[test]
@@ -16,11 +16,12 @@ fn the_smoke_tier_alone_runs_every_check_against_the_kit_s_manifest() {
     assert_eq!(
         options(&["smoke"]),
         Ok(Options {
-            manifest: MANIFEST.to_owned(),
+            manifest: None,
             sarif: None,
-            smoke: smoke(true, true, &[]),
+            tier: smoke(true, true, &[]),
         })
     );
+    assert_eq!(smoke(true, true, &[]).name(), "smoke");
 }
 
 #[test]
@@ -39,13 +40,13 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
             "--sarif",
         ]),
         Ok(Options {
-            manifest: "kit/tools.json".to_owned(),
+            manifest: Some("kit/tools.json".to_owned()),
             sarif: Some("smoke.sarif".to_owned()),
-            smoke: smoke(false, false, &["cargo fmt --check", "--sarif"]),
+            tier: smoke(false, false, &["cargo fmt --check", "--sarif"]),
         })
     );
     assert_eq!(
-        options(&["smoke", "--no-workflows"]).map(|read| read.smoke),
+        options(&["smoke", "--no-workflows"]).map(|read| read.tier),
         Ok(smoke(true, false, &[]))
     );
 }
@@ -54,7 +55,7 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
 fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
     assert_eq!(options::<&str>(&[]), Err(USAGE.to_owned()));
     for (arguments, why) in [
-        (&["test"][..], "`test` is no tier this checks"),
+        (&["lint"][..], "`lint` is no tier this checks"),
         (&["smoke", "--manifest"], "--manifest names no file"),
         (&["smoke", "--sarif"], "--sarif names no file"),
         (&["smoke", "--typos"], "`--typos` is no option of `smoke`"),
@@ -69,6 +70,10 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
         (
             &["smoke", "--no-typo"],
             "`--no-typo` is no option of `smoke`; did you mean `--no-typos`?",
+        ),
+        (
+            &["smoke", "--sarf"],
+            "`--sarf` is no option of `smoke`; did you mean `--sarif`?",
         ),
     ] {
         assert_eq!(options(arguments), Err(format!("{why}\n{USAGE}")));

@@ -1,36 +1,50 @@
 //! The quality baseline a project that builds on Lunarlight runs in its CI,
-//! as one command: `lunarlight-check smoke`.
-//!
-//! It runs the checks of the kit's smoke tier, the ones Lunarlight's own
-//! gate runs before anything is built: the spelling (typos), the
-//! repository's workflows (actionlint and zizmor) and scripts (shellcheck
-//! over every script git tracks), and the project's own fast commands, each
-//! whatever the one before it found. A tool the manifest of pins names is
-//! held to the version pinned there first, so what runs is what was read.
-//! The manifest is the kit's `.github/tools.json`, the one its install
-//! script installs from, and a pin in it with no SHA-256 is refused.
-//!
-//! What it found is one `lunarlight-doctor` report: lines on the standard
-//! output, annotations where the job runs on GitHub Actions or a CI that
-//! sets its variables, the Markdown of the step's summary where the job's CI
-//! names a file for one, as `lunarlight-ci` reads the job, and a SARIF log
-//! for code scanning where `--sarif` names a file. It exits 1 where a check
-//! failed and 0 where none did, and 2 where it could not look, or could not
-//! write what it found: an argument it cannot read, a manifest it cannot
-//! read, or a summary or log it cannot write.
+//! as one command: `lunarlight-check <tier>`, each tier the one of the
+//! kit's reusable workflows by the same name, run as the kit runs it.
 //!
 //! ```text
-//! lunarlight-check smoke [--manifest <file>] [--sarif <file>] [--no-typos] [--no-workflows] [-- <command>...]
+//! lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [<option>...]
 //! ```
+//!
+//! ## smoke
+//!
+//! ```text
+//! lunarlight-check smoke [--no-typos] [--no-workflows] [-- <command>...]
+//! ```
+//!
+//! The checks Lunarlight's own gate runs before anything is built, as the
+//! kit's smoke action runs them: the spelling (typos), the repository's
+//! workflows (actionlint and zizmor) and scripts (shellcheck over every
+//! script git tracks), and the project's own fast commands, each run by
+//! `sh -c`, each whatever the one before it found.
+//!
+//! ## The pins
+//!
+//! A tool the manifest of pins names is held to the version pinned there
+//! before it runs, so what runs is what was read. The manifest is the kit's
+//! `.github/tools.json`, the one its install script installs from, which
+//! the command carries, or the one `--manifest` names, and a pin in it with
+//! no SHA-256 is refused.
+//!
+//! ## What it found
+//!
+//! What a tier found is one `lunarlight-doctor` report: lines on the
+//! standard output, annotations where the job runs on GitHub Actions or a
+//! CI that sets its variables, the Markdown of the step's summary where the
+//! job's CI names a file for one, as `lunarlight-ci` reads the job, and a
+//! SARIF log for code scanning where `--sarif` names a file. It exits 1
+//! where a check failed and 0 where none did, and 2 where it could not
+//! look, or could not write what it found: an argument it cannot read, a
+//! manifest it cannot read, or a summary or log it cannot write.
 //!
 //! It is a program above every layer of components, and names `ci` and
 //! `doctor`. Reaching the host is its purpose: it reads its arguments, its
-//! environment and the manifest, starts the tools, and writes the summary
-//! and the log. The smoke tier is the one it runs; the kit's reusable
-//! workflows run the others.
+//! environment and the manifest, starts the tools, each with the PATH it
+//! was found on, and writes the summary and the log.
 
 #![forbid(unsafe_code)]
 
+mod checks;
 mod manifest;
 mod options;
 mod smoke;
@@ -45,8 +59,8 @@ use std::path::Path;
 use lunarlight_ci::{Ci, Job, Variables};
 use lunarlight_doctor::ExitCodes;
 
-pub use manifest::{Manifest, ManifestError, Pin};
-pub use options::{MANIFEST, Options, USAGE, options};
+pub use manifest::{KIT, Manifest, ManifestError, Pin};
+pub use options::{Options, Tier, USAGE, options};
 pub use smoke::{NAME, Smoke, smoke};
 pub use tools::{Ran, Tools};
 
@@ -85,17 +99,24 @@ fn checked<S: AsRef<str>>(
     out: &mut impl Write,
 ) -> Result<u8, String> {
     let options = options(arguments)?;
-    let file = directory.join(&options.manifest);
-    let manifest = std::fs::read_to_string(&file)
-        .map_err(|error| format!("{} cannot be read: {error}", file.display()))
-        .and_then(|text| {
-            Manifest::parse(&text).map_err(|error| format!("{}: {error}", file.display()))
-        })?;
+    let manifest = match &options.manifest {
+        None => Manifest::parse(KIT).map_err(|error| format!("the kit's manifest: {error}"))?,
+        Some(named) => {
+            let file = directory.join(named);
+            std::fs::read_to_string(&file)
+                .map_err(|error| format!("{} cannot be read: {error}", file.display()))
+                .and_then(|text| {
+                    Manifest::parse(&text).map_err(|error| format!("{}: {error}", file.display()))
+                })?
+        }
+    };
     let tools = Tools::new(
         OsStr::new(variables.get("PATH").unwrap_or_default()),
         directory,
     );
-    let report = smoke(&tools, &manifest, &options.smoke);
+    let report = match &options.tier {
+        Tier::Smoke(asked) => smoke(&tools, &manifest, asked),
+    };
     write(out, "the standard output", report.text())?;
     let job = Job::read(variables);
     if let Some(job) = &job {
