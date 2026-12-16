@@ -490,9 +490,8 @@ told of its panics as it would be without it.
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So
   no command of the main workspace needs PHP. `lunarlight-arch` reads it
   beside the main workspace and holds it to the same rules.
-- The classes of `webhook` that are no enum, exception or interface, and
-  those of `trace`, are under `Lunarlight\Native\…`, and take and give
-  what the crate's API does, in PHP's values. Every other component's classes,
+- The classes of `trace` are under `Lunarlight\Native\…`, and take and
+  give what the crate's API does, in PHP's values. Every other component's classes,
   and every enum, exception and interface a host application names, are
   under `Lunarlight\<Component>\`, as it names, catches and implements
   them, whichever build runs. A component a second binding carries is

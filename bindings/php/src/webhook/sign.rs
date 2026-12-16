@@ -1,4 +1,4 @@
-//! `Lunarlight\Native\Webhook\PrivateKey` and `Signer`: the sending side of
+//! `Lunarlight\Webhook\PrivateKey` and `Signer`: the sending side of
 //! the component, over the bridge's `sign`.
 
 use std::convert::identity;
@@ -14,7 +14,7 @@ use lunarlight_bridge::webhook as bridge;
 use serde_json::{Map, Value, json};
 
 use super::scheme::{Made, scheme_of};
-use super::{Key, Sent, Unsigned, UnsignedReason};
+use super::{Key, Sent, Unsigned, UnsignedReason, dumped};
 use crate::bridged::Lent;
 use crate::{bridged, failure, time};
 
@@ -22,8 +22,8 @@ use crate::{bridged, failure, time};
 /// covers where the scheme signs one. Nothing shows it: it is held as the
 /// bridge's secret handle, which is lent to each signature.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\PrivateKey")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\PrivateKey")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct PrivateKey {
     pem: Secret,
     id: Option<String>,
@@ -44,6 +44,15 @@ impl PrivateKey {
     #[php(getter)]
     pub fn get_id(&self) -> Option<String> {
         self.id.clone()
+    }
+
+    /// What a dump shows of it: its id, and the redaction of its PEM.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        dumped(&[("id", self.id.as_deref())], &["pem"])
     }
 }
 
@@ -66,8 +75,8 @@ impl Held {
 
 /// A delivery signed under a vendor's scheme, as that vendor would sign it.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\Signer")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\Signer")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Signer {
     scheme: Made,
     key: Held,
@@ -138,6 +147,16 @@ impl Signer {
             headers.insert(name.as_str(), value.as_str())?;
         }
         Ok(headers)
+    }
+
+    /// What a dump shows of it: the scheme it signs under, and the
+    /// redaction of its key.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        dumped(&[("scheme", Some(self.scheme.name()))], &["key"])
     }
 }
 

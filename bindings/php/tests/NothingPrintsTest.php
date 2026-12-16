@@ -76,16 +76,6 @@ use Lunarlight\MessageFormat\PluralRules;
 use Lunarlight\Named\Budget;
 use Lunarlight\Named\Nearest;
 use Lunarlight\Native\Trace;
-use Lunarlight\Native\Webhook\BotFramework;
-use Lunarlight\Native\Webhook\IdTokenRules;
-use Lunarlight\Native\Webhook\Jwks;
-use Lunarlight\Native\Webhook\Key;
-use Lunarlight\Native\Webhook\OpenId;
-use Lunarlight\Native\Webhook\PrivateKey;
-use Lunarlight\Native\Webhook\Scheme;
-use Lunarlight\Native\Webhook\Sent;
-use Lunarlight\Native\Webhook\Signer;
-use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Problem;
 use Lunarlight\Redact\Alike;
 use Lunarlight\Redact\Gate;
@@ -114,9 +104,19 @@ use Lunarlight\Units\System;
 use Lunarlight\Units\TimeError;
 use Lunarlight\Units\UnitsError;
 use Lunarlight\Units\Written;
+use Lunarlight\Webhook\BotFramework;
+use Lunarlight\Webhook\IdTokenRules;
+use Lunarlight\Webhook\Jwks;
+use Lunarlight\Webhook\Key;
+use Lunarlight\Webhook\OpenId;
+use Lunarlight\Webhook\PrivateKey;
 use Lunarlight\Webhook\Refused;
+use Lunarlight\Webhook\Scheme;
+use Lunarlight\Webhook\Sent;
+use Lunarlight\Webhook\Signer;
 use Lunarlight\Webhook\Unsigned;
 use Lunarlight\Webhook\UnsignedReason;
+use Lunarlight\Webhook\Verifier;
 use Lunarlight\Yaml;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -673,7 +673,7 @@ final class NothingPrintsTest extends TestCase
             ],
             Scheme::class => [static fn(): object => Scheme::token('X-Token'), self::SHOWN],
             Verifier::class => [static fn(): object => new Verifier('stripe', new Key(self::SECRET)), self::SHOWN],
-            'Lunarlight\\Native\\Webhook\\Verified' => [
+            'Lunarlight\\Webhook\\Verified' => [
                 static fn(): object => new Verifier(Scheme::token('X-Token'), self::SECRET)
                     ->verify(['X-Token' => self::SECRET], self::SECRET),
                 self::SHOWN,
@@ -699,7 +699,7 @@ final class NothingPrintsTest extends TestCase
                 )->withAccessToken(self::SECRET)->withCode(self::SECRET)->withRequiredHashes(),
                 self::SHOWN,
             ],
-            'Lunarlight\\Native\\Webhook\\Screened' => [
+            'Lunarlight\\Webhook\\Screened' => [
                 static fn(): object => $token['rules']->screen($token['token'], $token['clock']),
                 $token['subject'],
             ],
@@ -709,11 +709,11 @@ final class NothingPrintsTest extends TestCase
                 self::SHOWN,
             ],
             // The ids of the keys a set publishes, which every caller may read.
-            'Lunarlight\\Native\\Webhook\\Endorsement' => [
+            'Lunarlight\\Webhook\\Endorsement' => [
                 static fn(): object => BotFramework::endorsement(Jwks::read($token['jwks']), 'msteams'),
                 self::SHOWN,
             ],
-            'Lunarlight\\Native\\Webhook\\IdToken' => [
+            'Lunarlight\\Webhook\\IdToken' => [
                 static fn(): object => $token['rules']
                     ->check($token['token'], Jwks::read($token['jwks']), $token['clock']),
                 $token['subject'],

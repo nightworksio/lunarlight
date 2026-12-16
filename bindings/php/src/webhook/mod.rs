@@ -1,5 +1,4 @@
-//! `Lunarlight\Native\Webhook\…` and `Lunarlight\Webhook\…`: the
-//! component, over the bridge's `webhook`.
+//! `Lunarlight\Webhook\…`: the component, over the bridge's `webhook`.
 //!
 //! A key, a key to sign with, an ID token and what it is held to, and the
 //! value of an `Authorization` header are each lent to the bridge as a
@@ -20,10 +19,6 @@
 //! names it. A refusal is a `Refused`, of the same reason in every
 //! language, with its `Timing` where a time is not accepted, and a refusal
 //! to sign an `Unsigned`.
-//!
-//! The enums, the refusals and `Seen`, the store an application
-//! implements, are named `Lunarlight\Webhook\…`, as an application
-//! catches and implements them whichever build it runs.
 //!
 //! The bridge hands the engine the pure implementation of the ports of
 //! `crypto`, and the application's store answers the bridge's questions
@@ -47,6 +42,7 @@ use std::convert::identity;
 
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
+use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -77,6 +73,27 @@ pub(crate) use verified::Verified;
 /// as a name is compared without regard to case: its value is lent to the
 /// bridge as a secret, as every language hands it over.
 const AUTHORIZATION: &str = "authorization";
+
+/// What a dump shows in place of a credential: the redaction a secret with
+/// no name shows.
+const REDACTED: &str = lunarlight_secret::REDACTED;
+
+/// What a dump shows of a class that holds credentials: each of `shown`,
+/// none of which is one, and in place of each of `held` its redaction.
+///
+/// # Errors
+///
+/// Memory for the array.
+fn dumped(shown: &[(&str, Option<&str>)], held: &[&str]) -> PhpResult<ZBox<ZendHashTable>> {
+    let mut dump = ZendHashTable::new();
+    for (name, value) in shown {
+        dump.insert(*name, *value)?;
+    }
+    for name in held {
+        dump.insert(*name, REDACTED)?;
+    }
+    Ok(dump)
+}
 
 /// The classes of the component, and of signing where the build carries it.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -141,8 +158,8 @@ fn refusal(failure: &Failure) -> PhpException {
 /// One key, as the vendor shows it. Nothing shows it: it is held as the
 /// bridge's secret handle, which is lent to each check.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\Key")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\Key")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Key {
     secret: Secret,
     id: Option<String>,
@@ -168,6 +185,15 @@ impl Key {
     /// The key itself. It was made from a text, so it is one.
     pub fn expose(&self) -> String {
         String::from_utf8_lossy(self.secret.expose()).into_owned()
+    }
+
+    /// What a dump shows of it: its id, and its redaction.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        dumped(&[("id", self.id.as_deref())], &["secret"])
     }
 }
 
@@ -197,8 +223,8 @@ impl Key {
 /// How a delivery was sent, for the vendors whose signature covers it.
 /// Nothing shows the URL.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\Sent")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\Sent")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Sent {
     method: String,
     url: lunarlight_secret::Secret<String>,
@@ -225,6 +251,16 @@ impl Sent {
     pub fn expose(&self) -> String {
         self.url.expose().clone()
     }
+
+    /// What a dump shows of it: its method, and the redaction of its
+    /// address, which may carry a credential.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        dumped(&[("method", Some(&self.method))], &["url"])
+    }
 }
 
 impl Sent {
@@ -237,8 +273,8 @@ impl Sent {
 
 /// Whether a delivery is from the vendor it says it is from.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\Verifier")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\Verifier")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Verifier {
     scheme: Made,
     bounds: Bounds,
@@ -312,6 +348,16 @@ impl Verifier {
             .map(Verified::new)
             .map_err(|failure| refusal(&failure))
     }
+
+    /// What a dump shows of it: the scheme it checks under, and the
+    /// redaction of its keys.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        dumped(&[("scheme", Some(self.scheme.name()))], &["keys"])
+    }
 }
 
 /// The headers of a delivery, as PSR-7, Symfony, Laravel and
@@ -358,8 +404,8 @@ fn received(headers: &ZendHashTable, lent: &mut Lent<'_>) -> PhpResult<Vec<Value
 
 /// Deliveries that carry a signed token instead of a signature.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\OpenId")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\OpenId")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct OpenId {
     /// The issuers, or none for Google's, which the bridge knows.
     issuers: Option<Vec<String>>,
@@ -424,13 +470,23 @@ impl OpenId {
             .map(Verified::new)
             .map_err(|failure| refusal(&failure))
     }
+
+    /// What a dump shows of it: its audience, and the redaction of the
+    /// address its tokens are issued to.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        dumped(&[("audience", Some(&self.audience))], &["email"])
+    }
 }
 
 /// An issuer's public keys, read as `crypto` reads a JWK set: a member it
 /// cannot read is passed over, and the others are found.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\Jwks")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\Jwks")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Jwks(pub(super) Value, Vec<u8>);
 
 #[php_impl]
@@ -451,5 +507,25 @@ impl Jwks {
     /// its text leaves only through a method whose name says it does.
     pub fn expose_json(&self) -> Binary<u8> {
         Binary::from(self.1.clone())
+    }
+
+    /// What a dump shows of it: the id of each key, which the issuer
+    /// publishes, and the redaction of its text, which may hold private
+    /// keys.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        let keys = self.0.get("keys").and_then(Value::as_array);
+        let ids: Vec<String> = keys
+            .into_iter()
+            .flatten()
+            .filter_map(|key| key.get("kid").and_then(Value::as_str))
+            .map(str::to_owned)
+            .collect();
+        let mut dump = dumped(&[], &["json"])?;
+        dump.insert("ids", ids)?;
+        Ok(dump)
     }
 }

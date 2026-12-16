@@ -15,8 +15,8 @@ use crate::{bridged, failure, time};
 
 /// A delivery that is its vendor's.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\Verified")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\Verified")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Verified(bridge::Verified);
 
 impl Verified {

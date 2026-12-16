@@ -6,11 +6,11 @@ namespace Lunarlight\Native\Tests;
 
 use ArgumentCountError;
 use Closure;
-use Lunarlight\Native\Webhook\Scheme;
 use Lunarlight\Webhook\Encoding;
 use Lunarlight\Webhook\Hash;
 use Lunarlight\Webhook\Proof;
 use Lunarlight\Webhook\Reason;
+use Lunarlight\Webhook\Scheme;
 use Lunarlight\Webhook\Timing;
 use Lunarlight\Webhook\UnsignedReason;
 use Lunarlight\Webhook\Vendor;

@@ -124,8 +124,8 @@ impl Number {
 
 /// How one vendor proves that a delivery is its own.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\Scheme")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\Scheme")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Scheme(pub(super) Made, pub(super) Bounds);
 
 /// The prefix of a signature that is written alone.

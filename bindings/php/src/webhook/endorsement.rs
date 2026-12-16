@@ -9,8 +9,8 @@ use serde::Deserialize;
 /// The keys of the Bot Framework's set endorsed for one channel, by their
 /// ids, and the ids of those it publishes that are not.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\Endorsement")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\Endorsement")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Endorsement {
     endorsed: Vec<Option<String>>,
     passed_over: Vec<String>,

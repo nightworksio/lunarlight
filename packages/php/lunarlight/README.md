@@ -26,8 +26,7 @@ whose classes the extension registers where its build carries
 `crypto-rustcrypto`, and `webhook`'s signing is `webhook-sign`, whose
 classes it registers where its build carries `webhook-sign`. Each declares the classes the extension
 registers for that component under their final names,
-`Lunarlight\<Component>\`, but for those of `webhook` that are no enum,
-exception or interface, and every class of `trace`, which are under
+`Lunarlight\<Component>\`, but for every class of `trace`, which are under
 `Lunarlight\Native\<Component>\`. A plain value an object holds is a
 `readonly` property, which the extension serves by a getter; what may
 hold a credential is behind a method, and every parameter that may carry

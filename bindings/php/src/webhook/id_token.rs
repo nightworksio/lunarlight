@@ -2,6 +2,7 @@
 //! asked for it.
 
 use ext_php_rs::binary_slice::BinarySlice;
+use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
@@ -10,7 +11,7 @@ use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::webhook as bridge;
 use serde_json::{Map, Value, json};
 
-use super::{Jwks, Verified, refusal};
+use super::{Jwks, Verified, dumped, refusal};
 use crate::bridged::Lent;
 use crate::{bridged, failure, time};
 
@@ -19,8 +20,8 @@ const WHAT: &str = "id_token";
 
 /// What an ID token is held to, as the bridge reads the rules.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\IdTokenRules")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\IdTokenRules")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[derive(Clone)]
 pub struct IdTokenRules {
     /// Every rule but the nonce, the access token and the code, by the
@@ -211,6 +212,30 @@ impl IdTokenRules {
             key_id: said("key_id"),
         })
     }
+
+    /// What a dump shows of it: the redaction of its rules, which hold the
+    /// claims a token must carry, and of each of the nonce, the access
+    /// token and the code that was issued with the token.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        let issued = [
+            ("nonce", &self.nonce),
+            ("accessToken", &self.access_token),
+            ("code", &self.code),
+        ];
+        let held: Vec<&str> = std::iter::once("rules")
+            .chain(
+                issued
+                    .iter()
+                    .filter(|(_, held)| held.is_some())
+                    .map(|(name, _)| *name),
+            )
+            .collect();
+        dumped(&[], &held)
+    }
 }
 
 /// The profiles a token is held to, as the bridge names them.
@@ -257,8 +282,8 @@ impl IdTokenRules {
 /// A token that passed the screen: which keys check it. Nothing is proven
 /// by it.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\Screened")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\Screened")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Screened {
     issuer: String,
     key_id: Option<String>,
@@ -308,8 +333,8 @@ fn whole(within: &ZendHashTable, name: &str, said: [&str; 2]) -> PhpResult<Optio
 
 /// What a checked ID token says. Nothing shows who it is about.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\IdToken")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\IdToken")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct IdToken(pub(super) bridge::IdToken);
 
 impl IdToken {
@@ -355,5 +380,16 @@ impl IdToken {
     /// as JSON writes it. Nothing where it is left out or is anything else.
     pub fn claim(&self, name: &str) -> Option<String> {
         self.0.claim(name)
+    }
+
+    /// What a dump shows of it: who issued it, and the redaction of whom it
+    /// is about and of its claims.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers JSON of the shape it writes.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        let issuer = self.said("issuer")?;
+        dumped(&[("issuer", Some(&issuer))], &["subject", "claims"])
     }
 }

@@ -15,8 +15,8 @@ use crate::{bridged, failure, time};
 /// A bot of the Bot Framework, by its app id, registered in one of its
 /// clouds.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\BotFramework")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Webhook\\BotFramework")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct BotFramework {
     app_id: String,
     cloud: String,

@@ -1,16 +1,19 @@
 <?php
 
 // The classes ext-lunarlight registers for `webhook` where the build carries `webhook-sign`, as PHP
-// declares them, for an analysis and for an editor: signing a delivery as its vendor would, and why
-// one cannot be signed. Its enum and its exception are under their final names, `Lunarlight\Webhook\`,
-// and the other classes under `Lunarlight\Native\Webhook\`. A plain value is a `readonly` property,
-// which the extension serves by a getter; what may hold a credential is behind a method. It is never
-// loaded: the extension defines these classes. The extension's `tests/StubTest.php` holds each
+// declares them, for an analysis and for an editor, under `Lunarlight\Webhook\`: signing a delivery
+// as its vendor would, and why one cannot be signed. A plain value is a `readonly` property, which
+// the extension serves by a getter; a key is behind a method, and a dump shows its redaction. It is
+// never loaded: the extension defines these classes. The extension's `tests/StubTest.php` holds each
 // class, property and method here to the extension's own.
 
 declare(strict_types=1);
 
 namespace Lunarlight\Webhook {
+    use DateTimeInterface;
+    use RuntimeException;
+    use SensitiveParameter;
+
     /** Why a delivery cannot be signed. */
     enum UnsignedReason: string
     {
@@ -30,42 +33,46 @@ namespace Lunarlight\Webhook {
     }
 
     /** Why a delivery cannot be signed. */
-    final class Unsigned extends \RuntimeException
+    final class Unsigned extends RuntimeException
     {
         public readonly UnsignedReason $reason;
 
         public function __construct(UnsignedReason $reason) {}
     }
-}
 
-namespace Lunarlight\Native\Webhook {
     final class PrivateKey
     {
         public readonly ?string $id;
 
-        public function __construct(#[\SensitiveParameter] string $pem, #[\SensitiveParameter] ?string $id = null) {}
+        public function __construct(#[SensitiveParameter] string $pem, #[SensitiveParameter] ?string $id = null) {}
+
+        /** @return array{id: ?string, pem: string} what it holds, each credential as its redaction */
+        public function __debugInfo(): array {}
     }
 
     final class Signer
     {
         public function __construct(
-            \Lunarlight\Webhook\Vendor|Scheme|string $vendor,
-            #[\SensitiveParameter]
+            Vendor|Scheme|string $vendor,
+            #[SensitiveParameter]
             Key|PrivateKey|string $key,
         ) {}
 
         /**
          * @return array<string, string>
          *
-         * @throws \Lunarlight\Webhook\Unsigned
+         * @throws Unsigned
          */
         public function sign(
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             string $body,
-            ?\DateTimeInterface $at = null,
-            #[\SensitiveParameter]
+            ?DateTimeInterface $at = null,
+            #[SensitiveParameter]
             ?string $id = null,
             ?Sent $sent = null,
         ): array {}
+
+        /** @return array{scheme: string, key: string} what it holds, each credential as its redaction */
+        public function __debugInfo(): array {}
     }
 }

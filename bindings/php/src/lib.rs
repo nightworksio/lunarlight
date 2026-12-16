@@ -77,8 +77,7 @@
 //! `problem`, `schedule`, `shown`, `sse`, `units` or `yaml`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
-//! The classes of `webhook` that are no enum, exception or interface, and
-//! every class of `trace`, are
+//! Every class of `trace` is
 //! under `Lunarlight\Native\<Component>\`; every other class is under
 //! `Lunarlight\<Component>\`, as an application names, catches and
 //! implements it whichever build it runs, and the extension declares it

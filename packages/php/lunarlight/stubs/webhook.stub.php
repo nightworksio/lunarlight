@@ -1,15 +1,22 @@
 <?php
 
 // The classes ext-lunarlight registers for `webhook`, as PHP declares them, for an analysis and for
-// an editor: its enums, exceptions and interfaces under their final names, `Lunarlight\Webhook\`,
-// and the other classes under `Lunarlight\Native\Webhook\`. A plain value is a `readonly` property,
-// which the extension serves by a getter; what may hold a credential is behind a method. It is
-// never loaded: the extension defines these classes. The extension's `tests/StubTest.php` holds
-// each class, property and method here to the extension's own.
+// an editor, under `Lunarlight\Webhook\`. A plain value is a `readonly` property, which the
+// extension serves by a getter; what may hold a credential is behind a method, and a dump shows its
+// redaction. It is never loaded: the extension defines these classes. The extension's
+// `tests/StubTest.php` holds each class, property and method here to the extension's own.
 
 declare(strict_types=1);
 
 namespace Lunarlight\Webhook {
+    use DateTimeImmutable;
+    use DateTimeInterface;
+    use RuntimeException;
+    use SensitiveParameter;
+    use Throwable;
+    use TypeError;
+    use ValueError;
+
     /** The vendors of the catalogue, each by the name the engine gives it. */
     enum Vendor: string
     {
@@ -46,7 +53,7 @@ namespace Lunarlight\Webhook {
         case Zapier = 'zapier';
 
         /** How the vendor proves that a delivery is its own. */
-        public function scheme(): \Lunarlight\Native\Webhook\Scheme {}
+        public function scheme(): Scheme {}
     }
 
     enum Hash: string
@@ -114,7 +121,7 @@ namespace Lunarlight\Webhook {
     }
 
     /** Why a delivery is refused. Answer every one the same way, and keep the reason for your own log. */
-    final class Refused extends \RuntimeException
+    final class Refused extends RuntimeException
     {
         public readonly Reason $reason;
 
@@ -127,42 +134,46 @@ namespace Lunarlight\Webhook {
             Reason $reason,
             ?string $what = null,
             ?Timing $timing = null,
-            #[\SensitiveParameter]
-            ?\Throwable $previous = null,
+            #[SensitiveParameter]
+            ?Throwable $previous = null,
         ) {}
 
         /** The refusal of a delivery whose store threw `$failed`, which it keeps withheld. */
-        public static function unkept(#[\SensitiveParameter] \Throwable $failed): self {}
+        public static function unkept(#[SensitiveParameter] Throwable $failed): self {}
     }
 
     /** Where the deliveries that were accepted are remembered: only the application knows what its processes share. */
     interface Seen
     {
         /** Remembers `$id` up to and including `$until`, and answers whether it was new, in one step. */
-        public function insert(#[\SensitiveParameter] string $id, \DateTimeImmutable $until): bool;
+        public function insert(#[SensitiveParameter] string $id, DateTimeImmutable $until): bool;
 
         /** Forgets `$id`, one it does not hold included, so the sender's next attempt is new. */
-        public function release(#[\SensitiveParameter] string $id): void;
+        public function release(#[SensitiveParameter] string $id): void;
     }
-}
 
-namespace Lunarlight\Native\Webhook {
     final class Key
     {
         public readonly ?string $id;
 
-        public function __construct(#[\SensitiveParameter] string $secret, #[\SensitiveParameter] ?string $id = null) {}
+        public function __construct(#[SensitiveParameter] string $secret, #[SensitiveParameter] ?string $id = null) {}
 
         public function expose(): string {}
+
+        /** @return array{id: ?string, secret: string} what it holds, each credential as its redaction */
+        public function __debugInfo(): array {}
     }
 
     final class Sent
     {
         public readonly string $method;
 
-        public function __construct(#[\SensitiveParameter] string $method, #[\SensitiveParameter] string $url) {}
+        public function __construct(#[SensitiveParameter] string $method, #[SensitiveParameter] string $url) {}
 
         public function expose(): string {}
+
+        /** @return array{method: string, url: string} what it holds, each credential as its redaction */
+        public function __debugInfo(): array {}
     }
 
     final class Scheme
@@ -175,13 +186,13 @@ namespace Lunarlight\Native\Webhook {
 
         public readonly string $name;
 
-        public static function vendor(\Lunarlight\Webhook\Vendor|string $vendor): self {}
+        public static function vendor(Vendor|string $vendor): self {}
 
         public static function body(
             string $header,
             string $prefix = '',
-            \Lunarlight\Webhook\Hash|string|null $hash = null,
-            \Lunarlight\Webhook\Encoding|string|null $encoding = null,
+            Hash|string|null $hash = null,
+            Encoding|string|null $encoding = null,
         ): self {}
 
         public static function stamped(string $header, string $label = 'v1'): self {}
@@ -193,7 +204,7 @@ namespace Lunarlight\Native\Webhook {
          * place of the vendor's own: taken whole, its fraction dropped, from none to `MOST_TOLERANCE`,
          * one outside, however far, taken as the nearer end.
          *
-         * @throws \TypeError where `$seconds` is not finite
+         * @throws TypeError where `$seconds` is not finite
          */
         public function withTolerance(int|float $seconds): self {}
 
@@ -203,7 +214,7 @@ namespace Lunarlight\Native\Webhook {
          * `MOST_SIGNATURES`, one outside, however far, taken as the nearer end. Without it, the first
          * `MOST_SIGNATURES` are tried and the rest passed over.
          *
-         * @throws \TypeError where `$most` is not finite
+         * @throws TypeError where `$most` is not finite
          */
         public function withMostSignatures(int|float $most): self {}
     }
@@ -211,8 +222,8 @@ namespace Lunarlight\Native\Webhook {
     final class Verifier
     {
         public function __construct(
-            \Lunarlight\Webhook\Vendor|Scheme|string $vendor,
-            #[\SensitiveParameter]
+            Vendor|Scheme|string $vendor,
+            #[SensitiveParameter]
             Key|string ...$keys,
         ) {}
 
@@ -221,16 +232,19 @@ namespace Lunarlight\Native\Webhook {
          *
          * @param array<array<?string>|string|null> $headers
          *
-         * @throws \Lunarlight\Webhook\Refused
+         * @throws Refused
          */
         public function verify(
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             array $headers,
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             string $body,
             ?Sent $sent = null,
             \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
         ): Verified {}
+
+        /** @return array{scheme: string, keys: string} what it holds, each credential as its redaction */
+        public function __debugInfo(): array {}
     }
 
     final class Verified
@@ -238,30 +252,30 @@ namespace Lunarlight\Native\Webhook {
         /** A vendor's of the catalogue, the header of a scheme made here, or `openid` for a token. */
         public readonly string $scheme;
 
-        public readonly \Lunarlight\Webhook\Proof $proof;
+        public readonly Proof $proof;
 
         public readonly ?string $id;
 
-        public readonly ?\DateTimeImmutable $until;
+        public readonly ?DateTimeImmutable $until;
 
-        /** @throws \Lunarlight\Webhook\Refused */
-        public function once(\Lunarlight\Webhook\Seen $seen, \DateTimeInterface $until): self {}
+        /** @throws Refused */
+        public function once(Seen $seen, DateTimeInterface $until): self {}
 
         /**
          * Forgets the delivery in `$seen`, which `once` remembered, so its sender's next attempt is
          * accepted: for one whose handling failed. One that names no id asks `$seen` nothing.
          *
-         * @throws \Lunarlight\Webhook\Refused of `unkept` where the store threw
+         * @throws Refused of `unkept` where the store threw
          */
-        public function release(\Lunarlight\Webhook\Seen $seen): void {}
+        public function release(Seen $seen): void {}
     }
 
     final class OpenId
     {
         /** @param list<string> $issuers */
-        public function __construct(array $issuers, string $audience, #[\SensitiveParameter] string $email) {}
+        public function __construct(array $issuers, string $audience, #[SensitiveParameter] string $email) {}
 
-        public static function google(string $audience, #[\SensitiveParameter] string $email): self {}
+        public static function google(string $audience, #[SensitiveParameter] string $email): self {}
 
         /**
          * That the token a delivery carries is the expected one, at the time `$clock` tells: PHP's own, where it
@@ -269,23 +283,29 @@ namespace Lunarlight\Native\Webhook {
          *
          * @param array<array<?string>|string|null> $headers
          *
-         * @throws \Lunarlight\Webhook\Refused
+         * @throws Refused
          */
         public function verify(
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             array $headers,
             Jwks $keys,
             \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
         ): Verified {}
+
+        /** @return array{audience: string, email: string} what it holds, each credential as its redaction */
+        public function __debugInfo(): array {}
     }
 
     final class Jwks
     {
-        /** @throws \Lunarlight\Webhook\Refused */
-        public static function read(#[\SensitiveParameter] string $json): self {}
+        /** @throws Refused */
+        public static function read(#[SensitiveParameter] string $json): self {}
 
         /** The text the keys were read from. */
         public function exposeJson(): string {}
+
+        /** @return array{json: string, ids: list<string>} what it holds, each credential as its redaction */
+        public function __debugInfo(): array {}
     }
 
     final class IdTokenRules
@@ -301,11 +321,11 @@ namespace Lunarlight\Native\Webhook {
             array $issuers,
             array $audiences,
             ?string $party,
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             ?string $nonce,
             array $algorithms,
             array $within,
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             array $claims,
         ) {}
 
@@ -313,13 +333,13 @@ namespace Lunarlight\Native\Webhook {
          * These rules, and the access token issued with the token, which its `at_hash` has to name where it
          * carries one.
          */
-        public function withAccessToken(#[\SensitiveParameter] string $token): self {}
+        public function withAccessToken(#[SensitiveParameter] string $token): self {}
 
         /**
          * These rules, and the authorization code issued with the token, which its `c_hash` has to name where it
          * carries one.
          */
-        public function withCode(#[\SensitiveParameter] string $code): self {}
+        public function withCode(#[SensitiveParameter] string $code): self {}
 
         /**
          * These rules, and that the token carries the hash of what they name as issued with it: its `at_hash`
@@ -331,21 +351,27 @@ namespace Lunarlight\Native\Webhook {
          * What `$token` says, where one of `$keys` signed it and it keeps to the rules at the time `$clock` tells:
          * PHP's own, where it is left out.
          *
-         * @throws \Lunarlight\Webhook\Refused
+         * @throws Refused
          */
         public function check(
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             string $token,
             Jwks $keys,
             \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
         ): IdToken {}
 
-        /** @throws \Lunarlight\Webhook\Refused */
+        /** @throws Refused */
         public function screen(
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             string $token,
             \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
         ): Screened {}
+
+        /**
+         * @return array{rules: string, nonce?: string, accessToken?: string, code?: string} what it holds, each
+         *                                                                                   credential as its redaction
+         */
+        public function __debugInfo(): array {}
     }
 
     final class Screened
@@ -364,6 +390,12 @@ namespace Lunarlight\Native\Webhook {
         public function subject(): string {}
 
         public function claim(string $name): ?string {}
+
+        /**
+         * @return array{issuer: string, subject: string, claims: string} what it holds, each credential as its
+         *                                                                redaction
+         */
+        public function __debugInfo(): array {}
     }
 
     final class BotFramework
@@ -373,7 +405,7 @@ namespace Lunarlight\Native\Webhook {
         /** `public` or `us_government`. */
         public readonly string $cloud;
 
-        /** @throws \ValueError where `$cloud` is neither `public` nor `us_government` */
+        /** @throws ValueError where `$cloud` is neither `public` nor `us_government` */
         public function __construct(string $app_id, ?string $cloud = null) {}
 
         /**
@@ -388,10 +420,10 @@ namespace Lunarlight\Native\Webhook {
          *
          * @param array<array<?string>|string|null> $headers
          *
-         * @throws \Lunarlight\Webhook\Refused
+         * @throws Refused
          */
         public function verify(
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             array $headers,
             Jwks $keys,
             string $channel,
@@ -403,7 +435,7 @@ namespace Lunarlight\Native\Webhook {
          * alone: a token naming one of them is refused as `unknown_key`, as one naming no published key is,
          * and `passesOver` tells the two apart.
          *
-         * @throws \Lunarlight\Webhook\Refused of `unusable_key` where the set is not one
+         * @throws Refused of `unusable_key` where the set is not one
          */
         public static function endorsement(Jwks $keys, string $channel): Endorsement {}
     }
