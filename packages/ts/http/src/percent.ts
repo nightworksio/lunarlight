@@ -61,8 +61,8 @@ export function percentEncode(
     const escapes = held.has('%');
     const written = typeof bytes === 'string' ? utf8(bytes) : bytes;
     let encoded = '';
-    for (let at = 0; at < written.length; at += 1) {
-        const byte = written[at] ?? 0;
+    // The loop ends at the first index the bytes do not reach.
+    for (let at = 0, byte = written[at]; byte !== undefined; at += 1, byte = written[at]) {
         const character = String.fromCodePoint(byte);
         if (character === '%') {
             if (
@@ -70,7 +70,7 @@ export function percentEncode(
                 digit(written[at + 1]) !== undefined &&
                 digit(written[at + 2]) !== undefined
             ) {
-                encoded += String.fromCodePoint(byte, written[at + 1] ?? 0, written[at + 2] ?? 0);
+                encoded += String.fromCodePoint(...written.subarray(at, at + 3));
                 at += 2;
                 continue;
             }

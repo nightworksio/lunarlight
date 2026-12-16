@@ -24,6 +24,8 @@ test('the unreserved characters are kept and every other byte escaped in capital
 test('a set keeps what it is told to, but never a character past ASCII', () => {
     expect(percentEncode('a/b:c d', '/:')).toBe('a/b:c%20d');
     expect(percentEncode('é', 'é')).toBe('%C3%A9');
+    // A character past ASCII in `kept` keeps nothing else either.
+    expect(percentEncode('!Sa', 'é')).toBe('%21Sa');
     expect(percentEncode('$&', '$')).toBe('$%26');
     expect(percentEncode('aZ09*-._~ /', '', FORM_KEPT)).toBe('aZ09*-._%7E%20%2F');
     expect(percentEncode('a*~/', '/', FORM_KEPT)).toBe('a*%7E/');
