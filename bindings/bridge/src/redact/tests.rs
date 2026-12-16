@@ -730,7 +730,7 @@ fn a_name_and_a_value_handed_are_left_where_the_rules_say() {
         let said: Value = serde_json::from_str(&redactor.text(text)).unwrap();
         said["text"].clone()
     };
-    let advice = "secret = \"HERALD_TOKEN\"\nAuthorization: Bearer [REDACTED:HERALD_TOKEN]";
+    let advice = "secret = \"SERVER_TOKEN\"\nAuthorization: Bearer [REDACTED:SERVER_TOKEN]";
     assert_eq!(
         answer(r#"{ "references": { "named": ["secret"] } }"#, advice),
         advice
