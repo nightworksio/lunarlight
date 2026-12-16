@@ -125,16 +125,17 @@ impl fmt::Display for Lost {
             Self::Unanswered(error) => {
                 write!(f, "the request for a connection went unanswered: {error}")
             }
-            Self::Unaddressed { status, said } => {
-                write!(
-                    f,
-                    "the request for a connection was answered with status {status}"
-                )?;
-                match said {
-                    Some(said) => write!(f, ", saying {said}, and no address"),
-                    None => f.write_str(" and no address"),
-                }
-            }
+            Self::Unaddressed {
+                status,
+                said: Some(said),
+            } => write!(
+                f,
+                "the request for a connection was answered with status {status}, saying {said}, and no address"
+            ),
+            Self::Unaddressed { status, said: None } => write!(
+                f,
+                "the request for a connection was answered with status {status} and no address"
+            ),
         }
     }
 }
