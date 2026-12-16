@@ -113,6 +113,15 @@ before it runs, so what runs is what was read. The manifest is the kit's
 the command carries, or the one `--manifest` names, and a pin in it with
 no SHA-256 is refused.
 
+### Where it comes from
+
+Each `check-v<version>` tag of Lunarlight, at the version every crate of
+the workspace is at, releases the command built for Linux on x86_64 and
+arm64, linked statically against musl, and for macOS on arm64, as
+`lunarlight-check-<tag>-<target>.tar.gz`, each with an attestation of
+the run that built it and its SHA-256 beside it. What it carries, the
+manifest of pins and the kit's scripts, is that commit's.
+
 ### What it found
 
 What a tier found is one `lunarlight-doctor` report: lines on the

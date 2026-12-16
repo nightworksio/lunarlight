@@ -12,6 +12,8 @@ WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
 EVERY = ["ci", "codeql", "php", "python", "scorecard", "security", "sonar"]
 # Those a push to main runs only where it changes their paths.
 PATHS = ["fuzz", "kit"]
+# Those a pushed tag of theirs starts, and no push to a branch.
+TAGGED = {"check-release": ["check-v*"]}
 
 
 def on(path: pathlib.Path) -> str:
@@ -20,9 +22,10 @@ def on(path: pathlib.Path) -> str:
 
 
 def branches(block: str, event: str) -> list[str] | None:
-    """The branches `event` starts the workflow on, or None where it does not."""
+    """The branches `event` starts the workflow on, or None where it does not:
+    a push of tags alone starts it on no branch."""
     found = re.search(rf"(?ms)^  {event}:\n(.*?)(?=^  \S|\Z)", block)
-    if found is None:
+    if found is None or re.fullmatch(r"\s*tags: \[.*\]\s*", found.group(1)):
         return None
     listed = re.search(r"(?m)^    branches: \[(.*)\]$", found.group(1))
     return listed.group(1).split(", ") if listed else []
@@ -39,6 +42,14 @@ class Branches(unittest.TestCase):
         for workflow, found in pushed.items():
             with self.subTest(workflow=workflow):
                 self.assertEqual(found, ["main"])
+
+    def test_a_workflow_a_tag_starts_is_started_by_its_own_tags_alone(self):
+        for path in WORKFLOWS:
+            found = re.search(r"(?ms)^  push:\n(.*?)(?=^  \S|\Z)", on(path))
+            tags = re.search(r"(?m)^    tags: \[(.*)\]$", found.group(1)) if found else None
+            with self.subTest(workflow=path.stem):
+                self.assertEqual(tags and [tag.strip('"') for tag in tags.group(1).split(", ")],
+                                 TAGGED.get(path.stem))
 
     def test_a_workflow_s_paths_are_those_of_the_push_to_main(self):
         for workflow in PATHS:

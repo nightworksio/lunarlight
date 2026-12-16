@@ -1,0 +1,93 @@
+# What a check-v<version> tag publishes: lunarlight-check, the kit's
+# baseline as one command, with the kit's manifest of pins and its scripts
+# packed inside it, built for Linux on x86_64 and arm64, linked statically
+# against musl so it runs in any container, and for macOS on arm64. Each
+# archive carries an attestation of the run that built it and its SHA-256
+# beside it, which the Forgejo and GitLab wrappers pin (ci/). The release
+# is made by this run's own token, so release.yml, which builds what the
+# components' releases attach, does not run for it.
+#
+# Started by hand, the same is built from the commit chosen and packed,
+# and nothing is released (check-release.sh's DRY_RUN), so a build a
+# release needs is known to work before a tag is pushed.
+name: check-release
+
+on:
+  push:
+    tags: ["check-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # What a run that is no release names its archives by, and that it
+  # releases nothing.
+  TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('check-nightly-{0}', github.sha) }}
+  DRY_RUN: ${{ github.ref_type != 'tag' && '1' || '' }}
+
+jobs:
+  build:
+    name: lunarlight-check for ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+          - os: macos-latest
+            target: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: built
+        env:
+          TARGET: ${{ matrix.target }}
+        run: .github/scripts/check-release.sh build "$TARGET"
+      - if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.built.outputs.archive }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lunarlight-check-${{ matrix.target }}
+          path: ${{ steps.built.outputs.archive }}*
+          if-no-files-found: error
+          retention-days: 7
+
+  # The release, made once every archive is built, so a tag is released
+  # whole or not at all.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lunarlight-check-*
+          path: ${{ runner.temp }}/archives
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVES: ${{ runner.temp }}/archives
+        run: .github/scripts/check-release.sh publish "$ARCHIVES"

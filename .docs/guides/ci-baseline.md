@@ -189,3 +189,9 @@ could not write what it found.
 What a tier of the kit's workflows and the command both do is written
 once, in the kit's script, and the command carries the scripts of the
 commit it was built from, so a project needs no checkout of the kit.
+
+Each `check-v<version>` tag releases the command, built by
+`check-release.yml` with `.github/scripts/check-release.sh`, for Linux
+on x86_64 and arm64, linked statically against musl, and for macOS on
+arm64, as `lunarlight-check-<tag>-<target>.tar.gz`, each with an
+attestation and its SHA-256 beside it.
