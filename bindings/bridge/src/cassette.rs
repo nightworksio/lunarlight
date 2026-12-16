@@ -243,7 +243,7 @@ fn scrubbing(given: Scrubbing, secrets: &[&Secret]) -> Result<Scrub, Failure> {
         if rules.knows() {
             return Err(Failure::new(
                 Failure::REQUEST,
-                "a scrub's rules know no values: each secret is a handle `knowing` names",
+                "a scrub's rules know and hand no values: each secret is a handle `knowing` names",
             ));
         }
         scrub = scrub.redacting(built(rules, &[])?);

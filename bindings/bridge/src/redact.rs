@@ -13,7 +13,9 @@
 //!   "keys": { "sets": ["credentials"], "named": [], "holding": [], "ending": [] },
 //!   "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{8}", "proof": "acme_abcdefgh" },
 //!              { "name": "account", "pattern": "account ([A-Z0-9 ]+)", "checksum": "iban" }],
-//!   "known": [0, 1] }
+//!   "known": [0, 1],
+//!   "references": { "named": ["secret"] },
+//!   "handed": [2] }
 //! ```
 //!
 //! `known` names values this process holds, each the place of a secret
@@ -23,6 +25,15 @@
 //! gate looks for. With `named_known`, each is written as
 //! `[REDACTED:NAME]` where its name can be shown, as
 //! `lunarlight_redact::Builder::named_known` says.
+//!
+//! `references` are keys, written as `keys` is, under which a secret's name
+//! is left, and with them a marker that names a secret, as
+//! `lunarlight_redact::Builder::references` says; an empty object reads the
+//! markers alone. `handed` names values the host shows a person on purpose,
+//! each a secret handle as `known` is, left where each stands alone, as
+//! `lunarlight_redact::Redactor::handing` says. They are a redactor's
+//! alone: the rules of values learned or of a cassette's scrub that hand
+//! one are refused.
 //!
 //! `keys` may also be a list, for keys put together in an order of their
 //! own, each piece `{ "set": "credentials" }`, `{ "named": […] }`,
@@ -78,7 +89,15 @@ pub(crate) struct Rules {
     shapes: Option<Vec<Given>>,
     #[serde(default)]
     known: Vec<usize>,
+    references: Option<GivenKeys>,
+    #[serde(default)]
+    handed: Vec<usize>,
 }
+
+/// Why rules that hand a value are refused where no redactor is made of
+/// them alone.
+const HANDS: &str =
+    "values handed are a redactor's alone: hand them to the redactor that shows them";
 
 /// The keys whose values are removed: the sets and the words, or pieces in
 /// an order of their own.
@@ -163,15 +182,24 @@ struct GivenShape {
 /// in `secrets`, before a redactor is made of them: a marker it cannot have
 /// is refused only then.
 fn builder(rules: &str, secrets: &[&Secret]) -> Result<Builder, Failure> {
-    built(read(rules)?, secrets)
+    let rules: Rules = read(rules)?;
+    if rules.hands() {
+        return Err(Failure::new(Failure::REQUEST, HANDS));
+    }
+    built(rules, secrets)
 }
 
-#[cfg(feature = "cassette")]
 impl Rules {
     /// Whether they know values: a cassette's scrub is told of each as a
-    /// secret handle, so its rules know none.
+    /// secret handle, so its rules know none, and hand none.
+    #[cfg(feature = "cassette")]
     pub(crate) const fn knows(&self) -> bool {
-        !self.known.is_empty()
+        !self.known.is_empty() || self.hands()
+    }
+
+    /// Whether they hand a value.
+    const fn hands(&self) -> bool {
+        !self.handed.is_empty()
     }
 }
 
@@ -190,6 +218,9 @@ pub(crate) fn built(rules: Rules, secrets: &[&Secret]) -> Result<Builder, Failur
     }
     if let Some(sets) = &rules.keys {
         builder = builder.keys(keys(sets));
+    }
+    if let Some(references) = &rules.references {
+        builder = builder.references(keys(references));
     }
     if let Some(given) = rules.shapes {
         let shapes = given.into_iter().map(made).collect::<Result<_, _>>()?;
@@ -336,7 +367,13 @@ impl Redactor {
     /// or of kind `request` where `rules` is not JSON of the shape above or
     /// names a value it was not handed.
     pub fn new(rules: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
-        builder(rules, secrets)?.build().map(Self).map_err(failed)
+        let mut rules: Rules = read(rules)?;
+        let handed = std::mem::take(&mut rules.handed)
+            .into_iter()
+            .map(|place| whole(secrets, place))
+            .collect::<Result<Vec<_>, _>>()?;
+        let redactor = built(rules, secrets)?.build().map_err(failed)?;
+        redactor.handing(&handed).map(Self).map_err(failed)
     }
 
     /// The engine's redactor, which a trace's texts pass through.

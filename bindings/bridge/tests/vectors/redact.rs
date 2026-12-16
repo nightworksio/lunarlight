@@ -31,8 +31,8 @@ fn deep(text: &str) -> Value {
 }
 
 /// The rules of `input`, as the bridge reads them, none being what ships,
-/// and the values they know, each lent as a handle at the place the rules
-/// name.
+/// and the values they know and hand, each lent as a handle at the place
+/// the rules name.
 fn rules(input: &Value) -> (String, Vec<Secret>) {
     let mut rules = match &input["rules"] {
         Value::Null => json!({}),
@@ -43,6 +43,13 @@ fn rules(input: &Value) -> (String, Vec<Secret>) {
         for given in known {
             let place = secrets.len();
             secrets.push(held(given));
+            *given = json!(place);
+        }
+    }
+    if let Some(handed) = rules.get_mut("handed").and_then(Value::as_array_mut) {
+        for given in handed {
+            let place = secrets.len();
+            secrets.push(Secret::new(given.as_str().unwrap().as_bytes(), None));
             *given = json!(place);
         }
     }

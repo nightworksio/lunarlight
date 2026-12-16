@@ -721,3 +721,43 @@ fn what_is_taken_is_a_list_of_texts() {
     );
     assert_eq!(redactor.taken("an ordinary line"), "[]");
 }
+
+#[test]
+fn a_name_and_a_value_handed_are_left_where_the_rules_say() {
+    let token = secret("t0ken5ecret", Some("STATUS"));
+    let answer = |rules: &str, text: &str| {
+        let redactor = Redactor::new(rules, &[&token]).unwrap();
+        let said: Value = serde_json::from_str(&redactor.text(text)).unwrap();
+        said["text"].clone()
+    };
+    let advice = "secret = \"HERALD_TOKEN\"\nAuthorization: Bearer [REDACTED:HERALD_TOKEN]";
+    assert_eq!(
+        answer(r#"{ "references": { "named": ["secret"] } }"#, advice),
+        advice
+    );
+    assert_eq!(
+        answer(r#"{ "references": [{ "named": ["secret"] }] }"#, advice),
+        advice
+    );
+    assert_eq!(
+        answer("{}", advice),
+        "secret = \"[REDACTED]\"\nAuthorization: [REDACTED]"
+    );
+    let shown = "token: t0ken5ecret, xt0ken5ecret";
+    assert_eq!(
+        answer(r#"{ "known": [0], "handed": [0] }"#, shown),
+        "token: t0ken5ecret, x[REDACTED]"
+    );
+    let unhanded = Redactor::new(r#"{ "handed": [1] }"#, &[&token]).unwrap_err();
+    assert_eq!(unhanded.kind, "request");
+}
+
+#[test]
+fn values_learned_hand_none() {
+    let refused = Learned::new(r#"{ "handed": [0] }"#, 1, &[]).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        ("request", HANDS)
+    );
+    assert!(Learned::new(r#"{ "references": {} }"#, 1, &[]).is_ok());
+}

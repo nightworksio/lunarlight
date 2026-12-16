@@ -129,17 +129,19 @@ fn a_scrub_takes_out_what_it_is_told_of_and_refuses_what_it_cannot() {
         unhanded.message,
         "the request names the secret at 2, which the call was not handed"
     );
-    let known = json!({ "rules": { "known": [0] } });
-    let refused = cassette
-        .scrubbed(&known.to_string(), &[&token])
-        .unwrap_err();
-    assert_eq!(
-        (refused.kind, refused.message.as_str()),
-        (
-            "request",
-            "a scrub's rules know no values: each secret is a handle `knowing` names"
-        )
-    );
+    for rules in [json!({ "known": [0] }), json!({ "handed": [0] })] {
+        let given = json!({ "rules": rules });
+        let refused = cassette
+            .scrubbed(&given.to_string(), &[&token])
+            .unwrap_err();
+        assert_eq!(
+            (refused.kind, refused.message.as_str()),
+            (
+                "request",
+                "a scrub's rules know and hand no values: each secret is a handle `knowing` names"
+            )
+        );
+    }
     let shape = json!({ "rules": { "shapes": [{ "name": "bad", "pattern": "(" }] } });
     assert_eq!(
         cassette.scrubbed(&shape.to_string(), &[]).unwrap_err().kind,
