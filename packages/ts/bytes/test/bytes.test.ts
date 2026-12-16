@@ -23,6 +23,7 @@ import {
     JSON_DEPTH,
     jsonObject,
     jsonTree,
+    least,
     LEAST_I64,
     Limits,
     longerThan,
@@ -487,6 +488,17 @@ test("the bounds of Rust's 64-bit integers are those of 64 bits", () => {
     expect(LEAST_I64).toBe(-9_223_372_036_854_775_808n);
     expect(MOST_I64).toBe(9_223_372_036_854_775_807n);
     expect(BigInt.asIntN(64, MOST_I64 + 1n)).toBe(LEAST_I64);
+});
+
+test('the less of two counts is the less, whichever is given first, as far apart as 128 bits reach', () => {
+    expect([least(3n, 5n), least(5n, 3n), least(4n, 4n)]).toEqual([3n, 3n, 4n]);
+    expect([least(0n, MOST_U64), least(MOST_U64, 0n)]).toEqual([0n, 0n]);
+    expect([least(MOST_U64, MOST_U64 - 1n), least(LEAST_I64, MOST_I64)]).toEqual([
+        MOST_U64 - 1n,
+        LEAST_I64,
+    ]);
+    const far = 2n ** 127n - 1n;
+    expect([least(-far, far), least(far, -far), least(-5n, 3n)]).toEqual([-far, -far, -5n]);
 });
 
 test('a word of 32 or 64 bits turns as a bigint of as many bits does', () => {

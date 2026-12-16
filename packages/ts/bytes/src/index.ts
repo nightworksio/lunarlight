@@ -3,7 +3,7 @@
  * ASCII digit, Base64 with its alphabets, SHA-256, bytes in hexadecimal and read back from it,
  * whether a text is hexadecimal in lower case alone, a number in hexadecimal with capitals, JSON as
  * serde_json reads it and a list told from any other value, a count, a whole number within bounds,
- * the bounds a reader's limits hold and those of Rust's 64-bit integers, the moments a timestamp
+ * the less of two counts, the bounds a reader's limits hold and those of Rust's 64-bit integers, the moments a timestamp
  * holds, an instant to the nanosecond, a structure's bytes read big-endian, a UUID as text, a
  * source of random bytes with the draw a wait is spread by, an XML document read an event at a
  * time, a fixed count of numbers read by their place, and the words of 32 and 64 bits a hash or a
@@ -21,7 +21,7 @@ export {
     fromBase64,
     fromLenientBase64,
 } from './base64.ts';
-export { counted, counts, LEAST_I64, MOST_I64, MOST_U64, wholeWithin } from './bounds.ts';
+export { counted, counts, least, LEAST_I64, MOST_I64, MOST_U64, wholeWithin } from './bounds.ts';
 export { isList, JSON_DEPTH, jsonMembers, jsonObject, jsonTree } from './json.ts';
 export { Limits } from './limits.ts';
 export {

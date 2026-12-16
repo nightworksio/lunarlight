@@ -11,6 +11,19 @@ export const LEAST_I64: bigint = -(2n ** 63n);
 export const MOST_I64: bigint = 2n ** 63n - 1n;
 
 /**
+ * The less of `a` and `b`, two integers less than 2^128 apart, as every count of 64 bits is:
+ * their difference shifted past 128 bits is all ones where it is negative and none where it is
+ * not, so it masks the difference to itself or to nothing.
+ *
+ * It is taken without a comparison: a comparison that keeps the bound where the two are equal
+ * answers alike either way, so it says nothing a test could hold it to.
+ */
+export function least(a: bigint, b: bigint): bigint {
+    const difference = a - b;
+    return b + (difference & (difference >> 128n));
+}
+
+/**
  * `value`, where it is a count: a whole number, and not negative, as Rust's `usize` is. A
  * `RangeError` otherwise, whose message names `what` as the caller words it and the value it was
  * given, so that every package refuses a count in the same words.
