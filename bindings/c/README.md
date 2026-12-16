@@ -6,11 +6,12 @@ calls a C function.
 Every engine is reached through `lunarlight-bridge`, the surface of JSON
 and bytes that every binding is a layer over, and this crate is the glue
 between it and C: what crosses is pointers and lengths, and what the
-bridge answers. Its header, `lunarlight.h`, is what cbindgen writes from
-this crate, and is committed beside it. The same crate is built as a
-native library, and for `wasm32-unknown-unknown`, where it imports
-nothing, so a runtime with no host functions of its own runs the same
-engines.
+bridge answers.
+
+Its header, `lunarlight.h`, is what cbindgen writes from this crate, and
+is committed beside it. The same crate is built as a native library, and
+for `wasm32-unknown-unknown`, where it imports nothing, so a runtime with
+no host functions of its own runs the same engines.
 
 Each component is behind a feature of its name, as in the bridge:
 
@@ -54,11 +55,13 @@ Each component is behind a feature of its name, as in the bridge:
 Every function is named `lunarlight_<what>_<call>`, and answers a
 `LunarlightStatus`: `LUNARLIGHT_STATUS_DONE`, `LUNARLIGHT_STATUS_FAILED`,
 or `LUNARLIGHT_STATUS_ASKS` where it asks the host a question, which the
-docs of the functions call `DONE`, `FAILED` and `ASKS`. What it is
-handed is lent for the call: a text or bytes as a pointer and a length,
-where a length of 0 is nothing whatever the pointer, a text is UTF-8,
-and JSON is written as the bridge's module of the component says. What
-it answers is written through out-parameters, over what they hold
+docs of the functions call `DONE`, `FAILED` and `ASKS`.
+
+What it is handed is lent for the call: a text or bytes as a pointer and
+a length, where a length of 0 is nothing whatever the pointer, a text is
+UTF-8, and JSON is written as the bridge's module of the component says.
+What it answers is written through out-parameters, over what they hold
+without reading it:
 without reading it:
 
 - a `LunarlightBuffer`, bytes the host frees with
@@ -75,16 +78,19 @@ A function that fails writes a `LunarlightFailure`, where it is handed
 one: its kind, the name the vectors expect and every language shares;
 its message, which names no secret it was given; and its detail, a JSON
 object of what else it says. The host frees it with
-`lunarlight_failure_free`. The bridge's kinds `request`, of what was
-handed in wrong, a null pointer and a text that is not UTF-8 among it,
-and `unanswered` are joined by one of this crate's, `fault`, of a call
-that broke off where the library panicked, which no code of it does on
-purpose: the panic is caught at the boundary, which it cannot cross,
-and the library's panic hook writes nothing of it, where Rust's own
-writes its payload to standard error; a panic outside a call goes to
-the hook that was there before. `wasm32-unknown-unknown` cannot unwind,
-so there a panic traps instead, and the host reports the trap as it
-would that fault.
+`lunarlight_failure_free`.
+
+The bridge's kinds `request`, of what was handed in wrong, a null
+pointer and a text that is not UTF-8 among it, and `unanswered` are
+joined by one of this crate's, `fault`, of a call that broke off where
+the library panicked, which no code of it does on purpose.
+
+The panic is caught at the boundary, which it cannot cross, and the
+library's panic hook writes nothing of it, where Rust's own writes its
+payload to standard error; a panic outside a call goes to the hook that
+was there before. `wasm32-unknown-unknown` cannot unwind, so there a
+panic traps instead, and the host reports the trap as it would that
+fault.
 
 A handle is used by one call at a time, from any thread. One that a call
 changes, a stream, is lent as `LunarlightStream *`; one it only reads as
@@ -92,31 +98,40 @@ a `const` pointer.
 
 Every call that takes a credential is lent it as a `LunarlightSecret`
 handle in a `LunarlightSecrets`, a list of handles its JSON names by
-their places, so no credential crosses as text: a doctor's evidence, a
-handshake's URL and headers, a cassette's requests and scrubs, the
-values a redactor's rules know, a gate looks for and the values learned
-were sent, a webhook's keys and the headers it is verified by, the key
-a delivery is signed with, an ID token and what it is held to, and a
-collector's address and headers. A value the values learned keep is
-lent as its own handle, and each secret an export's request names is
-handed back as one, which the host exposes as it sends the request.
+their places, so no credential crosses as text. That holds for:
+
+- a doctor's evidence;
+- a handshake's URL and headers;
+- a cassette's requests and scrubs;
+- the values a redactor's rules know, a gate looks for and the values
+  learned were sent;
+- a webhook's keys and the headers it is verified by, and the key a
+  delivery is signed with;
+- an ID token and what it is held to;
+- a collector's address and headers.
+
+A value the values learned keep is lent as its own handle, and each
+secret an export's request names is handed back as one, which the host
+exposes as it sends the request.
 
 ## The question loop
 
 An operation that may ask the host, writing a message with the
 application's own functions, accepting a delivery once, looking a name
 up for the address check or sending a request a recorder records,
-answers `ASKS` with a task where it asks. The host reads the task's
-question, JSON that names the port and the call, asks its port, and
-hands the answer, `{ "ok": … }` or `{ "error": "<kind>" }`, to
-`lunarlight_task_answer`, which takes the task, whatever it comes to,
-and answers as the operation did: `DONE` with its answer as JSON,
-`FAILED`, or `ASKS` with the next task. Every operation hands over the
-one kind of task, a `LunarlightTask`, whose question is read with
-`lunarlight_task_question`, and one the host gives up on is freed with
-`lunarlight_task_free`. The clock of the values learned, and a
-recorder's, is told the time, a `LunarlightTold`, since a C caller
-cannot be called back.
+answers `ASKS` with a task where it asks.
+
+The host reads the task's question, JSON that names the port and the
+call, asks its port, and hands the answer, `{ "ok": … }` or
+`{ "error": "<kind>" }`, to `lunarlight_task_answer`. That takes the
+task, whatever it comes to, and answers as the operation did: `DONE`
+with its answer as JSON, `FAILED`, or `ASKS` with the next task.
+
+Every operation hands over the one kind of task, a `LunarlightTask`,
+whose question is read with `lunarlight_task_question`, and one the host
+gives up on is freed with `lunarlight_task_free`. The clock of the
+values learned, and a recorder's, is told the time, a `LunarlightTold`,
+since a C caller cannot be called back.
 
 ## Versions
 
@@ -130,22 +145,24 @@ A pointer a function is handed is null or valid for what it is: lent
 bytes are readable for their length and not written while the call
 reads them, an out-parameter is writable, and a handle is one the
 library handed over and has not freed. A buffer, a failure and a handle
-are freed once, and used no more. A null pointer where an answer is
-needed is a failure of kind `request`, and never read: the call refuses
-it before it reads or does anything else, so a stream, a replay or a
-handle it was lent is as it was.
+are freed once, and used no more.
+
+A null pointer where an answer is needed is a failure of kind `request`,
+and never read: the call refuses it before it reads or does anything
+else, so a stream, a replay or a handle it was lent is as it was.
 
 ## Vectors
 
 `tests/vectors` answers every vector of each component the bridge
 carries through these functions, with the bridge's own runners: each
 request written and lent as a C caller lends it, and each answer read
-back from the buffers and handles the library handed over. `tests/calls`
-calls each function for what the vectors do not ask: what the bridge
-answers that no vector names, every null pointer and text that is not
-UTF-8, and each buffer, failure and handle freed. Miri runs those tests
-and the crate's own in CI, where it finds undefined behaviour in what
-the unsafe blocks read and free.
+back from the buffers and handles the library handed over.
+
+`tests/calls` calls each function for what the vectors do not ask: what
+the bridge answers that no vector names, every null pointer and text
+that is not UTF-8, and each buffer, failure and handle freed. Miri runs
+those tests and the crate's own in CI, where it finds undefined
+behaviour in what the unsafe blocks read and free.
 
 ## Lunarlight
 
