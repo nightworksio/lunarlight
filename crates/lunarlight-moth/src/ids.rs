@@ -155,12 +155,7 @@ impl Ids {
         if let Some(random) = &self.random
             && random.fill(&mut bytes).is_ok()
         {
-            let digits = bytes.iter().flat_map(|byte| [byte / 16, byte % 16]);
-            return RequestId(
-                digits
-                    .filter_map(|digit| char::from_digit(u32::from(digit), 16))
-                    .collect(),
-            );
+            return RequestId(lower_hex(&bytes));
         }
         let count = self
             .counted
@@ -168,6 +163,16 @@ impl Ids {
             .saturating_add(1);
         RequestId(count.to_string())
     }
+}
+
+/// `bytes` as lowercase hexadecimal digits, two for each: how a drawn id is
+/// written, and the suffix an audit entry's key ends in.
+pub(crate) fn lower_hex(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .flat_map(|byte| [byte / 16, byte % 16])
+        .filter_map(|digit| char::from_digit(u32::from(digit), 16))
+        .collect()
 }
 
 /// The id the request with `headers` names in `header`, where it has one

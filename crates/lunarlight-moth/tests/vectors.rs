@@ -64,22 +64,40 @@
 //!   each request is loopback's, and every request of one case comes from
 //!   it.
 //!
-//! They run with the `socket` feature, which answers a handshake, on as
-//! the crate's tests build it.
+//! - `audit/…`: `input` is `{ "actor", "action", "target", "at", "drawn"
+//!   }`: what `Audit::record` is handed, the instant the clock reads, in
+//!   RFC 3339, and the random bytes the key's suffix is drawn from, in
+//!   hexadecimal. The log's prefix is `audit`. `expect` is `{ "ok": {
+//!   "key", "value" } }`, the parts of the key the entry is kept under
+//!   below the prefix, its instant and its suffix, and the bytes it is kept
+//!   as, as text. An error is the kind of the entry that is not written:
+//!   `empty`, `too_long` or `control`, each with the `field` it is about,
+//!   and `clock`, an instant before the Unix epoch.
+//!
+//! An entry's instant is twenty decimal digits of nanoseconds since the
+//! Unix epoch, and its suffix the drawn bytes in lowercase hexadecimal.
+//! Its bytes are the JSON object `{"actor","action","target","at"}`, in
+//! that order, each a string quoted as `JSON.stringify` quotes it, `at`
+//! the instant, with no space.
+//!
+//! They run with the `socket` feature, which answers a handshake, and the
+//! `audit` feature, which keeps the log, on as the crate's tests build
+//! them.
 
-#![cfg(all(feature = "socket", feature = "limit"))]
+#![cfg(all(feature = "socket", feature = "limit", feature = "audit"))]
 
 #[cfg(test)]
 mod runner {
     use std::collections::BTreeMap;
+    use std::sync::Arc;
     use std::task::Poll;
     use std::time::Duration;
 
     use http::{HeaderName, Method, Request, Response};
-    use lunarlight_moth::{App, Cors, CorsError, Hold, TestHost, Upgrade, conformance};
-    use lunarlight_store::Limiter;
+    use lunarlight_moth::{App, Audit, Cors, CorsError, Hold, TestHost, Upgrade, conformance};
+    use lunarlight_store::{Kv as _, Limiter};
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_testkit::{FakeClock, FakeKv, answered as polled};
+    use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -315,8 +333,48 @@ mod runner {
         json!({ "ok": answers })
     }
 
+    /// An entry as a case writes it.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Recorded {
+        actor: String,
+        action: String,
+        target: String,
+        at: String,
+        drawn: String,
+    }
+
+    fn audited(input: Json) -> Json {
+        let recorded: Recorded = serde_json::from_value(input).unwrap();
+        let drawn: Vec<u8> = (0..recorded.drawn.len())
+            .step_by(2)
+            .map(|at| u8::from_str_radix(&recorded.drawn[at..at + 2], 16).unwrap())
+            .collect();
+        let kv = Arc::new(FakeKv::default());
+        let clock = FakeClock::at(recorded.at.parse().unwrap());
+        let audit = Audit::new("audit", Arc::clone(&kv), clock, FakeRandom::of(drawn));
+        let entry = audit.record(&recorded.actor, &recorded.action, &recorded.target);
+        match polled(entry).unwrap() {
+            Ok(_) => {
+                let pairs = polled(kv.list(&[])).unwrap().unwrap();
+                let [pair] = pairs.as_slice() else {
+                    panic!("one entry is kept, and {} are", pairs.len());
+                };
+                json!({ "ok": {
+                    "key": pair.key[1..],
+                    "value": String::from_utf8(pair.value.clone()).unwrap(),
+                } })
+            }
+            Err(error) => match error.field() {
+                Some(field) => json!({ "error": error.kind(), "field": field.name() }),
+                None => json!({ "error": error.kind() }),
+            },
+        }
+    }
+
     fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
+            Some("audit") => audited(input),
             Some("cors") => crossed(input),
             Some("hosts") => hosted(input),
             Some("upgrade") => upgraded(input),

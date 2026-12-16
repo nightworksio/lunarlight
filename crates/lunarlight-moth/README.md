@@ -129,6 +129,8 @@ assert_eq!(response.body(), b"Buy milk");
   the application is up, whether it is ready, as the checks of a
   `Health` say, and `lunarlight-doctor`'s report of every check, past
   a guard the application chooses, as Health says.
+- `Audit`: who did what to what, and when, kept in the store every
+  instance shares, as The audit log says.
 - `Unserved`: why a host answers a request in its application's
   place, which every host answers alike, with its status alone.
 - `Failure`: why a piece of work was not done, and whether trying
@@ -146,14 +148,14 @@ assert_eq!(response.body(), b"Buy milk");
   one.
 
 With the `problem` feature, on by default, a `Refusal`, a
-`RouteError`, a `CorsError`, a `StartError`, a `JobError` and a
-`Failure` each explain themselves as a `lunarlight_problem::Problem`,
-and a handler answers with one of the application's own. Inbound
-webhooks are the `webhook` feature, the health routes the `health`
-feature, jobs the `schedule` feature, rate
-limits the `limit` feature, streams of events the `sse` feature and
-sockets the `socket` feature, each on by default, for an application
-that takes none to leave out.
+`RouteError`, a `CorsError`, a `StartError`, a `JobError`, an
+`AuditError` and a `Failure` each explain themselves as a
+`lunarlight_problem::Problem`, and a handler answers with one of the
+application's own. Inbound webhooks are the `webhook` feature, the
+health routes the `health` feature, jobs the `schedule` feature, rate
+limits the `limit` feature, the audit log the `audit` feature, streams
+of events the `sse` feature and sockets the `socket` feature, each on by
+default, for an application that takes none to leave out.
 
 ## The pipeline
 
@@ -329,6 +331,26 @@ assert_eq!(response.status(), 200);
 assert_eq!(response.headers()["content-type"], "application/health+json");
 assert_eq!(response.body(), br#"{"status":"pass"}"#);
 ```
+
+## The audit log
+
+`Audit` keeps who did what to what, and when, in the application's
+key-value store, which every instance shares, at the instant the host's
+clock reads. Each entry is written once, under the log's prefix, its
+instant as twenty digits of nanoseconds since the Unix epoch and a
+suffix of random bytes, with the store's check that the key is free,
+so two instances that write at one instant each keep theirs, and none
+writes over another's. `Audit::entries` reads the log back in the
+order it was written, and `Audit::forget_before` deletes what the
+application need not keep.
+
+An entry's actor, its action and its target are each bounded, by
+`MOST_ACTOR`, `MOST_ACTION` and `MOST_TARGET` bytes, and one past
+its bound, an empty actor or action, or one with a control character is
+refused whole rather than cut, as a log that keeps part of an entry
+says something else happened. An actor and a target may name a
+credential, so an `Entry` holds each as a `lunarlight_secret::Secret`,
+which prints as redacted and is read with `expose`.
 
 ## Moth
 
