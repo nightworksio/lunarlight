@@ -2,19 +2,23 @@
 //! the pipeline, and the entry points an application is declared with.
 //!
 //! Moth is a framework built over Lunarlight's components, for whoever wants
-//! one; none of the components names it. An application declares its
-//! routes, jobs, queues, webhooks, commands, ports and config once, and a
-//! host crate runs it natively, on Cloudflare Workers, on Spin, on Fastly
-//! Compute or on AWS Lambda. What each host does differently is its host
-//! crate's to know, and the application names none of it.
+//! one; none of the components names it.
+//!
+//! An application declares its routes, jobs, queues, webhooks, commands,
+//! ports and config once. A host crate runs it natively, on Cloudflare
+//! Workers, on Spin, on Fastly Compute or on AWS Lambda. What each host does
+//! differently is its host crate's to know, and the application names none
+//! of it.
 //!
 //! The core keeps the components' rules, so that it runs wherever they do:
 //! it builds for `wasm32-unknown-unknown` and `wasm32-wasip2`, reaches no
 //! runtime, and a handler returns `impl Future + Send`, as a component's
-//! port does. The outside crates its row in the architecture table lists
-//! are `http`, whose types the router routes over, and `serde` and
-//! `serde_json`, through which a JSON body is read into a type of the
-//! application's and an answer written from one.
+//! port does.
+//!
+//! The outside crates its row in the architecture table lists are `http`,
+//! whose types the router routes over, and `serde` and `serde_json`, through
+//! which a JSON body is read into a type of the application's and an answer
+//! written from one.
 //!
 //! # An application
 //!
@@ -150,11 +154,20 @@
 //! [`RouteError`], a [`CorsError`], a [`StartError`], a [`JobError`], an
 //! [`AuditError`] and a [`Failure`] each explain themselves as a
 //! `lunarlight_problem::Problem`, and a handler answers with one of the
-//! application's own. Inbound webhooks are the `webhook` feature, the
-//! health routes the `health` feature, jobs the `schedule` feature, rate
-//! limits the `limit` feature, the audit log the `audit` feature, streams
-//! of events the `sse` feature and sockets the `socket` feature, each on by
-//! default, for an application that takes none to leave out.
+//! application's own.
+//!
+//! The other parts are features too, each on by default, for an application
+//! that takes none to leave out:
+//!
+//! | Feature | What it carries |
+//! |---|---|
+//! | `webhook` | inbound webhooks |
+//! | `health` | the health routes |
+//! | `schedule` | jobs |
+//! | `limit` | rate limits |
+//! | `audit` | the audit log |
+//! | `sse` | streams of events |
+//! | `socket` | sockets |
 //!
 //! # The pipeline
 //!
@@ -213,12 +226,14 @@
 //! # Connections
 //!
 //! A route of [`App::events`] answers with a stream of server-sent events,
-//! and one of [`App::socket`] upgrades its request to a WebSocket: each
+//! and one of [`App::socket`] upgrades its request to a WebSocket. Each
 //! holds its connection open past its answer, which its host carries on
 //! once it has sent the answer's head, taking it out of the response with
-//! [`Connection::taken`]. Every guard holds the request first, as it holds
-//! any other: a socket opened from a page of another site is refused by
-//! the `Origin` guard before its handler runs.
+//! [`Connection::taken`].
+//!
+//! Every guard holds the request first, as it holds any other: a socket
+//! opened from a page of another site is refused by the `Origin` guard
+//! before its handler runs.
 //!
 //! - A handler of [`App::events`] takes an [`EventStream`], with the
 //!   `Last-Event-ID` a reconnecting client names, and answers with
@@ -237,9 +252,11 @@
 //! `App<C>`, which is `App<C, Unheld>`. A host that can hold no connection
 //! serves an `App<C>` alone, so an application that holds one does not
 //! build for it: it fails as the application is compiled, before it is
-//! deployed, and not at its first request. A handler of any other route
-//! that asks for an [`EventStream`] or an [`Upgrade`] is refused
-//! [`Refusal::Unheld`], so that no `App<C>` answers with a connection.
+//! deployed, and not at its first request.
+//!
+//! A handler of any other route that asks for an [`EventStream`] or an
+//! [`Upgrade`] is refused [`Refusal::Unheld`], so that no `App<C>` answers
+//! with a connection.
 //!
 //! ```
 //! use std::sync::mpsc;
@@ -289,11 +306,12 @@
 //! Liveness and readiness answer as the IETF draft "Health Check Response
 //! Format for HTTP APIs" has a check answer, [`HEALTH_JSON`] with a
 //! `status` of `pass`, `warn` or `fail`, `200` for the first two and `503`
-//! for the last, and name no check, as they are open. Each check is a
-//! `lunarlight-doctor` `Check`, re-exported as [`doctor`], so one written
-//! for a command-line doctor serves the routes as well, and its evidence is
-//! written with every credential withheld. No answer of the three is kept
-//! by a cache.
+//! for the last. They name no check, as they are open.
+//!
+//! Each check is a `lunarlight-doctor` `Check`, re-exported as [`doctor`],
+//! so one written for a command-line doctor serves the routes as well, and
+//! its evidence is written with every credential withheld. No answer of the
+//! three is kept by a cache.
 //!
 //! ```
 //! use std::task::Poll;
@@ -337,21 +355,25 @@
 //!
 //! [`Audit`] keeps who did what to what, and when, in the application's
 //! key-value store, which every instance shares, at the instant the host's
-//! clock reads. Each entry is written once, under the log's prefix, its
-//! instant as twenty digits of nanoseconds since the Unix epoch and a
-//! suffix of random bytes, with the store's check that the key is free,
-//! so two instances that write at one instant each keep theirs, and none
-//! writes over another's. [`Audit::entries`] reads the log back in the
-//! order it was written, and [`Audit::forget_before`] deletes what the
-//! application need not keep.
+//! clock reads.
+//!
+//! Each entry is written once, under the log's prefix, its instant as twenty
+//! digits of nanoseconds since the Unix epoch and a suffix of random bytes,
+//! with the store's check that the key is free. So two instances that write
+//! at one instant each keep theirs, and none writes over another's.
+//!
+//! [`Audit::entries`] reads the log back in the order it was written, and
+//! [`Audit::forget_before`] deletes what the application need not keep.
 //!
 //! An entry's actor, its action and its target are each bounded, by
-//! [`MOST_ACTOR`], [`MOST_ACTION`] and [`MOST_TARGET`] bytes, and one past
-//! its bound, an empty actor or action, or one with a control character is
-//! refused whole rather than cut, as a log that keeps part of an entry
-//! says something else happened. An actor and a target may name a
-//! credential, so an [`Entry`] holds each as a `lunarlight_secret::Secret`,
-//! which prints as redacted and is read with `expose`.
+//! [`MOST_ACTOR`], [`MOST_ACTION`] and [`MOST_TARGET`] bytes. One past its
+//! bound, an empty actor or action, or one with a control character is
+//! refused whole rather than cut, as a log that keeps part of an entry says
+//! something else happened.
+//!
+//! An actor and a target may name a credential, so an [`Entry`] holds each
+//! as a `lunarlight_secret::Secret`, which prints as redacted and is read
+//! with `expose`.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
