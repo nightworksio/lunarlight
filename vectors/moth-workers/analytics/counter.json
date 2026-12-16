@@ -1,0 +1,39 @@
+{
+  "component": "moth-workers",
+  "case": "analytics/counter",
+  "input": {
+    "name": "http.requests",
+    "temporality": "delta",
+    "sum": [
+      {
+        "attributes": [
+          [
+            "route",
+            "/notes/{id}"
+          ],
+          [
+            "method",
+            "GET"
+          ]
+        ],
+        "value": 3
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "indexes": [
+          "http.requests"
+        ],
+        "blobs": [
+          "method=GET",
+          "route=/notes/{id}"
+        ],
+        "doubles": [
+          3
+        ]
+      }
+    ]
+  }
+}

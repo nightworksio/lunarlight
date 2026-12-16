@@ -1,0 +1,54 @@
+{
+  "component": "moth-workers",
+  "case": "analytics/points",
+  "input": {
+    "name": "http.requests",
+    "temporality": "delta",
+    "sum": [
+      {
+        "attributes": [
+          [
+            "method",
+            "GET"
+          ]
+        ],
+        "value": 2
+      },
+      {
+        "attributes": [
+          [
+            "method",
+            "POST"
+          ]
+        ],
+        "value": 5
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "indexes": [
+          "http.requests"
+        ],
+        "blobs": [
+          "method=GET"
+        ],
+        "doubles": [
+          2
+        ]
+      },
+      {
+        "indexes": [
+          "http.requests"
+        ],
+        "blobs": [
+          "method=POST"
+        ],
+        "doubles": [
+          5
+        ]
+      }
+    ]
+  }
+}

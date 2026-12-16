@@ -1,0 +1,48 @@
+{
+  "component": "moth-workers",
+  "case": "analytics/histogram",
+  "input": {
+    "name": "http.server.request.duration",
+    "temporality": "delta",
+    "histogram": [
+      {
+        "attributes": [
+          [
+            "route",
+            "/notes/{id}"
+          ]
+        ],
+        "bounds": [
+          0.1,
+          1
+        ],
+        "count": 3,
+        "sum": 1.6,
+        "buckets": [
+          1,
+          1,
+          1
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "indexes": [
+          "http.server.request.duration"
+        ],
+        "blobs": [
+          "route=/notes/{id}"
+        ],
+        "doubles": [
+          3,
+          1.6,
+          1,
+          1,
+          1
+        ]
+      }
+    ]
+  }
+}

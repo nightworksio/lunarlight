@@ -1,0 +1,26 @@
+{
+  "component": "moth-workers",
+  "case": "analytics/cumulative",
+  "input": {
+    "name": "http.requests",
+    "temporality": "cumulative",
+    "sum": [
+      {
+        "attributes": [
+          [
+            "route",
+            "/notes/{id}"
+          ],
+          [
+            "method",
+            "GET"
+          ]
+        ],
+        "value": 3
+      }
+    ]
+  },
+  "expect": {
+    "error": "cumulative"
+  }
+}

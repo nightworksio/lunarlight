@@ -1,0 +1,27 @@
+{
+  "component": "moth-workers",
+  "case": "analytics/double-value",
+  "input": {
+    "name": "bytes",
+    "temporality": "delta",
+    "sum": [
+      {
+        "attributes": [],
+        "value": 2.5
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "indexes": [
+          "bytes"
+        ],
+        "blobs": [],
+        "doubles": [
+          2.5
+        ]
+      }
+    ]
+  }
+}

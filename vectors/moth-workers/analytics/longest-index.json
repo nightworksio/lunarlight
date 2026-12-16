@@ -1,0 +1,27 @@
+{
+  "component": "moth-workers",
+  "case": "analytics/longest-index",
+  "input": {
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "temporality": "delta",
+    "sum": [
+      {
+        "attributes": [],
+        "value": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "indexes": [
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+        ],
+        "blobs": [],
+        "doubles": [
+          1
+        ]
+      }
+    ]
+  }
+}

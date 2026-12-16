@@ -1,0 +1,17 @@
+{
+  "component": "moth-workers",
+  "case": "analytics/index-too-long",
+  "input": {
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "temporality": "delta",
+    "sum": [
+      {
+        "attributes": [],
+        "value": 1
+      }
+    ]
+  },
+  "expect": {
+    "error": "index_too_long"
+  }
+}

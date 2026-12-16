@@ -1,0 +1,25 @@
+{
+  "component": "moth-workers",
+  "case": "analytics/cumulative-histogram",
+  "input": {
+    "name": "h",
+    "temporality": "cumulative",
+    "histogram": [
+      {
+        "attributes": [],
+        "bounds": [
+          1
+        ],
+        "count": 1,
+        "sum": 0.5,
+        "buckets": [
+          1,
+          0
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "cumulative"
+  }
+}

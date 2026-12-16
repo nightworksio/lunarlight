@@ -1,0 +1,22 @@
+{
+  "component": "moth-workers",
+  "case": "analytics/key-with-equals",
+  "input": {
+    "name": "m",
+    "temporality": "delta",
+    "sum": [
+      {
+        "attributes": [
+          [
+            "a=b",
+            "c"
+          ]
+        ],
+        "value": 1
+      }
+    ]
+  },
+  "expect": {
+    "error": "key"
+  }
+}

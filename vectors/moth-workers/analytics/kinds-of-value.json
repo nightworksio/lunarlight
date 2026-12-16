@@ -1,0 +1,54 @@
+{
+  "component": "moth-workers",
+  "case": "analytics/kinds-of-value",
+  "input": {
+    "name": "m",
+    "temporality": "delta",
+    "sum": [
+      {
+        "attributes": [
+          [
+            "text",
+            "a=b"
+          ],
+          [
+            "yes",
+            true
+          ],
+          [
+            "no",
+            false
+          ],
+          [
+            "int",
+            -7
+          ],
+          [
+            "half",
+            0.5
+          ]
+        ],
+        "value": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "indexes": [
+          "m"
+        ],
+        "blobs": [
+          "half=0.5",
+          "int=-7",
+          "no=false",
+          "text=a=b",
+          "yes=true"
+        ],
+        "doubles": [
+          1
+        ]
+      }
+    ]
+  }
+}
