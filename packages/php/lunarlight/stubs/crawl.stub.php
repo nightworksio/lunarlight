@@ -8,6 +8,9 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Crawl {
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use RuntimeException;
     use TypeError;
     use ValueError;
@@ -116,9 +119,10 @@ namespace Lunarlight\Crawl {
 
     /**
      * Why a sitemap was refused, and where: the reason, the byte and its line, and the limit it
-     * passed. It holds nothing of the sitemap. Only the extension makes one.
+     * passed. It holds nothing of the sitemap. Only the extension makes one. Where the extension
+     * carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class SitemapError extends RuntimeException
+    final class SitemapError extends RuntimeException implements Explain
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -139,13 +143,20 @@ namespace Lunarlight\Crawl {
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
         public function kind(): string {}
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with its line as the detail.
+         */
+        public function explain(Code $code): Problem {}
     }
 
     /**
      * Why a sitemap was not written: the reason, and the entry at fault, counted from 0, or the
-     * limit passed. It holds nothing of the entry. Only the extension makes one.
+     * limit passed. It holds nothing of the entry. Only the extension makes one. Where the extension
+     * carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class WriteError extends RuntimeException
+    final class WriteError extends RuntimeException implements Explain
     {
         /** What is wrong. */
         public readonly WriteReason $reason;
@@ -163,6 +174,12 @@ namespace Lunarlight\Crawl {
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
         public function kind(): string {}
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with the refusal's message as its detail.
+         */
+        public function explain(Code $code): Problem {}
     }
 
     /**

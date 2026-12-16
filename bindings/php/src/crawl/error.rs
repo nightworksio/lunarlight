@@ -3,10 +3,13 @@
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
+use lunarlight_crawl::{Error, Kind};
 
 use crate::entries::runtime_exception;
 use crate::failure;
 use crate::number::whole;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, made_by_factories};
 
 /// Why a sitemap was refused, by the name each has in every language. An
@@ -49,12 +52,20 @@ pub enum Reason {
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default)]
 pub struct SitemapError {
     reason: Reason,
-    at: usize,
-    line: usize,
-    limit: Option<usize>,
+    refusal: Error,
+}
+
+/// A refusal of no sitemap, which PHP never makes of a final class of an
+/// extension with no constructor.
+impl Default for SitemapError {
+    fn default() -> Self {
+        Self {
+            reason: Reason::default(),
+            refusal: Error::new(Kind::TooLarge { limit: 0 }, "", 0),
+        }
+    }
 }
 
 #[php_impl]
@@ -71,7 +82,7 @@ impl SitemapError {
     /// Where an error of the XML is, is the reader's to say.
     #[php(getter)]
     pub fn get_at(&self) -> i64 {
-        whole(self.at)
+        whole(self.refusal.at())
     }
 
     /// The line of the sitemap `$at` is on, counted from 1. It is no
@@ -79,14 +90,19 @@ impl SitemapError {
     /// on.
     #[php(getter)]
     pub fn get_sitemap_line(&self) -> i64 {
-        whole(self.line)
+        whole(self.refusal.line())
     }
 
     /// The limit passed: for `Reason::TooLarge`, `Reason::TooDeep` and
     /// `Reason::TooMany` alone.
     #[php(getter)]
     pub fn get_limit(&self) -> Option<i64> {
-        self.limit.map(whole)
+        match self.refusal.reason() {
+            Kind::TooLarge { limit } | Kind::TooDeep { limit } | Kind::TooMany { limit } => {
+                Some(whole(limit))
+            }
+            _ => None,
+        }
     }
 
     /// What is wrong.
@@ -106,24 +122,27 @@ impl SitemapError {
     /// yet is an `Error` that names it, which no build of the extension's
     /// own crate makes: it is made before it is known to be needed, as a
     /// closure for it would be code no refusal runs.
-    pub(crate) fn thrown(error: lunarlight_crawl::Error) -> PhpException {
+    pub(crate) fn thrown(error: Error) -> PhpException {
         let unknown = failure::uncased(error.kind());
-        let limit = match error.reason() {
-            lunarlight_crawl::Kind::TooLarge { limit }
-            | lunarlight_crawl::Kind::TooDeep { limit }
-            | lunarlight_crawl::Kind::TooMany { limit } => Some(limit),
-            _ => None,
-        };
         let made = Reason::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
                 reason,
-                at: error.at(),
-                line: error.line(),
-                limit,
+                refusal: error,
             };
             Made::new(fields, error.to_string())
         });
         made.map_or(unknown, Made::thrown)
+    }
+}
+
+/// A refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the crate explains it, with its line as the detail.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for SitemapError {
+    fn explain(&self, code: &Code) -> Problem {
+        use lunarlight_problem::Explain as _;
+        Problem::of(self.refusal.explain(code.held()))
     }
 }
 
@@ -157,11 +176,20 @@ pub enum WriteReason {
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default)]
 pub struct WriteError {
     reason: WriteReason,
-    entry: Option<usize>,
-    limit: Option<usize>,
+    refusal: lunarlight_crawl::WriteError,
+}
+
+/// An entry that cannot be written, which PHP never makes of a final class
+/// of an extension with no constructor.
+impl Default for WriteError {
+    fn default() -> Self {
+        Self {
+            reason: WriteReason::default(),
+            refusal: lunarlight_crawl::WriteError::Unwritable { entry: 0 },
+        }
+    }
 }
 
 #[php_impl]
@@ -176,14 +204,21 @@ impl WriteError {
     /// `WriteReason::Unwritable` alone.
     #[php(getter)]
     pub fn get_entry(&self) -> Option<i64> {
-        self.entry.map(whole)
+        match self.refusal {
+            lunarlight_crawl::WriteError::Unwritable { entry } => Some(whole(entry)),
+            _ => None,
+        }
     }
 
     /// The most entries or bytes of a sitemap: for `WriteReason::TooMany`
     /// and `WriteReason::TooLarge` alone.
     #[php(getter)]
     pub fn get_limit(&self) -> Option<i64> {
-        self.limit.map(whole)
+        match self.refusal {
+            lunarlight_crawl::WriteError::TooMany { limit }
+            | lunarlight_crawl::WriteError::TooLarge { limit } => Some(whole(limit)),
+            _ => None,
+        }
     }
 
     /// What is wrong.
@@ -203,23 +238,24 @@ impl WriteError {
     /// one.
     pub(crate) fn thrown(error: lunarlight_crawl::WriteError) -> PhpException {
         let unknown = failure::uncased(error.kind());
-        let entry = match error {
-            lunarlight_crawl::WriteError::Unwritable { entry } => Some(entry),
-            _ => None,
-        };
-        let limit = match error {
-            lunarlight_crawl::WriteError::TooMany { limit }
-            | lunarlight_crawl::WriteError::TooLarge { limit } => Some(limit),
-            _ => None,
-        };
         let made = WriteReason::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
                 reason,
-                entry,
-                limit,
+                refusal: error,
             };
             Made::new(fields, error.to_string())
         });
         made.map_or(unknown, Made::thrown)
+    }
+}
+
+/// A sitemap not written turns into the problem its reader sees, under the
+/// code the caller gives it, as the crate explains it.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for WriteError {
+    fn explain(&self, code: &Code) -> Problem {
+        use lunarlight_problem::Explain as _;
+        Problem::of(self.refusal.explain(code.held()))
     }
 }

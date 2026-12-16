@@ -132,6 +132,7 @@ named = ["dep:lunarlight-named"]
 problem = [
   "dep:lunarlight-problem",
   "backoff",
+  "lunarlight-crawl?/problem",
   "lunarlight-csv?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-yaml?/problem",

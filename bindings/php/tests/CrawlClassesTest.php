@@ -20,6 +20,9 @@ use Lunarlight\Crawl\SitemapError;
 use Lunarlight\Crawl\Verdict;
 use Lunarlight\Crawl\WriteError;
 use Lunarlight\Crawl\WriteReason;
+use Lunarlight\Problem\Code;
+use Lunarlight\Problem\Explain;
+use Lunarlight\Problem\Problem;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +33,7 @@ use ValueError;
 /**
  * `Robots`, `Agent`, `Verdict`, `Rule`, `Limits`, `Sitemap`, `Entry`, `SitemapError` and `WriteError`
  * of `Lunarlight\Crawl\`, for what the vectors do not ask: the crate's bounds and words, what a
- * refusal holds, the defaults a call leaves out, a robots.txt that is not UTF-8 and a status that is
+ * refusal holds and explains, the defaults a call leaves out, a robots.txt that is not UTF-8 and a status that is
  * no status, and an entry that is not one.
  */
 final class CrawlClassesTest extends TestCase
@@ -315,6 +318,114 @@ final class CrawlClassesTest extends TestCase
         self::assertSame('a sitemap is at most 52428800 bytes', $large->getMessage());
     }
 
+    /** @return array<string, array{Closure(): mixed, string, string, string}> */
+    public static function explained(): array
+    {
+        $unread = 'Nothing in the file was read.';
+        $larger = 'The file is larger in one place than this application reads.';
+        $read = 'The sitemap cannot be read.';
+        $meant = 'Check that the address is the sitemap you meant, or raise the limit if it is.';
+
+        return [
+            'too_large' => [
+                static fn(): mixed => Sitemap::read('<urlset/>', new Limits()->sitemapBytes(2)),
+                $read,
+                $larger,
+                $meant,
+            ],
+            'encoding' => [
+                static fn(): mixed => Sitemap::read("<urlset>\xFF</urlset>"),
+                $read,
+                $unread,
+                "Ask the site's owner to write it in UTF-8, as the sitemap protocol asks.",
+            ],
+            'xml' => [
+                static fn(): mixed => Sitemap::read('<urlset></url>'),
+                $read,
+                $unread,
+                'Check the file at that line, or ask for a copy that is whole.',
+            ],
+            'too_deep' => [
+                static fn(): mixed => Sitemap::read(
+                    '<urlset><url>' . str_repeat('<a>', 15) . str_repeat('</a>', 15) . '</url></urlset>',
+                ),
+                $read,
+                $larger,
+                $meant,
+            ],
+            'not_a_sitemap' => [
+                static fn(): mixed => Sitemap::read('<html/>'),
+                'The address does not answer with a sitemap.',
+                $unread,
+                "Check that the address is the sitemap's, and not a page of its site.",
+            ],
+            'too_many' => [
+                static fn(): mixed => Sitemap::read('<urlset><url/></urlset>', new Limits()->entries(0)),
+                $read,
+                $larger,
+                $meant,
+            ],
+        ];
+    }
+
+    /** @param Closure(): mixed $read */
+    #[DataProvider('explained')]
+    public function testEachRefusalExplainsItselfAsTheCrateDoes(
+        Closure $read,
+        string $what,
+        string $means,
+        string $todo,
+    ): void {
+        $refused = self::refused($read);
+        $explained = self::explain($refused, self::code());
+
+        self::assertSame(
+            ['ACME_E0012', $what, $means, $todo, $refused->getMessage()],
+            [$explained->code->code, $explained->what, $explained->means, $explained->todo, $explained->detail()],
+        );
+        self::assertStringStartsWith('line ', (string) $explained->detail());
+    }
+
+    public function testASitemapNotWrittenExplainsItselfAsTheCrateDoes(): void
+    {
+        $unwritten = 'No sitemap was written.';
+        $larger = 'The sitemap is larger than one sitemap may be.';
+        $split = 'Split the entries over several sitemaps, and list those in a sitemap index.';
+        $long = str_repeat('x', intdiv(Limits::MOST_SITEMAP_BYTES, 1000));
+        $refusals = [
+            [
+                self::unwritten(Sitemap::urls([new Entry("/\u{1}")])),
+                'An entry of the sitemap cannot be written in XML.',
+                "Take the control character out of the entry's address or dates.",
+            ],
+            [
+                self::unwritten(Sitemap::urls(array_map(
+                    static fn(int $at): Entry => new Entry("/{$at}"),
+                    range(0, Limits::MOST_ENTRIES),
+                ))),
+                $larger,
+                $split,
+            ],
+            [
+                self::unwritten(Sitemap::urls(array_map(
+                    static fn(int $at): Entry => new Entry("/{$at}/{$long}"),
+                    range(1, 1000),
+                ))),
+                $larger,
+                $split,
+            ],
+        ];
+
+        foreach ($refusals as [$refused, $what, $todo]) {
+            $explained = self::explain($refused, self::code());
+            self::assertSame(
+                ['ACME_E0012', $what, $unwritten, $todo, $refused->getMessage()],
+                [$explained->code->code, $explained->what, $explained->means, $explained->todo, $explained->detail()],
+                $refused->kind(),
+            );
+        }
+    }
+
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
     {
         $classes = [
@@ -341,6 +452,18 @@ final class CrawlClassesTest extends TestCase
             return $refused->getMessage();
         }
         self::fail("{$class} was made");
+    }
+
+    /** The code each refusal here is explained as. */
+    private static function code(): Code
+    {
+        return Code::declare('ACME_E0012', 422, 'No sitemap', 'Send another address.', 'https://acme.example/errors');
+    }
+
+    /** `error`, explained as the problem `code`, through the interface alone. */
+    private static function explain(Explain $error, Code $code): Problem
+    {
+        return $error->explain($code);
     }
 
     /** @param Closure(): mixed $read */

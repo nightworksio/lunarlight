@@ -103,7 +103,9 @@ and [L2 engines that read what people write](l2-text.md).
   it; a crawl delay is a number of milliseconds. The extension's
   `Lunarlight\Crawl\…` answers them over the crate, a robots.txt taken as
   the bytes it was fetched as, and a path and an agent as bytes too, each
-  piece that is not UTF-8 read as U+FFFD.
+  piece that is not UTF-8 read as U+FFFD; its `SitemapError` and
+  `WriteError` implement `Problem\Explain` where the build carries
+  `problem`.
 
 ## L2 `lunarlight-jsonld` (Rust + TS, ext)
 
