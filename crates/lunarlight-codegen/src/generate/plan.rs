@@ -508,18 +508,15 @@ impl Planner {
         if let Some(texts) = strings(values) {
             return self.word_item(texts, base);
         }
-        let nulls = values
-            .iter()
-            .filter(|value| matches!(value, Constant::Null))
-            .count();
+        // Where no null is among them, the values present are `values`,
+        // which are not all strings: what is left are strings only where a
+        // null was taken out.
         let present: Vec<Constant> = values
             .iter()
             .filter(|value| !matches!(value, Constant::Null))
             .cloned()
             .collect();
-        if nulls > 0
-            && let Some(texts) = strings(&present)
-        {
+        if let Some(texts) = strings(&present) {
             return Planned::Nullable(Box::new(self.word_item(texts, base)));
         }
         Planned::Constants(values.to_vec())

@@ -395,6 +395,39 @@ fn rust_writes_an_example_in_a_description_as_text_that_is_never_run() {
     assert_eq!(prose_of("    a\n\n    b"), "```text\na\n\nb\n```");
     assert_eq!(prose_of("a\n    b"), "a\n    b");
     assert_eq!(prose_of("````\n```\n````"), "````text\n```\n````");
+    assert_eq!(
+        prose_of("``\nx\n``"),
+        "``\nx\n``",
+        "two marks open no fence"
+    );
+}
+
+#[test]
+fn a_set_of_strings_and_null_is_its_words_or_null() {
+    let schema = r#"{
+        "type": "object",
+        "properties": {"mood": {"enum": ["string", "calm", null]}},
+        "required": ["mood"]
+    }"#;
+    let php = files(Language::Php, schema);
+    let mood = text(&php, "RootMood.php");
+    assert!(mood.contains("case String = 'string';"), "{mood}");
+    assert!(mood.contains("case Calm = 'calm';"), "{mood}");
+    let rust = files(Language::Rust, schema);
+    assert!(paths(&rust).contains(&"root_mood.rs"), "{:?}", paths(&rust));
+}
+
+#[test]
+fn typescript_writes_an_object_of_no_fields_as_an_empty_interface() {
+    let typescript = files(
+        Language::TypeScript,
+        r#"{
+            "type": "object",
+            "properties": {"empty": {"type": "object", "additionalProperties": false}},
+            "required": ["empty"]
+        }"#,
+    );
+    assert!(text(&typescript, "root-empty.ts").contains("export interface RootEmpty {}\n"));
 }
 
 /// `doc` as the Rust generator writes it.
