@@ -12,6 +12,7 @@ import {
     debugQuoted,
     decoderOf,
     first,
+    holdsControl,
     fromBase64,
     fromHex,
     isLowerHex,
@@ -562,6 +563,36 @@ test('a control is a character of C0, DEL or C1, as Rust says', () => {
     for (let code = 0; code <= 0x2000; code++) {
         expect(isControl(code), code.toString(16)).toBe(/\p{Cc}/u.test(String.fromCodePoint(code)));
     }
+});
+
+test('a text holds a control where one of its characters is one', () => {
+    expect(['', 'plain', 'é😀\u00A0', '\u2028'].map(holdsControl)).toEqual([
+        false,
+        false,
+        false,
+        false,
+    ]);
+    expect(['\u0000', 'a\tb', 'end\u007F', '😀\u0085'].map(holdsControl)).toEqual([
+        true,
+        true,
+        true,
+        true,
+    ]);
+});
+
+test('a count may be held to a most, which its refusal names', () => {
+    expect(counted(4_294_967_295, 'a burst', 4_294_967_295)).toBe(4_294_967_295);
+    expect(counted(0, 'a burst', 4_294_967_295)).toBe(0);
+    for (const [value, written] of [
+        [4_294_967_296, '4294967296'],
+        [-1, '-1'],
+        [1.5, '1.5'],
+    ] as const) {
+        expect(() => counted(value, 'a burst', 4_294_967_295)).toThrow(
+            new RangeError(`a burst is a count from 0 to 4294967295, not ${written}`),
+        );
+    }
+    expect(counted(Number.MAX_SAFE_INTEGER, 'the pages')).toBe(Number.MAX_SAFE_INTEGER);
 });
 
 test('a count is written with the word for one where it is one, and for many where it is not', () => {

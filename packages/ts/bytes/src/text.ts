@@ -158,6 +158,11 @@ export function isControl(code: number): boolean {
     return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
 }
 
+/** Whether `text` holds a control character, as {@link isControl} tells one. */
+export function holdsControl(text: string): boolean {
+    return Array.from(text).some((character) => isControl(Number(character.codePointAt(0))));
+}
+
 /** `text` without Unicode's white space at its end, as Rust's `trim_end`. */
 export function trimmedWhiteEnd(text: string): string {
     return text.slice(0, endOf(text, isWhite));

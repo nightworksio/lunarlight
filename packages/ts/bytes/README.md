@@ -43,7 +43,8 @@ the Rust crates do:
   case of ASCII, as a header's name, an HTML name and a calendar's name are
   compared; `isDigit` whether a byte or a code unit is an ASCII digit,
   and `isControl` whether a code point is a control character, Unicode's
-  `Cc`, as Rust's `char::is_control` says.
+  `Cc`, as Rust's `char::is_control` says; `holdsControl` whether a text
+  holds one.
 - `trimmed` and `trimmedEnd`: a text without the run at both ends, or at its
   end, of the characters named, each read a character at a time, where a
   pattern anchored at the end would read a long run again from each of its
@@ -71,8 +72,10 @@ the Rust crates do:
   it rather than stopping.
 - `counts`: the bounds a reader's `Limits` is given, where each is a count,
   a whole number and not negative, as Rust's `usize` is; a `RangeError`
-  where one is not. `MOST_U64`, `LEAST_I64` and `MOST_I64` are the bounds of
-  Rust's 64-bit integers, which a package holds a `bigint` to.
+  where one is not; `counted` is one such count, held to a most where it
+  is given one, its refusal naming it. `MOST_U64`, `LEAST_I64` and
+  `MOST_I64` are the bounds of Rust's 64-bit integers, which a package
+  holds a `bigint` to.
   `numbered` writes a count with the word for what it counts, `1 byte` or
   `2 bytes`, as every message that says a limit writes it.
   `wholeWithin` says whether a number is whole and within two bounds, both

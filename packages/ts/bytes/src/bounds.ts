@@ -24,13 +24,15 @@ export function least(a: bigint, b: bigint): bigint {
 }
 
 /**
- * `value`, where it is a count: a whole number, and not negative, as Rust's `usize` is. A
- * `RangeError` otherwise, whose message names `what` as the caller words it and the value it was
- * given, so that every package refuses a count in the same words.
+ * `value`, where it is a count: a whole number, and not negative, as Rust's `usize` is, and at most
+ * `most` where there is a most, as a count Rust holds in fewer bits is. A `RangeError` otherwise,
+ * whose message names `what` as the caller words it, the most where there is one, and the value it
+ * was given, so that every package refuses a count in the same words.
  */
-export function counted(value: number, what: string): number {
-    if (!Number.isSafeInteger(value) || value < 0) {
-        throw new RangeError(`${what} is a count, not ${String(value)}`);
+export function counted(value: number, what: string, most?: number): number {
+    if (!Number.isSafeInteger(value) || value < 0 || value > (most ?? Number.MAX_SAFE_INTEGER)) {
+        const bound = most === undefined ? '' : ` from 0 to ${String(most)}`;
+        throw new RangeError(`${what} is a count${bound}, not ${String(value)}`);
     }
     return value;
 }

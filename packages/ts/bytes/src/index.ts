@@ -67,6 +67,7 @@ export {
     debugQuoted,
     decoderOf,
     first,
+    holdsControl,
     isControl,
     isDigit,
     isWhite,
