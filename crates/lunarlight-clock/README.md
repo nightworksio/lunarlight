@@ -35,16 +35,18 @@ one that never sleeps should not need a host that can.
 
 `wasm32-wasip2` has a clock, and `SystemClock` reads it there as it does
 natively. `wasm32-unknown-unknown` has none: the standard library's
-`SystemTime::now` panics on it. So on that target `SystemClock` does not
-exist unless the `js` feature is on, and with it on the time is read from
-the JavaScript host's `Date.now()`. A component built for that target
-without the feature fails to compile where it names `SystemClock`, rather
-than panicking the first time it asks for the time. The ports themselves
-are on every target.
+`SystemTime::now` panics on it.
+
+So on that target `SystemClock` does not exist unless the `js` feature is
+on, and with it on the time is read from the JavaScript host's
+`Date.now()`. A component built for that target without the feature
+fails to compile where it names `SystemClock`, rather than panicking the
+first time it asks for the time. The ports themselves are on every
+target.
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.

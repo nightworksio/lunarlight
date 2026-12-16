@@ -33,12 +33,14 @@
 //!
 //! `wasm32-wasip2` has a clock, and `SystemClock` reads it there as it does
 //! natively. `wasm32-unknown-unknown` has none: the standard library's
-//! `SystemTime::now` panics on it. So on that target `SystemClock` does not
-//! exist unless the `js` feature is on, and with it on the time is read from
-//! the JavaScript host's `Date.now()`. A component built for that target
-//! without the feature fails to compile where it names `SystemClock`, rather
-//! than panicking the first time it asks for the time. The ports themselves
-//! are on every target.
+//! `SystemTime::now` panics on it.
+//!
+//! So on that target `SystemClock` does not exist unless the `js` feature is
+//! on, and with it on the time is read from the JavaScript host's
+//! `Date.now()`. A component built for that target without the feature
+//! fails to compile where it names `SystemClock`, rather than panicking the
+//! first time it asks for the time. The ports themselves are on every
+//! target.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
