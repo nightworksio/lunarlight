@@ -234,6 +234,13 @@ fn a_bucket_is_kept_as_the_instant_it_is_full_and_read_back_from_an_object_alone
         later.unwrap_err().to_string(),
         "9007199254740992 milliseconds since 1970 is later than a bucket holds, 9007199254740991"
     );
+    let listed = serde_json::from_str::<Bucket>("[1]")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        listed.starts_with("invalid type: sequence, expected a bucket as it is kept, an object"),
+        "{listed}"
+    );
 }
 
 #[test]
