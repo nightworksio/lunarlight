@@ -5,14 +5,18 @@ HTTP/1.1 and HTTP/2 on one port, the store in Postgres or a SQLite
 file, the kit's native egress, a timer for scheduled jobs, and the
 queues polled from a table of the database.
 
-`Host` is what an application's `main` builds. `Host::open` opens
-the database its `Config` names, through `lunarlight-store-postgres`
-or `lunarlight-store-sqlite`, chosen where the process is deployed and
-not where it is built, and builds the egress from the configuration's
-policy: requests through `lunarlight-egress-reqwest`, connections
-through `lunarlight-egress-tokio`. The application's context is made of
-what the host hands out, the application is built over it, and
-`Host::serve` runs it until the process is told to stop.
+`Host` is what an application's `main` builds.
+
+`Host::open` opens the database its `Config` names, through
+`lunarlight-store-postgres` or `lunarlight-store-sqlite`, chosen where
+the process is deployed and not where it is built, and builds the egress
+from the configuration's policy: requests through
+`lunarlight-egress-reqwest`, connections through
+`lunarlight-egress-tokio`.
+
+The application's context is made of what the host hands out, the
+application is built over it, and `Host::serve` runs it until the
+process is told to stop.
 
 ```rust
 use lunarlight_moth::{App, Holds, Part};
@@ -111,15 +115,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Its place
 
-A host crate turns its own request into an `http` crate `Request`, and
-a `Response` back into its own, and gives the application what its host
-has. It is the one kind of Moth crate that names a runtime: its row in
-the architecture table lists `http`, `hyper`, `hyper-util` and `tokio`,
+A host crate turns its own request into an `http` crate `Request`, and a
+`Response` back into its own, and gives the application what its host
+has.
+
+It is the one kind of Moth crate that names a runtime: its row in the
+architecture table lists `http`, `hyper`, `hyper-util` and `tokio`,
 `hyper-util` for the bridge from tokio's connections to `hyper`'s, the
-choice of HTTP/1.1 or HTTP/2 by a connection's first bytes, a
-connection handed back once it is upgraded, and a stop that lets each
-connection finish. It names `moth`, `moth-queue`, whose
-queues it polls, and the kit's native adapters, `files-std` among them.
+choice of HTTP/1.1 or HTTP/2 by a connection's first bytes, a connection
+handed back once it is upgraded, and a stop that lets each connection
+finish.
+
+It names `moth`, `moth-queue`, whose queues it polls, and the kit's
+native adapters, `files-std` among them.
 
 ## Moth
 
