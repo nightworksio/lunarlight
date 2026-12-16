@@ -1,5 +1,6 @@
 // A report, written for a person and for a GitHub Actions run. What a report says is the same in
 // each, and in its JSON: only who reads it differs.
+import { isControl } from '@nightworksio/lunarlight-bytes';
 import { isFormat, shownLines } from '@nightworksio/lunarlight-shown';
 
 import type { Status } from './finding.ts';
@@ -120,8 +121,10 @@ export function message({ finding }: Checked): string {
  */
 function unprintable(character: string): boolean {
     const point = Number(character.codePointAt(0));
-    const control = point <= 0x1f || (point >= 0x7f && point <= 0x9f);
-    return (control && point !== 0x09 && point !== 0x0a && point !== 0x0d) || isFormat(character);
+    return (
+        (isControl(point) && point !== 0x09 && point !== 0x0a && point !== 0x0d) ||
+        isFormat(character)
+    );
 }
 
 /**
