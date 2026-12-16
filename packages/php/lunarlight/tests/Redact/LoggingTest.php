@@ -12,11 +12,14 @@ use Lunarlight\Redact\Laravel\RedactServiceProvider;
 use Lunarlight\Redact\Laravel\RedactsLogs;
 use Lunarlight\Redact\Monolog\RedactingProcessor;
 use Lunarlight\Redact\Redactor;
+use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use Monolog\LogRecord;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use RuntimeException;
+use Throwable;
 
 /** The adapters of redact to Monolog and Laravel, over the extension's redactor. */
 final class LoggingTest extends TestCase
@@ -45,6 +48,44 @@ final class LoggingTest extends TestCase
         new Logger('app', [$handler], [new RedactingProcessor($redactor)])->info('it is opensesame');
 
         self::assertSame('it is <gone>', $handler->getRecords()[0]->message);
+    }
+
+    public function testAThrowableStaysTheObjectItIsWithItsMessageAndItsArgumentsRedacted(): void
+    {
+        $ignored = ini_set('zend.exception_ignore_args', '0');
+        try {
+            $before = new RuntimeException('password=hunter2');
+            $thrown = self::thrown('token=opensesame', $before);
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $ignored);
+        }
+        $handler = new TestHandler();
+        new Logger('app', [$handler], [new RedactingProcessor()])
+            ->error('it failed', ['exception' => $thrown, 'user' => 7]);
+
+        $record = $handler->getRecords()[0];
+        self::assertSame(['exception' => $thrown, 'user' => 7], $record->context);
+        self::assertSame('it said token=[REDACTED]', $thrown->getMessage());
+        self::assertSame('password=[REDACTED]', $before->getMessage());
+        self::assertSame('token=[REDACTED]', $thrown->getTrace()[0]['args'][0] ?? null);
+        self::assertSame(__FILE__, $thrown->getFile());
+        $written = new LineFormatter()->includeStacktraces()->format($record);
+        self::assertStringContainsString(RuntimeException::class, $written);
+        self::assertStringNotContainsString('hunter2', $written);
+        self::assertStringNotContainsString('opensesame', $written);
+    }
+
+    public function testAValueTheRedactorRefusesIsItsMarkerAndTheLogCallDoesNotThrow(): void
+    {
+        $handler = new TestHandler();
+        $redactor = new Redactor(marker: '<gone>');
+        new Logger('app', [$handler], [new RedactingProcessor($redactor)])
+            ->info('many', ['many' => range(0, 1_000_000), 'user' => 7, 'url' => 'https://h/?token=abc']);
+
+        self::assertSame(
+            ['many' => '<gone>', 'user' => 7, 'url' => 'https://h/?token=<gone>'],
+            $handler->getRecords()[0]->context,
+        );
     }
 
     public function testTheProviderRedactsEveryChannelAndWithTheBoundRedactor(): void
@@ -84,6 +125,12 @@ final class LoggingTest extends TestCase
         $logger = new LaravelLogger(new NullLogger());
         new RedactsLogs(new Redactor())($logger);
         self::assertInstanceOf(NullLogger::class, $logger->getLogger());
+    }
+
+    /** An exception said of `said`, made with it as the argument of a frame, after `before`. */
+    private static function thrown(string $said, Throwable $before): RuntimeException
+    {
+        return new RuntimeException('it said ' . $said, 0, $before);
     }
 
     /** The provider of an application that binds as `container` does. */
