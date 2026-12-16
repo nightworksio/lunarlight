@@ -74,6 +74,8 @@ mod random;
 #[cfg(test)]
 mod read;
 mod reserved;
+#[cfg(test)]
+mod tables;
 mod writer;
 
 pub use casing::{Casing, words};

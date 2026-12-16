@@ -25,8 +25,9 @@ lunarlight-schema.workspace = true
 lunarlight-shown.workspace = true
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["vectors"] }
+# Every vector answered, every wrong answer named at once, and the constants
+# written for the twins.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 # The grammars of TypeScript, PHP and Rust, which read back every file the
 # generator writes in each.
 oxc_allocator.workspace = true

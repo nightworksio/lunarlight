@@ -20,15 +20,15 @@ use plan::Plan;
 
 /// The comment each file opens with, so that a reader knows where a change
 /// belongs.
-const HEADER: &str = "Generated from a JSON Schema. Edit the schema, not this file.";
+pub(crate) const HEADER: &str = "Generated from a JSON Schema. Edit the schema, not this file.";
 
 /// The name the document's type is given where the model names it nothing.
-const ROOT: &str = "Root";
+pub(crate) const ROOT: &str = "Root";
 
 /// The PHP namespace the classes are written in where none is asked for.
 /// A class of the global namespace cannot be named as one of PHP's own
 /// classes is, which a model's type may well be (`Iterator`, `Exception`).
-const NAMESPACE: &str = "Types";
+pub(crate) const NAMESPACE: &str = "Types";
 
 /// Writes the types of a schema's [`Model`] in one language, a file for
 /// each type, as a client reads and writes the JSON the schema checks.
