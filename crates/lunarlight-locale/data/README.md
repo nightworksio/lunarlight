@@ -7,12 +7,17 @@ Their first line names the registry as IANA does, and its date, which
 CC0 1.0.
 
 `likely.txt`, `aliases.txt` and `names.txt` hold what it uses of
-[CLDR](https://cldr.unicode.org/) 49, from the files
-`cldr-core/supplemental/likelySubtags.json` (SHA-256 `95447c75a7e54f7f9900f696ca96881aa2f6fab26d3c1f897f5f3c2a21e876fb`),
-`cldr-core/scriptMetadata.json` (SHA-256 `d53106123bffd1063e202da195b1bc084371a744cdc4cf1bdca297127ad84acb`)
-and `cldr-core/supplemental/aliases.json` (SHA-256 `ee30563c98bb6217adebbdc97b0ca7a0ff834973011a6890cddfd83c6250e729`)
-of [`unicode-org/cldr-json`](https://github.com/unicode-org/cldr-json) at
-its tag `49.0.0`, and the `languages.json` of each locale of its package
+[CLDR](https://cldr.unicode.org/) 49, from these files of
+[`unicode-org/cldr-json`](https://github.com/unicode-org/cldr-json) at its
+tag `49.0.0`:
+
+| File | SHA-256 |
+|---|---|
+| `cldr-core/supplemental/likelySubtags.json` | `95447c75a7e54f7f9900f696ca96881aa2f6fab26d3c1f897f5f3c2a21e876fb` |
+| `cldr-core/scriptMetadata.json` | `d53106123bffd1063e202da195b1bc084371a744cdc4cf1bdca297127ad84acb` |
+| `cldr-core/supplemental/aliases.json` | `ee30563c98bb6217adebbdc97b0ca7a0ff834973011a6890cddfd83c6250e729` |
+
+and from the `languages.json` of each locale of its package
 `cldr-localenames-full` 49.0.0 (the npm tarball's SHA-256 is
 `d00bafb534848f142b3645d6046be81a1094fb00e809cd2c519f5e031198ba11`). Their
 first line is CLDR's version. Unicode releases CLDR under the
@@ -76,6 +81,7 @@ A name is matched as it is folded: ASCII letters in lower case, and every
 other character as the `fold` line says, or as it is where the line does not
 have it. A character folds as Unicode decomposes it, without its combining
 marks, case folded, and once more without the marks case folding can give.
+
 The line holds each character that folds to characters of the folded names:
 their capitals and their letters with accents, and the marks they decompose
 into, which fold to nothing. A character it does not hold is in no folded
