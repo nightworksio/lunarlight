@@ -18,7 +18,9 @@ recorded fixtures and `doctor` reports.
 
 **You take what you need, nothing is required, and no component decides how
 your application is shaped.** Each component is a crate of its own, whole by
-itself. The `lunarlight` crate is a convenience over them, not a requirement:
+itself.
+
+The `lunarlight` crate is a convenience over them, not a requirement:
 it re-exports every component behind a feature of its own name, all on by
 default, and a build that wants a few names them with `default-features =
 false` (ADR-0011). There is no runtime, no config file and no macro you must
@@ -37,7 +39,9 @@ formatting) are written once in Rust and reach the other languages NightWorks wr
 
 In PHP the Rust crate is the one implementation: the extension's classes
 are the crate's, and answer the vectors themselves, and a host that cannot
-load the extension is not served (1.4). In TypeScript, where the module
+load the extension is not served (1.4).
+
+In TypeScript, where the module
 carries a component, the Rust crate is its engine: the TS code is the
 fallback for a host that cannot load it, it gives the same answers, and a
 test proves that the package does hand its work to Rust where Rust is
@@ -196,7 +200,9 @@ A bound a crate fixes is a constant named `MOST_<WHAT>`, and one a caller
 sets is a bound of a `Limits`, which has one shape in every crate and twin:
 private bounds, `new()` and `Default` giving the reader's own limits, a
 setter named after each bound and a `most_<bound>()` that answers it;
-`lunarlight-arch` holds both. One convention is kept by review, with no rule
+`lunarlight-arch` holds both.
+
+One convention is kept by review, with no rule
 of its own: a reader of bytes checks its length bound before it decodes,
 while a reader of a header never refuses for its bytes but skips the entry.
 
@@ -316,29 +322,35 @@ counts it.
 The `lunarlight` crate stands above the five layers (ADR-0011). It names
 every component of the root workspace but `testkit`, which is never shipped,
 re-exports each under its short name behind a feature of that name, and
-names nothing else. A feature per layer, `base`, `values`, `engines`,
-`edges` and `proof`, turns on the layer's core crates; an adapter is a
-feature of its own. Every feature is on by default, and the adapters that
-need a runtime or a C library, `egress-reqwest`, `egress-tokio`,
-`store-postgres` and `store-sqlite`, are named off wasm32 alone, so the default builds on every
-target. `problem` turns on the conversion of every component that is on,
-and `js` the `js` feature of each that has one. The architecture test fails
-a component it leaves out of any of these lists, and one that a binding
-carries but leaves out of its default or its layer's feature.
+names nothing else. Its features:
+
+- A feature per layer, `base`, `values`, `engines`, `edges` and `proof`,
+  turns on the layer's core crates; an adapter is a feature of its own.
+- Every feature is on by default, and the adapters that need a runtime or
+  a C library, `egress-reqwest`, `egress-tokio`, `store-postgres` and
+  `store-sqlite`, are named off wasm32 alone, so the default builds on
+  every target.
+- `problem` turns on the conversion of every component that is on, and
+  `js` the `js` feature of each that has one.
+
+The architecture test fails a component it leaves out of any of these
+lists, and one that a binding carries but leaves out of its default or its
+layer's feature.
 
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
-above it: they may use any component and the `lunarlight` crate, and none
-uses them, but that `php`, `c`, `python` and `wasm` reach every engine through `bridge`,
-the surface of JSON and bytes that a binding to any language is a layer
-over.
+above it. They may use any component and the `lunarlight` crate, and none
+uses them, but that `php`, `c`, `python` and `wasm` reach every engine
+through `bridge`, the surface of JSON and bytes that a binding to any
+language is a layer over.
+
 Above the harnesses, the tools: programs a project that builds on
 Lunarlight runs, made of components (`check`). They may name any
 component, and nothing names them.
-Nothing else uses the `lunarlight` crate.
-`lunarlight-arch` is tooling outside them: it uses no component but
-`testkit` and `cassette`, what tests are written with, in its tests, and
-none uses it.
+
+Nothing else uses the `lunarlight` crate. `lunarlight-arch` is tooling
+outside them: it uses no component but `testkit` and `cassette`, what
+tests are written with, in its tests, and none uses it.
 
 Each layer's components are described in a file of their own:
 
@@ -374,17 +386,21 @@ Where the module does, the component's TypeScript package hands its work
 over whenever the module loads at the package's own version, and answers
 with its own code otherwise. Where the extension does, its classes answer
 for the component, and a component it does not carry has no PHP of its
-own. Every binding is glue: over `bridge`, or, for a component the
+own.
+
+Every binding is glue: over `bridge`, or, for a component the
 extension alone carries, over its crate. A port only the host can answer
 is asked through the bridge's question loop, or, where the extension
 wraps a crate, called as the crate calls its port.
 
 No credential crosses the bridge as text. A key, a token, a value a
 redactor knows or a gate looks for, a value learned, a header that carries
-one and a URL that does are each a `Secret` handle of the bridge's, in the
-list of secrets a call is lent beside its request, whose JSON names each by
-its place there: `{ "secret": 0 }`, or a text in pieces, `[{ "plain": … },
-{ "secret": 0 }]`. A host that holds the bridge's handles lends them, as C
+one and a URL that does are each a `Secret` handle of the bridge's. It is
+in the list of secrets a call is lent beside its request, whose JSON names
+each by its place there: `{ "secret": 0 }`, or a text in pieces,
+`[{ "plain": … }, { "secret": 0 }]`.
+
+A host that holds the bridge's handles lends them, as C
 does; one that has none of its own, JavaScript's and Python's, hands each
 value in a list beside the request, and the glue holds it as a handle from
 there, so no credential is written into the JSON either way.
@@ -441,39 +457,52 @@ A TypeScript package with no module to hand its work to is pure
 TypeScript, and answers the same vectors as the crate. A package that
 signs or checks with a key reads that key with the `crypto` package, as
 the crate reads it with `crypto`, so a key is refused for the same reason
-in both languages. The `crypto` package reads keys, names algorithms and
-makes and checks a password's hash, and is pure code; every signature is made and checked in the
-`crypto-rustcrypto` package, the one place that asks WebCrypto, which
-agrees keys, seals push messages and seals a value at rest too, and the
-sealed box is Rust's alone (L1 `crypto`). In PHP the extension carries
-`crypto` over its crate, so a hash, an HMAC and a digest are computed by
-the code every other language is held to, and a signature is made and
-checked, a key drawn, and a value sealed, agreed and opened by
-`crypto-native` and `crypto-rustcrypto`, and DER, PEM, a JWK, a JWK set,
-a JWS, a COSE key and an X.509 certificate read and written by the
-crate's own readers and writers, a chain of certificates checked by its
-own rules, a VAPID token signed and a password's hash made and checked
-as the crate does both, and, behind `crypto-rustcrypto`, a certificate
-and its key written in a PKCS#12 bundle as the adapter writes it.
+in both languages.
+
+The `crypto` package reads keys, names algorithms and makes and checks a
+password's hash, and is pure code. Every signature is made and checked in
+the `crypto-rustcrypto` package, the one place that asks WebCrypto, which
+agrees keys, seals push messages and seals a value at rest too. The sealed
+box is Rust's alone (L1 `crypto`).
+
+In PHP the extension carries `crypto` over its crate, so:
+
+- a hash, an HMAC and a digest are computed by the code every other
+  language is held to;
+- a signature is made and checked, a key drawn, and a value sealed, agreed
+  and opened by `crypto-native` and `crypto-rustcrypto`;
+- DER, PEM, a JWK, a JWK set, a JWS, a COSE key and an X.509 certificate
+  are read and written by the crate's own readers and writers;
+- a chain of certificates is checked by its own rules;
+- a VAPID token is signed and a password's hash made and checked as the
+  crate does both;
+- behind `crypto-rustcrypto`, a certificate and its key are written in a
+  PKCS#12 bundle as the adapter writes it.
 
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.
 
 No engine panics on purpose, and a panic does not cross a binding's
 boundary: it is a failure of kind `fault`, the bridge's `Failure::FAULT`,
-in every language. The C ABI catches it and answers it as a failure whose
-message quotes nothing the panic said, and its panic hook writes nothing of
-a panic within a call, handing any other to the hook that was there before
-it. The module cannot unwind, so a panic there traps, and a TypeScript
-package throws its `Fault` for the trap. The extension throws an `Error`
-whose message is that one: each handler it writes catches a panic itself,
-the `Error` ext-php-rs throws for a panic it catches in a handler of its
-own is said again in those words as it is thrown, and the extension's panic
-hook writes nothing of a panic of its own, where Rust's own writes the
-payload to standard error. Any other panic of the process, on a thread PHP
-runs no request on or within a function another extension registered, it
-hands to the hook that was there before it, so code beside the extension is
-told of its panics as it would be without it.
+in every language.
+
+- **C.** The C ABI catches it and answers it as a failure whose message
+  quotes nothing the panic said, and its panic hook writes nothing of a
+  panic within a call, handing any other to the hook that was there before
+  it.
+- **The module.** It cannot unwind, so a panic there traps, and a
+  TypeScript package throws its `Fault` for the trap.
+- **The extension.** It throws an `Error` whose message is that one. Each
+  handler it writes catches a panic itself, and the `Error` ext-php-rs
+  throws for a panic it catches in a handler of its own is said again in
+  those words as it is thrown.
+
+The extension's panic hook writes nothing of a panic of its own, where
+Rust's own writes the payload to standard error. Any other panic of the
+process, on a thread PHP runs no request on or within a function another
+extension registered, it hands to the hook that was there before it, so
+code beside the extension is told of its panics as it would be without
+it.
 
 #### PHP: `bindings/php`
 
@@ -670,25 +699,32 @@ told of its panics as it would be without it.
 Moth is an application framework made of the components: an application
 declared once, its routes, jobs, queues, webhooks, commands, ports and
 config, runs natively, on Cloudflare Workers, on Spin, on Fastly Compute
-and on AWS Lambda. It is optional, and written in Rust only. Its core and
-its feature crates keep the kit's rules, building for both wasm32 targets
-with no runtime; only its host crates name one. Its crates turn the
-`problem` feature on by default, since an application answers each error
-as a problem, and keep it optional (2.1 principle 5). Each of its crates names
-in its row of the architecture table the outside crates it may use, and no
-crate of the kit, binding, harness or tool names a crate of Moth. Its
-core, its feature crates and its host crates are the three `moth` lines
-of 2.2's diagram, above the five layers and beside the umbrella: each
-names the components and adapters of the five, a feature crate names
+and on AWS Lambda. It is optional, and written in Rust only.
+
+Its core and its feature crates keep the kit's rules, building for both
+wasm32 targets with no runtime; only its host crates name one. Its crates
+turn the `problem` feature on by default, since an application answers
+each error as a problem, and keep it optional (2.1 principle 5).
+
+Each of its crates names in its row of the architecture table the outside crates
+it may use, and no crate of the kit, binding, harness or tool names a
+crate of Moth.
+
+Its core, its feature crates and its host crates are the three `moth`
+lines of 2.2's diagram, above the five layers and beside the umbrella.
+Each names the components and adapters of the five, a feature crate names
 `moth` too and a host the feature crates whose ports it gives, and none
-names the umbrella, a binding, a harness or a tool. `moth-cli`, a tool
-that drives an application, stands on the hosts' line, so that it names
-the feature crates whose commands it runs, the migrations of `moth-sql`
-among them; it names no runtime, and builds for both wasm32 targets as a
-core crate does. Each is published as a component is, as `lunarlight-`
-and its name: `lunarlight-moth`, `lunarlight-moth-sql`,
-`lunarlight-moth-tokio` and so on, and this specification calls each by
-its name alone. Its design is in [.docs/spec/moth.md](.docs/spec/moth.md), and why it is so in
+names the umbrella, a binding, a harness or a tool.
+
+`moth-cli`, a tool that drives an application, stands on the hosts' line,
+so that it names the feature crates whose commands it runs, the
+migrations of `moth-sql` among them. It names no runtime, and builds for
+both wasm32 targets as a core crate does.
+
+Each is published as a component is, as `lunarlight-` and its name:
+`lunarlight-moth`, `lunarlight-moth-sql`, `lunarlight-moth-tokio` and so
+on, and this specification calls each by its name alone. Its design is in
+[.docs/spec/moth.md](.docs/spec/moth.md), and why it is so in
 [ADR-0012](.docs/adr/0012-moth-a-framework-above-the-kit.md).
 
 ## 3. Repository layout
