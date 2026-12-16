@@ -15,19 +15,21 @@ up its own way: `ReqwestHttp`, which sends, and `SystemResolver`.
 
 Which certificates it accepts and shows, which proxy it reaches a host
 through, why it cannot be built, and how it looks names up, are
-`lunarlight-native`'s, which every native adapter shares. reqwest
-reaches a proxy over TLS with the TLS it speaks to the host, so a
-request a proxy over TLS carries goes through `native`'s tunnel
-instead, over the proxy's own TLS, which trusts the policy's roots and
-neither holds the proxy to the host's pins nor shows it the host's
-identity; the host's TLS runs inside, and hyper sends the request
-reqwest built. A proxy reached in the clear is reqwest's to reach, and
-is told who asks only where the policy sends proxy credentials in the
-clear: `native` refuses one whose URL carries a user otherwise.
+`lunarlight-native`'s, which every native adapter shares.
+
+reqwest reaches a proxy over TLS with the TLS it speaks to the host, so a
+request a proxy over TLS carries goes through `native`'s tunnel instead,
+over the proxy's own TLS, which trusts the policy's roots and neither
+holds the proxy to the host's pins nor shows it the host's identity. The
+host's TLS runs inside, and hyper sends the request reqwest built.
+
+A proxy reached in the clear is reqwest's to reach, and is told who asks
+only where the policy sends proxy credentials in the clear: `native`
+refuses one whose URL carries a user otherwise.
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.

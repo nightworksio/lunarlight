@@ -13,15 +13,17 @@
 //!
 //! Which certificates it accepts and shows, which proxy it reaches a host
 //! through, why it cannot be built, and how it looks names up, are
-//! `lunarlight-native`'s, which every native adapter shares. reqwest
-//! reaches a proxy over TLS with the TLS it speaks to the host, so a
-//! request a proxy over TLS carries goes through `native`'s tunnel
-//! instead, over the proxy's own TLS, which trusts the policy's roots and
-//! neither holds the proxy to the host's pins nor shows it the host's
-//! identity; the host's TLS runs inside, and hyper sends the request
-//! reqwest built. A proxy reached in the clear is reqwest's to reach, and
-//! is told who asks only where the policy sends proxy credentials in the
-//! clear: `native` refuses one whose URL carries a user otherwise.
+//! `lunarlight-native`'s, which every native adapter shares.
+//!
+//! reqwest reaches a proxy over TLS with the TLS it speaks to the host, so a
+//! request a proxy over TLS carries goes through `native`'s tunnel instead,
+//! over the proxy's own TLS, which trusts the policy's roots and neither
+//! holds the proxy to the host's pins nor shows it the host's identity. The
+//! host's TLS runs inside, and hyper sends the request reqwest built.
+//!
+//! A proxy reached in the clear is reqwest's to reach, and is told who asks
+//! only where the policy sends proxy credentials in the clear: `native`
+//! refuses one whose URL carries a user otherwise.
 
 #![forbid(unsafe_code)]
 
