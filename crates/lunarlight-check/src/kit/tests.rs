@@ -1,13 +1,14 @@
 use super::*;
 
-/// A directory of this test's own beside the test binary, made afresh.
+/// A directory of this test's own beside the test binary, under a name
+/// drawn as the kit draws its suffix: a process's id comes round again on
+/// a fresh runner, and would find what an earlier run left.
 fn scratch(name: &str) -> PathBuf {
     let binary = std::env::current_exe().unwrap();
     let root = binary
         .parent()
         .unwrap()
-        .join(format!("kit-tests-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+        .join(format!("kit-tests-{name}-{:016x}", random()));
     std::fs::create_dir_all(&root).unwrap();
     root
 }
