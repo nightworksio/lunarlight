@@ -244,3 +244,28 @@ fn a_choice_of_an_option_that_takes_a_number_is_one() {
         assert_eq!(error.reason(), Kind::BadName, "{kind} {value}");
     }
 }
+
+#[test]
+fn a_callback_goes_to_discord_s_api_from_a_webhook_and_answers_no_other_service_s_reply() {
+    let Some(Interaction::Completing(typed)) = completing(&typing()) else {
+        panic!("typing is read as completing");
+    };
+    let hook = Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x")).unwrap();
+    let request = hook
+        .callback(typed.reply(), Callback::Defer(Seen::Asker))
+        .unwrap();
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://discord.com/api/v10/interactions/1566200000000000103/aW50ZXJhY3Rpb24.dG9rZW4/callback"
+    );
+    let slack = crate::inbox::Reply {
+        to: crate::inbox::To::Slack {
+            url: secret("https://hooks.slack.com/commands/1/2/3"),
+        },
+    };
+    let target = Target::discord(secret("bot-token"), "222").unwrap();
+    let error = target
+        .callback(&slack, Callback::Defer(Seen::Asker))
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+}

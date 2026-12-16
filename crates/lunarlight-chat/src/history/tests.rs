@@ -225,6 +225,13 @@ fn whoami_s_answer_names_the_account() {
         Account::kept(Vendor::Slack, "a b").unwrap_err().reason(),
         Kind::BadId
     );
+    // Whether the token is an Enterprise Grid install is read where Slack
+    // says it as a flag, and nowhere else.
+    for (said, install) in [("true", Some(true)), (r#""yes""#, None)] {
+        let body = format!(r#"{{"ok":true,"bot_id":"B0123","is_enterprise_install":{said}}}"#);
+        let account = slack().read_whoami(&answer(200, &[], body)).unwrap();
+        assert_eq!(account.enterprise_install(), install, "{said}");
+    }
 }
 
 #[test]
@@ -519,6 +526,15 @@ fn a_mastodon_page_finds_the_account_s_statuses_by_a_link_in_their_content() {
         .unwrap();
     let pinned: Vec<_> = page.found().iter().map(Found::pinned).collect();
     assert_eq!(pinned, [None]);
+    // A status of another account is none of this one's.
+    let theirs = json!([{ "id": "100", "account": { "id": "999" }, "pinned": false }]);
+    let page = mastodon()
+        .read_history(
+            &account(Vendor::Mastodon, "14715"),
+            &answer(200, &[], theirs.to_string()),
+        )
+        .unwrap();
+    assert_eq!(page.found().len(), 0);
 }
 
 #[test]

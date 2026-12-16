@@ -73,8 +73,9 @@ impl Target {
         account: &Account,
         response: &Response,
     ) -> Result<Page, Error> {
-        self.reading_back(account)?;
-        let pinned = |message: Node<'_>| self.found(account, &message).map(Found::pinned_here);
+        let back = self.reading_back(account)?;
+        let pinned =
+            |message: Node<'_>| self.found(back, account, &message).map(Found::pinned_here);
         match (&self.way, self.vendor) {
             (Way::Api { place, .. }, Vendor::Slack) => self.listing(response, |root| {
                 let found = at(root, "items")?

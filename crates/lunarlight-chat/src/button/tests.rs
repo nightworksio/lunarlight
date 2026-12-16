@@ -175,6 +175,16 @@ fn a_teams_card_executing_an_action_is_of_version_1_5() {
     assert_eq!(actions[1]["verb"], "go");
     assert_eq!(actions[1]["data"]["a"], 1);
     assert_eq!(actions[1]["style"], "positive");
+    let styled =
+        [Style::Secondary, Style::Danger].map(|style| Button::action("Go", "go", style).unwrap());
+    let (actions, _) = teams(&styled, "1.0");
+    let actions: serde_json::Value = serde_json::from_str(&actions.unwrap().compact()).unwrap();
+    assert_eq!(
+        actions[0].get("style"),
+        None,
+        "the plain style is named by none"
+    );
+    assert_eq!(actions[1]["style"], "destructive");
     assert_eq!(teams(&[], "1.0"), (None, "1.0"));
 }
 

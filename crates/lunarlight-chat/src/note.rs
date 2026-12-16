@@ -108,19 +108,31 @@ impl Target {
         let vendor = self.vendor;
         let unsupported = || Error::of(Kind::Unsupported, vendor);
         let id = self.aimed(message)?;
-        let way = match (&self.way, vendor, noting) {
+        let at = match (&self.way, vendor, noting) {
             // A bot whose conversation is a reply chain already opens none
             // under a message of its own, as `threaded` says.
-            (Way::Api { .. }, Vendor::Teams, Noting::InThread) if !self.in_reply_chain() => noting,
-            (Way::Api { .. }, Vendor::Slack, Noting::InThread | Noting::InThreadAndChannel)
-            | (
-                Way::Api { .. },
-                Vendor::Discord | Vendor::Matrix,
-                Noting::InThread | Noting::Quoting,
-            )
-            | (Way::Server { .. }, Vendor::Mastodon, Noting::InThread) => noting,
+            (Way::Api { base, place, .. }, Vendor::Teams, Noting::InThread)
+                if !self.in_reply_chain() =>
+            {
+                NotedAt::Teams { base, place }
+            }
+            (
+                Way::Api { base, .. },
+                Vendor::Slack,
+                Noting::InThread | Noting::InThreadAndChannel,
+            ) => NotedAt::Slack { base },
+            (Way::Api { base, place, .. }, Vendor::Discord, Noting::InThread | Noting::Quoting) => {
+                NotedAt::Discord { base, place }
+            }
+            (Way::Api { base, place, .. }, Vendor::Matrix, Noting::InThread | Noting::Quoting) => {
+                NotedAt::Matrix { base, place }
+            }
+            (Way::Server { base, .. }, Vendor::Mastodon, Noting::InThread) => {
+                NotedAt::Mastodon { base }
+            }
             _ => return Err(unsupported()),
         };
+        let way = noting;
         let thread = match (vendor, way) {
             (Vendor::Discord, Noting::InThread) => Some(
                 message
@@ -139,9 +151,9 @@ impl Target {
         let about = (id, root);
         let text = self.noted(markdown, |text| self.note_body(text, about, way, key))?;
         let body = self.note_body(&text, about, way, key);
-        let request = match (&self.way, vendor) {
-            (Way::Api { base, .. }, Vendor::Slack) => under(Method::Post, base, "chat.postMessage"),
-            (Way::Api { base, place, .. }, Vendor::Discord) => {
+        let request = match at {
+            NotedAt::Slack { base } => under(Method::Post, base, "chat.postMessage"),
+            NotedAt::Discord { base, place } => {
                 let channel = thread.or_else(|| self.thread_of(message)).unwrap_or(place);
                 let path = format!("channels/{}/messages", segment(channel));
                 let request = under(Method::Post, base, &path);
@@ -151,7 +163,7 @@ impl Target {
                     request
                 }
             }
-            (Way::Api { base, place, .. }, Vendor::Matrix) => {
+            NotedAt::Matrix { base, place } => {
                 let txn = match key {
                     Some(key) => segment(key.as_str()),
                     None => Parts::new(Framing::BigEndian, NOTE_TXN)
@@ -163,7 +175,7 @@ impl Target {
                 let url = format!("{}/send/{MATRIX_MESSAGE}/{txn}", room_url(base, place));
                 Request::new(Method::Put, SecretText::plain(url)).repeatable()
             }
-            (Way::Api { base, place, .. }, Vendor::Teams) => {
+            NotedAt::Teams { base, place } => {
                 let path = format!(
                     "v3/conversations/{}/replyChains/{}",
                     segment(place),
@@ -171,14 +183,13 @@ impl Target {
                 );
                 under(Method::Post, base, &path)
             }
-            (Way::Server { base, .. }, Vendor::Mastodon) => {
+            NotedAt::Mastodon { base } => {
                 let request = under(Method::Post, base, "api/v1/statuses");
                 match key {
                     Some(key) => request.idempotent(key),
                     None => request,
                 }
             }
-            _ => return Err(unsupported()),
         };
         Ok(self.sent(request, Some(body)))
     }
@@ -311,6 +322,17 @@ impl Target {
             }
         }
     }
+}
+
+/// Where a note is sent: the API's or the server's base, and the channel,
+/// the room or the conversation, of a target that notes.
+#[derive(Clone, Copy)]
+enum NotedAt<'t> {
+    Slack { base: &'t str },
+    Discord { base: &'t str, place: &'t str },
+    Matrix { base: &'t str, place: &'t str },
+    Teams { base: &'t str, place: &'t str },
+    Mastodon { base: &'t str },
 }
 
 #[cfg(test)]

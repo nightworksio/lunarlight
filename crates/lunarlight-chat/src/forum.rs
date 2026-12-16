@@ -186,14 +186,12 @@ impl Target {
         ))
     }
 
-    /// The thread `message` is in, where it is not the target's channel:
-    /// in a forum, the thread its post opened, named by its first message's
-    /// id where `message` names none; elsewhere, the thread it was posted
-    /// into, and not one opened under it.
+    /// The thread `message` is in, where it is not the channel of this
+    /// target, which is Discord's: in a forum, the thread its post opened,
+    /// named by its first message's id where `message` names none;
+    /// elsewhere, the thread it was posted into, and not one opened under
+    /// it.
     pub(crate) fn thread_of<'m>(&self, message: &'m Posted) -> Option<&'m str> {
-        if self.vendor != Vendor::Discord {
-            return None;
-        }
         let id = message.id();
         match message.thread() {
             Some(thread) if self.forum || Some(thread) != id => Some(thread),

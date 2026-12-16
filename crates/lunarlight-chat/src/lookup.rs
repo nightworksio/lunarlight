@@ -17,7 +17,7 @@ use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, Posted, member, object};
 use crate::error::{Error, Kind};
 use crate::history::{
-    Account, Cursor, Found, MOST_PAGE_BYTES, PAGE_MESSAGES, Page, at, oldest, slack_next,
+    Account, Back, Cursor, Found, MOST_PAGE_BYTES, PAGE_MESSAGES, Page, at, oldest, slack_next,
 };
 use crate::post::web;
 use crate::request::room_url;
@@ -109,28 +109,25 @@ impl Target {
     /// [`whoami`](Self::whoami) says; [`Kind::BadId`] where `message` is
     /// another vendor's or has no id.
     pub fn message(&self, message: &Posted) -> Result<Request, Error> {
-        if !self.reads_back() {
+        let Some(back) = self.back() else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
-        }
+        };
         let id = self.aimed(message)?;
-        let url = match (&self.way, self.vendor) {
-            (Way::Api { base, place, .. }, Vendor::Slack) => format!(
+        let url = match back {
+            Back::Slack { base, place } => format!(
                 "{base}/conversations.history?channel={}&latest={}&inclusive=true&limit=1&include_all_metadata=true{}",
                 segment(place),
                 segment(id),
                 self.team_query('&'),
             ),
-            (Way::Api { base, place, .. }, Vendor::Discord) => format!(
+            Back::Discord { base, place } => format!(
                 "{base}/channels/{}/messages/{id}",
                 message.thread().unwrap_or(place)
             ),
-            (Way::Api { base, place, .. }, Vendor::Matrix) => {
+            Back::Matrix { base, place } => {
                 format!("{}/event/{}", room_url(base, place), segment(id))
             }
-            (Way::Server { base, .. }, Vendor::Mastodon) => {
-                format!("{base}/api/v1/statuses/{}", segment(id))
-            }
-            _ => return Err(Error::of(Kind::Unsupported, self.vendor)),
+            Back::Mastodon { base } => format!("{base}/api/v1/statuses/{}", segment(id)),
         };
         Ok(self.reading(url, MOST_PAGE_BYTES))
     }
@@ -156,7 +153,7 @@ impl Target {
         message: &Posted,
         response: &Response,
     ) -> Result<Option<Found>, Error> {
-        self.reading_back(account)?;
+        let back = self.reading_back(account)?;
         let id = self.aimed(message)?;
         if !response.succeeded()
             && self
@@ -170,8 +167,8 @@ impl Target {
                 Vendor::Slack => at(root, "messages")?
                     .children()
                     .next()
-                    .and_then(|first| self.found(account, &first)),
-                _ if matches!(root.value(), Value::Object(_)) => self.found(account, root),
+                    .and_then(|first| self.found(back, account, &first)),
+                _ if matches!(root.value(), Value::Object(_)) => self.found(back, account, root),
                 _ => return None,
             };
             Some(found.filter(|found| found.posted().id() == Some(id)))
@@ -245,14 +242,14 @@ impl Target {
         message: &Posted,
         response: &Response,
     ) -> Result<Page, Error> {
-        self.reading_back(account)?;
+        let back = self.reading_back(account)?;
         let root = self.aimed(message)?;
         let replying =
             |found: Found| (found.posted().id() != Some(root)).then(|| found.replying_to(root));
         match self.vendor {
             Vendor::Slack => self.listing(response, |page| {
                 let found = self
-                    .listed(account, at(page, "messages")?)
+                    .listed(back, account, at(page, "messages")?)
                     .into_iter()
                     .filter_map(replying)
                     .collect();
@@ -263,7 +260,7 @@ impl Target {
                     return None;
                 }
                 let found = self
-                    .listed(account, *page)
+                    .listed(back, account, *page)
                     .into_iter()
                     .filter_map(replying)
                     .collect();

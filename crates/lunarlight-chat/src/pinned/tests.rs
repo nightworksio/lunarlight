@@ -167,3 +167,16 @@ fn a_forum_s_pinned_posts_are_the_bot_s_threads_discord_marks_as_pinned() {
         Kind::Unsupported
     );
 }
+
+#[test]
+fn a_target_that_reads_back_and_lists_no_pins_reads_none() {
+    let room = account(Vendor::Matrix, "@bot:m.example");
+    let answer = response(200, &[], json!({ "pinned": [] }).to_string());
+    let error = matrix().read_pinned_messages(&room, &answer).unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+    let status = account(Vendor::Mastodon, "14715");
+    let error = crate::testing::mastodon()
+        .read_pinned_messages(&status, &response(200, &[], "[]"))
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+}

@@ -230,6 +230,15 @@ fn mentions_too_many_for_their_section_are_pinged_in_messages_of_their_own() {
         .unwrap()
         .mention(crate::Mention::user("123456"));
     assert_eq!(discord.cut(&post).unwrap_err().reason(), Kind::TooNarrow);
+    // Nor one that comes after a group that filled its message: the first
+    // message holds `<@1>`, the next `<@2>` and no more.
+    let wide = crate::Mention::user(&"1".repeat(20));
+    let post = Post::new("t", "")
+        .unwrap()
+        .mention(crate::Mention::user("1"))
+        .mention(crate::Mention::user("2"))
+        .mention(wide);
+    assert_eq!(discord.cut(&post).unwrap_err().reason(), Kind::TooNarrow);
 }
 
 #[test]

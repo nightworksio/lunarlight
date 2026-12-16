@@ -496,10 +496,10 @@ impl Target {
     /// [`Kind::BadId`] where `account` is another vendor's;
     /// [`Kind::Unsupported`] as [`whoami`](Self::whoami).
     pub fn read_history(&self, account: &Account, response: &Response) -> Result<Page, Error> {
-        self.reading_back(account)?;
+        let back = self.reading_back(account)?;
         self.listing(response, |root| match self.vendor {
             Vendor::Slack => {
-                let found = self.listed(account, at(root, "messages")?);
+                let found = self.listed(back, account, at(root, "messages")?);
                 Some(Page {
                     found,
                     next: slack_next(root),
@@ -511,7 +511,7 @@ impl Target {
                     .filter(|_| events.children().next().is_some())
                     .map(Cursor::new);
                 Some(Page {
-                    found: self.listed(account, events),
+                    found: self.listed(back, account, events),
                     next,
                 })
             }
@@ -525,7 +525,7 @@ impl Target {
                     PAGE_MESSAGES
                 };
                 Some(Page {
-                    found: self.listed(account, *root),
+                    found: self.listed(back, account, *root),
                     next: oldest(root, full, self.vendor),
                 })
             }
@@ -539,27 +539,26 @@ impl Target {
     ///
     /// [`Kind::BadId`] where `account` is another vendor's;
     /// [`Kind::Unsupported`] where the target reads nothing back.
-    pub(crate) fn reading_back(&self, account: &Account) -> Result<(), Error> {
+    pub(crate) fn reading_back(&self, account: &Account) -> Result<Back<'_>, Error> {
         let vendor = self.vendor;
         if account.vendor != vendor {
             return Err(Error::of(Kind::BadId, vendor));
         }
-        if !self.reads_back() {
-            return Err(Error::of(Kind::Unsupported, vendor));
-        }
-        Ok(())
+        self.back()
+            .ok_or_else(|| Error::of(Kind::Unsupported, vendor))
     }
 
-    /// Whether the target reads its messages back: Slack's Web API, a
-    /// Discord bot, a Matrix room and a Mastodon account do.
-    pub(crate) const fn reads_back(&self) -> bool {
-        matches!(
-            (&self.way, self.vendor),
-            (
-                Way::Api { .. },
-                Vendor::Slack | Vendor::Discord | Vendor::Matrix
-            ) | (Way::Server { .. }, Vendor::Mastodon)
-        )
+    /// Where the target reads its messages back from, where it does:
+    /// Slack's Web API, a Discord bot, a Matrix room and a Mastodon
+    /// account do.
+    pub(crate) fn back(&self) -> Option<Back<'_>> {
+        Some(match (&self.way, self.vendor) {
+            (Way::Api { base, place, .. }, Vendor::Slack) => Back::Slack { base, place },
+            (Way::Api { base, place, .. }, Vendor::Discord) => Back::Discord { base, place },
+            (Way::Api { base, place, .. }, Vendor::Matrix) => Back::Matrix { base, place },
+            (Way::Server { base, .. }, Vendor::Mastodon) => Back::Mastodon { base },
+            _ => return None,
+        })
     }
 
     /// What `response`, an answer this target asked to read back, holds,
@@ -640,24 +639,29 @@ impl Target {
         read.then_some((marker, route))
     }
 
-    /// The messages of the list `list` that `account` posted, in its
-    /// order, each read as [`found`](Self::found) reads one.
-    pub(crate) fn listed(&self, account: &Account, list: Node<'_>) -> Vec<Found> {
+    /// The messages of the list `list` that `account` posted, read back
+    /// from `back`, in its order, each read as [`found`](Self::found)
+    /// reads one.
+    pub(crate) fn listed(&self, back: Back<'_>, account: &Account, list: Node<'_>) -> Vec<Found> {
         list.children()
-            .filter_map(|message| self.found(account, &message))
+            .filter_map(|message| self.found(back, account, &message))
             .collect()
     }
 
-    /// The message `message`, as the target's vendor writes one, where
-    /// `account` posted it: a Slack message, a Discord message, a Matrix
-    /// event, a Mastodon status.
-    pub(crate) fn found(&self, account: &Account, message: &Node<'_>) -> Option<Found> {
-        match (&self.way, self.vendor) {
-            (Way::Api { place, .. }, Vendor::Slack) => self.slack_found(account, message, place),
-            (Way::Api { .. }, Vendor::Discord) => self.discord_found(account, message),
-            (Way::Api { place, .. }, Vendor::Matrix) => self.matrix_found(account, message, place),
-            (Way::Server { .. }, Vendor::Mastodon) => self.mastodon_found(account, message),
-            _ => None,
+    /// The message `message`, read back from `back` as its vendor writes
+    /// one, where `account` posted it: a Slack message, a Discord message,
+    /// a Matrix event, a Mastodon status.
+    pub(crate) fn found(
+        &self,
+        back: Back<'_>,
+        account: &Account,
+        message: &Node<'_>,
+    ) -> Option<Found> {
+        match back {
+            Back::Slack { place, .. } => self.slack_found(account, message, place),
+            Back::Discord { .. } => self.discord_found(account, message),
+            Back::Matrix { place, .. } => self.matrix_found(account, message, place),
+            Back::Mastodon { .. } => self.mastodon_found(account, message),
         }
     }
 
@@ -905,6 +909,16 @@ pub(crate) fn oldest(page: &Node<'_>, full: usize, vendor: Vendor) -> Option<Cur
         .and_then(|last| text_at(last, "id"))
         .filter(|id| shaped(vendor, id))
         .map(Cursor::new)
+}
+
+/// Where a target reads its messages back from: its API's base, and the
+/// channel or the room, or the server's base.
+#[derive(Clone, Copy)]
+pub(crate) enum Back<'t> {
+    Slack { base: &'t str, place: &'t str },
+    Discord { base: &'t str, place: &'t str },
+    Matrix { base: &'t str, place: &'t str },
+    Mastodon { base: &'t str },
 }
 
 #[cfg(test)]

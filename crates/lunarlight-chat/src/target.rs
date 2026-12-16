@@ -849,10 +849,8 @@ impl Target {
     /// [`TEAMS_THREAD`], so that it posts into that message's reply chain
     /// already, and opens none of its own.
     pub(crate) fn in_reply_chain(&self) -> bool {
-        match &self.way {
-            Way::Api { place, .. } => self.is_teams_bot() && place.contains(TEAMS_THREAD),
-            Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => false,
-        }
+        self.is_teams_bot()
+            && matches!(&self.way, Way::Api { place, .. } if place.contains(TEAMS_THREAD))
     }
 
     /// Whether it is a Teams bot, which posts through the Bot Framework.

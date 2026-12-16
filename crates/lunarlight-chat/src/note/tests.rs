@@ -179,6 +179,11 @@ fn teams_replies_in_the_chain_and_mastodon_to_the_status() {
     assert_eq!(url, "https://social.example/api/v1/statuses");
     assert_eq!(body["in_reply_to_id"], "109372843234");
     assert!(request.repeatable);
+    let unkeyed = mastodon()
+        .note(&status, "Shipped", Noting::InThread, None)
+        .unwrap();
+    assert_eq!(sent(&unkeyed).1, "https://social.example/api/v1/statuses");
+    assert!(!unkeyed.repeatable, "a status sent twice is posted twice");
     let error = mastodon()
         .note(&status, "Shipped", Noting::Quoting, None)
         .unwrap_err();
@@ -221,4 +226,21 @@ fn a_note_about_another_vendor_s_message_is_refused() {
         .note(&message, "Shipped", Noting::Quoting, None)
         .unwrap_err();
     assert_eq!(error.reason(), Kind::BadId);
+}
+
+#[test]
+fn an_empty_note_is_an_empty_message() {
+    let message = Posted::kept(Vendor::Slack, SLACK_TS).unwrap();
+    let (_, _, body) = sent(&slack().note(&message, "", Noting::InThread, None).unwrap());
+    assert_eq!(body["text"], "");
+}
+
+#[test]
+fn a_note_whose_first_piece_does_not_fit_its_message_is_too_narrow() {
+    let message = Posted::kept(Vendor::Slack, SLACK_TS).unwrap();
+    let narrow = slack().limits(crate::Limits::new().rest(1));
+    let error = narrow
+        .note(&message, "e\u{301}", Noting::InThread, None)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
 }
