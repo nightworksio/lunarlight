@@ -1,9 +1,16 @@
 //! A small application served as a Worker inside workerd: its requests, its
 //! job, its queues, its workflow and the connections its Durable Object
-//! holds.
+//! holds; and the shared suite every host is held to, asked of its
+//! application served as a Worker.
 
 #[test]
 #[ignore = "it needs node, wasm-bindgen and Miniflare, which LUNARLIGHT_MINIFLARE is the directory of"]
 fn an_application_is_served_as_a_worker_inside_workerd() {
     lunarlight_testkit::conforms_in_node!("tests/workerd.mjs").unwrap();
+}
+
+#[test]
+#[ignore = "it needs node, wasm-bindgen and Miniflare, which LUNARLIGHT_MINIFLARE is the directory of"]
+fn the_shared_suite_is_answered_by_a_worker_inside_workerd() {
+    lunarlight_testkit::conforms_in_node!("tests/conformance.mjs").unwrap();
 }

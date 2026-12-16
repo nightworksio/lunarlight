@@ -14,6 +14,10 @@ publish.workspace = true
 name = "moth_worker"
 crate-type = ["cdylib"]
 
+[[example]]
+name = "conformance_worker"
+crate-type = ["cdylib"]
+
 [dependencies]
 # The method, the target, the headers and the response, which the
 # application and the Worker's request are each read into and out of.
@@ -76,8 +80,9 @@ worker.workspace = true
 # implementation of the files port passes, which the example runs over R2.
 [dev-dependencies]
 jiff.workspace = true
-# The example's health: liveness, readiness over D1 and doctor's report.
-lunarlight-moth = { workspace = true, features = ["health"] }
+# The example's health: liveness, readiness over D1 and doctor's report;
+# and the rate limit of the application every host is held to.
+lunarlight-moth = { workspace = true, features = ["health", "limit"] }
 # The example's bearer tokens and sessions: doctor's report and a private
 # room past an operator's token, checked in HMAC, and a session kept in D1.
 lunarlight-crypto.workspace = true
