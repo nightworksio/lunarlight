@@ -8,7 +8,9 @@
 //! The events lie end to end from the byte order mark to the end of the
 //! text, every part of each where it says, and there are at most two for
 //! each byte. Elements open and close in pairs, never deeper than the
-//! options allow, and the reader says how many are open. The end is given
+//! options allow, and the reader says how many are open. Flat HTML gives
+//! an element that would nest past the depth inside the deepest, one
+//! deeper: it holds nothing but its raw text, and ends straight after. The end is given
 //! again when reading on, and so is an error, which is held to
 //! `xml_check::refused` and stands where the reader had come to.
 //!
@@ -40,6 +42,11 @@ fuzz_target!(|data: &[u8]| {
     // For each start, in order, where its end is among the events.
     let mut ends: Vec<Option<usize>> = Vec::new();
     let mut open: Vec<usize> = Vec::new();
+    // Flat HTML gives an element past the depth inside the deepest, one
+    // deeper than the depth, and it holds nothing but its raw text.
+    let deepest = chosen.depth + usize::from(chosen.html && chosen.flat);
+    // Where among the events the element past the depth that is open starts.
+    let mut past: Option<usize> = None;
     let mut at = if text.starts_with('\u{feff}') { 3 } else { 0 };
     let failed = loop {
         let event = match reader.read() {
@@ -51,6 +58,14 @@ fuzz_target!(|data: &[u8]| {
             "{} events",
             events.len()
         );
+        if let Some(start) = past {
+            // An element past the depth gives its raw text, if any, and ends.
+            let held = events.len() == start + 1 && matches!(event, Event::Text(_));
+            assert!(
+                held || matches!(event, Event::End(_)),
+                "{event:?} in an element past the depth"
+            );
+        }
         if let Some(span) = span(&event) {
             assert_eq!(span.start, at, "{event:?} does not follow {at}");
             check::inside(text, &span, &(0..text.len()));
@@ -62,11 +77,15 @@ fuzz_target!(|data: &[u8]| {
                 assert!(element.end_tag().is_none() && element.content().is_empty());
                 open.push(ends.len());
                 ends.push(None);
-                assert!(open.len() <= chosen.depth, "{} open", open.len());
+                assert!(open.len() <= deepest, "{} open", open.len());
+                if open.len() > chosen.depth {
+                    past = Some(events.len());
+                }
             }
             Event::End(_) => {
                 let start = open.pop().expect("an end closes an open element");
                 ends[start] = Some(events.len());
+                past = None;
             }
             Event::Text(part) | Event::CData(part) => check::text_part(text, part),
             Event::Comment(part) | Event::Instruction(part) | Event::Doctype(part) => {
