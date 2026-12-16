@@ -5,16 +5,23 @@ takes, and the push service's answer read.
 
 A browser that subscribes to pushes hands its application three things:
 the push service's URL for the subscription, its `endpoint`, and two
-keys, `p256dh` and `auth`. A push is one `POST` to that URL, and every
-part of it has to be right for the push service to take it and the
-browser to read it: the body sealed for the browser's keys in the
-`aes128gcm` coding of RFC 8291, the `Content-Encoding` that says so, a
-`TTL` (RFC 8030 has a push service refuse a request without one), the
-`Urgency` and `Topic` the push service reads, and the VAPID
-`Authorization` of RFC 8292 that names the application server. A caller
-that builds half of it learns which half is missing from a refusal, or
-from a push that never arrives, so the request is built here whole, and
-no I/O is done: the caller sends it through whatever client it has.
+keys, `p256dh` and `auth`.
+
+A push is one `POST` to that URL, and every part of it has to be right
+for the push service to take it and the browser to read it:
+
+- the body sealed for the browser's keys in the `aes128gcm` coding of
+  RFC 8291;
+- the `Content-Encoding` that says so;
+- a `TTL` (RFC 8030 has a push service refuse a request without one);
+- the `Urgency` and `Topic` the push service reads;
+- and the VAPID `Authorization` of RFC 8292 that names the application
+  server.
+
+A caller that builds half of it learns which half is missing from a
+refusal, or from a push that never arrives, so the request is built here
+whole, and no I/O is done: the caller sends it through whatever client
+it has.
 
 What is here:
 
@@ -42,12 +49,13 @@ With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
 
 The VAPID token is ECDSA's, and the body is sealed under a key pair made
-for each message, so no two requests are the same, and every one is
-made through the ports the caller hands in: `lunarlight-crypto`'s
-`Signer` and
-`PushSealer`, and
-`lunarlight-clock`'s `Clock`, which the
-token's expiry is counted from.
+for each message, so no two requests are the same,
+
+and every one is made through the ports the caller hands in:
+`lunarlight-crypto`'s `Signer` and
+`PushSealer`, and `lunarlight-clock`'s
+`Clock`, which the token's expiry is counted
+from.
 
 ## Lunarlight
 
