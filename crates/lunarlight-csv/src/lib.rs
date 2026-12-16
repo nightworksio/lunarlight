@@ -30,10 +30,12 @@
 //! A cell may be wrapped in double quotes, and then holds the delimiter, a
 //! line break or a doubled quote as text. A quote opens a cell only at its
 //! very start: one further in is an inch mark or a typing error, and is
-//! kept as written. A row ends at `\n`, with the `\r` before it outside
-//! quotes, and its line end counts toward no limit; a `\r` inside quotes,
-//! and one that no `\n` follows, is a character of its cell. The last row needs no line end, and a
-//! line end after it adds no row.
+//! kept as written.
+//!
+//! A row ends at `\n`, with the `\r` before it outside quotes, and its line
+//! end counts toward no limit; a `\r` inside quotes, and one that no `\n`
+//! follows, is a character of its cell. The last row needs no line end, and
+//! a line end after it adds no row.
 //!
 //! The delimiter, unless the caller names one, is the one of `,`, `;`, tab
 //! and `|` under which the first row has the most cells, cut as every row
@@ -50,20 +52,23 @@
 //! their full-width forms, which some locales read as the same, and a cell
 //! that starts with a tab or a carriage return, which OWASP counts among
 //! the dangerous starts. It skips spaces, tabs and line ends before it
-//! looks, so a sign after them counts too. Such a cell is written with a
-//! `'` before it, as OWASP advises, and the spreadsheet shows it as text.
-//! A plain decimal number, an optional sign, digits, and optionally a `.`
-//! and digits, is a number to a spreadsheet and runs nothing, so `-5` and
-//! `+5.5` are written as they are and a column of amounts still adds up;
-//! `-5e3`, `- 5` and `-5+1` are guarded.
+//! looks, so a sign after them counts too.
+//!
+//! Such a cell is written with a `'` before it, as OWASP advises, and the
+//! spreadsheet shows it as text. A plain decimal number, an optional sign,
+//! digits, and optionally a `.` and digits, is a number to a spreadsheet and
+//! runs nothing, so `-5` and `+5.5` are written as they are and a column of
+//! amounts still adds up; `-5e3`, `- 5` and `-5+1` are guarded.
 //!
 //! The guard is one a reader can take off again: a cell that starts with
 //! `'`s before a formula is guarded too, so [`unguarded`] takes one `'` off
 //! exactly the cells [`guarded`] put one on, and every cell reads back as
-//! it was written. A cell is quoted where it holds a quote, a line end, or
-//! any delimiter a reader may cut at, so that it reads back whole whichever
-//! one the reader finds, and where it starts with a byte order mark, which
-//! a reader takes for the file's own at the start of a file.
+//! it was written.
+//!
+//! A cell is quoted where it holds a quote, a line end, or any delimiter a
+//! reader may cut at, so that it reads back whole whichever one the reader
+//! finds, and where it starts with a byte order mark, which a reader takes
+//! for the file's own at the start of a file.
 //!
 //! # Credentials
 //!
