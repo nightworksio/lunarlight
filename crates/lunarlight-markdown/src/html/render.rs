@@ -820,17 +820,14 @@ fn table_steps<'t>(table: &'t Node, align: &[AlignKind]) -> Vec<Step<'t>> {
 /// so that a target already encoded reads as it did.
 fn normalized(url: &str) -> String {
     let mut out = String::with_capacity(url.len());
-    let mut encoded: u8 = 0;
     for (at, character) in url.char_indices() {
+        // The two digits after a `%` kept are letters or digits, which are
+        // kept as they are, so only the `%` needs telling apart.
         let escape = character == '%'
             && url.get(at.saturating_add(1)..).is_some_and(|rest| {
                 rest.bytes().take(2).filter(u8::is_ascii_hexdigit).count() == 2
             });
-        if escape {
-            encoded = 2;
-            out.push('%');
-        } else if encoded > 0 || character.is_ascii_alphanumeric() || KEPT.contains(character) {
-            encoded = encoded.saturating_sub(1);
+        if escape || character.is_ascii_alphanumeric() || KEPT.contains(character) {
             out.push(character);
         } else {
             let mut bytes = [0; 4];

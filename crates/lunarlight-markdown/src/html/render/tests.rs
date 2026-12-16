@@ -363,3 +363,12 @@ fn what_the_caller_s_function_writes_is_held_as_the_document_s_target_is() {
         "<p>a</p>\n"
     );
 }
+
+#[test]
+fn a_code_span_that_starts_or_ends_with_a_line_alone_loses_a_space_only_from_both() {
+    assert_eq!(safe("``\nfoo ``"), "<p><code>foo</code></p>\n");
+    assert_eq!(safe("`` foo\n``"), "<p><code>foo</code></p>\n");
+    assert_eq!(safe("``\nfoo``"), "<p><code> foo</code></p>\n");
+    assert_eq!(safe("``foo\n``"), "<p><code>foo </code></p>\n");
+    assert_eq!(safe("``\n``"), "<p><code> </code></p>\n");
+}
