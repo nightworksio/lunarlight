@@ -817,7 +817,11 @@ importers:
         specifier: workspace:^
         version: link:../bytes
 
-  shown: {}
+  shown:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
 
   sse:
     dependencies:

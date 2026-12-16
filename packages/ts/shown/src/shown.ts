@@ -1,5 +1,7 @@
 // Text from elsewhere, written so that a terminal or a log shows what it is.
 
+import { isControl } from '@nightworksio/lunarlight-bytes';
+
 /**
  * The format characters of Unicode 16 (general category Cf), which show as nothing or shape the
  * characters around them, by their first and last code points. The list is written out, and not
@@ -102,7 +104,7 @@ export function isInvisible(character: string): boolean {
 
 /** Whether the character `point` is a control character or an invisible one. */
 export function escaped(point: number): boolean {
-    return point <= 0x1f || (point >= 0x7f && point <= 0x9f) || invisible(point);
+    return isControl(point) || invisible(point);
 }
 
 /** The escape of an escaped character, as Rust's `char::escape_default` writes it. */
