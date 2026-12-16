@@ -3,6 +3,7 @@ import { inspect } from 'node:util';
 import { expect, test } from 'vitest';
 
 import { MOST_DIGITS, Value } from '../src/index.ts';
+import { walked } from './walked.ts';
 
 function value(written: string): Value {
     const read = Value.of(written);
@@ -108,6 +109,12 @@ test('a resolution is two integers parted by a small x', () => {
     for (const refused of ['416X234', '416x', 'x234', '416x234x1', '4.1x2', '416', '4x2.1']) {
         expect(value(refused).asResolution(), refused).toBeUndefined();
     }
+});
+
+test('no walk of the properties of a value reaches what it says', () => {
+    const secret = value('"https://a.example/k?token=hush"');
+    expect(walked(secret)).not.toContain('hush');
+    expect(secret.text).toBe('https://a.example/k?token=hush');
 });
 
 test('a list is the items of a quoted string', () => {

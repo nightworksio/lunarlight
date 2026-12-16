@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 
 import { Limits, Options, type Playlist, type Skip, Variables, read } from '../src/index.ts';
 import { thrown } from './refused.ts';
+import { walked } from './walked.ts';
 
 const AT = 'https://door.home:8443/library/1/main.m3u8';
 
@@ -490,6 +491,24 @@ test('a playlist never shows what it says', () => {
         '{"kind":"multivariant","version":"9","tags":2,"addresses":0,"skipped":0,"variables":0}',
     );
     expect(inspect(new Options({ address: AT }))).not.toContain('door');
+});
+
+test('no walk of the properties of a playlist, a tag or an address reaches what it says', () => {
+    const media = read(
+        '#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="k?token=hush"\n#EXTINF:1,hush\ns.ts?token=hush\n',
+        options(),
+    );
+    const [, key, inf] = media.tags;
+    const [uri, segment] = media.addresses;
+    for (const one of [media, key, inf, uri, segment]) {
+        expect(walked(one ?? {})).not.toContain('hush');
+    }
+    expect([media.text.includes('hush'), inf?.value, uri?.reference, segment?.resolved]).toEqual([
+        true,
+        '1,hush',
+        'k?token=hush',
+        'https://door.home:8443/library/1/s.ts?token=hush',
+    ]);
 });
 
 test('a tag answers its parts', () => {

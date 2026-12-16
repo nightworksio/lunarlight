@@ -14,19 +14,24 @@ export const MOST_DIGITS = 20;
 /**
  * One attribute's value: its text once its variables are replaced, and whether it was quoted.
  *
- * A value may be an address with a token in it, so Node's inspector and its JSON say whether it is
- * quoted and how long it is, and never what it says.
+ * A value may be an address with a token in it, so its text is held in a private field, which
+ * nothing that walks an object's properties reaches, and Node's inspector and its JSON say whether
+ * it is quoted and how long it is, and never what it says.
  */
 export class Value {
-    /** The value's text, without its quotes where it was quoted. */
-    readonly text: string;
+    readonly #text: string;
     /** Whether the value was a quoted string. */
     readonly isQuoted: boolean;
 
     /** @internal */
     constructor(text: string, quoted: boolean) {
-        this.text = text;
+        this.#text = text;
         this.isQuoted = quoted;
+    }
+
+    /** The value's text, without its quotes where it was quoted. */
+    get text(): string {
+        return this.#text;
     }
 
     /**

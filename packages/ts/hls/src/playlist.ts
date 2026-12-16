@@ -73,8 +73,9 @@ export class Attribute {
 /**
  * One tag, as it was read.
  *
- * Node's inspector and its JSON show its name, its line and its attributes' names, and no value,
- * since a value may be an address with a token in it.
+ * A value may be an address with a token in it, so its value is held in a private field, which
+ * nothing that walks an object's properties reaches, and Node's inspector and its JSON show its
+ * name, its line and its attributes' names, and no value.
  */
 export class Tag {
     /** The line it is on, from 1. */
@@ -83,11 +84,7 @@ export class Tag {
     readonly span: Range;
     /** Its name, without the `#`: `EXT-X-KEY`. */
     readonly name: string;
-    /**
-     * Its value, all that follows the first `:`, as it is written: `6.006,` for an `EXTINF`.
-     * Nothing for a tag with no `:`.
-     */
-    readonly value: string | undefined;
+    readonly #value: string | undefined;
     /** Its attributes, in the order they are written, where its value is an attribute list. */
     readonly attributes: readonly Attribute[];
 
@@ -102,8 +99,16 @@ export class Tag {
         this.line = line;
         this.span = span;
         this.name = name;
-        this.value = value;
+        this.#value = value;
         this.attributes = attributes;
+    }
+
+    /**
+     * Its value, all that follows the first `:`, as it is written: `6.006,` for an `EXTINF`.
+     * Nothing for a tag with no `:`.
+     */
+    get value(): string | undefined {
+        return this.#value;
     }
 
     /** The value of its attribute `name`, matched exactly. */
@@ -126,8 +131,9 @@ inspectedAs(Tag, 'Tag', (tag) => tag.toJSON());
 /**
  * One address in a playlist: where it is, what it is, how it is written, and what it resolves to.
  *
- * It may carry a token, so Node's inspector and its JSON say where it is and what it is, and never
- * what it says.
+ * It may carry a token, so what it says is held in private fields, which nothing that walks an
+ * object's properties reaches, and Node's inspector and its JSON say where it is and what it is,
+ * and never what it says.
  */
 export class Address {
     /** The line it is on, from 1. */
@@ -143,14 +149,8 @@ export class Address {
     readonly tag: string | undefined;
     /** The attribute it is the value of. */
     readonly attribute: string | undefined;
-    /** The address as the playlist names it, its variables replaced. */
-    readonly reference: string;
-    /**
-     * The address resolved against the playlist's own, as RFC 3986 §5.2 resolves it; or, where the
-     * playlist was read without its address, the reference where it is absolute already. Nothing
-     * for a relative reference with nothing to resolve it against.
-     */
-    readonly resolved: string | undefined;
+    readonly #reference: string;
+    readonly #resolved: string | undefined;
 
     /** @internal */
     constructor(
@@ -165,8 +165,22 @@ export class Address {
         this.span = span;
         this.role = role;
         [this.tag, this.attribute] = named ?? [];
-        this.reference = reference;
-        this.resolved = resolved;
+        this.#reference = reference;
+        this.#resolved = resolved;
+    }
+
+    /** The address as the playlist names it, its variables replaced. */
+    get reference(): string {
+        return this.#reference;
+    }
+
+    /**
+     * The address resolved against the playlist's own, as RFC 3986 §5.2 resolves it; or, where the
+     * playlist was read without its address, the reference where it is absolute already. Nothing
+     * for a relative reference with nothing to resolve it against.
+     */
+    get resolved(): string | undefined {
+        return this.#resolved;
     }
 
     /** Its line, its role, and the tag and the attribute it is. */
@@ -205,12 +219,12 @@ export class Skipped {
  * It keeps the bytes it was read from, so that {@link Playlist.rewrite} can give that text back with
  * its addresses changed and every other byte as it was.
  *
- * Its addresses may carry tokens, so Node's inspector and its JSON say what kind it is and how many
- * of each thing it holds, and nothing of what they say.
+ * Its addresses may carry tokens, so its text is held in a private field, which nothing that walks
+ * an object's properties reaches, and Node's inspector and its JSON say what kind it is and how
+ * many of each thing it holds, and nothing of what they say.
  */
 export class Playlist {
-    /** The text it was read from. */
-    readonly text: string;
+    readonly #text: string;
     /** Which kind of playlist it is. */
     readonly kind: PlaylistKind;
     /** The version its `EXT-X-VERSION` names, if it has one. */
@@ -249,7 +263,7 @@ export class Playlist {
         bytes: Uint8Array,
         limits: Limits,
     ) {
-        this.text = read.text;
+        this.#text = read.text;
         this.kind = read.kind;
         this.version = read.version;
         this.tags = read.tags;
@@ -258,6 +272,11 @@ export class Playlist {
         this.variables = read.variables;
         this.#bytes = bytes;
         this.#limits = limits;
+    }
+
+    /** The text it was read from. */
+    get text(): string {
+        return this.#text;
     }
 
     /**
