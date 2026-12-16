@@ -4,17 +4,24 @@ Layer 2, engines: passkeys on the server, Web Authentication's
 registration and authentication checked by a relying party, sans I/O.
 
 A passkey is a key pair an authenticator makes for one relying party: a
-phone, a laptop's chip or a security key keeps the private half, and
-the relying party keeps the public half. To register one, the relying
-party hands the browser options with a random challenge, and checks
-what the browser hands back: the client data, which says which page
-asked; the authenticator data, which says which relying party the key
-is for, whether the person was present and verified, and the key
-itself in its COSE form; and the attestation, which says what made it.
-To sign in, it hands out another challenge and checks the signature
-over it. Every check is one an attacker probes, so each is made here,
-in the order Web Authentication Level 3 has a relying party make them
-(sections 7.1 and 7.2), and the first that fails names the refusal.
+phone, a laptop's chip or a security key keeps the private half, and the
+relying party keeps the public half.
+
+To register one, the relying party hands the browser options with a
+random challenge, and checks what the browser hands back:
+
+- the client data, which says which page asked;
+- the authenticator data, which says which relying party the key is
+  for, whether the person was present and verified, and the key itself
+  in its COSE form;
+- and the attestation, which says what made it.
+
+To sign in, it hands out another challenge and checks the signature over
+it.
+
+Every check is one an attacker probes, so each is made here, in the
+order Web Authentication Level 3 has a relying party make them (sections
+7.1 and 7.2), and the first that fails names the refusal.
 
 What is here:
 
@@ -85,17 +92,21 @@ With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
 
 Nothing is fetched and nothing is kept: the caller stores the ceremony,
-the records and an app's keys, hands them back with the browser's or
-the app's answer and the time, and drops a ceremony once it is answered,
-taken or refused, so that a challenge is answered once. Signatures are checked through
-`lunarlight-crypto`'s `Verifier` port,
-and CBOR and COSE are read by `lunarlight-cbor` and `lunarlight-crypto`
-within their bounds. A TPM made to sign with RSA over SHA-1 is checked
-only by a verifier that checks it, such as `lunarlight-crypto-rustcrypto`
-with its `sha1` feature. No certificate's revocation is looked up: the
-roots, and which of them the relying party still trusts, are its own,
-and so is fetching Google's status list, which is the one list of
-revoked certificates read here.
+the records and an app's keys, hands them back with the browser's or the
+app's answer and the time, and drops a ceremony once it is answered,
+taken or refused, so that a challenge is answered once.
+
+Signatures are checked through `lunarlight-crypto`'s
+`Verifier` port, and CBOR and COSE are
+read by `lunarlight-cbor` and `lunarlight-crypto` within their bounds.
+
+A TPM made to sign with RSA over SHA-1 is checked only by a verifier
+that checks it, such as `lunarlight-crypto-rustcrypto` with its `sha1`
+feature.
+
+No certificate's revocation is looked up: the roots, and which of them
+the relying party still trusts, are its own, and so is fetching Google's
+status list, which is the one list of revoked certificates read here.
 
 A refusal's kind is for the caller's logs. A person is shown one
 refusal whatever the kind: one that tells a wrong origin from a wrong
