@@ -1,3 +1,4 @@
+use lunarlight_gateway::discord::Effect;
 use lunarlight_http::Method;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::exchange::header;
@@ -186,13 +187,20 @@ fn a_callback_carries_the_interaction_s_token_in_its_url_alone() {
 fn an_interaction_a_gateway_session_received_is_read_from_its_dispatch_alone() {
     let body = typing().to_string();
     let discord = Inbox::discord(APPLICATION).unwrap();
-    let interaction = crate::testing::dispatched("INTERACTION_CREATE", &body);
+    let dispatch = |name: &str, data: &str| {
+        let effects = crate::testing::dispatched(name, data);
+        let [Effect::Dispatch(dispatch)] = effects.as_slice() else {
+            panic!("a session hands over one dispatch of an event");
+        };
+        dispatch.clone()
+    };
+    let interaction = dispatch("INTERACTION_CREATE", &body);
     let read = discord.read_dispatch(&interaction).unwrap();
     assert!(matches!(read.as_slice(), [Interaction::Completing(_)]));
-    let message = crate::testing::dispatched("MESSAGE_CREATE", &body);
+    let message = dispatch("MESSAGE_CREATE", &body);
     let error = discord.read_dispatch(&message).unwrap_err();
     assert_eq!(error.reason(), Kind::Unread);
-    let other = crate::testing::dispatched("INTERACTION_CREATE", r#"["not", "an", "interaction"]"#);
+    let other = dispatch("INTERACTION_CREATE", r#"["not", "an", "interaction"]"#);
     assert_eq!(
         discord.read_dispatch(&other).unwrap_err().reason(),
         Kind::Unread
