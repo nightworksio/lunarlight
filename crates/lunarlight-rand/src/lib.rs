@@ -38,13 +38,16 @@
 //! `wasm32-wasip2` has `wasi:random`, and `SystemRandom` draws from it there
 //! as it does from the operating system natively. `wasm32-unknown-unknown`
 //! has no source of its own: from the target alone nothing says whether
-//! JavaScript is beside the module. There `SystemRandom` draws from the
-//! JavaScript host's `crypto.getRandomValues`, so `system` puts
-//! `wasm-bindgen` in the build, and a wasm host without JavaScript cannot
-//! load what that produces. `js` is the same choice under the name every
-//! crate that reaches a JavaScript host gives it. The application makes it,
-//! not a library between it and this crate. The port itself is on every
-//! target, with no feature.
+//! JavaScript is beside the module.
+//!
+//! There `SystemRandom` draws from the JavaScript host's
+//! `crypto.getRandomValues`, so `system` puts `wasm-bindgen` in the build,
+//! and a wasm host without JavaScript cannot load what that produces.
+//!
+//! `js` is the same choice under the name every crate that reaches a
+//! JavaScript host gives it. The application makes it, not a library
+//! between it and this crate. The port itself is on every target, with no
+//! feature.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
