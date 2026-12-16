@@ -248,7 +248,7 @@ function ordered(tables: Tables, decomposed: readonly number[]): number[] {
     const output: number[] = [];
     let marks: number[] = [];
     const flush = (): void => {
-        output.push(...marks.sort((one, other) => tables.class(one) - tables.class(other)));
+        output.push(...marks.toSorted((one, other) => tables.class(one) - tables.class(other)));
         marks = [];
     };
     for (const code of decomposed) {
