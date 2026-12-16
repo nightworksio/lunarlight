@@ -5,7 +5,7 @@ use super::refusal::kinds;
 
 kinds!(
     /// An HTTP method, by the name HTTP spells it with.
-    Method = "Lunarlight\\Http\\Method", default Get, [
+    Method = "Lunarlight\\Http\\Method", default Get, into lunarlight_http::Method, [
         /// `GET`: read it.
         Get = "Get": "GET",
         /// `HEAD`: read what a `GET` would be answered with, but for the
@@ -21,17 +21,3 @@ kinds!(
         Delete = "Delete": "DELETE",
     ]
 );
-
-impl Method {
-    /// The crate's method this one is.
-    pub(crate) const fn read(self) -> lunarlight_http::Method {
-        match self {
-            Self::Get => lunarlight_http::Method::Get,
-            Self::Head => lunarlight_http::Method::Head,
-            Self::Post => lunarlight_http::Method::Post,
-            Self::Put => lunarlight_http::Method::Put,
-            Self::Patch => lunarlight_http::Method::Patch,
-            Self::Delete => lunarlight_http::Method::Delete,
-        }
-    }
-}

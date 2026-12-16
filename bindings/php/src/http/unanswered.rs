@@ -24,7 +24,7 @@ use crate::thrown::{Made, made_by_factories};
 
 kinds!(
     /// How far a request got before it went unanswered.
-    UnansweredKind = "Lunarlight\\Http\\UnansweredKind", default Unsendable, [
+    UnansweredKind = "Lunarlight\\Http\\UnansweredKind", default Unsendable, into lunarlight_http::UnansweredKind, [
         /// It was not sent, as no client sends it as it is written.
         Unsendable = "Unsendable": "unsendable",
         /// It was not sent, as it may not reach the host its URL names.
@@ -37,19 +37,6 @@ kinds!(
         TimedOut = "TimedOut": "timed_out",
     ]
 );
-
-impl UnansweredKind {
-    /// The crate's kind this case is.
-    pub(crate) const fn read(self) -> lunarlight_http::UnansweredKind {
-        match self {
-            Self::Unsendable => lunarlight_http::UnansweredKind::Unsendable,
-            Self::Refused => lunarlight_http::UnansweredKind::Refused,
-            Self::Unconnected => lunarlight_http::UnansweredKind::Unconnected,
-            Self::Broken => lunarlight_http::UnansweredKind::Broken,
-            Self::TimedOut => lunarlight_http::UnansweredKind::TimedOut,
-        }
-    }
-}
 
 /// Nothing answered: how far the request got, the URL that was tried and
 /// the client's account of why, each without its credentials, and how many

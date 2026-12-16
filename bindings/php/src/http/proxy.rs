@@ -16,7 +16,7 @@ use crate::thrown::made_by_factories;
 
 kinds!(
     /// The header a caller's proxies name each client in.
-    Forwarding = "Lunarlight\\Http\\Forwarding", default Forwarded, [
+    Forwarding = "Lunarlight\\Http\\Forwarding", default Forwarded, into proxy::Forwarding, [
         /// `Forwarded` (RFC 7239), whose elements name each client by its
         /// `for`, with the scheme and the host it asked for.
         Forwarded = "Forwarded": "Forwarded",
@@ -25,16 +25,6 @@ kinds!(
         XForwardedFor = "XForwardedFor": "X-Forwarded-For",
     ]
 );
-
-impl Forwarding {
-    /// The crate's case this one is.
-    const fn read(self) -> proxy::Forwarding {
-        match self {
-            Self::Forwarded => proxy::Forwarding::Forwarded,
-            Self::XForwardedFor => proxy::Forwarding::XForwardedFor,
-        }
-    }
-}
 
 /// The readers of what a proxy in front of a server says.
 #[php_class]

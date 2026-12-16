@@ -23,7 +23,7 @@ use crate::time;
 kinds!(
     /// Where a cookie may be sent from another site, as its `SameSite`
     /// says.
-    SameSite = "Lunarlight\\Http\\SameSite", default Strict, [
+    SameSite = "Lunarlight\\Http\\SameSite", default Strict, into_and_from cookie::SameSite, [
         /// Only with a request the site itself started.
         Strict = "Strict": "Strict",
         /// With a request the site started, and with a top-level navigation
@@ -33,26 +33,6 @@ kinds!(
         None = "None": "None",
     ]
 );
-
-impl SameSite {
-    /// The crate's case this one is.
-    const fn read(self) -> cookie::SameSite {
-        match self {
-            Self::Strict => cookie::SameSite::Strict,
-            Self::Lax => cookie::SameSite::Lax,
-            Self::None => cookie::SameSite::None,
-        }
-    }
-
-    /// The case the crate's is.
-    const fn of_read(read: cookie::SameSite) -> Self {
-        match read {
-            cookie::SameSite::Strict => Self::Strict,
-            cookie::SameSite::Lax => Self::Lax,
-            cookie::SameSite::None => Self::None,
-        }
-    }
-}
 
 /// A cookie: its name, its value as a `Secret`, and its attributes. Each
 /// attribute is set on a copy, which is refused where it would not read

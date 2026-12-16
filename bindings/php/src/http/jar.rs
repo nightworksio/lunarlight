@@ -29,7 +29,7 @@ use crate::{failure, number, time};
 
 kinds!(
     /// Which requests a cookie is sent with.
-    Scope = "Lunarlight\\Http\\Scope", default Origin, [
+    Scope = "Lunarlight\\Http\\Scope", default Origin, into_and_from jar::Scope, [
         /// Those to the scheme, host and port that set it, and no other: a
         /// `Domain` widens nothing.
         Origin = "Origin": "origin",
@@ -39,24 +39,6 @@ kinds!(
         Host = "Host": "host",
     ]
 );
-
-impl Scope {
-    /// The crate's case this one is.
-    const fn read(self) -> jar::Scope {
-        match self {
-            Self::Origin => jar::Scope::Origin,
-            Self::Host => jar::Scope::Host,
-        }
-    }
-
-    /// The case the crate's is.
-    const fn of_read(read: jar::Scope) -> Self {
-        match read {
-            jar::Scope::Origin => Self::Origin,
-            jar::Scope::Host => Self::Host,
-        }
-    }
-}
 
 thread_local! {
     /// The moment the jar's call on this thread was told, which the

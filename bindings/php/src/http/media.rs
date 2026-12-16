@@ -13,7 +13,7 @@ use crate::thrown::made_by_factories;
 
 kinds!(
     /// How a media type is read.
-    MediaReading = "Lunarlight\\Http\\MediaReading", default Strict, [
+    MediaReading = "Lunarlight\\Http\\MediaReading", default Strict, into media::MediaReading, [
         /// As RFC 9110 writes one.
         Strict = "Strict": "strict",
         /// Also taking a parameter with no value, or an unquoted value no
@@ -21,16 +21,6 @@ kinds!(
         Lenient = "Lenient": "lenient",
     ]
 );
-
-impl MediaReading {
-    /// The crate's reading this case is.
-    pub(crate) const fn read(self) -> media::MediaReading {
-        match self {
-            Self::Strict => media::MediaReading::Strict,
-            Self::Lenient => media::MediaReading::Lenient,
-        }
-    }
-}
 
 /// A media type: its type and subtype in lower case, its structured syntax
 /// suffix, and its parameters, each name in lower case and its value as

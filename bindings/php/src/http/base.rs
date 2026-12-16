@@ -17,7 +17,7 @@ use crate::thrown::made_by_factories;
 
 kinds!(
     /// Where plain `http` may be sent.
-    Plain = "Lunarlight\\Http\\Plain", default Refused, [
+    Plain = "Lunarlight\\Http\\Plain", default Refused, into base::Plain, [
         /// Nowhere: only `https`.
         Refused = "Refused": "refused",
         /// To this machine's own loopback address alone: `localhost`,
@@ -27,17 +27,6 @@ kinds!(
         Allowed = "Allowed": "allowed",
     ]
 );
-
-impl Plain {
-    /// The crate's case this one is.
-    const fn read(self) -> base::Plain {
-        match self {
-            Self::Refused => base::Plain::Refused,
-            Self::Loopback => base::Plain::Loopback,
-            Self::Allowed => base::Plain::Allowed,
-        }
-    }
-}
 
 /// A URL a credential may be sent below: `https`, or plain `http` where the
 /// caller allows it, with a host, and with no login, no fragment, and no
