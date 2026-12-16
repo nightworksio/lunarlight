@@ -441,7 +441,7 @@ there, so no credential is written into the JSON either way.
 | `csv` | package | yes | no | no | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `schema` | package | no | no | no | no | no | A contract read once and many values checked against it, each a few kilobytes, which crossing into a binding costs more than; a generator reads the types in its own language. |
 | `url` | package | no | no | no | no | no | A URL is read once for each request or link, a few hundred bytes, which crossing into a binding costs more than; and the platform's own `URL` reads by the same standard, so the package reads through it and carries no parser. |
-| `ident` | package | no | no | no | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into a binding costs more than. |
+| `ident` | package | yes | no | no | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `token` | package | no | no | no | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; the package signs and checks with its `crypto`, as the crate does. |
 | `webpush` | package | no | no | no | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; the package signs and seals with its `crypto-rustcrypto`, as the crate does through its ports. |
 | `ical` | package | no | no | no | no | no | A calendar file is read once or written once for each feed or invitation, from a few hundred bytes to a few megabytes, which crossing into a binding costs more than. |
@@ -509,11 +509,11 @@ it.
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`secret`, `clock`, `cbor`, `named`, `shown`,
   `backoff`, `glob`, `ip`, `units`, `redact`, `webhook`, `statement`,
-  `locale`, `messageformat`, `csv`, `http`, `json`, `problem`, `sse`, `yaml`,
-  `schedule`, `codegen`, `crypto`, `crypto-rustcrypto`, `crawl`,
-  `jsonld`) and the parts of one (`webhook-sign`), with one per layer
-  (`base`, `values`, `engines`) that turns on the core components of that
-  layer it carries; the adapter `crypto-rustcrypto` is in none. The
+  `locale`, `messageformat`, `csv`, `http`, `ident`, `json`, `problem`,
+  `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crypto-rustcrypto`,
+  `crawl`, `jsonld`) and the parts of one (`webhook-sign`), with one per
+  layer (`base`, `values`, `engines`) that turns on the core components of
+  that layer it carries; the adapter `crypto-rustcrypto` is in none. The
   default is all of them. PHP ^8.4.
 - It is a Cargo workspace of its own, as `fuzz/` is. It builds against a
   PHP with `php-config` and against libclang, and ext-php-rs's build brings
