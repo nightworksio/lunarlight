@@ -15,6 +15,7 @@ from lunarlight.trace import (
     Limits,
     Logger,
     Meter,
+    Sent,
     SpanContext,
     Status,
     TraceparentError,
@@ -159,6 +160,38 @@ def logs(case: str, input: dict[str, Any]) -> Any:
     return written(case, logger.take())
 
 
+def answers(input: dict[str, Any]) -> Any:
+    """How many of the records of an ``answers/`` case, taken in one export,
+    the collector took of those it answered its ``body`` of, in JSON."""
+    records = input["records"]
+    answer = Sent(200, [("content-type", "application/json")], input["body"].encode())
+    sending = Endpoint.json(COLLECTOR)
+    signal = input["signal"]
+    if signal == "traces":
+        tracer = Tracer("answered", sending, Redactor(), clock=Clock(), random=lambda size: b"\x01" * size)
+        for _ in range(records):
+            made = tracer.begin("sent", "internal")
+            assert made is not None
+            made.end()
+        export = tracer.take()
+        assert export is not None
+        return tracer.settle(export, answer)
+    if signal == "metrics":
+        meter = Meter("answered", Redactor(), "cumulative", clock=Clock())
+        counter = meter.counter("sent")
+        for record in range(records):
+            counter.add(1, [("record", record)])
+        export = meter.take(sending)
+        assert export is not None
+        return meter.settle(export, answer)
+    logger = Logger("answered", sending, Redactor(), clock=Clock())
+    for _ in range(records):
+        logger.emit("info", "sent")
+    export = logger.take()
+    assert export is not None
+    return logger.settle(export, answer)
+
+
 def answer(case: str, input: dict[str, Any]) -> Any:
     kind = case.split("/")[0]
     try:
@@ -186,6 +219,8 @@ def answer(case: str, input: dict[str, Any]) -> Any:
         return {"ok": metrics(case, input)}
     if kind == "logs":
         return {"ok": logs(case, input)}
+    if kind == "answers":
+        return {"ok": answers(input)}
     raise AssertionError(f"{case} is no kind of case trace answers")
 
 
@@ -195,4 +230,4 @@ def test_every_vector_is_answered() -> None:
         input, expect = vector(text, "trace", name)
         return expect, answer(name, input)
 
-    assert answer_every(((name, (name, text)) for name, text in read("trace")), answered) == 91
+    assert answer_every(((name, (name, text)) for name, text in read("trace")), answered) == 131
