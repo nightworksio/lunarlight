@@ -15,7 +15,6 @@ use Lunarlight\Redact\Spelling;
 use Lunarlight\Secret\Secret;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
-use TypeError;
 
 /**
  * What each of the extension's redact classes answers, held to the value: a text, a value and a
