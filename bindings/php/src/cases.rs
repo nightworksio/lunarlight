@@ -79,6 +79,18 @@ pub(crate) fn register<T: RegisteredEnum + RegisteredClass>(
     register_with::<T>(methods, Vec::new())
 }
 
+#[cfg(any(feature = "glob", feature = "yaml"))]
+/// Registers the enum `T`, with its cases and no method: an enum whose
+/// case is named as one of PHP's types or words, which `#[php_enum]`
+/// refuses (`enumeration!`).
+///
+/// # Errors
+///
+/// Where PHP refuses the enum, which it does only for a name in use.
+pub(crate) fn plain<T: RegisteredEnum + RegisteredClass>() -> ext_php_rs::error::Result<()> {
+    register::<T>(Vec::new())
+}
+
 /// Registers the enum `T`, with its cases, `methods`, each a method of its
 /// cases, and `statics`, each a static method of the enum, which reads no
 /// `$this`.

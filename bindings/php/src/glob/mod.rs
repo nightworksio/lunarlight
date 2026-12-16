@@ -19,8 +19,6 @@ pub(crate) use error::{GlobError, Reason};
 pub(crate) use options::{Limits, Options};
 pub(crate) use pattern::Glob;
 
-use crate::cases;
-
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
@@ -32,14 +30,4 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Captures>()
         .class::<Capture>()
         .class::<Candidate>()
-}
-
-/// `Reason`, one of whose cases is named `Parent`, as PHP names a class's
-/// parent, which `#[php_enum]` refuses a case.
-///
-/// # Errors
-///
-/// Where PHP refuses the enum, which it does only for a name in use.
-pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
-    cases::register::<Reason>(Vec::new())
 }

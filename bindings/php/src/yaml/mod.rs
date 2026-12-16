@@ -24,7 +24,6 @@ pub(crate) use error::{Reason, YamlError};
 pub(crate) use node::{Document, Key, Mapping, Node, Sequence};
 pub(crate) use options::{Limits, MergeKeys, Options};
 
-use crate::cases;
 use crate::failure;
 use crate::thrown::made_by_factories;
 
@@ -266,14 +265,4 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Key>()
         .class::<Yaml>()
         .class::<Edit>()
-}
-
-/// `Reason`, whose case `Empty` is a word of PHP's, which `#[php_enum]`
-/// refuses: its cases are registered by their names.
-///
-/// # Errors
-///
-/// Where PHP refuses the enum, which it does only for a name in use.
-pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
-    cases::register::<Reason>(Vec::new())
 }

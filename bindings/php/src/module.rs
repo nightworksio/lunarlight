@@ -89,8 +89,11 @@ fn started(kind: i32, module_number: i32) -> i32 {
         exceptions,
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
+        // `glob`'s `Reason` has a case named `Parent`, as PHP names a class's
+        // parent, and `yaml`'s one named `Empty`, a word of PHP's, which
+        // `#[php_enum]` refuses: their cases are registered by their names.
         #[cfg(feature = "glob")]
-        crate::glob::startup,
+        crate::cases::plain::<crate::glob::Reason>,
         #[cfg(feature = "ip")]
         crate::ip::startup,
         #[cfg(feature = "locale")]
@@ -104,7 +107,7 @@ fn started(kind: i32, module_number: i32) -> i32 {
         #[cfg(feature = "webhook")]
         crate::webhook::startup,
         #[cfg(feature = "yaml")]
-        crate::yaml::startup,
+        crate::cases::plain::<crate::yaml::Reason>,
     ];
     let started = steps.iter().try_for_each(|step| step());
     started.map_or(crate::version::FAILURE, |()| {
