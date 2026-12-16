@@ -107,6 +107,7 @@ pub(crate) fn named<T: Copy + RegisteredClass>(
     feature = "cbor",
     feature = "ip",
     feature = "json",
+    feature = "schedule",
     feature = "units",
     feature = "yaml"
 ))]

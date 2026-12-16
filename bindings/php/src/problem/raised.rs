@@ -150,6 +150,7 @@ impl Problem {
     feature = "csv",
     feature = "json",
     feature = "jsonld",
+    feature = "schedule",
     feature = "sse",
     feature = "yaml"
 ))]

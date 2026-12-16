@@ -29,6 +29,7 @@ use std::ptr;
     feature = "jsonld",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "sse",
     feature = "units",
     feature = "yaml"
@@ -48,6 +49,7 @@ use ext_php_rs::exception::{PhpException, PhpResult};
     feature = "jsonld",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "sse",
     feature = "units",
     feature = "yaml"
@@ -87,6 +89,7 @@ impl<T: RegisteredClass> Made<T> {
     feature = "jsonld",
     feature = "locale",
     feature = "redact",
+    feature = "schedule",
     feature = "sse",
     feature = "units",
     feature = "webhook",
@@ -190,6 +193,7 @@ fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> Ph
     feature = "jsonld",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "sse",
     feature = "units",
     feature = "yaml"
@@ -216,12 +220,36 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
     feature = "jsonld",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "sse",
     feature = "units",
     feature = "yaml"
 ))]
 extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     crate::fault::caught(|| {
-        crate::failure::failed("the object is not made", "only the extension makes one").throw();
+        unmade_object().throw();
     });
+}
+
+#[cfg(any(
+    feature = "backoff",
+    feature = "cbor",
+    feature = "crawl",
+    feature = "csv",
+    feature = "glob",
+    feature = "ip",
+    feature = "json",
+    feature = "jsonld",
+    feature = "problem",
+    feature = "redact",
+    feature = "schedule",
+    feature = "sse",
+    feature = "units",
+    feature = "yaml"
+))]
+/// That an object of a class only the extension makes was not made by
+/// it: what PHP's `new` meets, and what a private constructor answers
+/// where reflection reaches it.
+pub(crate) fn unmade_object() -> PhpException {
+    crate::failure::failed("the object is not made", "only the extension makes one")
 }

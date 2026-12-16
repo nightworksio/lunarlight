@@ -12,6 +12,7 @@ use ext_php_rs::builders::{ClassBuilder, ClassProperty};
     feature = "backoff",
     feature = "clock",
     feature = "messageformat",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -22,6 +23,7 @@ use ext_php_rs::convert::IntoZval;
     feature = "clock",
     feature = "messageformat",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -36,6 +38,7 @@ use ext_php_rs::flags::{ClassFlags, PropertyFlags};
     feature = "backoff",
     feature = "clock",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
@@ -44,6 +47,7 @@ use ext_php_rs::types::ZendCallable;
     feature = "backoff",
     feature = "clock",
     feature = "messageformat",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -56,6 +60,7 @@ use ext_php_rs::types::ZendStr;
     feature = "clock",
     feature = "messageformat",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -66,6 +71,7 @@ use ext_php_rs::zend::ce;
     feature = "backoff",
     feature = "clock",
     feature = "messageformat",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -84,6 +90,7 @@ use lunarlight_bridge::Failure;
     feature = "backoff",
     feature = "clock",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
@@ -105,6 +112,7 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
     feature = "backoff",
     feature = "clock",
     feature = "messageformat",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -148,6 +156,7 @@ pub(crate) fn thrown_or(made: Result<Zval, PhpException>) -> PhpException {
     feature = "glob",
     feature = "messageformat",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -173,6 +182,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "messageformat",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "sse",
     feature = "statement",
@@ -195,6 +205,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     feature = "glob",
     feature = "ip",
     feature = "json",
+    feature = "schedule",
     feature = "sse",
     feature = "units",
     feature = "yaml"
@@ -213,6 +224,7 @@ pub(crate) fn uncased(kind: impl std::fmt::Display) -> PhpException {
     feature = "clock",
     feature = "messageformat",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -234,6 +246,7 @@ const MISSING: &str = "PHP has no such class or function";
     feature = "named",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook",
     feature = "yaml"
@@ -256,6 +269,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
     feature = "named",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "sse",
     feature = "statement",

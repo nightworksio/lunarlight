@@ -26,6 +26,9 @@
 //! - `named`: the known name a misspelt one most likely meant;
 //! - `shown`: text from elsewhere, written so that a terminal or a log
 //!   shows what it is;
+//! - `schedule`: when a cron expression fires and whether quiet hours
+//!   hold, on every day or on chosen days of the week, read on the wall
+//!   clock of a time zone, the nights the clocks change included;
 //! - `secret`: a secret, with when it expires where it is issued for a
 //!   time, a text with secrets in it, and the withholder that keeps
 //!   credentials out of another service's words;
@@ -59,7 +62,7 @@
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
 //! `cbor`, `clock`, `crawl`, `csv`, `glob`, `ip`, `json`, `jsonld`, `named`,
-//! `problem`, `shown`, `sse`, `units` or `yaml`, is glue over its crate, which calls what PHP handed
+//! `problem`, `schedule`, `shown`, `sse`, `units` or `yaml`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
 //! The classes of `redact`, `webhook`, `statement`, `locale`,
@@ -106,6 +109,7 @@ mod bridged;
     feature = "glob",
     feature = "ip",
     feature = "locale",
+    feature = "schedule",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -130,6 +134,7 @@ mod csv;
     feature = "jsonld",
     feature = "locale",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "sse",
     feature = "units",
@@ -141,6 +146,7 @@ mod entries;
     feature = "cbor",
     feature = "glob",
     feature = "ip",
+    feature = "schedule",
     feature = "units",
     feature = "yaml"
 ))]
@@ -160,6 +166,7 @@ mod enumeration;
     feature = "named",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "sse",
     feature = "statement",
@@ -207,6 +214,7 @@ mod number;
     feature = "clock",
     feature = "named",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
@@ -218,6 +226,8 @@ mod property;
 mod redact;
 #[cfg(any(feature = "cbor", feature = "ip", feature = "units"))]
 mod says;
+#[cfg(feature = "schedule")]
+mod schedule;
 #[cfg(feature = "secret")]
 mod secret;
 #[cfg(feature = "shown")]
@@ -239,6 +249,7 @@ mod statement;
     feature = "messageformat",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "sse",
     feature = "units",
     feature = "webhook",
@@ -248,6 +259,7 @@ mod thrown;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]

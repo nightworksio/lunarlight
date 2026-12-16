@@ -32,6 +32,7 @@ lunarlight-json = { path = "../../crates/lunarlight-json" }
 lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-problem = { path = "../../crates/lunarlight-problem" }
+lunarlight-schedule = { path = "../../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
 lunarlight-sse = { path = "../../crates/lunarlight-sse" }
@@ -82,7 +83,7 @@ doctest = false
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["csv", "json", "locale", "problem", "sse", "trace", "yaml"]
+values = ["csv", "json", "locale", "problem", "schedule", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -136,9 +137,15 @@ problem = [
   "lunarlight-csv?/problem",
   "lunarlight-json?/problem",
   "lunarlight-jsonld?/problem",
+  "lunarlight-schedule?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-yaml?/problem",
 ]
+# When a cron expression fires and whether quiet hours hold, read on the
+# wall clock of a zone, as PHP's dates. The zones are read from the time
+# zone database jiff bundles, about 230 KB, so every machine reads the same
+# rules whatever its system holds, as the crate's vectors are answered.
+schedule = ["dep:lunarlight-schedule", "dep:jiff", "jiff/tzdb-bundle-always"]
 # What a redactor took out of a text is a `Secret`.
 redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
 # A secret's expiry, read and written as PHP's dates.
@@ -192,6 +199,7 @@ lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
+lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }

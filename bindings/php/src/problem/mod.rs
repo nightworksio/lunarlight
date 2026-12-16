@@ -42,6 +42,7 @@ const _: fn(&dyn Explain, &Code) -> Problem = |error, code| error.explain(code);
     feature = "csv",
     feature = "json",
     feature = "jsonld",
+    feature = "schedule",
     feature = "sse",
     feature = "yaml"
 ))]

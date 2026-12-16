@@ -10,7 +10,7 @@ binding is a layer over: each class turns PHP's values into what the bridge
 reads, and what it answers into PHP's, and names no engine. A component the
 extension alone carries, as `secret`, `clock`, `cbor`, `named`, `shown`,
 `backoff`, `glob`, `ip`, `units`, `csv`, `json`, `problem`, `sse`, `yaml`,
-`crawl` or `jsonld`, is glue over its crate instead.
+`schedule`, `crawl` or `jsonld`, is glue over its crate instead.
 Where an engine asks something only PHP can answer, an application's
 functions as a message is written or the store a delivery is accepted once
 by, the bridge asks it through its question loop, and the extension puts
@@ -21,14 +21,14 @@ each question to the callable or the object it was handed.
 Each component is a Cargo feature of its own name, every one by default, and
 each layer is one that turns on the components of that layer it carries:
 `base` is `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`,
-`ip` and `units`, `values` is `csv`, `json`, `locale`, `problem`, `sse`,
-`trace` and `yaml`, and `engines` is `redact`, `webhook`, `statement`,
+`ip` and `units`, `values` is `csv`, `json`, `locale`, `problem`,
+`schedule`, `sse`, `trace` and `yaml`, and `engines` is `redact`, `webhook`, `statement`,
 `messageformat`, `crawl` and `jsonld`. It registers each component's
 version as `LUNARLIGHT_<COMPONENT>_VERSION`.
 
 The classes of `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`,
-`glob`, `ip`, `units`, `csv`, `json`, `problem`, `sse`, `yaml`, `crawl`
-and `jsonld`, the enums and exceptions of `redact`, `webhook` and `locale`,
+`glob`, `ip`, `units`, `csv`, `json`, `problem`, `sse`, `yaml`,
+`schedule`, `crawl` and `jsonld`, the enums and exceptions of `redact`, `webhook` and `locale`,
 and the interfaces an application implements, are under their final names,
 `Lunarlight\<Component>\`, and are the extension's own: no package is loaded
 beside it. The other classes are under `Lunarlight\Native\<Component>\`. A
@@ -54,6 +54,7 @@ a method.
 | `problem` | the interface `Explain`, `Code` (`$code`, `$status`, `$severity`, `$exit`, `$title`, `$docs`, `$index`, `$retired`), `Problem` (`$code`, `$what`, `$means`, `$todo`, `$retryAfter`, `$cause`, `$status`, `$severity`, `$exit`), `Repeated` (`$problem`, `$times`, `$said`), `Retry` (`$attempts`, `$backoff`), the enum `Severity` | |
 | `sse` | `Limits`, `Event` (`$name`, `$id`), `Parser`, `Reconnect` (`$lastEventId`, `$retry`), `Frame`, `SseError` (`$reason`, `$limit`), which implements `Problem\Explain` where the build carries `problem`, the enum `Reason` | |
 | `yaml` | `Yaml`, `Edit`, `Limits`, `Options` (`$limits`, `$values`, `$tags`, `$mergeKeys`), `Document`, `Node` (`$kind`, `$at`, `$tag`, `$style`), `Sequence`, `Mapping`, `Key` (`$at`), `YamlError` (`$reason`, `$at`, `$textLine`, `$limit`), which implements `Problem\Explain` where the build carries `problem`, the enums `Style`, `MergeKeys` and `Reason` | |
+| `schedule` | `Cron`, `Wall` (`$year`, `$month`, `$day`, `$hour`, `$minute`, `$second`), `Schedule` (`$cron`, `$zone`), `Fires`, an `Iterator`, `Stretch` (`$start`, `$end`), `Quiet` (`$from`, `$to`, `$zone`), `Days`, `Part` (`$days`, `$hours`), `Weekly` (`$parts`, `$zone`), `ScheduleError` (`$reason`, `$field`), which implements `Problem\Explain` where the build carries `problem`, the enums `Field`, `Gap` and `Reason` | |
 | `locale` | the enums `Fault` and `Spelling`, `TagError` (`$fault`, `$subtag`) | `Tag`, `Range`, `Languages`, `AcceptLanguage` |
 | `statement` | | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` (`$kind`) |
 | `trace` | | `TraceState`, `SpanContext` (`$traceId`, `$spanId`, `$sampled`, `$remote`), `Limits` (`$records`, `$batch`, `$attributes`, `$value`, `$waitMs`, `$series`), `Scope` (`$name`, `$version`), `Endpoint` (`$encoding`, `$host`), `Export` (`$signal`, `$records`, `$host`, `$method`, `$most`), `Answer`, `Tracer`, `Span`, `Meter` (`$temporality`), `Counter` (`$name`), `Histogram` (`$name`), `Logger`, `TraceparentError` (`$kind`), `TraceStateError` (`$kind`), `ExportError` (`$kind`, `$records`, `$mayPass`, `$status`) |

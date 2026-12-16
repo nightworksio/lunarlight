@@ -96,6 +96,7 @@ use Lunarlight\Native\Webhook\Signer;
 use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Problem;
 use Lunarlight\Redact\TooMany;
+use Lunarlight\Schedule;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
@@ -579,6 +580,33 @@ final class NothingPrintsTest extends TestCase
                 self::SHOWN,
             ],
             Yaml\Key::class => [static fn(): object => self::yamlMapping()->members()[0][0], self::SHOWN],
+            // schedule: an expression, a window and a refusal hold numbers and a zone, never the text
+            Schedule\ScheduleError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => Schedule\Cron::parse(self::SECRET)),
+                self::SHOWN,
+            ],
+            Schedule\Wall::class => [static fn(): object => new Schedule\Wall(2026, 1, 1, 0, 0), self::SHOWN],
+            Schedule\Cron::class => [static fn(): object => Schedule\Cron::parse('@daily'), self::SHOWN],
+            Schedule\Schedule::class => [
+                static fn(): object => new Schedule\Schedule(Schedule\Cron::parse('@daily'), 'UTC'),
+                self::SHOWN,
+            ],
+            Schedule\Fires::class => [
+                static fn(): object => new Schedule\Schedule(Schedule\Cron::parse('@daily'), 'UTC')
+                    ->fires(new DateTimeImmutable('2026-01-01T00:00:00Z')),
+                self::SHOWN,
+            ],
+            Schedule\Stretch::class => [
+                static fn(): object => new Schedule\Stretch(new DateTimeImmutable(), new DateTimeImmutable()),
+                self::SHOWN,
+            ],
+            Schedule\Quiet::class => [static fn(): object => Schedule\Quiet::parse('22:00-07:00', 'UTC'), self::SHOWN],
+            Schedule\Days::class => [static fn(): object => Schedule\Days::every(), self::SHOWN],
+            Schedule\Part::class => [static fn(): object => Schedule\Part::parse('Mon 22:00-07:00'), self::SHOWN],
+            Schedule\Weekly::class => [
+                static fn(): object => Schedule\Weekly::parse('Mon-Fri 22:00-07:00; Sat-Sun', 'UTC'),
+                self::SHOWN,
+            ],
             // units
             Size::class => [null, self::SHOWN],
             Places::class => [static fn(): object => Places::one(), self::SHOWN],
@@ -825,6 +853,11 @@ final class NothingPrintsTest extends TestCase
                 static fn(): mixed => Yaml\Yaml::read(self::SECRET . ": 1\n" . self::SECRET . ": 2\n"),
             ],
             'an edit at no path' => [static fn(): mixed => Yaml\Edit::set('a: 1', [self::SECRET], self::SECRET)],
+            'an expression that is no schedule' => [static fn(): mixed => Schedule\Cron::parse(self::SECRET)],
+            'a window that is no window' => [static fn(): mixed => Schedule\Quiet::parse(self::SECRET, 'UTC')],
+            'days that are no days' => [static fn(): mixed => Schedule\Days::parse(self::SECRET)],
+            'a part that is no part' => [static fn(): mixed => Schedule\Part::parse(self::SECRET)],
+            'a weekly window that is none' => [static fn(): mixed => Schedule\Weekly::parse(self::SECRET, 'UTC')],
             'a problem told to wait less than nothing' => [static fn(): mixed => self::problem()->withRetryAfter(-1)],
             'an event id that breaks its line' => [static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")],
             'an event id no header carries' => [static fn(): mixed => Sse\Reconnect::resuming(self::SECRET . ' ')],

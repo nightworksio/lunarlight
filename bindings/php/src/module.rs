@@ -55,6 +55,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::statement::register(module);
     #[cfg(feature = "trace")]
     let module = crate::trace::register(module);
+    #[cfg(feature = "schedule")]
+    let module = crate::schedule::register(module);
     #[cfg(feature = "webhook")]
     let module = crate::webhook::register(module);
     #[cfg(feature = "yaml")]
@@ -90,8 +92,9 @@ fn started(kind: i32, module_number: i32) -> i32 {
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
         // `glob`'s `Reason` has a case named `Parent`, as PHP names a class's
-        // parent, and `yaml`'s one named `Empty`, a word of PHP's, which
-        // `#[php_enum]` refuses: their cases are registered by their names.
+        // parent, `schedule`'s one named `Never`, one of PHP's types, and
+        // `yaml`'s one named `Empty`, a word of PHP's, which `#[php_enum]`
+        // refuses: their cases are registered by their names.
         #[cfg(feature = "glob")]
         crate::cases::plain::<crate::glob::Reason>,
         #[cfg(feature = "ip")]
@@ -100,6 +103,8 @@ fn started(kind: i32, module_number: i32) -> i32 {
         crate::locale::startup,
         #[cfg(feature = "messageformat")]
         crate::messageformat::startup,
+        #[cfg(feature = "schedule")]
+        crate::cases::plain::<crate::schedule::Reason>,
         #[cfg(feature = "secret")]
         crate::secret::startup,
         #[cfg(feature = "units")]

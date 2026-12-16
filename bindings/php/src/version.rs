@@ -37,6 +37,8 @@ const COMPONENTS: &[&str] = &[
     "PROBLEM",
     #[cfg(feature = "redact")]
     "REDACT",
+    #[cfg(feature = "schedule")]
+    "SCHEDULE",
     #[cfg(feature = "secret")]
     "SECRET",
     #[cfg(feature = "shown")]

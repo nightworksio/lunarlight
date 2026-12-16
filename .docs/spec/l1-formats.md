@@ -476,7 +476,7 @@ others are in [L1 values](l1.md).
   The TypeScript package answers `vectors/schema/` with its own code,
   the pattern machine among it, and neither binding carries it.
 
-## L1 `lunarlight-schedule`
+## L1 `lunarlight-schedule` (Rust + TS, ext)
 
 - `schedule` reads five-field cron expressions (numbers, `*`, ranges,
   steps and lists, Sunday as 0 or 7) and the shortcuts `@hourly`,
@@ -511,6 +511,16 @@ others are in [L1 values](l1.md).
   by; a time the clocks repeat is the first either way. The TypeScript
   package makes it public with its wall clock, to the second, and its
   calendar's counts, so a component above uses them rather than its own.
+- The extension's `Lunarlight\Schedule\…` answers every kind of
+  `vectors/schedule/` over the crate: `Cron::parse()` and its `Field`s,
+  a `Schedule` of a `Cron` and a zone's name with `nextAfter()`, `next()`
+  by a clock and `fires()`, an `Iterator` that starts over from its first,
+  `Quiet`, `Weekly` of `Days` and `Part`s, each with its `Stretch`, and
+  `Schedule::instant()` of a `Wall` with a `Gap` and `wallOf()`. A zone is
+  read from the time zone database the extension carries, and one it does
+  not name is a `ValueError`. A refusal is a `ScheduleError` of a
+  `Reason`, with the `Field` it is about, which implements
+  `Problem\Explain` where the build carries `problem`.
 
 ## L1 `lunarlight-csv` (Rust + TS, ext)
 

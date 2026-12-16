@@ -9,6 +9,7 @@ use ext_php_rs::convert::IntoZval;
     feature = "backoff",
     feature = "clock",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
@@ -18,6 +19,7 @@ use ext_php_rs::exception::PhpException;
     feature = "clock",
     feature = "named",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
@@ -27,6 +29,7 @@ use ext_php_rs::types::Zval;
     feature = "backoff",
     feature = "clock",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
@@ -37,6 +40,7 @@ use crate::failure;
     feature = "clock",
     feature = "named",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
@@ -50,6 +54,7 @@ pub(crate) fn bytes(value: &Zval) -> Option<&[u8]> {
     feature = "backoff",
     feature = "clock",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]

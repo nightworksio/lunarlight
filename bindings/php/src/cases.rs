@@ -63,6 +63,7 @@ use crate::failure;
     feature = "cbor",
     feature = "glob",
     feature = "ip",
+    feature = "schedule",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -79,7 +80,7 @@ pub(crate) fn register<T: RegisteredEnum + RegisteredClass>(
     register_with::<T>(methods, Vec::new())
 }
 
-#[cfg(any(feature = "glob", feature = "yaml"))]
+#[cfg(any(feature = "glob", feature = "schedule", feature = "yaml"))]
 /// Registers the enum `T`, with its cases and no method: an enum whose
 /// case is named as one of PHP's types or words, which `#[php_enum]`
 /// refuses (`enumeration!`).
