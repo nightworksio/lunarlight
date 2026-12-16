@@ -5,11 +5,12 @@
 //! has to hold the connection: greet the platform as it asks, beat on time,
 //! acknowledge each delivery, take a dropped session up where it left off,
 //! wait longer each time the platform will not have it, and stop where
-//! reconnecting cannot help. Each piece is small and each is easy to get
-//! wrong, and a socket library or a runtime does none of it. Here each is
-//! answered once, with the WebSocket, the timer and the HTTP client left to
-//! the caller, so the same session runs under tokio, in a Worker and in a
-//! test that hands it frames.
+//! reconnecting cannot help.
+//!
+//! Each piece is small and each is easy to get wrong, and a socket library
+//! or a runtime does none of it. Here each is answered once, with the
+//! WebSocket, the timer and the HTTP client left to the caller, so the same
+//! session runs under tokio, in a Worker and in a test that hands it frames.
 //!
 //! - [`discord::Session`]: identifies with the bot's token, beats at the
 //!   interval Discord's greeting names, the first beat at a random share of
@@ -33,10 +34,11 @@
 //! A session is told the time with each call, and answers with the effects
 //! to carry out, in their order: a WebSocket to open, a frame to send, a
 //! connection to close, an event for the caller, a lost connection with
-//! the wait before the next, or a stop. The caller
-//! opens and closes the WebSocket, hands over each text frame it receives
-//! and the close code it ended with, and calls `tick` at the time
-//! `deadline` names, which is when the next beat is due, when a connection
+//! the wait before the next, or a stop.
+//!
+//! The caller opens and closes the WebSocket, hands over each text frame it
+//! receives and the close code it ended with, and calls `tick` at the time
+//! `deadline` names. That is when the next beat is due, when a connection
 //! the platform has not greeted is given up, or when the wait before
 //! connecting again is over. Nothing waits inside a session, so a caller
 //! may hold many on one thread.
@@ -48,18 +50,22 @@
 //! requests an `Http` sends, every wait by the caller's clock and timer.
 //! Each opens and closes sockets as its session says, hands it every frame
 //! and every end of a connection, ticks it when its deadline comes, and
-//! answers the caller with the next event. A socket that cannot be opened
-//! or breaks off is a lost connection to the session, and one that says
-//! nothing for [`SILENCE`] is pinged and given up after as long again, so
-//! a connection that died without a word is found without waiting for the
-//! session's next deadline. Each wait before connecting again is handed to
-//! the caller with what led to it, a [`Lost`], and how long it is: the
-//! socket's failure where it could not be opened or broke off, the close
-//! code, or the platform's own word, so a check of whether a bot can reach
-//! its platform answers at once with why not, and a server's log holds the
-//! cause of each wait. Nothing is spawned and no runtime is named, so a
-//! driven session runs in a threaded server, in a Worker's Durable Object
-//! and in a test on fake time alike.
+//! answers the caller with the next event.
+//!
+//! A socket that cannot be opened or breaks off is a lost connection to the
+//! session. One that says nothing for [`SILENCE`] is pinged and given up
+//! after as long again, so a connection that died without a word is found
+//! without waiting for the session's next deadline.
+//!
+//! Each wait before connecting again is handed to the caller with what led
+//! to it, a [`Lost`], and how long it is: the socket's failure where it
+//! could not be opened or broke off, the close code, or the platform's own
+//! word. So a check of whether a bot can reach its platform answers at once
+//! with why not, and a server's log holds the cause of each wait.
+//!
+//! Nothing is spawned and no runtime is named, so a driven session runs in
+//! a threaded server, in a Worker's Durable Object and in a test on fake
+//! time alike.
 //!
 //! # Waits
 //!
@@ -81,11 +87,12 @@
 //!
 //! Every token is a `Secret`. A frame that carries one, Discord's
 //! identification and resumption, is a `SecretText` whose `Debug` and
-//! `Display` show the token as `[REDACTED]`; Slack's request carries the
+//! `Display` show the token as `[REDACTED]`. Slack's request carries the
 //! app-level token the same way, and the address Slack answers with keeps
-//! its ticket the same way too. An event's data holds whatever the platform
-//! put in it, an interaction's token among it, so its `Debug` shows its
-//! length alone.
+//! its ticket the same way too.
+//!
+//! An event's data holds whatever the platform put in it, an interaction's
+//! token among it, so its `Debug` shows its length alone.
 //!
 //! # Reading frames
 //!
