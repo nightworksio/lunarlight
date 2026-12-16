@@ -4,12 +4,13 @@
 //! A calendar file is a feed one application exports and another reads:
 //! a booking site's nights, a `CalDAV` server's week, an invitation sent by
 //! mail. It is lines of `NAME;PARAM=VALUE:VALUE`, folded at 75 octets,
-//! grouped between `BEGIN:` and `END:` into components. Every writer that
-//! puts a person's words into one by hand gets two things wrong sooner or
-//! later: a line break in a title starts a property of the title's choosing,
-//! and a fold in the middle of a character leaves a reader half a letter.
-//! Both are answered here once, and so is reading such a file from a
-//! stranger without letting it grow past what the caller allows.
+//! grouped between `BEGIN:` and `END:` into components.
+//!
+//! Every writer that puts a person's words into one by hand gets two things
+//! wrong sooner or later: a line break in a title starts a property of the
+//! title's choosing, and a fold in the middle of a character leaves a reader
+//! half a letter. Both are answered here once, and so is reading such a file
+//! from a stranger without letting it grow past what the caller allows.
 //!
 //! - [`Calendar::read`] and [`Calendar::read_all`] read the bytes of one
 //!   calendar or of a stream of several into [`Component`]s of
@@ -48,8 +49,9 @@
 //! values, a value quoted where it holds `;`, `:` or `,`, and no control
 //! character but the tab. A parameter's value is read with RFC 6868's
 //! `^n`, `^'` and `^^`. Names are read in any case and held in upper case.
+//!
 //! `BEGIN` and `END` nest, the outermost of each component being a
-//! `VCALENDAR`; a component left open, an `END` that closes another, and a
+//! `VCALENDAR`. A component left open, an `END` that closes another, and a
 //! property outside every component are each refused, with the line.
 //!
 //! The times an event is placed by, `DTSTART`, `DTEND` and `DURATION`, are
@@ -70,23 +72,26 @@
 //! A recurrence is worked out on the wall clock of its start, so a meeting
 //! at nine stays at nine when the clocks change. A time the clocks skip is
 //! read with the offset from before the gap, so it moves on by the gap's
-//! length, and a time they repeat is the first, as RFC 5545 asks; the start
-//! is the first time whether its rule names it or not, and counts toward
-//! its `COUNT`. A time named twice is one time. An override, an event with
-//! the `UID` and a `RECURRENCE-ID`, replaces the time it names, and with
-//! `RANGE=THISANDFUTURE` moves every later one by as much as it moves its
-//! own. An occurrence is in a window where it starts before the window
+//! length, and a time they repeat is the first, as RFC 5545 asks.
+//!
+//! The start is the first time whether its rule names it or not, and counts
+//! toward its `COUNT`. A time named twice is one time. An override, an event
+//! with the `UID` and a `RECURRENCE-ID`, replaces the time it names, and
+//! with `RANGE=THISANDFUTURE` moves every later one by as much as it moves
+//! its own. An occurrence is in a window where it starts before the window
 //! ends and ends after it starts, or takes no time at its start or after.
 //!
 //! The work is bounded whatever a file says. A rule names no time before
 //! the earliest that can reach the window, and none after the window: one
 //! with a `COUNT` is walked from the period of its start, the times before
 //! the window counted by their number, and one without from the period the
-//! window needs first. It names at most 10,000 times, and examines at most a
-//! 400-year cycle of the calendar's days, so a rule of the 30th of
-//! February ends rather than spins. An expansion answers at most
-//! [`MOST_OCCURRENCES`]. A bound met cuts the answer short rather than
-//! failing it, and [`Expansion::cut_short`] says so.
+//! window needs first.
+//!
+//! A rule names at most 10,000 times, and examines at most a 400-year cycle
+//! of the calendar's days, so a rule of the 30th of February ends rather
+//! than spins. An expansion answers at most [`MOST_OCCURRENCES`]. A bound
+//! met cuts the answer short rather than failing it, and
+//! [`Expansion::cut_short`] says so.
 //!
 //! # Alarms
 //!
@@ -99,16 +104,19 @@
 //! A length's days are days on the clock the event's times are read by, as
 //! an event's own length is, so an alarm a day before a meeting at nine is
 //! at nine the day before across a change of the clocks; its hours are
-//! exact. An alarm set from a time fires for each time the event happens,
-//! the override's own for a time an override replaces, and one set at a
-//! moment fires once; each fires again as its `REPEAT` says. A cancelled
-//! event's alarms do not fire, as it does not happen. An alarm may fire in
-//! a window for a time outside it, so the events are expanded in the window
-//! widened by the furthest any alarm reaches, and each firing is then kept
-//! where it is in the window. The repeats before the window are counted
-//! past rather than walked, and at most [`MOST_FIRINGS`] are answered,
-//! the first found time by time, [`Alarms::cut_short`] saying where a
-//! bound cut the answer short.
+//! exact.
+//!
+//! An alarm set from a time fires for each time the event happens, the
+//! override's own for a time an override replaces, and one set at a moment
+//! fires once; each fires again as its `REPEAT` says. A cancelled event's
+//! alarms do not fire, as it does not happen.
+//!
+//! An alarm may fire in a window for a time outside it, so the events are
+//! expanded in the window widened by the furthest any alarm reaches, and
+//! each firing is then kept where it is in the window. The repeats before
+//! the window are counted past rather than walked, and at most
+//! [`MOST_FIRINGS`] are answered, the first found time by time,
+//! [`Alarms::cut_short`] saying where a bound cut the answer short.
 //!
 //! # Free and busy
 //!
@@ -116,19 +124,22 @@
 //! that is not is refused; a `FBTYPE` it does not know is `BUSY`, as RFC
 //! 5545 asks a reader to take it. Its stretches are held sorted, those of
 //! one type that overlap or touch merged into one, and written one
-//! `FREEBUSY` for each type. [`Calendar::busy`] takes each time an event
-//! happens within a window, but of an event that is `TRANSPARENT` or
-//! `CANCELLED`: `BUSY-TENTATIVE` where it is `TENTATIVE` and `BUSY`
-//! otherwise, cut to the window, those of one type that overlap or touch
-//! merged, so that a day of meetings back to back is one stretch.
+//! `FREEBUSY` for each type.
+//!
+//! [`Calendar::busy`] takes each time an event happens within a window, but
+//! of an event that is `TRANSPARENT` or `CANCELLED`: `BUSY-TENTATIVE` where
+//! it is `TENTATIVE` and `BUSY` otherwise. Each is cut to the window, those
+//! of one type that overlap or touch merged, so that a day of meetings back
+//! to back is one stretch.
 //!
 //! # Zones
 //!
 //! A `TZID` names the calendar's own `VTIMEZONE` where it defines the
 //! name, as it says what the writer's clocks did, and else the zone the
-//! caller's lookup answers for it, from the database it has; a name neither
+//! caller's lookup answers for it, from the database it has. A name neither
 //! knows is refused with the line that names it. A day and a time in no
 //! zone are read in the window's zone, UTC unless the caller names one.
+//!
 //! The writer writes a `VTIMEZONE` from the database for the years its
 //! events' times span, each change of offset as the instant it happened at
 //! rather than a rule guessed from them.
@@ -139,11 +150,13 @@
 //! `\,`, and each line break, `\r\n`, `\r` or `\n`, as `\n`. Every other
 //! control character but the tab is left out, as RFC 5545 allows none. A
 //! parameter's value is written with RFC 6868's `^n`, `^'` and `^^`, and
-//! quoted where it holds `;`, `:` or `,`. A value that is written as it is
-//! given, such as a URL, and holds a control character, and a name that is
-//! not letters, digits and `-`, are refused, so no value written here ever
-//! ends its line early. A line is folded at 75 octets of UTF-8, never
-//! inside a character, each further piece starting with a space.
+//! quoted where it holds `;`, `:` or `,`.
+//!
+//! A value that is written as it is given, such as a URL, and holds a
+//! control character, and a name that is not letters, digits and `-`, are
+//! refused, so no value written here ever ends its line early. A line is
+//! folded at 75 octets of UTF-8, never inside a character, each further
+//! piece starting with a space.
 //!
 //! A moment is written in UTC with `Z`, a day as `VALUE=DATE`, a wall-clock
 //! time in a zone with its `TZID`, and one in no zone as it is.
