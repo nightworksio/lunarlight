@@ -177,7 +177,7 @@ impl Request {
     }
 
     /// The same request, asking only for what changed since `etag` and
-    /// `lastModified`, each where an earlier answer gave it and a header
+    /// `last_modified`, each where an earlier answer gave it and a header
     /// can carry it back.
     ///
     /// # Errors
@@ -292,7 +292,7 @@ impl Request {
     }
 
     /// The request as HTTP writes it, each secret redacted, its body shown
-    /// by its length, or in full where `withBody` says so and it is not
+    /// by its length, or in full where `with_body` says so and it is not
     /// sealed: for a dry run, which shows what would be sent.
     ///
     /// # Errors

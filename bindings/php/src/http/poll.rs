@@ -43,7 +43,7 @@ pub struct Validators(poll::Validators);
 
 #[php_impl]
 impl Validators {
-    /// `etag` and `lastModified`, each where an earlier answer gave it, as
+    /// `etag` and `last_modified`, each where an earlier answer gave it, as
     /// the caller kept them, and where a request can carry it back; none
     /// where both are left out.
     pub fn __construct(etag: Option<&str>, last_modified: Option<&str>) -> Self {
@@ -267,19 +267,19 @@ pub struct ReadBack(Option<poll::ReadBack>);
 #[php_impl]
 impl ReadBack {
     /// The read of a listing ordered by time, newest first, after the poll
-    /// that left `before`, reading at most `mostPages`, one where it is
+    /// that left `before`, reading at most `most_pages`, one where it is
     /// none.
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `mostPages` is below zero.
+    /// A `ValueError` where `most_pages` is below zero.
     pub fn __construct(before: &Cursor, most_pages: i64) -> PhpResult<Self> {
         let most = number::limit(most_pages)?;
         Ok(Self(Some(poll::ReadBack::new(before.0.clone(), most))))
     }
 
     /// The read of a listing in whatever order it is listed: every page up
-    /// to `mostPages`, whatever a page holds.
+    /// to `most_pages`, whatever a page holds.
     ///
     /// # Errors
     ///

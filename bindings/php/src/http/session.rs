@@ -52,17 +52,17 @@ impl Session {
     /// told otherwise.
     const HANDED: i64 = 409;
 
-    /// A session opened by sending `signIn`, whose answer sets it, over
+    /// A session opened by sending `sign_in`, whose answer sets it, over
     /// `jar`, which keeps its cookies from then on; carried in cookies, or
-    /// in the header `carriedIn`, which the answer that signs in names it
-    /// in, and ended by an answer of `refusedWith`, 401 where it is left
+    /// in the header `carried_in`, which the answer that signs in names it
+    /// in, and ended by an answer of `refused_with`, 401 where it is left
     /// out.
     ///
     /// # Errors
     ///
     /// A `ValueError` where `jar` keeps another session's cookies or
-    /// `refusedWith` is no status, and an `Error` where PHP made `jar` or
-    /// `signIn` with no constructor, which it never does.
+    /// `refused_with` is no status, and an `Error` where PHP made `jar` or
+    /// `sign_in` with no constructor, which it never does.
     pub fn signing_in(
         jar: &Jar,
         sign_in: &Request,
@@ -90,7 +90,7 @@ impl Session {
     }
 
     /// A session handed over in the header `header` of the answer that
-    /// refuses a request, by the status `refusedWith`, 409 where it is left
+    /// refuses a request, by the status `refused_with`, 409 where it is left
     /// out, and carried back in that header, over `jar`.
     ///
     /// # Errors
