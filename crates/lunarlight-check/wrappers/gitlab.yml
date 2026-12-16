@@ -1,14 +1,15 @@
 # lunarlight-check on GitLab CI: the kit's tiers as one command, in a job
 # for each. A project includes this file by the commit of Lunarlight it
 # pins, and pins the command by its version and by the SHA-256 of its
-# archive for the runner's machine, which the release of check-v<version>
-# lists beside each archive:
+# archive, which the release of check-v<version> lists beside it. The
+# command is released for Linux on x86_64 alone, so a job on a runner of
+# another machine stops, saying so:
 #
 #   include:
 #     - remote: https://raw.githubusercontent.com/nightworksio/lunarlight/<commit>/crates/lunarlight-check/wrappers/gitlab.yml
 #   variables:
 #     LUNARLIGHT_CHECK_VERSION: "<version>"
-#     LUNARLIGHT_CHECK_SHA256: "<SHA-256 of the x86_64 archive>"
+#     LUNARLIGHT_CHECK_SHA256: "<SHA-256 of the archive>"
 #
 # Each job installs the command, then the tools its tier runs at the pins
 # the command carries (lunarlight-check install), then runs the tier, whose
@@ -34,7 +35,8 @@ variables:
     BEFORE: ""
     ARGS: ""
   before_script:
-    - archive="lunarlight-check-check-v${LUNARLIGHT_CHECK_VERSION}-$(uname -m)-unknown-linux-musl.tar.gz"
+    - 'if [ "$(uname -m)" != x86_64 ]; then echo "lunarlight-check is released for Linux on x86_64 alone" >&2; exit 1; fi'
+    - archive="lunarlight-check-check-v${LUNARLIGHT_CHECK_VERSION}-x86_64-unknown-linux-musl.tar.gz"
     - curl -sSfL --proto '=https' -o "/tmp/${archive}" "https://github.com/nightworksio/lunarlight/releases/download/check-v${LUNARLIGHT_CHECK_VERSION}/${archive}"
     - echo "${LUNARLIGHT_CHECK_SHA256}  /tmp/${archive}" | sha256sum -c -
     - tar -xzf "/tmp/${archive}" -C /tmp

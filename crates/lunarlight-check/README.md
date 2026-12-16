@@ -135,10 +135,13 @@ lunarlight-check install -- <tool>...
 
 The tools the tiers run, installed into `~/.cargo/bin` as the kit's jobs
 install them, by the kit's `install-tool.sh`, which the command carries:
-the release asset each pin names, downloaded and held to its SHA-256
-before it is unpacked. It needs curl, jq, sha256sum and tar, and asks
-the network. A CI with no action of the kit's, such as Forgejo Actions
-or GitLab CI, installs the tools a tier needs with it.
+the release asset each pin names for the system `uname -sm` names,
+downloaded and held to its SHA-256 before it is unpacked. A tool with no
+build for the system is refused before anything is downloaded.
+
+It needs curl, jq, sha256sum (shasum on macOS) and tar, and asks the
+network. A CI with no action of the kit's, such as Forgejo Actions or
+GitLab CI, installs the tools a tier needs with it.
 
 ## The pins
 
@@ -151,19 +154,23 @@ no SHA-256 is refused.
 ## Where it comes from
 
 Each `check-v<version>` tag of Lunarlight, at the version every crate of
-the workspace is at, releases the command built for Linux on `x86_64` and
-arm64, linked statically against musl, and for macOS on arm64, as
-`lunarlight-check-<tag>-<target>.tar.gz`, each with an attestation of
-the run that built it and its SHA-256 beside it. What it carries, the
-manifest of pins and the kit's scripts, is that commit's.
+the workspace is at, releases the command built for Linux on `x86_64`,
+linked statically against musl, as
+`lunarlight-check-<tag>-<target>.tar.gz`, with an attestation of the run
+that built it and its SHA-256 beside it. What it carries, the manifest of
+pins and the kit's scripts, is that commit's.
+
+It is built for no other system: cargo-mutants and cargo-fuzz release no
+build for arm64, so the mutants and fuzz tiers could not install their
+tools there.
 
 ## Wrappers
 
 A CI with no action of the kit's runs the command from a wrapper in the
-crate's `wrappers/`, which installs the archive released for its
-runner's machine, held to the SHA-256 the project pins, installs the
-tools each tier runs with `install`, and runs the tier in a job of its
-own:
+crate's `wrappers/`, which installs the archive released for Linux on
+`x86_64`, held to the SHA-256 the project pins, installs the tools each
+tier runs with `install`, and runs the tier in a job of its own; on a
+runner of another machine the job stops, saying so:
 
 - `forgejo.yml` is a workflow a project copies into
   `.forgejo/workflows/`;

@@ -41,6 +41,10 @@ The tools the kit installs are pinned by version and by the SHA-256 of their
 release in `.github/tools.json`, which `.github/scripts/install-tool.sh`
 installs from.
 
+It installs the build for Linux on x86_64, or the one a pin's
+`platforms` lists for the system `uname -sm` names, and refuses a tool
+with no build for the system.
+
 ## Calling the kit
 
 Pin the kit by a commit of Lunarlight:
@@ -218,15 +222,18 @@ commit it was built from, so a project needs no checkout of the kit.
 
 Each `check-v<version>` tag releases the command, built by
 `check-release.yml` with `.github/scripts/check-release.sh`, for Linux
-on x86_64 and arm64, linked statically against musl, and for macOS on
-arm64, as `lunarlight-check-<tag>-<target>.tar.gz`, each with an
-attestation and its SHA-256 beside it.
+on x86_64, linked statically against musl, as
+`lunarlight-check-<tag>-<target>.tar.gz`, with an attestation and its
+SHA-256 beside it.
+
+It is built for no other system: cargo-mutants and cargo-fuzz release
+no build for arm64, so their tiers could not install them there.
 
 A CI with no action of the kit's runs the command from a wrapper in
-`crates/lunarlight-check/wrappers`, which installs the archive for its
-runner's machine, held to the SHA-256 the project pins beside its
-version, installs each tier's tools with `install`, and runs each tier
-in a job of its own.
+`crates/lunarlight-check/wrappers`, which installs the archive for Linux
+on x86_64, held to the SHA-256 the project pins beside its version,
+installs each tier's tools with `install`, and runs each tier in a job
+of its own; on a runner of another machine the job stops, saying so.
 
 `forgejo.yml` is the workflow a project copies into
 `.forgejo/workflows/`, and `gitlab.yml` the file a project's

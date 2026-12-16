@@ -54,9 +54,35 @@ class Tools(unittest.TestCase):
         for name, pin in manifest["tools"].items():
             with self.subTest(tool=name):
                 self.assertLessEqual({"version", "url", "sha256", "member"}, set(pin))
-                self.assertLessEqual(set(pin), {"version", "url", "sha256", "member", "whole", "why"})
+                self.assertLessEqual(set(pin), {"version", "url", "sha256", "member", "whole", "why", "platforms"})
                 self.assertRegex(pin["sha256"], r"^[0-9a-f]{64}$")
                 self.assertIn("{version}", pin["url"])
+
+    def test_each_build_for_another_system_is_of_the_same_release_and_says_where_its_sum_was_read(self):
+        """A pin's own asset is the build for Linux on x86_64, and each of
+        its platforms another system's build of the same release, pinned by
+        a SHA-256 of its own, read from the release's checksums or, where
+        it lists none, GitHub's digest of the asset."""
+        manifest = json.loads((pins.ROOT / ".github/tools.json").read_text())
+        built = {}
+        for name, pin in manifest["tools"].items():
+            own = pins.released(name, pin["url"], "{version}")
+            for platform, build in pin.get("platforms", {}).items():
+                with self.subTest(tool=name, platform=platform):
+                    built.setdefault(name, set()).add(platform)
+                    self.assertIn(platform, {"linux-aarch64", "darwin-aarch64"})
+                    self.assertEqual(set(build), {"url", "sha256", "member", "from"})
+                    self.assertRegex(build["sha256"], r"^[0-9a-f]{64}$")
+                    self.assertNotEqual(build["sha256"], pin["sha256"])
+                    self.assertEqual(pins.released(name, build["url"], "{version}")[0], own[0])
+                    self.assertIn("{version}", build["url"])
+                    self.assertRegex(build["from"], r"^(the release's \S+|GitHub's digest of the asset: the release "
+                                                    r"lists no checksums)$")
+        # Every tool lunarlight-check runs has a build for each system that
+        # has one; cargo-mutants and cargo-fuzz release none for arm64.
+        both = {"linux-aarch64", "darwin-aarch64"}
+        self.assertEqual(built, {tool: both for tool in [
+            "cargo-llvm-cov", "cargo-deny", "cargo-audit", "gitleaks", "actionlint", "zizmor", "typos"]})
 
     def test_the_pnpm_pinned_is_the_one_the_packages_name(self):
         pinned = {pin.name: pin.version for pin in pins.tools(json.loads((pins.ROOT / ".github/tools.json").read_text()))}

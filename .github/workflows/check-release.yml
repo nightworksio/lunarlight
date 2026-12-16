@@ -1,7 +1,9 @@
 # What a check-v<version> tag publishes: lunarlight-check, the kit's
 # baseline as one command, with the kit's manifest of pins and its scripts
-# packed inside it, built for Linux on x86_64 and arm64, linked statically
-# against musl so it runs in any container, and for macOS on arm64. Each
+# packed inside it, built for Linux on x86_64, linked statically against
+# musl so it runs in any container. It is built for no other system:
+# cargo-mutants and cargo-fuzz release no build for arm64, so the tiers
+# that run them could not install them there (.github/tools.json). Each
 # archive carries an attestation of the run that built it and its SHA-256
 # beside it, which the wrappers in crates/lunarlight-check/wrappers pin.
 # The release is made by this run's own token, so release.yml, which
@@ -47,10 +49,6 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-musl
-          - os: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-musl
-          - os: macos-latest
-            target: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

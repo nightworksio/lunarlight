@@ -81,6 +81,45 @@ fn a_pin_with_no_digest_of_its_shape_is_refused() {
 }
 
 #[test]
+fn a_build_of_another_system_is_held_to_a_digest_of_its_own() {
+    let pin = |platforms: &str| {
+        manifest(&format!(
+            r#"{{"version": "1", "sha256": "{DIGEST}", "platforms": {platforms}}}"#
+        ))
+    };
+    assert!(
+        Manifest::parse(&pin(&format!(
+            r#"{{"darwin-aarch64": {{"sha256": "{DIGEST}"}}}}"#
+        )))
+        .is_ok()
+    );
+    for build in [
+        r#"{"darwin-aarch64": {}}"#.to_owned(),
+        r#"{"darwin-aarch64": {"sha256": 1}}"#.to_owned(),
+        format!(
+            r#"{{"darwin-aarch64": {{"sha256": "{}"}}}}"#,
+            DIGEST.to_uppercase()
+        ),
+    ] {
+        assert_eq!(
+            Manifest::parse(&pin(&build)),
+            Err(ManifestError::Build {
+                tool: "zizmor".to_owned(),
+                platform: "darwin-aarch64".to_owned()
+            }),
+            "{build}"
+        );
+    }
+    assert_eq!(
+        Manifest::parse(&pin("[]")),
+        Err(ManifestError::Pin {
+            tool: "zizmor".to_owned(),
+            lacks: PLATFORMS
+        })
+    );
+}
+
+#[test]
 fn what_is_not_a_manifest_says_why() {
     assert!(matches!(Manifest::parse("{"), Err(ManifestError::Json(_))));
     assert_eq!(Manifest::parse("{}"), Err(ManifestError::NoTools));
@@ -107,5 +146,13 @@ fn each_reason_is_written_for_a_person() {
         }
         .to_string(),
         "the pin of zizmor has no SHA-256 of 64 lower-case hexadecimal digits"
+    );
+    assert_eq!(
+        ManifestError::Build {
+            tool: "zizmor".to_owned(),
+            platform: "linux-aarch64".to_owned()
+        }
+        .to_string(),
+        "the build of zizmor for linux-aarch64 has no SHA-256 of 64 lower-case hexadecimal digits"
     );
 }

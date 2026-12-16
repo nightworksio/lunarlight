@@ -19,9 +19,12 @@ mod wrappers {
         "crates/lunarlight-check/wrappers/gitlab.yml",
     ];
 
-    /// The lines that install the command, as every wrapper writes them.
-    const INSTALL: [&str; 5] = [
-        r#"archive="lunarlight-check-check-v${LUNARLIGHT_CHECK_VERSION}-$(uname -m)-unknown-linux-musl.tar.gz""#,
+    /// The lines that install the command, as every wrapper writes them:
+    /// on Linux on `x86_64`, the one system it is released for, and on any
+    /// other a stop that says so.
+    const INSTALL: [&str; 6] = [
+        r#"if [ "$(uname -m)" != x86_64 ]; then echo "lunarlight-check is released for Linux on x86_64 alone" >&2; exit 1; fi"#,
+        r#"archive="lunarlight-check-check-v${LUNARLIGHT_CHECK_VERSION}-x86_64-unknown-linux-musl.tar.gz""#,
         r#"curl -sSfL --proto '=https' -o "/tmp/${archive}" "https://github.com/nightworksio/lunarlight/releases/download/check-v${LUNARLIGHT_CHECK_VERSION}/${archive}""#,
         r#"echo "${LUNARLIGHT_CHECK_SHA256}  /tmp/${archive}" | sha256sum -c -"#,
         r#"tar -xzf "/tmp/${archive}" -C /tmp"#,
@@ -147,12 +150,11 @@ mod wrappers {
         );
         assert!(script.contains(r#"[[ -z "${DRY_RUN:-}" && "$tag" != "check-v${version}" ]]"#));
         let workflow = read(".github/workflows/check-release.yml");
-        for machine in ["x86_64", "aarch64"] {
-            assert!(
-                workflow.contains(&format!("target: {machine}-unknown-linux-musl")),
-                "no release is built for a Linux runner on {machine}"
-            );
-        }
+        let targets: Vec<&str> = workflow
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("target: "))
+            .collect();
+        assert_eq!(targets, ["x86_64-unknown-linux-musl"]);
     }
 
     #[test]

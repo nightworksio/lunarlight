@@ -46,12 +46,15 @@ impl Manifest {
     /// "sha256": …}}}`, each pin with whatever else the install script
     /// reads, or why it is not one. A pin with no version, or with no
     /// SHA-256 of 64 lower-case hexadecimal digits, is refused: a tool held
-    /// to it would be held to nothing that was checked.
+    /// to it would be held to nothing that was checked. So is a build of
+    /// another system, in the pin's `platforms` object, with no SHA-256 of
+    /// its own.
     ///
     /// # Errors
     ///
     /// [`ManifestError`] where `text` is not JSON, has no `tools` object, or
-    /// holds a pin that lacks one of the two.
+    /// holds a pin that lacks one of the two, or a build that lacks its
+    /// SHA-256.
     pub fn parse(text: &str) -> Result<Self, ManifestError> {
         let value: Value =
             serde_json::from_str(text).map_err(|error| ManifestError::Json(error.to_string()))?;
@@ -72,6 +75,19 @@ impl Manifest {
             let sha256 = field("sha256")
                 .filter(|sha256| is_digest(sha256))
                 .ok_or_else(|| lacks(SHA256))?;
+            if let Some(platforms) = pin.get("platforms") {
+                let platforms = platforms.as_object().ok_or_else(|| lacks(PLATFORMS))?;
+                for (platform, build) in platforms {
+                    build
+                        .get("sha256")
+                        .and_then(Value::as_str)
+                        .filter(|sha256| is_digest(sha256))
+                        .ok_or_else(|| ManifestError::Build {
+                            tool: tool.clone(),
+                            platform: platform.clone(),
+                        })?;
+                }
+            }
             pins.insert(
                 tool.clone(),
                 Pin {
@@ -96,6 +112,9 @@ const VERSION: &str = "version";
 /// What a pin lacks when its digest is missing or malformed.
 const SHA256: &str = "SHA-256 of 64 lower-case hexadecimal digits";
 
+/// What a pin lacks when its `platforms` is no object of builds.
+const PLATFORMS: &str = "object of each other system's build as its `platforms`";
+
 /// Whether `text` is a SHA-256 as the manifest writes one.
 fn is_digest(text: &str) -> bool {
     text.len() == 64 && is_lower_hex(text)
@@ -115,6 +134,13 @@ pub enum ManifestError {
         /// What the pin lacks.
         lacks: &'static str,
     },
+    /// A build of a tool for another system lacks its SHA-256.
+    Build {
+        /// The tool.
+        tool: String,
+        /// The system, as `<os>-<arch>`.
+        platform: String,
+    },
 }
 
 impl fmt::Display for ManifestError {
@@ -123,6 +149,9 @@ impl fmt::Display for ManifestError {
             Self::Json(reason) => write!(f, "the manifest is not JSON: {reason}"),
             Self::NoTools => f.write_str("the manifest has no `tools` object"),
             Self::Pin { tool, lacks } => write!(f, "the pin of {tool} has no {lacks}"),
+            Self::Build { tool, platform } => {
+                write!(f, "the build of {tool} for {platform} has no {SHA256}")
+            }
         }
     }
 }

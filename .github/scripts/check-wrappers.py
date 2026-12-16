@@ -38,8 +38,9 @@ ZEROS = "0" * 40
 DEFAULT_BRANCH = "main"
 
 # The first and the last line that install the released command, as both
-# wrappers write them.
-INSTALL_FIRST = re.compile(r'^archive="lunarlight-check-check-v')
+# wrappers write them: the first stops a runner of a machine it is not
+# released for.
+INSTALL_FIRST = re.compile(r'^if \[ "\$\(uname -m\)" != x86_64 \]')
 INSTALL_LAST = "cp /tmp/lunarlight-check/lunarlight-check /usr/local/bin/"
 
 # What each expression of the Forgejo wrapper stands for on a branch's

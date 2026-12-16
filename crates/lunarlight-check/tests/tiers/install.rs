@@ -6,8 +6,15 @@ use crate::project::Project;
 
 /// The fixture with a release of the tool `fake` packed where a fake curl
 /// downloads it from, and a manifest that pins it by `sha256`, or by the
-/// archive's own where that is empty.
+/// archive's own where that is empty, on Linux on `x86_64`.
 fn released(name: &str, sha256: &str) -> Project {
+    released_on(name, sha256, "Linux x86_64", &[])
+}
+
+/// The same on the system `uname -sm` names as `system`, the pin with the
+/// builds `platforms` lists beside its own, each a system's `<os>-<arch>`
+/// and the file its build is downloaded as, pinned by the same SHA-256.
+fn released_on(name: &str, sha256: &str, system: &str, platforms: &[(&str, &str)]) -> Project {
     let project = Project::new(name);
     project.write(".tmp/release/fake", "#!/bin/sh\necho fake 1.0.0\n");
     let packed = Command::new("tar")
@@ -27,12 +34,22 @@ fn released(name: &str, sha256: &str) -> Project {
     } else {
         sha256
     };
+    let platforms: Vec<String> = platforms
+        .iter()
+        .map(|(platform, file)| {
+            format!(
+                r#""{platform}": {{"url": "https://example.invalid/{file}", "sha256": "{sha256}", "member": "fake", "from": "the test"}}"#
+            )
+        })
+        .collect();
     project.write(
         "tools.json",
         &format!(
-            r#"{{"tools": {{"fake": {{"version": "1.0.0", "url": "https://example.invalid/fake-{{version}}.tar.gz", "sha256": "{sha256}", "member": "fake"}}}}}}"#
+            r#"{{"tools": {{"fake": {{"version": "1.0.0", "url": "https://example.invalid/fake-{{version}}.tar.gz", "sha256": "{sha256}", "member": "fake", "platforms": {{{}}}}}}}}}"#,
+            platforms.join(", ")
         ),
     );
+    project.tool("uname", &format!("echo {system}"));
     // The check install-tool.sh asks of sha256sum, by a tool every host
     // has, since macOS's sha256sum has no --strict.
     project.tool("sha256sum", "shasum -a 256 --check --strict");
@@ -130,4 +147,48 @@ fn an_install_with_no_bash_to_run_it_fails() {
         "{}",
         answer.out
     );
+}
+
+#[test]
+fn each_system_installs_its_own_build_and_one_with_none_is_refused() {
+    let builds = [
+        ("linux-aarch64", "fake-arm.tar.gz"),
+        ("darwin-aarch64", "fake-mac.tar.gz"),
+    ];
+    for (system, file) in [
+        ("Linux x86_64", "fake-1.0.0.tar.gz"),
+        ("Linux aarch64", "fake-arm.tar.gz"),
+        ("Darwin arm64", "fake-mac.tar.gz"),
+    ] {
+        let name = format!("install-{}", system.replace(' ', "-"));
+        let project = released_on(&name, "", system, &builds);
+        let home = project.root.join(".tmp/home").display().to_string();
+        let answer = project.run(
+            &["install", "--manifest", "tools.json", "--", "fake"],
+            &[("HOME", &home)],
+        );
+        assert_eq!(answer.code, 0, "{system}: {}", answer.out);
+        let curl = &project.ran("curl")[0];
+        assert!(
+            curl.ends_with(&format!(" https://example.invalid/{file}")),
+            "{system}: {curl}"
+        );
+    }
+
+    let project = released_on("install-no-build", "", "Darwin x86_64", &builds);
+    let home = project.root.join(".tmp/home").display().to_string();
+    let answer = project.run(
+        &["install", "--manifest", "tools.json", "--", "fake"],
+        &[("HOME", &home)],
+    );
+    assert_eq!(answer.code, 1, "{}", answer.out);
+    assert!(
+        answer.out.contains(
+            "fake 1.0.0 has no build for darwin-x86_64, only for linux-x86_64, \
+             darwin-aarch64, linux-aarch64"
+        ),
+        "{}",
+        answer.out
+    );
+    assert!(project.ran("curl").is_empty(), "nothing is downloaded");
 }

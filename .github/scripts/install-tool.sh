@@ -3,6 +3,11 @@
 # by the SHA-256 of the asset in .github/tools.json, the manifest every reader
 # of the pins takes them from. Where a release lists checksums, the pin is the
 # one it lists; where it lists none, the one first downloaded.
+#
+# The asset is the build for this system, as `uname -sm` names it: a pin's own
+# url, sha256 and member on Linux on x86_64, and the entry of its `platforms`
+# for `<os>-<arch>` elsewhere, `linux-aarch64` or `darwin-aarch64`. A tool
+# with no build for the system is refused before anything is downloaded.
 set -euo pipefail
 
 # `install-tool.sh --version <tool>` prints the version pinned and installs
@@ -19,6 +24,29 @@ pin="$(jq -ce --arg tool "$tool" '.tools[$tool]' "$manifest")" || {
   exit 2
 }
 version="$(jq -r .version <<<"$pin")"
+
+if [[ -n "$pinned_only" ]]; then
+  echo "$version"
+  exit 0
+fi
+
+# This system as the manifest names it: the kernel in lower case, and the
+# machine as Linux names it, which macOS calls arm64.
+read -r os arch <<<"$(uname -sm)"
+os="$(tr '[:upper:]' '[:lower:]' <<<"$os")"
+case "$arch" in
+  arm64) arch=aarch64 ;;
+  amd64) arch=x86_64 ;;
+esac
+platform="${os}-${arch}"
+if [[ "$platform" != linux-x86_64 ]]; then
+  asset="$(jq -ce --arg platform "$platform" '.platforms[$platform] // empty' <<<"$pin")" || {
+    built="$(jq -r '["linux-x86_64"] + (.platforms // {} | keys) | join(", ")' <<<"$pin")"
+    echo "install-tool: ${tool} ${version} has no build for ${platform}, only for ${built}" >&2
+    exit 3
+  }
+  pin="$(jq -c --argjson asset "$asset" '. + $asset' <<<"$pin")"
+fi
 url="$(jq -r '.url | gsub("\\{version\\}"; $version)' --arg version "$version" <<<"$pin")"
 sha256="$(jq -r .sha256 <<<"$pin")"
 member="$(jq -r '.member | gsub("\\{version\\}"; $version)' --arg version "$version" <<<"$pin")"
@@ -26,17 +54,18 @@ member="$(jq -r '.member | gsub("\\{version\\}"; $version)' --arg version "$vers
 # it, and its command is linked into ~/.cargo/bin.
 whole="$(jq -r 'if .whole then "yes" else "" end' <<<"$pin")"
 
-if [[ -n "$pinned_only" ]]; then
-  echo "$version"
-  exit 0
-fi
 if [[ -z "$member" ]]; then
   archive="${RUNNER_TEMP:-/tmp}/${tool}"
 else
   archive="${RUNNER_TEMP:-/tmp}/${tool}.${url##*.}"
 fi
 curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors -o "$archive" "$url"
-sha256sum --check --strict <<<"${sha256}  ${archive}"
+# macOS's sha256sum has no --strict, and its shasum is the one that does.
+if [[ "$os" == darwin ]]; then
+  shasum -a 256 --check --strict <<<"${sha256}  ${archive}"
+else
+  sha256sum --check --strict <<<"${sha256}  ${archive}"
+fi
 mkdir -p "${HOME}/.cargo/bin"
 if [[ -n "$whole" ]]; then
   mkdir -p "${HOME}/.cargo/${tool}"
