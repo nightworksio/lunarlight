@@ -379,6 +379,16 @@ which is taken when; each box earns its place by P8's rule.
       header opens nor an array of tables, `routes = [{ … }]` among them,
       is `mismatch` and the value stays. In the crate and its TypeScript
       twin, with vectors.
+- [ ] **P9.125 `redact`: a secret's name, and a value shown on purpose,
+      left.** (agent: `lunarlight-extractor`, S) `Builder::references`
+      leaves a name under the caller's keys (`secret = "NAME"`) and a
+      marker `[REDACTED:NAME]` standing alone, a name being words of
+      capitals and digits joined by `_`; `Redactor::handing` leaves exact
+      values the caller shows a person where each stands alone. A known
+      value is never left by a reference, and what reaches past a value
+      handed goes. In the crate, the TypeScript package and module, the
+      extension, the C ABI, Python and Go, with vectors that dress a
+      secret as a name.
 - [ ] **P9.126 `doctor`: a finding said in one sentence.** (agent:
       `lunarlight-extractor`, S) `Finding::said(status, sentence)`, a
       finding of any status whose one sentence says the fact, what it
