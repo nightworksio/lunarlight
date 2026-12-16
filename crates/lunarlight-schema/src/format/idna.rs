@@ -60,10 +60,11 @@ pub(crate) fn idn_hostname(text: &str) -> bool {
         if characters.len() > MOST_LABEL_BYTES || !u_label(&characters) {
             return false;
         }
-        match punycode::encode(&characters) {
-            Some(encoded) => written.push(format!("{ACE}{encoded}")),
-            None => return false,
-        }
+        // A label no longer than DNS takes is written with no count past
+        // `u32`, so Punycode writes it; were it not, `xn--` alone is no
+        // A-label, and the name is refused.
+        let encoded = punycode::encode(&characters).unwrap_or_default();
+        written.push(format!("{ACE}{encoded}"));
     }
     hostname(&written.join("."))
 }
