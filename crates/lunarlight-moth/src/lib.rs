@@ -386,6 +386,10 @@ pub use feature::FeatureRefusal;
 pub use handler::{Answering, Handler};
 #[cfg(feature = "health")]
 pub use health::{HEALTH_JSON, Health};
+#[cfg(not(feature = "socket"))]
+pub use held::Accepted;
+#[cfg(not(feature = "sse"))]
+pub use held::Events;
 pub use held::{Connection, Held, Hold, Unheld};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;

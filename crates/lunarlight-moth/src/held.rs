@@ -20,6 +20,10 @@ use crate::handler::Handler;
 use crate::router::RouteError;
 #[cfg(feature = "socket")]
 use crate::upgrade::Accepted;
+#[cfg(not(all(feature = "sse", feature = "socket")))]
+use std::convert::Infallible;
+#[cfg(not(all(feature = "sse", feature = "socket")))]
+use std::marker::PhantomData;
 
 /// What keeps a type outside this crate from saying it is a [`Hold`]: an
 /// application holds a connection or it does not, and nothing else.
@@ -71,14 +75,18 @@ impl Hold for Held {}
 /// sent the answer's head.
 ///
 /// It is matched whole: a host names each kind it carries, so a kind added
-/// here does not build in a host until the host carries it.
+/// here does not build in a host until the host carries it. Each kind is
+/// here in every build, as Cargo turns a feature on for every crate of a
+/// build once any one asks for it: a host built without `socket` that
+/// names `Events` alone would break as soon as another crate turned
+/// `socket` on. A feature decides only whether a kind can be made, and
+/// without it the kind holds an [`Events`] or an [`Accepted`] that nothing
+/// makes.
 pub enum Connection {
     /// A stream of server-sent events, written as its host's timer paces
     /// it.
-    #[cfg(feature = "sse")]
     Events(Events),
     /// A WebSocket, which its host runs once it has sent the `101`.
-    #[cfg(feature = "socket")]
     Socket(Accepted),
 }
 
@@ -93,9 +101,7 @@ impl Connection {
     /// Its kind's name: `Events` or `Socket`.
     const fn kind(&self) -> &'static str {
         match *self {
-            #[cfg(feature = "sse")]
             Self::Events(_) => "Events",
-            #[cfg(feature = "socket")]
             Self::Socket(_) => "Socket",
         }
     }
@@ -107,6 +113,40 @@ impl Connection {
     pub fn taken(response: &mut Response) -> Option<Self> {
         let slot = response.extensions_mut().remove::<Slot>()?;
         slot.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+/// What makes a stand-in for a held connection as `Send`, and as little
+/// else, as the connection it stands in for: a boxed `FnOnce` is neither
+/// `Sync` nor unwind safe, as neither a stream nor a socket is. So nothing
+/// that builds with the stand-in fails once the feature brings the
+/// connection.
+#[cfg(not(all(feature = "sse", feature = "socket")))]
+type AsHeld = PhantomData<Box<dyn FnOnce() + Send>>;
+
+/// A stream of server-sent events, in a build without the `sse` feature:
+/// nothing makes one, and [`Connection::Events`] holds it so that a host's
+/// match on a connection is the same whatever features a build turns on.
+#[cfg(not(feature = "sse"))]
+pub struct Events(Infallible, AsHeld);
+
+#[cfg(not(feature = "sse"))]
+impl fmt::Debug for Events {
+    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {}
+    }
+}
+
+/// A WebSocket, in a build without the `socket` feature: nothing makes
+/// one, and [`Connection::Socket`] holds it so that a host's match on a
+/// connection is the same whatever features a build turns on.
+#[cfg(not(feature = "socket"))]
+pub struct Accepted(Infallible, AsHeld);
+
+#[cfg(not(feature = "socket"))]
+impl fmt::Debug for Accepted {
+    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {}
     }
 }
 
