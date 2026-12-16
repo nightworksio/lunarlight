@@ -273,6 +273,55 @@ fn every_answer_to_a_page_let_in_says_it_may_read_it_a_refusal_among_them() {
     assert_eq!(answer.headers()["vary"], "origin");
 }
 
+#[test]
+fn a_target_whose_host_says_nothing_agreed_is_judged_as_the_host_says() {
+    let ran = Arc::new(AtomicUsize::new(0));
+    let app = notes(&ran).listening(listening());
+    let sent = |target: &str, hosts: &[&str]| {
+        let mut request = Request::get(target);
+        for host in hosts {
+            request = request.header("host", *host);
+        }
+        answered(&app, request.body(Vec::new()).unwrap()).status()
+    };
+    // A `Host` missing or sent twice is the listening's to refuse.
+    let absolute = "https://notes.example/notes";
+    assert_eq!(sent(absolute, &[]), StatusCode::MISDIRECTED_REQUEST);
+    let twice = ["notes.example", "notes.example"];
+    assert_eq!(sent(absolute, &twice), StatusCode::MISDIRECTED_REQUEST);
+    // A `Host` that names no authority agrees with no target.
+    assert_eq!(
+        sent(absolute, &["notes example"]),
+        StatusCode::MISDIRECTED_REQUEST
+    );
+    // A scheme of no default port leaves the ports as they are written.
+    let other = "wss://notes.example/notes";
+    assert_eq!(sent(other, &["notes.example"]), StatusCode::OK);
+    let ported = "wss://notes.example:443/notes";
+    assert_eq!(
+        sent(ported, &["notes.example"]),
+        StatusCode::MISDIRECTED_REQUEST
+    );
+    assert_eq!(ran.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_request_refused_past_the_router_carries_what_its_cors_says_of_it() {
+    let app = App::new(()).cors(cors());
+    let (head, ()) = Request::get("/notes")
+        .header("origin", "https://app.example")
+        .body(())
+        .unwrap()
+        .into_parts();
+    let refused = app.refuse(&head, crate::Refusal::NotFound);
+    assert_eq!(refused.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        refused.headers()["access-control-allow-origin"],
+        "https://app.example"
+    );
+    assert_eq!(refused.headers()["vary"], "origin");
+}
+
 /// The rate limits, which hold a request in a store.
 #[cfg(feature = "limit")]
 mod limits {
@@ -522,6 +571,37 @@ mod limits {
             })
             .count();
         assert_eq!(told, 2, "{lines:?}");
+    }
+
+    #[test]
+    fn a_closed_limit_asked_again_alone_and_raced_again_refuses_the_request_for_a_second() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let limiter = Limiter::new(
+            Raced::default(),
+            FakeClock::default(),
+            vec!["limits".to_owned()],
+        );
+        let limits = RateLimits::new(limiter)
+            .limit(per_second("courtesy", 100), Fails::Open, everyone())
+            .limit(per_second("sign-in", 100), Fails::Closed, everyone());
+        let app = notes(&ran).rate_limits(limits);
+        let refused = answered(&app, request(Method::GET, &[]));
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(kind(&refused), "rate_limited");
+        assert_eq!(refused.headers()[RETRY_AFTER], "1");
+        assert_eq!(ran.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn rate_limits_show_their_limits_by_name_and_nothing_of_their_store() {
+        let limits = Kept::default()
+            .limits()
+            .limit(per_second("per-client", 2), Fails::Closed, everyone())
+            .limit(per_second("sign-in", 5), Fails::Open, everyone());
+        assert_eq!(
+            format!("{limits:?}"),
+            r#"RateLimits { limits: ["per-client", "sign-in"], .. }"#
+        );
     }
 
     #[test]

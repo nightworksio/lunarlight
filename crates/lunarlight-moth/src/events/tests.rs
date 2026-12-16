@@ -158,6 +158,9 @@ fn a_stream_keeps_no_more_than_its_capacity_and_holds_its_publisher_back() {
     assert_eq!(poll_once(sending.as_mut()), Poll::Pending);
     assert_eq!(next(&timer, &mut writing).unwrap(), "data: 1\n\n");
     assert_eq!(poll_once(sending.as_mut()), Poll::Ready(Ok(())));
+    // Polled again once it was sent, it sends nothing more: the stream,
+    // full again, would have held it back.
+    assert_eq!(poll_once(sending.as_mut()), Poll::Ready(Ok(())));
     assert_eq!(next(&timer, &mut writing).unwrap(), "data: 2\n\n");
     assert_eq!(next(&timer, &mut writing).unwrap(), "data: 3\n\n");
 }

@@ -294,7 +294,9 @@ fn an_upgrade_shows_its_protocols_and_nothing_of_its_key() {
         .socket("/socket", move |upgrade: Upgrade| {
             let text = format!("{upgrade:?}");
             assert!(!text.contains("s3pPLM"), "{text}");
-            async move { upgrade.on(|_| async {}) }
+            let upgraded = upgrade.on(|_| async {});
+            assert_eq!(format!("{upgraded:?}"), "Upgraded { .. }");
+            async move { upgraded }
         })
         .unwrap();
     let response = answered(&app, asked(Method::GET, &HANDSHAKE));

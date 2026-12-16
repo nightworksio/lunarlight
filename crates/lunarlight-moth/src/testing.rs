@@ -1,11 +1,8 @@
 //! What the tests of every module share: an answer taken at once, the
 //! kind of a problem document, and where the tests' application listens.
 
-use std::task::Poll;
-
 use http::Request;
 use lunarlight_http::{HostName, Listening};
-use lunarlight_port::poll_once;
 use serde_json::Value;
 
 use crate::{App, Hold, Response};
@@ -16,10 +13,8 @@ pub(crate) fn answered<C: Send + Sync + 'static, K: Hold>(
     app: &App<C, K>,
     request: Request<Vec<u8>>,
 ) -> Response {
-    let Poll::Ready(response) = poll_once(app.answer(request)) else {
-        panic!("an application whose parts answer at once answers when first polled");
-    };
-    response
+    lunarlight_testkit::answered(app.answer(request))
+        .expect("an application whose parts answer at once answers when first polled")
 }
 
 /// The kind of the problem document `response` holds.

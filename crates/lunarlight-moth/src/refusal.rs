@@ -655,11 +655,8 @@ mod tests {
             unkept.to_string(),
             "a rate limit that holds the request could not be kept"
         );
-        assert!(
-            unkept.detailed().starts_with(&format!("{unkept} (")),
-            "{}",
-            unkept.detailed()
-        );
+        let detailed = unkept.detailed();
+        assert!(detailed.starts_with(&format!("{unkept} (")), "{detailed}");
         assert_eq!(unkept.retry_after(), None);
     }
 
