@@ -145,13 +145,14 @@ What is here:
   nothing answered.
 
 With the `http` feature, which is off by default, a server built on the
-`http` crate hands its requests and answers through as this crate's: a
-request it received is read as a `Request`, its URL put together from
+`http` crate hands its requests and answers through as this crate's.
+Nothing of a runtime comes with it.
+
+A request it received is read as a `Request`, its URL put together from
 its target, its `Host` and the connection's scheme as RFC 9110 puts a
-target URI together, and a request or a response is handed back as
-that crate's, each header value going across as the bytes it was read
-as, and a secret one marked sensitive. Nothing of a runtime comes with
-it.
+target URI together. A request or a response is handed back as that
+crate's, each header value going across as the bytes it was read as, and
+a secret one marked sensitive.
 
 With the `problem` feature, which is off by default, every error of this
 crate, an `HttpError` among them, explains itself as a
