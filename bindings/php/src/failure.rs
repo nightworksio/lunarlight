@@ -177,7 +177,8 @@ pub(crate) fn thrown() -> PhpException {
     feature = "sse",
     feature = "statement",
     feature = "units",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "yaml"
 ))]
 /// That the extension could not do `what`, and why: an `Error`, as PHP
 /// throws for what no caller can have caused. What fails is never answered
@@ -195,7 +196,8 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     feature = "ip",
     feature = "json",
     feature = "sse",
-    feature = "units"
+    feature = "units",
+    feature = "yaml"
 ))]
 /// That the crate refused for a reason PHP has no case for yet, named by
 /// `kind`: an `Error`, as `failed` makes one. The extension's cases are
@@ -233,7 +235,8 @@ const MISSING: &str = "PHP has no such class or function";
     feature = "problem",
     feature = "redact",
     feature = "secret",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "yaml"
 ))]
 /// That `value` is not what a parameter takes, as PHP says it of a type.
 pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
@@ -257,7 +260,8 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
     feature = "sse",
     feature = "statement",
     feature = "units",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "yaml"
 ))]
 /// That a value is of the type a parameter takes and not one it allows, as
 /// PHP says it of a `ValueError`: a name no case has, a number below zero.

@@ -163,7 +163,7 @@ others are in [L1 values](l1.md).
   read as, and what a value says told by methods, so that a dump of a
   document or a node shows where a value is and not what it says.
 
-## L1 `lunarlight-yaml`
+## L1 `lunarlight-yaml` (Rust + TS, ext)
 
 - YAML a stranger wrote, read within bounds into the values the core
   schema of YAML 1.2.2 says it holds, whatever a `%YAML` directive says:
@@ -207,6 +207,15 @@ others are in [L1 values](l1.md).
   matter edit YAML with it.
 - A TypeScript package reads, refuses and edits as the crate does, with
   the same options, and answers `vectors/yaml/`.
+- The extension's `Lunarlight\Yaml\…` answers every kind of
+  `vectors/yaml/` over the crate: `Yaml::read()` and `readAll()` within
+  `Options` and their `Limits`, a `Document` of `Node`s, `Sequence`s,
+  `Mapping`s and `Key`s whose texts are behind methods, `Edit::set()` and
+  `put()`, the enums `Style`, `MergeKeys` and `Reason`, and `YamlError`,
+  whose `at`, `textLine` and `limit` say where and which bound, and which
+  implements `Problem\Explain` where the build carries `problem`. A text
+  that is not UTF-8 is refused as `syntax` at its first byte that is no
+  part of a character.
 
 ## L1 `lunarlight-sse` (Rust + TS, ext)
 

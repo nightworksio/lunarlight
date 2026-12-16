@@ -36,6 +36,7 @@ lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
 lunarlight-sse = { path = "../../crates/lunarlight-sse" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
+lunarlight-yaml = { path = "../../crates/lunarlight-yaml" }
 
 # Without default features: `runtime` loads libclang at build time through
 # `libloading`, which deny.toml refuses, so bindgen links it instead. `enum`
@@ -81,7 +82,7 @@ doctest = false
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["csv", "json", "locale", "problem", "sse", "trace"]
+values = ["csv", "json", "locale", "problem", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -128,7 +129,12 @@ named = ["dep:lunarlight-named"]
 # writes its document, and how often to try again over `backoff`'s
 # `Backoff`. A component's error its crate explains is explained in PHP
 # too, where the build carries both.
-problem = ["dep:lunarlight-problem", "backoff", "lunarlight-sse?/problem"]
+problem = [
+  "dep:lunarlight-problem",
+  "backoff",
+  "lunarlight-sse?/problem",
+  "lunarlight-yaml?/problem",
+]
 # What a redactor took out of a text is a `Secret`.
 redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
 # A secret's expiry, read and written as PHP's dates.
@@ -161,6 +167,9 @@ webhook = [
 # The sending side of webhook, its `Signer`. A build without it carries no
 # signer.
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
+# YAML a stranger wrote, read within bounds as the crate reads it, and a
+# file of settings edited one scalar at a time.
+yaml = ["dep:lunarlight-yaml"]
 
 [dependencies]
 ext-php-rs.workspace = true
@@ -183,6 +192,7 @@ lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
+lunarlight-yaml = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 

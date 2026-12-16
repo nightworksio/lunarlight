@@ -30,7 +30,8 @@ use std::ptr;
     feature = "problem",
     feature = "redact",
     feature = "sse",
-    feature = "units"
+    feature = "units",
+    feature = "yaml"
 ))]
 use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
@@ -48,7 +49,8 @@ use ext_php_rs::exception::{PhpException, PhpResult};
     feature = "problem",
     feature = "redact",
     feature = "sse",
-    feature = "units"
+    feature = "units",
+    feature = "yaml"
 ))]
 use ext_php_rs::flags::MethodFlags;
 use ext_php_rs::types::{ZendObject, Zval};
@@ -87,7 +89,8 @@ impl<T: RegisteredClass> Made<T> {
     feature = "redact",
     feature = "sse",
     feature = "units",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "yaml"
 ))]
 impl<T: RegisteredClass> Made<T> {
     /// The exception, as an object of its class.
@@ -188,7 +191,8 @@ fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> Ph
     feature = "problem",
     feature = "redact",
     feature = "sse",
-    feature = "units"
+    feature = "units",
+    feature = "yaml"
 ))]
 /// Adds the constructor of a class only the extension makes: a private one,
 /// so PHP refuses `new` from outside it, as it refuses any private
@@ -213,7 +217,8 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
     feature = "problem",
     feature = "redact",
     feature = "sse",
-    feature = "units"
+    feature = "units",
+    feature = "yaml"
 ))]
 extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     crate::fault::caught(|| {

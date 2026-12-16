@@ -1,0 +1,209 @@
+//! `Lunarlight\Yaml\Limits`, `Options` and `MergeKeys`: what a text is
+//! read within.
+
+use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::prelude::*;
+
+use crate::number::{limit, whole};
+
+/// The bytes a text holds at most, and how deep it nests, each alias
+/// counted as the value it names. Past one, the text is refused.
+///
+/// By default 1 MiB, nested 64 deep: more than a file kept by hand needs,
+/// and little enough that a hostile one costs little.
+#[php_class]
+#[php(name = "Lunarlight\\Yaml\\Limits")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[derive(Clone, Copy)]
+pub struct Limits(pub(super) lunarlight_yaml::Limits);
+
+#[php_impl]
+impl Limits {
+    /// The most bytes of a text that are read, unless the limits say
+    /// otherwise: 1 MiB.
+    const MOST_BYTES: i64 = 1_048_576;
+
+    /// The deepest sequences and mappings nest, unless the limits say
+    /// otherwise.
+    const MOST_DEPTH: i64 = 64;
+
+    /// The reader's own limits, `MOST_BYTES` and `MOST_DEPTH`.
+    pub fn __construct() -> Self {
+        Self(lunarlight_yaml::Limits::default())
+    }
+
+    /// The same limits, reading a text of at most `bytes` bytes.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `bytes` is below 0.
+    pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
+        Ok(Self(self.0.bytes(limit(bytes)?)))
+    }
+
+    /// The same limits, reading sequences and mappings at most `depth`
+    /// within each other, each alias counted as the value it names.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `depth` is below 0.
+    pub fn depth(&self, depth: i64) -> PhpResult<Self> {
+        Ok(Self(self.0.depth(limit(depth)?)))
+    }
+
+    /// The most bytes of a text that are read.
+    pub fn most_bytes(&self) -> i64 {
+        whole(self.0.most_bytes())
+    }
+
+    /// The deepest sequences and mappings nest.
+    pub fn most_depth(&self) -> i64 {
+        whole(self.0.most_depth())
+    }
+}
+
+/// What a plain `<<` key is read as: a merge key of YAML 1.1, which the
+/// core schema does not have. Written in quotes, `"<<"` is the key `<<`
+/// whichever is set, and nothing is ever merged.
+#[php_enum]
+#[php(name = "Lunarlight\\Yaml\\MergeKeys")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MergeKeys {
+    /// Refused as a merge key: the default, as one reader merges it and
+    /// the next does not.
+    #[default]
+    #[php(value = "refused")]
+    Refused,
+    /// Read as the key it is written as, as GitHub reads a workflow; a key
+    /// twice is refused still.
+    #[php(value = "plain")]
+    Plain,
+}
+
+impl MergeKeys {
+    /// The crate's way this case is.
+    const fn read(self) -> lunarlight_yaml::MergeKeys {
+        match self {
+            Self::Refused => lunarlight_yaml::MergeKeys::Refused,
+            Self::Plain => lunarlight_yaml::MergeKeys::Plain,
+        }
+    }
+}
+
+/// What a text is read within: its `Limits`, how many values, each alias
+/// counted as the value it names, whether a tagged scalar is read, and
+/// what a plain `<<` key is. Each method answers new options.
+#[php_class]
+#[php(name = "Lunarlight\\Yaml\\Options")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[derive(Clone, Copy)]
+pub struct Options {
+    limits: Limits,
+    values: usize,
+    tags: bool,
+    merge_keys: MergeKeys,
+}
+
+#[php_impl]
+impl Options {
+    /// The most values a text holds by default, each alias counted as the
+    /// value it names: no file kept by hand comes near it, and a text that
+    /// passes it is nearly always one whose aliases multiply.
+    const VALUES: i64 = 100_000;
+
+    /// The reader's own options: its limits, `VALUES` values, no tag taken
+    /// and a plain `<<` refused.
+    pub fn __construct() -> Self {
+        Self::default()
+    }
+
+    /// The same options, with `limits` in place of these.
+    pub fn limits(&self, limits: &Limits) -> Self {
+        Self {
+            limits: *limits,
+            ..*self
+        }
+    }
+
+    /// The same options, with at most `values` values, each alias counted
+    /// as the value it names: the bound that refuses a text whose aliases
+    /// multiply.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `values` is below 0.
+    pub fn values(&self, values: i64) -> PhpResult<Self> {
+        Ok(Self {
+            values: limit(values)?,
+            ..*self
+        })
+    }
+
+    /// The same options, reading a tagged scalar as the text it says, with
+    /// its tag as written, where `take` is true. A tag is not followed, so
+    /// `!!int 5` is the text `5`, and a tag on a sequence or a mapping is
+    /// refused still.
+    pub fn tags(&self, take: bool) -> Self {
+        Self {
+            tags: take,
+            ..*self
+        }
+    }
+
+    /// The same options, reading a plain `<<` key as `keys` says.
+    pub fn merge_keys(&self, keys: MergeKeys) -> Self {
+        Self {
+            merge_keys: keys,
+            ..*self
+        }
+    }
+
+    /// The limits.
+    #[php(getter)]
+    pub fn get_limits(&self) -> Limits {
+        self.limits
+    }
+
+    /// The most values, each alias counted as the value it names.
+    #[php(getter)]
+    pub fn get_values(&self) -> i64 {
+        whole(self.values)
+    }
+
+    /// Whether a tagged scalar is read.
+    #[php(getter)]
+    pub fn get_tags(&self) -> bool {
+        self.tags
+    }
+
+    /// What a plain `<<` key is read as.
+    #[php(getter)]
+    pub fn get_merge_keys(&self) -> MergeKeys {
+        self.merge_keys
+    }
+}
+
+/// The reader's own options, as the crate's are.
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            limits: Limits(lunarlight_yaml::Limits::default()),
+            values: lunarlight_yaml::Options::VALUES,
+            tags: false,
+            merge_keys: MergeKeys::Refused,
+        }
+    }
+}
+
+impl Options {
+    /// The crate's options these are, or the reader's own where none are
+    /// given.
+    pub(super) fn read(options: Option<&Self>) -> lunarlight_yaml::Options {
+        let options = options.copied().unwrap_or_default();
+        lunarlight_yaml::Options::new()
+            .limits(options.limits.0)
+            .values(options.values)
+            .tags(options.tags)
+            .merge_keys(options.merge_keys.read())
+    }
+}

@@ -18,7 +18,8 @@ use ext_php_rs::zend::ClassEntry;
     feature = "redact",
     feature = "sse",
     feature = "units",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "yaml"
 ))]
 /// SPL's `RuntimeException`, for a refusal of what happened at run time.
 pub(crate) fn runtime_exception() -> &'static ClassEntry {
@@ -100,7 +101,8 @@ unsafe extern "C" {
         feature = "redact",
         feature = "sse",
         feature = "units",
-        feature = "webhook"
+        feature = "webhook",
+        feature = "yaml"
     ))]
     static spl_ce_RuntimeException: *mut ClassEntry;
     #[cfg(any(feature = "cbor", feature = "locale", feature = "redact"))]

@@ -57,6 +57,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::trace::register(module);
     #[cfg(feature = "webhook")]
     let module = crate::webhook::register(module);
+    #[cfg(feature = "yaml")]
+    let module = crate::yaml::register(module);
     #[cfg(debug_assertions)]
     let module = crate::fault::tests(module);
     #[cfg(all(
@@ -101,6 +103,8 @@ fn started(kind: i32, module_number: i32) -> i32 {
         crate::units::startup,
         #[cfg(feature = "webhook")]
         crate::webhook::startup,
+        #[cfg(feature = "yaml")]
+        crate::yaml::startup,
     ];
     let started = steps.iter().try_for_each(|step| step());
     started.map_or(crate::version::FAILURE, |()| {

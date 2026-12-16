@@ -51,6 +51,8 @@ const COMPONENTS: &[&str] = &[
     "UNITS",
     #[cfg(feature = "webhook")]
     "WEBHOOK",
+    #[cfg(feature = "yaml")]
+    "YAML",
     // A part of a component that a build may leave out is registered beside
     // it, so a caller can tell whether the build carries it.
     #[cfg(feature = "webhook-sign")]

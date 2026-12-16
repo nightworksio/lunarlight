@@ -1,0 +1,354 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use Closure;
+use Error;
+use Lunarlight\Problem\Code;
+use Lunarlight\Problem\Explain;
+use Lunarlight\Tests\Support\Tables;
+use Lunarlight\Yaml\Document;
+use Lunarlight\Yaml\Edit;
+use Lunarlight\Yaml\Key;
+use Lunarlight\Yaml\Limits;
+use Lunarlight\Yaml\Mapping;
+use Lunarlight\Yaml\MergeKeys;
+use Lunarlight\Yaml\Node;
+use Lunarlight\Yaml\Options;
+use Lunarlight\Yaml\Reason;
+use Lunarlight\Yaml\Sequence;
+use Lunarlight\Yaml\Style;
+use Lunarlight\Yaml\Yaml;
+use Lunarlight\Yaml\YamlError;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use Throwable;
+use TypeError;
+use ValueError;
+
+/**
+ * The classes of `Lunarlight\Yaml\`, for what the vectors do not ask: the crate's tables, what
+ * options hold, a value read through each of its methods, a mapping's and a sequence's members, a
+ * text that is not UTF-8, what a refusal holds and explains, what an edit refuses before the crate
+ * is asked, and that only the extension makes a document, a value or a refusal.
+ */
+final class YamlClassesTest extends TestCase
+{
+    private const string TEXT = "name: deploy\non: push\nretries: 3\nratio: 0.5\nlive: true\nnothing: ~\n"
+        . "env: &env {REGION: eu}\njobs:\n  - env: *env\n  - 'quoted'\n";
+
+    public function testTheTablesAreTheCrates(): void
+    {
+        $tables = Tables::of('yaml');
+        $limits = new Limits();
+        $options = new Options();
+
+        self::assertSame(
+            [
+                'LIMITS' => $tables['LIMITS'],
+                'MERGE_KEYS' => $tables['MERGE_KEYS'],
+                'VALUES' => $tables['VALUES'],
+            ],
+            [
+                'LIMITS' => ['bytes' => $limits->mostBytes(), 'depth' => $limits->mostDepth()],
+                'MERGE_KEYS' => array_map(static fn(MergeKeys $keys): string => $keys->value, MergeKeys::cases()),
+                'VALUES' => $options->values,
+            ],
+        );
+        self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
+        self::assertSame(Options::VALUES, $options->values);
+    }
+
+    public function testOptionsHoldWhatEachMethodSets(): void
+    {
+        $default = new Options();
+        $set = $default->limits(new Limits()->bytes(10)->depth(2))->values(7)->tags(true)
+            ->mergeKeys(MergeKeys::Plain);
+
+        self::assertSame(
+            [Limits::MOST_BYTES, Limits::MOST_DEPTH, Options::VALUES, false, MergeKeys::Refused],
+            [
+                $default->limits->mostBytes(),
+                $default->limits->mostDepth(),
+                $default->values,
+                $default->tags,
+                $default->mergeKeys,
+            ],
+        );
+        self::assertSame(
+            [10, 2, 7, true, MergeKeys::Plain],
+            [$set->limits->mostBytes(), $set->limits->mostDepth(), $set->values, $set->tags, $set->mergeKeys],
+        );
+    }
+
+    /** @return array<string, array{Closure(): mixed}> */
+    public static function belowZero(): array
+    {
+        return [
+            'bytes' => [static fn(): Limits => new Limits()->bytes(-1)],
+            'a depth' => [static fn(): Limits => new Limits()->depth(-1)],
+            'values' => [static fn(): Options => new Options()->values(-1)],
+        ];
+    }
+
+    /** @param Closure(): mixed $bound */
+    #[DataProvider('belowZero')]
+    public function testABoundBelowZeroIsAValueError(Closure $bound): void
+    {
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('a limit is a count from 0, not -1');
+        $bound();
+    }
+
+    public function testAValueIsReadThroughEachOfItsMethods(): void
+    {
+        $document = Yaml::read(self::TEXT);
+        $root = $document->root();
+
+        self::assertCount(12, $document);
+        self::assertSame(['mapping', 0, null, null], [$root->kind, $root->at, $root->tag, $root->style]);
+        self::assertSame(
+            ['deploy', 'push', 3, 0.5, true, true],
+            [
+                $root->get('name')?->asString(),
+                $root->get('on')?->asString(),
+                $root->get('retries')?->asInt(),
+                $root->get('ratio')?->asFloat(),
+                $root->get('live')?->asBool(),
+                $root->get('nothing')?->isNull(),
+            ],
+        );
+        self::assertSame(
+            [null, null, null, null, false],
+            [
+                $root->asString(),
+                $root->get('ratio')?->asInt(),
+                $root->get('retries')?->asFloat(),
+                $root->get('name')?->asBool(),
+                $root->isNull(),
+            ],
+        );
+        self::assertSame(
+            [null, null, null, null],
+            [$root->get('absent'), $root->item(0), $root->get('jobs')?->item(-1), $root->get('jobs')?->item(2)],
+        );
+        $region = $root->get('jobs')?->item(0)?->get('env')?->get('REGION');
+        self::assertSame(['eu', 'string', Style::Plain], [$region?->value(), $region?->kind, $region?->style]);
+        $quoted = $root->get('jobs')?->item(1);
+        self::assertSame([Style::Single, 113, 113], [$quoted?->style, $quoted?->at, $quoted?->textAt(self::TEXT)]);
+        self::assertSame(
+            [null, 3, 0.5, true, 'push'],
+            [
+                $root->get('nothing')?->value(),
+                $root->get('retries')?->value(),
+                $root->get('ratio')?->value(),
+                $root->get('live')?->value(),
+                $root->get('on')?->value(),
+            ],
+        );
+    }
+
+    public function testAMappingAndASequenceListTheirMembers(): void
+    {
+        $root = Yaml::read(self::TEXT)->root();
+        $mapping = $root->value();
+        $jobs = $root->get('jobs')?->value();
+        self::assertInstanceOf(Mapping::class, $mapping);
+        self::assertInstanceOf(Sequence::class, $jobs);
+
+        self::assertCount(8, $mapping);
+        $members = $mapping->members();
+        self::assertSame(
+            ['name', 'on', 'retries', 'ratio', 'live', 'nothing', 'env', 'jobs'],
+            array_map(static fn(array $member): string => $member[0]->name(), $members),
+        );
+        [$key, $value] = $members[2];
+        self::assertInstanceOf(Key::class, $key);
+        self::assertInstanceOf(Node::class, $value);
+        self::assertSame([22, 3], [$key->at, $value->asInt()]);
+        self::assertSame('deploy', $mapping->get('name')?->asString());
+        self::assertNull($mapping->get('absent'));
+
+        self::assertCount(2, $jobs);
+        $kinds = array_map(static fn(Node $item): string => $item->kind, $jobs->items());
+        self::assertSame(['mapping', 'string'], $kinds);
+        self::assertSame('quoted', $jobs->get(1)?->asString());
+        self::assertNull($jobs->get(2));
+    }
+
+    public function testAnAliasIsTheValueItsAnchorIsOn(): void
+    {
+        $root = Yaml::read(self::TEXT)->root();
+
+        self::assertSame($root->get('env')?->at, $root->get('jobs')?->item(0)?->get('env')?->at);
+    }
+
+    public function testEveryDocumentOfAStreamIsRead(): void
+    {
+        $documents = Yaml::readAll("a: 1\n---\n- b\n", new Options());
+
+        self::assertSame(
+            [1, 'b'],
+            [$documents[0]->root()->get('a')?->asInt(), $documents[1]->root()->item(0)?->asString()],
+        );
+        self::assertSame([], Yaml::readAll("# nothing\n"));
+    }
+
+    public function testATaggedScalarIsReadWhereTagsAreTaken(): void
+    {
+        $node = Yaml::read('password: !secret db_password', new Options()->tags(true))->root()->get('password');
+
+        self::assertSame(['!secret', 'db_password'], [$node?->tag, $node?->asString()]);
+        self::assertSame([10, 18], [$node?->at, $node?->textAt('password: !secret db_password')]);
+    }
+
+    public function testATextThatIsNotUtf8IsRefusedAtItsFirstByteThatIsNoCharacter(): void
+    {
+        $refused = self::refused(static fn(): mixed => Yaml::read("a: 1\nb: \xFF\n"));
+
+        self::assertSame([Reason::Syntax, 'syntax', 8, 2, null], [
+            $refused->reason,
+            $refused->kind(),
+            $refused->at,
+            $refused->textLine,
+            $refused->limit,
+        ]);
+        self::assertSame(Reason::Syntax, $refused->reason());
+        self::assertSame('line 2: the text is not YAML', $refused->getMessage());
+        self::assertSame(
+            'syntax',
+            self::refused(static fn(): mixed => Edit::set("\xFF", ['a'], 1))->kind(),
+        );
+    }
+
+    public function testARefusalHoldsTheBoundTheTextPassed(): void
+    {
+        $small = new Options()->limits(new Limits()->bytes(2));
+        $refused = self::refused(static fn(): mixed => Yaml::read('a: 1', $small));
+
+        self::assertSame([Reason::TooLarge, 2, 1], [$refused->reason, $refused->limit, $refused->textLine]);
+        self::assertSame(
+            [Reason::TooDeep, 1],
+            (static function (): array {
+                $refused = self::refused(
+                    static fn(): mixed => Yaml::read('[[1]]', new Options()->limits(new Limits()->depth(1))),
+                );
+
+                return [$refused->reason, $refused->limit];
+            })(),
+        );
+    }
+
+    public function testARefusalExplainsItselfAsTheCrateDoes(): void
+    {
+        $refused = self::refused(static fn(): mixed => Yaml::read("a: 1\na: 2\n"));
+        $code = Code::declare('ACME_E0010', 422, 'No file', 'Send another.', 'https://acme.example/errors');
+        $explained = self::explained($refused, $code);
+
+        self::assertSame(
+            ['ACME_E0010', 'The YAML says more than this application reads.', 'Give each key of a mapping once.'],
+            [$explained->code->code, $explained->what, $explained->todo],
+        );
+        self::assertSame('line 2: a mapping has a key twice', $explained->detail());
+    }
+
+    public function testAnEditWritesOneScalarOfEachKind(): void
+    {
+        $text = "# kept\na: 1 # here\n";
+
+        self::assertSame(
+            ["# kept\na: null # here\n", "# kept\na: true # here\n", "# kept\na: 2 # here\n", "# kept\na: b # here\n"],
+            array_map(
+                static fn(bool|int|string|null $value): string => Edit::set($text, ['a'], $value),
+                [null, true, 2, 'b'],
+            ),
+        );
+        self::assertSame("# kept\na: 1 # here\nc:\n  d: e\n", Edit::put($text, ['c', 'd'], 'e', new Options()));
+    }
+
+    /** @return array<string, array{Closure(): mixed, class-string, string}> */
+    public static function miswritten(): array
+    {
+        return [
+            'a step that is no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): string => Edit::set('a: 1', [1], 2),
+                TypeError::class,
+                'a step is a string',
+            ],
+            'a step that is not UTF-8' => [
+                static fn(): string => Edit::set('a: 1', ["\xFF"], 2),
+                ValueError::class,
+                'a step is UTF-8',
+            ],
+            'a value that is no scalar' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): string => Edit::put('a: 1', ['a'], 1.5),
+                TypeError::class,
+                'a value is null, a bool, an int or a string',
+            ],
+            'a value that is not UTF-8' => [
+                static fn(): string => Edit::put('a: 1', ['a'], "\xFF"),
+                ValueError::class,
+                'a value is UTF-8',
+            ],
+        ];
+    }
+
+    /**
+     * @param Closure(): mixed $edit
+     * @param class-string<Throwable> $class
+     */
+    #[DataProvider('miswritten')]
+    public function testAnEditOfWhatIsNoStepOrScalarIsRefusedBeforeTheCrateIsAsked(
+        Closure $edit,
+        string $class,
+        string $message,
+    ): void {
+        $this->expectException($class);
+        $this->expectExceptionMessage($message);
+        $edit();
+    }
+
+    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
+    {
+        $classes = [Yaml::class, Edit::class, Document::class, Node::class, Sequence::class, Mapping::class];
+        foreach ([...$classes, Key::class, YamlError::class] as $class) {
+            $scope = self::class;
+            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
+        }
+    }
+
+    /** What making an object of `class` from outside the extension throws, by its message. */
+    private static function made(string $class): string
+    {
+        try {
+            new $class();
+        } catch (Error $refused) {
+            return $refused->getMessage();
+        }
+
+        return 'made';
+    }
+
+    /** `error`, explained as the problem `code`, through the interface alone. */
+    private static function explained(Explain $error, Code $code): \Lunarlight\Problem\Problem
+    {
+        return $error->explain($code);
+    }
+
+    /** @param Closure(): mixed $call */
+    private static function refused(Closure $call): YamlError
+    {
+        try {
+            $call();
+        } catch (YamlError $refused) {
+            return $refused;
+        }
+
+        throw new RuntimeException('it was read');
+    }
+}

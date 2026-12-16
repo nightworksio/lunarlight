@@ -34,6 +34,9 @@
 //!   state a reconnection resumes from;
 //! - `units`: sizes in bytes in decimal and binary units, and lengths of
 //!   time and rates in words, each unit by its own symbol;
+//! - `yaml`: YAML a stranger wrote, read within bounds into the values the
+//!   core schema of YAML 1.2 says it holds, and a file of settings edited
+//!   one scalar at a time with every other byte kept;
 //! - `problem`: a problem that says what happened, what it means and what
 //!   to do, under a code an application declares, written as a problem
 //!   document, folded where it repeats, and how often to try again;
@@ -56,7 +59,7 @@
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
 //! `cbor`, `clock`, `crawl`, `csv`, `glob`, `ip`, `json`, `jsonld`, `named`,
-//! `problem`, `shown`, `sse` or `units`, is glue over its crate, which calls what PHP handed
+//! `problem`, `shown`, `sse`, `units` or `yaml`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
 //! The classes of `redact`, `webhook`, `statement`, `locale`,
@@ -104,7 +107,8 @@ mod bridged;
     feature = "ip",
     feature = "locale",
     feature = "units",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "yaml"
 ))]
 mod cases;
 #[cfg(feature = "cbor")]
@@ -129,10 +133,17 @@ mod csv;
     feature = "secret",
     feature = "sse",
     feature = "units",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "yaml"
 ))]
 mod entries;
-#[cfg(any(feature = "cbor", feature = "glob", feature = "ip", feature = "units"))]
+#[cfg(any(
+    feature = "cbor",
+    feature = "glob",
+    feature = "ip",
+    feature = "units",
+    feature = "yaml"
+))]
 mod enumeration;
 #[cfg(any(
     feature = "backoff",
@@ -153,7 +164,8 @@ mod enumeration;
     feature = "sse",
     feature = "statement",
     feature = "units",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "yaml"
 ))]
 mod failure;
 mod fault;
@@ -186,7 +198,8 @@ mod named;
     feature = "problem",
     feature = "secret",
     feature = "sse",
-    feature = "units"
+    feature = "units",
+    feature = "yaml"
 ))]
 mod number;
 #[cfg(any(
@@ -228,7 +241,8 @@ mod statement;
     feature = "redact",
     feature = "sse",
     feature = "units",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "yaml"
 ))]
 mod thrown;
 #[cfg(any(
@@ -245,3 +259,5 @@ mod units;
 mod version;
 #[cfg(feature = "webhook")]
 mod webhook;
+#[cfg(feature = "yaml")]
+mod yaml;

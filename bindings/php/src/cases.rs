@@ -64,7 +64,8 @@ use crate::failure;
     feature = "glob",
     feature = "ip",
     feature = "units",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "yaml"
 ))]
 /// Registers the enum `T`, with its cases and `methods`, each a method of
 /// its cases.

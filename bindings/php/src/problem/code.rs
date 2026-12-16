@@ -198,7 +198,7 @@ impl Code {
     }
 }
 
-#[cfg(feature = "sse")]
+#[cfg(any(feature = "sse", feature = "yaml"))]
 impl Code {
     /// The crate's code this is.
     pub(crate) const fn held(&self) -> lunarlight_problem::Code {

@@ -404,7 +404,8 @@ there, so no credential is written into the JSON either way.
 | `activitypub`, `forge`, `gateway`, `mail`, `oauth` | package | no | no | no | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | package | no | no | yes | no | package | Formats a test or a tool in any language writes and reads, a report rendered once for each run and a cassette read once for each test, which crossing into the module costs more than. The C ABI carries them for a host that calls C: a recorder asks the host's own client to send through the question loop, and every secret a report or a request holds is lent as a handle. |
 | `egress` | no | no | no | yes | no | package | Where a connection may be made, judged once for each connection, before it is dialled. A host that dials for itself asks the C ABI, its resolver answering through the question loop, as Go's package does; a TypeScript host's `fetch` dials and resolves for itself. A tunnel's proxy head is Rust's alone. |
-| `config`, `yaml` | package | no | no | no | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time. Each package answers the vectors with its own code, and neither binding carries them. |
+| `config` | package | no | no | no | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time. The package answers the vectors with its own code, and no binding carries it. |
+| `yaml` | package | yes | no | no | no | no | Text a person wrote, read once or edited a value at a time, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `sse` | package | yes | no | no | no | no | An event stream is read a chunk at a time as it arrives, and an event written once for each message a server sends, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `ip` | package | yes | no | no | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `named` | package | yes | no | no | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. The macro that finds a name in a closed set is Rust's alone. |
@@ -463,8 +464,8 @@ told of its panics as it would be without it.
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`secret`, `clock`, `cbor`, `named`, `shown`,
   `backoff`, `glob`, `ip`, `units`, `redact`, `webhook`, `statement`,
-  `locale`, `messageformat`, `csv`, `json`, `problem`, `sse`, `crawl`,
-  `jsonld`)
+  `locale`, `messageformat`, `csv`, `json`, `problem`, `sse`, `yaml`,
+  `crawl`, `jsonld`)
   and the parts of one (`webhook-sign`), with one per layer (`base`,
   `values`, `engines`) that turns on the components of that layer it
   carries; the default is all of them. PHP ^8.4.

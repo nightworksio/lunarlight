@@ -145,7 +145,7 @@ impl Problem {
     }
 }
 
-#[cfg(feature = "sse")]
+#[cfg(any(feature = "sse", feature = "yaml"))]
 impl Problem {
     /// The crate's problem, as PHP holds it.
     pub(crate) const fn of(problem: lunarlight_problem::Problem) -> Self {

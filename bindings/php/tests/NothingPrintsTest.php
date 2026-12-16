@@ -116,6 +116,7 @@ use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Unsigned;
 use Lunarlight\Webhook\UnsignedReason;
+use Lunarlight\Yaml;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -561,6 +562,23 @@ final class NothingPrintsTest extends TestCase
                 static fn(): object => Sse\Frame::message(self::SECRET)->comment(self::SECRET)->id('7'),
                 self::SHOWN,
             ],
+            // yaml: what a document holds is behind a method, and a refusal never quotes the text
+            Yaml\YamlError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => Yaml\Yaml::read('[' . self::SECRET)),
+                self::SHOWN,
+            ],
+            Yaml\Limits::class => [static fn(): object => new Yaml\Limits(), self::SHOWN],
+            Yaml\Options::class => [static fn(): object => new Yaml\Options(), self::SHOWN],
+            Yaml\Yaml::class => [null, self::SHOWN],
+            Yaml\Edit::class => [null, self::SHOWN],
+            Yaml\Document::class => [static fn(): object => self::yaml(), self::SHOWN],
+            Yaml\Node::class => [static fn(): object => self::yaml()->root(), self::SHOWN],
+            Yaml\Mapping::class => [static fn(): object => self::yamlMapping(), self::SHOWN],
+            Yaml\Sequence::class => [
+                static fn(): object => self::yamlValue('[' . self::SECRET . ']'),
+                self::SHOWN,
+            ],
+            Yaml\Key::class => [static fn(): object => self::yamlMapping()->members()[0][0], self::SHOWN],
             // units
             Size::class => [null, self::SHOWN],
             Places::class => [static fn(): object => Places::one(), self::SHOWN],
@@ -689,6 +707,34 @@ final class NothingPrintsTest extends TestCase
         }
     }
 
+    /** A document whose one key and its value are the credential. */
+    private static function yaml(): Yaml\Document
+    {
+        return Yaml\Yaml::read(self::SECRET . ': ' . self::SECRET . "\n");
+    }
+
+    /** The mapping of {@see self::yaml()}. */
+    private static function yamlMapping(): Yaml\Mapping
+    {
+        $mapping = self::yamlValue(self::SECRET . ': ' . self::SECRET . "\n");
+        if (!$mapping instanceof Yaml\Mapping) {
+            throw new RuntimeException('the document is a mapping');
+        }
+
+        return $mapping;
+    }
+
+    /** The collection `text` holds. */
+    private static function yamlValue(string $text): object
+    {
+        $value = Yaml\Yaml::read($text)->root()->value();
+        if (!\is_object($value)) {
+            throw new RuntimeException('the document is a collection');
+        }
+
+        return $value;
+    }
+
     /** A problem code, as an application declares one. */
     private static function code(): Problem\Code
     {
@@ -774,6 +820,11 @@ final class NothingPrintsTest extends TestCase
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => new Csv\Writer()->row([self::SECRET, 1]),
             ],
+            'a text that is not YAML' => [static fn(): mixed => Yaml\Yaml::read('[' . self::SECRET)],
+            'a key written twice' => [
+                static fn(): mixed => Yaml\Yaml::read(self::SECRET . ": 1\n" . self::SECRET . ": 2\n"),
+            ],
+            'an edit at no path' => [static fn(): mixed => Yaml\Edit::set('a: 1', [self::SECRET], self::SECRET)],
             'a problem told to wait less than nothing' => [static fn(): mixed => self::problem()->withRetryAfter(-1)],
             'an event id that breaks its line' => [static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")],
             'an event id no header carries' => [static fn(): mixed => Sse\Reconnect::resuming(self::SECRET . ' ')],
