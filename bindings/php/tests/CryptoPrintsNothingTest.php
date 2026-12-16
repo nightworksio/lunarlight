@@ -40,7 +40,7 @@ final class CryptoPrintsNothingTest extends TestCase
      * Every class of crypto the extension registers objects of, as {@see NothingPrintsTest::made()}
      * lists those of the other components.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, non-empty-list<(Closure(): object)|string|null>>
      */
     public static function made(): array
     {
@@ -127,18 +127,18 @@ final class CryptoPrintsNothingTest extends TestCase
                 ),
                 self::SHOWN,
             ],
+            // A JWK holds its key as its `k` member writes it, in base64url.
             Crypto\Jwk::class => [
-                static fn(): object => Crypto\Jwk::readSecret(new Secret(
-                    '{"kty":"oct","k":"' . rtrim(strtr(base64_encode(self::SECRET), '+/', '-_'), '=') . '"}',
-                    'JWK',
-                )),
+                static fn(): object => Crypto\Jwk::readSecret(
+                    new Secret('{"kty":"oct","k":"' . self::k() . '"}', 'JWK'),
+                ),
+                self::k(),
                 self::SHOWN,
             ],
             // A set may hold private keys, and shows how many it holds alone; limits are no secret.
             Crypto\JwkSet::class => [
-                static fn(): object => Crypto\JwkSet::read(
-                    '{"keys":[{"kty":"oct","k":"' . rtrim(strtr(base64_encode(self::SECRET), '+/', '-_'), '=') . '"}]}',
-                ),
+                static fn(): object => Crypto\JwkSet::read('{"keys":[{"kty":"oct","k":"' . self::k() . '"}]}'),
+                self::k(),
                 self::SHOWN,
             ],
             Crypto\Limits::class => [static fn(): object => new Crypto\Limits(), self::SHOWN],
@@ -221,18 +221,11 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(static fn() => new Crypto\Check([])->verify([])),
                 self::SHOWN,
             ],
-            // A password's hash is made of a password and holds its salt and its hash; how it is
-            // made and the bounds it is read within are no secret.
+            // A password's hash is made of a password and holds its salt and its hash, which its
+            // written form writes; how it is made and the bounds it is read within are no secret.
             Crypto\Hashing::class => [static fn(): object => Crypto\Hashing::bcrypt(4), self::SHOWN],
             Crypto\PasswordLimits::class => [static fn(): object => new Crypto\PasswordLimits(), self::SHOWN],
-            Crypto\PasswordHash::class => [
-                static fn(): object => Crypto\PasswordHash::salted(
-                    Crypto\Hashing::bcrypt(4)->belowFloor(),
-                    new Secret(self::SECRET, 'PASSWORD'),
-                    self::AUTH,
-                ),
-                self::SHOWN,
-            ],
+            Crypto\PasswordHash::class => [static fn(): object => self::passwordHash(), ...self::passwordHashParts()],
             Crypto\PasswordError::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => Crypto\PasswordHash::read(self::SECRET),
@@ -297,9 +290,9 @@ final class CryptoPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 
     public function testWhatIsOpenedIsASecretThatPrintsNothing(): void
@@ -325,6 +318,36 @@ final class CryptoPrintsNothingTest extends TestCase
     private static function base64url(string $bytes): string
     {
         return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+    }
+
+    /** The `k` of a JWK of {@see self::SECRET}: it in base64url, without padding. */
+    private static function k(): string
+    {
+        return self::base64url(self::SECRET);
+    }
+
+    /** The bcrypt hash of {@see self::SECRET}, salted with {@see self::AUTH}. */
+    private static function passwordHash(): Crypto\PasswordHash
+    {
+        return Crypto\PasswordHash::salted(
+            Crypto\Hashing::bcrypt(4)->belowFloor(),
+            new Secret(self::SECRET, 'PASSWORD'),
+            self::AUTH,
+        );
+    }
+
+    /**
+     * What no printing may show of {@see self::passwordHash()}: its written form, the salt and the
+     * hash it writes after its cost, each in bcrypt's base64, and the salt's bytes.
+     *
+     * @return list<string>
+     */
+    private static function passwordHashParts(): array
+    {
+        $written = self::passwordHash()->written()->expose();
+        self::assertSame(1, preg_match('/^\$2b\$04\$([.\/A-Za-z0-9]{22})([.\/A-Za-z0-9]{31})$/', $written, $parts));
+
+        return [$written, $parts[1], $parts[2], self::AUTH];
     }
 
     /** A key of 32 bytes that holds {@see self::SHOWN}. */

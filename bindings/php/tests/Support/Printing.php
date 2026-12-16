@@ -19,12 +19,12 @@ use Throwable;
 final class Printing
 {
     /**
-     * That no printing shows `held` of what `made` makes, which is of `class`; or, where `made` is
-     * null, that every public method of `class` is static, so that no object of it is made.
+     * That no printing shows any of `held` of what `made` makes, which is of `class`; or, where `made`
+     * is null, that every public method of `class` is static, so that no object of it is made.
      *
      * @param (Closure(): object)|null $made
      */
-    public static function showsNothing(string $class, ?Closure $made, string $held): void
+    public static function showsNothing(string $class, ?Closure $made, string ...$held): void
     {
         if ($made === null) {
             Assert::assertTrue(class_exists($class), $class);
@@ -45,7 +45,9 @@ final class Printing
         }
         Assert::assertSame($class, $holder::class);
         foreach (self::printed($holder) as $printer => $printed) {
-            Assert::assertStringNotContainsString($held, $printed, $printer);
+            foreach ($held as $each) {
+                Assert::assertStringNotContainsString($each, $printed, $printer);
+            }
         }
     }
 
