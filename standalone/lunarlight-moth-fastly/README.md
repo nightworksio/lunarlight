@@ -7,13 +7,18 @@ S3's and egress through Fastly's dynamic backends.
 A Compute service runs once for each request: Fastly starts the program,
 hands it the request, and ends it once the answer is sent. So `serve`
 does in one call what a host that keeps running does once and then for
-each request: it tells the host which version of its calls the program
-makes, builds the application with the function it is handed, awaits
-its start, reads the request into an `http` crate `Request`, has
-`App::answer` answer it, and sends the
-answer back. It exists where a Compute service runs (`wasm32-wasip1`),
-through the `fastly` crate; anywhere else this crate holds what it hands
-an application, and nothing a program can call.
+each request:
+
+1. it tells the host which version of its calls the program makes;
+2. it builds the application with the function it is handed, and awaits
+   its start;
+3. it reads the request into an `http` crate `Request`;
+4. it has `App::answer` answer it, and
+   sends the answer back.
+
+It exists where a Compute service runs (`wasm32-wasip1`), through the
+`fastly` crate; anywhere else this crate holds what it hands an
+application, and nothing a program can call.
 
 ```rust
 use lunarlight_egress::{Egress, NoResolver, Outward, Policy};
