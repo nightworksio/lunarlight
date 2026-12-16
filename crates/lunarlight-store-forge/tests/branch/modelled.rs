@@ -619,6 +619,9 @@ async fn a_list_whose_query_is_refused_reads_each_value_through_rest() {
         }
         model.refusing_graphql(Some(403));
         assert_eq!(kv.list(&[]).await.unwrap().len(), 2, "{forge:?}");
+        // An answer of no data and no errors says nothing of any file.
+        model.refusing_graphql(Some(200));
+        assert_eq!(kv.list(&[]).await.unwrap().len(), 2, "{forge:?}");
         model.refusing_graphql(Some(502));
         let refused = kv.list(&[]).await.unwrap_err();
         assert_eq!(refused.failed(), FailedKind::Unavailable, "{forge:?}");
