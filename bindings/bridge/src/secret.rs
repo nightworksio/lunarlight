@@ -154,7 +154,7 @@ pub(crate) fn instant(millis: f64, unread: Timestamp) -> Timestamp {
     SignedDuration::try_from_secs_f64(millis / 1000.0)
         .ok()
         .and_then(|since| Timestamp::UNIX_EPOCH.checked_add(since).ok())
-        .unwrap_or(if millis < 0.0 {
+        .unwrap_or(if millis.is_sign_negative() {
             Timestamp::MIN
         } else {
             Timestamp::MAX

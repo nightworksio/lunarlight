@@ -494,6 +494,23 @@ mod tests {
     }
 
     #[test]
+    fn the_words_kept_may_come_to_sixteen_mebibytes_and_no_byte_more() {
+        let kept = Kept {
+            declarations: Vec::new(),
+            bytes: 16_777_216 - 4,
+        };
+        assert_eq!(kept.room(4), Ok(16_777_216));
+        let refused = kept.room(5).unwrap_err();
+        assert_eq!(
+            (refused.kind, refused.message.as_str()),
+            (
+                "request",
+                "the words the bridge keeps would be past 16777216 bytes"
+            )
+        );
+    }
+
+    #[test]
     fn a_declaration_is_kept_once_and_the_same_one_is_the_same_code() {
         let twice = |given: Value| {
             let first = read::<Written>(&given.to_string())
