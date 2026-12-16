@@ -264,7 +264,11 @@ fn relative_json_pointer(text: &str) -> bool {
 fn decimal(text: &str) -> Option<&str> {
     let digits = text.bytes().take_while(u8::is_ascii_digit).count();
     let rest = text.get(digits..)?;
-    (digits == 1 || (digits > 1 && !text.starts_with('0'))).then_some(rest)
+    match digits {
+        0 => None,
+        1 => Some(rest),
+        _ => (!text.starts_with('0')).then_some(rest),
+    }
 }
 
 #[cfg(test)]

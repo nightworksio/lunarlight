@@ -24,6 +24,7 @@ fn a_date_and_a_time_are_rfc_3339_s() {
     assert!(!of("date", "2026-12-15x"));
     assert!(of("time", "00:29:60-23:30") && !of("time", "00:29:60-23:29"));
     assert!(!of("time", "12:00:00.Z") && !of("time", "12:00:00+0100"));
+    assert!(of("time", "12:00:00+23:59") && !of("time", "12:00:00+23:60"));
 }
 
 #[test]
@@ -34,7 +35,7 @@ fn a_duration_takes_its_units_in_order() {
         assert!(of("duration", taken), "{taken}");
     }
     for refused in [
-        "P1Y3D", "PT1H3S", "P1W1D", "P1WT1H", "P", "PT", "P1DT", "P1", "PT1D", "P1H",
+        "P1Y3D", "PT1H3S", "P1W1D", "P1WT1H", "P", "PT", "P1DT", "P1", "PT1D", "P1H", "PD", "PT1HM",
     ] {
         assert!(!of("duration", refused), "{refused}");
     }
@@ -57,4 +58,12 @@ fn a_regex_is_one_a_pattern_takes_within_its_instructions() {
     assert!(of("regex", "^[a-z]+$"));
     assert!(!of("regex", "(?<=a)b"));
     assert_eq!(holds("regex", "a{1000}", 10), Some(false));
+}
+
+#[test]
+fn a_quoted_local_part_takes_past_ascii_with_smtputf8_alone() {
+    assert!(of("idn-email", "\"\u{e9}\"@example.com"));
+    assert!(!of("email", "\"\u{e9}\"@example.com"));
+    assert!(!of("idn-email", "\"\u{7f}\"@example.com"));
+    assert!(of("email", "\"a b\"@example.com"));
 }

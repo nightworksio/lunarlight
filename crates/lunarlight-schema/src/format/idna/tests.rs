@@ -11,6 +11,10 @@ fn an_a_label_is_written_back_as_itself() {
     assert!(!hostname("xn--abc-.example") && !hostname("xn--.example"));
     assert!(idn_domain("b\u{fc}cher.example") && !idn_domain("B\u{fc}cher.example"));
     assert!(!idn_domain(&"\u{e9}".repeat(60)));
+    // Their A-labels are `xn--`, the `a`s, a `-` and three letters: 63
+    // bytes, the most a label holds, and 64.
+    assert!(idn_domain(&format!("{}\u{fc}.example", "a".repeat(55))));
+    assert!(!idn_domain(&format!("{}\u{fc}.example", "a".repeat(56))));
 }
 
 #[test]

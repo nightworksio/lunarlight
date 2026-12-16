@@ -57,7 +57,7 @@ pub(crate) fn idn_hostname(text: &str) -> bool {
             continue;
         }
         let characters: Vec<char> = label.chars().collect();
-        if characters.len() > MOST_LABEL_BYTES || !u_label(&characters) {
+        if characters.get(MOST_LABEL_BYTES).is_some() || !u_label(&characters) {
             return false;
         }
         // A label no longer than DNS takes is written with no count past
