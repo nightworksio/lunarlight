@@ -1,0 +1,22 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/a-link-of-no-text-keeps-the-space-before-it",
+  "input": {
+    "text": "a [](https://example.org/n)",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 24
+      },
+      "last_resort": "cut"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "a https://example.org/n",
+        "html": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/last-resort-link-of-no-text-written-after-one-space",
+  "input": {
+    "text": "a [](https://example.org/n)",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 20
+      },
+      "last_resort": "cut"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "a https://example.or",
+        "html": null
+      },
+      {
+        "body": "g/n",
+        "html": null
+      }
+    ]
+  }
+}
