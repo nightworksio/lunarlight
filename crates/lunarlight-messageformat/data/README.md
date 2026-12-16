@@ -25,7 +25,9 @@ with `&` for `and`, `|` for `or`, and no spaces.
 The samples are CLDR's `@integer` samples, a `/`, and its `@decimal`
 samples, each a list of entries with commas between them, and `…` after it
 where CLDR's list goes on. An entry is a number, or a range written
-`first~last`, as CLDR writes it. At most 8 of each kind are kept; an entry
+`first~last`, as CLDR writes it.
+
+At most 8 of each kind are kept; an entry
 written with an exponent, as `1c6`, is left out, since a number of a message
 has none; and either makes the list go on. The first number of the first
 entry is the first number the category is for.
