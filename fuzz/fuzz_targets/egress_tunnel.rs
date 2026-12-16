@@ -72,10 +72,9 @@ fuzz_target!(|data: &[u8]| {
                 assert_eq!(tunnels.read(&longer), Ok(Some(tunnel.clone())));
                 let written = tunnel.dial().address().map(|one| one.to_canonical());
                 let egress = Egress::new((), Outside, Policy::STANDARD.own([OWN]));
-                let mut judging = std::pin::pin!(egress.tunnelling(tunnel));
-                let waker = std::task::Waker::noop();
-                let mut context = std::task::Context::from_waker(waker);
-                let std::task::Poll::Ready(judged) = judging.as_mut().poll(&mut context) else {
+                let std::task::Poll::Ready(judged) =
+                    lunarlight_testkit::poll_once(egress.tunnelling(tunnel))
+                else {
                     panic!("nothing here waits");
                 };
                 match judged {
