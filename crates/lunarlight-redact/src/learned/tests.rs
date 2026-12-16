@@ -422,7 +422,7 @@ fn past_the_crowded_count_every_live_value_is_still_removed_and_said_once() {
 
 #[test]
 fn the_default_count_of_many_is_four_thousand_and_ninety_six() {
-    assert_eq!(Learned::CROWDED.get(), 4096);
+    assert_eq!(Learned::MANY_VALUES.get(), 4096);
     assert_eq!(Learned::MARGIN, SignedDuration::from_mins(10));
     assert_eq!(Learned::RETAINED, SignedDuration::from_hours(24));
     assert!(format!("{:?}", learned(8)).contains("many: 4096"));
@@ -430,7 +430,7 @@ fn the_default_count_of_many_is_four_thousand_and_ninety_six() {
 
 #[test]
 fn a_learner_says_how_many_are_many_and_every_clone_says_the_same() {
-    assert_eq!(learned(8).many(), Learned::CROWDED);
+    assert_eq!(learned(8).many(), Learned::MANY_VALUES);
     let learned = learned(8).crowded_past(shortest(3));
     assert_eq!(learned.many(), shortest(3));
     learned.keep(&Secret::new(token("Mn1")));

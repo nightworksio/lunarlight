@@ -123,7 +123,6 @@
   "CREDENTIAL_LAST_WORDS": [
     "_pass"
   ],
-  "CROWDED": 4096,
   "DATABASES": [
     "mysql",
     "mysqldump",
@@ -151,6 +150,7 @@
   "LONGEST_SHOWN_NAME": 64,
   "LONGEST_WORD": 15,
   "LOOK": 128,
+  "MANY_VALUES": 4096,
   "MARGIN_SECONDS": 600,
   "MOST_LAYERS": 3,
   "NAME": "private_key",

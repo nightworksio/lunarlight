@@ -48,7 +48,7 @@ fn the_tables_are_the_constants() {
         "GLUED_AFTER": GLUED_AFTER,
         "CREDENTIAL_ENDINGS": CREDENTIAL_ENDINGS,
         "CREDENTIAL_LAST_WORDS": CREDENTIAL_LAST_WORDS,
-        "CROWDED": Learned::CROWDED,
+        "MANY_VALUES": Learned::MANY_VALUES,
         "DATABASES": DATABASES,
         "FULL": FULL,
         "HEADER": HEADER,

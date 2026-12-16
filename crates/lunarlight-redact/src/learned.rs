@@ -216,7 +216,7 @@ impl Learned {
     /// How many values are many unless the caller says otherwise: past it,
     /// every value is still held and removed, and [`Learned::crowded`] says
     /// so once.
-    pub const CROWDED: NonZeroUsize = match NonZeroUsize::new(4096) {
+    pub const MANY_VALUES: NonZeroUsize = match NonZeroUsize::new(4096) {
         Some(many) => many,
         None => NonZeroUsize::MIN,
     };
@@ -226,13 +226,13 @@ impl Learned {
     /// stands for every place its characters are.
     ///
     /// It lets go of no value until it is given a clock, and takes
-    /// [`Learned::CROWDED`] values for many.
+    /// [`Learned::MANY_VALUES`] values for many.
     #[must_use]
     pub fn new(rules: Builder, shortest: NonZeroUsize) -> Self {
         Self(Arc::new(Mutex::new(Held {
             rules,
             shortest,
-            many: Self::CROWDED,
+            many: Self::MANY_VALUES,
             margin: Self::MARGIN,
             retained: Self::RETAINED,
             spelled: false,
@@ -349,7 +349,7 @@ impl Learned {
         }
     }
 
-    /// How many values are many: [`Learned::CROWDED`], or what
+    /// How many values are many: [`Learned::MANY_VALUES`], or what
     /// [`Learned::crowded_past`] set. A caller that reads its own count of
     /// what it handed over warns as it nears this, before
     /// [`Learned::crowded`] says it is past.
