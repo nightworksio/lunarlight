@@ -229,6 +229,11 @@ SHA-256 beside it.
 It is built for no other system: cargo-mutants and cargo-fuzz release
 no build for arm64, so their tiers could not install them there.
 
+A pull request or a push to main that changes the command, its release
+script, the workflow or the lockfile runs the release's dry run: the
+build packed and what a release would hold named, with nothing released,
+so a build a tag needs is known to work before the tag is pushed.
+
 A CI with no action of the kit's runs the command from a wrapper in
 `crates/lunarlight-check/wrappers`, which installs the archive for Linux
 on x86_64, held to the SHA-256 the project pins beside its version,

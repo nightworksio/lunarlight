@@ -9,14 +9,26 @@
 # The release is made by this run's own token, so release.yml, which
 # builds what the components' releases attach, does not run for it.
 #
-# Started by hand, the same is built from the commit chosen and packed,
-# and nothing is released (check-release.sh's DRY_RUN), so a build a
-# release needs is known to work before a tag is pushed.
+# A pull request or a push to main that changes the command, its release
+# script, this workflow or the lockfile runs the dry run alone: the build
+# for Linux on x86_64 packed, and what would be released named, with
+# nothing released (check-release.sh's DRY_RUN), so a build a release
+# needs is known to work before a tag is pushed. Started by hand, every
+# build a release makes is built from the commit chosen, with nothing
+# released either. A tag's push is never held to the paths.
 name: check-release
 
 on:
   push:
+    branches: [main]
     tags: ["check-v*"]
+    paths: &paths
+      - crates/lunarlight-check/**
+      - .github/scripts/check-release.sh
+      - .github/workflows/check-release.yml
+      - Cargo.lock
+  pull_request:
+    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -24,7 +36,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -35,7 +47,24 @@ env:
   DRY_RUN: ${{ github.ref_type != 'tag' && '1' || '' }}
 
 jobs:
+  # The dry run of a pull request or a push to main: the one build, its
+  # archive packed and what a release would hold named, all in one job.
+  dry-run:
+    if: github.event_name == 'pull_request' || github.event_name == 'push' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: built
+        run: .github/scripts/check-release.sh build x86_64-unknown-linux-musl
+      - env:
+          ARCHIVE: ${{ steps.built.outputs.archive }}
+        run: .github/scripts/check-release.sh publish "$(dirname "$ARCHIVE")"
+
   build:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
     name: lunarlight-check for ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -71,6 +100,7 @@ jobs:
   # The release, made once every archive is built, so a tag is released
   # whole or not at all.
   publish:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -12,7 +12,7 @@ WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
 # The workflows every push to main runs, whatever it changes.
 EVERY = ["ci", "codeql", "php", "python", "scorecard", "security", "sonar"]
 # Those a push to main runs only where it changes their paths.
-PATHS = ["check-wrappers", "fuzz", "kit"]
+PATHS = ["check-release", "check-wrappers", "fuzz", "kit"]
 # Those a pushed tag of theirs starts, and no push to a branch.
 TAGGED = {"check-release": ["check-v*"]}
 
@@ -143,6 +143,22 @@ class Filters(unittest.TestCase):
         self.assertIn("crates/lunarlight-doctor", crates)
         wanted = scripts | {f"{crate}/**" for crate in crates} | {"Cargo.toml", "Cargo.lock"}
         self.assertEqual(sorted(wanted - paths), [])
+
+    def test_check_release_s_dry_run_runs_wherever_the_build_a_release_makes_changes(self):
+        """A pull request or a push that changes the command, its release
+        script, the workflow or the lockfile builds and packs it as a
+        release would, releasing nothing; a tag's push is held to no path."""
+        text = (ROOT / ".github/workflows/check-release.yml").read_text()
+        listed = re.search(r"(?m)^    paths: &paths\n((?:      - .*\n)+)", text)
+        self.assertEqual({line.removeprefix("      - ") for line in listed.group(1).splitlines()}, {
+            "crates/lunarlight-check/**", ".github/scripts/check-release.sh",
+            ".github/workflows/check-release.yml", "Cargo.lock"})
+        self.assertRegex(on(ROOT / ".github/workflows/check-release.yml"), r"(?m)^  pull_request:\n    paths: \*paths$")
+        dry_run = re.search(r"(?ms)^  dry-run:\n(.*?)(?=^  \S)", text).group(1)
+        self.assertIn("check-release.sh build x86_64-unknown-linux-musl", dry_run)
+        self.assertIn("check-release.sh publish", dry_run)
+        self.assertNotIn("matrix", dry_run)
+        self.assertIn("DRY_RUN: ${{ github.ref_type != 'tag' && '1' || '' }}", text)
 
 
 if __name__ == "__main__":
