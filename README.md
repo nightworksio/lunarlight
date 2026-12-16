@@ -50,6 +50,10 @@ language carries each.
 > **Status: before 0.1.** Nothing is published. [TODO.md](TODO.md) says
 > what is built and what is being built.
 
+The commands below are for once it is published. Until then, take a crate
+from git, `cargo add lunarlight --git https://github.com/nightworksio/lunarlight`,
+or by path from a clone, and build the rest from a clone as each page says.
+
 - **Rust:** `cargo add lunarlight`, or one crate; [taking a few](.docs/components.md#everything-or-only-what-you-need).
 - **PHP:** `pie install nightworksio/ext-lunarlight`, in [bindings/php](bindings/php/README.md).
 - **TypeScript:** `npm install @nightworksio/lunarlight-redact`, in [bindings/wasm](bindings/wasm/README.md).
