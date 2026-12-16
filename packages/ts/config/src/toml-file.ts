@@ -494,8 +494,10 @@ export class Toml {
         const ending = lineEnd(text);
         // Where the last item's line holds nothing after it but a `,` and a comment, the new item is
         // a line of its own after that line, and the comment stays with the item it is about. A `,`
-        // after the last item follows the new one, as the author ends the array's items.
-        const line = /^[ \t]*(,?)[ \t]*(?:#[^\r\n]*)?\r?\n/u.exec(text.slice(end));
+        // after the last item follows the new one, as the author ends the array's items. The spaces
+        // after a `,` are read only after one, so no run of spaces is split two ways and the pattern
+        // never backtracks.
+        const line = /^[ \t]*(?:(,)[ \t]*)?(?:#[^\r\n]*)?\r?\n/u.exec(text.slice(end));
         if (line !== null) {
             const comma = line[1] === ',';
             const next = end + line[0].length;
