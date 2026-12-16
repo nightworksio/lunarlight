@@ -189,6 +189,50 @@ fn logs(case: &str, input: &Value) -> Value {
     json!({ "ok": written(case, logger.take()) })
 }
 
+/// How many of the records of an `answers/` case, taken in one export, the
+/// collector took of those it answered its `body` of, in JSON.
+fn answers(input: &Value) -> Value {
+    let redactor = Redactor::new("{}", &[]).unwrap();
+    let described = json!({ "service": "answered" }).to_string();
+    let endpoint = endpoint("answers/json/");
+    let records = usize::try_from(input["records"].as_u64().unwrap()).unwrap();
+    let answer = json!({ "status": 200, "headers": [["content-type", "application/json"]] });
+    let answer = answer.to_string();
+    let body = input["body"].as_str().unwrap().as_bytes();
+    let sent = |export: Option<Export>| export.unwrap().records();
+    let taken = match input["signal"].as_str().unwrap() {
+        "traces" => {
+            let tracer = Tracer::new(&described, &endpoint, &redactor).unwrap();
+            let begun = json!({ "name": "sent", "kind": "internal", "parent": null }).to_string();
+            for _ in 0..records {
+                let span = tracer.begin(&begun, &[1; 24], 0.0).unwrap().unwrap();
+                span.end(0.0);
+            }
+            tracer.settle(sent(tracer.take()), &answer, body)
+        }
+        "metrics" => {
+            let described = json!({ "service": "answered", "temporality": "cumulative" });
+            let meter = Meter::new(&described.to_string(), &redactor, 0.0).unwrap();
+            let counter = meter.counter("sent", "", "");
+            for record in 0..records {
+                let told = json!([{ "key": "record", "int": record }]);
+                counter.add(1, &told.to_string()).unwrap();
+            }
+            meter.settle(sent(meter.take(&endpoint, 0.0)), &answer, body)
+        }
+        "logs" => {
+            let logger = Logger::new(&described, &endpoint, &redactor).unwrap();
+            let emitted = json!({ "severity": "info", "body": "sent" }).to_string();
+            for _ in 0..records {
+                logger.emit(&emitted, 0.0).unwrap();
+            }
+            logger.settle(sent(logger.take()), &answer, body)
+        }
+        other => panic!("no signal {other}"),
+    };
+    json!({ "ok": taken.unwrap() })
+}
+
 /// The answer the bridge gives the vector of `case`, in the shape of its
 /// `expect`.
 fn answer(case: &str, input: &Value) -> Value {
@@ -203,6 +247,7 @@ fn answer(case: &str, input: &Value) -> Value {
         Some("traces") => traces(case, input),
         Some("metrics") => metrics(case, input),
         Some("logs") => logs(case, input),
+        Some("answers") => answers(input),
         _ => panic!("{case} is no kind of case trace answers"),
     }
 }
@@ -214,5 +259,5 @@ fn every_trace_vector_is_answered_through_the_bridge() {
         (vector.expect, answer)
     })
     .unwrap();
-    assert_eq!(ran, 91, "vectors/trace holds 91 vectors");
+    assert_eq!(ran, 131, "vectors/trace holds 131 vectors");
 }
