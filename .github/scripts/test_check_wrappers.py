@@ -1,9 +1,11 @@
 """What check-wrappers.py renders of lunarlight-check's wrappers: a job for
-each tier of both, the released command's install left out of each, and an
-expression it cannot render refused rather than run as something else:
+each tier of both, in each case, the released command's install left out
+of each, GitLab's rules read as GitLab reads them, and an expression or a
+rule it cannot read refused rather than run as something else:
 python3 -m unittest discover .github/scripts"""
 import importlib.util
 import pathlib
+import re
 import unittest
 from unittest import mock
 
@@ -37,6 +39,54 @@ class Wrappers(unittest.TestCase):
         _, _, _, steps = check_wrappers.forgejo()[TIERS.index("mutants")]
         self.assertEqual({key: steps[-1][0][key] for key in ("TIER", "BASE", "DEFAULT_BRANCH")},
                          {"TIER": "mutants", "BASE": check_wrappers.ZEROS, "DEFAULT_BRANCH": "main"})
+
+    def test_each_case_has_a_job_for_each_tier(self):
+        for reader, cases in ((check_wrappers.gitlab, check_wrappers.GITLAB_CASES),
+                              (check_wrappers.forgejo, check_wrappers.FORGEJO_CASES)):
+            self.assertEqual(len(cases), 2)
+            for case in cases:
+                with self.subTest(wrapper=reader.__name__, case=case):
+                    self.assertEqual([tier for tier, _, _, _ in reader(case)], TIERS)
+
+    def test_a_change_asked_to_be_merged_is_held_against_the_default_branch_s_commit(self):
+        _, _, variables, _ = check_wrappers.gitlab("a merge request")[TIERS.index("mutants")]
+        self.assertEqual((variables["CI_PIPELINE_SOURCE"], variables["CI_MERGE_REQUEST_DIFF_BASE_SHA"]),
+                         ("merge_request_event", check_wrappers.PARENT))
+        _, _, _, steps = check_wrappers.forgejo("a pull request")[TIERS.index("mutants")]
+        self.assertEqual(steps[-1][0]["BASE"], check_wrappers.PARENT)
+
+    def test_no_job_but_mutants_reads_the_event(self):
+        """So the other jobs are run in the first push alone."""
+        self.assertEqual(check_wrappers.EVENTFUL, ["mutants"])
+        for reader, cases in ((check_wrappers.gitlab, check_wrappers.GITLAB_CASES),
+                              (check_wrappers.forgejo, check_wrappers.FORGEJO_CASES)):
+            first, *others = [reader(case) for case in cases]
+            for index, (tier, _, _, steps) in enumerate(first):
+                if tier in check_wrappers.EVENTFUL:
+                    continue
+                with self.subTest(wrapper=reader.__name__, tier=tier):
+                    # Forgejo's one script for every tier reads the base in
+                    # the mutants tier's branch alone.
+                    text = re.sub(r'(?ms)^if \[ "\$TIER" = mutants \]; then\n.*?^fi\n', "", scripts(steps))
+                    self.assertNotRegex(text, r"BASE|CI_MERGE_REQUEST|CI_COMMIT_BEFORE_SHA|github\.event")
+                    for other in others:
+                        self.assertEqual(scripts(other[index][3]), scripts(steps))
+
+    def test_gitlab_runs_a_merge_request_s_pipeline_and_a_branch_s_with_none_open(self):
+        rules = check_wrappers.yaml.safe_load((check_wrappers.WRAPPERS / "gitlab.yml").read_text())["workflow"]["rules"]
+        runs = check_wrappers.runs
+        self.assertTrue(runs(rules, {"CI_PIPELINE_SOURCE": "merge_request_event"}))
+        self.assertTrue(runs(rules, {"CI_PIPELINE_SOURCE": "push", "CI_COMMIT_BRANCH": "feature"}))
+        self.assertFalse(runs(rules, {"CI_PIPELINE_SOURCE": "push", "CI_COMMIT_BRANCH": "feature",
+                                      "CI_OPEN_MERGE_REQUESTS": "group/project!1"}))
+        self.assertFalse(runs(rules, {"CI_PIPELINE_SOURCE": "push", "CI_COMMIT_TAG": "v1"}))
+        for case in check_wrappers.GITLAB_CASES:
+            with self.subTest(case=case):
+                self.assertTrue(runs(rules, check_wrappers.GITLAB_CASES[case]))
+
+    def test_a_rule_it_cannot_read_is_refused(self):
+        with self.assertRaisesRegex(SystemExit, "cannot read: \\$CI_COMMIT_BRANCH =~ /main/"):
+            check_wrappers.runs([{"if": "$CI_COMMIT_BRANCH =~ /main/"}], {})
 
     def test_an_expression_it_cannot_render_is_refused(self):
         with self.assertRaisesRegex(SystemExit, "cannot render: secrets.TOKEN"):

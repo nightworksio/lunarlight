@@ -174,13 +174,17 @@
 //!   `.forgejo/workflows/`;
 //! - `gitlab.yml` is a file a project's `.gitlab-ci.yml` includes by the
 //!   commit of Lunarlight it pins, whose jobs hand GitLab their Code
-//!   Quality reports.
+//!   Quality reports, run in a merge request's pipeline and in a branch's
+//!   where no merge request is open.
 //!
 //! A job whose push is a branch's first, with no commit before it, mutates
 //! its change since the default branch. Lunarlight's `check-wrappers`
 //! workflow runs every job of both over the kit's Rust project in
 //! `examples/ci`, in the image they name, with the command built from the
 //! commit in place of the release.
+//!
+//! It runs each as a branch's first push, and the mutants job as a GitLab
+//! merge request and a Forgejo pull request too.
 //!
 //! # Presets
 //!

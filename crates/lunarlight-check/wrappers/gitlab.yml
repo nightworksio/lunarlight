@@ -23,6 +23,17 @@
 #       TIER: vectors
 #     script:
 #       - lunarlight-check vectors --runner "<runner>" --code-quality gl-code-quality.json -- <component>...
+#
+# The jobs run in a merge request's pipeline, and in a branch's where no
+# merge request is open for it, so a push to a branch with one runs them
+# once. A project's own `workflow:` takes the place of this one.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
 variables:
   LUNARLIGHT_CHECK_VERSION: "0.0.0"
   LUNARLIGHT_CHECK_SHA256: "the SHA-256 the release lists for the archive"

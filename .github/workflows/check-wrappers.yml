@@ -1,7 +1,9 @@
 # Runs every job of lunarlight-check's Forgejo and GitLab wrappers over the
-# kit's Rust project in examples/ci, as a branch's first push, in the image
-# both wrappers name, with the command built from this commit standing in
-# for the released one (check-wrappers.py). One job, run only where what
+# kit's Rust project in examples/ci, as a branch's first push, and the
+# mutants job, which reads the event, as a GitLab merge request and a
+# Forgejo pull request too, in the image both wrappers name, with the
+# command built from this commit standing in for the released one
+# (check-wrappers.py). One job, run only where what
 # the command is built from changes: the command and its wrappers, the
 # kit's scripts and the manifest of pins it carries, the crates it depends
 # on and the lockfile, or the project. Each run builds the project's tools

@@ -5,7 +5,7 @@ whose commands do not run fails here before a project includes it.
 
 usage: check-wrappers.py [--print] <wrapper>... [--tier <tier>]...
   <wrapper> is forgejo or gitlab. --tier runs those tiers alone. --print
-  writes each job's script and runs none.
+  writes each job's script, in each case, and runs none.
 
 Each job is the shell its CI would run, rendered from the wrapper itself:
 GitLab's variables, before_script and script, and Forgejo's steps for each
@@ -19,7 +19,11 @@ The project is copied out of the tree and made a repository whose first
 commit is empty and is its remote's default branch, and every job is run
 as a branch's first push, with a commit before it of all zeros: the
 mutants job finds its base by the default branch, and mutates the whole
-project.
+project. The job that reads the event, mutants, is run again as a change
+asked to be merged into the default branch: a GitLab merge request, whose
+base is its target's commit, and a Forgejo pull request, whose base is
+the same. GitLab's pipeline runs where the wrapper's `workflow: rules:`
+say it does, read here, so a case those rules pass over runs no job.
 """
 import os
 import pathlib
@@ -43,11 +47,41 @@ DEFAULT_BRANCH = "main"
 INSTALL_FIRST = re.compile(r'^if \[ "\$\(uname -m\)" != x86_64 \]')
 INSTALL_LAST = "cp /tmp/lunarlight-check/lunarlight-check /usr/local/bin/"
 
-# What each expression of the Forgejo wrapper stands for on a branch's
-# first push.
-EXPRESSIONS = {
-    "github.event.pull_request.base.sha || github.event.before": ZEROS,
-    "github.event.repository.default_branch": DEFAULT_BRANCH,
+# What stands for the commit of the default branch the change is made
+# against, which is the project's first and is known once it is made.
+PARENT = "<the default branch's commit>"
+FIRST_PUSH = "a branch's first push"
+# The tiers whose jobs read the event, which are run in every case; the
+# others in the first push alone.
+EVENTFUL = ["mutants"]
+
+# What GitLab says of each case, beside the wrapper's own variables.
+GITLAB_CASES = {
+    FIRST_PUSH: {
+        "CI_PIPELINE_SOURCE": "push",
+        "CI_COMMIT_BRANCH": "first-push",
+        "CI_COMMIT_BEFORE_SHA": ZEROS,
+        "CI_DEFAULT_BRANCH": DEFAULT_BRANCH,
+    },
+    "a merge request": {
+        "CI_PIPELINE_SOURCE": "merge_request_event",
+        "CI_MERGE_REQUEST_DIFF_BASE_SHA": PARENT,
+        "CI_COMMIT_BEFORE_SHA": ZEROS,
+        "CI_DEFAULT_BRANCH": DEFAULT_BRANCH,
+    },
+}
+
+# What each expression of the Forgejo wrapper stands for in each case, and
+# the event the case is.
+FORGEJO_CASES = {
+    FIRST_PUSH: ("push", {
+        "github.event.pull_request.base.sha || github.event.before": ZEROS,
+        "github.event.repository.default_branch": DEFAULT_BRANCH,
+    }),
+    "a pull request": ("pull_request", {
+        "github.event.pull_request.base.sha || github.event.before": PARENT,
+        "github.event.repository.default_branch": DEFAULT_BRANCH,
+    }),
 }
 
 
@@ -64,18 +98,43 @@ def without_install(lines):
     return lines[:start] + lines[end + 1:]
 
 
-def gitlab():
-    """Each job of the GitLab wrapper: its name, its variables and its
-    script."""
+def holds(condition, variables):
+    """Whether a rule's `if:` holds of `variables`: each of its terms,
+    joined by `&&`, a variable that is set or one compared with a string. A
+    condition of any other form fails the run, so a rule that gains one is
+    not read as something else."""
+    for term in condition.split("&&"):
+        found = re.fullmatch(r'\s*\$(\w+)\s*(?:==\s*"([^"]*)"\s*)?', term)
+        if found is None:
+            raise SystemExit(f"check-wrappers: the GitLab wrapper has a rule this cannot read: {condition}")
+        value = variables.get(found.group(1), "")
+        if (value != found.group(2)) if found.group(2) is not None else not value:
+            return False
+    return True
+
+
+def runs(rules, variables):
+    """Whether GitLab runs a pipeline its `workflow: rules:` hold to: the
+    first rule whose `if:` holds says, and where none holds it runs none."""
+    for rule in rules:
+        if holds(rule["if"], variables):
+            return rule.get("when", "always") != "never"
+    return False
+
+
+def gitlab(case=FIRST_PUSH):
+    """Each job of the GitLab wrapper in `case`: its name, its variables
+    and its script; none where its rules run no pipeline."""
     wrapper = yaml.safe_load((WRAPPERS / "gitlab.yml").read_text())
     hidden = wrapper[".lunarlight-check"]
+    if not runs(wrapper["workflow"]["rules"], GITLAB_CASES[case]):
+        return []
     jobs = []
     for name, job in wrapper.items():
         if not isinstance(job, dict) or job.get("extends") != ".lunarlight-check":
             continue
         variables = {
-            "CI_COMMIT_BEFORE_SHA": ZEROS,
-            "CI_DEFAULT_BRANCH": DEFAULT_BRANCH,
+            **GITLAB_CASES[case],
             **wrapper["variables"],
             **hidden["variables"],
         }
@@ -86,26 +145,33 @@ def gitlab():
     return jobs
 
 
-def rendered(text, entry):
-    """`text` with each expression of the Forgejo wrapper put in."""
+def rendered(text, entry, case=FIRST_PUSH):
+    """`text` with each expression of the Forgejo wrapper put in, as `case`
+    has it."""
+    expressions = FORGEJO_CASES[case][1]
     def put(found):
         expression = found.group(1).strip()
         if expression.startswith("matrix."):
             return str(entry.get(expression.removeprefix("matrix."), ""))
-        if expression in EXPRESSIONS:
-            return EXPRESSIONS[expression]
+        if expression in expressions:
+            return expressions[expression]
         raise SystemExit(f"check-wrappers: the Forgejo wrapper has an expression this cannot render: {expression}")
     return re.sub(r"\$\{\{(.*?)\}\}", put, text)
 
 
-def forgejo():
-    """Each job of the Forgejo wrapper's matrix: its name, its variables and
-    its steps' scripts, each run by bash, the shell the runner takes."""
+def forgejo(case=FIRST_PUSH):
+    """Each job of the Forgejo wrapper's matrix in `case`: its name, its
+    variables and its steps' scripts, each run by bash, the shell the
+    runner takes; none where the wrapper is not started by the case's
+    event."""
     wrapper = yaml.safe_load((WRAPPERS / "forgejo.yml").read_text())
+    # YAML 1.1, which PyYAML reads, takes the key `on` for true.
+    if FORGEJO_CASES[case][0] not in wrapper.get("on", wrapper.get(True)):
+        return []
     job = wrapper["jobs"]["check"]
     jobs = []
     for entry in job["strategy"]["matrix"]["include"]:
-        variables = {key: rendered(str(value), entry) for key, value in wrapper["env"].items()}
+        variables = {key: rendered(str(value), entry, case) for key, value in wrapper["env"].items()}
         steps = []
         for step in job["steps"]:
             if "run" not in step:
@@ -116,8 +182,8 @@ def forgejo():
                 if [line for line in lines if line.strip() not in ("", "set -eu")]:
                     raise SystemExit("check-wrappers: the Forgejo step that installs the command does more")
                 continue
-            env = {key: rendered(str(value), entry) for key, value in step.get("env", {}).items()}
-            steps.append((env, rendered("\n".join(lines), entry)))
+            env = {key: rendered(str(value), entry, case) for key, value in step.get("env", {}).items()}
+            steps.append((env, rendered("\n".join(lines), entry, case)))
         jobs.append((entry["tier"], f"lunarlight-check {entry['tier']}", variables, steps))
     return jobs
 
@@ -161,29 +227,37 @@ def main(arguments):
     tiers = [arguments[index + 1] for index, argument in enumerate(arguments) if argument == "--tier"]
     wrappers = [argument for index, argument in enumerate(arguments)
                 if argument != "--tier" and (index == 0 or arguments[index - 1] != "--tier")]
-    readers = {"forgejo": forgejo, "gitlab": gitlab}
+    readers = {"forgejo": (forgejo, FORGEJO_CASES), "gitlab": (gitlab, GITLAB_CASES)}
     if not wrappers or any(wrapper not in readers for wrapper in wrappers):
         raise SystemExit(__doc__.split("\n\n")[1])
     failed = []
     with tempfile.TemporaryDirectory(prefix="check-wrappers-") as scratch:
         scratch = pathlib.Path(scratch)
         target = scratch / "target"
-        for wrapper in wrappers:
-            for tier, name, variables, steps in readers[wrapper]():
+        for wrapper, case, tier, name, variables, steps in (
+                (wrapper, case, *job) for wrapper in wrappers for case in readers[wrapper][1]
+                for job in readers[wrapper][0](case)):
                 if tiers and tier not in tiers:
                     continue
                 if wrapper == "gitlab":
                     steps = [({}, "\n".join(steps))]
+                name = f"{name}, as {case}"
                 if printing:
                     print(f"# {wrapper}: {name}")
                     print("".join(f"# {key}={value}\n" for key, value in variables.items()), end="")
                     for env, script in steps:
                         print("".join(f"# {key}={value}\n" for key, value in env.items()) + script + "\n")
                     continue
+                if case != FIRST_PUSH and tier not in EVENTFUL:
+                    continue
                 print(f"::group::{wrapper}: {name}", flush=True)
-                directory = scratch / wrapper / tier
+                directory = scratch / wrapper / case.replace(" ", "-").replace("'", "") / tier
                 directory.mkdir(parents=True)
                 checked = project(directory)
+                parent = git(checked, "rev-parse", DEFAULT_BRANCH)
+                variables = {key: value.replace(PARENT, parent) for key, value in variables.items()}
+                steps = [({key: value.replace(PARENT, parent) for key, value in env.items()}, script.replace(PARENT, parent))
+                         for env, script in steps]
                 path_file = directory / "path"
                 path_file.touch()
                 passed = True

@@ -238,7 +238,9 @@ of its own; on a runner of another machine the job stops, saying so.
 `forgejo.yml` is the workflow a project copies into
 `.forgejo/workflows/`, and `gitlab.yml` the file a project's
 `.gitlab-ci.yml` includes by the commit of Lunarlight it pins; its jobs
-write `--code-quality` reports, which GitLab shows on a merge request.
+write `--code-quality` reports, which GitLab shows on a merge request,
+and run in a merge request's pipeline and in a branch's where no merge
+request is open.
 
 The configurations of the tools, for a project to extend, are in
 `crates/lunarlight-check/presets`, which is the npm package
@@ -251,8 +253,11 @@ The configurations of the tools, for a project to extend, are in
   `LUNARLIGHT_CHECK_VERSION` in a wrapper with each `check-v` release.
 
 The `check-wrappers` workflow runs every job of both wrappers over the
-kit's Rust project in `examples/ci`, as a branch's first push, with the
-command built from the commit in place of the release. It runs wherever
+kit's Rust project in `examples/ci`, as a branch's first push, and the
+mutants job as a GitLab merge request and a Forgejo pull request too,
+with the command built from the commit in place of the release.
+
+It runs wherever
 what the command is built from changes: the command and its wrappers,
 the scripts and pins it carries, the crates it depends on, the lockfile,
 or that project.
