@@ -74,6 +74,19 @@
 //! other found, cargo-deny and cargo-audit held to their pins. It asks the
 //! network.
 //!
+//! ## secrets
+//!
+//! ```text
+//! lunarlight-check secrets [--log-opts <options>]
+//! ```
+//!
+//! No secret in any commit: gitleaks, held to its pin, over the history of
+//! the repository the project is in, by the project's `.gitleaks.toml`
+//! where it has one, what it finds redacted, by the kit's
+//! `kit-secrets.sh`, the script the kit's secrets action runs, which the
+//! command carries. `--log-opts` narrows the commits read, as `git log`
+//! takes them, such as `origin/main..HEAD`.
+//!
 //! ## The pins
 //!
 //! A tool the manifest of pins names is held to the version pinned there
@@ -106,6 +119,7 @@ mod kit;
 mod manifest;
 mod mutants;
 mod options;
+mod secrets;
 mod smoke;
 mod suite;
 mod supply_chain;
@@ -125,6 +139,7 @@ pub use kit::Kit;
 pub use manifest::{KIT, Manifest, ManifestError, Pin};
 pub use mutants::{MUTATE, Mutants, mutants};
 pub use options::{Options, Tier, USAGE, options};
+pub use secrets::{Secrets, secrets};
 pub use smoke::{NAME, Smoke, smoke};
 pub use suite::{SUITE, Test, test};
 pub use supply_chain::supply_chain;
@@ -186,6 +201,7 @@ fn checked<S: AsRef<str>>(
         Tier::Coverage(asked) => coverage(&tools, &manifest, &unpacked(variables)?, asked),
         Tier::Mutants(asked) => mutants(&tools, &manifest, &unpacked(variables)?, asked),
         Tier::SupplyChain => supply_chain(&tools, &manifest, &unpacked(variables)?),
+        Tier::Secrets(asked) => secrets(&tools, &manifest, &unpacked(variables)?, asked),
     };
     write(out, "the standard output", report.text())?;
     let job = Job::read(variables);

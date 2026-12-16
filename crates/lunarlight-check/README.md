@@ -76,6 +76,19 @@ kit's `advisories.sh`, which the command carries. Both run whatever the
 other found, cargo-deny and cargo-audit held to their pins. It asks the
 network.
 
+### secrets
+
+```text
+lunarlight-check secrets [--log-opts <options>]
+```
+
+No secret in any commit: gitleaks, held to its pin, over the history of
+the repository the project is in, by the project's `.gitleaks.toml`
+where it has one, what it finds redacted, by the kit's
+`kit-secrets.sh`, the script the kit's secrets action runs, which the
+command carries. `--log-opts` narrows the commits read, as `git log`
+takes them, such as `origin/main..HEAD`.
+
 ### The pins
 
 A tool the manifest of pins names is held to the version pinned there

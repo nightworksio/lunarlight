@@ -2,7 +2,7 @@
 
 use lunarlight_named::{Budget, nearest};
 
-use crate::{Coverage, Mutants, Smoke, Test};
+use crate::{Coverage, Mutants, Secrets, Smoke, Test};
 
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
@@ -12,10 +12,18 @@ pub const USAGE: &str =
   test [-- <command>...]
   coverage [--floor <percent>] [--report <file>] [-- <command>...]
   mutants [--base <commit>] [-- <command> <argument>...]
-  supply-chain";
+  supply-chain
+  secrets [--log-opts <options>]";
 
 /// The tiers this checks.
-const TIERS: [&str; 5] = ["smoke", "test", "coverage", "mutants", "supply-chain"];
+const TIERS: [&str; 6] = [
+    "smoke",
+    "test",
+    "coverage",
+    "mutants",
+    "supply-chain",
+    "secrets",
+];
 
 /// The options every tier takes.
 const COMMON: [&str; 2] = ["--manifest", "--sarif"];
@@ -47,6 +55,8 @@ pub enum Tier {
     /// What the project builds with: its bans, licences, sources and
     /// advisories.
     SupplyChain,
+    /// No secret in any commit.
+    Secrets(Secrets),
 }
 
 impl Tier {
@@ -62,6 +72,7 @@ impl Tier {
             "coverage" => Some(Self::Coverage(Coverage::default())),
             "mutants" => Some(Self::Mutants(Mutants::default())),
             "supply-chain" => Some(Self::SupplyChain),
+            "secrets" => Some(Self::Secrets(Secrets::default())),
             _ => None,
         }
     }
@@ -75,6 +86,7 @@ impl Tier {
             Self::Coverage(_) => "coverage",
             Self::Mutants(_) => "mutants",
             Self::SupplyChain => "supply-chain",
+            Self::Secrets(_) => "secrets",
         }
     }
 
@@ -86,6 +98,7 @@ impl Tier {
             Self::Coverage(_) => &["--floor", "--report", "--"],
             Self::Mutants(_) => &["--base", "--"],
             Self::SupplyChain => &[],
+            Self::Secrets(_) => &["--log-opts"],
         }
     }
 
@@ -102,6 +115,14 @@ impl Tier {
             (Self::Coverage(coverage), "--floor") => coverage.floor = floor(words.next())?,
             (Self::Coverage(coverage), "--report") => {
                 coverage.report = file(option, words.next())?;
+            }
+            (Self::Secrets(secrets), "--log-opts") => {
+                secrets.log_opts = Some(
+                    words
+                        .next()
+                        .map(str::to_owned)
+                        .ok_or_else(|| format!("--log-opts names no commits\n{USAGE}"))?,
+                );
             }
             (Self::Mutants(mutants), "--base") => {
                 mutants.base = Some(
@@ -121,19 +142,20 @@ impl Tier {
     }
 
     /// The tier with `rest`, every word after `--`, or why it cannot be
-    /// read: a tier but smoke, whose own checks run beside them, is handed
-    /// at least one, since commands put in place of its own that are none
-    /// prove nothing.
+    /// read: supply-chain and secrets take none, and a tier but smoke,
+    /// whose own checks run beside them, is handed at least one, since
+    /// commands put in place of its own that are none prove nothing.
     fn rest(&mut self, rest: Vec<String>) -> Result<(), String> {
-        if rest.is_empty() && !matches!(self, Self::Smoke(_)) {
-            return Err(empty(self.name()));
-        }
+        let name = self.name();
         match self {
+            Self::SupplyChain | Self::Secrets(_) => {
+                return Err(format!("`{name}` takes no command\n{USAGE}"));
+            }
             Self::Smoke(smoke) => smoke.commands = rest,
+            _ if rest.is_empty() => return Err(empty(name)),
             Self::Test(test) => test.commands = rest,
             Self::Coverage(coverage) => coverage.commands = rest,
             Self::Mutants(mutants) => mutants.command = rest,
-            Self::SupplyChain => return Err(format!("`supply-chain` takes no command\n{USAGE}")),
         }
         Ok(())
     }

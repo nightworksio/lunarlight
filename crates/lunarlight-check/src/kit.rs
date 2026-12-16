@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Each script the command carries, by its name in `.github/scripts`, the
 /// directory a script finds the others in.
-const SCRIPTS: [(&str, &str); 5] = [
+const SCRIPTS: [(&str, &str); 6] = [
     (
         "advisories.sh",
         include_str!("../../../.github/scripts/advisories.sh"),
@@ -23,6 +23,10 @@ const SCRIPTS: [(&str, &str); 5] = [
     (
         "kit-diff.sh",
         include_str!("../../../.github/scripts/kit-diff.sh"),
+    ),
+    (
+        "kit-secrets.sh",
+        include_str!("../../../.github/scripts/kit-secrets.sh"),
     ),
     (
         "bounded.sh",

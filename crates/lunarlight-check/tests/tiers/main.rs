@@ -9,6 +9,8 @@ mod mutants;
 #[cfg(test)]
 mod project;
 #[cfg(test)]
+mod secrets;
+#[cfg(test)]
 mod suite;
 #[cfg(test)]
 mod supply_chain;

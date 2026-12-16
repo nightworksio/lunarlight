@@ -170,6 +170,8 @@ kit runs it.
   bound of memory, and names each mutant missed or timed out.
 - `supply-chain` runs `cargo deny --locked check bans licenses sources`
   and `advisories.sh` over every lockfile git tracks.
+- `secrets` runs gitleaks over the history, or the commits `--log-opts`
+  names, by `kit-secrets.sh`, the script the kit's secrets action runs.
 
 Each check runs whatever the one before it found. A tool the kit's
 `.github/tools.json` pins is held to its pinned version before it runs;
