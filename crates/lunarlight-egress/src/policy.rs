@@ -14,13 +14,21 @@ use crate::pin::Pin;
 ///
 /// One value for all of it, so that what an application may reach is read in
 /// one place. Its fields are public: a policy is usually written as
-/// `Policy { total, ..Policy::STANDARD }`. [`Egress`](crate::Egress) holds a
+/// `Policy { connect, ..Policy::STANDARD }`. [`Egress`](crate::Egress) holds a
 /// request to what is decided before it is sent, and the adapter that sends
 /// it keeps the rest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Policy {
     /// How long a connection may take to open, its TLS handshake included.
     pub connect: Timeout,
+    /// How long a request may go with nothing coming back once it is sent:
+    /// until the head of its answer, its own body sent meanwhile, and
+    /// between two parts of the answer's body.
+    ///
+    /// A service that goes quiet is given up on before the
+    /// [`total`](Self::total) has run out. It is a [`Timeout`], so it is
+    /// never missing and never none.
+    pub idle: Timeout,
     /// How long a request may take, from sending it to the end of its
     /// answer. A redirect that is followed is a request of its own.
     pub total: Timeout,
@@ -102,6 +110,7 @@ impl Policy {
     /// on the word of the public authorities, with no redirect followed.
     pub const STANDARD: Self = Self {
         connect: Timeout::seconds::<10>(),
+        idle: Timeout::seconds::<30>(),
         total: Timeout::seconds::<30>(),
         body_most: Self::BODY,
         proxy: Proxy::Direct,
@@ -115,6 +124,26 @@ impl Policy {
         identity: None,
         own: Vec::new(),
     };
+
+    /// The policy with a request let go `idle` with nothing coming back,
+    /// as [`idle`](Self::idle) says.
+    #[must_use]
+    pub fn idle(self, idle: Timeout) -> Self {
+        Self { idle, ..self }
+    }
+
+    /// The longest a request waits for any one part of its answer: the
+    /// [`idle`](Self::idle), or the [`total`](Self::total) where it is
+    /// shorter, as no part may take longer than the whole. It is for an
+    /// adapter whose host waits for each part on a timer of its own.
+    #[must_use]
+    pub fn longest_wait(&self) -> Timeout {
+        if self.total.get() < self.idle.get() {
+            self.total
+        } else {
+            self.idle
+        }
+    }
 
     /// The policy with a request let lead where `outward` says.
     ///
@@ -403,6 +432,7 @@ mod tests {
             Policy::default(),
             Policy {
                 connect: Timeout::new(Duration::from_secs(10)).unwrap(),
+                idle: Timeout::new(Duration::from_secs(30)).unwrap(),
                 total: Timeout::new(Duration::from_secs(30)).unwrap(),
                 body_most: 33_554_432,
                 proxy: Proxy::Direct,
@@ -417,6 +447,39 @@ mod tests {
                 own: Vec::new(),
             }
         );
+    }
+
+    #[test]
+    fn setting_the_idle_changes_nothing_else() {
+        let minute = Timeout::seconds::<60>();
+        let policy = Policy {
+            redirects: 3,
+            ..Policy::STANDARD
+        };
+        assert_eq!(
+            policy.clone().idle(minute),
+            Policy {
+                idle: minute,
+                ..policy
+            }
+        );
+    }
+
+    #[test]
+    fn the_longest_wait_is_the_idle_or_a_shorter_total() {
+        let seconds = |seconds| Timeout::new(Duration::from_secs(seconds)).unwrap();
+        let waits = |idle, total| {
+            Policy {
+                idle: seconds(idle),
+                total: seconds(total),
+                ..Policy::STANDARD
+            }
+            .longest_wait()
+        };
+        assert_eq!(waits(30, 30), seconds(30));
+        assert_eq!(waits(30, 10), seconds(10));
+        assert_eq!(waits(30, 31), seconds(30));
+        assert_eq!(Policy::STANDARD.longest_wait(), seconds(30));
     }
 
     #[test]
