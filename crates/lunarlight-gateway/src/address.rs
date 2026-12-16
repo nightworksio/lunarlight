@@ -3,7 +3,7 @@
 
 use lunarlight_http::HostName;
 use lunarlight_http::base::has_login;
-use url::{Host, Url};
+use lunarlight_url::{Host, Position, Url};
 
 use crate::error::{Error, Reason};
 
@@ -19,6 +19,18 @@ pub(crate) fn wss(text: &str) -> Result<Url, Error> {
         .ok()
         .filter(|url| url.scheme() == "wss" && url.host().is_some() && !has_login(text))
         .ok_or_else(|| Error::new(Reason::Url))
+}
+
+/// The text of `url` with the query `query`, or with none, and the rest of
+/// it as it is. The query is one a URL was read with, so it is written as
+/// it is: nothing in it is escaped again.
+pub(crate) fn queried(url: &Url, query: Option<&str>) -> String {
+    let before = url.expose_slice(..Position::AfterPath).unwrap_or_default();
+    let after = url.expose_slice(Position::AfterQuery..).unwrap_or_default();
+    match query {
+        Some(query) => format!("{before}?{query}{after}"),
+        None => format!("{before}{after}"),
+    }
 }
 
 /// Whether `url` is on a host that is one of `domains` or under one: a
@@ -71,6 +83,19 @@ mod tests {
                 "{refused}"
             );
         }
+    }
+
+    #[test]
+    fn a_query_is_written_in_place_of_any_other_and_the_rest_kept() {
+        let url = wss("wss://gateway.discord.gg/a?old#f").unwrap();
+        assert_eq!(
+            queried(&url, Some("v=10&encoding=json")),
+            "wss://gateway.discord.gg/a?v=10&encoding=json#f"
+        );
+        assert_eq!(queried(&url, None), "wss://gateway.discord.gg/a#f");
+        let bare = wss("wss://gateway.discord.gg").unwrap();
+        assert_eq!(queried(&bare, Some("")), "wss://gateway.discord.gg/?");
+        assert_eq!(queried(&bare, None), "wss://gateway.discord.gg/");
     }
 
     #[test]

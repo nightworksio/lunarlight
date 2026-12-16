@@ -41,7 +41,7 @@ lunarlight-slack.workspace = true
 # The WebSockets a driven session is carried over.
 lunarlight-socket.workspace = true
 # An address the platform names, read as a WebSocket client reads it.
-url.workspace = true
+lunarlight-url.workspace = true
 # The token is written into a frame in a buffer that is wiped once it is
 # copied into the frame's secret.
 zeroize.workspace = true

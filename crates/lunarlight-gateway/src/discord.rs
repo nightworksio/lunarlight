@@ -25,13 +25,13 @@ use lunarlight_http::HostName;
 use lunarlight_json::{Kind, Limits as JsonLimits, Node, Options, Value, parse};
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::{Secret, SecretText};
-use url::Url;
+use lunarlight_url::Url;
 
 mod driven;
 
 pub use driven::{Driven, Event};
 
-use crate::address::{under, wss};
+use crate::address::{queried, under, wss};
 use crate::error::{Error, Reason};
 use crate::frame::{self, Limits, count, member, optional, quoted, quoted_secret, text};
 use crate::later;
@@ -206,13 +206,14 @@ impl Settings {
     /// [`Reason::Url`] where `url` is not a `wss` URL with a host and no
     /// login.
     pub fn gateway(self, url: &str) -> Result<Self, Error> {
-        let mut gateway = wss(url)?;
-        if gateway.query().is_none() {
-            gateway.set_query(self.query.as_deref());
-        }
+        let gateway = wss(url)?;
+        let query = gateway
+            .query()
+            .or(self.query.as_deref())
+            .map(ToOwned::to_owned);
         Ok(Self {
-            query: gateway.query().map(ToOwned::to_owned),
-            gateway: gateway.into(),
+            gateway: queried(&gateway, query.as_deref()),
+            query,
             ..self
         })
     }
@@ -303,7 +304,7 @@ impl Resumable {
     /// session would go.
     #[must_use]
     pub fn url(&self) -> Option<&str> {
-        self.url.as_ref().map(Url::as_str)
+        self.url.as_ref().map(Url::expose_href)
     }
 }
 
@@ -503,11 +504,7 @@ impl<R: Random> Session<R> {
     #[must_use]
     pub fn url(&self) -> String {
         match (&self.resume, self.resuming) {
-            (Some(resume), true) => {
-                let mut url = resume.clone();
-                url.set_query(self.settings.query.as_deref());
-                url.into()
-            }
+            (Some(resume), true) => queried(resume, self.settings.query.as_deref()),
             _ => self.settings.gateway.clone(),
         }
     }
