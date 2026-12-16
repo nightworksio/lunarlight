@@ -8,8 +8,8 @@ use std::path::Path;
 use lunarlight_arch::table::TABLE;
 use lunarlight_arch::workspace::Kind;
 use lunarlight_arch::{
-    Reach, ReadError, Role, Row, Table, Workspace, graph, manifests, source, vectors, versions,
-    workspace,
+    Edges, Reach, ReadError, Role, Row, Table, Workspace, graph, manifests, source, vectors,
+    versions, workspace,
 };
 
 /// A directory of this test's own, removed when the test ends however it
@@ -211,6 +211,68 @@ fn a_crate_built_alone_reaches_only_what_its_own_manifest_turns_on() {
             .to_string()
             .starts_with("cargo tree did not answer for binary: "),
         "{error}"
+    );
+}
+
+#[test]
+fn a_crate_built_alone_reaches_what_a_build_script_runs_only_through_build_edges() {
+    let scratch = Scratch::new("built");
+    scratch.write("Cargo.toml", WORKSPACE);
+    scratch.member(
+        "model",
+        "[dependencies]\nshared = { path = \"../shared\" }\n\n[build-dependencies]\ngenerator = { path = \"../generator\" }\n",
+    );
+    scratch.member(
+        "shared",
+        "[build-dependencies]\nruntime = { path = \"../runtime\" }\n",
+    );
+    scratch.member("generator", "");
+    scratch.member("runtime", "");
+    for name in ["model", "shared", "generator", "runtime"] {
+        scratch.write(&format!("crates/{name}/src/lib.rs"), ROOT);
+    }
+    for name in ["model", "shared"] {
+        scratch.write(&format!("crates/{name}/build.rs"), "fn main() {}\n");
+    }
+    scratch.lock();
+
+    let union = Workspace::read(&scratch.0).expect("the workspace is read");
+    let reached = |workspace: &Workspace| -> Vec<(String, Vec<String>)> {
+        package(workspace, "model")
+            .reaches
+            .clone()
+            .into_iter()
+            .collect()
+    };
+    let shared = ("shared".to_owned(), vec!["shared".to_owned()]);
+    assert_eq!(reached(&union), std::slice::from_ref(&shared));
+    let normal = union.clone().alone().expect("each crate is read alone");
+    assert_eq!(reached(&normal), std::slice::from_ref(&shared));
+    assert_eq!(
+        normal,
+        union
+            .clone()
+            .alone_through(Edges::default())
+            .expect("each crate is read alone"),
+        "the edges a crate is read through by default are its normal ones"
+    );
+    let built = union
+        .alone_through(Edges::NormalAndBuild)
+        .expect("each crate is read alone, with its builds");
+    assert_eq!(
+        reached(&built),
+        [
+            ("generator".to_owned(), vec!["generator".to_owned()]),
+            (
+                "runtime".to_owned(),
+                vec!["shared".to_owned(), "runtime".to_owned()]
+            ),
+            shared,
+        ]
+    );
+    assert_eq!(
+        package(&built, "shared").reaches.keys().collect::<Vec<_>>(),
+        ["runtime"]
     );
 }
 

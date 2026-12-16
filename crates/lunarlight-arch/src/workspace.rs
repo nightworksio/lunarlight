@@ -16,6 +16,9 @@
 //! built on its own, as an application takes it: a workspace whose binary
 //! turns on a runtime feature of a dependency its core crates share opts in
 //! there, so the rules judge each crate by its own manifest.
+//! [`Workspace::alone_through`] reads the same over the build-dependencies
+//! too ([`Edges`]), for a workspace that holds what its build scripts run
+//! to the same rules as what its crates ship.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
@@ -48,6 +51,36 @@ impl fmt::Display for Kind {
     }
 }
 
+/// Which dependencies a package built alone is followed through
+/// ([`Workspace::alone_through`]).
+///
+/// What a crate ships is what its normal dependencies reach, which is what
+/// the rules judge by default. A build script also runs code, on the
+/// machine that builds the crate: a runtime there ships in nothing, but a
+/// build-dependency that opens sockets or links a native library is a
+/// build a sandbox refuses, so a workspace that vets everything its crates
+/// run follows those edges too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum Edges {
+    /// Normal dependencies alone, at every depth: the code a crate ships.
+    #[default]
+    Normal,
+    /// Normal dependencies and build-dependencies, at every depth, so a
+    /// dependency's build script is followed as the crate's own is.
+    NormalAndBuild,
+}
+
+impl Edges {
+    /// The edges as `cargo tree --edges` names them.
+    const fn cargo(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::NormalAndBuild => "normal,build",
+        }
+    }
+}
+
 /// One dependency a workspace package declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dependency {
@@ -68,7 +101,8 @@ pub struct Package {
     pub dependencies: Vec<Dependency>,
     /// Every package its normal dependencies reach, transitively, each with
     /// the chain of packages that leads to it, so a violation can say which
-    /// dependency to look at.
+    /// dependency to look at. Read through [`Edges::NormalAndBuild`], what
+    /// its build-dependencies reach is here too.
     pub reaches: BTreeMap<String, Vec<String>>,
     /// The directory its manifest is in.
     pub directory: PathBuf,
@@ -283,11 +317,26 @@ impl Workspace {
     /// [`ReadError::Tree`] when `cargo tree` fails for a package, which it
     /// does when a lockfile is behind its manifests, and [`ReadError::Io`]
     /// when cargo cannot be started.
-    pub fn alone(mut self) -> Result<Self, ReadError> {
+    pub fn alone(self) -> Result<Self, ReadError> {
+        self.alone_through(Edges::Normal)
+    }
+
+    /// [`Workspace::alone`], following each package's `edges`: its normal
+    /// dependencies, or those and its build-dependencies, at every depth.
+    ///
+    /// Through [`Edges::NormalAndBuild`] a package reaches what a build
+    /// script of its own or of any dependency runs, `cc` and the like
+    /// among them, each with the chain that leads to it, so a rule over
+    /// what a crate reaches holds its build to the same list as its code.
+    ///
+    /// # Errors
+    ///
+    /// As [`Workspace::alone`].
+    pub fn alone_through(mut self, edges: Edges) -> Result<Self, ReadError> {
         for package in &mut self.packages {
             let manifest = package.workspace.join("Cargo.toml");
             if package.workspace.join("Cargo.lock").is_file() {
-                package.reaches = tree(&manifest, &package.name)?;
+                package.reaches = tree(&manifest, &package.name, edges)?;
             }
         }
         Ok(self)
@@ -405,15 +454,19 @@ fn reaches(
     found
 }
 
-/// What `name`, a member of the workspace of `manifest`, reaches when it is
-/// built alone, as `cargo tree` resolves it.
-fn tree(manifest: &Path, name: &str) -> Result<BTreeMap<String, Vec<String>>, ReadError> {
+/// What `name`, a member of the workspace of `manifest`, reaches through
+/// `edges` when it is built alone, as `cargo tree` resolves it.
+fn tree(
+    manifest: &Path,
+    name: &str,
+    edges: Edges,
+) -> Result<BTreeMap<String, Vec<String>>, ReadError> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = std::process::Command::new(cargo)
         .arg("tree")
         .arg("--manifest-path")
         .arg(manifest)
-        .args(["--locked", "--package", name, "--edges", "normal"])
+        .args(["--locked", "--package", name, "--edges", edges.cargo()])
         .args(["--target", "all", "--prefix", "depth", "--format", "{p}"])
         .output()
         .map_err(|source| ReadError::Io {

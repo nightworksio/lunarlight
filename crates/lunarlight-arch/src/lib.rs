@@ -73,7 +73,8 @@
 //! them. A workspace whose binary turns on a runtime feature of a
 //! dependency its core crates share opts in to [`Workspace::alone`], which
 //! reads what each crate reaches when it is built alone, as an application
-//! that takes the crate gets it.
+//! that takes the crate gets it; [`Workspace::alone_through`] with
+//! [`Edges::NormalAndBuild`] follows its build-dependencies too.
 //!
 //! Every rule takes a [`Table`] and a [`Workspace`] and answers what it
 //! found; none prints. The facts live in the table, whose shape is in
@@ -107,4 +108,4 @@ pub mod versions;
 pub mod workspace;
 
 pub use layout::{Allows, Bans, Reach, Readme, Role, Row, Table};
-pub use workspace::{ReadError, Workspace};
+pub use workspace::{Edges, ReadError, Workspace};

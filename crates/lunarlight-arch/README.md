@@ -153,7 +153,10 @@ What each field of a row and of the table means is written on it, in
   reads `Workspace::read(&root)?.alone()?` instead, which asks
   `cargo tree` what each crate reaches when it is built alone, with its
   default features, as an application that takes the crate gets it. The
-  union holds more, so a workspace without such a feature keeps it.
+  union holds more, so a workspace without such a feature keeps it. A
+  workspace that holds what its build scripts run to the same lists reads
+  `alone_through(Edges::NormalAndBuild)`, which follows each crate's
+  build-dependencies, and its dependencies', too.
 - A row with `stops_allowed` is a fuzz harness: it keeps every source rule
   but the ban on `unwrap`, `expect`, `panic!` and `todo!`.
 - A crate is tooling by its role, whatever layer its row gives it: it names
