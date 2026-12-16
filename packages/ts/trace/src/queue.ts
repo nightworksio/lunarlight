@@ -1,6 +1,7 @@
 // What holds a tracer's spans and a logger's records once they end, in a queue of a bounded length,
 // and sends them to the collector a batch at a time.
 
+import { least } from '@nightworksio/lunarlight-bytes';
 import { HttpError, type HttpResponse, type Send } from '@nightworksio/lunarlight-http';
 
 import {
@@ -13,7 +14,6 @@ import {
     settleCounts,
     settled,
 } from './export.ts';
-import { least } from './least.ts';
 import type { Limits } from './limits.ts';
 import type { Resource, Scope } from './otlp.ts';
 import type { Signal } from './signal.ts';
