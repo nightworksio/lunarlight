@@ -150,3 +150,27 @@ fn a_logger_and_its_logging_show_no_credential() {
     logger.emit(Severity::Debug, "a", [("k", "v")], None);
     assert!(format!("{logger:?}").contains("pending: 1"));
 }
+
+#[test]
+fn a_record_is_due_once_it_has_waited_as_long_as_the_limits_let_it() {
+    let limits = Limits::new()
+        .batch(10)
+        .wait(std::time::Duration::from_secs(5));
+    let (logger, clock) = logger(limits);
+    clock.set(at(100));
+    logger.emit(Severity::Info, "waiting", [("a", "b")], None);
+    clock.set(at(104));
+    assert!(!logger.due());
+    clock.set(at(105));
+    assert!(logger.due());
+}
+
+#[test]
+fn a_record_that_dropped_attributes_says_how_many_in_json() {
+    let (logger, _) = logger(Limits::new().attributes(1));
+    logger.emit(Severity::Info, "two", [("a", 1_i64), ("b", 2_i64)], None);
+    let export = logger.take().unwrap();
+    let sent: serde_json::Value = serde_json::from_slice(&export.request().body).unwrap();
+    let record = &sent["resourceLogs"][0]["scopeLogs"][0]["logRecords"][0];
+    assert_eq!(record["droppedAttributesCount"], 1);
+}

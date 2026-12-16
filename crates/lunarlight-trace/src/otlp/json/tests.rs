@@ -36,3 +36,69 @@ fn spans_are_written_as_one_export_of_one_resource_and_scope() {
     .concat();
     assert_eq!(body, expected);
 }
+
+#[test]
+fn every_point_of_a_metric_is_written_a_double_as_one() {
+    use crate::attribute::Value;
+    use crate::limits::Limits;
+    use crate::metric::{Counted, Data, HistogramPoint, Metric, Number, NumberPoint, Temporality};
+    use crate::otlp::{Resource, Scope};
+    use crate::testing::Rules;
+
+    let shipped = Rules::shipped();
+    let resource = Resource::of(&shipped, Limits::new(), "s", []);
+    let point = |path: &str| {
+        HistogramPoint::of(
+            &shipped,
+            Limits::new(),
+            [("path".to_owned(), Value::from(path))],
+            1,
+            2,
+            vec![],
+            Counted {
+                count: 1,
+                sum: 1.0,
+                min: None,
+                max: None,
+                buckets: vec![1],
+            },
+        )
+    };
+    let load = Metric::new(
+        "load",
+        "",
+        "",
+        Data::Sum {
+            temporality: Temporality::Cumulative,
+            monotonic: false,
+            points: vec![NumberPoint::of(
+                &shipped,
+                Limits::new(),
+                [],
+                1,
+                2,
+                Number::Double(0.5),
+            )],
+        },
+    );
+    let took = Metric::new(
+        "took",
+        "",
+        "",
+        Data::Histogram {
+            temporality: Temporality::Delta,
+            points: vec![point("/a"), point("/b")],
+        },
+    );
+    let written = super::metrics(&resource, &Scope::new("t"), &[load, took]);
+    let read: serde_json::Value = serde_json::from_str(&written).unwrap();
+    let metrics = &read["resourceMetrics"][0]["scopeMetrics"][0]["metrics"];
+    assert_eq!(metrics[0]["sum"]["dataPoints"][0]["asDouble"], 0.5);
+    let paths: Vec<&serde_json::Value> = metrics[1]["histogram"]["dataPoints"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|point| &point["attributes"][0]["value"]["stringValue"])
+        .collect();
+    assert_eq!(paths, ["/a", "/b"]);
+}

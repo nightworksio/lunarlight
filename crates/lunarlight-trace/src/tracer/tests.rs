@@ -229,3 +229,38 @@ fn spans_are_written_under_the_scope_the_tracing_names() {
         serde_json::json!({ "name": "acme-notes", "version": "1.2.0" })
     );
 }
+
+/// A collector that takes every span, and whose answer comes after the
+/// tracer ended one more.
+struct Busy(Tracer);
+
+impl lunarlight_http::Http for Busy {
+    fn send(
+        &self,
+        _: lunarlight_http::Request,
+    ) -> impl Future<Output = Result<Response, lunarlight_http::HttpError>> + Send {
+        ended(&self.0, "meanwhile");
+        std::future::ready(Ok(answer(200, "{}")))
+    }
+}
+
+#[test]
+fn a_flush_sends_what_was_held_as_it_began_and_leaves_what_ended_since() {
+    let (tracer, _) = started(
+        tracing().limits(Limits::new().batch(2)),
+        FakeRandom::seeded(11),
+    );
+    for name in ["a", "b"] {
+        ended(&tracer, name);
+    }
+    let busy = Busy(tracer.clone());
+    assert_eq!(answered(tracer.flush(&busy)).unwrap(), Ok(2));
+    assert_eq!(tracer.pending(), 1);
+    // A settled export counts as many as the collector took.
+    ended(&tracer, "c");
+    let export = tracer.take().unwrap();
+    assert_eq!(
+        tracer.settle(export.records(), &Ok(answer(200, "{}"))),
+        Ok(2)
+    );
+}

@@ -395,3 +395,39 @@ fn what_a_collector_refuses_or_a_cut_send_loses_is_counted_as_failed() {
     assert_eq!(meter.counts().ended, 2);
     assert!(format!("{meter:?}").contains("counts"));
 }
+
+#[test]
+fn a_histogram_past_its_most_sets_counts_a_new_one_as_overflowed() {
+    let meter = Metering::new("notes", Rules::shipped(), Temporality::Cumulative)
+        .limits(Limits::new().series(2))
+        .start(FakeClock::at(at(0)));
+    let took = meter.histogram("took", "", "s", &[1.0]);
+    for path in ["/a", "/b", "/a"] {
+        took.record(0.5, [("path", path)]);
+    }
+    let Data::Histogram { points, .. } = meter.collect()[0].data().clone() else {
+        panic!("a histogram");
+    };
+    let told: Vec<(String, u64)> = points
+        .iter()
+        .map(|point| {
+            (
+                point.attributes()[0].key().to_owned(),
+                point.counted().count,
+            )
+        })
+        .collect();
+    assert_eq!(told, [("path".to_owned(), 2), (OVERFLOW.to_owned(), 1)]);
+}
+
+#[test]
+fn a_flush_of_a_meter_that_read_nothing_sends_nothing() {
+    let (meter, _) = meter(Temporality::Delta);
+    let http = lunarlight_testkit::ScriptedHttp::default();
+    let endpoint = Endpoint::json(crate::testing::COLLECTOR);
+    assert_eq!(
+        lunarlight_testkit::answered(meter.flush(&endpoint, &http)).unwrap(),
+        Ok(0)
+    );
+    http.finish().unwrap();
+}

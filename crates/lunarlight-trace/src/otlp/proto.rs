@@ -174,16 +174,18 @@ struct Writer(Vec<u8>);
 impl Writer {
     fn varint(&mut self, mut value: u64) {
         while value >= 0x80 {
-            // The low seven bits, with the bit that says more follow.
+            // The low seven bits, with the bit that says more follow, which
+            // they never hold, added.
             self.0
-                .push(u8::try_from(value & 0x7f).unwrap_or_default() | 0x80);
+                .push(0x80_u8.wrapping_add(u8::try_from(value & 0x7f).unwrap_or_default()));
             value >>= 7;
         }
         self.0.push(u8::try_from(value).unwrap_or_default());
     }
 
     fn tag(&mut self, field: u32, wire: Wire) {
-        self.varint(u64::from(field) << 3 | u64::from(wire as u8));
+        // The wire type fills the three bits the shift leaves empty.
+        self.varint((u64::from(field) << 3).wrapping_add(u64::from(wire as u8)));
     }
 
     /// A varint field, left out where it is zero.

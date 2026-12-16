@@ -32,3 +32,14 @@ fn a_status_is_read_and_one_that_says_none_is_unknown() {
     assert_eq!(status(Some("busy")), UNKNOWN);
     assert_eq!(status(None), UNKNOWN);
 }
+
+#[test]
+fn a_message_of_the_most_bytes_is_read_and_one_longer_is_not() {
+    let most = vec![0; MOST_MESSAGE];
+    assert_eq!(
+        unframed(&framed(&most)).map(<[u8]>::len),
+        Some(MOST_MESSAGE)
+    );
+    let longer = vec![0; MOST_MESSAGE + 1];
+    assert_eq!(unframed(&framed(&longer)), None);
+}

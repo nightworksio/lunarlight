@@ -186,6 +186,10 @@ fn a_partial_success_in_protobuf_says_how_many_were_rejected() {
     assert_eq!(rejected(&unhex("11")), 0);
     assert_eq!(rejected(&unhex("1d00")), 0);
     assert_eq!(rejected(&unhex("0a ff")), 0);
+    // The partial success is the first field of its number that holds a
+    // message, and its count the first varint of its number.
+    assert_eq!(rejected(&unhex("1200 0a02 0805")), 5);
+    assert_eq!(rejected(&unhex("0a04 1007 0805")), 5);
 }
 
 // Each of these is what `opentelemetry-proto`'s own classes read as the

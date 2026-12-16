@@ -183,7 +183,7 @@ fn double(out: &mut String, value: f64) {
     match lunarlight_json::number(value) {
         Some(digits) => out.push_str(&digits),
         None if value.is_nan() => out.push_str("NaN"),
-        None if value > 0.0 => out.push_str("+Inf"),
+        None if value.is_sign_positive() => out.push_str("+Inf"),
         None => out.push_str("-Inf"),
     }
 }

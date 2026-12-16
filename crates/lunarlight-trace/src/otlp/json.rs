@@ -256,7 +256,8 @@ pub(crate) fn write_scope(out: &mut String, scope: &Scope) {
 /// The flags OTLP writes of `span`: the trace's own, and whether its
 /// parent is another service's, which is always known here.
 pub(crate) fn span_flags(span: &SpanRecord) -> u32 {
-    let mut flags = KNOWS_REMOTE | u32::from(span.context().flags());
+    // The trace's flags are a byte, below the bit that says the parent is known.
+    let mut flags = KNOWS_REMOTE + u32::from(span.context().flags());
     if span.parent_is_remote() {
         flags |= REMOTE;
     }

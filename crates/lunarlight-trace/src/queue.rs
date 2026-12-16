@@ -196,8 +196,7 @@ impl<R: Queued> Unsettled<'_, R> {
 
 impl<R: Queued> Drop for Unsettled<'_, R> {
     fn drop(&mut self) {
-        if self.records > 0 {
-            self.queue.held().counts.cut(self.records);
-        }
+        // A send that answered has none left to count.
+        self.queue.held().counts.cut(self.records);
     }
 }

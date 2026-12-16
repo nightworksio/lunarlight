@@ -21,6 +21,7 @@ fn every_request_carries_the_trace_on_in_place_of_what_it_carried() {
         .answering(Method::Get, THERE, took())
         .answering(Method::Get, THERE, took());
     let carrying = Carrying::new(&http, Some(&context()));
+    assert_eq!(carrying.context(), Some(&context()));
     let stale = Request::new(Method::Get, SecretText::plain(THERE))
         .header(TRACEPARENT, SecretText::plain("00-stale"));
     answered(carrying.send(stale)).unwrap().unwrap();

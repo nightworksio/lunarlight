@@ -848,9 +848,8 @@ impl Unsettled<'_> {
 
 impl Drop for Unsettled<'_> {
     fn drop(&mut self) {
-        if self.records > 0 {
-            self.meter.0.counts().cut(self.records);
-        }
+        // A send that answered has none left to count.
+        self.meter.0.counts().cut(self.records);
     }
 }
 

@@ -22,21 +22,22 @@ impl Handle {
     fn record(&self, told: Vec<(String, Value)>, change: impl FnOnce(&mut Shape, Vec<Attribute>)) {
         let attributes = self.meter.attributes(told);
         let mut kept = self.meter.kept();
-        let Some(instrument) = kept
+        // A handle is made of an instrument its meter holds, which it never
+        // lets go of.
+        if let Some(instrument) = kept
             .instruments
             .iter_mut()
             .find(|held| held.name == self.name)
-        else {
-            return;
-        };
-        let most = self.meter.limits.most_series();
-        let held = instrument.shape.holds(&attributes);
-        let attributes = if held || instrument.shape.series() < most.saturating_sub(1) {
-            attributes
-        } else {
-            self.meter.overflow()
-        };
-        change(&mut instrument.shape, attributes);
+        {
+            let most = self.meter.limits.most_series();
+            let held = instrument.shape.holds(&attributes);
+            let attributes = if held || instrument.shape.series() < most.saturating_sub(1) {
+                attributes
+            } else {
+                self.meter.overflow()
+            };
+            change(&mut instrument.shape, attributes);
+        }
     }
 }
 
