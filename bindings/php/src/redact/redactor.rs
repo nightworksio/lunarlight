@@ -1,7 +1,5 @@
 //! The redactor and its stream.
 
-use std::borrow::Cow;
-
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::convert::IntoZval;
@@ -9,14 +7,13 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use lunarlight_bridge::redact as bridge;
-use lunarlight_bridge::secret::Secret as Known;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Fired, Keys, Report, Shape, invalid, value};
+use super::{Fired, Keys, Report, invalid, value};
 use crate::bridged::Lent;
 use crate::secret::Secret;
-use crate::{bridged, failure, php};
+use crate::{bridged, failure};
 
 /// What stands in place of what is removed, unless another is given: the
 /// bridge's, which is the engine's own default.
@@ -91,54 +88,23 @@ impl Redactor {
             rules.insert("keys".to_owned(), json!(keys.0));
         }
         if let Some(shapes) = shapes {
-            let mut given = Vec::new();
-            for shape in shapes.values() {
-                let shape = shape
-                    .extract::<ClassRef<Shape>>()
-                    .ok_or_else(|| crate::failure::type_error("a shape was expected"))?;
-                given.push(shape.rule.clone());
-            }
-            rules.insert("shapes".to_owned(), Value::Array(given));
+            rules.insert("shapes".to_owned(), super::rules::shapes(shapes)?);
         }
-        // Each known value is lent to the bridge as a secret, with its name,
-        // and the rules name it by its place: no value is written into them.
+        // Each known value and each value handed is lent to the bridge as a
+        // secret, and the rules name it by its place: no value is written
+        // into them.
         let mut lent = Lent::default();
-        let mut places = Vec::new();
-        for (key, given) in known.into_iter().flat_map(ZendHashTable::iter) {
-            // A list is every value of one name, and the key is that name
-            // whatever it is: PHP keys an array by `7` where it is given the
-            // name `'7'`.
-            if let Some(values) = given.array() {
-                let name = String::from_utf8(super::value::key_bytes(&key))
-                    .map_err(|_| not_text("the name of a known value"))?;
-                for value in values.values() {
-                    if let Some(value) = known_value(value, "a known value")? {
-                        places.push(lent.hand(Known::new(&value, Some(&name))));
-                    }
-                }
-            } else if let Some(value) = known_value(given, "a known value")? {
-                let name = match key {
-                    ext_php_rs::types::ArrayKey::Long(_) => None,
-                    name => Some(
-                        String::from_utf8(super::value::key_bytes(&name))
-                            .map_err(|_| not_text("the name of a known value"))?,
-                    ),
-                };
-                places.push(lent.hand(Known::new(&value, name.as_deref())));
-            }
-        }
-        rules.insert("known".to_owned(), json!(places));
+        rules.insert(
+            "known".to_owned(),
+            json!(super::rules::known(known, &mut lent)?),
+        );
         if let Some(references) = references {
             rules.insert("references".to_owned(), json!(references.0));
         }
-        // A value handed is lent as a known one is, with no name.
-        let mut handing = Vec::new();
-        for given in handed.into_iter().flat_map(ZendHashTable::values) {
-            if let Some(value) = known_value(given, "a value handed")? {
-                handing.push(lent.hand(Known::new(&value, None)));
-            }
-        }
-        rules.insert("handed".to_owned(), json!(handing));
+        rules.insert(
+            "handed".to_owned(),
+            json!(super::rules::handed(handed, &mut lent)?),
+        );
         let rules = Value::Object(rules).to_string();
         let engine = bridge::Redactor::new(&rules, &lent.all()).map_err(invalid)?;
         Ok(Self { engine, marker })
@@ -231,30 +197,6 @@ impl Redactor {
     }
 }
 
-/// The text of one known value, or nothing where it is empty. A string is
-/// read where it is, so the value is copied only into the secret that
-/// holds it.
-///
-/// # Errors
-///
-/// A `TypeError` where it is not UTF-8, or has no text.
-fn known_value<'v>(value: &'v Zval, what: &str) -> PhpResult<Option<Cow<'v, [u8]>>> {
-    let value = match php::bytes(value) {
-        Some(bytes) => Cow::Borrowed(bytes),
-        None => Cow::Owned(php::text(value)?),
-    };
-    if value.is_empty() {
-        return Ok(None);
-    }
-    // The engine looks for text. Read lossily, a value that is not UTF-8
-    // would be looked for as another value and never found, and the
-    // credential would stay in every line, so such a value is refused.
-    if std::str::from_utf8(&value).is_err() {
-        return Err(not_text(what));
-    }
-    Ok(Some(value))
-}
-
 /// What the bridge answers of a text, `{ "text", "report" }`.
 #[derive(Deserialize)]
 struct Texted {
@@ -268,13 +210,6 @@ struct Texted {
 pub(super) fn text(engine: &bridge::Redactor, text: &str) -> PhpResult<(String, Fired)> {
     let Texted { text, report } = bridged::typed(engine.text(text))?;
     Ok((text, report))
-}
-
-/// That `what` is not UTF-8, which is all the engine's rules are made of.
-pub(super) fn not_text(what: &str) -> PhpException {
-    crate::failure::type_error(format!(
-        "{what} is not UTF-8, which the engine's rules cannot look for"
-    ))
 }
 
 /// `text` as the crate's `Redactor::text` answers it.

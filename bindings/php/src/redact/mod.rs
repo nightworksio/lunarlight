@@ -22,6 +22,7 @@ mod checksum;
 mod gate;
 mod redactor;
 mod refused;
+mod rules;
 mod spelling;
 mod value;
 
