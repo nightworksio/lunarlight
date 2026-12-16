@@ -356,16 +356,13 @@ fn unlinked(piece: &Piece) -> Option<Piece> {
                 linked = true;
                 link = Some((url, String::new()));
             }
-            Event::End(End::Link) => {
-                let Some((url, text)) = link.take() else {
-                    continue;
-                };
-                if text.is_empty() {
-                    events.push(Event::Text(url.to_owned()));
-                } else if text != url {
-                    events.push(Event::Text(format!(" {url}")));
-                }
-            }
+            // A piece is never cut within a link, so its end closes the
+            // link it opened.
+            Event::End(End::Link) => match link.take() {
+                Some((url, text)) if text.is_empty() => events.push(Event::Text(url.to_owned())),
+                Some((url, text)) if text != url => events.push(Event::Text(format!(" {url}"))),
+                _ => {}
+            },
             event => {
                 if let Some((_, text)) = &mut link {
                     text.push_str(shown(event));
