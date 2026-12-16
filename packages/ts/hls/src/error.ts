@@ -1,7 +1,7 @@
 // Why a text is not a playlist this package reads, or an address not rewritten, by the name each
 // reason has in every language, and the words the Rust crate says it in.
 
-import { RefusedOnLine } from '@nightworksio/lunarlight-bytes';
+import { RefusedOnLine, numbered } from '@nightworksio/lunarlight-bytes';
 
 /** Why a text is not a playlist this package reads, or an address not rewritten. */
 export type Kind =
@@ -29,20 +29,15 @@ export type Kind =
     | 'relative_base'
     | 'bad_replacement';
 
-/** `count` of `one`, which is `ones` where it is not one. */
-function counted(count: number, one: string, ones: string): string {
-    return `${count} ${count === 1 ? one : ones}`;
-}
-
 /**
  * What each kind says, with the limit it passed where it has one, in the order the Rust crate
  * declares them.
  */
 const WORDS: Readonly<Record<Kind, (limit: number) => string>> = {
-    too_large: (limit) => `the playlist is longer than ${counted(limit, 'byte', 'bytes')}`,
-    too_many_lines: (limit) => `the playlist has more than ${counted(limit, 'line', 'lines')}`,
+    too_large: (limit) => `the playlist is longer than ${numbered(limit, 'byte', 'bytes')}`,
+    too_many_lines: (limit) => `the playlist has more than ${numbered(limit, 'line', 'lines')}`,
     too_expanded: (limit) =>
-        `the playlist's variables add more than ${counted(limit, 'byte', 'bytes')} to it`,
+        `the playlist's variables add more than ${numbered(limit, 'byte', 'bytes')} to it`,
     encoding: () => 'the playlist is not UTF-8',
     byte_order_mark: () => 'the playlist opens with a byte order mark',
     control_character: () => 'the playlist holds a control character',

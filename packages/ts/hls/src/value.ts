@@ -44,7 +44,7 @@ export class Value {
     static of(written: string): Value | undefined {
         if (written.length > 1 && written.startsWith('"') && written.endsWith('"')) {
             const inside = written.slice(1, -1);
-            return /["\r\n]/u.test(inside) ? undefined : new Value(inside, true);
+            return quotable(inside) ? new Value(inside, true) : undefined;
         }
         return /^[^",\t\r\n ]+$/u.test(written) ? new Value(written, false) : undefined;
     }
@@ -130,6 +130,11 @@ export class Value {
 }
 
 inspectedAs(Value, 'Value', (value) => value.toJSON());
+
+/** Whether a quoted string can hold `text`: no line end and no double quote (RFC 8216 §4.2). */
+export function quotable(text: string): boolean {
+    return !/["\r\n]/u.test(text);
+}
 
 /** `text` as a decimal integer of RFC 8216 §4.2. */
 export function integer(text: string | undefined): bigint | undefined {

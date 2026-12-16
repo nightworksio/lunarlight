@@ -1,8 +1,8 @@
 // A playlist read, line by line, within its limits.
 
 import {
-    byteLength,
     cut,
+    isControl,
     lossy,
     textOf,
     upper,
@@ -33,15 +33,35 @@ const DEFINE = 'EXT-X-DEFINE';
 /** The attributes of `EXT-X-DEFINE` that name its variable. They are names, which no reference is replaced in. */
 const NAMING = ['NAME', 'IMPORT', 'QUERYPARAM'];
 
+const NEWLINE = 0x0a;
+const RETURN = 0x0d;
 const SPACE = 0x20;
 const HASH = 0x23;
 const COLON = 0x3a;
+/** The first byte of every character from U+0080 to U+00BF. */
+const LATIN = 0xc2;
 
 /**
- * A control character other than a line end: a line feed, or a carriage return before one (RFC
- * 8216 §4.1). A tab is one of them.
+ * The byte of `bytes`, which are UTF-8, that the first control character other than a line end
+ * starts at, or -1 where there is none. A line end is a line feed, or a carriage return before one
+ * (RFC 8216 §4.1); a tab is a control.
+ *
+ * A character below U+0080 is the one byte of its own value, and one from U+0080 to U+00BF, the
+ * controls of C1 among them, is 0xC2 and then the byte of its own value, so no other byte starts a
+ * control, and the text is not walked a character at a time.
  */
-const CONTROL = /[\u0000-\u0009\u000B\u000C\u000E-\u001F\u007F-\u009F]|\r(?!\n)/u;
+function controlAt(bytes: Uint8Array): number {
+    return bytes.findIndex((byte, at) => {
+        const next = bytes[at + 1];
+        if (byte === RETURN) {
+            return next !== NEWLINE;
+        }
+        if (byte === LATIN) {
+            return isControl(Number(next));
+        }
+        return byte < 0x80 && byte !== NEWLINE && isControl(byte);
+    });
+}
 
 /**
  * `playlist` read as an HLS playlist, of either kind, within `options`: its bytes, or a text, which
@@ -68,9 +88,9 @@ export function read(playlist: Uint8Array | string, options: Options = new Optio
     if (text.startsWith('\uFEFF')) {
         throw new PlaylistError('byte_order_mark', bytes, 0);
     }
-    const control = text.search(CONTROL);
+    const control = controlAt(bytes);
     if (control >= 0) {
-        throw new PlaylistError('control_character', bytes, byteLength(text.slice(0, control)));
+        throw new PlaylistError('control_character', bytes, control);
     }
     const base = options.address()?.expose();
     if (base !== undefined && parts(base).scheme === undefined) {

@@ -22,17 +22,14 @@ import { byteLength } from '@nightworksio/lunarlight-bytes';
 import { percentDecodeText, split } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
+import { quotable } from './value.ts';
+
 /** A reference, `{$`, a name, and `}`. */
 const REFERENCE = /\{\$[A-Za-z0-9_-]+\}/u;
 
 /** Whether `name` is a variable's name: letters, digits, `-` and `_`, at least one. */
 export function isName(name: string): boolean {
     return /^[A-Za-z0-9_-]+$/u.test(name);
-}
-
-/** Whether a quoted string can hold `text`: no line end and no double quote (RFC 8216 §4.2). */
-export function quotable(text: string): boolean {
-    return !/["\r\n]/u.test(text);
 }
 
 /**

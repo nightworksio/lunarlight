@@ -11,20 +11,17 @@
 // for a variable, or hold half of a character that no UTF-8 can is refused, since the playlist it
 // makes says something the caller did not write.
 
-import { joined, lossy, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { isControl, joined, lossy, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { PlaylistError } from './error.ts';
 import type { Address, Role } from './playlist.ts';
 import { referred } from './variables.ts';
 
-/** A control character, which Rust's `char::is_control` takes it for. */
-const CONTROL = /[\u0000-\u001F\u007F-\u009F]/u;
-
 /** Whether `replacement`, written in the place of an address of `role`, reads back as itself. */
 function readable(replacement: string, role: Role): boolean {
     const plain =
         replacement !== '' &&
-        !CONTROL.test(replacement) &&
+        !Array.from(replacement).some((character) => isControl(Number(character.codePointAt(0)))) &&
         !referred(replacement) &&
         wellFormed(replacement) === replacement;
     return (

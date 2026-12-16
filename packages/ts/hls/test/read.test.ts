@@ -112,7 +112,8 @@ test('lines end in a line feed, or a carriage return before one', () => {
         const error = thrown(() => read(`#EXTM3U\n# é${control}\n`));
         expect([error.kind, error.at], JSON.stringify(control)).toEqual(['control_character', 12]);
     }
-    for (const plain of [' ', '~', '\u00A0']) {
+    // Ѐ and € hold bytes from 0x80 to 0x9F past their first, which no control starts.
+    for (const plain of [' ', '~', '\u00A0', '\u00BF', '\u0400', '\u20AC']) {
         expect(read(`#EXTM3U\n# ${plain}\n`).skipped, JSON.stringify(plain)).toHaveLength(1);
     }
 });
