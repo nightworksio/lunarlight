@@ -118,6 +118,23 @@ namespace Lunarlight\Crypto {
     }
 
     /**
+     * A public key read from a `COSE_Key` by {@see PublicKey::fromCose()}, with the algorithm its
+     * `alg` names, which fits it, and how many bytes it took. Nothing in it is a secret.
+     */
+    final class CoseKey
+    {
+        private function __construct() {}
+
+        public function key(): PublicKey {}
+
+        /** The algorithm the key is for. */
+        public function algorithm(): Algorithm {}
+
+        /** The bytes the key was read from: where what follows it begins. */
+        public function length(): int {}
+    }
+
+    /**
      * A public key: what checks a signature, and what is published so that others can. Two keys are
      * equal where they are the same key, however each was written. Only its static methods make one.
      */
@@ -143,6 +160,14 @@ namespace Lunarlight\Crypto {
 
         /** @throws KeyError where `text` is not one `PUBLIC KEY` or `RSA PUBLIC KEY` block */
         public static function fromPem(string $text): self {}
+
+        /**
+         * The key of the `COSE_Key` that `bytes` start with, in CTAP2's canonical CBOR, with the
+         * algorithm its `alg` names and how many bytes it takes.
+         *
+         * @throws KeyError past its bounds, for no key read here, or an algorithm that does not fit
+         */
+        public static function fromCose(string $bytes): CoseKey {}
 
         /**
          * The key of `kind` whose bytes a peer hands over as `raw`.

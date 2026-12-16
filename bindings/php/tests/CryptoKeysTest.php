@@ -9,6 +9,7 @@ use Closure;
 use Error;
 use Exception;
 use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\CoseKey;
 use Lunarlight\Crypto\CryptoError;
 use Lunarlight\Crypto\Curve;
 use Lunarlight\Crypto\DrawError;
@@ -204,6 +205,16 @@ final class CryptoKeysTest extends TestCase
         );
         $mlDsa = PublicKey::mlDsa(KeyKind::MlDsa44, str_repeat("\1", PublicKey::ML_DSA_44_LENGTH));
         self::assertSame([KeyKind::MlDsa44, null], [$mlDsa->kind(), $mlDsa->toJwk()]);
+    }
+
+    public function testACoseKeyIsReadWithItsAlgorithmAndTheBytesItTook(): void
+    {
+        $read = PublicKey::fromCose(self::cose() . "\xFF\xFF");
+        $spki = 'MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=';
+
+        self::assertSame([Algorithm::Ed25519, 42], [$read->algorithm(), $read->length()]);
+        self::assertTrue($read->key()->equals(PublicKey::fromSpki(self::unbased(strtr($spki, '+/', '-_')))));
+        self::assertSame(Reason::Encoding, self::refusal(static fn(): mixed => PublicKey::fromCose('')));
     }
 
     public function testAPrivateKeyIsMadeOfItsNumbersAndShowsNoneOfThem(): void
@@ -466,6 +477,7 @@ final class CryptoKeysTest extends TestCase
     {
         $made = [
             PublicKey::class => self::ed25519()->public(),
+            CoseKey::class => PublicKey::fromCose(self::cose()),
             PrivateKey::class => self::ed25519(),
             Jwk::class => Jwk::readSecret(new Secret('{"kty":"oct","k":"c2VjcmV0"}')),
             DrawError::class => self::thrown(static fn(): PrivateKey => PrivateKey::drawn(KeyKind::Rsa)),
@@ -489,6 +501,14 @@ final class CryptoKeysTest extends TestCase
     private static function ed25519(): PrivateKey
     {
         return PrivateKey::ed25519(new Secret(self::SEED));
+    }
+
+    /** RFC 8037's Ed25519 key as a `COSE_Key` for EdDSA, 42 bytes. */
+    private static function cose(): string
+    {
+        $key = hex2bin('a4010103272006215820d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a');
+
+        return $key === false ? self::fail('the key is hex') : $key;
     }
 
     /** The bytes base64url `text` writes. */

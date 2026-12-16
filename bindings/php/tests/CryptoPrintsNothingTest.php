@@ -121,6 +121,12 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => Crypto\PrivateKey::ed25519(new Secret(self::key()))->public(),
                 self::SHOWN,
             ],
+            Crypto\CoseKey::class => [
+                static fn(): object => Crypto\PublicKey::fromCose(
+                    "\xA4\x01\x01\x03\x27\x20\x06\x21\x58\x20" . str_pad(self::SHOWN, 32, '.'),
+                ),
+                self::SHOWN,
+            ],
             Crypto\Jwk::class => [
                 static fn(): object => Crypto\Jwk::readSecret(new Secret(
                     '{"kty":"oct","k":"' . rtrim(strtr(base64_encode(self::SECRET), '+/', '-_'), '=') . '"}',

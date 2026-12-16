@@ -28,6 +28,7 @@
 
 mod algorithm;
 mod claims;
+mod cose_key;
 mod der;
 mod digest;
 mod draw;
@@ -51,6 +52,7 @@ use ext_php_rs::builders::ModuleBuilder;
 
 pub(crate) use algorithm::{Algorithm, Curve, KeyKind};
 pub(crate) use claims::Claims;
+pub(crate) use cose_key::CoseKey;
 pub(crate) use der::{Der, DerElement, DerReader, Tag, TagClass};
 pub(crate) use digest::{Bucket, Digest, Framing, Hash, Parts};
 pub(crate) use draw::{DrawError, DrawReason};
@@ -96,6 +98,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<AuthSecret>()
         .class::<Subscription>()
         .class::<PublicKey>()
+        .class::<CoseKey>()
         .class::<PrivateKey>()
         .class::<Key>()
         .class::<Jwk>()

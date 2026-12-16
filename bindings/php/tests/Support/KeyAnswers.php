@@ -19,10 +19,11 @@ use Random\Randomizer;
 use RuntimeException;
 
 /**
- * What the classes of `Lunarlight\Crypto\` answer the vectors of `algorithm/`, `key/`, `ecdsa/`,
- * `sign/`, `verify/` and `drawn/`, as the crate's own runner answers them: a key read is the same
- * key once it is written and read again in every form, and a signature no vector can name, ECDSA's
- * and RSA-PSS's, holds by the public half of the key that made it and for no other message.
+ * What the classes of `Lunarlight\Crypto\` answer the vectors of `algorithm/`, `key/`, `cose-key/`,
+ * `ecdsa/`, `sign/`, `verify/` and `drawn/`, as the crate's own runner answers them: a key read is
+ * the same key once it is written and read again in every form, the bytes a COSE key took hold it
+ * alone, and a signature no vector can name, ECDSA's and RSA-PSS's, holds by the public half of the
+ * key that made it and for no other message.
  */
 final class KeyAnswers
 {
@@ -30,7 +31,7 @@ final class KeyAnswers
     private const string MESSAGE = 'a message a key drawn signs';
 
     /** The kinds of case answered here, by how a case's name starts. */
-    public const array KINDS = ['algorithm/', 'key/', 'ecdsa/', 'sign/', 'verify/', 'drawn/'];
+    public const array KINDS = ['algorithm/', 'key/', 'cose-key/', 'ecdsa/', 'sign/', 'verify/', 'drawn/'];
 
     /** What the case `case` of one of {@see self::KINDS} answers. */
     public static function answer(string $case, Input $input): mixed
@@ -44,6 +45,7 @@ final class KeyAnswers
             )),
             str_starts_with($case, 'key/private/') => self::privateAnswer(self::privateRead($input)),
             str_starts_with($case, 'key/read/') => self::keyRead($input),
+            str_starts_with($case, 'cose-key/') => self::cose($input),
             str_starts_with($case, 'key/takes/') => PublicKey::rsa(
                 Decoded::hex($input->text('modulus')),
                 Decoded::hex($input->text('exponent')),
@@ -293,6 +295,29 @@ final class KeyAnswers
         ) {
             throw new RuntimeException("a signature of {$algorithm->value} holds for its message alone");
         }
+    }
+
+    /**
+     * The key of `cose-key/`, its algorithm by its COSE number, its kind, the bytes it took, which
+     * hold the same key alone, and its `SubjectPublicKeyInfo`.
+     *
+     * @return array{cose: ?int, kind: string, length: int, spki: string}
+     */
+    private static function cose(Input $input): array
+    {
+        $bytes = Decoded::hex($input->text('hex'));
+        $read = PublicKey::fromCose($bytes);
+        $alone = PublicKey::fromCose(substr($bytes, 0, $read->length()));
+        if (!$alone->key()->equals($read->key()) || $alone->algorithm() !== $read->algorithm()) {
+            throw new RuntimeException('the bytes a COSE key took hold the same key alone');
+        }
+
+        return [
+            'cose' => $read->algorithm()->cose(),
+            'kind' => $read->key()->kind()->value,
+            'length' => $read->length(),
+            'spki' => base64_encode($read->key()->toSpki()),
+        ];
     }
 
     /** The algorithm JWS names `name`, or where it names none, the one of that name in the crate. */

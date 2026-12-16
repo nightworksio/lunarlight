@@ -451,3 +451,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   claims a token makes of itself, unchecked, as `json_decode` reads them,
   in their order, and refuses a token with no signature or a payload that
   is no JSON object as `JwsReason::Malformed`.
+- It answers `cose-key/` too: `PublicKey::fromCose()` reads the
+  `COSE_Key` some bytes start with, within the crate's bounds, as a
+  `CoseKey` of the key, the algorithm its `alg` names and the bytes it
+  took.

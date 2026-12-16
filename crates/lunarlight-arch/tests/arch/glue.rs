@@ -70,6 +70,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/crawl/sitemap.rs", 250),
     ("bindings/php/src/crypto/algorithm.rs", 550),
     ("bindings/php/src/crypto/claims.rs", 150),
+    ("bindings/php/src/crypto/cose_key.rs", 150),
     ("bindings/php/src/crypto/der.rs", 450),
     ("bindings/php/src/crypto/digest.rs", 400),
     ("bindings/php/src/crypto/draw.rs", 150),

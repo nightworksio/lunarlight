@@ -13,7 +13,7 @@ use lunarlight_crypto::{
     MOST_KEY_BYTES, MOST_RSA_BITS, MOST_RSA_BYTES, MOST_TEXT_BYTES,
 };
 
-use super::{Curve, KeyError, KeyKind};
+use super::{CoseKey, Curve, KeyError, KeyKind};
 use crate::number::whole;
 use crate::thrown::{made_by_factories, unmade_object};
 
@@ -82,6 +82,19 @@ impl PublicKey {
     /// be read.
     pub fn from_pem(text: &str) -> PhpResult<Self> {
         read(lunarlight_crypto::PublicKey::from_pem(text))
+    }
+
+    /// The key of the `COSE_Key` that `bytes` start with, in CTAP2's
+    /// canonical CBOR, with the algorithm its `alg` names and how many
+    /// bytes it takes: what follows it is the caller's.
+    ///
+    /// # Errors
+    ///
+    /// A `KeyError` past the reader's bounds, where the bytes are no key
+    /// read here, or where its algorithm does not fit it.
+    pub fn from_cose(bytes: BinarySlice<u8>) -> PhpResult<CoseKey> {
+        let read = lunarlight_crypto::PublicKey::from_cose(bytes.into());
+        read.map(CoseKey::of).map_err(KeyError::thrown)
     }
 
     /// The key of `kind` whose bytes a peer hands over as `raw`: Ed25519's
