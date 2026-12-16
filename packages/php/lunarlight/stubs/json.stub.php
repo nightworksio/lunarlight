@@ -301,6 +301,13 @@ namespace Lunarlight\Json {
 
         /** `text` written as a JSON string, its quotes among it, as `JSON.stringify` writes one. */
         public static function quoted(#[SensitiveParameter] string $text): string {}
+
+        /**
+         * `value` as ECMAScript writes a double, as `JSON.stringify` and RFC 8785 write a number: its
+         * shortest digits that read back as it, and `0` for either zero. Null for a value that is no
+         * number or is infinite, which JSON writes no number for.
+         */
+        public static function number(float $value): ?string {}
     }
 
     /** A text read as JSON: each of its values, where it stands, and each key an object has twice. */

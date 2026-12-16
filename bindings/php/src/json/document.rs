@@ -101,6 +101,14 @@ impl Json {
     pub fn quoted(text: &str) -> String {
         lunarlight_json::quoted(text)
     }
+
+    /// `value` as ECMAScript writes a double, which is how `JSON.stringify`
+    /// and RFC 8785 write a number: its shortest digits that read back as
+    /// it, and `0` for either zero. Null for a value that is no number or is
+    /// infinite, which JSON writes no number for.
+    pub fn number(value: f64) -> Option<String> {
+        lunarlight_json::number(value)
+    }
 }
 
 /// A text read as JSON: each of its values, where it stands, and each key

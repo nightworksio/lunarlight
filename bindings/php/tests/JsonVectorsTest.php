@@ -53,6 +53,7 @@ final class JsonVectorsTest extends VectorsTestCase
                 'parse' => self::read(self::document($input)),
                 'edit' => self::edited($input),
                 'session' => self::session($input),
+                'number' => Json::number(self::double($input->text('bits'))),
                 'quoted' => Json::quoted($input->text('quote')),
                 'compact' => self::written($input->any('value'))->compact(),
                 'indented' => self::written($input->any('value'))
@@ -70,6 +71,17 @@ final class JsonVectorsTest extends VectorsTestCase
         } catch (JsonError $refused) {
             return ['error' => $refused->kind()];
         }
+    }
+
+    /** The double whose 64 bits of IEEE 754 `bits` writes as sixteen hexadecimal digits. */
+    private static function double(string $bits): float
+    {
+        $bytes = hex2bin($bits);
+        $read = $bytes === false ? false : unpack('E', $bytes);
+
+        return \is_array($read) && \is_float($read[1])
+            ? $read[1]
+            : throw new RuntimeException("{$bits} is no double");
     }
 
     /** The limits of the vector, or the reader's own where it sets none. */
