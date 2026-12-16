@@ -20,7 +20,7 @@ const CREDENTIALS: [&str; 4] = ["password", "api_key", "token", "authorization"]
 /// port's methods answer, so a crate's own unit tests, where the port is
 /// another type than the one this implements, hand their stand-in's work
 /// to the same code.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct FakeScrub {
     known: Vec<String>,
 }
@@ -29,7 +29,7 @@ impl FakeScrub {
     /// The rules that ship, knowing no value of the application's.
     #[must_use]
     pub fn shipped() -> Self {
-        Self::default()
+        Self { known: Vec::new() }
     }
 
     /// The rules that ship, knowing `value` too.
