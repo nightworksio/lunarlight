@@ -549,7 +549,8 @@ others are in [L1 values](l1.md).
   `vectors/csv/` over the crate: `Reading` with its `Limits`, a `Table`
   of `Row`s whose cells are behind methods, `Writer`, `Guard`, the enums
   `Delimiter` and `Reason`, and `CsvError`, whose `fileLine`, `at` and
-  `most` say where and which limit.
+  `most` say where and which limit, and which implements
+  `Problem\Explain` where the build carries `problem`.
 
 ## L1 `lunarlight-ident`
 

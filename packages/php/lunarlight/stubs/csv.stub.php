@@ -8,6 +8,9 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Csv {
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -59,9 +62,10 @@ namespace Lunarlight\Csv {
 
     /**
      * Why a file was not read: the reason, the line and the byte at fault where there is one, and the
-     * limit passed. It holds nothing of the file. Only the extension makes one.
+     * limit passed. It holds nothing of the file. Only the extension makes one. Where the extension
+     * carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class CsvError extends RuntimeException
+    final class CsvError extends RuntimeException implements Explain
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -85,6 +89,12 @@ namespace Lunarlight\Csv {
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
         public function kind(): string {}
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with the refusal's message as its detail.
+         */
+        public function explain(Code $code): Problem {}
     }
 
     /**

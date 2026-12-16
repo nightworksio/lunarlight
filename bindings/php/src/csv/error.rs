@@ -7,6 +7,8 @@ use lunarlight_csv::{Error, Kind};
 use crate::entries::runtime_exception;
 use crate::failure;
 use crate::number::whole;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, made_by_factories};
 
 /// Why a file was not read, by the name each has in every language. An
@@ -50,12 +52,20 @@ pub enum Reason {
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default)]
 pub struct CsvError {
     reason: Reason,
-    line: Option<usize>,
-    at: Option<usize>,
-    most: Option<usize>,
+    refusal: Error,
+}
+
+/// A file too large to read, which PHP never makes of a final class of an
+/// extension with no constructor.
+impl Default for CsvError {
+    fn default() -> Self {
+        Self {
+            reason: Reason::default(),
+            refusal: Error::whole(Kind::TooLarge { most: 0 }),
+        }
+    }
 }
 
 #[php_impl]
@@ -72,21 +82,29 @@ impl CsvError {
     /// was made on.
     #[php(getter)]
     pub fn get_file_line(&self) -> Option<i64> {
-        self.line.map(whole)
+        self.refusal.line().map(whole)
     }
 
     /// The byte of the file that is not text, its byte order mark counted:
     /// for `Reason::NotText` alone.
     #[php(getter)]
     pub fn get_at(&self) -> Option<i64> {
-        self.at.map(whole)
+        self.refusal.at().map(whole)
     }
 
     /// The limit passed, in bytes, rows or cells: for each reason but
     /// `Reason::NotText` and `Reason::Unclosed`.
     #[php(getter)]
     pub fn get_most(&self) -> Option<i64> {
-        self.most.map(whole)
+        match self.refusal.reason() {
+            Kind::TooLarge { most }
+            | Kind::TooManyRows { most }
+            | Kind::RowTooLong { most }
+            | Kind::TooManyCells { most }
+            | Kind::TooManyFileCells { most }
+            | Kind::CellTooLong { most } => Some(whole(most)),
+            _ => None,
+        }
     }
 
     /// What is wrong.
@@ -108,24 +126,24 @@ impl CsvError {
     /// closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: &Error) -> PhpException {
         let unknown = failure::uncased(error.kind());
-        let most = match error.reason() {
-            Kind::TooLarge { most }
-            | Kind::TooManyRows { most }
-            | Kind::RowTooLong { most }
-            | Kind::TooManyCells { most }
-            | Kind::TooManyFileCells { most }
-            | Kind::CellTooLong { most } => Some(most),
-            _ => None,
-        };
         let made = Reason::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
                 reason,
-                line: error.line(),
-                at: error.at(),
-                most,
+                refusal: *error,
             };
             Made::new(fields, error.to_string())
         });
         made.map_or(unknown, Made::thrown)
+    }
+}
+
+/// A refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the crate explains it, with its line as the detail.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for CsvError {
+    fn explain(&self, code: &Code) -> Problem {
+        use lunarlight_problem::Explain as _;
+        Problem::of(self.refusal.explain(code.held()))
     }
 }

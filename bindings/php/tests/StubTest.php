@@ -23,6 +23,9 @@ final class StubTest extends TestCase
     /** The stubs, a file for each component the extension carries, named for it. */
     private const string STUBS = '/packages/php/lunarlight/stubs';
 
+    /** A class of the extension, its component's name in the first group, as its stub is named. */
+    private const string COMPONENT = '/^Lunarlight\\\\(?:Native\\\\)?(\\w+)\\\\/';
+
     public function testTheStubsDeclareWhatTheExtensionRegisters(): void
     {
         $stubs = glob(\dirname(__DIR__, 3) . self::STUBS . '/*.stub.php');
@@ -30,14 +33,23 @@ final class StubTest extends TestCase
         self::assertNotSame([], $stubs);
         $declaration = __DIR__ . '/declared.php';
         // The stubs declare the extension's classes, so they are read by a PHP without the extension.
+        // A class of one component may implement an interface of another, so a stub is read when a
+        // class of its component is first named, and each class is of the stub that declares it.
         $script = \sprintf(
-            '$of = require %1$s; $declared = []; foreach (%2$s as $stub) { $before = %3$s; require $stub;'
-                . ' foreach (array_diff(%3$s, $before) as $class) {'
-                . ' $declared[$class] = [basename($stub, \'.stub.php\'), $of(new ReflectionClass($class))]; } }'
+            '$of = require %1$s; $stubs = %2$s;'
+                . ' spl_autoload_register(static function (string $class) use ($stubs): void {'
+                . ' if (preg_match(%3$s, $class, $match) === 1) {'
+                . ' $stub = %4$s . "/" . strtolower($match[1]) . ".stub.php";'
+                . ' if (\\in_array($stub, $stubs, true)) { require_once $stub; } } });'
+                . ' foreach ($stubs as $stub) { require_once $stub; } $declared = [];'
+                . ' foreach ([...get_declared_classes(), ...get_declared_interfaces()] as $class) {'
+                . ' $reflected = new ReflectionClass($class); if ($reflected->isInternal()) { continue; }'
+                . ' $declared[$class] = [basename((string) $reflected->getFileName(), ".stub.php"), $of($reflected)]; }'
                 . ' echo json_encode($declared);',
             var_export($declaration, true),
             var_export($stubs, true),
-            '[...get_declared_classes(), ...get_declared_interfaces()]',
+            var_export(self::COMPONENT, true),
+            var_export(\dirname(__DIR__, 3) . self::STUBS, true),
         );
         $output = [];
         exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-n', '-r', $script])), $output, $status);

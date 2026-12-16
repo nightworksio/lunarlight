@@ -16,6 +16,9 @@ use Lunarlight\Csv\Reason;
 use Lunarlight\Csv\Row;
 use Lunarlight\Csv\Table;
 use Lunarlight\Csv\Writer;
+use Lunarlight\Problem\Code;
+use Lunarlight\Problem\Explain;
+use Lunarlight\Problem\Problem;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -24,8 +27,9 @@ use ValueError;
 
 /**
  * The classes of `Lunarlight\Csv\`, for what the vectors do not ask: the crate's tables, a row's
- * cells by index, the text a file is read as, a cell written alone, what a refusal holds, what is
- * refused before the crate is asked, and that only the extension makes a table, a row or a refusal.
+ * cells by index, the text a file is read as, a cell written alone, what a refusal holds and
+ * explains, what is refused before the crate is asked, and that only the extension makes a table, a
+ * row or a refusal.
  */
 final class CsvClassesTest extends TestCase
 {
@@ -90,6 +94,55 @@ final class CsvClassesTest extends TestCase
         self::assertSame([null, 1, null], [$large->fileLine, $large->most, $large->at]);
         self::assertSame([1, 1, null], [$said['not_text']->fileLine, $said['not_text']->at, $said['not_text']->most]);
         self::assertSame(Reason::Unclosed, $said['unclosed']->reason);
+    }
+
+    /** @return array<string, array{Closure(): mixed, string, string}> */
+    public static function explained(): array
+    {
+        $unread = 'Nothing in the file was read.';
+        $larger = 'The file is larger in one place than this application reads.';
+        $split = 'Check that it is the file you meant, and split it if it is.';
+
+        return [
+            'too_large' => [static fn(): Table => self::within(new Limits()->bytes(1), 'ab'), $larger, $split],
+            'not_text' => [
+                static fn(): Table => new Reading()->read("a\xFF"),
+                $unread,
+                'Save the file as UTF-8, and send it again.',
+            ],
+            'unclosed' => [
+                static fn(): Table => new Reading()->text('"a'),
+                $unread,
+                'Check the file at that line, or ask for a copy that is whole.',
+            ],
+            'too_many_rows' => [static fn(): Table => self::within(new Limits()->rows(1), "a\nb"), $larger, $split],
+            'row_too_long' => [static fn(): Table => self::within(new Limits()->rowBytes(1), 'ab'), $larger, $split],
+            'too_many_cells' => [static fn(): Table => self::within(new Limits()->cells(1), 'a,b'), $larger, $split],
+            'too_many_file_cells' => [
+                static fn(): Table => self::within(new Limits()->fileCells(1), 'a,b'),
+                $larger,
+                $split,
+            ],
+            'cell_too_long' => [
+                static fn(): Table => self::within(new Limits()->cellBytes(1), 'ab'),
+                $larger,
+                $split,
+            ],
+        ];
+    }
+
+    /** @param Closure(): mixed $call */
+    #[DataProvider('explained')]
+    public function testEachRefusalExplainsItselfAsTheCrateDoes(Closure $call, string $means, string $todo): void
+    {
+        $refused = self::refused($call);
+        $code = Code::declare('ACME_E0011', 422, 'No file', 'Send another.', 'https://acme.example/errors');
+        $explained = self::explain($refused, $code);
+
+        self::assertSame(
+            ['ACME_E0011', 'The CSV file cannot be read.', $means, $todo, $refused->getMessage()],
+            [$explained->code->code, $explained->what, $explained->means, $explained->todo, $explained->detail()],
+        );
     }
 
     public function testARowHandsItsCellsByIndex(): void
@@ -206,6 +259,12 @@ final class CsvClassesTest extends TestCase
         }
 
         return 'made';
+    }
+
+    /** `error`, explained as the problem `code`, through the interface alone. */
+    private static function explain(Explain $error, Code $code): Problem
+    {
+        return $error->explain($code);
     }
 
     /** The refusal `call` throws. */
