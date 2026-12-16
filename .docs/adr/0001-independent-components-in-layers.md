@@ -46,13 +46,15 @@ not bring the others with it.
    Above the five stand Moth's three layers, its core `moth`, its feature
    crates and its hosts: a framework built over the components, which no
    crate of the kit names ([ADR-0012](0012-moth-a-framework-above-the-kit.md)).
-   The `lunarlight` crate stands above them and names none of Moth's
-   crates all the same; the bindings (`bindings/php`, `bindings/bridge`,
-   `bindings/c`, `bindings/python`, `bindings/wasm`) stand above it, and
-   above them the harnesses, the programs that run the components to prove
-   them: the fuzz targets and the Rust probes of the TypeScript packages'
-   tests. Above the harnesses stand the tools, programs made of components
-   that a project building on Lunarlight runs (`check`).
+   Above Moth, from the bottom up, stand:
+
+   - the `lunarlight` crate, which names none of Moth's crates all the same;
+   - the bindings (`bindings/php`, `bindings/bridge`, `bindings/c`,
+     `bindings/python`, `bindings/wasm`);
+   - the harnesses, the programs that run the components to prove them:
+     the fuzz targets and the Rust probes of the TypeScript packages' tests;
+   - the tools, programs made of components that a project building on
+     Lunarlight runs (`check`).
 
 3. **Ten edges that are not downward are allowed, and each is listed,**
    in the order SPEC 2.2 numbers them:
@@ -142,6 +144,7 @@ track. It lost because features are additive across a dependency graph: if
 any crate in a build turns `egress` on, every crate gets it. Nothing would
 stop `redact` from quietly using `http`, since both are in the same crate,
 and independence would be a habit rather than a fact the compiler holds.
+
 The `lunarlight` crate has a feature per component without this cost: it
 holds no code, each component it names is a crate of its own, and the
 compiler holds each one to what its own manifest names.

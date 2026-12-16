@@ -7,7 +7,9 @@
 
 [ADR-0003](0003-one-answer-in-three-languages.md) holds every
 implementation of a component to the same vectors. It does not say which
-components reach another language. A TypeScript twin is a second
+components reach another language.
+
+A TypeScript twin is a second
 codebase, and the extension's classes are glue to keep, each tested and
 mutation-tested as hard as the crate, so "every component in every
 language" would multiply the work for components nobody calls from PHP or

@@ -7,7 +7,9 @@
 
 Some of the components are engines that NightWorks needs outside Rust.
 PHP applications redact their logs and read bank statements. TypeScript on
-Workers verifies webhooks from many vendors. In PHP an engine is the Rust
+Workers verifies webhooks from many vendors.
+
+In PHP an engine is the Rust
 crate, reached through the extension. In TypeScript it exists twice more:
 a pure-TypeScript package, and the wasm build of the crate (SPEC 1.1). A
 Worker may not want the weight of a wasm module for one HMAC, so the

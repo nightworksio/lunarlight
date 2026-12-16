@@ -13,7 +13,9 @@ The projects that build on Lunarlight still each write the same
 application around the components: a router, the wiring of ports to the
 adapters of the host they run on, the jobs a cron starts, the checks
 before a webhook's handler, the problem every error answers as, the
-contract their clients are generated from. One of them runs the same
+contract their clients are generated from.
+
+One of them runs the same
 application natively, on Workers and on Spin, and writes that wiring
 three times. A fix in one project's version reaches none of the others,
 which is the problem SPEC 1.3 names for the components themselves.
