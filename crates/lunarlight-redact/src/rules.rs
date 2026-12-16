@@ -4,7 +4,7 @@ use std::fmt;
 use std::ops::Range;
 
 use aho_corasick::AhoCorasick;
-use lunarlight_secret::{Secret, redaction};
+use lunarlight_secret::Secret;
 
 use crate::block::{FULL, LONGEST_EDGE, Line, Lines, Open, RUN, count};
 use crate::error::RuleError;
@@ -16,6 +16,10 @@ use crate::shape::Shape;
 use crate::spared::{self, Spared};
 use crate::taken::{Mark, Places, Shown};
 
+pub(crate) mod marked;
+
+use marked::{Marked, apart, shown, stands_alone};
+
 /// The order of the rule for a line too long to be read whole. Before every
 /// other, so that where such a line begins nothing else is counted for it.
 pub(crate) const OVERLONG: usize = 0;
@@ -23,26 +27,6 @@ pub(crate) const OVERLONG: usize = 0;
 /// The order of the marker, which is found like a known value and written back
 /// as it was. The known values follow it, then the keys, then the shapes.
 const MARKER: usize = 1;
-
-/// The longest name, in bytes, a known value is shown by in its marker.
-/// A name is a configuration's word for a secret, and a longer one is more
-/// likely a value than a name, and makes a log line hard to read.
-pub(crate) const LONGEST_SHOWN_NAME: usize = 64;
-
-/// The signs a name shown in a marker may hold beside the ASCII letters and
-/// digits: none that ends a marker, begins another, or breaks a line.
-pub(crate) const SHOWN_NAME_SIGNS: &str = "-._";
-
-/// Whether a known value of `name` is shown by it in its marker: a name of
-/// one to [`LONGEST_SHOWN_NAME`] ASCII letters, digits and
-/// [`SHOWN_NAME_SIGNS`]. Any other is written as no name, since a name that
-/// could hold anything could hold a secret, or a marker's end.
-fn is_shown(name: &str) -> bool {
-    (1..=LONGEST_SHOWN_NAME).contains(&name.len())
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || SHOWN_NAME_SIGNS.as_bytes().contains(&byte))
-}
 
 /// The bytes a line ends with. No shape matches across one, which is what lets
 /// a stream let go of a line.
@@ -816,103 +800,6 @@ impl Rules {
     }
 }
 
-/// The markers that spans are written as.
-struct Marked {
-    /// Where the text starts to be written: past what a span that began
-    /// before the part covers, as a marker written earlier answers for it.
-    from: usize,
-    marks: Vec<Mark>,
-    /// How far the last mark, or a span before the part, stands for.
-    covered: usize,
-}
-
-impl Marked {
-    /// The markers `spans` are written as, in a part that starts at `from`.
-    /// Spans that overlap, or that join the one before, are one marker,
-    /// shown as each span of it is by `shown`, the order of its rule.
-    fn new(mut spans: Vec<Span>, from: usize, shown: impl Fn(usize) -> Shown) -> Self {
-        spans.sort_by_key(|span| (span.range.start, span.order));
-        let mut marked = Self {
-            from,
-            marks: Vec::new(),
-            covered: from,
-        };
-        for Span {
-            range,
-            order,
-            joins,
-        } in spans
-        {
-            let taken = order != MARKER;
-            let starts = range.start > marked.covered || (range.start == marked.covered && !joins);
-            if marked.marks.is_empty() && starts {
-                marked.from = marked.covered;
-            }
-            marked.covered = marked.covered.max(range.end);
-            match marked.marks.last_mut() {
-                Some(last) if !starts => {
-                    last.range.end = marked.covered;
-                    last.taken |= taken;
-                    last.shown = last.shown.and(shown(order));
-                }
-                _ if starts => marked.marks.push(Mark {
-                    range: range.start..marked.covered,
-                    order,
-                    taken,
-                    shown: shown(order),
-                }),
-                _ => {}
-            }
-        }
-        if marked.marks.is_empty() {
-            marked.from = marked.covered;
-        }
-        marked
-    }
-}
-
-/// How each of `known` is shown, where the known values are named, and the
-/// named markers that shows them, each once: a value of a name that is shown
-/// by the marker that names it, and one of none, or of a name that is not,
-/// as the marker.
-fn shown(known: &[&Secret<String>]) -> (Vec<String>, Vec<Shown>) {
-    let mut walls: Vec<String> = Vec::new();
-    let shown = known
-        .iter()
-        .map(|secret| match secret.name().filter(|name| is_shown(name)) {
-            Some(name) => {
-                let wall = redaction(Some(name));
-                Shown::Named(
-                    walls
-                        .iter()
-                        .position(|held| *held == wall)
-                        .unwrap_or_else(|| {
-                            walls.push(wall);
-                            walls.len().saturating_sub(1)
-                        }),
-                )
-            }
-            None => Shown::Plain,
-        })
-        .collect();
-    (walls, shown)
-}
-
-/// `markers`, in the order they start, those that share text made one.
-fn apart(mut markers: Vec<Span>) -> Vec<Span> {
-    markers.sort_by_key(|marker| marker.range.start);
-    let mut apart: Vec<Span> = Vec::with_capacity(markers.len());
-    for marker in markers {
-        match apart.last_mut() {
-            Some(last) if marker.range.start < last.range.end => {
-                last.range.end = last.range.end.max(marker.range.end);
-            }
-            _ => apart.push(marker),
-        }
-    }
-    apart
-}
-
 /// The lines of `text` in which one of `spans` starts, and the markers of the
 /// others.
 fn whole_lines(text: &[u8], mut spans: Vec<Span>) -> Vec<Span> {
@@ -1002,16 +889,6 @@ fn overlaps(markers: &[Span], range: &Range<usize>) -> bool {
     markers
         .get(next)
         .is_some_and(|marker| marker.range.start < range.end)
-}
-
-/// Whether `marker` can be told from what is around it: one line, not blank,
-/// and not ending the way it begins. `***` beside an asterisk could be found in
-/// two places, and a second pass would read another text than the first wrote.
-fn stands_alone(marker: &str) -> bool {
-    let bytes = marker.as_bytes();
-    !marker.trim().is_empty()
-        && line_end(bytes).is_none()
-        && !(1..bytes.len()).any(|at| bytes.get(at..).is_some_and(|end| bytes.starts_with(end)))
 }
 
 #[cfg(test)]
