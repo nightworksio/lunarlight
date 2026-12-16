@@ -111,6 +111,8 @@ mod playlist;
 #[cfg(feature = "problem")]
 mod problem;
 mod read;
+#[cfg(test)]
+mod tables;
 mod tags;
 mod value;
 mod variables;

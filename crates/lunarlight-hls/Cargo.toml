@@ -27,8 +27,9 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["vectors"] }
+# Every vector answered, and every wrong answer named at once, and the tables
+# the twins in other languages read.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 # A vector's playlist that is not UTF-8, written as base64.
 base64.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }

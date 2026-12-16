@@ -83,7 +83,7 @@ const fn addressing(name: &'static str, group: Group, addresses: &'static [&'sta
 const URI: &[&str] = &["URI"];
 
 /// Every tag known, in the order of the second edition's sections.
-const KNOWN: &[Known] = &[
+pub(crate) const KNOWN: &[Known] = &[
     tag("EXTM3U", Form::Bare, Group::Either, true),
     tag("EXT-X-VERSION", Form::Integer, Group::Either, true),
     tag(
@@ -147,10 +147,10 @@ pub(crate) fn known(name: &str) -> Option<&'static Known> {
 }
 
 /// The class an interstitial's `EXT-X-DATERANGE` has (appendix D.2).
-const INTERSTITIAL: &str = "com.apple.hls.interstitial";
+pub(crate) const INTERSTITIAL: &str = "com.apple.hls.interstitial";
 
 /// The class a preloading `EXT-X-DATERANGE` has (appendix F).
-const PRELOAD: &str = "com.apple.hls.preload";
+pub(crate) const PRELOAD: &str = "com.apple.hls.preload";
 
 /// The attributes of `known` that are addresses, where its quoted `CLASS`
 /// is `class`. Only `EXT-X-DATERANGE` has a class: its client attributes

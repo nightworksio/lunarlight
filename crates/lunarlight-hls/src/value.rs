@@ -9,7 +9,7 @@
 use std::fmt;
 
 /// The most digits a decimal integer has (RFC 8216 §4.2): 2⁶⁴ − 1 has 20.
-const MOST_DIGITS: usize = 20;
+pub(crate) const MOST_DIGITS: usize = 20;
 
 /// One attribute's value: its text once its variables are replaced, and
 /// whether it was quoted.

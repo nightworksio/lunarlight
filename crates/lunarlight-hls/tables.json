@@ -1,0 +1,380 @@
+{
+  "CLASSES": {
+    "com.apple.hls.interstitial": [
+      "X-ASSET-URI",
+      "X-ASSET-LIST"
+    ],
+    "com.apple.hls.preload": [
+      "X-URI"
+    ]
+  },
+  "KINDS": [
+    [
+      "too_large",
+      "the playlist is longer than 0 bytes"
+    ],
+    [
+      "too_many_lines",
+      "the playlist has more than 0 lines"
+    ],
+    [
+      "too_expanded",
+      "the playlist's variables add more than 0 bytes to it"
+    ],
+    [
+      "encoding",
+      "the playlist is not UTF-8"
+    ],
+    [
+      "byte_order_mark",
+      "the playlist opens with a byte order mark"
+    ],
+    [
+      "control_character",
+      "the playlist holds a control character"
+    ],
+    [
+      "not_a_playlist",
+      "the text does not open with #EXTM3U"
+    ],
+    [
+      "bad_tag",
+      "the tag's value is not in its form"
+    ],
+    [
+      "bad_attributes",
+      "the tag's attribute list is not well formed"
+    ],
+    [
+      "repeated_attribute",
+      "the tag names an attribute twice"
+    ],
+    [
+      "repeated_tag",
+      "the tag may appear only once"
+    ],
+    [
+      "mixed_kinds",
+      "the playlist mixes multivariant and media playlist tags"
+    ],
+    [
+      "variant_without_address",
+      "the variant is not followed by its address"
+    ],
+    [
+      "unquoted_address",
+      "the address is not a quoted string"
+    ],
+    [
+      "empty_address",
+      "the address is empty"
+    ],
+    [
+      "bad_define",
+      "the variable is not defined as RFC 8216 asks"
+    ],
+    [
+      "repeated_variable",
+      "the variable is defined twice"
+    ],
+    [
+      "undefined_variable",
+      "the variable is not defined before it"
+    ],
+    [
+      "unimported_variable",
+      "the variable is not in the multivariant playlist"
+    ],
+    [
+      "missing_query_parameter",
+      "the playlist's address has no value for the parameter"
+    ],
+    [
+      "bad_query_parameter",
+      "the parameter's value cannot be a variable's"
+    ],
+    [
+      "relative_base",
+      "the playlist's address has no scheme"
+    ],
+    [
+      "bad_replacement",
+      "the new address would not read back as itself"
+    ]
+  ],
+  "LIMITS": {
+    "bytes": 16777216,
+    "expanded": 16777216,
+    "lines": 262144
+  },
+  "MOST_DIGITS": 20,
+  "PLAYLIST_KINDS": [
+    "media",
+    "multivariant"
+  ],
+  "REQUIRED": {
+    "REQ-VIDEO-LAYOUT": [
+      "EXT-X-STREAM-INF",
+      "EXT-X-I-FRAME-STREAM-INF"
+    ]
+  },
+  "ROLES": [
+    "segment",
+    "variant",
+    "attribute"
+  ],
+  "SKIPS": [
+    "blank",
+    "comment",
+    "tag_case",
+    "unknown_tag",
+    "required_attribute",
+    "skipped_variant"
+  ],
+  "TAGS": [
+    [
+      "EXTM3U",
+      "bare",
+      "either",
+      true,
+      []
+    ],
+    [
+      "EXT-X-VERSION",
+      "integer",
+      "either",
+      true,
+      []
+    ],
+    [
+      "EXT-X-INDEPENDENT-SEGMENTS",
+      "bare",
+      "either",
+      true,
+      []
+    ],
+    [
+      "EXT-X-START",
+      "attributes",
+      "either",
+      true,
+      []
+    ],
+    [
+      "EXT-X-DEFINE",
+      "attributes",
+      "either",
+      false,
+      []
+    ],
+    [
+      "EXT-X-TARGETDURATION",
+      "integer",
+      "media",
+      true,
+      []
+    ],
+    [
+      "EXT-X-MEDIA-SEQUENCE",
+      "integer",
+      "media",
+      true,
+      []
+    ],
+    [
+      "EXT-X-DISCONTINUITY-SEQUENCE",
+      "integer",
+      "media",
+      true,
+      []
+    ],
+    [
+      "EXT-X-ENDLIST",
+      "bare",
+      "media",
+      true,
+      []
+    ],
+    [
+      "EXT-X-PLAYLIST-TYPE",
+      "enumerated",
+      "media",
+      true,
+      []
+    ],
+    [
+      "EXT-X-I-FRAMES-ONLY",
+      "bare",
+      "media",
+      true,
+      []
+    ],
+    [
+      "EXT-X-PART-INF",
+      "attributes",
+      "media",
+      true,
+      []
+    ],
+    [
+      "EXT-X-SERVER-CONTROL",
+      "attributes",
+      "media",
+      true,
+      []
+    ],
+    [
+      "EXTINF",
+      "inf",
+      "media",
+      false,
+      []
+    ],
+    [
+      "EXT-X-BYTERANGE",
+      "byte_range",
+      "media",
+      false,
+      []
+    ],
+    [
+      "EXT-X-DISCONTINUITY",
+      "bare",
+      "media",
+      false,
+      []
+    ],
+    [
+      "EXT-X-KEY",
+      "attributes",
+      "media",
+      false,
+      [
+        "URI"
+      ]
+    ],
+    [
+      "EXT-X-MAP",
+      "attributes",
+      "media",
+      false,
+      [
+        "URI"
+      ]
+    ],
+    [
+      "EXT-X-PROGRAM-DATE-TIME",
+      "text",
+      "media",
+      false,
+      []
+    ],
+    [
+      "EXT-X-GAP",
+      "bare",
+      "media",
+      false,
+      []
+    ],
+    [
+      "EXT-X-BITRATE",
+      "integer",
+      "media",
+      false,
+      []
+    ],
+    [
+      "EXT-X-PART",
+      "attributes",
+      "media",
+      false,
+      [
+        "URI"
+      ]
+    ],
+    [
+      "EXT-X-DATERANGE",
+      "attributes",
+      "media",
+      false,
+      []
+    ],
+    [
+      "EXT-X-SKIP",
+      "attributes",
+      "media",
+      false,
+      []
+    ],
+    [
+      "EXT-X-PRELOAD-HINT",
+      "attributes",
+      "media",
+      false,
+      [
+        "URI"
+      ]
+    ],
+    [
+      "EXT-X-RENDITION-REPORT",
+      "attributes",
+      "media",
+      false,
+      [
+        "URI"
+      ]
+    ],
+    [
+      "EXT-X-MEDIA",
+      "attributes",
+      "multivariant",
+      false,
+      [
+        "URI"
+      ]
+    ],
+    [
+      "EXT-X-STREAM-INF",
+      "attributes",
+      "multivariant",
+      false,
+      []
+    ],
+    [
+      "EXT-X-I-FRAME-STREAM-INF",
+      "attributes",
+      "multivariant",
+      false,
+      [
+        "URI"
+      ]
+    ],
+    [
+      "EXT-X-SESSION-DATA",
+      "attributes",
+      "multivariant",
+      false,
+      [
+        "URI"
+      ]
+    ],
+    [
+      "EXT-X-SESSION-KEY",
+      "attributes",
+      "multivariant",
+      false,
+      [
+        "URI"
+      ]
+    ],
+    [
+      "EXT-X-CONTENT-STEERING",
+      "attributes",
+      "multivariant",
+      true,
+      [
+        "SERVER-URI"
+      ]
+    ]
+  ]
+}
