@@ -52,16 +52,34 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Options {
     year: i64,
-    /// The limits that are lowered or raised, by name, each a whole
-    /// number.
+    /// Every limit, by name, each a whole number: the reader's own where
+    /// the caller left it out.
     limits: Map<String, Value>,
 }
 
+/// The reader's own limits, by name: what a limit a caller leaves out is.
+const LIMITS: [(&str, i64); 8] = [
+    ("bytes", 16 * 1024 * 1024),
+    ("line", 65_536),
+    ("lines", 100_000),
+    ("field", 16_384),
+    ("cells", 16_384),
+    ("file_cells", 1_048_576),
+    ("entries", 20_000),
+    ("depth", 64),
+];
+
 #[php_impl]
 impl Options {
+    /// The earliest year a reader reads in.
+    const EARLIEST_YEAR: i64 = -32_768;
+
+    /// The latest year a reader reads in.
+    const LATEST_YEAR: i64 = 32_767;
+
     /// The options of a file read in `year`, with the limits `limits`
-    /// lowers or raises by name: `bytes`, `line`, `lines`, `field`, `entries`
-    /// and `depth`.
+    /// lowers or raises by name: `bytes`, `line`, `lines`, `field`,
+    /// `cells`, `file_cells`, `entries` and `depth`.
     ///
     /// # Errors
     ///
@@ -74,7 +92,10 @@ impl Options {
             bridge::check_options(&options.to_string()).map_err(|failure| refused(&failure))
         };
         check(&json!({ "year": year }))?;
-        let mut given = Map::new();
+        let mut given: Map<String, Value> = LIMITS
+            .iter()
+            .map(|(name, limit)| ((*name).to_owned(), json!(limit)))
+            .collect();
         // Each limit is checked alone, in the order it is given, so the
         // first that is refused is the one named.
         for (name, value) in limits.into_iter().flat_map(ZendHashTable::iter) {
@@ -94,8 +115,8 @@ impl Options {
         self.year
     }
 
-    /// The limits that are lowered or raised, by name; the rest are the
-    /// reader's own.
+    /// Every limit, by name: those given, and the reader's own for the
+    /// rest.
     #[php(getter)]
     pub fn get_limits(&self) -> PhpResult<Zval> {
         bridged::php(&Value::Object(self.limits.clone()))

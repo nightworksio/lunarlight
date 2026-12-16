@@ -65,15 +65,27 @@ namespace Lunarlight\Statement {
     /** What a reader is told besides the file: the year it is read in, and the limits it is held to. */
     final class Options
     {
+        /** The earliest year a reader reads in. */
+        public const int EARLIEST_YEAR = -32_768;
+
+        /** The latest year a reader reads in. */
+        public const int LATEST_YEAR = 32_767;
+
         /** The year the file is read in, which settles a two-digit year. */
         public readonly int $year;
 
-        /** @var array<string, int> the limits that are lowered or raised, by name; the rest are the reader's own */
+        /**
+         * Every limit, by name: those given, and the reader's own for the rest.
+         *
+         * @var array{
+         *     bytes: int, line: int, lines: int, field: int, cells: int, file_cells: int, entries: int, depth: int
+         * }
+         */
         public readonly array $limits;
 
         /**
          * @param array<array-key, mixed> $limits each a whole number, by name: `bytes`, `line`, `lines`,
-         *                                        `field`, `entries` or `depth`
+         *                                        `field`, `cells`, `file_cells`, `entries` or `depth`
          *
          * @throws ValueError for a year outside what a reader reads, a limit that is not a whole number
          *                    of zero or more, or one there is not

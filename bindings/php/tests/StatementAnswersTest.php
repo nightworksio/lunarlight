@@ -10,7 +10,10 @@ use Lunarlight\Statement\Reader;
 use Lunarlight\Statement\Statement;
 use Lunarlight\Statement\Unreadable;
 use Lunarlight\Tests\Support\Files;
+use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
+use ReflectionClassConstant;
+use ValueError;
 
 /**
  * What each of the extension's statement classes answers, held to the value: the year and the
@@ -23,9 +26,29 @@ final class StatementAnswersTest extends TestCase
     public function testOptionsKeepTheYearAndTheLimitsTheyAreGiven(): void
     {
         $options = new Options(2026, ['bytes' => 4093, 'depth' => 17]);
+        $defaults = self::sorted(self::table('LIMITS'));
 
-        self::assertSame([2026, ['bytes' => 4093, 'depth' => 17]], [$options->year, $options->limits]);
-        self::assertSame([-32_768, []], [new Options(-32_768)->year, new Options(-32_768)->limits]);
+        self::assertSame(2026, $options->year);
+        self::assertSame(
+            self::sorted(['bytes' => 4093, 'depth' => 17] + $defaults),
+            self::sorted($options->limits),
+        );
+        self::assertSame(-32_768, new Options(-32_768)->year);
+        self::assertSame($defaults, self::sorted(new Options(-32_768)->limits));
+    }
+
+    public function testTheYearsAReaderReadsInAreTheCratesOwn(): void
+    {
+        self::assertSame(
+            [self::table('EARLIEST_YEAR'), self::table('LATEST_YEAR')],
+            [
+                new ReflectionClassConstant(Options::class, 'EARLIEST_YEAR')->getValue(),
+                new ReflectionClassConstant(Options::class, 'LATEST_YEAR')->getValue(),
+            ],
+        );
+        new Options(Options::LATEST_YEAR);
+        $this->expectException(ValueError::class);
+        new Options(Options::LATEST_YEAR + 1);
     }
 
     public function testAFileIsDetectedAsItsFormatAndANameNamesItsOwn(): void
@@ -75,5 +98,27 @@ final class StatementAnswersTest extends TestCase
     private static function mt940(string $file): string
     {
         return Files::read(Files::repository('vectors/statement/mt940/' . $file));
+    }
+
+    /** What the statement crate's tables hold under `name`. */
+    private static function table(string $name): mixed
+    {
+        $tables = Tables::of('statement');
+        self::assertArrayHasKey($name, $tables);
+
+        return $tables[$name];
+    }
+
+    /**
+     * `limits` by name, so that two are compared whatever order each was written in.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function sorted(mixed $limits): array
+    {
+        self::assertIsArray($limits);
+        ksort($limits);
+
+        return $limits;
     }
 }
