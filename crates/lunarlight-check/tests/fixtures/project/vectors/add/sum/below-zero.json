@@ -1,0 +1,13 @@
+{
+  "component": "add",
+  "case": "sum/below-zero",
+  "input": {
+    "a": -7,
+    "b": 3
+  },
+  "expect": {
+    "ok": {
+      "sum": -4
+    }
+  }
+}

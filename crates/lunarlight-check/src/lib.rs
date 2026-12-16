@@ -87,6 +87,22 @@
 //! command carries. `--log-opts` narrows the commits read, as `git log`
 //! takes them, such as `origin/main..HEAD`.
 //!
+//! ## vectors
+//!
+//! ```text
+//! lunarlight-check vectors --runner <command> [--directory <directory>] -- <component>...
+//! ```
+//!
+//! The project's own code held to the shared vectors, as the kit's vectors
+//! tier holds it: the runner, a command split as a shell splits words, is
+//! started over each component, handed `<vectors directory> <component>`,
+//! and what it reports is held to the files, by the kit's
+//! `kit-vectors.py`, which the command carries: every line a result, the
+//! cases exactly the files below the component's directory, each once and
+//! at least one, and every one passed, as vectors/README.md says a runner
+//! must report. The directory is `vectors` where none is named. Each
+//! component is a check of its own.
+//!
 //! ## The pins
 //!
 //! A tool the manifest of pins names is held to the version pinned there
@@ -124,6 +140,7 @@ mod smoke;
 mod suite;
 mod supply_chain;
 mod tools;
+mod vectors;
 
 use std::ffi::OsStr;
 use std::fmt::Display;
@@ -144,6 +161,7 @@ pub use smoke::{NAME, Smoke, smoke};
 pub use suite::{SUITE, Test, test};
 pub use supply_chain::supply_chain;
 pub use tools::{Ran, Tools};
+pub use vectors::{Vectors, vectors};
 
 /// The code of a run that could not look, or could not write what it
 /// found. The report's own codes are [`ExitCodes::FAILURES`].
@@ -202,6 +220,7 @@ fn checked<S: AsRef<str>>(
         Tier::Mutants(asked) => mutants(&tools, &manifest, &unpacked(variables)?, asked),
         Tier::SupplyChain => supply_chain(&tools, &manifest, &unpacked(variables)?),
         Tier::Secrets(asked) => secrets(&tools, &manifest, &unpacked(variables)?, asked),
+        Tier::Vectors(asked) => vectors(&tools, &unpacked(variables)?, asked),
     };
     write(out, "the standard output", report.text())?;
     let job = Job::read(variables);

@@ -14,3 +14,5 @@ mod secrets;
 mod suite;
 #[cfg(test)]
 mod supply_chain;
+#[cfg(test)]
+mod vectors;

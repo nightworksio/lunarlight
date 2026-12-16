@@ -172,6 +172,9 @@ kit runs it.
   and `advisories.sh` over every lockfile git tracks.
 - `secrets` runs gitleaks over the history, or the commits `--log-opts`
   names, by `kit-secrets.sh`, the script the kit's secrets action runs.
+- `vectors` starts the runner `--runner` names over each component after
+  `--`, and holds its report to the files of `--directory`, `vectors` by
+  default, by `kit-vectors.py`.
 
 Each check runs whatever the one before it found. A tool the kit's
 `.github/tools.json` pins is held to its pinned version before it runs;
@@ -183,5 +186,6 @@ where the CI names a file for one, and SARIF where `--sarif` names a
 file. It exits 1 where a check failed, and 2 where it could not look or
 could not write what it found.
 
-The other tiers, and wrappers for Forgejo Actions and GitLab CI beside
-the GitHub ones, are the reusable workflows' until it runs them too.
+What a tier of the kit's workflows and the command both do is written
+once, in the kit's script, and the command carries the scripts of the
+commit it was built from, so a project needs no checkout of the kit.

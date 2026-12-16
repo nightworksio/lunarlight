@@ -234,3 +234,43 @@ fn the_secrets_tier_reads_every_commit_or_those_named() {
         })
     );
 }
+
+#[test]
+fn the_vectors_tier_reads_its_runner_directory_and_components() {
+    let read = options(&[
+        "vectors",
+        "--runner",
+        "cargo run --example vectors --",
+        "--",
+        "add",
+        "sub",
+    ])
+    .unwrap();
+    assert_eq!(read.tier.name(), "vectors");
+    assert_eq!(
+        read.tier,
+        Tier::Vectors(Vectors {
+            runner: Some("cargo run --example vectors --".to_owned()),
+            directory: "vectors".to_owned(),
+            components: vec!["add".to_owned(), "sub".to_owned()],
+        })
+    );
+    let read = options(&[
+        "vectors",
+        "--directory",
+        "kit/vectors",
+        "--runner",
+        "./run",
+        "--",
+        "add",
+    ])
+    .unwrap();
+    assert_eq!(
+        read.tier,
+        Tier::Vectors(Vectors {
+            runner: Some("./run".to_owned()),
+            directory: "kit/vectors".to_owned(),
+            components: vec!["add".to_owned()],
+        })
+    );
+}

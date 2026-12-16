@@ -2,7 +2,7 @@
 
 use lunarlight_named::{Budget, nearest};
 
-use crate::{Coverage, Mutants, Secrets, Smoke, Test};
+use crate::{Coverage, Mutants, Secrets, Smoke, Test, Vectors};
 
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
@@ -13,16 +13,18 @@ pub const USAGE: &str =
   coverage [--floor <percent>] [--report <file>] [-- <command>...]
   mutants [--base <commit>] [-- <command> <argument>...]
   supply-chain
-  secrets [--log-opts <options>]";
+  secrets [--log-opts <options>]
+  vectors --runner <command> [--directory <directory>] -- <component>...";
 
 /// The tiers this checks.
-const TIERS: [&str; 6] = [
+const TIERS: [&str; 7] = [
     "smoke",
     "test",
     "coverage",
     "mutants",
     "supply-chain",
     "secrets",
+    "vectors",
 ];
 
 /// The options every tier takes.
@@ -57,6 +59,8 @@ pub enum Tier {
     SupplyChain,
     /// No secret in any commit.
     Secrets(Secrets),
+    /// The project's runner held to the shared vectors.
+    Vectors(Vectors),
 }
 
 impl Tier {
@@ -73,6 +77,7 @@ impl Tier {
             "mutants" => Some(Self::Mutants(Mutants::default())),
             "supply-chain" => Some(Self::SupplyChain),
             "secrets" => Some(Self::Secrets(Secrets::default())),
+            "vectors" => Some(Self::Vectors(Vectors::default())),
             _ => None,
         }
     }
@@ -87,6 +92,7 @@ impl Tier {
             Self::Mutants(_) => "mutants",
             Self::SupplyChain => "supply-chain",
             Self::Secrets(_) => "secrets",
+            Self::Vectors(_) => "vectors",
         }
     }
 
@@ -99,6 +105,7 @@ impl Tier {
             Self::Mutants(_) => &["--base", "--"],
             Self::SupplyChain => &[],
             Self::Secrets(_) => &["--log-opts"],
+            Self::Vectors(_) => &["--runner", "--directory", "--"],
         }
     }
 
@@ -123,6 +130,17 @@ impl Tier {
                         .map(str::to_owned)
                         .ok_or_else(|| format!("--log-opts names no commits\n{USAGE}"))?,
                 );
+            }
+            (Self::Vectors(vectors), "--runner") => {
+                vectors.runner = Some(
+                    words
+                        .next()
+                        .map(str::to_owned)
+                        .ok_or_else(|| format!("--runner names no command\n{USAGE}"))?,
+                );
+            }
+            (Self::Vectors(vectors), "--directory") => {
+                vectors.directory = file(option, words.next())?;
             }
             (Self::Mutants(mutants), "--base") => {
                 mutants.base = Some(
@@ -156,6 +174,7 @@ impl Tier {
             Self::Test(test) => test.commands = rest,
             Self::Coverage(coverage) => coverage.commands = rest,
             Self::Mutants(mutants) => mutants.command = rest,
+            Self::Vectors(vectors) => vectors.components = rest,
         }
         Ok(())
     }
@@ -165,7 +184,8 @@ impl Tier {
 /// or why they cannot be read, the usage with it. The first is the tier.
 /// Every word after `--` is the tier's: for `smoke`, `test` and `coverage`,
 /// each is one of the project's own commands, and for `mutants` they are
-/// the words of the one command. A tier or an option there is not is refused with
+/// the words of the one command, and for `vectors` each is a component.
+/// `vectors` is handed its runner and at least one component. A tier or an option there is not is refused with
 /// the one it most likely meant, where one is near it.
 ///
 /// # Errors
@@ -192,6 +212,16 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, String> {
                 .tier
                 .rest(words.by_ref().map(str::to_owned).collect())?,
             other => options.tier.read(other, &mut words)?,
+        }
+    }
+    if let Tier::Vectors(vectors) = &options.tier {
+        if vectors.runner.is_none() {
+            return Err(format!("`vectors` is handed no --runner\n{USAGE}"));
+        }
+        if vectors.components.is_empty() {
+            return Err(format!(
+                "`vectors` is handed no component after `--`\n{USAGE}"
+            ));
         }
     }
     Ok(options)
