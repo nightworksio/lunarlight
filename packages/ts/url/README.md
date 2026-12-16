@@ -30,8 +30,9 @@ The platform says only that a text is no URL, so a `UrlError`'s `kind` is
 
 Some releases of the platform's `URL`, Node 26's among them, read a host of
 ASCII with a label that starts with `xn--` through UTS #46, as the URL
-Standard did before it read such a host by lowering its case alone, and
+Standard did before it read such a host by lowering its case alone. They
 refuse `https://xn--/` or `https://xn--a/` where the standard and the crate
-take them. Others, Node 24's among them, take them. On a release that
-refuses them, the vectors that ask for such a host are passed over, each by
-that reason.
+take them.
+
+Others, Node 24's among them, take them. On a release that refuses them, the
+vectors that ask for such a host are passed over, each by that reason.

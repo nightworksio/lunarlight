@@ -1,14 +1,16 @@
 # @nightworksio/lunarlight-bytes
 
 **Internal.** This package is a part of the Lunarlight packages that read
-bytes, which are `@nightworksio/lunarlight-activitypub`, `-backoff`,
-`-cassette`, `-cbor`, `-ci`, `-codegen`, `-config`, `-crawl`, `-crypto`,
-`-crypto-rustcrypto`, `-csv`, `-doctor`, `-forge`, `-gateway`, `-http`,
-`-ical`, `-ip`, `-json`, `-jsonld`, `-locale`, `-mail`, `-messageformat`,
-`-named`, `-oauth`, `-problem`, `-redact`, `-schedule`, `-secret`, `-sse`, `-statement`,
-`-token`, `-units`, `-version`, `-webauthn`, `-webhook`, `-webpush` and
-`-yaml`. It is published because they depend on it, and it promises nothing to
+bytes. It is published because they depend on it, and it promises nothing to
 anyone else: its exports change with them, without notice.
+
+Those packages are `@nightworksio/lunarlight-` followed by each of these:
+
+- `activitypub`, `backoff`, `cassette`, `cbor`, `ci`, `codegen`, `config`, `crawl`,
+  `crypto`, `crypto-rustcrypto`, `csv`, `doctor`, `forge`, `gateway`, `http`,
+  `ical`, `ip`, `json`, `jsonld`, `locale`, `mail`, `messageformat`, `named`,
+  `oauth`, `problem`, `redact`, `schedule`, `secret`, `sse`, `statement`, `token`,
+  `units`, `version`, `webauthn`, `webhook`, `webpush` and `yaml`.
 
 It holds the one copy of the helpers those packages share, each answering as
 the Rust crates do:

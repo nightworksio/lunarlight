@@ -3,9 +3,10 @@
 What a dependency bot's pull request proposes, read from its title: the
 package, the version it goes from where the title says, and the version it
 goes to, by the bots' forms or by a pattern a configuration writes, the
-size of the bump, and every package its commit message bumps, as the Rust
-crate `lunarlight-version` reads them, which the shared vectors in
-`vectors/version/bump`, `vectors/version/pattern` and
+size of the bump, and every package its commit message bumps.
+
+It reads them as the Rust crate `lunarlight-version` reads them, which the
+shared vectors in `vectors/version/bump`, `vectors/version/pattern` and
 `vectors/version/message` hold. It needs nothing of Node's: it runs in a
 Worker as it does in Node. The crate's readers and order of versions in a
 scheme are Rust's alone.
@@ -54,11 +55,13 @@ new BumpPattern('Bump {to}'); // throws PatternError, kind 'no_package'
 A bot `readBump` does not know is read by a `BumpPattern`: `{package}`,
 `{from}` and `{to}` stand for what they name, `*` for any run of
 characters, and every other character for itself, ASCII letters in either
-case. A pattern matches only a whole title, each part from the first
-taking the shortest run that lets the rest match, and a version the whole
-run up to white space, a `v` before a digit left off. `to` is `undefined`
-where the pattern names no `{to}`. `readBump(title, patterns)` reads a
-title by the patterns first and by the bots' forms after them.
+case.
+
+A pattern matches only a whole title, each part from the first taking the
+shortest run that lets the rest match, and a version the whole run up to
+white space, a `v` before a digit left off. `to` is `undefined` where the
+pattern names no `{to}`. `readBump(title, patterns)` reads a title by the
+patterns first and by the bots' forms after them.
 
 A pattern longer than `MOST_PATTERN_BYTES`, 1024 bytes of UTF-8, is
 refused as `too_long`; then one that leaves a `{` open as `unclosed`,
@@ -85,15 +88,18 @@ readBumps(message);
 //     group: 'cargo', evidence: 'both' }, … ] }
 ```
 
-`readBumps` reads Dependabot's message into every package it bumps: the
-lines ``Updates `x` from a to b`` of a group, the sentence
-`Bumps [x](…) from a to b.` of a single update, and the
-`updated-dependencies:` block after a `---` line, read as the few lines
-Dependabot writes and never as YAML. Each update's `evidence` says which of
-the two names it: `text`, `metadata` (with no version it goes from),
-`both`, or `text_over_metadata`, where the two give different versions and
-the text's stand. The subject must be a bot's too, a title `readBump`
-reads, a group's title (`declared` keeps its count) or a list of the
-packages the body names. Any other message is `undefined`, so is one
-longer than `MOST_MESSAGE_BYTES`, 262144 bytes of UTF-8, and no more than
-`MOST_UPDATES`, 256, are kept.
+`readBumps` reads Dependabot's message into every package it bumps:
+
+- the lines ``Updates `x` from a to b`` of a group;
+- the sentence `Bumps [x](…) from a to b.` of a single update;
+- the `updated-dependencies:` block after a `---` line, read as the few lines
+  Dependabot writes and never as YAML.
+
+Each update's `evidence` says which of the two names it: `text`, `metadata`
+(with no version it goes from), `both`, or `text_over_metadata`, where the
+two give different versions and the text's stand.
+
+The subject must be a bot's too, a title `readBump` reads, a group's title
+(`declared` keeps its count) or a list of the packages the body names. Any
+other message is `undefined`, so is one longer than `MOST_MESSAGE_BYTES`,
+262144 bytes of UTF-8, and no more than `MOST_UPDATES`, 256, are kept.

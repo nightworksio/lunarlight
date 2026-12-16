@@ -1,30 +1,41 @@
 # @nightworksio/lunarlight-forge
 
-GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues,
-pull requests, commits and releases read page by page, the issues, pull
-requests, releases and comments a caller makes, the files on a branch,
-read and written by compare-and-set, what CI said of a commit, and a
-repository's tags, milestones, deployments, CI variables, runs, merge queue
-and security alerts, and an owner's repositories, packages and activity, each
-asked the same way of every forge
-and answered with the same types. Nothing here sends a request:
-each call is a flow that hands over the requests and reads the answers, so
-any HTTP client sends them. It reads every answer as the Rust crate
-`lunarlight-forge` does, and the shared vectors in `vectors/forge` hold both
-to that. It needs `@nightworksio/lunarlight-bytes`, `-calendar`, `-crypto`,
-`-http`, `-json`, `-problem`, `-secret` and `-units`, and nothing of Node's:
-it runs in a Worker as it does in Node.
+GitHub's, GitLab's and Forgejo's REST APIs as requests and answers, each
+asked the same way of every forge and answered with the same types:
+
+- issues, pull requests, commits and releases read page by page;
+- the issues, pull requests, releases and comments a caller makes;
+- the files on a branch, read and written by compare-and-set;
+- what CI said of a commit;
+- a repository's tags, milestones, deployments, CI variables, runs, merge
+  queue and security alerts;
+- an owner's repositories, packages and activity.
+
+Nothing here sends a request: each call is a flow that hands over the requests
+and reads the answers, so any HTTP client sends them.
+
+It reads every answer as the Rust crate `lunarlight-forge` does, and the
+shared vectors in `vectors/forge` hold both to that. It needs
+`@nightworksio/lunarlight-bytes`, `-calendar`, `-crypto`, `-http`, `-json`,
+`-problem`, `-secret` and `-units`, and nothing of Node's: it runs in a Worker
+as it does in Node.
 
 The families of calls past these are packages of their own, each a set of free
 functions over this package's `Repository`, `Owner` or `Api`:
-`@nightworksio/lunarlight-forge-pulls` (pull requests in detail, merging,
-reviews and the merge queue), `-ci` (runs, jobs, statuses, compares, a commit's
-checks asked again and runs started again), `-contents` (a repository's
-contents and how it is kept, and a branch made with no history), `-admin`
-(administration and owners), `-graphql` (a caller's own GraphQL queries and
-batches) and `-events` (webhook deliveries). Each reads as this package does,
-through its `./family/…` entries, each of which a family imports for what it
-needs, and which are theirs and no application's.
+
+- `@nightworksio/lunarlight-forge-pulls`: pull requests in detail, merging,
+  reviews and the merge queue;
+- `-ci`: runs, jobs, statuses, compares, a commit's checks asked again and
+  runs started again;
+- `-contents`: a repository's contents and how it is kept, and a branch made
+  with no history;
+- `-admin`: administration and owners;
+- `-graphql`: a caller's own GraphQL queries and batches;
+- `-events`: webhook deliveries.
+
+Each reads as this package does, through its `./family/…` entries, each of
+which a family imports for what it needs, and which are theirs and no
+application's.
 
 ```ts
 import { Api, NewIssue, type Send, Token } from '@nightworksio/lunarlight-forge';
@@ -182,19 +193,23 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
 
 Every answer is read as strictly as the Rust crate reads it: a member it
 reads written twice, of another type, or `null` where none may be, is
-`malformed`. Every time is a `Moment`, to the nanosecond, read from RFC 3339
-and its annotations by the http package's `timestamp` and written back in
-UTC. Its `epochNanoseconds` are the nanoseconds since 1970 in a `bigint`, as
+`malformed`.
+
+Every time is a `Moment`, to the nanosecond, read from RFC 3339 and its
+annotations by the http package's `timestamp` and written back in UTC. Its
+`epochNanoseconds` are the nanoseconds since 1970 in a `bigint`, as
 `Temporal.Instant` holds them; `toDate()` gives it to the millisecond, the
 most a `Date` holds, and leaves the rest of the second out.
+
 A number past 2^53 − 1 (`MOST_NUMBER`), which a number cannot hold exactly,
 is `malformed` in an answer and refused when asked for: an issue's, a pull
 request's or a label's as `bad_name`, as one that is not a whole number of
-none or more is, and a GitLab project's as `bad_repository`. A token is a
-`Secret`, and every header a `SecretText`, so a request and an `Api` show it
-redacted in their JSON and in what Node's inspector prints. This package is
-TypeScript alone: it reads a few kilobytes of JSON for each request, and the
-wasm module does not carry it.
+none or more is, and a GitLab project's as `bad_repository`.
+
+A token is a `Secret`, and every header a `SecretText`, so a request and an
+`Api` show it redacted in their JSON and in what Node's inspector prints. This
+package is TypeScript alone: it reads a few kilobytes of JSON for each
+request, and the wasm module does not carry it.
 
 ## Lunarlight
 

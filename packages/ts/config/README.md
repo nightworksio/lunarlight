@@ -75,18 +75,19 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   at most `TOML_MOST_DEPTH` deep.
 
 Each of the three is edited with the edits of the json package's
-`Session`, which mean what they mean there: `set` a value the file has,
-`put` one with what is missing on the way added, `insert` a key the file
-or its table lacks, `remove` and `rename`; and in TOML `insertAt` an
-index among a table's members, `push` an item onto an array or an array
-of tables, `clear` a table so that it is filled again in its place,
-`splice` in another file's table or item of an array of tables with its
-own bytes, as a preset is taken over, and `comment` what a path names
-with a line above it.
-A key that is missing is refused as
-`no_path`, a step into a value of another kind as `mismatch`, and a key
-added that is there as `key_exists`. Every other character stays as it
-was.
+`Session`, which mean what they mean there:
+
+- `set` a value the file has, `put` one with what is missing on the way
+  added, `insert` a key the file or its table lacks, `remove` and `rename`;
+- in TOML, `insertAt` an index among a table's members, `push` an item onto
+  an array or an array of tables, `clear` a table so that it is filled again
+  in its place, `splice` in another file's table or item of an array of
+  tables with its own bytes, as a preset is taken over, and `comment` what a
+  path names with a line above it.
+
+A key that is missing is refused as `no_path`, a step into a value of another
+kind as `mismatch`, and a key added that is there as `key_exists`. Every other
+character stays as it was.
 
 - `get` and `set` reach a value by a dotted path, which `dotted` reads, in
   YAML, INI, `.env` or TOML alike, and in YAML and TOML a value keeps its

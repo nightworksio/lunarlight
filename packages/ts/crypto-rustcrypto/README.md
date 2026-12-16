@@ -5,10 +5,10 @@ WebCrypto, for the keys `@nightworksio/lunarlight-crypto` reads: signatures
 made and checked as that crate makes and checks them, Ed25519 as strictly,
 and keys agreed, values sealed and push messages sealed byte for byte as it
 writes them.
+
 It is the one place the TypeScript packages ask WebCrypto to sign or
-verify. It depends on that package and on
-`@nightworksio/lunarlight-bytes`, and on nothing of Node's, so it runs in a
-Worker as it does in Node.
+verify. It depends on that package and on `@nightworksio/lunarlight-bytes`,
+and on nothing of Node's, so it runs in a Worker as it does in Node.
 
 ```ts
 import { PrivateKey, PublicKey } from '@nightworksio/lunarlight-crypto';
@@ -128,15 +128,19 @@ const body = await sealPush(to, new TextEncoder().encode('{"wake":true}'), 32);
 
 The crypto package keeps what reads a key and names an algorithm; this one
 is what signs and verifies with a key, as the Rust adapter is beside the
-core crate. Its answers are every case of `vectors/crypto/sign/`,
-`verify/`, `seal/`, `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
+core crate.
+
+Its answers are every case of `vectors/crypto/sign/`, `verify/`, `seal/`,
+`open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
 `coded-seal/`, `coded-open/`, `vapid/token/`, `x509/chain/`, `x509/make/`,
-`pkcs12/`, `drawn/` and `x5c/`, here and inside workerd, the chains and tokens
-checked and the certificates made by the crypto package with `verify`,
-`sign` and `publicOf` from here; an ECDSA signature is random, so it is
-checked by the key and not compared. Its budget is 8,500 bytes, near
-2,300 of them ML-DSA's check, near 1,100 ChaCha20-Poly1305's and near
-1,400 the bundle's.
+`pkcs12/`, `drawn/` and `x5c/`, here and inside workerd.
+
+The chains and tokens are checked and the certificates made by the crypto
+package with `verify`, `sign` and `publicOf` from here; an ECDSA signature is
+random, so it is checked by the key and not compared.
+
+Its budget is 8,500 bytes, near 2,300 of them ML-DSA's check, near 1,100
+ChaCha20-Poly1305's and near 1,400 the bundle's.
 
 ## Lunarlight
 

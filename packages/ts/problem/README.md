@@ -36,11 +36,12 @@ return respond(problem); // 409, application/problem+json
 
 `codes` declares a project's codes once, with everything published about
 each. A retired code has no constant, so nothing can raise it, and it stays in
-`CODES`, the list an error index is made from. Where the Rust macro refuses to
-compile a code that explains nothing (a code that cannot be written in a URL,
-a status outside 400 to 599, a blank title or docs), `codes` throws a
-`TypeError` when it is called, and so it does for a code declared twice and
-for a constant named `CODES`.
+`CODES`, the list an error index is made from.
+
+Where the Rust macro refuses to compile a code that explains nothing (a code
+that cannot be written in a URL, a status outside 400 to 599, a blank title or
+docs), `codes` throws a `TypeError` when it is called, and so it does for a
+code declared twice and for a constant named `CODES`.
 
 A code is an `error` and ends a process with `FAILURE`, 1, unless it names
 its `severity` (`advisory`, `warning`, `error` or `critical`) and its `exit`.
@@ -57,11 +58,13 @@ registry, and is not part of this package.
 
 A problem's detail is passed through `withheld` line by line, so a credential
 a service echoes back never reaches it, and the document leaves the detail
-out: it is for whoever runs the service. `withheld`, `withheldBy`,
-`withoutQuery`, `withoutCredentials` and `Withholder` are re-exported from
-`@nightworksio/lunarlight-secret`, as the Rust crate re-exports them, and a
-test here holds them to the Rust crate's answers for every text its own tests
-are written with and some three thousand more lines.
+out: it is for whoever runs the service.
+
+`withheld`, `withheldBy`, `withoutQuery`, `withoutCredentials` and
+`Withholder` are re-exported from `@nightworksio/lunarlight-secret`, as the
+Rust crate re-exports them, and a test here holds them to the Rust crate's
+answers for every text its own tests are written with and some three
+thousand more lines.
 
 White space is what Unicode and Rust call white space, which is not what
 `String.prototype.trim` takes away: a line is split and trimmed as the Rust
@@ -72,10 +75,12 @@ crate splits and trims it.
 `withRetryAfter(milliseconds)` says when asking again may succeed. It is kept
 in whole seconds, rounded up, as a `Retry-After` header says it, and `respond`
 sends that header. Trying again is not decided here: the wait is a value and
-nothing more. `causedBy(problem)` names the problem that led to this one, which
-is also the error's `cause`. The document has `severity`, and `retry_after` and
-`cause` only where there is one. `problem.document()` writes it as text, as
-`respond` sends it and as the Rust crate's `Problem::document` writes it.
+nothing more.
+
+`causedBy(problem)` names the problem that led to this one, which is also the
+error's `cause`. The document has `severity`, and `retry_after` and `cause`
+only where there is one. `problem.document()` writes it as text, as `respond`
+sends it and as the Rust crate's `Problem::document` writes it.
 
 `folded(problems)` says each problem once, in the order it first came, with
 how many `times` it came and `said()`, the sentence for that, or nothing where
@@ -86,11 +91,13 @@ happened: one code about two things is two problems.
 
 `stillFailing(attempts)` words a failure that was still there after it was
 tried again the same way everywhere, and says nothing of one tried once.
+
 `Retry` says how often to try and how long to wait in between. Its waits are
 a `Backoff` of `@nightworksio/lunarlight-backoff`: 200 ms where none is
 given, doubled for each retry after the first, so the default three tries
 wait 200 ms and then 400 ms, and spread by a draw where the backoff is
 jittered. It answers as the Rust crate's `Retry` does. Nothing here waits.
+
 `s(count)` is the plural suffix of a count.
 
 ## Tests

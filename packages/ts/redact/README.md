@@ -32,6 +32,7 @@ of different names.
 With `references: { named: ['secret'] }`, a secret's name under one of those
 keys (`secret = "API_TOKEN"`) is left, and so is a marker `[REDACTED:API_TOKEN]`
 standing alone, a name being words of capitals and digits joined by `_`.
+
 `handed` are values you show a person on purpose, a token or a signed link,
 each left, matched exactly, where it stands alone, and
 `redactor.handing(values)` is the same redactor handing those. A known value is
@@ -143,12 +144,16 @@ JavaScript engines read alike:
   removed, and `|` between alternatives;
 - `*`, `+`, `?`, `{n}`, `{n,}` and `{n,m}`, each also with `?` after it.
 
-Refused: flags such as `(?i)`, look-around, back-references, named groups,
-`\b`, `\D`, `\W`, `\S`, `\x{…}` and other escapes, a count of a count such as
-`a**`, `{,n}`, POSIX classes, characters past ASCII within a class, groups more than
-100 deep, and a pattern that makes more than 1 800 steps when its counts are
-written out, such as `(?:a{900}){3}`. A step is a byte or a class, an anchor, an
-alternative, and what a count or a group that captures adds.
+Refused:
+
+- flags such as `(?i)`, look-around, back-references and named groups;
+- `\b`, `\D`, `\W`, `\S`, `\x{…}` and other escapes;
+- a count of a count such as `a**`, and `{,n}`;
+- POSIX classes, and characters past ASCII within a class;
+- groups more than 100 deep;
+- a pattern that makes more than 1 800 steps when its counts are written out,
+  such as `(?:a{900}){3}`. A step is a byte or a class, an anchor, an
+  alternative, and what a count or a group that captures adds.
 
 ## The wasm module
 
@@ -165,36 +170,43 @@ Every `Redactor`, `Gate` and `Alike` made after that, and every spelling asked
 for, hands its work to the module, with the same options, answers and errors.
 The gate the module holds is the crate's, which shares no code with its
 redactor either, and the `Checked` text is made here either way. `Learned`
-makes its redactors and gates with whichever is in use. The package's own code
-spells a value that holds half of a pair of surrogates, which the module reads
-as U+FFFD, and `Alike` compares values the module cannot be handed as JSON
-with its own code: one that holds `undefined`, a number that is not finite, an
-object that is no plain one or a list with a hole, half of a pair of
-surrogates, or lists and objects more than 127 deep. A module that is missing,
-not started, built without redact, or of another version than this package (as its
-`versions()` says) is refused, and the package's own code answers: `whyNot()`
-says which of those it was, in words for a log, so a version that slipped is
-seen. The call made last decides, whichever settles first, and a redactor, a
-gate or an `Alike` keeps the engine it was made with.
+makes its redactors and gates with whichever is in use.
+
+The package's own code spells a value that holds half of a pair of surrogates,
+which the module reads as U+FFFD. `Alike` compares values the module cannot be
+handed as JSON with its own code: one that holds `undefined`, a number that is
+not finite, an object that is no plain one or a list with a hole, half of a
+pair of surrogates, or lists and objects more than 127 deep.
+
+A module that is missing, not started, built without redact, or of another
+version than this package (as its `versions()` says) is refused, and the
+package's own code answers: `whyNot()` says which of those it was, in words for
+a log, so a version that slipped is seen. The call made last decides,
+whichever settles first, and a redactor, a gate or an `Alike` keeps the engine
+it was made with.
 
 What JavaScript means beyond JSON is settled once, before either engine is
-asked, so the module and the package's own code are handed the same JSON: a
-`toJSON` is asked once, with the name it is under, and what it answers is
-what is redacted and what a key's rule judges; bytes and what leads back to
-itself become the marker; and what JSON cannot write, such as `undefined`,
-`NaN` or a `bigint`, stays what it is unless it is under a key. An object
-reached twice is redacted, and counted, each time. A report lists its rules
-in the order of their names, by their bytes, and `longestLine` is a whole
-number of bytes that fits in 32 bits: what is given is read as `>>> 0` reads
-it, and one below zero is a `RangeError`, as PHP refuses it.
+asked, so the module and the package's own code are handed the same JSON:
+
+- a `toJSON` is asked once, with the name it is under, and what it answers is
+  what is redacted and what a key's rule judges;
+- bytes and what leads back to itself become the marker;
+- what JSON cannot write, such as `undefined`, `NaN` or a `bigint`, stays what
+  it is unless it is under a key.
+
+An object reached twice is redacted, and counted, each time. A report lists
+its rules in the order of their names, by their bytes, and `longestLine` is a
+whole number of bytes that fits in 32 bits: what is given is read as `>>> 0`
+reads it, and one below zero is a `RangeError`, as PHP refuses it.
 
 A value is read `MOST_DEPTH` (256) lists and objects deep, as in every
 language: a list or an object further down becomes the marker whole and counts
-as `overlong`, and what is under a key goes by the key first. No more than
-`MOST_VALUES` (1 000 000) values of one value are read, an object held in many
-places counted in each, and one that holds more is refused with `TooMany`, of
-kind `too_many`, leaving the report as it was. What a key removes is not read
-and does not count.
+as `overlong`, and what is under a key goes by the key first.
+
+No more than `MOST_VALUES` (1 000 000) values of one value are read, an object
+held in many places counted in each, and one that holds more is refused with
+`TooMany`, of kind `too_many`, leaving the report as it was. What a key
+removes is not read and does not count.
 
 The two differ in one thing: the module refuses known values, or the secrets
 of a gate, too many or too long to be looked for at once, as a `RuleError` of

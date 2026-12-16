@@ -4,9 +4,10 @@ Passkeys on the server: Web Authentication's registration and
 authentication checked by a relying party, sans I/O, as the Rust crate
 `lunarlight-webauthn` checks them: the same checks in the same order, the
 same refusals by the same names, and the same records and ceremonies, as
-JSON, byte for byte. Its signatures are checked through the
-crypto-rustcrypto package, and it needs nothing of Node's: it runs in a
-Worker as it does in Node.
+JSON, byte for byte.
+
+Its signatures are checked through the crypto-rustcrypto package, and it
+needs nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts
 import {
@@ -87,8 +88,9 @@ Android phone's keystore: the chain `getCertificateChain()` answers,
 checked to Google's roots for a key made with the server's challenge, for
 an app taken by its package name and the SHA-256 of each certificate it is
 signed with, kept in the trusted environment or above, on a phone whose
-secure hardware says its bootloader is locked and it booted verified. The
-app a key names is the operating system's word, and an unlocked or
+secure hardware says its bootloader is locked and it booted verified.
+
+The app a key names is the operating system's word, and an unlocked or
 modified phone can name any app, so such a phone is refused as
 `root_of_trust`.
 

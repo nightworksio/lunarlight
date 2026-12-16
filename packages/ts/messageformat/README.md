@@ -65,6 +65,7 @@ Text is put in NFC by the runtime's own `String.prototype.normalize`.
 What is wrong with a message is a `MessageError`, and a message or a header
 that cannot be read is an `Unreadable`, whose `kind` is its first error's; an
 expression of `Plural-Forms` with no value for a count is an `Unevaluable`.
+
 Each kind is the same word in every language, and each explains itself as a
 problem of `@nightworksio/lunarlight-problem`. A value no message takes, an
 answer of a function that is not one and a syntax there is not are a

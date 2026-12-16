@@ -2,12 +2,14 @@
 
 The keys a signature is made and checked with, read as the Rust crate
 `lunarlight-crypto` reads them, and the algorithms by the names JWS and
-HTTP Message Signatures give them. It depends on
-`@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
-`@nightworksio/lunarlight-cbor` and `@nightworksio/lunarlight-secret`, and
-on nothing of Node's, so it runs in a Worker as it does in Node.
-`@nightworksio/lunarlight-crypto-rustcrypto` signs and verifies with the
-keys it reads, as the Rust adapter is beside the core crate.
+HTTP Message Signatures give them.
+
+It depends on `@nightworksio/lunarlight-bytes`,
+`@nightworksio/lunarlight-calendar`, `@nightworksio/lunarlight-cbor` and
+`@nightworksio/lunarlight-secret`, and on nothing of Node's, so it runs in a
+Worker as it does in Node. `@nightworksio/lunarlight-crypto-rustcrypto`
+signs and verifies with the keys it reads, as the Rust adapter is beside the
+core crate.
 
 ```ts
 import {
@@ -235,10 +237,11 @@ most ten.
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
 `jwk-set/`, `jws/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
 `digest/`, `bucket/`, `rollout/`, `base64/`, `base64url/`, `hex/`,
-`jwk-write/` and `password/`;
-those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x509/make/`,
-`pkcs12/`, `x5c/` and `vapid/token/` are the adapter's. The sealed box is a port of the crate
-whose implementations are Rust's.
+`jwk-write/` and `password/`.
+
+Those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x509/make/`,
+`pkcs12/`, `x5c/` and `vapid/token/` are the adapter's. The sealed box is a
+port of the crate whose implementations are Rust's.
 
 ## Lunarlight
 

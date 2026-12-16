@@ -3,13 +3,15 @@
 How long to wait before trying again, how a wait is spread at random,
 when to stop asking a service that keeps failing, and how fast requests
 may come.
+
 A client that tries again at once makes a failure worse, and clients that
 failed together try again together; waiting longer each time and moving
-each wait by a random share answers both. It works each wait out as the
-Rust crate `lunarlight-backoff` does, and the shared vectors in
-`vectors/backoff` hold both to that. Nothing of Node's, and of the other
-packages only `bytes`, for a target's UTF-8: it runs in a Worker as it
-does in Node.
+each wait by a random share answers both.
+
+It works each wait out as the Rust crate `lunarlight-backoff` does, and
+the shared vectors in `vectors/backoff` hold both to that. Nothing of
+Node's, and of the other packages only `bytes`, for a target's UTF-8: it
+runs in a Worker as it does in Node.
 
 ```ts
 import { Backoff, Jitter } from '@nightworksio/lunarlight-backoff';
@@ -36,11 +38,13 @@ const spread = Jitter.TENTH.spread(4000, drawn);
 `Breaker` is a circuit breaker: after a `Trip`'s failures in a row it
 opens and refuses every request for a pause, the `Trip`'s `Backoff`
 waits, and once a pause is over it lets one request at a time through as
-a trial. It is a value that never changes and reads no clock: each call is
-handed the time in milliseconds since 1970 and answers the breaker after
-it, and `toJSON()` and `Breaker.from()` keep it as the same JSON the Rust
-crate keeps, so isolates that share no memory keep one breaker in a
-store, written back only where the store still holds what was read.
+a trial.
+
+It is a value that never changes and reads no clock: each call is handed
+the time in milliseconds since 1970 and answers the breaker after it.
+`toJSON()` and `Breaker.from()` keep it as the same JSON the Rust crate
+keeps, so isolates that share no memory keep one breaker in a store,
+written back only where the store still holds what was read.
 
 ```ts
 import { Breaker, Target, Trip } from '@nightworksio/lunarlight-backoff';

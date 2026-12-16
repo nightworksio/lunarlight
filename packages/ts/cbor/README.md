@@ -5,10 +5,13 @@ CBOR (RFC 8949) read within bounds, in the one canonical form CTAP2 writes it, a
 and the extensions it answers with.
 
 Each is read from bytes an attacker chose, so a reader that takes more than one spelling of a value
-lets two readers see two values in the same bytes. Only the canonical form is read: every head in
-its fewest bytes, every length given before its item, the keys of a map each after the one before
-as bytes compare, text in UTF-8, and no tag, no floating-point number and no simple value but
-`false`, `true` and `null`.
+lets two readers see two values in the same bytes. Only the canonical form is read:
+
+- every head in its fewest bytes;
+- every length given before its item;
+- the keys of a map each after the one before as bytes compare;
+- text in UTF-8;
+- no tag, no floating-point number and no simple value but `false`, `true` and `null`.
 
 ```ts
 import { Document, Limits } from '@nightworksio/lunarlight-cbor';

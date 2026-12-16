@@ -1,25 +1,37 @@
 # @nightworksio/lunarlight-http
 
-HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, a
-date of mail, the wait a `Retry-After` asks for, whether a response refuses
-for a rate limit and for how long, the length a response announces for its
-body, a structured field's dictionary, a host name, a base a credential may
-be sent below and the GraphQL endpoint beside a REST API, a reference
-resolved against a base, the links a response points onward with and an
-RFC 3339 timestamp; the `Authorization` a request carries, and a credential
-checked once so that a header carries it as it is written; a header held to
-what can be written as one header; its target held to its normal form;
-cookies read and written, and kept in a jar by origin or by host; a JSON
-call sent and read; an idempotency key made, carried and read, and a UUID's
-text; how a request went unanswered; a media type read; whether a text is a
-token of RFC 9110; percent-encoding written and read; a `Form`'s fields
-read within bounds; a listing read back by a poll to where the poll before
-stopped; byte ranges read, written and answered; the client a request came
-from as the proxies a server trusts name it, and the headers a proxy drops;
-a request held to where a local API listens; a conversation with a service
-held as values, which sends nothing itself; and a session with a service,
-carried on each request of one and opened again where it is refused. It
-needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
+HTTP read as the Rust crate `lunarlight-http` reads it:
+
+- an HTTP date, a date of mail and an RFC 3339 timestamp;
+- the wait a `Retry-After` asks for, and whether a response refuses for a
+  rate limit and for how long;
+- the length a response announces for its body, and a structured field's
+  dictionary;
+- a host name, a base a credential may be sent below and the GraphQL
+  endpoint beside a REST API;
+- a reference resolved against a base, and the links a response points
+  onward with;
+- the `Authorization` a request carries, and a credential checked once so
+  that a header carries it as it is written;
+- a header held to what can be written as one header, and its target held
+  to its normal form;
+- cookies read and written, and kept in a jar by origin or by host;
+- a JSON call sent and read;
+- an idempotency key made, carried and read, and a UUID's text;
+- how a request went unanswered;
+- a media type read, and whether a text is a token of RFC 9110;
+- percent-encoding written and read, and a `Form`'s fields read within
+  bounds;
+- a listing read back by a poll to where the poll before stopped;
+- byte ranges read, written and answered;
+- the client a request came from as the proxies a server trusts name it,
+  and the headers a proxy drops;
+- a request held to where a local API listens;
+- a conversation with a service held as values, which sends nothing itself;
+- a session with a service, carried on each request of one and opened again
+  where it is refused.
+
+It needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
 `@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-ip`,
 `@nightworksio/lunarlight-secret` and `@nightworksio/lunarlight-units`, and
 nothing of Node's: it runs in a Worker as it does in Node.
@@ -349,8 +361,10 @@ The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
 `unanswered/`, `call/`, `authorization/read/`, `target/read/`, `form/`,
-`proxy/`, `range/` and `local/admits/`. The rest of the crate, its other fields, its request builders and
-its port for a client, is Rust's alone.
+`proxy/`, `range/` and `local/admits/`.
+
+The rest of the crate, its other fields, its request builders and its port
+for a client, is Rust's alone.
 
 ## Lunarlight
 

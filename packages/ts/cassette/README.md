@@ -63,11 +63,13 @@ replay.finish(); // throws Strayed where a request was not recorded, or a record
 
 A URL is scrubbed as a header's value is, by the redactor: a key in its
 query, a login before its host, and a secret in its path, where a webhook's
-URL carries its token. Slack's, Discord's and Telegram's are found by their
-shapes; a path of the test's own is named by the segment's prefix with
-`segmentAfter` of `@nightworksio/lunarlight-redact`, beside the shapes that
-ship. What is taken reads `[REDACTED]`, which a replay takes for any text, so
-the request with the secret in it still finds its exchange.
+URL carries its token.
+
+Slack's, Discord's and Telegram's are found by their shapes; a path of the
+test's own is named by the segment's prefix with `segmentAfter` of
+`@nightworksio/lunarlight-redact`, beside the shapes that ship. What is taken
+reads `[REDACTED]`, which a replay takes for any text, so the request with the
+secret in it still finds its exchange.
 
 ```ts
 import { segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
@@ -80,21 +82,25 @@ const scrub = new Scrub().redacting({
 What is taken out of a request's URL is a known secret of the whole recording:
 the answer may echo it, as a reset token in a hidden field, a header may carry
 it where no rule looks, and an answer before it may have handed the URL out,
-as a mail API's answer holds the reset link. It is taken out of every
-exchange's headers and bodies, in each of redact's spellings, and the gate
-refuses the recording while it still holds it in another. A value shorter than
-`SHORTEST_FROM_URL` (8) characters is taken out of the URL alone, as one that
-short is a word or a number of an answer as often as it is the secret.
+as a mail API's answer holds the reset link.
+
+It is taken out of every exchange's headers and bodies, in each of redact's
+spellings, and the gate refuses the recording while it still holds it in
+another. A value shorter than `SHORTEST_FROM_URL` (8) characters is taken out
+of the URL alone, as one that short is a word or a number of an answer as
+often as it is the secret.
 
 ## The leak gate
 
 Scrubbing looks for what it knows, and what it does not know stays. So a
 recording is not handed over while the gate finds in it a secret the recorder
 was told of, one the scrub knows, or a credential in a header or beside the
-name of one. The gate shares no code with what removes credentials, and reads a
-text as JSON, URLs, XML, Base64 and hexadecimal write one. A secret that nobody
-named, in a place nothing tells of, is found by neither: read a new recording
-before it is committed.
+name of one.
+
+The gate shares no code with what removes credentials, and reads a text as
+JSON, URLs, XML, Base64 and hexadecimal write one. A secret that nobody named,
+in a place nothing tells of, is found by neither: read a new recording before
+it is committed.
 
 ## Where it differs from the Rust crate
 

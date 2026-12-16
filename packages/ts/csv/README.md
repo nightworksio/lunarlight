@@ -1,13 +1,16 @@
 # @nightworksio/lunarlight-csv
 
 CSV read from the bytes a person or a tool exports, and written so that a
-spreadsheet opens it as text. A file comes from a spreadsheet, a bank or a
-script, each in its own dialect: a comma, a semicolon where the comma is the
-decimal sign, a tab from "Unicode text", a byte order mark, UTF-16, or
-Windows-1252 from an old export. A file written for a person is opened in a
-spreadsheet, which runs a cell that starts like a formula. It answers as the
-Rust crate `lunarlight-csv` does, and the shared vectors in `vectors/csv`
-hold both to that, in Node and inside workerd.
+spreadsheet opens it as text.
+
+A file comes from a spreadsheet, a bank or a script, each in its own dialect:
+a comma, a semicolon where the comma is the decimal sign, a tab from "Unicode
+text", a byte order mark, UTF-16, or Windows-1252 from an old export. A file
+written for a person is opened in a spreadsheet, which runs a cell that starts
+like a formula.
+
+It answers as the Rust crate `lunarlight-csv` does, and the shared vectors in
+`vectors/csv` hold both to that, in Node and inside workerd.
 
 ```ts
 import { Limits, Reading, Writer, unguarded } from '@nightworksio/lunarlight-csv';

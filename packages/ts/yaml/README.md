@@ -92,10 +92,12 @@ A step names a key, or an item of a sequence by its index in decimal
 digits. A value is `null`, a boolean, a `bigint` or a string; a string keeps
 the quotes the old value had where they hold it, and is quoted wherever a
 reader would take it for anything else. A value that already says the same
-is left as it is. A path that names no value is `no_path`, one that steps
-into a scalar `mismatch`, one that names a collection `not_scalar`, one that
-reaches its value through an alias or an anchor `shared`, and a key that
-would go into a flow mapping `flow`.
+is left as it is.
+
+A path that names no value is `no_path`, one that steps into a scalar
+`mismatch`, one that names a collection `not_scalar`, one that reaches its
+value through an alias or an anchor `shared`, and a key that would go into a
+flow mapping `flow`.
 
 ## Lunarlight
 

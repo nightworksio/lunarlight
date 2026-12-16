@@ -2,15 +2,18 @@
 
 How fast and how many requests go out, and which are sent again.
 A run that probes a service sends as fast as its loop turns, and a loop
-that goes wrong sends without end. `Pace` holds the requests of a run to
-a `Rate` and refuses them once its `Budget` is spent, `AtOnce` holds
-them to so many under way at once, `Retrying` sends one again where it
-failed in a way that may pass, and `Breaking` stops asking a service
-that keeps failing. Each answers as the Rust crate `lunarlight-pace`
-does, and the shared vectors in `vectors/pace` hold both to that. It
-reads a request and an answer as the `http` package writes them, waits
-by `backoff`'s rules and reads the time through `clock`'s: it runs in a
-Worker as it does in Node.
+that goes wrong sends without end.
+
+- `Pace` holds the requests of a run to a `Rate` and refuses them once its
+  `Budget` is spent.
+- `AtOnce` holds them to so many under way at once.
+- `Retrying` sends one again where it failed in a way that may pass.
+- `Breaking` stops asking a service that keeps failing.
+
+Each answers as the Rust crate `lunarlight-pace` does, and the shared
+vectors in `vectors/pace` hold both to that. It reads a request and an
+answer as the `http` package writes them, waits by `backoff`'s rules and
+reads the time through `clock`'s: it runs in a Worker as it does in Node.
 
 ```ts
 import { systemClock, systemTimer } from '@nightworksio/lunarlight-clock';
@@ -30,16 +33,19 @@ const response = await retrying.send(request);
 ```
 
 Each wraps a `Send`, a function from a request to its answer, and has
-one of its own, so they stack. A request is given up by the `AbortSignal`
-its `Sending` carries, the second argument of a `Send` as it is of
-`fetch`: each hands it to the sender it wraps, a wait for a turn, a place
-or a sending again ends with the signal's reason, and a request given up
-before it is sent is not counted as sent, a turn no later request waits
-behind being given back. A request that is sent again is sent
-through the rest each time, so `Retrying` goes outside, `Breaking` next,
-then `AtOnce` and `Pace`: each sending is let through or refused by the
-breaker, takes a place, waits its turn and counts against the budget,
-and a request waiting to be sent again holds no place.
+one of its own, so they stack.
+
+A request is given up by the `AbortSignal` its `Sending` carries, the
+second argument of a `Send` as it is of `fetch`: each hands it to the
+sender it wraps, and a wait for a turn, a place or a sending again ends
+with the signal's reason. A request given up before it is sent is not
+counted as sent, a turn no later request waits behind being given back.
+
+A request that is sent again is sent through the rest each time, so
+`Retrying` goes outside, `Breaking` next, then `AtOnce` and `Pace`: each
+sending is let through or refused by the breaker, takes a place, waits its
+turn and counts against the budget, and a request waiting to be sent again
+holds no place.
 
 - `Pace` takes requests in the order they came, a `Rate`'s `burst` at
   once and one more each `every` milliseconds; a clock set back counts as
@@ -104,10 +110,11 @@ try {
 A `Spent`, an `Overdrawn`, a `Tripped` and a `KeptError` explain
 themselves as a `Problem` for the code the caller gives. None says
 anything of a request but its kind, and the reason a store gave is told
-with its secrets withheld. Every wait the sender chooses is in whole
-milliseconds, as `backoff`'s are, and a wait a service names keeps its
-fraction, read to the nanosecond as Rust reads it; the vectors check
-each against Rust's.
+with its secrets withheld.
+
+Every wait the sender chooses is in whole milliseconds, as `backoff`'s are,
+and a wait a service names keeps its fraction, read to the nanosecond as
+Rust reads it; the vectors check each against Rust's.
 
 ## Lunarlight
 

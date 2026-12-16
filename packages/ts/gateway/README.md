@@ -3,11 +3,12 @@
 Discord's Gateway and Slack's Socket Mode as sessions that do no I/O: the
 greeting, the heartbeat, acknowledgements, resuming, reconnecting after a
 wait, and the close codes that end a session, with the WebSocket, the timer
-and the HTTP client left to the caller. It holds each session as the Rust
-crate `lunarlight-gateway` does, and the shared vectors in `vectors/gateway`
-hold both to that. It needs `@nightworksio/lunarlight-backoff`,
-`-bytes`, `-json` and `-secret`, and nothing of Node's: it runs in a
-Worker as it does in Node.
+and the HTTP client left to the caller.
+
+It holds each session as the Rust crate `lunarlight-gateway` does, and the
+shared vectors in `vectors/gateway` hold both to that. It needs
+`@nightworksio/lunarlight-backoff`, `-bytes`, `-json` and `-secret`, and
+nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts
 import { Secret } from '@nightworksio/lunarlight-secret';

@@ -44,31 +44,37 @@ The dialect is five fields of numbers, `*`, ranges, steps after `*`, a range
 or a number, and lists, with Sunday as `0` and `7`, or one of `@hourly`,
 `@daily`, `@weekly` and `@monthly`, in at most 1024 bytes of UTF-8. Where
 both days are narrowed either is enough, and a field that starts with `*` is
-not narrowed. Names, `L`, `W`, `#`, `?`, other shortcuts, a sixth field and an
-expression that names only days its months never have are each refused with
-their own kind. A zone `Intl` does not know is refused with the `RangeError`
-`Intl` throws.
+not narrowed.
+
+Names, `L`, `W`, `#`, `?`, other shortcuts, a sixth field and an expression
+that names only days its months never have are each refused with their own
+kind. A zone `Intl` does not know is refused with the `RangeError` `Intl`
+throws.
 
 A `Weekly` window is quiet hours on chosen `Days`: parts joined by `;`, each
 days (`Mon` to `Sun` in any case, alone or as ranges that may run past
 Sunday, joined by `,`) and a window, or days alone for the whole of each day.
-A part that crosses midnight is the day's it starts on. The parts are joined
-on the wall clock and placed in the zone as a `Quiet` window is, so parts
-that touch, overlap or are brought together by a skipped stretch of the clock
-are one stretch. A window that holds every minute of the week is refused as
-`always`, and days that are none as `days`. `Days.of` and `holds` count the
-days as `Date#getDay` does, Sunday as 0.
+A part that crosses midnight is the day's it starts on.
+
+The parts are joined on the wall clock and placed in the zone as a `Quiet`
+window is, so parts that touch, overlap or are brought together by a skipped
+stretch of the clock are one stretch. A window that holds every minute of the
+week is refused as `always`, and days that are none as `days`. `Days.of` and
+`holds` count the days as `Date#getDay` does, Sunday as 0.
 
 The package answers `vectors/schedule/`, here and inside workerd. Its budget
 is 4,600 bytes.
 
-The arithmetic beneath is public for a caller that places its own times:
+The arithmetic beneath is public for a caller that places its own times.
+
 `instant` turns a `Wall`, a date and a time of day to the second, into the
 instant it stands for in a zone, a skipped time read as a `Gap` says: `'jump'`,
 as above, or `'shift'`, RFC 5545's reading with the offset from before the
 gap, so half past two on the night the clocks go from two to three is half
 past three. A wall clock that is no time the calendar has is refused with a
-`RangeError`. `weekday` counts the days of a week as cron does, the
-calendar's days from 1970 and back, its leap years and the days of a month
-are `@nightworksio/lunarlight-calendar`'s, and `wallOf` reads an instant on a
+`RangeError`.
+
+`weekday` counts the days of a week as cron does, the calendar's days from
+1970 and back, its leap years and the days of a month are
+`@nightworksio/lunarlight-calendar`'s, and `wallOf` reads an instant on a
 zone's wall clock.

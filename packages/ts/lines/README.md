@@ -2,12 +2,14 @@
 
 Where a byte offset is in a text, as a line and a column, and back; text
 read from bytes, with the bytes each part came from; and how long a text
-is, as a limit counts it. Every reader that says where a text is wrong,
-an editor's protocol and a store's field limit count these, and each
-counts them a little differently; this package answers as the Rust crate
-`lunarlight-lines` does, and the shared vectors in `vectors/lines` hold
-both to that. Nothing of Node's, and of the other packages only `bytes`:
-it runs in a Worker as it does in Node.
+is, as a limit counts it.
+
+Every reader that says where a text is wrong, an editor's protocol and a
+store's field limit count these, and each counts them a little
+differently. This package answers as the Rust crate `lunarlight-lines`
+does, and the shared vectors in `vectors/lines` hold both to that. Nothing
+of Node's, and of the other packages only `bytes`: it runs in a Worker as it
+does in Node.
 
 ```ts
 import { Lines, Position } from '@nightworksio/lunarlight-lines';

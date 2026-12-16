@@ -1,16 +1,23 @@
 # @nightworksio/lunarlight-forge-admin
 
 GitHub's, GitLab's and Forgejo's administration of repositories and owners,
-past what `@nightworksio/lunarlight-forge` reads: an app's installations and an
-app by its slug, a GitLab namespace's kind, the access an account has to a
-repository, an account's id, a GitLab token's scopes, GitHub's workflow and
-Actions permissions, an owner's teams and their members, an owner's
-repositories in an order and their custom properties, webhooks, their secret
-and address held as secrets, and GitLab's integrations, and CI secrets read by
-name and written, each value in a sealed body. Each call is a free function of the `Repository`, `Owner` or `Api` of
+past what `@nightworksio/lunarlight-forge` reads:
+
+- an app's installations and an app by its slug;
+- a GitLab namespace's kind, the access an account has to a repository, an
+  account's id and a GitLab token's scopes;
+- GitHub's workflow and Actions permissions;
+- an owner's teams and their members, and an owner's repositories in an
+  order and their custom properties;
+- webhooks, their secret and address held as secrets, and GitLab's
+  integrations;
+- CI secrets read by name and written, each value in a sealed body.
+
+Each call is a free function of the `Repository`, `Owner` or `Api` of
 `@nightworksio/lunarlight-forge`, and a flow of that package's kind: nothing
-here sends a request, so any HTTP client sends them. It reads every answer as
-the Rust crate `lunarlight-forge` does, and the shared vectors in
-`vectors/forge` whose calls are this family's hold both to that. It needs
-`@nightworksio/lunarlight-forge`, `-secret` and `-bytes`, and nothing of
-Node's: it runs in a Worker as it does in Node.
+here sends a request, so any HTTP client sends them.
+
+It reads every answer as the Rust crate `lunarlight-forge` does, and the
+shared vectors in `vectors/forge` whose calls are this family's hold both to
+that. It needs `@nightworksio/lunarlight-forge`, `-secret` and `-bytes`, and
+nothing of Node's: it runs in a Worker as it does in Node.

@@ -38,11 +38,12 @@ does not.
 
 An activity is delivered with `outbox.delivery` and `outbox.sign`, signed by a
 private key read with `signing` (PEM) or `signingJwk`, both of which take a
-`Secret`; `outbox.outcome` says what the inbox's answer means. A key is read
-by `@nightworksio/lunarlight-crypto`, and every key signs and checks through
-`@nightworksio/lunarlight-crypto-rustcrypto`, as the Rust crate does through
-its crypto ports. `webfinger` and
-`nodeinfo` ask about an account and a server, and read and write the answers.
+`Secret`; `outbox.outcome` says what the inbox's answer means.
+
+A key is read by `@nightworksio/lunarlight-crypto`, and every key signs and
+checks through `@nightworksio/lunarlight-crypto-rustcrypto`, as the Rust crate
+does through its crypto ports. `webfinger` and `nodeinfo` ask about an account
+and a server, and read and write the answers.
 
 An id, a WebFinger URL and the URL a request is signed for are read by the
 platform's WHATWG URL parser, as the Rust crate reads them by the `url` crate,

@@ -2,6 +2,7 @@
 
 A JSON document checked against a JSON Schema (draft 2020-12), the schema read
 into a model of types, and two such models compared for what a change breaks.
+
 It answers as the Rust crate `lunarlight-schema` does, and the shared vectors
 in `vectors/schema`, the official JSON Schema Test Suite's among them, hold
 both to that, in Node and inside workerd. It needs

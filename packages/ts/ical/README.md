@@ -1,14 +1,17 @@
 # @nightworksio/lunarlight-ical
 
 iCalendar (RFC 5545) files read within bounds and written so that nothing in
-a value can start a property of its own. A calendar file is a feed one
-application exports and another reads: a booking site's nights, a CalDAV
-server's week, an invitation sent by mail. Every writer that puts a
-person's words into one by hand gets two things wrong sooner or later: a line
-break in a title starts a property of the title's choosing, and a fold in the
-middle of a character leaves a reader half a letter. It answers as the Rust
-crate `lunarlight-ical` does, and the shared vectors in `vectors/ical` hold
-both to that, in Node and inside workerd.
+a value can start a property of its own.
+
+A calendar file is a feed one application exports and another reads: a
+booking site's nights, a CalDAV server's week, an invitation sent by mail.
+Every writer that puts a person's words into one by hand gets two things
+wrong sooner or later: a line break in a title starts a property of the
+title's choosing, and a fold in the middle of a character leaves a reader
+half a letter.
+
+It answers as the Rust crate `lunarlight-ical` does, and the shared vectors in
+`vectors/ical` hold both to that, in Node and inside workerd.
 
 ```ts
 import { Calendar, Event, Limits, Property, When } from '@nightworksio/lunarlight-ical';
