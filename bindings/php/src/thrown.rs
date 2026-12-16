@@ -33,6 +33,7 @@ use std::ptr;
     feature = "redact",
     feature = "schedule",
     feature = "sse",
+    feature = "statement",
     feature = "units",
     feature = "yaml"
 ))]
@@ -55,6 +56,7 @@ use ext_php_rs::exception::{PhpException, PhpResult};
     feature = "redact",
     feature = "schedule",
     feature = "sse",
+    feature = "statement",
     feature = "units",
     feature = "yaml"
 ))]
@@ -97,6 +99,7 @@ impl<T: RegisteredClass> Made<T> {
     feature = "redact",
     feature = "schedule",
     feature = "sse",
+    feature = "statement",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -203,6 +206,7 @@ fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> Ph
     feature = "redact",
     feature = "schedule",
     feature = "sse",
+    feature = "statement",
     feature = "units",
     feature = "yaml"
 ))]
@@ -232,6 +236,7 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
     feature = "redact",
     feature = "schedule",
     feature = "sse",
+    feature = "statement",
     feature = "units",
     feature = "yaml"
 ))]
@@ -256,6 +261,7 @@ extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     feature = "redact",
     feature = "schedule",
     feature = "sse",
+    feature = "statement",
     feature = "units",
     feature = "yaml"
 ))]

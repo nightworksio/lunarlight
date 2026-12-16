@@ -77,19 +77,16 @@
 //! `problem`, `schedule`, `shown`, `sse`, `units` or `yaml`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
-//! The classes of `redact`, `webhook`, `statement`, `locale`,
-//! `messageformat` and `trace` are under `Lunarlight\Native\<Component>\`, and every
-//! other component's under `Lunarlight\<Component>\`; each takes and gives
-//! what the crate's API does, in PHP's values. Each component
-//! registers its version as `LUNARLIGHT_<COMPONENT>_VERSION`, and a part of
-//! one that a build may leave out its own beside it, as
-//! `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
-//!
-//! The enums, the exceptions and the interfaces an application implements
-//! are named `Lunarlight\<Component>\…`, as an application catches and
-//! implements them whichever build it runs: a refusal is a
-//! `Lunarlight\Webhook\Refused`, of the reason and in the words the engine
-//! gives it. The extension declares them itself.
+//! The classes of `redact`, `webhook`, `locale` and `messageformat` that
+//! are no enum, exception or interface, and every class of `trace`, are
+//! under `Lunarlight\Native\<Component>\`; every other class is under
+//! `Lunarlight\<Component>\`, as an application names, catches and
+//! implements it whichever build it runs, and the extension declares it
+//! itself: a refusal is a `Lunarlight\Webhook\Refused`, of the reason and
+//! in the words the engine gives it. Each takes and gives what the crate's
+//! API does, in PHP's values. Each component registers its version as
+//! `LUNARLIGHT_<COMPONENT>_VERSION`, and a part of one that a build may
+//! leave out its own beside it, as `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
 //!
 //! Nothing the extension holds can be printed. Its objects have no
 //! properties but plain values, read-only, none of them can be
@@ -125,6 +122,7 @@ mod bridged;
     feature = "ip",
     feature = "locale",
     feature = "schedule",
+    feature = "statement",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -157,6 +155,7 @@ mod csv;
     feature = "schedule",
     feature = "secret",
     feature = "sse",
+    feature = "statement",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -276,6 +275,7 @@ mod statement;
     feature = "redact",
     feature = "schedule",
     feature = "sse",
+    feature = "statement",
     feature = "units",
     feature = "webhook",
     feature = "yaml"

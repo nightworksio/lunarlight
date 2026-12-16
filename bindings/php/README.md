@@ -29,7 +29,7 @@ registers each component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
 
 The classes of `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`,
 `glob`, `ip`, `units`, `csv`, `json`, `problem`, `sse`, `yaml`,
-`schedule`, `codegen`, `crypto`, `crawl` and `jsonld`, the enums and exceptions of `redact`, `webhook` and `locale`,
+`schedule`, `codegen`, `crypto`, `crawl`, `jsonld` and `statement`, the enums and exceptions of `redact`, `webhook` and `locale`,
 and the interfaces an application implements, are under their final names,
 `Lunarlight\<Component>\`, and are the extension's own: no package is loaded
 beside it. The other classes are under `Lunarlight\Native\<Component>\`. A
@@ -59,7 +59,7 @@ a method.
 | `codegen` | `Style` (`$quote`, `$ascii`), `Indent` (`$spaces`), `Writer`, each of whose calls answers the writer itself, `Generator` (`$language`), `File` (`$path`), `Unread` (`$path`), which implements `Problem\Explain` where the build carries `problem`, the enums `Language` and `Casing`, whose cases have methods, `Place` and `Quote` | |
 | `crypto` | `Parts` (`$framing`), `Digest`, `Bucket`, `Encoding`, `SharedKey` (`$name`), `BoxPrivateKey` (`$name`), `AgreementPrivateKey` (`$name`) and `AuthSecret` (`$name`), each of which shows its redaction and leaves its bytes only through `exposeBytes()`, `BoxPublicKey`, `AgreementPublicKey`, `Subscription` (`$public`), whose `auth()` is its secret, `Sealing` (`$purpose`, `$bound`, `$cipher`), `Coding` (`$recordSize`, `$keyId`), `Coded` (`$salt`, `$coding`, `$records`), `PrivateKey` (`$name`), which shows its redaction and leaves its bytes only through `exposePkcs8()` and `exposePem()`, `PublicKey`, `CoseKey`, `Jwk`, which shows its key's redaction and writes its public half alone, `JwkSet`, which shows how many keys it holds, `Limits`, `Jws`, whose `compact()` and `sign()` are `Secret`s, `Compact`, a token, which shows the algorithm and the key it names alone, `Claims`, which show their names alone and whose `written()` is a `Secret`, `JwsError` (`$reason`), which implements `Problem\Explain` where the build carries `problem`, `Key`, `Signer` and `Verifier`, `KeyError` (`$reason`, `$name`) and `CryptoError` (`$failure`, `$name`), which implement `Problem\Explain` where the build carries `problem`, `DrawError` (`$reason`), `Tag` (`$class`, `$constructed`, `$number`), `DerElement` (`$tag`), which shows its tag and its length alone, as its `content()` may be a private key's, `DerReader`, `Der`, `Pem` (`$label`, `$der`), whose `armourPrivate()` writes a key's block into a `Secret`, `PemError` (`$reason`), which implements `Problem\Explain` where the build carries `problem`, `Certificate`, which shows its names and its dates, `Name`, `Attribute`, `Extension`, `BasicConstraints`, `Check`, `Named`, `SelfSigned`, `X509Error`, `ChainError` and `MadeError` (`$reason`), which implement `Problem\Explain` where the build carries `problem`, `VapidKey`, which shows its public half and its private half's redaction, `Subject`, `VapidClaims`, `Vapid`, whose `token()` is a `Secret` and whose `authorization()` a `SecretText`, `VapidError` (`$reason`), which implements `Problem\Explain` where the build carries `problem`, `Hashing`, held to the floor unless `belowFloor()` says otherwise, `PasswordLimits`, `PasswordHash`, which shows how it was made alone and whose `written()` is a `Secret`, `PasswordError` (`$reason`), which implements `Problem\Explain` where the build carries `problem`, and, where the build carries `crypto-rustcrypto`, `Bundling`, which shows its password's redaction, `Pkcs12`, whose `bundled()` is a `Secret`, and `BundleError` (`$reason`), the enums `Hash`, `Algorithm`, `KeyKind` and `Curve`, whose cases have methods, and the enums `Framing`, `Cipher`, `Reason`, `Failure`, `DrawReason`, `TagClass`, `PemReason`, `JwsReason`, `Reading`, `Purpose`, `X509Reason`, `ChainReason`, `MadeReason`, `VapidReason`, `PasswordReason` and `BundleReason`. A signature is made and checked, a chain of certificates checked and a certificate signed and a value sealed with aws-lc, and a box, an agreement, a push message and a coded body with RustCrypto, each drawing from the `Random\Randomizer` handed over or from `random_bytes()` | |
 | `locale` | the enums `Fault` and `Spelling`, `TagError` (`$fault`, `$subtag`) | `Tag`, `Range`, `Languages`, `AcceptLanguage` |
-| `statement` | | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` (`$kind`) |
+| `statement` | `Options` (`$year`, `$limits`), `Reader`, `Statement`, `Unreadable` (`$kind`), the enum `Format`, whose static `named()` and `detect()` name a format | |
 | `trace` | | `TraceState`, `SpanContext` (`$traceId`, `$spanId`, `$sampled`, `$remote`), `Limits` (`$records`, `$batch`, `$attributes`, `$value`, `$waitMs`, `$series`), `Scope` (`$name`, `$version`), `Endpoint` (`$encoding`, `$host`), `Export` (`$signal`, `$records`, `$host`, `$method`, `$most`), `Answer`, `Tracer`, `Span`, `Meter` (`$temporality`), `Counter` (`$name`), `Histogram` (`$name`), `Logger`, `TraceparentError` (`$kind`), `TraceStateError` (`$kind`), `ExportError` (`$kind`, `$records`, `$mayPass`, `$status`) |
 | `messageformat` | | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable` (`$errors`), `Unevaluable` (`$kind`) |
 | `crawl` | `Robots` (`$availability`, `$sitemaps`, `$cut`, `$skipped`), `Agent` (`$named`, `$crawlDelay`), `Verdict` (`$allowed`, `$by`, `$rule`), `Rule` (`$allows`, `$pattern`, `$line`), `Limits`, `Sitemap` (`$isIndex`, `$entries`, `$skipped`), `Entry` (`$loc`, `$lastmod`, `$changefreq`, `$priority`, `$images`), `SitemapError` (`$reason`, `$at`, `$sitemapLine`, `$limit`), `WriteError` (`$reason`, `$entry`, `$limit`), each of which implements `Problem\Explain` where the build carries `problem`, the enums `Availability`, `Grouping`, `By`, `Reason` and `WriteReason` | |
@@ -90,12 +90,14 @@ span's ids from a `Random\Randomizer`, or `random_bytes()`.
 
 The classes of `statement` and `messageformat` follow the crate's API in
 the style of the others. What the engine answers in a struct is an array
-with the names of its fields, and their exceptions are classes PHP makes
-as it makes every exception, with public properties: `kind`, and for a
-message that cannot be read its `errors`. A statement that does not add up
-is no exception: `Statement::check()` answers `['unbalanced' =>
-['difference' => …]]` beside its other verdicts, as the crate and the
-TypeScript package do. A `Formatter` takes an application's functions by
+with the names of its fields. A statement that cannot be read is an
+`Unreadable`, an `UnexpectedValueException` only the extension makes, with
+its `kind`. A statement that does not add up is no exception:
+`Statement::check()` answers `['unbalanced' => ['difference' => …]]` beside
+its other verdicts, as the crate and the TypeScript package do. The
+exceptions of `messageformat` are classes PHP makes as it makes every
+exception, with public properties: `kind`, and for a message that cannot be
+read its `errors`. A `Formatter` takes an application's functions by
 their names, each a `MessageFunction` or a callable that only formats: its
 `format` is given the call and answers text, or what it resolved to with
 its text or `['error' => …]`, and its `select` is given a value it said it

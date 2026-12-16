@@ -1,66 +1,139 @@
 <?php
 
 // The classes ext-lunarlight registers for `statement`, as PHP declares them, for an analysis and
-// for an editor: its classes under `Lunarlight\Native\Statement\`. A plain value is a `readonly`
-// property, which the extension serves by a getter; what may hold a credential is behind a method.
-// It is never loaded: the extension defines these classes. The extension's `tests/StubTest.php`
-// holds each class, property and method here to the extension's own.
+// for an editor, under `Lunarlight\Statement\`. A plain value is a `readonly` property, which the
+// extension serves by a getter. It is never loaded: the extension defines these classes. The
+// extension's `tests/StubTest.php` holds each class, property and method here to the extension's
+// own.
 
 declare(strict_types=1);
 
-namespace Lunarlight\Native\Statement {
-    use Exception;
+namespace Lunarlight\Statement {
     use SensitiveParameter;
+    use UnexpectedValueException;
     use ValueError;
 
-    final class Format
+    /** A format this component reads, by the name it has in every language. */
+    enum Format: string
     {
-        /** @return list<string> */
-        public static function names(): array {}
+        /** CAMT.052, the account report during the day. */
+        case Camt052 = 'camt052';
 
-        /** @throws ValueError */
-        public static function named(string $name): string {}
+        /** CAMT.053, the statement of a day. */
+        case Camt053 = 'camt053';
 
-        public static function detect(#[SensitiveParameter] string $bytes): ?string {}
+        /** CAMT.054, the notification of single bookings. */
+        case Camt054 = 'camt054';
+
+        /** MT940, the SWIFT customer statement. */
+        case Mt940 = 'mt940';
+
+        /** CODA, the coded statement of Belgian banks. */
+        case Coda = 'coda';
+
+        /** The activity export of a PayPal account. */
+        case PaypalCsv = 'paypal-csv';
+
+        /** The CSV export of ASN Bank. */
+        case AsnCsv = 'asn-csv';
+
+        /** The CSV export of ING in the Netherlands. */
+        case IngNlCsv = 'ing-nl-csv';
+
+        /** The CSV export of N26. */
+        case N26Csv = 'n26-csv';
+
+        /** The CSV export of Revolut. */
+        case RevolutCsv = 'revolut-csv';
+
+        /**
+         * The format `name` names, for a caller that is handed a format by its name. Unlike `from()`,
+         * it refuses a name there is not in the words every language refuses it in.
+         *
+         * @throws ValueError for a format there is not
+         */
+        public static function named(string $name): self {}
+
+        /**
+         * The format `bytes` are in, by how they start, or null where it is none this component reads.
+         * Only the start is looked at and no entry is parsed, so the answer is a promise of nothing:
+         * the reader still decides whether the file can be read.
+         */
+        public static function detect(#[SensitiveParameter] string $bytes): ?self {}
     }
 
+    /** What a reader is told besides the file: the year it is read in, and the limits it is held to. */
     final class Options
     {
+        /** The year the file is read in, which settles a two-digit year. */
+        public readonly int $year;
+
+        /** @var array<string, int> the limits that are lowered or raised, by name; the rest are the reader's own */
+        public readonly array $limits;
+
         /**
-         * @param array<array-key, mixed> $limits
+         * @param array<array-key, mixed> $limits each a whole number, by name: `bytes`, `line`, `lines`,
+         *                                        `field`, `entries` or `depth`
          *
-         * @throws ValueError
+         * @throws ValueError for a year outside what a reader reads, a limit that is not a whole number
+         *                    of zero or more, or one there is not
          */
-        public function __construct(int $year, ?array $limits = null) {}
+        public function __construct(int $year, #[SensitiveParameter] ?array $limits = null) {}
     }
 
+    /** Reads a bank's export. */
     final class Reader
     {
         /**
+         * Every statement of `bytes`, read as `format`, or as the format they are detected to be where
+         * it is null.
+         *
          * @return list<Statement>
          *
-         * @throws Unreadable|ValueError
+         * @throws Unreadable
          */
         public static function read(
             #[SensitiveParameter]
             string $bytes,
             Options $options,
-            ?string $format = null,
+            ?Format $format = null,
         ): array {}
     }
 
+    /**
+     * One statement of a file, as the model writes it in every language: the account, the period,
+     * the balances, every entry and what the reader remarked.
+     */
     final class Statement
     {
-        public function toArray(): mixed {}
+        /**
+         * The statement with every key present, `null` where the file states nothing.
+         *
+         * @return array<string, mixed>
+         */
+        public function toArray(): array {}
 
+        /** The statement as JSON, as every language writes it, which tells an empty object from an empty list. */
         public function toJson(): string {}
 
-        public function check(): mixed {}
+        /**
+         * Whether the opening balance plus every entry is the closing balance: `'balanced'`,
+         * `['unchecked' => <why>]` where there is nothing to check against, or `['unbalanced' =>
+         * ['difference' => ['minor' => …, 'currency' => …]]]` where they do not add up.
+         *
+         * @return 'balanced'|array{unchecked: string}|array{
+         *     unbalanced: array{difference: array{minor: int, currency: string}},
+         * }
+         */
+        public function check(): string|array {}
     }
 
-    final class Unreadable extends Exception
+    /** A file that cannot be read. It says where, and never what. Only the extension makes one. */
+    final class Unreadable extends UnexpectedValueException
     {
-        /** @var mixed the name of the refusal in every language, such as `malformed` */
-        public $kind;
+        /** The name of the refusal in every language, such as `malformed`. */
+        public readonly string $kind;
+
+        private function __construct() {}
     }
 }

@@ -22,8 +22,6 @@ use Lunarlight\Native\Redact\Alike;
 use Lunarlight\Native\Redact\Gate;
 use Lunarlight\Native\Redact\Redactor;
 use Lunarlight\Native\Redact\Spelling;
-use Lunarlight\Native\Statement\Options;
-use Lunarlight\Native\Statement\Reader;
 use Lunarlight\Native\Webhook\IdTokenRules;
 use Lunarlight\Native\Webhook\Jwks;
 use Lunarlight\Native\Webhook\PrivateKey;
@@ -34,6 +32,7 @@ use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
 use Lunarlight\Sse;
+use Lunarlight\Statement;
 use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Units\Duration;
 use Lunarlight\Units\Rate as TimeRate;
@@ -130,7 +129,11 @@ final class NoTraceShowsTest extends TestCase
             ],
             'a count below zero' => [static fn(): mixed => Withholder::standard()->excerpt(self::SECRET, -1)],
             'a statement that cannot be read' => [
-                static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
+                static fn(): mixed => Statement\Reader::read(
+                    '<' . self::SECRET,
+                    new Statement\Options(2026),
+                    Statement\Format::Camt053,
+                ),
             ],
             'a file with an unclosed quote' => [static fn(): mixed => new Csv\Reading()->text('"' . self::SECRET)],
             'a cell that is no string' => [

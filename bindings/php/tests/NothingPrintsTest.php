@@ -81,8 +81,6 @@ use Lunarlight\Native\Redact\Redactor;
 use Lunarlight\Native\Redact\Report;
 use Lunarlight\Native\Redact\Shape;
 use Lunarlight\Native\Redact\Spelling;
-use Lunarlight\Native\Statement\Options;
-use Lunarlight\Native\Statement\Reader;
 use Lunarlight\Native\Trace;
 use Lunarlight\Native\Webhook\BotFramework;
 use Lunarlight\Native\Webhook\IdTokenRules;
@@ -102,6 +100,7 @@ use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
 use Lunarlight\Shown\Shown;
 use Lunarlight\Sse;
+use Lunarlight\Statement;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Stopped;
@@ -476,23 +475,29 @@ final class NothingPrintsTest extends TestCase
             ],
             Withholder::class => [static fn(): object => Withholder::standard(), self::SHOWN],
             // statement
-            'Lunarlight\\Native\\Statement\\Format' => [null, self::SHOWN],
-            Options::class => [static fn(): object => new Options(2026), self::SHOWN],
-            Reader::class => [null, self::SHOWN],
-            'Lunarlight\\Native\\Statement\\Statement' => [
+            Statement\Options::class => [
+                static fn(): object => new Statement\Options(2026, ['bytes' => 4096]),
+                self::SHOWN,
+            ],
+            Statement\Reader::class => [null, self::SHOWN],
+            Statement\Statement::class => [
                 static function (): object {
                     $path = Files::repository('vectors/statement/camt/batch.json');
                     $input = Vector::read($path)->input;
                     $bytes = Files::read(\dirname($path) . '/' . $input->text('file'));
 
-                    return Reader::read($bytes, new Options(2026), 'camt053')[0];
+                    return Statement\Reader::read($bytes, new Statement\Options(2026), Statement\Format::Camt053)[0];
                 },
                 // The account the statement is of.
                 'NL45LUNA0000000001',
             ],
-            'Lunarlight\\Native\\Statement\\Unreadable' => [
+            Statement\Unreadable::class => [
                 static fn(): object => Printing::thrown(
-                    static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
+                    static fn(): mixed => Statement\Reader::read(
+                        '<' . self::SECRET,
+                        new Statement\Options(2026),
+                        Statement\Format::Camt053,
+                    ),
                 ),
                 self::SHOWN,
             ],

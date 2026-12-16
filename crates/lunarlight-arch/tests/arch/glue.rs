@@ -178,6 +178,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/sse/reconnect.rs", 200),
     ("bindings/php/src/sse/write.rs", 150),
     ("bindings/php/src/statement.rs", 300),
+    ("bindings/php/src/statement/format.rs", 200),
     ("bindings/php/src/thrown.rs", 300),
     ("bindings/php/src/time.rs", 150),
     ("bindings/php/src/trace/context.rs", 300),

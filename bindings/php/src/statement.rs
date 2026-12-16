@@ -1,12 +1,12 @@
-//! `Lunarlight\Native\Statement\…`: reading the statement files a bank
-//! exports, over the bridge's `statement`.
+//! `Lunarlight\Statement\…`: reading the statement files a bank exports,
+//! over the bridge's `statement`.
 //!
-//! The classes are the Rust API in the style of the extension's other
-//! components:
+//! The classes are the API every language has:
 //!
-//! - `Format::detect($bytes)` names the format of a file,
-//!   `Format::names()` every format there is, and `Format::named($name)`
-//!   takes a name and refuses one there is not;
+//! - `Format` is an enum of the formats, by the name each has in every
+//!   language: `Format::detect($bytes)` names the format of a file, and
+//!   `Format::named($name)` takes a name and refuses one there is not in
+//!   the words every language refuses it in;
 //! - `Reader::read($bytes, $options, $format)` reads every statement of a
 //!   file, as the format it is detected to be where none is named, held to
 //!   the `Options` it is given;
@@ -18,6 +18,8 @@
 //! that does not add up was read, so it is no failure: `check()` answers it
 //! as a verdict, as the crate's `check` and every other language do.
 
+mod format;
+
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
@@ -27,64 +29,31 @@ use lunarlight_bridge::Failure;
 use lunarlight_bridge::statement as bridge;
 use serde_json::{Map, Value, json};
 
+use crate::bridged;
+use crate::entries::unexpected_value_exception;
 use crate::failure::refused;
-use crate::{bridged, failure};
+use crate::thrown::{Made, made_by_factories};
+
+pub(crate) use format::{Format, startup};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<Format>()
         .class::<Options>()
         .class::<Reader>()
         .class::<Statement>()
-}
-
-/// The formats this component reads, by the name each has in every
-/// language.
-#[php_class]
-#[php(name = "Lunarlight\\Native\\Statement\\Format")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Format;
-
-#[php_impl]
-impl Format {
-    /// The name of every format, in the order `detect` tries them.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge answers a list of names.
-    pub fn names() -> PhpResult<Vec<String>> {
-        bridged::typed(bridge::formats())
-    }
-
-    /// The format `name` names, as its name, for a caller that is handed a
-    /// format by its name.
-    ///
-    /// # Errors
-    ///
-    /// A `ValueError` for a format there is not, in the words every
-    /// language refuses it in.
-    pub fn named(name: &str) -> PhpResult<String> {
-        bridge::format(name).map_err(|failure| refused(&failure))
-    }
-
-    /// The format `bytes` are written in, without reading them whole, or
-    /// null where they are in none.
-    #[php(sensitive(bytes))]
-    pub fn detect(bytes: BinarySlice<u8>) -> Option<String> {
-        bridge::detect(bytes.into())
-    }
+        .class::<Unreadable>()
 }
 
 /// What a reader is told besides the file: the year it is read in, which
 /// settles a two-digit year, and the limits the file is held to.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Statement\\Options")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Statement\\Options")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Options {
     year: i64,
     /// The limits that are lowered or raised, by name, each a whole
-    /// number or `null` for a value that is none.
+    /// number.
     limits: Map<String, Value>,
 }
 
@@ -99,6 +68,7 @@ impl Options {
     /// A `ValueError` for a year outside what a reader reads, a limit that
     /// is not a whole number of zero or more, or one there is not, each in
     /// the crate's words, which every language refuses them in.
+    #[php(sensitive(limits))]
     pub fn __construct(year: i64, limits: Option<&ZendHashTable>) -> PhpResult<Self> {
         let check = |options: &Value| {
             bridge::check_options(&options.to_string()).map_err(|failure| refused(&failure))
@@ -117,12 +87,25 @@ impl Options {
             limits: given,
         })
     }
+
+    /// The year the file is read in.
+    #[php(getter)]
+    pub fn get_year(&self) -> i64 {
+        self.year
+    }
+
+    /// The limits that are lowered or raised, by name; the rest are the
+    /// reader's own.
+    #[php(getter)]
+    pub fn get_limits(&self) -> PhpResult<Zval> {
+        bridged::php(&Value::Object(self.limits.clone()))
+    }
 }
 
 /// Reads a bank's export.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Statement\\Reader")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Statement\\Reader")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Reader;
 
 #[php_impl]
@@ -132,20 +115,19 @@ impl Reader {
     ///
     /// # Errors
     ///
-    /// An `Unreadable` of the kind of the error, and a `ValueError` for a
-    /// format there is not.
+    /// An `Unreadable` of the kind of the error.
     #[php(sensitive(bytes))]
     pub fn read(
         bytes: BinarySlice<u8>,
         options: &Options,
-        format: Option<&str>,
+        format: Option<Format>,
     ) -> PhpResult<Vec<Statement>> {
         let mut request = json!({ "year": options.year, "limits": options.limits });
         if let (Some(format), Value::Object(fields)) = (format, &mut request) {
-            fields.insert("format".to_owned(), json!(format));
+            fields.insert("format".to_owned(), json!(<&str>::from(format)));
         }
         let read = bridge::read_statements(bytes.into(), &request.to_string())
-            .map_err(|failure| unreadable(&failure))?;
+            .map_err(|failure| Unreadable::thrown(&failure))?;
         let mut read = bridged::read(&read)?;
         let mut take = |name: &str| {
             read.get_mut(name)
@@ -164,8 +146,8 @@ impl Reader {
 
 /// One statement of a file.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Statement\\Statement")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Statement\\Statement")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Statement {
     /// The statement as the model writes it in every language.
     statement: Value,
@@ -211,17 +193,29 @@ impl Statement {
 }
 
 /// A file that cannot be read, with its `kind`, such as `malformed`. It says
-/// where, and never what.
-pub(crate) const UNREADABLE: failure::Exception = failure::Exception {
-    name: "Lunarlight\\Native\\Statement\\Unreadable",
-    fields: &["kind"],
-};
+/// where, and never what. Only the extension makes one.
+#[php_class]
+#[php(name = "Lunarlight\\Statement\\Unreadable")]
+#[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[php(no_constructor, modifier = made_by_factories)]
+#[derive(Default)]
+pub struct Unreadable {
+    kind: &'static str,
+}
 
-/// The `Unreadable` of a file the bridge could not read, and the
-/// `ValueError` of a format there is not.
-fn unreadable(failure: &Failure) -> PhpException {
-    if failure.kind == Failure::REQUEST {
-        return refused(failure);
+#[php_impl]
+impl Unreadable {
+    /// The name of the refusal in every language, such as `malformed`.
+    #[php(getter)]
+    pub fn get_kind(&self) -> &'static str {
+        self.kind
     }
-    UNREADABLE.of_kind(failure)
+}
+
+impl Unreadable {
+    /// The `Unreadable` of a file the bridge could not read, in its words.
+    fn thrown(failure: &Failure) -> PhpException {
+        Made::new(Self { kind: failure.kind }, failure.message.clone()).thrown()
+    }
 }

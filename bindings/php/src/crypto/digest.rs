@@ -4,7 +4,6 @@
 
 use std::num::NonZeroU32;
 
-use ext_php_rs::args::Arg;
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::FunctionBuilder;
@@ -53,12 +52,6 @@ impl Hash {
     }
 }
 
-/// The parameter `bytes` of `Hash::digest()`: what is hashed, which may be
-/// a key or a password, so no trace shows it.
-fn hashed() -> Arg<'static> {
-    Arg::new("bytes", DataType::String).sensitive()
-}
-
 /// Registers `Hash`, whose cases answer their length and their digest.
 ///
 /// # Errors
@@ -68,7 +61,7 @@ pub(super) fn startup() -> ext_php_rs::error::Result<()> {
     cases::register::<Hash>(vec![
         FunctionBuilder::new("length", length).returns(DataType::Long, false, false),
         FunctionBuilder::new("digest", digest)
-            .arg(hashed())
+            .arg(cases::bytes())
             .returns(DataType::String, false, false),
     ])
 }
@@ -89,7 +82,7 @@ extern "C" fn length(call: &mut ExecuteData, answered: &mut Zval) {
 extern "C" fn digest(call: &mut ExecuteData, answered: &mut Zval) {
     crate::fault::caught(|| {
         let hash = cases::this::<Hash>(call);
-        let mut bytes = hashed();
+        let mut bytes = cases::bytes();
         if call.parser().arg(&mut bytes).parse().is_err() {
             return;
         }

@@ -11,57 +11,48 @@
 
 use ext_php_rs::builders::{EnumBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crypto",
-    feature = "ip",
-    feature = "locale",
-    feature = "units",
-    feature = "webhook"
-))]
-use ext_php_rs::convert::{FromZendObject, IntoZval};
 use ext_php_rs::enum_::RegisteredEnum;
 #[cfg(any(
-    feature = "cbor",
     feature = "codegen",
     feature = "crypto",
-    feature = "ip",
     feature = "locale",
-    feature = "units",
-    feature = "webhook"
+    feature = "statement"
 ))]
-use ext_php_rs::exception::{PhpException, PhpResult};
-#[cfg(any(feature = "codegen", feature = "locale"))]
 use ext_php_rs::flags::DataType;
 use ext_php_rs::flags::MethodFlags;
 #[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crypto",
-    feature = "ip",
-    feature = "locale",
-    feature = "units",
-    feature = "webhook"
-))]
-use ext_php_rs::types::Zval;
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crypto",
-    feature = "ip",
-    feature = "locale",
-    feature = "units",
-    feature = "webhook"
-))]
-use ext_php_rs::zend::ExecuteData;
-#[cfg(any(
     feature = "codegen",
     feature = "crypto",
     feature = "locale",
+    feature = "statement",
     feature = "webhook"
 ))]
 use ext_php_rs::{args::Arg, convert::FromZval};
+#[cfg(any(
+    feature = "cbor",
+    feature = "codegen",
+    feature = "crypto",
+    feature = "ip",
+    feature = "locale",
+    feature = "units",
+    feature = "webhook"
+))]
+use ext_php_rs::{convert::FromZendObject, zend::ExecuteData};
+#[cfg(any(
+    feature = "cbor",
+    feature = "codegen",
+    feature = "crypto",
+    feature = "ip",
+    feature = "locale",
+    feature = "statement",
+    feature = "units",
+    feature = "webhook"
+))]
+use ext_php_rs::{
+    convert::IntoZval,
+    exception::{PhpException, PhpResult},
+    types::Zval,
+};
 
 #[cfg(any(
     feature = "cbor",
@@ -168,6 +159,14 @@ pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> PhpResult<T> {
     case.ok_or(none)
 }
 
+#[cfg(any(feature = "crypto", feature = "statement"))]
+/// The parameter `bytes` of a method of an enum: bytes from someone else,
+/// a file or what is hashed, which may be a key or a password, so no trace
+/// shows it.
+pub(crate) fn bytes() -> Arg<'static> {
+    Arg::new("bytes", DataType::String).sensitive()
+}
+
 #[cfg(any(feature = "codegen", feature = "locale"))]
 /// The parameter `text` of a method of a case: a string from someone
 /// else, a name or a description, which no trace shows.
@@ -179,6 +178,7 @@ pub(crate) fn text() -> Arg<'static> {
     feature = "codegen",
     feature = "crypto",
     feature = "locale",
+    feature = "statement",
     feature = "webhook"
 ))]
 /// What `argument`, the parameter `name`, was given, as `T`.
@@ -216,6 +216,7 @@ pub(crate) fn maybe<'a, T: FromZval<'a>>(
     feature = "codegen",
     feature = "crypto",
     feature = "locale",
+    feature = "statement",
     feature = "webhook"
 ))]
 /// The `TypeError` ext-php-rs throws for an argument of another type.
@@ -233,6 +234,7 @@ pub(crate) fn invalid(name: &str) -> PhpException {
     feature = "crypto",
     feature = "ip",
     feature = "locale",
+    feature = "statement",
     feature = "units",
     feature = "webhook"
 ))]

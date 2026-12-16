@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use Lunarlight\Native\Statement\Format;
-use Lunarlight\Native\Statement\Options;
-use Lunarlight\Native\Statement\Reader;
-use Lunarlight\Native\Statement\Statement;
-use Lunarlight\Native\Statement\Unreadable;
+use Lunarlight\Statement\Format;
+use Lunarlight\Statement\Options;
+use Lunarlight\Statement\Reader;
+use Lunarlight\Statement\Statement;
+use Lunarlight\Statement\Unreadable;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
@@ -46,15 +46,16 @@ final class StatementVectorsTest extends VectorsTestCase
         }
         $bytes = Files::read(\dirname($this->path) . '/' . $input->text('file'));
         if ($op === 'detect') {
-            return ['ok' => Format::detect($bytes)];
+            return ['ok' => Format::detect($bytes)?->value];
         }
+        $named = $format === null ? null : Format::named($format);
         try {
-            $statements = Reader::read($bytes, new Options($year, $limits), $format);
+            $statements = Reader::read($bytes, new Options($year, $limits), $named);
         } catch (Unreadable $error) {
             return ['error' => $error->kind];
         }
-        if ($format !== null) {
-            self::assertSame($format, Format::detect($bytes), "a file that reads as {$format} is detected as it");
+        if ($named !== null) {
+            self::assertSame($named, Format::detect($bytes), "a file that reads as {$format} is detected as it");
         }
         if ($op === 'read') {
             return [
@@ -69,10 +70,10 @@ final class StatementVectorsTest extends VectorsTestCase
     }
 
     /**
-     * The message options are refused with, or null where they are taken: an empty file is read
-     * with them, and what it is refused for is not the options' doing. A format that is refused
-     * is refused by `Format::named` in the same words, and is asked about only where the year
-     * and the limits are taken.
+     * The message options are refused with, or null where they are taken. A format is named by its
+     * case, so one there is not is refused by `Format::named`, and is asked about only where the
+     * year and the limits are taken; an empty file is then read with what they name, and what it
+     * is refused for is not the options' doing.
      *
      * @param array<array-key, mixed> $limits
      */
@@ -80,26 +81,18 @@ final class StatementVectorsTest extends VectorsTestCase
     {
         try {
             $options = new Options($year, $limits);
+            $named = $format === null ? null : Format::named($format);
         } catch (ValueError $refused) {
-            // The options are looked at before the format, which is then not asked about.
             return $refused->getMessage();
         }
+        self::assertSame($year, $options->year);
+        self::assertSame($format, $named?->value);
         try {
-            Reader::read('', $options, $format);
-            $said = null;
-        } catch (ValueError $refused) {
-            $said = $refused->getMessage();
+            Reader::read('', $options, $named);
         } catch (Unreadable) {
-            $said = null;
-        }
-        if ($format !== null) {
-            try {
-                self::assertSame($format, Format::named($format));
-            } catch (ValueError $refused) {
-                self::assertSame($said, $refused->getMessage());
-            }
+            // An empty file is refused as one, whatever the options.
         }
 
-        return $said;
+        return null;
     }
 }
