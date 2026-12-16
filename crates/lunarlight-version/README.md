@@ -5,12 +5,14 @@ with an answer for two that cannot be told apart, the size of the step
 between two, and the bump a dependency bot's title proposes.
 
 Which of two versions is the later is a question asked of a package
-registry, a container registry and a program's own build, and each writes
-versions its own way: `1.0.0-rc.1` precedes `1.0.0` in `SemVer`, `1.0rc1`
-does in PEP 440, and `4.0.15-ls123` is the same release as `4.0.15` in a
-container image, built again. Read the wrong way, a downgrade looks like
-an upgrade. So a version is read in the `Scheme` its source writes, and
-two versions are ordered only where that scheme orders them:
+registry, a container registry and a program's own build, and each
+writes versions its own way: `1.0.0-rc.1` precedes `1.0.0` in `SemVer`,
+`1.0rc1` does in PEP 440, and `4.0.15-ls123` is the same release as
+`4.0.15` in a container image, built again.
+
+Read the wrong way, a downgrade looks like an upgrade. So a version is
+read in the `Scheme` its source writes, and two versions are ordered
+only where that scheme orders them:
 
 - `SemVer`: Semantic Versioning 2.0.0, strictly, as its grammar has it.
 - `Composer`: a PHP package's version as Composer reads and normalizes
@@ -38,12 +40,14 @@ is earlier.
 
 `Step` names the part of the version that moved, the first that
 differs: the epoch, the first number, the second, any after it, a
-pre-release, a post-release, or only the build. An operator weighing an
-update weighs that: a first-number change is where a project puts the
-work that breaks configurations, and the numbers behind it are where it
-puts the work that does not. It is read as written; whether `0.1` to
-`0.2` breaks things, as a project before 1.0 may treat it, is the
-caller's to decide.
+pre-release, a post-release, or only the build.
+
+An operator weighing an update weighs that: a first-number change is
+where a project puts the work that breaks configurations, and the
+numbers behind it are where it puts the work that does not.
+
+It is read as written; whether `0.1` to `0.2` breaks things, as a
+project before 1.0 may treat it, is the caller's to decide.
 
 ## A bot's title
 
@@ -51,12 +55,15 @@ caller's to decide.
 its title: the package, the version it goes from where the title says,
 and the one it goes to, from Dependabot's `Bump serde from 1.0.1 to
 1.0.2`, Renovate's `Update dependency left-pad to v2.0.1` and the forms
-of the bots beside them. A title that is no bot's is `None`, never an
-error, and `Bump::step` reads the two versions in a scheme the caller
-names, for the size of the step, or `Bump::size` as plain numbers
-where the scheme is not known. `Bumps::read` reads every package a
-bot's commit message bumps, from its text and from the metadata block
-Dependabot appends, and says where the two disagree.
+of the bots beside them.
+
+A title that is no bot's is `None`, never an error, and `Bump::step`
+reads the two versions in a scheme the caller names, for the size of the
+step, or `Bump::size` as plain numbers where the scheme is not known.
+
+`Bumps::read` reads every package a bot's commit message bumps, from
+its text and from the metadata block Dependabot appends, and says where
+the two disagree.
 
 A bot the crate does not know is read by a `BumpPattern` a program's
 configuration writes, `deps: {package} {from} -> {to}`, into the same
