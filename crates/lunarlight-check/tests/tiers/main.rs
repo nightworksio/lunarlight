@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod coverage;
 #[cfg(test)]
+mod install;
+#[cfg(test)]
 mod mutants;
 #[cfg(test)]
 mod project;

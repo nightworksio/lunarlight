@@ -105,6 +105,19 @@ at least one, and every one passed, as vectors/README.md says a runner
 must report. The directory is `vectors` where none is named. Each
 component is a check of its own.
 
+### install
+
+```text
+lunarlight-check install -- <tool>...
+```
+
+The tools the tiers run, installed into `~/.cargo/bin` as the kit's jobs
+install them, by the kit's `install-tool.sh`, which the command carries:
+the release asset each pin names, downloaded and held to its SHA-256
+before it is unpacked. It needs curl, jq, sha256sum and tar, and asks
+the network. A CI with no action of the kit's, such as Forgejo Actions
+or GitLab CI, installs the tools a tier needs with it.
+
 ### The pins
 
 A tool the manifest of pins names is held to the version pinned there
@@ -116,7 +129,7 @@ no SHA-256 is refused.
 ### Where it comes from
 
 Each `check-v<version>` tag of Lunarlight, at the version every crate of
-the workspace is at, releases the command built for Linux on x86_64 and
+the workspace is at, releases the command built for Linux on `x86_64` and
 arm64, linked statically against musl, and for macOS on arm64, as
 `lunarlight-check-<tag>-<target>.tar.gz`, each with an attestation of
 the run that built it and its SHA-256 beside it. What it carries, the

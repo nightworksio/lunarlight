@@ -175,6 +175,8 @@ kit runs it.
 - `vectors` starts the runner `--runner` names over each component after
   `--`, and holds its report to the files of `--directory`, `vectors` by
   default, by `kit-vectors.py`.
+- `install -- <tool>...` installs the tools a tier runs at their pins,
+  by `install-tool.sh`, for a CI with no action of the kit's.
 
 Each check runs whatever the one before it found. A tool the kit's
 `.github/tools.json` pins is held to its pinned version before it runs;

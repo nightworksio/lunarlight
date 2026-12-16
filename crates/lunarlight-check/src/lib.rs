@@ -103,6 +103,19 @@
 //! must report. The directory is `vectors` where none is named. Each
 //! component is a check of its own.
 //!
+//! ## install
+//!
+//! ```text
+//! lunarlight-check install -- <tool>...
+//! ```
+//!
+//! The tools the tiers run, installed into `~/.cargo/bin` as the kit's jobs
+//! install them, by the kit's `install-tool.sh`, which the command carries:
+//! the release asset each pin names, downloaded and held to its SHA-256
+//! before it is unpacked. It needs curl, jq, sha256sum and tar, and asks
+//! the network. A CI with no action of the kit's, such as Forgejo Actions
+//! or GitLab CI, installs the tools a tier needs with it.
+//!
 //! ## The pins
 //!
 //! A tool the manifest of pins names is held to the version pinned there
@@ -114,7 +127,7 @@
 //! ## Where it comes from
 //!
 //! Each `check-v<version>` tag of Lunarlight, at the version every crate of
-//! the workspace is at, releases the command built for Linux on x86_64 and
+//! the workspace is at, releases the command built for Linux on `x86_64` and
 //! arm64, linked statically against musl, and for macOS on arm64, as
 //! `lunarlight-check-<tag>-<target>.tar.gz`, each with an attestation of
 //! the run that built it and its SHA-256 beside it. What it carries, the
@@ -140,6 +153,7 @@
 
 mod checks;
 mod coverage;
+mod install;
 mod kit;
 mod manifest;
 mod mutants;
@@ -161,6 +175,7 @@ use lunarlight_ci::{Ci, Job, Variables};
 use lunarlight_doctor::ExitCodes;
 
 pub use coverage::{Coverage, coverage};
+pub use install::{Install, install};
 pub use kit::Kit;
 pub use manifest::{KIT, Manifest, ManifestError, Pin};
 pub use mutants::{MUTATE, Mutants, mutants};
@@ -207,17 +222,17 @@ fn checked<S: AsRef<str>>(
     out: &mut impl Write,
 ) -> Result<u8, String> {
     let options = options(arguments)?;
-    let manifest = match &options.manifest {
-        None => Manifest::parse(KIT).map_err(|error| format!("the kit's manifest: {error}"))?,
+    let (name, text) = match &options.manifest {
+        None => ("the kit's manifest".to_owned(), KIT.to_owned()),
         Some(named) => {
             let file = directory.join(named);
-            std::fs::read_to_string(&file)
-                .map_err(|error| format!("{} cannot be read: {error}", file.display()))
-                .and_then(|text| {
-                    Manifest::parse(&text).map_err(|error| format!("{}: {error}", file.display()))
-                })?
+            let text = std::fs::read_to_string(&file)
+                .map_err(|error| format!("{} cannot be read: {error}", file.display()))?;
+            (file.display().to_string(), text)
         }
     };
+    let manifest = Manifest::parse(&text).map_err(|error| format!("{name}: {error}"))?;
+    let kit = || unpacked(variables, &text);
     let tools = Tools::new(
         OsStr::new(variables.get("PATH").unwrap_or_default()),
         directory,
@@ -225,11 +240,12 @@ fn checked<S: AsRef<str>>(
     let report = match &options.tier {
         Tier::Smoke(asked) => smoke(&tools, &manifest, asked),
         Tier::Test(asked) => test(&tools, asked),
-        Tier::Coverage(asked) => coverage(&tools, &manifest, &unpacked(variables)?, asked),
-        Tier::Mutants(asked) => mutants(&tools, &manifest, &unpacked(variables)?, asked),
-        Tier::SupplyChain => supply_chain(&tools, &manifest, &unpacked(variables)?),
-        Tier::History(asked) => secrets(&tools, &manifest, &unpacked(variables)?, asked),
-        Tier::Vectors(asked) => vectors(&tools, &unpacked(variables)?, asked),
+        Tier::Coverage(asked) => coverage(&tools, &manifest, &kit()?, asked),
+        Tier::Mutants(asked) => mutants(&tools, &manifest, &kit()?, asked),
+        Tier::SupplyChain => supply_chain(&tools, &manifest, &kit()?),
+        Tier::History(asked) => secrets(&tools, &manifest, &kit()?, asked),
+        Tier::Vectors(asked) => vectors(&tools, &kit()?, asked),
+        Tier::Install(asked) => install(&tools, &kit()?, variables.get("HOME"), asked),
     };
     write(out, "the standard output", report.text())?;
     let job = Job::read(variables);
@@ -259,12 +275,12 @@ fn checked<S: AsRef<str>>(
 
 /// The kit's scripts, unpacked for this run into the job's directory of
 /// temporary files, or why they could not be.
-fn unpacked(variables: &Variables) -> Result<Kit, String> {
+fn unpacked(variables: &Variables, manifest: &str) -> Result<Kit, String> {
     let under = variables
         .get("RUNNER_TEMP")
         .or_else(|| variables.get("TMPDIR"))
         .unwrap_or("/tmp");
-    Kit::unpack(Path::new(under))
+    Kit::unpack(Path::new(under), manifest)
         .map_err(|error| format!("the kit's scripts cannot be unpacked under {under}: {error}"))
 }
 

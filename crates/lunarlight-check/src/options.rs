@@ -2,7 +2,7 @@
 
 use lunarlight_named::{Budget, nearest};
 
-use crate::{Coverage, History, Mutants, Smoke, Test, Vectors};
+use crate::{Coverage, History, Install, Mutants, Smoke, Test, Vectors};
 
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
@@ -14,10 +14,11 @@ pub const USAGE: &str =
   mutants [--base <commit>] [-- <command> <argument>...]
   supply-chain
   secrets [--log-opts <options>]
-  vectors --runner <command> [--directory <directory>] -- <component>...";
+  vectors --runner <command> [--directory <directory>] -- <component>...
+  install -- <tool>...";
 
 /// The tiers this checks.
-const TIERS: [&str; 7] = [
+const TIERS: [&str; 8] = [
     "smoke",
     "test",
     "coverage",
@@ -25,6 +26,7 @@ const TIERS: [&str; 7] = [
     "supply-chain",
     "secrets",
     "vectors",
+    "install",
 ];
 
 /// The options every tier takes.
@@ -61,6 +63,8 @@ pub enum Tier {
     History(History),
     /// The project's runner held to the shared vectors.
     Vectors(Vectors),
+    /// No tier: the tools the tiers run, installed at their pins.
+    Install(Install),
 }
 
 impl Tier {
@@ -78,6 +82,7 @@ impl Tier {
             "supply-chain" => Some(Self::SupplyChain),
             "secrets" => Some(Self::History(History::default())),
             "vectors" => Some(Self::Vectors(Vectors::default())),
+            "install" => Some(Self::Install(Install { tools: Vec::new() })),
             _ => None,
         }
     }
@@ -93,6 +98,7 @@ impl Tier {
             Self::SupplyChain => "supply-chain",
             Self::History(_) => "secrets",
             Self::Vectors(_) => "vectors",
+            Self::Install(_) => "install",
         }
     }
 
@@ -100,7 +106,7 @@ impl Tier {
     const fn known(&self) -> &'static [&'static str] {
         match self {
             Self::Smoke(_) => &["--no-typos", "--no-workflows", "--"],
-            Self::Test(_) => &["--"],
+            Self::Test(_) | Self::Install(_) => &["--"],
             Self::Coverage(_) => &["--floor", "--report", "--"],
             Self::Mutants(_) => &["--base", "--"],
             Self::SupplyChain => &[],
@@ -175,6 +181,7 @@ impl Tier {
             Self::Coverage(coverage) => coverage.commands = rest,
             Self::Mutants(mutants) => mutants.command = rest,
             Self::Vectors(vectors) => vectors.components = rest,
+            Self::Install(install) => install.tools = rest,
         }
         Ok(())
     }
@@ -185,7 +192,8 @@ impl Tier {
 /// Every word after `--` is the tier's: for `smoke`, `test` and `coverage`,
 /// each is one of the project's own commands, and for `mutants` they are
 /// the words of the one command, and for `vectors` each is a component.
-/// `vectors` is handed its runner and at least one component. A tier or an option there is not is refused with
+/// `vectors` is handed its runner and at least one component, and
+/// `install` at least one tool, each a word after `--`. A tier or an option there is not is refused with
 /// the one it most likely meant, where one is near it.
 ///
 /// # Errors
@@ -223,6 +231,9 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, String> {
                 "`vectors` is handed no component after `--`\n{USAGE}"
             ));
         }
+    }
+    if matches!(&options.tier, Tier::Install(install) if install.tools.is_empty()) {
+        return Err(format!("`install` is handed no tool after `--`\n{USAGE}"));
     }
     Ok(options)
 }

@@ -274,3 +274,15 @@ fn the_vectors_tier_reads_its_runner_directory_and_components() {
         })
     );
 }
+
+#[test]
+fn install_reads_its_tools() {
+    let read = options(&["install", "--", "typos", "gitleaks"]).unwrap();
+    assert_eq!(read.tier.name(), "install");
+    assert_eq!(
+        read.tier,
+        Tier::Install(Install {
+            tools: vec!["typos".to_owned(), "gitleaks".to_owned()]
+        })
+    );
+}
