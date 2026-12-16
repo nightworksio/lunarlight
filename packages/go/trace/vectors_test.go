@@ -371,6 +371,82 @@ func logs(name string, given map[string]any) (any, error) {
 	return written(name, sent)
 }
 
+// answers is how many of the records of an answers/ case, taken in one
+// export, the collector took of those it answered its body of, in JSON.
+func answers(given map[string]any) (any, error) {
+	records, _ := vectors.Int(given["records"])
+	body, _ := given["body"].(string)
+	answer := trace.Sent{
+		Status:  200,
+		Headers: []trace.Header{{Name: "content-type", Value: "application/json"}},
+		Body:    []byte(body),
+	}
+	sending, err := trace.JSONEndpoint(secret.New(collector))
+	if err != nil {
+		return nil, err
+	}
+	at := &clock{}
+	switch signal, _ := given["signal"].(string); signal {
+	case "traces":
+		random := bytes.NewReader(bytes.Repeat([]byte{1}, drawnEach*int(records)))
+		tracer, err := trace.NewTracer("answered", sending, redactor(), trace.Options{Clock: at.now, Random: random})
+		if err != nil {
+			return nil, err
+		}
+		for range records {
+			made, err := tracer.Begin("sent", trace.Kind("internal"), nil)
+			if err != nil {
+				return nil, err
+			}
+			if made == nil {
+				return nil, errors.New("a span was not begun")
+			}
+			if err := made.End(); err != nil {
+				return nil, err
+			}
+		}
+		sent, err := tracer.Take()
+		if err != nil {
+			return nil, err
+		}
+		return tracer.Settle(sent, answer, nil)
+	case "metrics":
+		meter, err := trace.NewMeter("answered", redactor(), trace.Temporality("cumulative"), trace.Options{Clock: at.now})
+		if err != nil {
+			return nil, err
+		}
+		counter, err := meter.Counter("sent", "", "")
+		if err != nil {
+			return nil, err
+		}
+		for record := range records {
+			if err := counter.Add(1, trace.Int("record", record)); err != nil {
+				return nil, err
+			}
+		}
+		sent, err := meter.Take(sending)
+		if err != nil {
+			return nil, err
+		}
+		return meter.Settle(sent, answer, nil)
+	default:
+		logger, err := trace.NewLogger("answered", sending, redactor(), trace.Options{Clock: at.now})
+		if err != nil {
+			return nil, err
+		}
+		for range records {
+			if err := logger.Emit(trace.Severity("info"), "sent", nil); err != nil {
+				return nil, err
+			}
+		}
+		sent, err := logger.Take()
+		if err != nil {
+			return nil, err
+		}
+		return logger.Settle(sent, answer, nil)
+	}
+}
+
 // redactor is a redactor of the rules that ship.
 func redactor() *redact.Redactor {
 	made, err := redact.New()
@@ -451,6 +527,9 @@ func answer(name string, given map[string]any) (any, error) {
 	case "logs":
 		read, err := logs(name, given)
 		return map[string]any{"ok": read}, err
+	case "answers":
+		taken, err := answers(given)
+		return map[string]any{"ok": taken}, err
 	default:
 		return nil, fmt.Errorf("%s is no kind of case trace answers", name)
 	}
@@ -465,7 +544,7 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 		answered, err := answer(one.Name, given)
 		return expected, answered, err
 	})
-	if ran != 91 {
-		t.Fatalf("vectors/trace holds 91 vectors, and %d were read", ran)
+	if ran != 131 {
+		t.Fatalf("vectors/trace holds 131 vectors, and %d were read", ran)
 	}
 }
