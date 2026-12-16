@@ -71,6 +71,10 @@ loaded only where its class is named.
   channel of a Laravel application, by the `Redactor` the application binds,
   through `Lunarlight\Redact\Laravel\RedactsLogs`, a channel's `tap`. It is
   not discovered, so requiring the package changes no log.
+- `Lunarlight\Webhook\Psr\VerifyWebhook`, a PSR-15 middleware, lets a
+  delivery through once its `Verifier` has verified it, with its `Verified`
+  as the request's attribute of that name, and answers every other request
+  the same empty 401.
 
 The adapters' tests run with the extension loaded and the frameworks the
 package's `composer.lock` names.

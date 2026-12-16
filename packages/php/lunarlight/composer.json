@@ -14,19 +14,23 @@
     "illuminate/container": "^13.0",
     "illuminate/log": "^13.0",
     "monolog/monolog": "^3.9",
+    "nyholm/psr7": "^1.8",
     "phpstan/phpstan": "^2.1",
     "phpstan/phpstan-phpunit": "^2.1",
     "phpstan/phpstan-strict-rules": "^2.1",
-    "phpunit/phpunit": "^13.0"
+    "phpunit/phpunit": "^13.0",
+    "psr/http-server-middleware": "^1.0"
   },
   "suggest": {
     "illuminate/log": "To redact a Laravel log channel",
-    "monolog/monolog": "To redact every record of a logger"
+    "monolog/monolog": "To redact every record of a logger",
+    "psr/http-server-middleware": "To verify webhook deliveries in a PSR-15 middleware"
   },
   "autoload": {
     "psr-4": {
       "Lunarlight\\Redact\\Laravel\\": "src/Redact/Laravel/",
-      "Lunarlight\\Redact\\Monolog\\": "src/Redact/Monolog/"
+      "Lunarlight\\Redact\\Monolog\\": "src/Redact/Monolog/",
+      "Lunarlight\\Webhook\\Psr\\": "src/Webhook/Psr/"
     }
   },
   "autoload-dev": {
