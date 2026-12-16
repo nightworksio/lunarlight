@@ -12,7 +12,7 @@
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_feed::{Limits, Options, Text, read};
-use url::Url;
+use lunarlight_url::Url;
 
 fuzz_target!(|data: &[u8]| {
     let Some((choice, bytes)) = data.split_first() else {
@@ -37,7 +37,7 @@ fuzz_target!(|data: &[u8]| {
     for link in links {
         let url = Url::parse(link).expect("a link is a whole URL");
         assert!(matches!(url.scheme(), "http" | "https"), "{link}");
-        assert_eq!(url.as_str(), link);
+        assert_eq!(url.expose_href(), link);
     }
     let texts = feed
         .title()

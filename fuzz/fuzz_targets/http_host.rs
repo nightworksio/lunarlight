@@ -4,8 +4,8 @@
 //! A name it accepts is kept as written, is within its bounds, has labels of
 //! letters, digits and hyphens with none at an edge, reads again as the same
 //! name in its folded form and in upper case, and is read by a URL parser as
-//! the same name in lower case, unless it holds an A-label, which a URL
-//! parser decodes and may refuse. A text it refuses is refused at a byte of
+//! the same name in lower case, an A-label among it, as the URL Standard
+//! reads a name of ASCII alone. A text it refuses is refused at a byte of
 //! it, the fault is there, and the message is made of the fault and the place
 //! alone, so it never repeats the text. Any text that is answered as a
 //! special-use or a customary name is that name, or ends in a dot and it,
@@ -17,7 +17,7 @@
 use libfuzzer_sys::fuzz_target;
 use lunarlight_http::HostName;
 use lunarlight_http::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES, customary, special_use};
-use url::Host;
+use lunarlight_url::Host;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(data) else {
@@ -101,14 +101,9 @@ fn accepted(text: &str, name: &HostName) {
     assert_eq!(HostName::new(&folded).as_ref(), Ok(name));
     assert_eq!(HostName::new(&text.to_ascii_uppercase()).as_ref(), Ok(name));
 
-    let encoded = labels
-        .iter()
-        .any(|label| label.to_ascii_lowercase().starts_with("xn--"));
-    if !encoded {
-        assert_eq!(
-            Host::parse(text),
-            Ok(Host::Domain(text.to_ascii_lowercase())),
-            "{text:?}"
-        );
-    }
+    assert_eq!(
+        Host::parse(text),
+        Ok(Host::Domain(text.to_ascii_lowercase())),
+        "{text:?}"
+    );
 }

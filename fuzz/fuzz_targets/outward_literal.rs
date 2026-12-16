@@ -22,7 +22,7 @@ use lunarlight_http::host::{customary, special_use};
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
 use lunarlight_testkit::answered;
-use url::{Host, Url};
+use lunarlight_url::{Host, Url};
 
 /// Why a future that has not answered at once is a finding: nothing here
 /// waits.
@@ -92,7 +92,7 @@ fuzz_target!(|data: &[u8]| {
     let browsed = Url::parse(&url).ok().and_then(|url| match url.host()? {
         Host::Ipv4(address) => Some(IpAddr::V4(address)),
         Host::Ipv6(address) => Some(IpAddr::V6(address)),
-        Host::Domain(_) => None,
+        Host::Domain(_) | Host::Opaque(_) | Host::Empty => None,
     });
     if let Some(address) = browsed.filter(|address| internal(*address)) {
         assert!(answer.is_err(), "{address} is reached");

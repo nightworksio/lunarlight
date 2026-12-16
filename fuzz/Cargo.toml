@@ -82,6 +82,9 @@ lunarlight-statement = { path = "../crates/lunarlight-statement" }
 lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "crypto", "rand"] }
 lunarlight-token = { path = "../crates/lunarlight-token" }
 lunarlight-units = { path = "../crates/lunarlight-units" }
+# How a browser reads a URL and its host, which the outward target holds
+# egress to and the host target holds a host name to.
+lunarlight-url = { path = "../crates/lunarlight-url" }
 lunarlight-version = { path = "../crates/lunarlight-version" }
 # The rules an ID token is held to, which webhook_verify checks tokens with,
 # and the signer chat_inbox signs the deliveries it reads with.
@@ -94,8 +97,6 @@ lunarlight-xml = { path = "../crates/lunarlight-xml", features = ["html"] }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
 # The time a delivery is received, which `webhook::verify` is handed.
 jiff = { version = "1", default-features = false, features = ["std"] }
-# How a browser reads a URL's host, which the outward target holds egress to.
-url = { version = "2.5", default-features = false, features = ["std"] }
 # How a body that is not text is written in a Lambda response, which the aws
 # target reads back.
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }

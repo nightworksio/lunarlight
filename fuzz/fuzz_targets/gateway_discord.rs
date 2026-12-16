@@ -134,7 +134,7 @@ struct Input {
 /// Whether `url` is one a session may connect to.
 fn connectable(url: &str) -> bool {
     url == "wss://gateway.discord.gg/?v=10&encoding=json"
-        || url::Url::parse(url).is_ok_and(|url| {
+        || lunarlight_url::Url::parse(url).is_ok_and(|url| {
             url.scheme() == "wss"
                 && url.query() == Some("v=10&encoding=json")
                 && url.host_str().is_some_and(|host| {

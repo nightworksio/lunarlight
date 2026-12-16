@@ -272,7 +272,7 @@ fuzz_target!(|input: Input| {
                     newest = link.get();
                     open.push(newest);
                     assert!(open.len() <= 2, "{open:?}");
-                    let url = url::Url::parse(&address.expose()).unwrap();
+                    let url = lunarlight_url::Url::parse(&address.expose()).unwrap();
                     assert_eq!(url.scheme(), "wss");
                     // A name with its root dot is the same host.
                     let host = url.host_str().unwrap_or_default().trim_end_matches('.');
