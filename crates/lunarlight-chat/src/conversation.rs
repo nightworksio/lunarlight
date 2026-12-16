@@ -326,9 +326,10 @@ const DISCORD_THREADS: [u64; 3] = [10, 11, 12];
 /// (<https://discord.com/developers/docs/resources/channel#overwrite-object>).
 const MEMBER_OVERWRITE: u64 = 1;
 /// What a member timed out keeps, until its timeout is over: seeing a
-/// channel and reading its history
+/// channel and reading its history, `VIEW_CHANNEL` (`1 << 10`) and
+/// `READ_MESSAGE_HISTORY` (`1 << 16`)
 /// (<https://discord.com/developers/docs/topics/permissions#permissions-for-timed-out-members>).
-const TIMED_OUT: u64 = (1 << 10) | (1 << 16);
+const TIMED_OUT: u64 = 0x1_0400;
 
 /// The permissions a Discord bot holds in its target's channel, resolved
 /// as Discord resolves them.
