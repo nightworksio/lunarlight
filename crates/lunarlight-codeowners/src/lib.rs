@@ -3,12 +3,17 @@
 //! reason.
 //!
 //! A CODEOWNERS file says who reviews a change to each path, and each forge
-//! reads the same file name in its own dialect: GitHub's patterns follow
-//! gitignore and the last matching line wins; GitLab's are Ruby's `fnmatch`
-//! in sections, each section deciding on its own; Forgejo's, and Gitea's,
-//! are Go regular expressions, every matching line applying. A tool that
-//! asks who owns a path has to read the file as the forge does, or it names
-//! owners the forge does not ask. [`Codeowners`] does, for each [`Forge`].
+//! reads the same file name in its own dialect:
+//!
+//! - GitHub's patterns follow gitignore and the last matching line wins;
+//! - GitLab's are Ruby's `fnmatch` in sections, each section deciding on its
+//!   own;
+//! - Forgejo's, and Gitea's, are Go regular expressions, every matching line
+//!   applying.
+//!
+//! A tool that asks who owns a path has to read the file as the forge does,
+//! or it names owners the forge does not ask. [`Codeowners`] does, for each
+//! [`Forge`].
 //!
 //! - [`Codeowners::read`] reads a file as a forge reads it, into the
 //!   [`Rule`]s it reads, GitLab's [`Section`]s, and each line it skips,
@@ -60,9 +65,11 @@
 //! is read as a stranger's text, within [`Limits`]: a file too long or of
 //! too many lines is refused whole, as reading part of one under "the last
 //! match wins" gives owners the forge does not; a line too long, with a
-//! pattern too long, or naming too many owners is skipped. Every pattern is matched in time linear in
-//! the path: GitHub's and GitLab's as `lunarlight_glob` globs, Forgejo's by
-//! a regular expression engine that never backtracks.
+//! pattern too long, or naming too many owners is skipped.
+//!
+//! Every pattern is matched in time linear in the path: GitHub's and
+//! GitLab's as `lunarlight_glob` globs, Forgejo's by a regular expression
+//! engine that never backtracks.
 //!
 //! # Credentials
 //!
