@@ -655,3 +655,19 @@ fn a_link_of_no_text_after_a_break_or_a_mark_gains_no_space() {
         ["https://exam", "ple.org/n b"]
     );
 }
+
+/// A link that starts a part is no edge of it: where the profile writes the
+/// target as the link's text, the space after a link of no text is kept.
+#[test]
+fn a_link_of_no_text_that_starts_a_part_keeps_the_space_after_it() {
+    let shown = crate::chat::examples::shown();
+    let markdown = "abc **[](https://x.org/n)** b";
+    assert_eq!(
+        cut_anyway(markdown, &room(shown.clone(), 41, 41)),
+        ["abc", "[https\\:\\/\\/x\\.org\\/n](https://x.org/n) b"]
+    );
+    assert_eq!(
+        cut_anyway(markdown, &room(shown, 40, 40)),
+        ["abc", "[https\\:\\/\\/x\\.org\\/n](https://x.org/n)", "b"]
+    );
+}

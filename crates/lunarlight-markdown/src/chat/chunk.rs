@@ -138,11 +138,15 @@ fn trimmed(events: &mut [Event]) {
             first = first.or(Some((index, code)));
             last = Some((index, code));
         }
-        // A link's end writes its target, so the text before it is not at
-        // the end of the part, even where the link has no text of its own:
-        // `a [](u)` keeps the space before `u`.
-        if matches!(event, Event::End(End::Link)) {
-            last = Some((index, code));
+        // A link writes its target at its start or at its end, as the
+        // profile writes links, so the text after it is not at the start
+        // of the part, nor the text before it at the end, even where the
+        // link has no text of its own: `a [](u)` keeps the space before
+        // `u`, and `[](u) b` the space before `b`.
+        match event {
+            Event::Start(Tag::Link(_)) => first = first.or(Some((index, code))),
+            Event::End(End::Link) => last = Some((index, code)),
+            _ => {}
         }
     }
     if let Some((index, false)) = first {

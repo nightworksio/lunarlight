@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/a-link-of-no-text-that-starts-a-part-keeps-the-space-after-it",
+  "input": {
+    "text": "abc **[](https://x.org/n)** b",
+    "profile": {
+      "escape": "backslash",
+      "links": "shown",
+      "strong": "**",
+      "length": {
+        "measure": "chars",
+        "most": 41
+      },
+      "last_resort": "cut"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "abc",
+        "html": null
+      },
+      {
+        "body": "[https\\:\\/\\/x\\.org\\/n](https://x.org/n) b",
+        "html": null
+      }
+    ]
+  }
+}
