@@ -287,7 +287,8 @@ mutants-count BASE='origin/main':
 # starts with docker.
 
 # The Postgres adapter, and the native host's queues over it, against a
-# real server.
+# real server; and the native host asked the shared suite of every host,
+# which needs node.
 postgres ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable':
     LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-postgres -p lunarlight-moth-tokio --run-ignored only
 
@@ -301,9 +302,11 @@ workerd *ARGS:
 # ADDRESS is the host and port of DynamoDB Local, which docker starts with
 # `docker run --rm -p 8000:8000 amazon/dynamodb-local`.
 
-# The DynamoDB adapter against DynamoDB Local.
+# The DynamoDB adapter against DynamoDB Local, and Moth's Lambda host
+# asked the shared suite of every host in Lambda's runtime interface
+# emulator, which needs node and aws-lambda-rie.
 dynamodb ADDRESS='localhost:8000':
-    LUNARLIGHT_TEST_DYNAMODB='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-dynamodb --run-ignored only
+    LUNARLIGHT_TEST_DYNAMODB='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-dynamodb -p lunarlight-moth-lambda --run-ignored only
 
 # It needs node and wasmtime. wasmtime.sh finds the crates, and what
 # follows goes to nextest.

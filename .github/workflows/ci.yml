@@ -305,6 +305,12 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      # The native host's test of the shared suite of every host has node
+      # serve the application and ask it.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: test
@@ -337,7 +343,9 @@ jobs:
 
   # DynamoDB Local, Amazon's own build of the service for tests, keeps its
   # tables in memory for the life of this job. The adapter signs its requests
-  # with credentials the server takes without checking them.
+  # with credentials the server takes without checking them. Moth's Lambda
+  # host runs the shared suite of every host here, as a function in
+  # Lambda's runtime interface emulator that keeps its rate limit there.
   dynamodb:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -353,14 +361,19 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: test
       - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh aws-lambda-rie
       # The image has no command to ask it whether it is ready, so the port
       # is asked instead.
       - run: timeout 60 bash -c 'until (exec 3<>/dev/tcp/localhost/8000) 2>/dev/null; do sleep 1; done'
-      - run: cargo nextest run --locked -p lunarlight-store-dynamodb --run-ignored only
+      - run: cargo nextest run --locked -p lunarlight-store-dynamodb -p lunarlight-moth-lambda --run-ignored only
 
   # The suite of each adapter for Spin built into a component, served by
   # wasmtime through the interfaces that Spin hosts too. wasmtime.sh finds

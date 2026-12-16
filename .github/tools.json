@@ -147,6 +147,13 @@
       "sha256": "14c081e0f0d05b5a4d4c53fd3d357d4a5af9d20501465fefc9024ee828d3aa5c",
       "member": "staticcheck/staticcheck",
       "why": "What reads the Go module past go vet: .github/scripts/go.sh refuses another, so a new check arrives in a commit and not on a date."
+    },
+    "aws-lambda-rie": {
+      "version": "1.38",
+      "url": "https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/download/v{version}/aws-lambda-rie-x86_64",
+      "sha256": "5ccd1df155e92aa3eb055e60fba492afdebf424626a7983b13a39aa5c2b71616",
+      "member": "",
+      "why": "Lambda's runtime interface emulator, Amazon's own stand-in for the runtime API a function asks for each invocation, which lunarlight-moth-lambda's test of the shared suite of every host runs its function in. The release lists no checksums; the pin is the digest GitHub keeps of the asset."
     }
   }
 }
