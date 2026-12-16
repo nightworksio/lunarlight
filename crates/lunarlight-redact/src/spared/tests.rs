@@ -7,11 +7,11 @@ use crate::testing::{joined, known};
 const NONE: [Range<usize>; 0] = [];
 
 fn reading() -> Spared {
-    Spared::new(Some(Keys::none().named(&["secret"])))
+    Spared::new(Some(Keys::none().named(&["secret"]))).unwrap()
 }
 
 fn handing(values: &[&str]) -> Spared {
-    Spared::new(None).handing(&known(values)).unwrap()
+    Spared::new(None).unwrap().handing(&known(values)).unwrap()
 }
 
 #[test]
@@ -132,7 +132,11 @@ fn a_name_is_spared_only_under_a_key_of_the_references() {
     assert!(spared.is_named("SECRET", b"SERVER_TOKEN"));
     assert!(!spared.is_named("client_secret", b"SERVER_TOKEN"));
     assert!(!spared.is_named("secret", b"server_token"));
-    assert!(!Spared::new(None).is_named("secret", b"SERVER_TOKEN"));
+    assert!(
+        !Spared::new(None)
+            .unwrap()
+            .is_named("secret", b"SERVER_TOKEN")
+    );
     assert!(!named(
         Some(&Keys::none().named(&["secret"])),
         b"\xff",
@@ -170,7 +174,7 @@ fn a_marker_names_a_secret_where_it_stands_alone_with_a_name_in_it() {
     assert_eq!(found(&joined("x: [REDACTED:AKIA<>IOSFODNN7EXAMPLE]")), NONE);
     assert_eq!(found("x: [REDACTED]"), NONE);
     assert_eq!(found(&format!("[REDACTED:{}]", "A".repeat(65))), NONE);
-    assert_eq!(Spared::new(None).names(b"x: [REDACTED:A]"), NONE);
+    assert_eq!(Spared::new(None).unwrap().names(b"x: [REDACTED:A]"), NONE);
     // A marker that names a secret is spelled as the secret crate shows one.
     let shown = lunarlight_secret::redaction(Some("A"));
     assert_eq!(found(&shown), vec![0..shown.len()]);

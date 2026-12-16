@@ -148,6 +148,8 @@ pub(crate) struct Spared {
     /// The keys whose value is a reference where it is a name, where
     /// references are read at all.
     references: Option<Keys>,
+    /// The markers that name a secret, found where references are read.
+    found: Option<Regex>,
     /// The values handed, each of one line and not blank.
     handed: Vec<Secret<String>>,
     /// The values handed, as one automaton.
@@ -166,11 +168,13 @@ impl fmt::Debug for Spared {
 
 impl Spared {
     /// Reading the references under `keys` where there are any to read.
-    pub(crate) fn new(references: Option<Keys>) -> Self {
-        Self {
+    pub(crate) fn new(references: Option<Keys>) -> Result<Self, RuleError> {
+        let found = references.is_some().then(|| FOUND.clone()).transpose()?;
+        Ok(Self {
             references,
+            found,
             ..Self::default()
-        }
+        })
     }
 
     /// The same, leaving `handed` where each stands alone, and no other
@@ -194,6 +198,7 @@ impl Spared {
         };
         Ok(Self {
             references: self.references.clone(),
+            found: self.found.clone(),
             handed,
             exact,
         })
@@ -243,10 +248,7 @@ impl Spared {
     /// Where in `text` a marker that names a secret stands alone, each from
     /// the scheme before it, in order, where references are read.
     pub(crate) fn names(&self, text: &[u8]) -> Vec<Range<usize>> {
-        if self.references.is_none() {
-            return Vec::new();
-        }
-        let Ok(found) = &*FOUND else {
+        let Some(found) = &self.found else {
             return Vec::new();
         };
         found

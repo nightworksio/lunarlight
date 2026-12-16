@@ -223,7 +223,7 @@ impl Rules {
             names,
             reach,
             reach_lines,
-            spared: Spared::new(references),
+            spared: Spared::new(references)?,
         })
     }
 

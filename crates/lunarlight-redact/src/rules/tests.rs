@@ -280,3 +280,16 @@ fn the_text_with_a_marker_for_each_range_taken_is_the_redacted_text() {
         assert_eq!(written, redacted(&rules, &text).0, "{part:?}");
     }
 }
+
+#[test]
+fn markers_that_share_text_are_one_and_those_that_touch_are_two() {
+    let marker = |range: Range<usize>| Span::new(range, MARKER);
+    assert_eq!(
+        apart(vec![marker(6..9), marker(0..4), marker(2..5), marker(3..4)]),
+        [marker(0..5), marker(6..9)]
+    );
+    assert_eq!(
+        apart(vec![marker(4..8), marker(0..4)]),
+        [marker(0..4), marker(4..8)]
+    );
+}
