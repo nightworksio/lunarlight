@@ -82,9 +82,8 @@ mod tests {
             "errored",
             Some(String::from("postgres://app:hunter2@db/app")),
         );
-        let Some(Status::Failed(said)) = quoted else {
-            panic!("it failed");
-        };
-        assert!(!said.as_str().contains("hunter2"), "{said}");
+        let withheld = Quoted::new("postgres://app:hunter2@db/app");
+        assert!(!withheld.as_str().contains("hunter2"), "{withheld}");
+        assert_eq!(quoted, Some(Status::Failed(withheld)));
     }
 }
