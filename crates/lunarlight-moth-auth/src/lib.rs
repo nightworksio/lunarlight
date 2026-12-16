@@ -45,20 +45,25 @@
 //!
 //! # Mounted in an application
 //!
-//! An extractor reads what a request holds and does not wait, so what
-//! has to wait for the store or a verifier is done before the handler
-//! runs: the application admits bearer tokens and sessions through
-//! [`AppAuth`], which puts what each request it routes carries beside it,
-//! on every host alike. A handler takes it by the extractors here: a
-//! [`Session`], a [`MaybeSession`] for a page anyone may see, a [`Bearer`],
-//! [`SameOrigin`] for a request that changes something, and a [`Callback`]
-//! for the browser that comes back from a provider. A request that carries
-//! what was refused is answered with the refusal in the handler's place,
-//! and a [`Bearer`] or a [`Session`] of an application that admits none is
-//! answered `500`, its log line naming what it does not admit. A
-//! connection a host holds past the router reads them from its request's
-//! extensions by [`Bearer::admitted`] and [`Session::admitted`]. A
-//! sign-in, a ceremony and a session's start are begun and finished in a
+//! An extractor reads what a request holds and does not wait, so what has
+//! to wait for the store or a verifier is done before the handler runs: the
+//! application admits bearer tokens and sessions through [`AppAuth`], which
+//! puts what each request it routes carries beside it, on every host alike.
+//!
+//! A handler takes it by the extractors here: a [`Session`], a
+//! [`MaybeSession`] for a page anyone may see, a [`Bearer`], [`SameOrigin`]
+//! for a request that changes something, and a [`Callback`] for the browser
+//! that comes back from a provider.
+//!
+//! A request that carries what was refused is answered with the refusal in
+//! the handler's place, and a [`Bearer`] or a [`Session`] of an application
+//! that admits none is answered `500`, its log line naming what it does not
+//! admit.
+//!
+//! A connection a host holds past the router reads them from its request's
+//! extensions by [`Bearer::admitted`] and [`Session::admitted`].
+//!
+//! A sign-in, a ceremony and a session's start are begun and finished in a
 //! handler, which awaits them with the ports the application's context
 //! holds.
 //!
@@ -67,10 +72,12 @@
 //! A sign-in by a provider, a device's sign-in and a passkey ceremony each
 //! keep what the browser is not given, in the store and never in a cookie,
 //! under a random token a cookie of its own names: `__Host-sign-in`,
-//! `__Host-device` and `__Host-passkey`. So what comes back is taken from
-//! the browser that began it alone, and once: a replayed answer finds
-//! nothing. Every record is kept below [`PREFIX`] unless the application
-//! names another prefix, under the SHA-256 of the token that names it.
+//! `__Host-device` and `__Host-passkey`.
+//!
+//! So what comes back is taken from the browser that began it alone, and
+//! once: a replayed answer finds nothing. Every record is kept below
+//! [`PREFIX`] unless the application names another prefix, under the
+//! SHA-256 of the token that names it.
 //!
 //! The store's `Kv` keeps a record until it is removed. A session or a
 //! flow whose time is up is removed when it is next presented; one never
