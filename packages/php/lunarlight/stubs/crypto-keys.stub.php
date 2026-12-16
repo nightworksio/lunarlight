@@ -153,13 +153,13 @@ namespace Lunarlight\Crypto {
         private function __construct() {}
 
         /** @throws KeyError where `der` is no `SubjectPublicKeyInfo` of a key read here */
-        public static function fromSpki(string $der): self {}
+        public static function fromSpki(#[SensitiveParameter] string $der): self {}
 
         /** @throws KeyError where `der` is no PKCS#1 `RSAPublicKey` */
-        public static function fromPkcs1(string $der): self {}
+        public static function fromPkcs1(#[SensitiveParameter] string $der): self {}
 
         /** @throws KeyError where `text` is not one `PUBLIC KEY` or `RSA PUBLIC KEY` block */
-        public static function fromPem(string $text): self {}
+        public static function fromPem(#[SensitiveParameter] string $text): self {}
 
         /**
          * The key of the `COSE_Key` that `bytes` start with, in CTAP2's canonical CBOR, with the
@@ -167,14 +167,14 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError past its bounds, for no key read here, or an algorithm that does not fit
          */
-        public static function fromCose(string $bytes): CoseKey {}
+        public static function fromCose(#[SensitiveParameter] string $bytes): CoseKey {}
 
         /**
          * The key of `kind` whose bytes a peer hands over as `raw`.
          *
          * @throws KeyError of {@see Reason::Unsupported} for a shared secret
          */
-        public static function raw(KeyKind $kind, string $raw): self {}
+        public static function raw(KeyKind $kind, #[SensitiveParameter] string $raw): self {}
 
         /** @throws KeyError of {@see Reason::Invalid} where `key` is not 32 bytes */
         public static function ed25519(string $key): self {}

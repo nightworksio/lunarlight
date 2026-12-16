@@ -34,23 +34,28 @@ pub struct Pem {
 impl Pem {
     /// The block of `der` labelled `label`, such as `CERTIFICATE` or
     /// `PUBLIC KEY`, in lines of 64 characters, each ending with `\n`.
+    /// A private key's DER is refused, and a caller may hand one, so no
+    /// trace shows `der`.
     ///
     /// # Errors
     ///
     /// A `PemError` of `label` where the label is not one RFC 7468 allows,
     /// and of `private` where it names a private key.
+    #[php(sensitive(der))]
     pub fn armour(label: &str, der: BinarySlice<u8>) -> PhpResult<String> {
         pem::armour(label, <&[u8]>::from(der)).map_err(PemError::thrown)
     }
 
     /// The one block that is the whole of `text`, with nothing around it but
-    /// whitespace.
+    /// whitespace. A private key's block is refused, and a caller may hand
+    /// one, so no trace shows `text`.
     ///
     /// # Errors
     ///
     /// A `PemError` of `armour` where the text is not one block or its body
     /// is not base64, of `label` where the label is not one RFC 7468
     /// allows, and of `private` where it names a private key.
+    #[php(sensitive(text))]
     pub fn unarmour(text: &str) -> PhpResult<Self> {
         let read = pem::unarmour(text).map_err(PemError::thrown)?;
         Ok(Self {

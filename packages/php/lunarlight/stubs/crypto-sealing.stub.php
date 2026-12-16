@@ -236,7 +236,7 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError of {@see Reason::Invalid} where they are not 32 bytes
          */
-        public static function of(Secret $secret): self {}
+        public static function of(#[SensitiveParameter] Secret $secret): self {}
 
         /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]`. */
         public function redacted(): string {}
@@ -321,7 +321,7 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError of {@see Reason::Invalid} where they are not 32 bytes
          */
-        public static function of(Secret $secret): self {}
+        public static function of(#[SensitiveParameter] Secret $secret): self {}
 
         /**
          * The key whose scalar `secret` writes in base64url without padding, named after it.
@@ -329,7 +329,7 @@ namespace Lunarlight\Crypto {
          * @throws KeyError of {@see Reason::Encoding} where it is not so written, and of
          *                  {@see Reason::Invalid} where it is not 32 bytes
          */
-        public static function fromBase64url(Secret $secret): self {}
+        public static function fromBase64url(#[SensitiveParameter] Secret $secret): self {}
 
         /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]`. */
         public function redacted(): string {}
@@ -397,7 +397,7 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError of {@see Reason::Invalid} where they are not 16 bytes
          */
-        public static function of(Secret $secret): self {}
+        public static function of(#[SensitiveParameter] Secret $secret): self {}
 
         /**
          * The secret `secret` writes in base64url without padding, as a browser hands out `auth`.
@@ -405,7 +405,7 @@ namespace Lunarlight\Crypto {
          * @throws KeyError of {@see Reason::Encoding} where it is not so written, and of
          *                  {@see Reason::Invalid} where it is not 16 bytes
          */
-        public static function fromBase64url(Secret $secret): self {}
+        public static function fromBase64url(#[SensitiveParameter] Secret $secret): self {}
 
         /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]`. */
         public function redacted(): string {}
@@ -431,7 +431,7 @@ namespace Lunarlight\Crypto {
         public readonly AgreementPublicKey $public;
 
         /** The subscription of the browser whose key is `public` and whose `auth` secret is `auth`. */
-        public function __construct(AgreementPublicKey $public, AuthSecret $auth) {}
+        public function __construct(AgreementPublicKey $public, #[SensitiveParameter] AuthSecret $auth) {}
 
         /**
          * The subscription a browser's `p256dh` and `auth` write, each in base64url without padding,
@@ -439,7 +439,12 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError as either refuses, the key first
          */
-        public static function fromBase64url(#[SensitiveParameter] string $p256dh, Secret $auth): self {}
+        public static function fromBase64url(
+            #[SensitiveParameter]
+            string $p256dh,
+            #[SensitiveParameter]
+            Secret $auth,
+        ): self {}
 
         /** The browser's `auth` secret, which shows nothing of itself. */
         public function auth(): AuthSecret {}

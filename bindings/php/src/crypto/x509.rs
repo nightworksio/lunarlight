@@ -68,6 +68,7 @@ impl Certificate {
     ///
     /// An `X509Error` of its `X509Reason` where it is not one certificate
     /// read here.
+    #[php(sensitive(der))]
     pub fn read(der: BinarySlice<u8>, reading: Option<Reading>) -> PhpResult<Self> {
         let reading = match reading {
             Some(Reading::Strict) => x509::Reading::Strict,

@@ -56,7 +56,7 @@ namespace Lunarlight\Crypto {
          *
          * @throws X509Error where it is not one certificate read here
          */
-        public static function read(string $der, ?Reading $reading = null): self {}
+        public static function read(#[SensitiveParameter] string $der, ?Reading $reading = null): self {}
 
         /** The DER it was read from, which a party pins by its SHA-256. */
         public function der(): string {}

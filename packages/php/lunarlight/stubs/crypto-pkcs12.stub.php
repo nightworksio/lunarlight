@@ -98,6 +98,7 @@ namespace Lunarlight\Crypto {
             Certificate $certificate,
             #[SensitiveParameter]
             PrivateKey $key,
+            #[SensitiveParameter]
             Bundling $bundling,
             ?Randomizer $random = null,
         ): Secret {}

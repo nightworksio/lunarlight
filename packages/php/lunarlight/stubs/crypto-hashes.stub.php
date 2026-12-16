@@ -194,7 +194,7 @@ namespace Lunarlight\Crypto {
         public static function fromHex(#[SensitiveParameter] string $text): ?string {}
 
         /** Whether every character of `text` is a hexadecimal digit in lower case, an empty text among them. */
-        public static function isLowerHex(string $text): bool {}
+        public static function isLowerHex(#[SensitiveParameter] string $text): bool {}
     }
 
     /** Why a key could not be read, by the name each has in every language. */
@@ -266,7 +266,7 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError of {@see Reason::Invalid} where the secret is empty
          */
-        public static function of(Secret $secret): self {}
+        public static function of(#[SensitiveParameter] Secret $secret): self {}
 
         /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]`. */
         public function redacted(): string {}

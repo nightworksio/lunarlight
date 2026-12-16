@@ -113,6 +113,7 @@ impl BoxPrivateKey {
     /// # Errors
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 32 bytes.
+    #[php(sensitive(secret))]
     pub fn of(secret: &Secret) -> PhpResult<Self> {
         Self::made(&secret.0)
     }

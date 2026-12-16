@@ -72,6 +72,7 @@ impl Encoding {
 
     /// Whether every character of `text` is a hexadecimal digit in lower
     /// case, an empty text among them.
+    #[php(sensitive(text))]
     pub fn is_lower_hex(text: BinarySlice<u8>) -> bool {
         text_of(text).is_some_and(lunarlight_crypto::is_lower_hex)
     }

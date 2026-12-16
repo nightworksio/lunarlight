@@ -214,6 +214,7 @@ impl Compact {
     /// by that id, or with no id holds other than one key; of
     /// `JwsReason::UnusableKey` where the id names a member the set passed
     /// over; and of `JwsReason::UnfitKey` where the key does not fit.
+    #[php(sensitive(keys))]
     pub fn key(&self, keys: &JwkSet, algorithm: Algorithm) -> PhpResult<Jwk> {
         let found = self.token()?.key(&keys.0, algorithm.read());
         found.cloned().map(Jwk::of).map_err(JwsError::thrown)
@@ -228,6 +229,7 @@ impl Compact {
     /// longer than `Jws::MOST_SIGNATURE_BYTES`, of `JwsReason::UnusableKey`
     /// where the key or the algorithm is refused, and of
     /// `JwsReason::WrongSignature` where the signature does not hold.
+    #[php(sensitive(key))]
     pub fn verify(&self, algorithm: Algorithm, key: &Jwk) -> PhpResult<()> {
         let verifier = AwsLc::verifying();
         let token = self.token()?;

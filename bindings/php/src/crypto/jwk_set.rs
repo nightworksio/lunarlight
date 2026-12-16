@@ -109,6 +109,7 @@ impl JwkSet {
     ///
     /// A `TypeError` where one of them is no `Jwk`, and an `Error` where
     /// one was not made by the extension.
+    #[php(sensitive(keys))]
     pub fn of(keys: &ZendHashTable) -> PhpResult<Self> {
         let keys = keys
             .values()
@@ -127,6 +128,7 @@ impl JwkSet {
     /// # Errors
     ///
     /// An `Error` where the key was not made by the extension.
+    #[php(sensitive(key))]
     pub fn with(&self, key: &Jwk) -> PhpResult<Self> {
         Ok(Self(self.0.clone().with(key.jwk()?.clone())))
     }

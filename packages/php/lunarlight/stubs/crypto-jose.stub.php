@@ -142,10 +142,10 @@ namespace Lunarlight\Crypto {
          *
          * @throws TypeError where one of them is no Jwk
          */
-        public static function of(array $keys): self {}
+        public static function of(#[SensitiveParameter] array $keys): self {}
 
         /** The same set with `key` after its keys. */
-        public function with(Jwk $key): self {}
+        public function with(#[SensitiveParameter] Jwk $key): self {}
 
         /**
          * The set as an issuer publishes it, `{"keys":[…]}`, each key as {@see Jwk::toPublicJson()}
@@ -281,14 +281,14 @@ namespace Lunarlight\Crypto {
          *
          * @throws JwsError of `unknown_key`, `unusable_key` or `unfit_key`
          */
-        public function key(JwkSet $keys, Algorithm $algorithm): Jwk {}
+        public function key(#[SensitiveParameter] JwkSet $keys, Algorithm $algorithm): Jwk {}
 
         /**
          * Checks that the token's signature is `key`'s under `algorithm`.
          *
          * @throws JwsError of `unfit_key`, `malformed`, `unusable_key` or `wrong_signature`
          */
-        public function verify(Algorithm $algorithm, Jwk $key): void {}
+        public function verify(Algorithm $algorithm, #[SensitiveParameter] Jwk $key): void {}
 
         /**
          * The certificates the header's `x5c` carries, the key's own first: one to

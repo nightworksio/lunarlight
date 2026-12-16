@@ -212,7 +212,7 @@ namespace Lunarlight\Crypto {
         public function written(): Secret {}
 
         /** Whether `other` is the same hash, its hash compared in time that says nothing of where. */
-        public function sameAs(self $other): bool {}
+        public function sameAs(#[SensitiveParameter] self $other): bool {}
 
         /**
          * What a dump shows of it: how it was made, and nothing of its salt or its hash.

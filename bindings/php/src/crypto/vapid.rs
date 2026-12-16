@@ -278,6 +278,7 @@ impl Vapid {
     ///
     /// A `CryptoError` of `Failure::Refused` where the key's public half is
     /// not its own.
+    #[php(sensitive(key))]
     pub fn token(key: &VapidKey, claims: &VapidClaims) -> PhpResult<Secret> {
         let (key, claims) = (key.held()?, claims.held()?);
         let token = drawing(None, |drawn| {
@@ -295,7 +296,7 @@ impl Vapid {
     ///
     /// An `Error` where the key was not made by the extension, and a
     /// `ValueError` where the token is not UTF-8.
-    #[php(sensitive(token))]
+    #[php(sensitive(token, key))]
     pub fn authorization(token: &Secret, key: &VapidKey) -> PhpResult<SecretText> {
         Ok(SecretText(vapid::authorization(
             &token.text()?,

@@ -61,6 +61,9 @@ final class NoTraceShowsTest extends TestCase
     /** What no refusal may show of {@see self::SECRET}: it, without the prefix every vendor shares. */
     private const string SHOWN = 'n0t-a-real-one-4u';
 
+    /** The private key the tests of a key handed where none is taken hand over, drawn once. */
+    private static ?Crypto\PrivateKey $key = null;
+
     /** @return array<string, array{Closure(): mixed}> */
     public static function refusals(): array
     {
@@ -468,6 +471,117 @@ final class NoTraceShowsTest extends TestCase
         } finally {
             ini_set('zend.exception_ignore_args', (string) $previous);
         }
+    }
+
+    /**
+     * Each method that refuses a private key on purpose, or reads bytes that may be one, handed a real
+     * key: its `PRIVATE KEY` block, or its PKCS#8 DER.
+     *
+     * @return array<string, array{Closure(): mixed}>
+     */
+    public static function handedAKey(): array
+    {
+        return [
+            'a private block unarmoured' => [static fn(): mixed => Crypto\Pem::unarmour(self::pem())],
+            'a private key armoured' => [static fn(): mixed => Crypto\Pem::armour('PRIVATE KEY', self::der())],
+            'a private block read as a public key' => [static fn(): mixed => Crypto\PublicKey::fromPem(self::pem())],
+            'PKCS#8 read as a SubjectPublicKeyInfo' => [static fn(): mixed => Crypto\PublicKey::fromSpki(self::der())],
+            'PKCS#8 read as PKCS#1' => [static fn(): mixed => Crypto\PublicKey::fromPkcs1(self::der())],
+            'PKCS#8 read as a COSE key' => [static fn(): mixed => Crypto\PublicKey::fromCose(self::der())],
+            'PKCS#8 read as the bytes of a key' => [
+                static fn(): mixed => Crypto\PublicKey::raw(Crypto\KeyKind::Ed25519, self::der()),
+            ],
+            'PKCS#8 read as a certificate' => [static fn(): mixed => Crypto\Certificate::read(self::der())],
+        ];
+    }
+
+    /**
+     * No part of a private key handed where none is taken is in the trace of its refusal: neither in
+     * its frames' arguments nor in the trace as a string, which here writes each argument whole.
+     *
+     * @param Closure(): mixed $refused
+     */
+    #[DataProvider('handedAKey')]
+    public function testNoTraceShowsAPrivateKeyItRefuses(Closure $refused): void
+    {
+        $previous = ini_set('zend.exception_ignore_args', '0');
+        $length = ini_set('zend.exception_string_param_max_len', '1000000');
+        try {
+            $refused();
+            self::fail('it was not refused');
+        } catch (Throwable $thrown) {
+            for ($exception = $thrown; $exception !== null; $exception = $exception->getPrevious()) {
+                $trace = $exception->getTraceAsString();
+                $arguments = '';
+                foreach ($exception->getTrace() as $frame) {
+                    if (str_starts_with($frame['class'] ?? '', 'Lunarlight\\')) {
+                        $arguments .= print_r($frame['args'] ?? [], true);
+                    }
+                }
+                self::assertNotSame('', $arguments, 'the frame of the refusal keeps its arguments');
+                foreach (self::keyParts() as $part) {
+                    self::assertStringNotContainsString($part, $exception->getMessage());
+                    self::assertStringNotContainsString(self::escaped($part), $trace);
+                    self::assertStringNotContainsString($part, $arguments);
+                }
+            }
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $previous);
+            ini_set('zend.exception_string_param_max_len', (string) $length);
+        }
+    }
+
+    /** The key {@see self::pem()} and {@see self::der()} write, drawn once. */
+    private static function key(): Crypto\PrivateKey
+    {
+        return self::$key ??= Crypto\PrivateKey::drawn(Crypto\KeyKind::Ed25519);
+    }
+
+    /** The key's `PRIVATE KEY` block. */
+    private static function pem(): string
+    {
+        return self::key()->exposePem();
+    }
+
+    /** The key's PKCS#8 DER. */
+    private static function der(): string
+    {
+        return self::key()->exposePkcs8();
+    }
+
+    /**
+     * What no trace may hold of the key: each line of its block's body, and its seed, the last 32
+     * bytes of its PKCS#8.
+     *
+     * @return list<string>
+     */
+    private static function keyParts(): array
+    {
+        $body = array_filter(
+            explode("\n", self::pem()),
+            static fn(string $line): bool => $line !== '' && !str_starts_with($line, '-----'),
+        );
+
+        return [...array_values($body), substr(self::der(), -32)];
+    }
+
+    /** `bytes` as a trace writes a string argument: each byte outside printable ASCII escaped. */
+    private static function escaped(string $bytes): string
+    {
+        return (string) preg_replace_callback(
+            '/[^\x20-\x5b\x5d-\x7e]/',
+            static fn(array $byte): string => match ($byte[0]) {
+                "\n" => '\n',
+                "\r" => '\r',
+                "\t" => '\t',
+                "\f" => '\f',
+                "\v" => '\v',
+                '\\' => '\\\\',
+                "\e" => '\e',
+                default => \sprintf('\x%02X', \ord($byte[0])),
+            },
+            $bytes,
+        );
     }
 
     /** A problem code, as an application declares one. */

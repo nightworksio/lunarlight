@@ -47,6 +47,7 @@ impl SharedKey {
     /// # Errors
     ///
     /// A `KeyError` of `Reason::Invalid` where the secret is empty.
+    #[php(sensitive(secret))]
     pub fn of(secret: &Secret) -> PhpResult<Self> {
         Self::made(secret.0.clone())
     }

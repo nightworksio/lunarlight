@@ -114,6 +114,7 @@ impl AgreementPrivateKey {
     /// # Errors
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 32 bytes.
+    #[php(sensitive(secret))]
     pub fn of(secret: &Secret) -> PhpResult<Self> {
         lunarlight_crypto::AgreementPrivateKey::new(&secret.0)
             .map(Self)
@@ -128,7 +129,7 @@ impl AgreementPrivateKey {
     /// A `KeyError` of `Reason::Encoding` where it is not so written, and
     /// of `Reason::Invalid` where it is not 32 bytes, each naming the
     /// secret.
-    #[php(name = "fromBase64url")]
+    #[php(name = "fromBase64url", sensitive(secret))]
     pub fn from_base64url(secret: &Secret) -> PhpResult<Self> {
         lunarlight_crypto::AgreementPrivateKey::from_base64url(&text(secret))
             .map(Self)
@@ -247,6 +248,7 @@ impl AuthSecret {
     /// # Errors
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 16 bytes.
+    #[php(sensitive(secret))]
     pub fn of(secret: &Secret) -> PhpResult<Self> {
         lunarlight_crypto::AuthSecret::new(&secret.0)
             .map(Self)
@@ -261,7 +263,7 @@ impl AuthSecret {
     /// A `KeyError` of `Reason::Encoding` where it is not so written, and
     /// of `Reason::Invalid` where it is not 16 bytes, each naming the
     /// secret.
-    #[php(name = "fromBase64url")]
+    #[php(name = "fromBase64url", sensitive(secret))]
     pub fn from_base64url(secret: &Secret) -> PhpResult<Self> {
         lunarlight_crypto::AuthSecret::from_base64url(&text(secret))
             .map(Self)
@@ -311,6 +313,7 @@ pub struct Subscription(lunarlight_crypto::Subscription);
 impl Subscription {
     /// The subscription of the browser whose key is `public` and whose
     /// `auth` secret is `auth`.
+    #[php(sensitive(auth))]
     pub fn __construct(public: &AgreementPublicKey, auth: &AuthSecret) -> Self {
         Self(lunarlight_crypto::Subscription::new(
             public.0,
@@ -324,7 +327,7 @@ impl Subscription {
     /// # Errors
     ///
     /// A `KeyError` as either refuses: the key first.
-    #[php(name = "fromBase64url", sensitive(p256dh))]
+    #[php(name = "fromBase64url", sensitive(p256dh, auth))]
     pub fn from_base64url(p256dh: BinarySlice<u8>, auth: &Secret) -> PhpResult<Self> {
         let public = AgreementPublicKey::from_base64url(p256dh)?;
         let auth = AuthSecret::from_base64url(auth)?;

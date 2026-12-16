@@ -131,7 +131,7 @@ namespace Lunarlight\Crypto {
          *
          * @throws CryptoError of `refused` where the key's public half is not its own
          */
-        public static function token(VapidKey $key, VapidClaims $claims): Secret {}
+        public static function token(#[SensitiveParameter] VapidKey $key, VapidClaims $claims): Secret {}
 
         /**
          * The `Authorization` value of `token` and `key`: `vapid t=`, the token, `, k=` and the
@@ -139,7 +139,12 @@ namespace Lunarlight\Crypto {
          *
          * @throws ValueError where the token is not UTF-8
          */
-        public static function authorization(#[SensitiveParameter] Secret $token, VapidKey $key): SecretText {}
+        public static function authorization(
+            #[SensitiveParameter]
+            Secret $token,
+            #[SensitiveParameter]
+            VapidKey $key,
+        ): SecretText {}
     }
 
     /** Why a key, a contact or a claim is not one a token is signed with. */

@@ -178,14 +178,14 @@ namespace Lunarlight\Crypto {
          *
          * @throws PemError of {@see PemReason::Label} or {@see PemReason::PrivateKey}
          */
-        public static function armour(string $label, string $der): string {}
+        public static function armour(string $label, #[SensitiveParameter] string $der): string {}
 
         /**
          * The one block that is the whole of `text`, with nothing around it but whitespace.
          *
          * @throws PemError
          */
-        public static function unarmour(string $text): self {}
+        public static function unarmour(#[SensitiveParameter] string $text): self {}
 
         /** The `PRIVATE KEY` block of the PKCS#8 key `der` holds, in a secret of the same name. */
         public static function armourPrivate(#[SensitiveParameter] Secret $der): Secret {}

@@ -22,7 +22,8 @@ use crate::thrown::{made_by_factories, unmade_object};
 /// PKCS#1, either of those in PEM, the bytes a peer hands over, or a
 /// `Jwk`, and written back as each of them. Two keys are equal where they
 /// are the same key, however each was written. It is no secret, so a dump
-/// shows its kind and its size.
+/// shows its kind and its size. What it is read from may be a private key
+/// handed by mistake, which is refused, so no trace shows it.
 #[php_class]
 #[php(name = "Lunarlight\\Crypto\\PublicKey")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -60,6 +61,7 @@ impl PublicKey {
     ///
     /// A `KeyError` where it is not one, or holds a key of another
     /// algorithm or curve.
+    #[php(sensitive(der))]
     pub fn from_spki(der: BinarySlice<u8>) -> PhpResult<Self> {
         read(lunarlight_crypto::PublicKey::from_spki(der.into()))
     }
@@ -69,6 +71,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// A `KeyError` where it is not one.
+    #[php(sensitive(der))]
     pub fn from_pkcs1(der: BinarySlice<u8>) -> PhpResult<Self> {
         read(lunarlight_crypto::PublicKey::from_pkcs1(der.into()))
     }
@@ -80,6 +83,7 @@ impl PublicKey {
     ///
     /// A `KeyError` where it is not one such block, or what it holds cannot
     /// be read.
+    #[php(sensitive(text))]
     pub fn from_pem(text: &str) -> PhpResult<Self> {
         read(lunarlight_crypto::PublicKey::from_pem(text))
     }
@@ -92,6 +96,7 @@ impl PublicKey {
     ///
     /// A `KeyError` past the reader's bounds, where the bytes are no key
     /// read here, or where its algorithm does not fit it.
+    #[php(sensitive(bytes))]
     pub fn from_cose(bytes: BinarySlice<u8>) -> PhpResult<CoseKey> {
         let read = lunarlight_crypto::PublicKey::from_cose(bytes.into());
         read.map(CoseKey::of).map_err(KeyError::thrown)
@@ -105,6 +110,7 @@ impl PublicKey {
     ///
     /// A `KeyError` where they are not a key of the kind, and of
     /// `Reason::Unsupported` for a shared secret, which is no public key.
+    #[php(sensitive(raw))]
     pub fn raw(kind: KeyKind, raw: BinarySlice<u8>) -> PhpResult<Self> {
         read(lunarlight_crypto::PublicKey::raw(kind.read(), raw.into()))
     }

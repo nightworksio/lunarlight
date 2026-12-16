@@ -440,6 +440,7 @@ impl PasswordHash {
     /// # Errors
     ///
     /// As `hashing()`.
+    #[php(sensitive(other))]
     pub fn same_as(&self, other: &PasswordHash) -> PhpResult<bool> {
         Ok(self.held()? == other.held()?)
     }

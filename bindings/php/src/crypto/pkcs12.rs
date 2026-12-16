@@ -198,7 +198,7 @@ impl Pkcs12 {
     /// `CryptoError` where the key's public half cannot be worked out, or
     /// the randomizer gives no bytes, with what it threw before it, asked
     /// in that order; a `TypeError` for a randomizer of another type.
-    #[php(sensitive(key))]
+    #[php(sensitive(key, bundling))]
     pub fn bundled(
         certificate: &Certificate,
         key: &PrivateKey,
