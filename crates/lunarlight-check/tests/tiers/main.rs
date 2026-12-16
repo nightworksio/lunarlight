@@ -10,3 +10,5 @@ mod mutants;
 mod project;
 #[cfg(test)]
 mod suite;
+#[cfg(test)]
+mod supply_chain;

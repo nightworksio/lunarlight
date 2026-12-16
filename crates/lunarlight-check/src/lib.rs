@@ -60,6 +60,20 @@
 //! Rust workflow, or the words after `--`. cargo-mutants is held to its
 //! pin, and each mutant it missed or that timed out is named.
 //!
+//! ## supply-chain
+//!
+//! ```text
+//! lunarlight-check supply-chain
+//! ```
+//!
+//! What the project builds with, as the kit's supply-chain tier reads it:
+//! the bans, licences and sources `cargo deny --locked check` finds by the
+//! project's `deny.toml`, and the advisories and yanked crates of every
+//! lockfile git tracks, each read by its own ecosystem's tool, by the
+//! kit's `advisories.sh`, which the command carries. Both run whatever the
+//! other found, cargo-deny and cargo-audit held to their pins. It asks the
+//! network.
+//!
 //! ## The pins
 //!
 //! A tool the manifest of pins names is held to the version pinned there
@@ -94,6 +108,7 @@ mod mutants;
 mod options;
 mod smoke;
 mod suite;
+mod supply_chain;
 mod tools;
 
 use std::ffi::OsStr;
@@ -112,6 +127,7 @@ pub use mutants::{MUTATE, Mutants, mutants};
 pub use options::{Options, Tier, USAGE, options};
 pub use smoke::{NAME, Smoke, smoke};
 pub use suite::{SUITE, Test, test};
+pub use supply_chain::supply_chain;
 pub use tools::{Ran, Tools};
 
 /// The code of a run that could not look, or could not write what it
@@ -169,6 +185,7 @@ fn checked<S: AsRef<str>>(
         Tier::Test(asked) => test(&tools, asked),
         Tier::Coverage(asked) => coverage(&tools, &manifest, &unpacked(variables)?, asked),
         Tier::Mutants(asked) => mutants(&tools, &manifest, &unpacked(variables)?, asked),
+        Tier::SupplyChain => supply_chain(&tools, &manifest, &unpacked(variables)?),
     };
     write(out, "the standard output", report.text())?;
     let job = Job::read(variables);

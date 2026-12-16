@@ -62,6 +62,20 @@ mutants --workspace --no-shuffle --in-place`, the default of the kit's
 Rust workflow, or the words after `--`. cargo-mutants is held to its
 pin, and each mutant it missed or that timed out is named.
 
+### supply-chain
+
+```text
+lunarlight-check supply-chain
+```
+
+What the project builds with, as the kit's supply-chain tier reads it:
+the bans, licences and sources `cargo deny --locked check` finds by the
+project's `deny.toml`, and the advisories and yanked crates of every
+lockfile git tracks, each read by its own ecosystem's tool, by the
+kit's `advisories.sh`, which the command carries. Both run whatever the
+other found, cargo-deny and cargo-audit held to their pins. It asks the
+network.
+
 ### The pins
 
 A tool the manifest of pins names is held to the version pinned there

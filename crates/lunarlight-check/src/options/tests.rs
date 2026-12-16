@@ -86,6 +86,18 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
         (&["mutants", "--base"], "--base names no commit"),
         (&["mutants", "--"], "`--` hands `mutants` no command"),
         (
+            &["supply-chain", "--", "true"],
+            "`supply-chain` takes no command",
+        ),
+        (
+            &["supply-chain", "--base", "main"],
+            "`--base` is no option of `supply-chain`",
+        ),
+        (
+            &["supply-chian"],
+            "`supply-chian` is no tier this checks; did you mean `supply-chain`?",
+        ),
+        (
             &["coverage", "--flor", "90"],
             "`--flor` is no option of `coverage`; did you mean `--floor`?",
         ),
@@ -197,4 +209,12 @@ fn the_mutants_tier_reads_its_base_and_its_one_command() {
                 .to_vec(),
         })
     );
+}
+
+#[test]
+fn the_supply_chain_tier_takes_the_common_options_alone() {
+    let read = options(&["supply-chain", "--sarif", "supply.sarif"]).unwrap();
+    assert_eq!(read.tier, Tier::SupplyChain);
+    assert_eq!(read.tier.name(), "supply-chain");
+    assert_eq!(read.sarif.as_deref(), Some("supply.sarif"));
 }

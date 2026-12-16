@@ -168,6 +168,8 @@ kit runs it.
   the command after `--`, over the change since where HEAD parts from
   `--base`, or over everything, by `kit-mutants.sh`, each test held to a
   bound of memory, and names each mutant missed or timed out.
+- `supply-chain` runs `cargo deny --locked check bans licenses sources`
+  and `advisories.sh` over every lockfile git tracks.
 
 Each check runs whatever the one before it found. A tool the kit's
 `.github/tools.json` pins is held to its pinned version before it runs;

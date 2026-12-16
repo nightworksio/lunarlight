@@ -11,10 +11,11 @@ pub const USAGE: &str =
   smoke [--no-typos] [--no-workflows] [-- <command>...]
   test [-- <command>...]
   coverage [--floor <percent>] [--report <file>] [-- <command>...]
-  mutants [--base <commit>] [-- <command> <argument>...]";
+  mutants [--base <commit>] [-- <command> <argument>...]
+  supply-chain";
 
 /// The tiers this checks.
-const TIERS: [&str; 4] = ["smoke", "test", "coverage", "mutants"];
+const TIERS: [&str; 5] = ["smoke", "test", "coverage", "mutants", "supply-chain"];
 
 /// The options every tier takes.
 const COMMON: [&str; 2] = ["--manifest", "--sarif"];
@@ -43,6 +44,9 @@ pub enum Tier {
     Coverage(Coverage),
     /// The mutants of a change, each caught by the tests.
     Mutants(Mutants),
+    /// What the project builds with: its bans, licences, sources and
+    /// advisories.
+    SupplyChain,
 }
 
 impl Tier {
@@ -57,6 +61,7 @@ impl Tier {
             "test" => Some(Self::Test(Test::default())),
             "coverage" => Some(Self::Coverage(Coverage::default())),
             "mutants" => Some(Self::Mutants(Mutants::default())),
+            "supply-chain" => Some(Self::SupplyChain),
             _ => None,
         }
     }
@@ -69,6 +74,7 @@ impl Tier {
             Self::Test(_) => "test",
             Self::Coverage(_) => "coverage",
             Self::Mutants(_) => "mutants",
+            Self::SupplyChain => "supply-chain",
         }
     }
 
@@ -79,6 +85,7 @@ impl Tier {
             Self::Test(_) => &["--"],
             Self::Coverage(_) => &["--floor", "--report", "--"],
             Self::Mutants(_) => &["--base", "--"],
+            Self::SupplyChain => &[],
         }
     }
 
@@ -126,6 +133,7 @@ impl Tier {
             Self::Test(test) => test.commands = rest,
             Self::Coverage(coverage) => coverage.commands = rest,
             Self::Mutants(mutants) => mutants.command = rest,
+            Self::SupplyChain => return Err(format!("`supply-chain` takes no command\n{USAGE}")),
         }
         Ok(())
     }
