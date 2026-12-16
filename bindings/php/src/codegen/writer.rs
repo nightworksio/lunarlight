@@ -18,11 +18,12 @@ use crate::thrown::made_by_factories;
 #[derive(Debug, Clone)]
 pub struct Indent(pub(super) lunarlight_codegen::Indent);
 
-/// One tab, which PHP never makes of a final class of an extension with
-/// no constructor.
+/// No indentation at all, which PHP never makes of a final class of an
+/// extension with no constructor. It is no tab, so that `Indent::tab()`
+/// answering this in its place would be told apart.
 impl Default for Indent {
     fn default() -> Self {
-        Self(lunarlight_codegen::Indent::Tab)
+        Self(lunarlight_codegen::Indent::Spaces(0))
     }
 }
 
