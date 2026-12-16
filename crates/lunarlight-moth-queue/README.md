@@ -4,14 +4,16 @@ Moth's queues: a queue's name, the type of its messages and a handler,
 each message that fails tried again by `backoff`'s and `pace`'s rules,
 and set aside after its last try, with the reason it was.
 
-Work that need not be done while a request waits is sent to a queue,
-and done by a consumer later: a webhook answered at once and acted on
-after, a mail sent, a page fetched again. Each host has its own queue,
-or none, and each tells a message, a try and a failure its own way. An
-application names none of that. It sends a message of its own type, and
-its handler is handed the message back, with its id and the number of
-its try, and answers whether the work was done, may pass if tried
-again, or never will.
+Work that need not be done while a request waits is sent to a queue, and
+done by a consumer later: a webhook answered at once and acted on after,
+a mail sent, a page fetched again.
+
+Each host has its own queue, or none, and each tells a message, a try
+and a failure its own way. An application names none of that.
+
+It sends a message of its own type, and its handler is handed the
+message back, with its id and the number of its try, and answers whether
+the work was done, may pass if tried again, or never will.
 
 What is here:
 
@@ -55,11 +57,14 @@ message was done. Its tries are counted from 1, the first included, as
 A failure that may pass is tried again after `lunarlight-backoff`'s
 doubling wait, spread at random between half of it and all of it, so
 that the messages that failed together, because the service they call
-went down, do not all come back together. A failure that names its
-wait, as a service's `Retry-After` does, is tried again after that
-wait, unmoved; one that names a wait longer than the queue waits is set
-aside, as is one that will never pass, which trying again would only
-repeat. A handler whose work is a request decides between them as
+went down, do not all come back together.
+
+A failure that names its wait, as a service's `Retry-After` does, is
+tried again after that wait, unmoved; one that names a wait longer than
+the queue waits is set aside, as is one that will never pass, which
+trying again would only repeat.
+
+A handler whose work is a request decides between them as
 `lunarlight-pace` decides whether a request is sent again, through
 `Failure::answered`.
 
@@ -73,9 +78,10 @@ taken up again by hand.
 ## Hosts
 
 A host gives the queue it has: Workers Queues on Cloudflare Workers, SQS
-on AWS Lambda, and a table in the SQL store natively and on Spin. A host
-whose queue carries one body sends the id and the message in it as
-`Outgoing::envelope` writes them, and reads them back with
+on AWS Lambda, and a table in the SQL store natively and on Spin.
+
+A host whose queue carries one body sends the id and the message in it
+as `Outgoing::envelope` writes them, and reads them back with
 `Delivery::from_envelope`; it does with each delivery what its
 `Verdict` says, and keeps a message set aside as a `DeadLetter`,
 written by `DeadLetter::envelope` where its dead letters are a queue
