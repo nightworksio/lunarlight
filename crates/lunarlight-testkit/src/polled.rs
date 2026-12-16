@@ -8,7 +8,10 @@
 
 use std::fmt;
 use std::future::Future;
-use std::task::Poll;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::task::{Context, Poll, Wake, Waker};
 
 /// Polls `future` once, with a waker that does nothing, and drops it. For the
 /// test that asks whether a future waits, as well as what it answers.
@@ -24,6 +27,40 @@ pub fn answered<F: Future>(future: F) -> Result<F::Output, StillWaiting> {
     match poll_once(future) {
         Poll::Ready(answer) => Ok(answer),
         Poll::Pending => Err(StillWaiting),
+    }
+}
+
+/// What `future` answers when it is polled once with `waker`: for the test
+/// of what a wait is woken by, which keeps the future to poll it again.
+pub fn poll_with<F: Future + ?Sized>(future: Pin<&mut F>, waker: &Waker) -> Poll<F::Output> {
+    future.poll(&mut Context::from_waker(waker))
+}
+
+/// A waker that counts how often it was woken: for the test of whom a wait
+/// that ends wakes, and how often, where a waker that does nothing would
+/// say nothing of it.
+#[derive(Debug, Default)]
+pub struct Counted(AtomicUsize);
+
+impl Counted {
+    /// A waker, and the count of how often it was woken.
+    #[must_use]
+    pub fn waker() -> (Arc<Self>, Waker) {
+        let counted = Arc::new(Self::default());
+        let waker = Waker::from(Arc::clone(&counted));
+        (counted, waker)
+    }
+
+    /// How often the waker was woken.
+    #[must_use]
+    pub fn woken(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+impl Wake for Counted {
+    fn wake(self: Arc<Self>) {
+        self.0.fetch_add(1, Ordering::SeqCst);
     }
 }
 
@@ -70,6 +107,27 @@ mod tests {
         assert_eq!(answered(ready(7)), Ok(7));
         assert_eq!(answered(async { "made of fakes" }), Ok("made of fakes"));
         assert_eq!(poll_once(ready(7)), Poll::Ready(7));
+    }
+
+    #[test]
+    fn a_counted_waker_says_how_often_it_was_woken() {
+        let (counted, waker) = Counted::waker();
+        assert_eq!(counted.woken(), 0);
+        waker.wake_by_ref();
+        assert_eq!(counted.woken(), 1);
+        let mut waits = std::pin::pin!(a_turn());
+        assert_eq!(poll_with(waits.as_mut(), &waker), Poll::Pending);
+        assert_eq!(poll_with(waits, &waker), Poll::Ready(()));
+        let rings = std::future::poll_fn(|context| {
+            context.waker().wake_by_ref();
+            Poll::Ready(7)
+        });
+        assert_eq!(poll_with(std::pin::pin!(rings), &waker), Poll::Ready(7));
+        assert_eq!(
+            counted.woken(),
+            2,
+            "the future was polled with the waker given"
+        );
     }
 
     #[test]
