@@ -104,7 +104,9 @@
 //!   padding written and read in the one spelling an encoder writes, as a
 //!   JWS and Web Authentication write bytes, so that no value is taken
 //!   under two; beside them [`encode_base64`] and [`decode_base64`],
-//!   standard base64 with its padding, held to the same one spelling, and
+//!   standard base64 with its padding, held to the same one spelling;
+//!   [`decode_base64url_into`] and [`decode_base64_into`], each read as
+//!   strictly into the caller's buffer, with nothing allocated; and
 //!   [`encode_hex`] and [`decode_hex`], hexadecimal written in lower case
 //!   and read in either, its digits read in the same time whatever they
 //!   are, and [`is_lower_hex`], whether a text is written in lower-case
@@ -196,11 +198,13 @@ pub use agreement::{
     AgreementPublicKey,
 };
 pub use algorithm::{Algorithm, Curve, KeyKind};
-pub use base64url::{decode_base64url, encode_base64url};
+pub use base64url::{decode_base64url, decode_base64url_into, encode_base64url};
 pub use bucket::{bucket, rollout};
 pub use cose::{COSE_KEY_LIMITS, CoseKey};
 pub use ed25519::ed25519_weak;
-pub use encoding::{decode_base64, decode_hex, encode_base64, encode_hex, is_lower_hex};
+pub use encoding::{
+    decode_base64, decode_base64_into, decode_hex, encode_base64, encode_hex, is_lower_hex,
+};
 pub use error::{CryptoError, KeyError, Reason};
 pub use hash::Hash;
 pub use jwk::{Jwk, JwkSet, Limits};

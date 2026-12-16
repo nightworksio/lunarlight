@@ -9,7 +9,7 @@
 //! is handed out in both, and the case of a digit says nothing of the bytes;
 //! [`is_lower_hex`] tells the one spelling where a value must have it.
 
-use base64::Engine as _;
+use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
 /// `bytes` in standard base64 (RFC 4648, section 4) with its padding: the
@@ -29,7 +29,47 @@ pub fn encode_base64(bytes: &[u8]) -> String {
 pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
     // The engine requires the padding an encoder writes, and refuses a bit
     // set past the last byte and every character outside its alphabet.
-    STANDARD.decode(text).ok()
+    decoded(&STANDARD, text)
+}
+
+/// The bytes `text` writes in standard base64, written at the start of
+/// `into`, and how many there are: what [`decode_base64`] reads, read as
+/// strictly, without a byte allocated, for a caller that reads a DER block
+/// or a key into a buffer of its own.
+///
+/// Nothing where `text` is not standard base64 as an encoder writes it, or
+/// where its bytes do not fit in `into`. A buffer of exactly as many bytes
+/// as `text` writes is enough. Where the answer is nothing, `into` may
+/// hold part of the bytes, so it is read only up to the length answered.
+///
+/// ```
+/// let mut der = [0_u8; 3];
+/// assert_eq!(lunarlight_crypto::decode_base64_into("Zm9v", &mut der), Some(3));
+/// assert_eq!(&der, b"foo");
+/// assert_eq!(lunarlight_crypto::decode_base64_into("Zm9vYg==", &mut der), None);
+/// ```
+#[must_use]
+pub fn decode_base64_into(text: &str, into: &mut [u8]) -> Option<usize> {
+    decoded_into(&STANDARD, text, into)
+}
+
+/// The bytes `text` writes in `engine`'s alphabet, read into a buffer as
+/// long as the most the text can write, then cut to what it wrote. Each
+/// decoder that allocates reads through [`decoded_into`], so it and the one
+/// that writes into the caller's buffer can never read a text two ways.
+pub(crate) fn decoded(engine: &impl Engine, text: &str) -> Option<Vec<u8>> {
+    let mut bytes = vec![0; base64::decoded_len_estimate(text.len())];
+    let written = decoded_into(engine, text, &mut bytes)?;
+    bytes.truncate(written);
+    Some(bytes)
+}
+
+/// The bytes `text` writes in `engine`'s alphabet, written at the start of
+/// `into`, and how many: nothing where the text is refused or they do not
+/// fit. The engine checks the room it has as it writes each byte, so a
+/// buffer of exactly the length is enough.
+pub(crate) fn decoded_into(engine: &impl Engine, text: &str, into: &mut [u8]) -> Option<usize> {
+    engine.decode_slice(text, into).ok()
 }
 
 /// `bytes` as hexadecimal digits in lower case, two to a byte, as a digest
@@ -106,6 +146,42 @@ mod tests {
         ] {
             assert_eq!(decode_base64(text), None, "{text:?}");
         }
+    }
+
+    #[test]
+    fn base64_is_read_into_a_buffer_of_exactly_its_length_and_no_shorter() {
+        for (bytes, base64, _) in RFC4648 {
+            let length = bytes.len();
+            let mut exact = vec![0xaa; length];
+            assert_eq!(decode_base64_into(base64, &mut exact), Some(length));
+            assert_eq!(exact, bytes.as_bytes());
+            let mut roomy = vec![0xaa; length + 2];
+            assert_eq!(decode_base64_into(base64, &mut roomy), Some(length));
+            assert_eq!(roomy.get(..length), Some(bytes.as_bytes()));
+            assert_eq!(roomy.get(length..), Some(&[0xaa, 0xaa][..]));
+            if let Some(short) = length.checked_sub(1) {
+                let mut short = vec![0; short];
+                assert_eq!(decode_base64_into(base64, &mut short), None, "{base64}");
+            }
+        }
+    }
+
+    #[test]
+    fn base64_is_read_into_a_buffer_in_its_one_spelling_alone() {
+        let mut room = [0; 16];
+        for text in [
+            "Zg",
+            "Zg=",
+            "Zh==",
+            "-_8=",
+            "Zm9v YmFy",
+            "Zg==Zg==",
+            "Zm9vé===",
+        ] {
+            assert_eq!(decode_base64_into(text, &mut room), None, "{text:?}");
+            assert_eq!(decode_base64(text), None, "{text:?}");
+        }
+        assert_eq!(decode_base64_into("", &mut []), Some(0));
     }
 
     #[test]

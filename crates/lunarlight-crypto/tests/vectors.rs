@@ -358,6 +358,11 @@
 //!   "<the bytes in hex>" }` where the text is standard base64 as an encoder
 //!   writes it, padded, with no other character and no bit set past the last
 //!   byte, and `{ "ok": null }` where it is not.
+//! - `base64/decode-into/…` and `base64url/decode-into/…`: `input` is `{
+//!   "text", "room" }`, and `expect` is `{ "ok": "<the bytes in hex>" }`
+//!   where the text is read as `base64/decode/` reads it, or as base64url
+//!   without padding is written, and its bytes fit in a buffer of `room`
+//!   bytes, and `{ "ok": null }` where it is not or they do not.
 //! - `hex/encode/…`: `input` is `{ "base64" }`, bytes, and `expect` is `{
 //!   "ok": "<them in lower-case hex>" }`.
 //! - `hex/decode/…`: `input` is `{ "text" }`, and `expect` is `{ "ok":
@@ -487,6 +492,7 @@ mod runner {
 
     mod der;
     mod digest;
+    mod encoding;
     mod jose;
     #[cfg(feature = "password")]
     mod password;
@@ -930,27 +936,19 @@ mod runner {
         ("hmac-holds/", |_, input, _| digest::hmac_holds(input)),
         ("bucket/", |_, input, _| Ok(in_bucket(input))),
         ("rollout/", |_, input, _| Ok(reached(input))),
-        ("base64/encode/", |_, input, _| {
-            Ok(json!(lunarlight_crypto::encode_base64(&unhex(
-                &input["hex"]
-            ))))
-        }),
+        ("base64/encode/", |_, input, _| Ok(encoding::base64(input))),
         ("base64/decode/", |_, input, _| {
-            let read = lunarlight_crypto::decode_base64(text(&input["text"]));
-            Ok(nothing_or(read.map(|bytes| hex(&bytes))))
+            Ok(encoding::from_base64(input))
         }),
-        ("hex/encode/", |_, input, _| {
-            Ok(json!(lunarlight_crypto::encode_hex(&bytes(
-                &input["base64"]
-            ))))
+        ("base64/decode-into/", |_, input, _| {
+            Ok(encoding::into_base64(input))
         }),
-        ("hex/decode/", |_, input, _| {
-            let read = lunarlight_crypto::decode_hex(text(&input["text"]));
-            Ok(nothing_or(read.map(|bytes| STANDARD.encode(bytes))))
+        ("base64url/decode-into/", |_, input, _| {
+            Ok(encoding::into_base64url(input))
         }),
-        ("hex/lower/", |_, input, _| {
-            Ok(json!(lunarlight_crypto::is_lower_hex(text(&input["text"]))))
-        }),
+        ("hex/encode/", |_, input, _| Ok(encoding::hex(input))),
+        ("hex/decode/", |_, input, _| Ok(encoding::from_hex(input))),
+        ("hex/lower/", |_, input, _| Ok(encoding::lower_hex(input))),
         #[cfg(feature = "password")]
         ("password/make/", |_, input, _| password::make(input)),
         #[cfg(feature = "password")]

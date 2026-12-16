@@ -106,7 +106,9 @@ What is here:
   padding written and read in the one spelling an encoder writes, as a
   JWS and Web Authentication write bytes, so that no value is taken
   under two; beside them `encode_base64` and `decode_base64`,
-  standard base64 with its padding, held to the same one spelling, and
+  standard base64 with its padding, held to the same one spelling;
+  `decode_base64url_into` and `decode_base64_into`, each read as
+  strictly into the caller's buffer, with nothing allocated; and
   `encode_hex` and `decode_hex`, hexadecimal written in lower case
   and read in either, its digits read in the same time whatever they
   are, and `is_lower_hex`, whether a text is written in lower-case
