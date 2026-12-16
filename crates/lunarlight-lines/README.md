@@ -28,13 +28,14 @@ past the end. They are answered here once.
 
 ## Line ends
 
-`\n` and `\r\n` end a line, and `\r\n` is one line end. Whether a lone
-`\r` ends one too is the caller's choice, as `Ends`: editors, the
-Language Server Protocol and `CommonMark` count it, and compilers,
-tree-sitter and `git` read it as a character of its line. A position
-agrees with the tool it is shown beside only when both count the same
-line ends. `Ends::All` counts all three and is the default. No other
+`\n` and `\r\n` end a line, and `\r\n` is one line end. No other
 character ends a line.
+
+Whether a lone `\r` ends one too is the caller's choice, as `Ends`:
+editors, the Language Server Protocol and `CommonMark` count it, and
+compilers, tree-sitter and `git` read it as a character of its line. A
+position agrees with the tool it is shown beside only when both count the
+same line ends. `Ends::All` counts all three and is the default.
 
 ## Columns
 
@@ -48,9 +49,10 @@ A limit on a text's length counts in one of four units, and each
 system that sets one picks its own: a store's field counts bytes,
 JavaScript UTF-16 code units, a database code points, and a reader the
 graphemes it sees. `Measure` counts each, so a text is held to a
-limit in the unit the limit is set in. A grapheme is Unicode's extended
-grapheme cluster, which a column cannot be counted in: it is known only
-from the characters around it.
+limit in the unit the limit is set in.
+
+A grapheme is Unicode's extended grapheme cluster, which a column cannot
+be counted in: it is known only from the characters around it.
 
 ## Text from bytes
 
@@ -65,10 +67,12 @@ Nothing is replaced. A byte that is not UTF-8, and half of a UTF-16
 surrogate pair without the other half, are each a `DecodeError` that
 says where, so text read here is the text that was sent. A bound counts
 the bytes before they are decoded, so it holds whatever they decode
-into. Windows-1252 is read as WHATWG's encoding standard reads it: its
-five bytes that Microsoft's table leaves undefined, `0x81`, `0x8D`,
-`0x8F`, `0x90` and `0x9D`, are the control characters of their number,
-so every byte is a character, as it is in every browser.
+into.
+
+Windows-1252 is read as WHATWG's encoding standard reads it: its five
+bytes that Microsoft's table leaves undefined, `0x81`, `0x8D`, `0x8F`,
+`0x90` and `0x9D`, are the control characters of their number, so every
+byte is a character, as it is in every browser.
 
 ## What has no answer
 
