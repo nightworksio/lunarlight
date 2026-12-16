@@ -251,10 +251,7 @@ impl Repository {
         let tail = match forge {
             Forge::GitLab => {
                 let below = path.map_or_else(String::new, |path| {
-                    format!(
-                        "path={}&",
-                        url::form_urlencoded::byte_serialize(path.as_bytes()).collect::<String>()
-                    )
+                    format!("path={}&", lunarlight_http::percent::form(path.as_bytes()))
                 });
                 let recursive = if deep { "recursive=true&" } else { "" };
                 format!(

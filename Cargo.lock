@@ -2406,7 +2406,6 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
- "url",
 ]
 
 [[package]]

@@ -197,7 +197,7 @@ pub(crate) fn queried(name: &str) -> Result<String, Error> {
     if name.is_empty() || name.len() > MOST_NAME {
         return Err(Error::new(Kind::BadName));
     }
-    Ok(url::form_urlencoded::byte_serialize(name.as_bytes()).collect())
+    Ok(lunarlight_http::percent::form(name.as_bytes()))
 }
 
 #[cfg(test)]
