@@ -21,7 +21,9 @@
 //!   as a last resort, and the `_or_literal` forms never fail: Markdown
 //!   they refuse is written as its text, saying why.
 //! - With the `html` feature, which is off by default, `html` reads HTML
-//!   from anyone into Markdown or plain text, and, with `parse` too,
+//!   from anyone into Markdown or plain text, `html::text_flattened` reads
+//!   all of a page into plain text however long and deep it is, what nests
+//!   past a depth read beside the deepest, and, with `parse` too,
 //!   `html::render` writes Markdown as HTML, safe to show by default, each
 //!   link's target passed through a function of the caller's where it
 //!   names one, as a site of documents links its pages.

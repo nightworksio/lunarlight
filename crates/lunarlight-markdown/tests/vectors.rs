@@ -46,6 +46,10 @@
 //! - `html/markdown/…`, `html/text/…` and `html/line/…`: `input` is
 //!   `{ "text", "limits" }`, the HTML, and `expect` is `{ "ok": "<what it
 //!   is read into>" }`.
+//! - `html/flattened/…`: `input` is `{ "text", "repeat", "depth" }`, the
+//!   HTML and the depth past which an element is read beside the deepest,
+//!   128 where it is left out, and `expect` is `{ "ok": "<the plain text
+//!   it is read into>" }`. Nothing is refused.
 //! - `html/render/…`: `input` is `{ "text", "syntax", "front_matter",
 //!   "limits", "raw", "schemes", "links" }`, the Markdown and what it is
 //!   read as, as for `parse/`, with `raw` `"shown"` or `"kept"` and
@@ -78,9 +82,9 @@
 //!   `html/render/spec/` with `"syntax": ["gfm"]`, and an answer meets
 //!   `expect` as it does there.
 //!
-//! In `unescape/`, `repeat`, where it is given, is `{ "text",
-//! "times" }`, which stands for that text written `times` times before
-//! `text`, so a long or a deep case is a short file.
+//! In `unescape/` and `html/flattened/`, `repeat`, where it is given, is
+//! `{ "text", "times" }`, which stands for that text written `times`
+//! times before `text`, so a long or a deep case is a short file.
 //!
 //! A range is `[start, end]`, in bytes from 0. `limits` is
 //! `{ "bytes", "depth" }`; without it, the default limits hold. An error
@@ -145,6 +149,7 @@ mod runner {
         schemes: Option<Targets>,
         links: Option<Relinking>,
         examples: Option<Vec<Example>>,
+        depth: Option<usize>,
         repeat: Option<Repeat>,
     }
 
@@ -503,6 +508,9 @@ mod runner {
             Ok(Json::from(escaped(&input.text)))
         } else if case.starts_with("unescape/") {
             Ok(Json::from(unescaped(&input.repeated()).into_owned()))
+        } else if case.starts_with("html/flattened/") {
+            let depth = input.depth.unwrap_or(Limits::default().most_depth());
+            Ok(Json::from(html::text_flattened(&input.repeated(), depth)))
         } else if case.starts_with("html/markdown/") {
             html::markdown(&input.text, input.limits()).map(Json::from)
         } else if case.starts_with("html/text/") {

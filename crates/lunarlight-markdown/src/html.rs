@@ -20,7 +20,9 @@
 //! Markdown finds no HTML in it and no link that was not a link in the
 //! HTML. A tag the text ends in is dropped, as a browser drops it. The
 //! size and the depth of what is read are bounded by [`Limits`], and time
-//! and memory are linear in the text times the depth.
+//! and memory are linear in the text times the depth. [`text_flattened`]
+//! reads all of a page into plain text, however long it is, and what nests
+//! past the depth it is given beside the deepest, so it refuses nothing.
 //!
 //! Preformatted text is a fenced code block, whose lines are not escaped.
 //! Where those lines would make the Markdown one that
@@ -51,10 +53,12 @@ use lunarlight_xml::{Element, Event, Reader};
 use crate::escape::{SCHEMES, safe_url};
 use crate::{Error, Kind, Limits, line};
 use escape::{escaped, reference, shown, unfinished, unreferenced};
+pub use flat::text_flattened;
 #[cfg(feature = "parse")]
 pub use render::{Options, Raw, Relink, Schemes, render};
 
 mod escape;
+mod flat;
 #[cfg(feature = "parse")]
 mod render;
 
@@ -145,17 +149,20 @@ const DIGITS: usize = 9;
 /// list numbered past it is still a list, though it shows other numbers.
 const LARGEST: u64 = 999_999_999;
 
-fn read(html: &str, limits: Limits, mut writer: Writer) -> Result<String, Error> {
+fn read(html: &str, limits: Limits, writer: Writer) -> Result<String, Error> {
     if html.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
             limit: limits.most_bytes(),
         };
         return Err(Error::new(kind, html, limits.most_bytes()));
     }
-    let mut reader = Reader::new(
-        html,
-        lunarlight_xml::Options::new(limits.most_depth()).html(),
-    );
+    let options = lunarlight_xml::Options::new(limits.most_depth()).html();
+    walk(html, options, writer)
+}
+
+/// `html` read with `options` into what `writer` writes.
+fn walk(html: &str, options: lunarlight_xml::Options, mut writer: Writer) -> Result<String, Error> {
+    let mut reader = Reader::new(html, options);
     loop {
         match reader.read() {
             Ok(Event::Start(element)) => writer.start(&element),

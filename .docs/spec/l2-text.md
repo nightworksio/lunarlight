@@ -151,7 +151,16 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   too, and the other as U+FFFD. The chat profiles keep their
   broader rule, which their dialects need, and read each run of letters,
   digits and `#` once. Time and memory are
-  linear in the text times the depth. Every block an HTML list item holds stays in its item,
+  linear in the text times the depth. `html::text_flattened` reads a
+  page whose every word a caller wants into plain text and refuses
+  nothing: no size bounds it, and an element that would nest past the
+  depth it is given is read beside the deepest, as a browser puts it,
+  through `lunarlight-xml`'s `Options::flat`, so its text is kept and
+  nothing nests deeper. The depth bounds the time, not what is read:
+  nothing is read by calling itself, so no depth overflows the stack, and
+  the time is linear in the text times the depth, which grows with the
+  square of a hostile text's length where the depth is unbounded.
+  Every block an HTML list item holds stays in its item,
   and the Markdown reads back into the lists, items, quotes, rules,
   headings, code blocks and paragraphs the HTML shows. All but `html` is
   the default feature `parse`: a build without the default features that
