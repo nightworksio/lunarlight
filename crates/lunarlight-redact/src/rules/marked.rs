@@ -3,7 +3,7 @@
 
 use lunarlight_secret::{Secret, redaction};
 
-use super::{MARKER, Span, line_end};
+use super::{MARKER, Span, line_end, start};
 use crate::taken::{Mark, Shown};
 
 /// The longest name, in bytes, a known value is shown by in its marker.
@@ -110,7 +110,7 @@ pub(super) fn shown(known: &[&Secret<String>]) -> (Vec<String>, Vec<Shown>) {
 
 /// `markers`, in the order they start, those that share text made one.
 pub(super) fn apart(mut markers: Vec<Span>) -> Vec<Span> {
-    markers.sort_by_key(|marker| marker.range.start);
+    markers.sort_by_key(start);
     let mut apart: Vec<Span> = Vec::with_capacity(markers.len());
     for marker in markers {
         match apart.last_mut() {

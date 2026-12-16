@@ -19,6 +19,7 @@ use serde::{Serialize, Serializer};
 
 use crate::error::RuleError;
 use crate::redactor::Redactor;
+use crate::rules;
 
 /// How often a text is decoded again, and read once more: a secret that is
 /// escaped in JSON that is Base64 in JSON is three deep.
@@ -65,7 +66,7 @@ impl Gate {
                 .map(String::as_bytes)
         };
         Ok(Self {
-            secrets: AhoCorasick::new(values()).map_err(|_| RuleError::Known)?,
+            secrets: rules::exact(&values().collect::<Vec<_>>())?,
             count: values().count(),
             shortest: values().map(<[u8]>::len).min(),
         })

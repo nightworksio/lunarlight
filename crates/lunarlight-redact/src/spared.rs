@@ -30,7 +30,7 @@ use regex::bytes::Regex;
 use crate::error::RuleError;
 use crate::fields::ONE_WORD;
 use crate::keys::Keys;
-use crate::rules::line_end;
+use crate::rules::{self, line_end};
 use crate::shape::compiled;
 
 /// The longest name a reference is, in bytes: as long as the longest name a
@@ -193,8 +193,11 @@ impl Spared {
         let exact = if handed.is_empty() {
             None
         } else {
-            let values = handed.iter().map(|value| value.expose().as_bytes());
-            Some(AhoCorasick::new(values).or(Err(RuleError::Known))?)
+            let values: Vec<&[u8]> = handed
+                .iter()
+                .map(|value| value.expose().as_bytes())
+                .collect();
+            Some(rules::exact(&values)?)
         };
         Ok(Self {
             references: self.references.clone(),

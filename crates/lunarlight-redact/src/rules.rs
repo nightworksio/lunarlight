@@ -208,11 +208,12 @@ impl Rules {
                 .unwrap_or_default()
         };
         let (reach, reach_lines) = (reach(false), reach(true));
-        let patterns = std::iter::once(marker.as_bytes())
+        let patterns: Vec<&[u8]> = std::iter::once(marker.as_bytes())
             .chain(values())
-            .chain(walls.iter().map(String::as_bytes));
+            .chain(walls.iter().map(String::as_bytes))
+            .collect();
         Ok(Self {
-            exact: AhoCorasick::new(patterns).or(Err(RuleError::Known))?,
+            exact: exact(&patterns)?,
             marker: marker.to_owned(),
             named: walls,
             shown,
@@ -800,10 +801,28 @@ impl Rules {
     }
 }
 
+/// A search for each of `patterns` at once. Every search of the crate is
+/// built from a list of them, so the module carries one copy of the code
+/// that builds one, and not one for each way a list is put together.
+///
+/// # Errors
+///
+/// [`RuleError::Known`] where they are too many, or too long, to be looked
+/// for at once.
+pub(crate) fn exact(patterns: &[&[u8]]) -> Result<AhoCorasick, RuleError> {
+    AhoCorasick::new(patterns).or(Err(RuleError::Known))
+}
+
+/// Where `span` starts, by which spans are put in order: one function for
+/// each sort of them by it, so the module carries one copy of the sort.
+pub(crate) fn start(span: &Span) -> usize {
+    span.range.start
+}
+
 /// The lines of `text` in which one of `spans` starts, and the markers of the
 /// others.
 fn whole_lines(text: &[u8], mut spans: Vec<Span>) -> Vec<Span> {
-    spans.sort_by_key(|span| span.range.start);
+    spans.sort_by_key(start);
     let mut spans = spans.into_iter().peekable();
     let mut whole = Vec::new();
     for line in lines(text) {
