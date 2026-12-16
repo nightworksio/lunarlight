@@ -379,3 +379,33 @@ which is taken when; each box earns its place by P8's rule.
       header opens nor an array of tables, `routes = [{ … }]` among them,
       is `mismatch` and the value stays. In the crate and its TypeScript
       twin, with vectors.
+- [ ] **P9.126 `doctor`: a finding said in one sentence.** (agent:
+      `lunarlight-extractor`, S) `Finding::said(status, sentence)`, a
+      finding of any status whose one sentence says the fact, what it
+      means and what to do, with `means` and `todo` null, for a doctor
+      whose checks were written as sentences and moves onto the shared
+      report with its own fields under `extension`. In the crate, the
+      bridge and the C ABI (which no longer refuse such a finding), the
+      TypeScript twin (`Finding.said`) and Go's docs, with a vector of
+      such findings beside an application's object. Decided with the
+      owner on 2026-12-16.
+- [ ] **P9.127 `arch`: a crate built alone read through its
+      build-dependencies.** (agent: `lunarlight-architect`, S)
+      `Workspace::alone_through(Edges::NormalAndBuild)` reads what each
+      crate reaches as `cargo tree --edges normal,build` resolves it, so a
+      workspace that holds its build scripts to its lists drops an
+      architecture crate of its own; `alone()` stays normal edges.
+- [ ] **P9.128 `markdown`: a link's target passed through the caller's
+      function.** (agent: `lunarlight-extractor`, S)
+      `html::Options::links(fn(&str) -> Cow<str>)`, which a site of
+      documents writes `guide.md` as `guide.html` with; what it gives back
+      is percent-encoded and held to the schemes. A plain `fn` keeps
+      `Options` `Copy` and `Debug`; it has no equality. Rust only, as the
+      crate is, with vectors that name the function by a word.
+- [ ] **P9.129 `store`: a fixed window stepped over a caller's tally.**
+      (agent: `lunarlight-extractor`, S) `Tally` public and
+      `Tally::take(window, now, cost)` the limiter's pure step, which
+      counts what goes, marks a window's first refusal and otherwise
+      leaves the tally, for a caller that keeps its window in a record of
+      its own with compare-and-set; and `Window::starting(Starts::AtFirst)`
+      for windows that start at a subject's first request. Rust only.
