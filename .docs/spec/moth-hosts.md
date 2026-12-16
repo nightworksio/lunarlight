@@ -21,21 +21,23 @@ A host gives the application what it has and says what it has not: an
 application that asks for a queue on Fastly fails to build, by a missing
 implementation of the port, not at its first message. So does one that
 holds a connection, an `App<C, Held>`, on a host that holds none, which
-takes an `App<C>` alone. Each host turns its
-own request into an `http` crate `Request` and a `Response` back into its
+takes an `App<C>` alone.
+
+Each host turns its own request into an `http` crate `Request` and a `Response` back into its
 own, through `lunarlight-http`'s conversion (P9.94), and does nothing else
 to it.
 
 So every host admits a request alike: the application's admissions, a
 bearer token or a session of `moth-auth`'s among them, run inside
 `App::answer` once its guards let the request past and a route is found
-for it, and a host admits nothing of its own. Each host's conformance
-serves doctor's report behind a bearer token of `moth-auth`'s, signed in
-HMAC under a key the test holds, refused `401` with no token, with one
-under another key, of another purpose or past its time, and answered to
-the operator's; on Workers, a session kept in D1 is answered until its
-lifetime is up, and a Durable Object's socket opens to a bearer token
-alone.
+for it, and a host admits nothing of its own.
+
+Each host's conformance serves doctor's report behind a bearer token of
+`moth-auth`'s, signed in HMAC under a key the test holds. It is refused
+`401` with no token, with one under another key, of another purpose or
+past its time, and answered to the operator's. On Workers, a session kept
+in D1 is answered until its lifetime is up, and a Durable Object's socket
+opens to a bearer token alone.
 
 CI builds each host crate for the target it runs on, which the
 architecture table names beside it: a native process and Lambda on the
@@ -206,10 +208,12 @@ runtime and the kit's Workers adapters.
 Its mappings are tested off the target. CI builds an example Worker,
 serves it in workerd under Miniflare over D1, two queues and a Durable
 Object, fires its cron trigger, and asks it over HTTP and over a
-WebSocket: a stream and a socket in the isolate, the same stream in the
-object, a socket's page of another site refused, and a room of the
-object's, whose socket's text reaches its streams until it lets go of
-them.
+WebSocket:
+
+- a stream and a socket in the isolate, and the same stream in the object;
+- a socket's page of another site, refused;
+- a room of the object's, whose socket's text reaches its streams until it
+  lets go of them.
 
 ## Spin
 

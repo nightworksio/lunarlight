@@ -13,8 +13,9 @@ is shaped this way.
 Moth is an application framework built from Lunarlight's components. An
 application is declared once, its routes, jobs, queues, webhooks,
 commands, ports and config, and runs on any host Moth serves: a native
-process, Cloudflare Workers, Spin, Fastly Compute and AWS Lambda. What
-each host does differently, how a request arrives, where a row is kept,
+process, Cloudflare Workers, Spin, Fastly Compute and AWS Lambda.
+
+What each host does differently, how a request arrives, where a row is kept,
 what a queue is, is the host's crate's to know, and the application names
 none of it.
 
@@ -108,10 +109,11 @@ An application is built with `App::new(context)` and its builders:
 
 The core names no feature crate. A feature crate adds to an application
 through an extension trait of its own, `app.queue(consumer)` of
-`moth-queue` and `app.migrate(migrator, migrations)` of `moth-sql`, and
-keeps what it adds beside the application, one value of each type, which
-a host reads by its type as it sets up and never while a request is
-answered; `moth-queue` keeps the consumers of its queues so, and
+`moth-queue` and `app.migrate(migrator, migrations)` of `moth-sql`.
+
+It keeps what it adds beside the application, one value of each type,
+which a host reads by its type as it sets up and never while a request is
+answered: `moth-queue` keeps the consumers of its queues so, and
 `moth-sql` runs the migrations as a start step.
 
 ### Routes and handlers
@@ -448,11 +450,12 @@ on for each part below):
 `clap`. An application's `main` hands it the application, a clock, and
 what else the program offers: the host's serving and commands of its
 own. The migrations it runs are those the application keeps, each list
-given once with its runner. It reads the arguments it is
-handed, as no crate of Moth reads a process's own, runs the command they
-name, and answers what the command came to as text and a code, which
-`main` writes and ends with; so it reaches no runtime, and builds for
-both wasm32 targets.
+given once with its runner.
+
+It reads the arguments it is handed, as no crate of Moth reads a
+process's own, runs the command they name, and answers what the command
+came to as text and a code, which `main` writes and ends with. So it
+reaches no runtime, and builds for both wasm32 targets.
 
 - **Its commands.** Each is offered where it has something to act on:
   `serve`, where the program was given a host's serving, which it hands
@@ -575,25 +578,36 @@ its own.
 `moth-queue` gives an application a queue of messages of its own type.
 A message is written as JSON through `json` and read back, sent under an
 id, and handed to its queue's handler with that id and the number of its
-try. The handler answers that the work was done, that it failed in a way
-that may pass, naming its wait or not, or that it never will; a handler
+try.
+
+The handler answers that the work was done, that it failed in a way
+that may pass, naming its wait or not, or that it never will. A handler
 whose work was a request answers as `pace` decides whether that request
-would be sent again. An application adds a consumer for each queue with
+would be sent again.
+
+An application adds a consumer for each queue with
 `app.queue`, a queue's name taken once, and a host reads the consumers
 it was given and hands each batch its queue delivers to its consumer.
 
 A message that failed in a way that may pass is tried again after
 `backoff`'s doubling wait, spread at random, or after the wait it named.
-It is set aside after its last try, and at once where it never will
-pass, cannot be read as its queue's message, or names a wait longer than
-its queue waits, and it keeps the reason it was set aside. A queue tries
+It keeps the reason it was set aside, which happens after its last try,
+and at once where it:
+
+- never will pass;
+- cannot be read as its queue's message;
+- names a wait longer than its queue waits.
+
+A queue tries
 each message five times, half a minute apart at first, unless it says
 otherwise.
 
 A message is delivered at least once on every host. Its id names the
 work and not the sending: a message sent twice under one id is handled
 once, by the table where the queue is one, and through a mark kept in the
-store's `Kv` where the host's queue cannot tell. Each mark is listed under
+store's `Kv` where the host's queue cannot tell.
+
+Each mark is listed under
 the day it was written as well, so that the marks older than the host's
 queue keeps a message are let go of a day at a time, and never read all
 at once. A mark dated by a clock that is behind moves back the first day
@@ -610,7 +624,9 @@ each for a while, in one statement that holds it to messages still due,
 so that two consumers never take one message. A message whose consumer
 stopped is due again once that while is over, its try counted, and a
 consumer writes what came of a message only where its claim still
-holds. Messages are claimed in the order they are due and handed over in
+holds.
+
+Messages are claimed in the order they are due and handed over in
 the order they were sent, but two consumers handle their batches at
 once, so the table is not first in, first out.
 
@@ -618,9 +634,10 @@ once, so the table is not first in, first out.
 
 `moth-workflow` runs work in steps that survives a restart. A workflow
 is a name, the type of its input, and a body, an async function of its
-steps and its input. An application keeps its workflows with
-`app.keep_workflows`, or `app.run_workflows` on a host without
-workflows of its own, and starts an instance of one through its host's
+steps and its input.
+
+An application keeps its workflows with `app.keep_workflows`, or
+`app.run_workflows` on a host without workflows of its own, and starts an instance of one through its host's
 `Instances` under an id, once: an instance started again under its id
 is the one started first.
 
@@ -662,37 +679,53 @@ The engine keeps each open instance in the store's `Kv` with the
 instant it is due at, and each step's record at a key of its own,
 written once. A pass lists each workflow's open instances and runs each
 that is due under its lease (P9.97), so that of the runners that pass
-together one runs an instance. Each run takes the lease under a name of
-its own, the runner's and a random draw, so that two runs of one runner
-never both hold an instance, and a runner that stopped and started
-again waits for its last run's lease to lapse, and has the lapse
-counted. The runner reads the instance again once it holds the lease,
-and renews the lease by compare and swap, one renewal at a time for
-steps that run at once, before each step's work, before each record and
-before it writes what the run came to: a step that outlasted the lease
-is recorded where nobody took it over, and a runner whose lease was
-taken over records nothing more and leaves the instance to the runner
-that took it, which does the step that was under way again. A run that
-finds a step recorded first goes on with that record. One that stopped
-with the lease leaves it to lapse, and an instance whose runners
-stopped three times in a row fails. An instance that came to its end
-leaves a mark under its id, so that it is not started again, and lets
-go of its steps; one that failed is kept apart from the open ones, with
-its steps, and its id taken, until it is forgotten. A runner whose
-record of its own start moved on as it wrote that end takes the mark or
-the failure back; one whose record is gone, let go of by a runner that
-took the instance over and found that end, or is a later start's, keeps
-it, as it is all that is left of the instance, and that start finds it
-and lets its record go. One that stopped between the two writes leaves both for the
-next run, which lets the record and that start's steps go. Each start draws
-a name its record and its mark keep, and its steps are kept under it,
-so that letting go of one start's steps never touches another's, as an
-instance forgotten and started again under its id has steps of its own.
+together one runs an instance.
+
+Each run takes the lease under a name of its own, the runner's and a
+random draw, so that two runs of one runner never both hold an instance.
+A runner that stopped and started again waits for its last run's lease
+to lapse, and has the lapse counted.
+
+The runner reads the instance again once it holds the lease, and renews
+the lease by compare and swap, one renewal at a time for steps that run
+at once:
+
+- before each step's work;
+- before each record;
+- before it writes what the run came to.
+
+A step that outlasted the lease is recorded where nobody took it over.
+A runner whose lease was taken over records nothing more and leaves the
+instance to the runner that took it, which does the step that was under
+way again.
+
+A run that finds a step recorded first goes on with that record. One
+that stopped with the lease leaves it to lapse, and an instance whose
+runners stopped three times in a row fails.
+
+An instance that came to its end leaves a mark under its id, so that it
+is not started again, and lets go of its steps. One that failed is kept
+apart from the open ones, with its steps, and its id taken, until it is
+forgotten.
+
+A runner whose record of its own start moved on as it wrote that end
+takes the mark or the failure back. One whose record is gone, let go of
+by a runner that took the instance over and found that end, or is a
+later start's, keeps it, as it is all that is left of the instance, and
+that start finds it and lets its record go.
+
+A runner that stopped between the two writes leaves both for the next run,
+which lets the record and that start's steps go. Each start draws a name
+its record and its mark keep, and its steps are kept under it, so that
+letting go of one start's steps never touches another's, as an instance
+forgotten and started again under its id has steps of its own.
+
 A start writes its record before it reads whether the instance came to
 its end, so that a start racing an instance's end does not run it
-again; forgetting deletes the mark first, at the stamp it read, and the
-steps of its start after, so that a start made meanwhile is its own. A
-record names the version of its layout, and one of another version is
+again. Forgetting deletes the mark first, at the stamp it read, and the
+steps of its start after, so that a start made meanwhile is its own.
+
+A record names the version of its layout, and one of another version is
 refused, by its run, by every pass and by its status, rather than read
 as this one's.
 
@@ -706,13 +739,15 @@ instance is known there by its workflow's name and its id joined by
 ## Auth
 
 `moth-auth` signs a client or a person in, keeps their session, and
-refuses a request another site sent. Each refusal is its own kind with
-its own status, handed to the core as a feature crate's refusal and
-answered through the pipeline: a problem document, of `about:blank` or
-under a code of the application's, with a line in the log; its sentence
-names what was refused and never which check of a component's failed,
-which the component's reason, kept beside it, names for the log. Every
-credential is a `Secret`, and nothing prints one.
+refuses a request another site sent. Every credential is a `Secret`, and
+nothing prints one.
+
+Each refusal is its own kind with its own status, handed to the core as a
+feature crate's refusal and answered through the pipeline: a problem
+document, of `about:blank` or under a code of the application's, with a
+line in the log. Its sentence names what was refused and never which
+check of a component's failed, which the component's reason, kept beside
+it, names for the log.
 
 - **Bearer tokens.** A client carries a `token` made for one purpose
   under the application's keys in its `Authorization` (RFC 6750). None,
@@ -887,17 +922,22 @@ A type a route reads or answers with implements `Typed`: its name, its
 JSON Schema in `schema`'s subset, and the types it names. The core keeps
 no word of a handler's types, so an application describes each route a
 client calls with `describe`, after it adds the route, and an operation
-that names no route of the application is refused. The contract is one
-document of those types, which `schema` reads into its model. A type's
-name is a type's name in all four languages, and a body or an answer is
-an object, so that a client names each type it sends and a body can gain
-a field without breaking one. An operation answers with one success
-status, and a client takes any status from 200 to 299 as one. Two names
-whose words, each in lower case, join to one text are one name, as camel
-case and PHP's methods read them; a route's parameters keep one set of
-names across its operations, as OpenAPI holds each path once; and no
-body is read by `GET`, `HEAD` or `TRACE`, nor answered to `HEAD` or with
-`204` or `205`, which carry none.
+that names no route of the application is refused.
+
+The contract is one document of those types, which `schema` reads into
+its model. It holds to these rules:
+
+- A type's name is a type's name in all four languages, and a body or an
+  answer is an object, so that a client names each type it sends and a
+  body can gain a field without breaking one.
+- An operation answers with one success status, and a client takes any
+  status from 200 to 299 as one.
+- Two names whose words, each in lower case, join to one text are one
+  name, as camel case and PHP's methods read them.
+- A route's parameters keep one set of names across its operations, as
+  OpenAPI holds each path once.
+- No body is read by `GET`, `HEAD` or `TRACE`, nor answered to `HEAD` or
+  with `204` or `205`, which carry none.
 
 The contract is written as an OpenAPI 3.1 document of paths, JSON bodies,
 the one success status, an RFC 9457 problem as every other answer, and
@@ -919,18 +959,24 @@ A test host runs the whole application in the test's own process, with
 `testkit`'s fakes and `cassette`'s recordings for its ports. The same
 suite runs in CI against each real host, natively, in `workerd`, in Spin,
 and in Fastly's and Lambda's local runtimes, so that an application
-running on every host is a thing tested, not hoped for. That suite stands
+running on every host is a thing tested, not hoped for.
+
+That suite stands
 where the kit's vectors stand: Moth has one language, and its promise is
 one answer on every host.
 
 The test host is `TestHost`, in the core: it starts the application, reads
 each request's body through `Taken`, puts a `Peer` beside it, and does the
 work after an answer before it hands the answer back, as every host does,
-with no runtime. The suite is the cases of `vectors/moth/hosts/`, each a
-list of requests and the answers they must have, asked of one application,
-the core's `conformance`, which every host's crate serves as it would any
-other: its routes, its body limit, its guards and its rate limit, kept in
-the store each host gives. The test host answers the cases in the core's
+with no runtime.
+
+The suite is the cases of `vectors/moth/hosts/`, each a list of requests
+and the answers they must have, asked of one application, the core's
+`conformance`. Every host's crate serves it as it would any other: its
+routes, its body limit, its guards and its rate limit, kept in the store
+each host gives.
+
+The test host answers the cases in the core's
 own tests, and one script asks them of each real host over HTTP, of Lambda
 as an HTTP API's events through its runtime interface emulator, with its
 store in `DynamoDB` Local.
