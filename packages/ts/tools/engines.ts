@@ -1,7 +1,7 @@
 // How the wasm build answers the vectors of each engine it carries. The build is described here as
 // what its glue exports, so that what crosses into it is checked by the compiler, and everything is
 // plain data, so the same answers run in Node and in workerd.
-import { joined, lossy } from '../bytes/src/index.ts';
+import { joined, lossy, lower } from '../bytes/src/index.ts';
 import { described, nest, nesting, repeat, repeated } from './nesting.ts';
 import { type Answer, type Fields, type Places, fields, list, optional, text } from './vectors.ts';
 
@@ -493,7 +493,7 @@ function carried(headers: unknown, secrets: string[]): unknown {
             return header;
         }
         const [name, value] = header as unknown[];
-        const bearer = typeof name === 'string' && name.toLowerCase() === 'authorization';
+        const bearer = typeof name === 'string' && lower(name) === 'authorization';
         return bearer && typeof value === 'string'
             ? [name, [{ secret: lend(value, secrets) }]]
             : header;
