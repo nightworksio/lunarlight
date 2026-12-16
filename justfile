@@ -30,13 +30,14 @@ default:
 ci: smoke clippy test coverage msrv wasm docs unused deny advisories links secrets flags vectors
 
 # What can be checked in seconds and without a build, before every push:
-# formatting, spelling, the Markdown, the line cap, gitleaks over the
-# commits after BASE, the workflows and the scripts, the scripts' tests, the
-# sign-offs, prettier and ESLint, php-cs-fixer and the width of a line over
-# the extension's PHP and its stubs, and the vectors rule against BASE. It
-# needs what `ts` needs and PHP 8.4 with Composer, which installs the
-# extension's PHP tools (bindings/php/tests/tools.sh), and builds nothing:
-# `vectors-touched` reads the engines from vectors/ENGINES.
+# formatting, spelling, the Markdown, the line cap and the paragraph cap,
+# gitleaks over the commits after BASE, the workflows and the scripts, the
+# scripts' tests, the sign-offs, prettier and ESLint, php-cs-fixer and the
+# width of a line over the extension's PHP and its stubs, and the vectors
+# rule against BASE. It needs what `ts` needs and PHP 8.4 with Composer,
+# which installs the extension's PHP tools (bindings/php/tests/tools.sh),
+# and builds nothing: `vectors-touched` reads the engines from
+# vectors/ENGINES.
 
 # The checks that take seconds and no build.
 smoke BASE='origin/main':
@@ -44,6 +45,7 @@ smoke BASE='origin/main':
     typos
     just markdown
     .github/scripts/line-cap.sh
+    .github/scripts/paragraphs.py
     LOG_OPTS='{{BASE}}..HEAD' .github/scripts/kit-secrets.sh
     just workflows
     just scripts
@@ -216,6 +218,12 @@ markdown:
 # No tracked file is longer than 1000 lines.
 lines:
     .github/scripts/line-cap.sh
+
+# Tables, lists, code and HTML are not counted, nor the to-do lists.
+
+# No paragraph of prose in the Markdown fills more than six lines.
+paragraphs:
+    .github/scripts/paragraphs.py
 
 # gitleaks reads the history, so a secret that was committed and then removed
 # is still found. `.gitleaks.toml` holds what is allowed, and why.

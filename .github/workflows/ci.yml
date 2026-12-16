@@ -875,7 +875,8 @@ jobs:
             !examples/ci/**
 
   # No tracked file is longer than 1000 lines. Lockfiles, images and vectors
-  # are not counted.
+  # are not counted. No paragraph of prose in the Markdown fills more than
+  # six lines (paragraphs.py).
   lines:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -884,6 +885,7 @@ jobs:
         with:
           persist-credentials: false
       - run: .github/scripts/line-cap.sh
+      - run: .github/scripts/paragraphs.py
 
   # Every commit ends with its author's sign-off (CONTRIBUTING.md), from the
   # commit the script names onwards. A pull request is read at its head: the

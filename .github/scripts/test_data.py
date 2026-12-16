@@ -2,8 +2,8 @@
 hostile on purpose, every fixtures directory, which holds what a test is
 handed as it was published, and the projects in examples/ci that kit.yml
 holds the kit to, whose twins break its rules on purpose. gitleaks, typos,
-SonarCloud, markdownlint, the line cap and CodeQL each leave out exactly
-that set, written in its own form:
+SonarCloud, markdownlint, the line cap, the paragraph cap and CodeQL each
+leave out exactly that set, written in its own form:
 python3 -m unittest discover .github/scripts"""
 import pathlib
 import re
@@ -41,6 +41,10 @@ class OneSet(unittest.TestCase):
 
     def test_the_line_cap_leaves_out_the_set(self):
         self.assertIn("    vectors/*/* | */fixtures/* | examples/ci/*) continue ;;", read(".github/scripts/line-cap.sh"))
+
+    def test_the_paragraph_cap_leaves_out_the_set(self):
+        self.assertIn('LEFT_OUT = re.compile(r"^(vectors/[^/]+/|examples/ci/|', read(".github/scripts/paragraphs.py"))
+        self.assertIn('|(^|/)fixtures/")', read(".github/scripts/paragraphs.py"))
 
     def test_codeql_leaves_out_the_set(self):
         ignored = re.findall(r'^  - "([^"]+)"$', read(".github/codeql/codeql-config.yml"), re.M)
