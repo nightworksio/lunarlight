@@ -5,10 +5,12 @@
 //! A client that failed tries again, and each that tries again at once
 //! makes the failure worse: a service that is struggling is asked as often
 //! as it can answer, and clients that failed together, because the service
-//! they share went down, all ask again together. Waiting longer each time,
-//! and moving each wait by a random share, answers both. A request sent
-//! again and a connection opened again are the same problem, so the rule
-//! is written once here, and every language works it out alike.
+//! they share went down, all ask again together.
+//!
+//! Waiting longer each time, and moving each wait by a random share, answers
+//! both. A request sent again and a connection opened again are the same
+//! problem, so the rule is written once here, and every language works it
+//! out alike.
 //!
 //! # What is here
 //!
@@ -33,16 +35,18 @@
 //! so the same draw gives the same wait in every language. The draw is the
 //! caller's: two random bytes read as a big-endian number, as
 //! `lunarlight-rand`'s `draw` takes them, so the rule itself needs no
-//! source and names no other component. A draw that cannot be made leaves
-//! a wait as it was: a spread only keeps clients apart, and a client is
-//! not stopped for want of randomness.
+//! source and names no other component.
+//!
+//! A draw that cannot be made leaves a wait as it was: a spread only keeps
+//! clients apart, and a client is not stopped for want of randomness.
 //!
 //! A breaker and a bucket read no clock: each call is handed the time, in
 //! every language, and each is kept as the same JSON in each, so processes
-//! in different languages can keep one in one store. Each instant is kept
-//! in whole milliseconds since 1970, as [`instant_ms`] writes a timestamp
-//! and [`at_ms`] reads one back, for a crate that keeps an instant of its
-//! own beside them.
+//! in different languages can keep one in one store.
+//!
+//! Each instant is kept in whole milliseconds since 1970, as [`instant_ms`]
+//! writes a timestamp and [`at_ms`] reads one back, for a crate that keeps
+//! an instant of its own beside them.
 //!
 //! ```
 //! use std::time::Duration;
