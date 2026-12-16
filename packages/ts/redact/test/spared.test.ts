@@ -216,14 +216,14 @@ test('a blank value or one of several lines is not handed', () => {
 });
 
 test('a redactor handing values keeps its rules and hands only these', () => {
-    const redactor = new Redactor({ known: known('t0ken5ecret') });
-    const handed = redactor.handing(['t0ken5ecret']);
-    const text = 't0ken5ecret, xt0ken5ecret, t0ken5ecret=';
-    expect(handed.text(text)).toBe('t0ken5ecret, x[REDACTED], [REDACTED]=');
+    const redactor = new Redactor({ known: known('t0ken5ecret5') });
+    const handed = redactor.handing(['t0ken5ecret5']);
+    const text = 't0ken5ecret5, xt0ken5ecret5, t0ken5ecret5=';
+    expect(handed.text(text)).toBe('t0ken5ecret5, x[REDACTED], [REDACTED]=');
     expect(redactor.text(text)).toBe('[REDACTED], x[REDACTED], [REDACTED]=');
-    expect(handed.handing(['other']).text('t0ken5ecret')).toBe('[REDACTED]');
-    expect(handed.value({ token: 't0ken5ecret', api_key: 'xt0ken5ecret' })).toEqual({
-        token: 't0ken5ecret',
+    expect(handed.handing(['other']).text('t0ken5ecret5')).toBe('[REDACTED]');
+    expect(handed.value({ token: 't0ken5ecret5', api_key: 'xt0ken5ecret5' })).toEqual({
+        token: 't0ken5ecret5',
         api_key: '[REDACTED]',
     });
 });
