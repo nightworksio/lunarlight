@@ -187,10 +187,9 @@ impl Policy {
     /// adapter whose host waits for each part on a timer of its own.
     #[must_use]
     pub fn longest_wait(&self) -> Timeout {
-        match self.total {
-            Some(total) if total.get() < self.idle.get() => total,
-            _ => self.idle,
-        }
+        self.total.map_or(self.idle, |total| {
+            std::cmp::min_by_key(total, self.idle, |timeout| timeout.get())
+        })
     }
 
     /// The policy with a request let lead where `outward` says.
