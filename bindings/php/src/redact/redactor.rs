@@ -2,6 +2,7 @@
 
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
+use ext_php_rs::boxed::ZBox;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -21,8 +22,8 @@ const MARKER: &str = bridge::MARKER;
 
 /// Removes credentials, by every rule it was made with at once.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Redact\\Redactor")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Redact\\Redactor")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Redactor {
     engine: bridge::Redactor,
     marker: String,
@@ -108,6 +109,18 @@ impl Redactor {
         let rules = Value::Object(rules).to_string();
         let engine = bridge::Redactor::new(&rules, &lent.all()).map_err(invalid)?;
         Ok(Self { engine, marker })
+    }
+
+    /// What a dump shows of it: the marker it writes, and none of the
+    /// values it knows.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        let mut shown = ZendHashTable::new();
+        shown.insert("marker", self.marker.as_str())?;
+        Ok(shown)
     }
 
     /// `text` without what the rules match, adding what fired to `report`.
@@ -243,8 +256,8 @@ pub(super) fn redacted(
 
 /// Redacts text that arrives in pieces.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Redact\\Stream")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Redact\\Stream")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Stream {
     engine: bridge::Stream,
     /// The `Report` it keeps up to date, the same object for its life.
@@ -282,6 +295,17 @@ impl Stream {
     #[php(getter)]
     pub fn get_report(&self) -> Zval {
         self.report.shallow_clone()
+    }
+
+    /// What a dump shows of it: its report, and nothing it holds back.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        let mut shown = ZendHashTable::new();
+        shown.insert("report", self.report.shallow_clone())?;
+        Ok(shown)
     }
 }
 

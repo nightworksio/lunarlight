@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Trace {
     use Exception;
-    use Lunarlight\Native\Redact\Redactor;
+    use Lunarlight\Redact\Redactor;
     use Lunarlight\Secret\Secret;
     use Random\Randomizer;
     use TypeError;

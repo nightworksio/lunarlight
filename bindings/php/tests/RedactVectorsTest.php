@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use Lunarlight\Native\Redact\Alike;
-use Lunarlight\Native\Redact\Gate;
-use Lunarlight\Native\Redact\Keys;
-use Lunarlight\Native\Redact\Redactor;
-use Lunarlight\Native\Redact\Report;
-use Lunarlight\Native\Redact\Shape;
-use Lunarlight\Native\Redact\Spelling;
-use Lunarlight\Native\Redact\Stream;
+use Lunarlight\Redact\Alike;
+use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\InvalidRule;
+use Lunarlight\Redact\Keys;
+use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Report;
+use Lunarlight\Redact\Shape;
+use Lunarlight\Redact\Spelling;
+use Lunarlight\Redact\Stream;
 use Lunarlight\Redact\TooMany;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Input;

@@ -1,17 +1,26 @@
 <?php
 
 // The classes ext-lunarlight registers for `redact`, as PHP declares them, for an analysis and for
-// an editor: its enums, exceptions and interfaces under their final names, `Lunarlight\Redact\`,
-// and the other classes under `Lunarlight\Native\Redact\`. A plain value is a `readonly` property,
-// which the extension serves by a getter; what may hold a credential is behind a method. It is
-// never loaded: the extension defines these classes. The extension's `tests/StubTest.php` holds
-// each class, property and method here to the extension's own.
+// an editor, under `Lunarlight\Redact\`. A plain value is a `readonly` property, which the
+// extension serves by a getter; what may hold a credential is behind a method. It is never loaded:
+// the extension defines these classes. The extension's `tests/StubTest.php` holds each class,
+// property and method here to the extension's own.
 
 declare(strict_types=1);
 
 namespace Lunarlight\Redact {
+    use Countable;
+    use InvalidArgumentException;
+    use JsonSerializable;
+    use Lunarlight\Secret\Secret;
+    use OverflowException;
+    use RuntimeException;
+    use SensitiveParameter;
+    use Stringable;
+    use TypeError;
+
     /** Why a value was not redacted: it holds more values than a redactor reads. */
-    final class TooMany extends \OverflowException
+    final class TooMany extends OverflowException
     {
         public const string KIND = 'too_many';
 
@@ -19,7 +28,7 @@ namespace Lunarlight\Redact {
     }
 
     /** Why a redactor could not be made from the rules it was given. */
-    final class InvalidRule extends \InvalidArgumentException
+    final class InvalidRule extends InvalidArgumentException
     {
         /** `marker`, `pattern` or `known`. */
         public readonly string $kind;
@@ -34,7 +43,7 @@ namespace Lunarlight\Redact {
     }
 
     /** Why a text is not {@see Checked}: the gate found a secret in it, and says neither which nor where. */
-    final class Leak extends \RuntimeException
+    final class Leak extends RuntimeException
     {
         public const string KIND = 'leak';
 
@@ -42,7 +51,7 @@ namespace Lunarlight\Redact {
     }
 
     /** A text the gate found no secret in. Only a gate makes one. */
-    final class Checked implements \JsonSerializable, \Stringable
+    final class Checked implements JsonSerializable, Stringable
     {
         public readonly string $text;
 
@@ -59,10 +68,6 @@ namespace Lunarlight\Redact {
         case Iban = 'iban';
         case Bsn = 'bsn';
     }
-}
-
-namespace Lunarlight\Native\Redact {
-    use Lunarlight\Secret\Secret;
 
     final class Keys
     {
@@ -100,7 +105,7 @@ namespace Lunarlight\Native\Redact {
         public static function standard(): array {}
     }
 
-    final class Report implements \Countable, \JsonSerializable
+    final class Report implements Countable, JsonSerializable
     {
         public function count(?string $rule = null): int {}
 
@@ -110,6 +115,7 @@ namespace Lunarlight\Native\Redact {
         public function jsonSerialize(): object {}
     }
 
+    /** Removes credentials, by every rule it was made with at once. A dump shows its marker alone. */
     final class Redactor
     {
         public const int LONGEST_LINE = 65536;
@@ -125,45 +131,59 @@ namespace Lunarlight\Native\Redact {
             string $marker = '[REDACTED]',
             ?Keys $keys = null,
             ?array $shapes = null,
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             ?array $known = null,
             bool $named_known = false,
             ?Keys $references = null,
-            #[\SensitiveParameter]
+            #[SensitiveParameter]
             ?array $handed = null,
         ) {}
 
-        public function text(#[\SensitiveParameter] string $text, ?Report $report = null): string {}
+        public function text(#[SensitiveParameter] string $text, ?Report $report = null): string {}
 
         /** @return list<Secret> */
-        public function taken(#[\SensitiveParameter] string $text): array {}
+        public function taken(#[SensitiveParameter] string $text): array {}
 
-        public function value(#[\SensitiveParameter] mixed $value, ?Report $report = null): mixed {}
+        public function value(#[SensitiveParameter] mixed $value, ?Report $report = null): mixed {}
 
         public function stream(int $longest_line = 65536): Stream {}
+
+        /** @return array{marker: string} */
+        public function __debugInfo(): array {}
     }
 
     final class Stream
     {
         public readonly Report $report;
 
-        public function push(#[\SensitiveParameter] string $piece): string {}
+        public function push(#[SensitiveParameter] string $piece): string {}
 
         public function finish(): string {}
+
+        /** @return array{report: Report} */
+        public function __debugInfo(): array {}
     }
 
+    /** What looks for known secrets. A dump shows how many it looks for, and none of them. */
     final class Gate
     {
-        /** @param list<string> $secrets */
-        public function __construct(#[\SensitiveParameter] array $secrets) {}
+        /**
+         * @param list<Secret|string> $secrets
+         *
+         * @throws InvalidRule
+         */
+        public function __construct(#[SensitiveParameter] array $secrets) {}
 
-        public function finds(#[\SensitiveParameter] string $text): bool {}
+        /** @return array{secrets: int} */
+        public function __debugInfo(): array {}
 
-        /** @throws \Lunarlight\Redact\Leak */
-        public function check(#[\SensitiveParameter] string $text): \Lunarlight\Redact\Checked {}
+        public function finds(#[SensitiveParameter] string $text): bool {}
 
-        /** @throws \Lunarlight\Redact\Leak */
-        public function redacted(Redactor $redactor, #[\SensitiveParameter] string $text): \Lunarlight\Redact\Checked {}
+        /** @throws Leak */
+        public function check(#[SensitiveParameter] string $text): Checked {}
+
+        /** @throws Leak */
+        public function redacted(Redactor $redactor, #[SensitiveParameter] string $text): Checked {}
     }
 
     final class Alike
@@ -174,16 +194,16 @@ namespace Lunarlight\Native\Redact {
         /**
          * @return ?list<string>
          *
-         * @throws \TypeError where a value is no JSON the engine reads
+         * @throws TypeError where a value is no JSON the engine reads
          */
-        public function difference(#[\SensitiveParameter] mixed $held, #[\SensitiveParameter] mixed $taken): ?array {}
+        public function difference(#[SensitiveParameter] mixed $held, #[SensitiveParameter] mixed $taken): ?array {}
     }
 
     final class Spelling
     {
-        public static function of(string $spelling, #[\SensitiveParameter] string $value): string {}
+        public static function of(string $spelling, #[SensitiveParameter] string $value): string {}
 
         /** @return list<string> */
-        public static function spellings(#[\SensitiveParameter] string $value, bool $either_case): array {}
+        public static function spellings(#[SensitiveParameter] string $value, bool $either_case): array {}
     }
 }

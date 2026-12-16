@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use DateTimeImmutable;
-use Lunarlight\Native\Redact\Redactor;
 use Lunarlight\Native\Trace\Answer;
 use Lunarlight\Native\Trace\Endpoint;
 use Lunarlight\Native\Trace\Export;
@@ -17,6 +16,7 @@ use Lunarlight\Native\Trace\TraceparentError;
 use Lunarlight\Native\Trace\Tracer;
 use Lunarlight\Native\Trace\TraceState;
 use Lunarlight\Native\Trace\TraceStateError;
+use Lunarlight\Redact\Redactor;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Input;

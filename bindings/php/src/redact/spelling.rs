@@ -9,8 +9,8 @@ use crate::failure::refused;
 
 /// One way a text carries a value, by its name in every language.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Redact\\Spelling")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Redact\\Spelling")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Spelling;
 
 #[php_impl]

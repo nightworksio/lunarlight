@@ -1,15 +1,10 @@
-//! `Lunarlight\Native\Redact\…` and `Lunarlight\Redact\…`: the component,
-//! over the bridge's `redact`.
+//! `Lunarlight\Redact\…`: the component, over the bridge's `redact`.
 //!
 //! `Keys`, `Shape`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike` and
 //! `Spelling` take and give what the crate's types of the same names do.
 //! A rule that cannot be made is an `InvalidRule`, of the same kind in every
 //! language, a value of more values than are read a `TooMany`, and a text
 //! the gate finds a secret in a `Leak`; one it finds none in is `Checked`.
-//!
-//! `TooMany`, `InvalidRule`, `Leak`, `Checked` and `Checksum` are named
-//! `Lunarlight\Redact\…`, as an application catches and names them
-//! whichever build it runs.
 //!
 //! `Keys` and `Shape` hold what the bridge's rules write of them, and a
 //! redactor is made of those rules. A value a redactor knows, and one a
@@ -78,8 +73,8 @@ fn invalid(failure: Failure) -> PhpException {
 /// The keys whose value is removed whatever it contains, as the pieces of
 /// the bridge's rules, in the order they were put together.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Redact\\Keys")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Redact\\Keys")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Keys(Vec<Value>);
 
 impl Keys {
@@ -138,8 +133,8 @@ impl Keys {
 
 /// Text that only a credential is written as, as a pattern.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Redact\\Shape")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Redact\\Shape")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Shape {
     /// The shape as the bridge's rules write it.
     rule: Value,
@@ -226,8 +221,8 @@ impl Shape {
 
 /// Which rule fired, and how often.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Redact\\Report")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Redact\\Report")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(implements(ce = ce::countable, stub = "\\Countable"))]
 #[php(implements(ce = json_serializable, stub = "\\JsonSerializable"))]
 pub struct Report(BTreeMap<String, u64>);

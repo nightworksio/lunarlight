@@ -75,13 +75,6 @@ use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\PluralRules;
 use Lunarlight\Named\Budget;
 use Lunarlight\Named\Nearest;
-use Lunarlight\Native\Redact\Alike;
-use Lunarlight\Native\Redact\Gate;
-use Lunarlight\Native\Redact\Keys;
-use Lunarlight\Native\Redact\Redactor;
-use Lunarlight\Native\Redact\Report;
-use Lunarlight\Native\Redact\Shape;
-use Lunarlight\Native\Redact\Spelling;
 use Lunarlight\Native\Trace;
 use Lunarlight\Native\Webhook\BotFramework;
 use Lunarlight\Native\Webhook\IdTokenRules;
@@ -94,6 +87,13 @@ use Lunarlight\Native\Webhook\Sent;
 use Lunarlight\Native\Webhook\Signer;
 use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Problem;
+use Lunarlight\Redact\Alike;
+use Lunarlight\Redact\Gate;
+use Lunarlight\Redact\Keys;
+use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Report;
+use Lunarlight\Redact\Shape;
+use Lunarlight\Redact\Spelling;
 use Lunarlight\Redact\TooMany;
 use Lunarlight\Schedule;
 use Lunarlight\Secret\Secret;
@@ -467,7 +467,7 @@ final class NothingPrintsTest extends TestCase
                 return $report;
             }, self::SHOWN],
             Redactor::class => [static fn(): object => new Redactor(known: ['token' => self::SECRET]), self::SHOWN],
-            'Lunarlight\\Native\\Redact\\Stream' => [static function (): object {
+            'Lunarlight\\Redact\\Stream' => [static function (): object {
                 $stream = new Redactor(known: ['token' => self::SECRET])->stream();
                 $stream->push('half of ' . substr(self::SECRET, 0, 12));
 

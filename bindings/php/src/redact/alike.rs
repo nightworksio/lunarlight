@@ -18,8 +18,8 @@ const DEEPEST: usize = 127;
 
 /// Which values are held to their shape alone.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Redact\\Alike")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Redact\\Alike")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Alike(bridge::Alike);
 
 #[php_impl]
