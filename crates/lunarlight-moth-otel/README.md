@@ -73,17 +73,70 @@ application, which then measures how long each request took in the
 histogram `http.server.request.duration`, in seconds, as HTTP's
 semantic conventions name it, told by its method, its route's template
 and its status: never by its path, whose values may be a credential.
-A native process serves `Meter::prometheus` for a Prometheus server
-to scrape, and any host sends `Meter::flush` to a collector.
+Any host sends `Meter::flush` to a collector.
+
+`Scraped::prometheus` mounts a `GET` route that answers
+`Meter::prometheus`, the meter's text for a Prometheus server to
+scrape, as `text/plain; version=0.0.4`, which no cache keeps. The text
+names the application's routes and how much each is asked, so the route
+is answered only past a guard the application chooses, as doctor's
+report is, and has no form without one. It is counted from when the
+meter started whatever its temporality, so a scrape takes nothing an
+export would send.
+
+```rust
+use std::sync::Arc;
+
+use http::StatusCode;
+use lunarlight_moth::{App, Extract, Incoming, TestHost};
+use lunarlight_moth_otel::{Metered, Metering, Scraped, Temporality};
+use lunarlight_redact::Redactor;
+use lunarlight_testkit::{FakeClock, answered};
+
+/// The application's guard: a request on its scraper's network alone.
+struct Scraper;
+
+impl<C> Extract<C> for Scraper {
+    type Refused = StatusCode;
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        match incoming.headers().get("x-scraper") {
+            Some(value) if value == "yes" => Ok(Self),
+            _ => Err(StatusCode::NOT_FOUND),
+        }
+    }
+}
+
+let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+let redactor = Redactor::builder().build()?;
+let meter = Metering::new("notes", redactor, Temporality::Cumulative).start(clock.clone());
+let app = App::new(())
+    .metered(&meter, clock)
+    .get("/notes/{id}", || async { "a note" })?
+    .prometheus::<Scraper>("/metrics", &meter)?;
+let host = answered(TestHost::start(app))??;
+
+let note = http::Request::get("/notes/7").header("host", "localhost").body(Vec::new())?;
+answered(host.answer(note))?;
+let scrape = http::Request::get("/metrics")
+    .header("host", "localhost")
+    .header("x-scraper", "yes")
+    .body(Vec::new())?;
+let scraped = answered(host.answer(scrape))?;
+assert_eq!(scraped.status(), 200);
+assert!(String::from_utf8(scraped.body().clone())?.contains("http_route=\"/notes/{id}\""));
+```
 
 ## What is here
 
 - `Traced` and `Trace`: an application traced, what it holds sent
   once it has answered, and the trace a handler takes.
-- `Metered`: an application measured.
+- `Metered`: an application measured, and `Scraped`: its meter
+  answered to a Prometheus server's scrape.
 - What they are built of, from `lunarlight_trace`: `Tracing`,
   `Tracer`, `Span` of a `Kind` and a `Status`, `SpanContext`,
-  `Endpoint`, `Counts`, `Limits`, `Metering` and `Meter`.
+  `Endpoint`, `Counts`, `Limits`, `Metering`, `Temporality`
+  and `Meter`.
 
 ## Sending what is held
 

@@ -834,8 +834,17 @@ credential is a `Secret`, and nothing prints one.
   between two invocations; and a native process each second, and once more
   as it stops. Where the host goes on, what is due is sent; where it may
   stop once it is done, all that is held.
-- **Metrics.** Counters and histograms, as Prometheus text natively and
-  through Analytics Engine on Workers.
+- **Metrics.** Counters and histograms of `trace`'s `Meter`, each
+  attribute through `redact`. `moth-otel`'s `Metered` measures how long
+  each request took in the histogram `http.server.request.duration`, in
+  seconds, told by its method, its route's template and its status, and
+  never by its path. `Scraped::prometheus` mounts a `GET` route, usually
+  `/metrics`, that answers the meter as Prometheus' text, version 0.0.4,
+  which no cache keeps, to a request a guard the application chooses
+  lets past, as `App::doctor` is: the text names the routes and how much
+  each is asked. It is counted from when the meter started whatever its
+  temporality, so a scrape takes nothing an export sends. Any host sends
+  the meter to a collector over OTLP.
 - **An audit log.** Who did what to what, kept in the store.
 
 ## The contract
