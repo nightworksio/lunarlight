@@ -6,10 +6,13 @@ The ports of `lunarlight-crypto` carried out with the host's WebCrypto,
 `WebCrypto` signs, verifies, seals, agrees secrets and seals push
 messages as every implementation of the ports does, byte for byte where
 the port writes out its bytes: the same signature where an algorithm
-draws nothing, and the same sealed value for the same nonce. The work is
-the host's, done in its own native code, so a Worker carries no AES, no
-RSA and no ECDSA of its own, and its module stays small: what it does
-carry, in Rust, is what WebCrypto lacks, which the section below names.
+draws nothing, and the same sealed value for the same nonce.
+
+The work is the host's, done in its own native code, so a Worker carries
+no AES, no RSA and no ECDSA of its own, and its module stays small: what
+it does carry, in Rust, is what WebCrypto lacks, which the section below
+names.
+
 It exists on `wasm32-unknown-unknown`, beside the JavaScript host whose
 WebCrypto it calls: anywhere else this crate is empty, and
 `lunarlight-crypto-native` or `lunarlight-crypto-rustcrypto` carries the
@@ -110,7 +113,7 @@ attestation.
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.

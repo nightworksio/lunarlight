@@ -4,10 +4,13 @@
 //! `WebCrypto` signs, verifies, seals, agrees secrets and seals push
 //! messages as every implementation of the ports does, byte for byte where
 //! the port writes out its bytes: the same signature where an algorithm
-//! draws nothing, and the same sealed value for the same nonce. The work is
-//! the host's, done in its own native code, so a Worker carries no AES, no
-//! RSA and no ECDSA of its own, and its module stays small: what it does
-//! carry, in Rust, is what WebCrypto lacks, which the section below names.
+//! draws nothing, and the same sealed value for the same nonce.
+//!
+//! The work is the host's, done in its own native code, so a Worker carries
+//! no AES, no RSA and no ECDSA of its own, and its module stays small: what
+//! it does carry, in Rust, is what WebCrypto lacks, which the section below
+//! names.
+//!
 //! It exists on `wasm32-unknown-unknown`, beside the JavaScript host whose
 //! WebCrypto it calls: anywhere else this crate is empty, and
 //! `lunarlight-crypto-native` or `lunarlight-crypto-rustcrypto` carries the
