@@ -192,7 +192,7 @@ export class Rules {
         keys: readonly Entry[],
         shapes: readonly Compiled[],
         named: boolean,
-        spared: Spared = new Spared(undefined, []),
+        spared: Spared,
     ) {
         if (!standsAlone(marker)) {
             throw new RuleError(

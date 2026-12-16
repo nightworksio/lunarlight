@@ -14,7 +14,11 @@ import {
     shapes,
 } from '../src/index.ts';
 import { READINGS, Rules } from '../src/rules.ts';
+import { Spared } from '../src/spared.ts';
 import { joined, known, utf8 } from './texts.ts';
+
+/** Rules that spare nothing. */
+const unspared = new Spared(undefined, []);
 
 const standard = new Redactor();
 
@@ -604,7 +608,7 @@ test('a named marker already there is a wall, and one of a marker of its own is 
 });
 
 test('a line left after the last reading is written as the marker', () => {
-    const rules = new Rules('[X]', [{ value: 'hunter2', name: 'DB' }], [], [], true);
+    const rules = new Rules('[X]', [{ value: 'hunter2', name: 'DB' }], [], [], true, unspared);
     const written = rules.redacted(utf8('hunter2 and more'), READINGS, new Map());
     expect(written).toEqual(utf8('[X]'));
 });

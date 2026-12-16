@@ -181,7 +181,8 @@ export class Spared {
             return [];
         }
         const names: Range[] = [];
-        for (let at = 0; at < text.length; at++) {
+        // Each `[` is where a marker may open.
+        for (let at = text.indexOf(0x5b); at >= 0; at = text.indexOf(0x5b, at + 1)) {
             if (!has(text, OPENING, at)) {
                 continue;
             }

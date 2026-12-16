@@ -3,8 +3,12 @@ import { expect, test, vi } from 'vitest';
 import { LONGEST_EDGE, RUN } from '../src/block.ts';
 import { Redactor, shapes } from '../src/index.ts';
 import { READINGS, Rules } from '../src/rules.ts';
+import { Spared } from '../src/spared.ts';
 import { Compiled } from '../src/shape.ts';
 import { chunks, joined, known, streamed, together, utf8, whole } from './texts.ts';
+
+/** Rules that spare nothing. */
+const unspared = new Spared(undefined, []);
 
 test('a credential is removed wherever the text is cut', () => {
     const redactor = new Redactor({ known: known('one\ntwo\nthree', 'hunter2') });
@@ -155,6 +159,7 @@ test('a stream holds back the lines of a body an end could run back over, and no
         [],
         shapes.map((shape) => new Compiled(shape)),
         false,
+        unspared,
     );
     const full = 'QUJD'.repeat(16);
     const held = (text: string, open?: { before: number }) =>
@@ -170,7 +175,7 @@ test('a stream holds back the lines of a body an end could run back over, and no
     expect(held(`${full}\n${full}\n1 ${full}\n${full}\n`, { before: 0 })).toBe(130);
     expect(held(`${full}\n${full}\n`, { before: 0 })).toBe(130);
     expect(held(`${full}\n${full}\n`, undefined)).toBe(0);
-    const none = new Rules('[X]', [], [], [], false);
+    const none = new Rules('[X]', [], [], [], false, unspared);
     expect(none.heldBack(utf8(`${full}\n`), 65, undefined)).toBe(65);
 });
 
@@ -248,6 +253,7 @@ test('the last reading takes each line in which something starts, wherever it is
         [],
         shapes.map((shape) => new Compiled(shape)),
         false,
+        unspared,
     );
     const last = (text: string) =>
         together([rules.reading(utf8(text), READINGS, {}, new Map()) ?? new Uint8Array()]);
@@ -257,7 +263,7 @@ test('the last reading takes each line in which something starts, wherever it is
 });
 
 test('a reading that finds nothing but markers answers nothing', () => {
-    const rules = new Rules('[X]', [], [], [], false);
+    const rules = new Rules('[X]', [], [], [], false, unspared);
     expect(rules.reading(utf8('a [X] b'), 0, {}, new Map())).toBeUndefined();
     expect(rules.reading(utf8(''), 0, {}, new Map())).toBeUndefined();
 });

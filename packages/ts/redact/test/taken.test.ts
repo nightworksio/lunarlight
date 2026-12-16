@@ -4,10 +4,14 @@ import { expect, test } from 'vitest';
 import { Redactor, shapes } from '../src/index.ts';
 import { listed } from '../src/keys.ts';
 import { Rules } from '../src/rules.ts';
+import { Spared } from '../src/spared.ts';
 import { Compiled } from '../src/shape.ts';
 import { type Mark, Places, shownWith } from '../src/taken.ts';
 import { parts } from './rust.ts';
 import { joined, known, utf8 } from './texts.ts';
+
+/** Rules that spare nothing. */
+const unspared = new Spared(undefined, []);
 
 const mark = (start: number, end: number, taken: boolean): Mark => ({
     start,
@@ -136,6 +140,7 @@ test('the text with a marker for each range taken is the redacted text', () => {
         listed({ sets: ['credentials'] }),
         shapes.map((shape) => new Compiled(shape)),
         false,
+        unspared,
     );
     const firsts = ['', ...parts()];
     for (const first of firsts) {
