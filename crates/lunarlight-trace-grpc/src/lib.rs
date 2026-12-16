@@ -2,14 +2,17 @@
 //! client of HTTP/2 over tokio and rustls that sends what
 //! `lunarlight-trace` writes for its `Encoding::Grpc`.
 //!
-//! `lunarlight-trace` writes an export over gRPC as it writes any other:
-//! a request of `lunarlight_http`'s, its body a gRPC frame of protobuf,
-//! sent through the `Http` port. What it takes of the answer is what
-//! gRPC says in the answer's trailers, `grpc-status` and `grpc-message`,
-//! which no client of HTTP/1.1 hands back. [`Grpc`] is the client that
-//! does: it speaks HTTP/2, and hands back an answer's trailers among its
-//! headers, so a tracer, a meter and a logger send through it as they send
-//! through any other client.
+//! `lunarlight-trace` writes an export over gRPC as it writes any other: a
+//! request of `lunarlight_http`'s, its body a gRPC frame of protobuf, sent
+//! through the `Http` port.
+//!
+//! What it takes of the answer is what gRPC says in the answer's trailers,
+//! `grpc-status` and `grpc-message`, which no client of HTTP/1.1 hands
+//! back.
+//!
+//! [`Grpc`] is the client that does: it speaks HTTP/2, and hands back an
+//! answer's trailers among its headers, so a tracer, a meter and a logger
+//! send through it as they send through any other client.
 //!
 //! ```no_run
 //! use lunarlight_native::Accepting;
