@@ -6,11 +6,12 @@ which are sent again.
 A run that probes a service sends as fast as its loop turns, and a loop
 that goes wrong sends without end. `Pace` holds the requests of a run
 to a `Rate`, and refuses them once its `Budget` is spent, in front
-of any `Http`. `AtOnce` holds them to so many
-under way at once, `Retrying` sends one again where it failed in a
-way that may pass, and `Breaking` stops asking a service that keeps
-failing. Where a request may go is the egress policy's to say; these say
-how fast, how many and how often.
+of any `Http`.
+
+`AtOnce` holds them to so many under way at once, `Retrying` sends
+one again where it failed in a way that may pass, and `Breaking` stops
+asking a service that keeps failing. Where a request may go is the
+egress policy's to say; these say how fast, how many and how often.
 
 What is here:
 
@@ -64,11 +65,12 @@ nothing.
 A request that is sent again is sent through the rest each time, so
 `Retrying` goes outside: `Retrying::new(Breaking::new(AtOnce::new(
 Egress::new(Pace::new(client, …), resolver, policy), most), clock, kept,
-trip), clock, timer, retry)`. Each sending is then let through or
-refused by the breaker and counted by it, takes a place, is checked by
-the policy, waits its turn and counts against the budget; a request
-waiting to be sent again holds no place, and one the breaker refuses
-takes none and spends nothing.
+trip), clock, timer, retry)`.
+
+Each sending is then let through or refused by the breaker and counted
+by it, takes a place, is checked by the policy, waits its turn and counts
+against the budget. A request waiting to be sent again holds no place,
+and one the breaker refuses takes none and spends nothing.
 
 ## A pace per host
 
