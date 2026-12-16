@@ -374,6 +374,12 @@ fn a_file_written_again_reads_back_as_it_was_read() {
             "[Src] @lead\nends\\\n!gone\nkept @k\n",
             "[Src] @lead\nends\\\n[Src]\n!gone\nkept @k\n",
         ),
+        // A section with no rule before one with rules keeps its heading.
+        (
+            Forge::GitLab,
+            "[Empty]\n[Src]\nx @a\n",
+            "[Empty]\n[Src]\nx @a\n",
+        ),
     ] {
         let read = Codeowners::read(forge, text).unwrap();
         assert_eq!(read.write(), written, "{forge}");
