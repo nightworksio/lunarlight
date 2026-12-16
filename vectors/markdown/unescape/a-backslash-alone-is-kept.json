@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "unescape/a-backslash-alone-is-kept",
+  "input": {
+    "text": "\\"
+  },
+  "expect": {
+    "ok": "\\"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "unescape/a-reference-is-left-as-written",
+  "input": {
+    "text": "\\&amp; &amp; &#42; \\&#42;"
+  },
+  "expect": {
+    "ok": "&amp; &amp; &#42; &#42;"
+  }
+}

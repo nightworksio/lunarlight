@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "unescape/a-backslash-read-escapes-nothing-after-it",
+  "input": {
+    "text": "\\\\* \\\\\\* \\\\\\\\"
+  },
+  "expect": {
+    "ok": "\\* \\* \\\\"
+  }
+}

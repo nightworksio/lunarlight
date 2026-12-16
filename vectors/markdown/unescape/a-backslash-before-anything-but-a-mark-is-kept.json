@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "unescape/a-backslash-before-anything-but-a-mark-is-kept",
+  "input": {
+    "text": "\\a \\Z \\1 \\ \\\t\\\n\\é \\＠ \\“ \\😀"
+  },
+  "expect": {
+    "ok": "\\a \\Z \\1 \\ \\\t\\\n\\é \\＠ \\“ \\😀"
+  }
+}

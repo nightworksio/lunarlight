@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "unescape/empty-text",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": ""
+  }
+}
