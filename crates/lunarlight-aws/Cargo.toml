@@ -32,10 +32,10 @@ lunarlight-json.workspace = true
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
+# The host a URL names, read as the client that sends the request reads it.
+lunarlight-url.workspace = true
 # The hash an HMAC signs with.
 sha2.workspace = true
-# The host a URL names, read as the client that sends the request reads it.
-url.workspace = true
 # The keys derived from the secret access key are credentials for a day.
 zeroize.workspace = true
 

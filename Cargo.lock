@@ -1829,10 +1829,10 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-url",
  "serde",
  "serde_json",
  "sha2",
- "url",
  "zeroize",
 ]
 
