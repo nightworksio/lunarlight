@@ -232,9 +232,9 @@ pub(super) const ROWS: &[Component] = &[
         },
     ),
     // Signing, verifying and sealing with ring or aws-lc-rs, for a native
-    // process. Both build C and assembly of their own, which no wasm32
-    // target has a compiler for, so it is no core crate and is built off
-    // wasm32 alone. What neither library carries out it hands to
+    // process, and with ring for a WASI one. AWS-LC builds for no wasm32
+    // target, so it is no core crate; wasm.sh builds its `Ring` for both of
+    // WASI's targets. What neither library carries out it hands to
     // `crypto-rustcrypto`, an adapter of its own layer.
     Component {
         siblings: &["lunarlight-crypto-rustcrypto"],
