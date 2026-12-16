@@ -130,11 +130,15 @@ fn debug_names_the_kind_and_not_the_value() {
             "token".to_owned(),
             Value::Text("hunter2".to_owned()),
         )]),
+        inline(&[("secret", Value::Text("hunter2".to_owned()))]),
     ]
     .iter()
     .map(|value| format!("{value:?}"))
     .collect::<Vec<_>>();
-    assert_eq!(shown, ["Text", "Integer", "Bool", "List", "Table"]);
+    assert_eq!(
+        shown,
+        ["Text", "Integer", "Bool", "List", "Table", "Inline"]
+    );
 }
 
 /// A table of `entries`, in their order, for the tests of this module and
@@ -146,6 +150,14 @@ pub(in crate::toml) fn table(entries: &[(&str, Value)]) -> Value {
             .map(|(key, value)| ((*key).to_owned(), value.clone()))
             .collect(),
     )
+}
+
+/// An inline table of `entries`, in their order.
+pub(in crate::toml) fn inline(entries: &[(&str, Value)]) -> Value {
+    let Value::Table(entries) = table(entries) else {
+        unreachable!("a table is made of the entries");
+    };
+    Value::Inline(entries)
 }
 
 #[test]
@@ -218,5 +230,76 @@ fn a_key_held_twice_is_named_by_its_path_within_the_value() {
     assert_eq!(
         deep.repeated(),
         Some(vec!["1".to_owned(), "t".to_owned(), "k".to_owned()])
+    );
+}
+
+#[test]
+fn an_inline_table_is_written_in_braces_wherever_it_goes() {
+    let one = Value::Integer(1);
+    assert_eq!(inline(&[]).written(false), "{}");
+    assert_eq!(
+        inline(&[("secret", Value::Text("NAME".to_owned()))]).written(true),
+        "{ secret = \"NAME\" }"
+    );
+    // It is never a section, and nor is a list of them.
+    let sections = |value: &Value| {
+        let mut out = String::new();
+        value.sections(&mut vec!["a".to_owned()], "\n", &mut out);
+        out
+    };
+    for value in [
+        inline(&[("k", one.clone())]),
+        Value::List(vec![inline(&[])]),
+        Value::List(vec![table(&[]), inline(&[])]),
+    ] {
+        assert!(!value.sectioned(), "{value:?}");
+        assert_eq!(sections(&value), "");
+    }
+    // Within a table written as sections, it is a line of its key.
+    let held = table(&[
+        ("write", inline(&[("token", one.clone())])),
+        ("routes", Value::List(vec![inline(&[("id", one.clone())])])),
+    ]);
+    assert_eq!(
+        sections(&held),
+        "[a]\nwrite = { token = 1 }\nroutes = [{ id = 1 }]\n"
+    );
+    // A key held twice is named as in any table.
+    assert_eq!(
+        Value::List(vec![inline(&[("k", one.clone()), ("k", one.clone())])]).repeated(),
+        Some(vec!["0".to_owned(), "k".to_owned()])
+    );
+    assert_eq!(inline(&[("k", one)]).repeated(), None);
+}
+
+#[test]
+fn an_inline_table_says_what_a_table_of_its_keys_says() {
+    let one = Value::Integer(1);
+    let entries = [("a", one.clone()), ("b", table(&[("c", one.clone())]))];
+    assert_eq!(inline(&entries), table(&entries));
+    assert_eq!(table(&entries), inline(&entries));
+    assert_eq!(inline(&entries), inline(&entries));
+    assert_ne!(inline(&entries), inline(&entries[..1]));
+    assert_ne!(inline(&entries), table(&entries[1..]));
+    assert_ne!(inline(&[]), Value::List(Vec::new()));
+    // Every other kind is equal to its own kind alone, holding the same.
+    let kinds = [
+        Value::Text("1".to_owned()),
+        one.clone(),
+        Value::Bool(true),
+        Value::List(vec![one]),
+        table(&[]),
+    ];
+    for (index, mine) in kinds.iter().enumerate() {
+        for (other, theirs) in kinds.iter().enumerate() {
+            assert_eq!(mine == theirs, index == other, "{mine:?} {theirs:?}");
+        }
+    }
+    assert_ne!(Value::Text("1".to_owned()), Value::Text("2".to_owned()));
+    assert_ne!(Value::Integer(1), Value::Integer(2));
+    assert_ne!(Value::Bool(true), Value::Bool(false));
+    assert_ne!(
+        Value::List(Vec::new()),
+        Value::List(vec![Value::Bool(true)])
     );
 }

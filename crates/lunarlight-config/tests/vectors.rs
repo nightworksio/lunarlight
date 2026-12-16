@@ -49,10 +49,12 @@
 //!   value or `null` for one of no type every language reads alike, a
 //!   float, a date, a time, or an array that holds one. A TOML value is
 //!   one of `{ "text" }`, `{ "integer" }`, `{ "bool" }`, `{ "list":
-//!   [<value>, …] }` and `{ "table": [{ "key", "value" }, …] }`, a
-//!   table's keys in their order; an integer is a JSON number from
-//!   -(2^53 - 1) to 2^53 - 1, which every language's JSON reader holds
-//!   exactly, and its decimal text past them.
+//!   [<value>, …] }`, `{ "table": [{ "key", "value" }, …] }`, a table's
+//!   keys in their order, and `{ "inline": [{ "key", "value" }, …] }`, a
+//!   table set in braces wherever it goes, which no file is read as; an
+//!   integer is a JSON number from -(2^53 - 1) to 2^53 - 1, which every
+//!   language's JSON reader holds exactly, and its decimal text past
+//!   them.
 //! - `toml/get/…`: `{ "text", "path" }`, and the TOML value at the path,
 //!   or `null`: a table its keys in the order the file names them, an
 //!   array of tables a list of its tables.
@@ -309,13 +311,17 @@ mod runner {
             TomlValue::List(items) => {
                 json!({ "list": items.iter().map(toml_value).collect::<Vec<_>>() })
             }
-            TomlValue::Table(entries) => json!({
-                "table": entries
-                    .iter()
-                    .map(|(key, value)| json!({ "key": key, "value": toml_value(value) }))
-                    .collect::<Vec<_>>()
-            }),
+            TomlValue::Table(entries) => json!({ "table": toml_entries(entries) }),
+            TomlValue::Inline(entries) => json!({ "inline": toml_entries(entries) }),
         }
+    }
+
+    /// A TOML table's entries, as a vector writes them.
+    fn toml_entries(entries: &[(String, TomlValue)]) -> Vec<Json> {
+        entries
+            .iter()
+            .map(|(key, value)| json!({ "key": key, "value": toml_value(value) }))
+            .collect()
     }
 
     /// The TOML value a vector writes.
@@ -339,16 +345,22 @@ mod runner {
                     .map(toml_typed)
                     .collect(),
             ),
-            "table" => TomlValue::Table(
-                held.as_array()
+            "table" | "inline" => {
+                let entries = held
+                    .as_array()
                     .expect("a table's entries")
                     .iter()
                     .map(|entry| {
                         let key = entry["key"].as_str().expect("a key").to_owned();
                         (key, toml_typed(&entry["value"]))
                     })
-                    .collect(),
-            ),
+                    .collect();
+                if kind == "inline" {
+                    TomlValue::Inline(entries)
+                } else {
+                    TomlValue::Table(entries)
+                }
+            }
             other => panic!("no TOML value {other}"),
         }
     }

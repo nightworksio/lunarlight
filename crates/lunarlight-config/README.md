@@ -24,7 +24,9 @@ the same bytes.
 - `Toml` reads a TOML file's structure as a TOML reader does, a table
   or a key defined twice refused among it, each value a `toml::Value`
   of the types every language reads alike, a whole table among them,
-  which is written as a section of its own where a header can open it.
+  which is written as a section of its own where a header can open it,
+  or in braces wherever it goes, `token = { secret = "NAME" }`, as a
+  `toml::Value::Inline`.
 
 Each of the three is edited with the edits of `lunarlight-json`'s
 session, which mean what they mean there: `set` a value the file has,

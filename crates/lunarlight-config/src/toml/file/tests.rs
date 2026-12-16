@@ -3,6 +3,7 @@ use ::toml::Value as Read;
 
 use super::*;
 
+mod forms;
 mod reader;
 mod removal;
 mod splice;
@@ -25,7 +26,7 @@ fn held(value: &Value) -> Read {
         Value::Integer(number) => Read::Integer(*number),
         Value::Bool(flag) => Read::Boolean(*flag),
         Value::List(items) => Read::Array(items.iter().map(held).collect()),
-        Value::Table(entries) => Read::Table(
+        Value::Table(entries) | Value::Inline(entries) => Read::Table(
             entries
                 .iter()
                 .map(|(key, value)| (key.clone(), held(value)))

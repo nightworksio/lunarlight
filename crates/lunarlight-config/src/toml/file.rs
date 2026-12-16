@@ -35,9 +35,11 @@ mod splice;
 ///
 /// A [`Value::Table`] is a table, and a list of tables an array of tables:
 /// where a header can open it, set or added as a section of its own, and in
-/// braces anywhere else, as [`Value`] says. A table set over one the file
-/// has keeps its header and its place, and its keys are written into it
-/// one after another, as [`insert`](Self::insert) writes a key.
+/// braces anywhere else, as [`Value`] says; a [`Value::Inline`] is a table
+/// in braces wherever it goes, `token = { secret = "NAME" }`. A table set
+/// over one the file has keeps its header and its place, and its keys are
+/// written into it one after another, as [`insert`](Self::insert) writes a
+/// key.
 ///
 /// A key the file does not have is added where a person would write it:
 ///
@@ -159,8 +161,9 @@ impl Toml {
     /// and each key of the value [`insert`](Self::insert)ed in its order.
     /// Any other value set over such a table, which no value is written
     /// over, takes it out as [`remove`](Self::remove) does, and adds the
-    /// key as [`put`](Self::put) adds it. An inline table is a value like
-    /// any other, written over in braces.
+    /// key as [`put`](Self::put) adds it, a [`Value::Inline`] among them,
+    /// which is written in braces on its key's line. An inline table is a
+    /// value like any other, written over in braces.
     ///
     /// # Errors
     ///
@@ -474,7 +477,8 @@ impl Toml {
     ///
     /// As [`set`](Self::set) where the path steps into a value of another
     /// kind, and [`Kind::Mismatch`] where it names a value that is no array,
-    /// or an array of tables and `value` is no table.
+    /// or an array of tables and `value` is no [`Value::Table`], a
+    /// [`Value::Inline`] among them, which no array of tables holds.
     pub fn push<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
         let mut steps = steps(path);
         if let Walk::Missing { .. } = self.document.walk(&steps) {

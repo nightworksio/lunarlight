@@ -9,7 +9,7 @@ use std::fmt;
 /// A float has no one spelling in every language, and a date or a time is
 /// held differently by each reader, so neither is one: reading one answers
 /// nothing, and a caller that sets one writes it as text.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub enum Value {
     /// A string, of any of TOML's four kinds.
     Text(String),
@@ -26,9 +26,41 @@ pub enum Value {
     /// Where a header can open it, a table set into a file is written as a
     /// section of its own, `[a.b]` and its keys' lines, and a list of
     /// tables as an array of tables, `[[a.b]]` for each item; anywhere
-    /// else, in an inline table or an array, in braces.
+    /// else, in an inline table or an array, in braces. A table read from a
+    /// file is always one, however the file writes it.
     Table(Vec<(String, Value)>),
+    /// A table written in braces wherever it is set, `{ key = value }`, on
+    /// the line of its key or within the value that holds it: a table its
+    /// author keeps on one line, such as `token = { secret = "NAME" }`, or a
+    /// list of them, which is an array and never an array of tables.
+    ///
+    /// It is how a table is written, and says what a [`Table`](Self::Table)
+    /// of the same keys says: the two are equal, a file is never read as
+    /// one, an inline table the file writes being a `Table` like any other,
+    /// and one set over a table that already holds its keys leaves that
+    /// table as it is written.
+    Inline(Vec<(String, Value)>),
 }
+
+impl PartialEq for Value {
+    /// Whether the two say the same: a table equal to another of the same
+    /// keys in the same order, written in braces or not.
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Text(mine), Self::Text(theirs)) => mine == theirs,
+            (Self::Integer(mine), Self::Integer(theirs)) => mine == theirs,
+            (Self::Bool(mine), Self::Bool(theirs)) => mine == theirs,
+            (Self::List(mine), Self::List(theirs)) => mine == theirs,
+            (
+                Self::Table(mine) | Self::Inline(mine),
+                Self::Table(theirs) | Self::Inline(theirs),
+            ) => mine == theirs,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Value {}
 
 impl fmt::Debug for Value {
     /// Which kind of value it is, and not what it says: a setting may be a
@@ -40,6 +72,7 @@ impl fmt::Debug for Value {
             Self::Bool(_) => "Bool",
             Self::List(_) => "List",
             Self::Table(_) => "Table",
+            Self::Inline(_) => "Inline",
         })
     }
 }
@@ -80,8 +113,10 @@ impl Value {
                 }
                 out.push(']');
             }
-            Self::Table(entries) if entries.is_empty() => out.push_str("{}"),
-            Self::Table(entries) => {
+            Self::Table(entries) | Self::Inline(entries) if entries.is_empty() => {
+                out.push_str("{}");
+            }
+            Self::Table(entries) | Self::Inline(entries) => {
                 out.push_str("{ ");
                 for (index, (step, item)) in entries.iter().enumerate() {
                     if index > 0 {
@@ -98,7 +133,8 @@ impl Value {
 
     /// Whether the value is written as sections of its own where a header
     /// can open it: a table, or a list that holds tables and nothing else,
-    /// which is an array of tables. An empty list is an array.
+    /// which is an array of tables. An empty list is an array, and so is a
+    /// list that holds an [`Inline`](Self::Inline) table.
     pub(crate) fn sectioned(&self) -> bool {
         match self {
             Self::Table(_) => true,
@@ -148,7 +184,7 @@ impl Value {
     /// its index. Nothing where every table holds each key once.
     pub(crate) fn repeated(&self) -> Option<Vec<String>> {
         let within: Vec<(String, &Self)> = match self {
-            Self::Table(entries) => {
+            Self::Table(entries) | Self::Inline(entries) => {
                 let mut seen = BTreeSet::new();
                 if let Some((step, _)) = entries.iter().find(|(step, _)| !seen.insert(step)) {
                     return Some(vec![step.clone()]);
