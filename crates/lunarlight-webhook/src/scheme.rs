@@ -149,14 +149,11 @@ impl<'a> Scheme<'a> {
     /// signs no time is the same with any.
     #[must_use]
     pub const fn tolerance(self, tolerance: SignedDuration) -> Self {
-        let seconds = tolerance.as_secs();
-        let most = MOST_TOLERANCE.as_secs();
-        let seconds = if seconds < 0 {
-            0
-        } else if seconds > most {
-            most
-        } else {
-            seconds
+        const MOST: i64 = MOST_TOLERANCE.as_secs();
+        let seconds = match tolerance.as_secs() {
+            i64::MIN..0 => 0,
+            seconds @ 0..=MOST => seconds,
+            _ => MOST,
         };
         let time = match self.time {
             Some(time) => Some(Time {
@@ -181,12 +178,10 @@ impl<'a> Scheme<'a> {
     /// refuse every delivery, and more would try more than any is tried.
     #[must_use]
     pub const fn most_signatures(self, most: usize) -> Self {
-        let most = if most == 0 {
-            1
-        } else if most > MOST_SIGNATURES {
-            MOST_SIGNATURES
-        } else {
-            most
+        let most = match most {
+            0 => 1,
+            1..=MOST_SIGNATURES => most,
+            _ => MOST_SIGNATURES,
         };
         Self {
             most_signatures: Some(most),
