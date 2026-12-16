@@ -73,7 +73,9 @@ application, which then measures how long each request took in the
 histogram `http.server.request.duration`, in seconds, as HTTP's
 semantic conventions name it, told by its method, its route's template
 and its status: never by its path, whose values may be a credential.
-Any host sends `Meter::flush` to a collector.
+Any host sends `Meter::flush` to a collector, and a Worker writes
+the points of a meter of delta points to Analytics Engine through
+`lunarlight-moth-workers`' `Analytics`.
 
 `Scraped::prometheus` mounts a `GET` route that answers
 `Meter::prometheus`, the meter's text for a Prometheus server to
