@@ -114,9 +114,12 @@ crawl = ["dep:lunarlight-crawl"]
 # sealed as a native process seals it, with aws-lc, and what aws-lc does
 # not carry, a sealed box, a secret agreed on P-256, a push message and a
 # coded body, with RustCrypto, each drawing from PHP's randomizer. The
-# claims a token makes of itself reach PHP as `json_decode` reads them.
+# claims a token makes of itself reach PHP as `json_decode` reads them. A
+# password's hash is made and checked with the crate's `password`, in
+# Argon2id, bcrypt and Qt's PBKDF2.
 crypto = [
   "dep:lunarlight-crypto",
+  "lunarlight-crypto/password",
   "dep:lunarlight-crypto-native",
   "dep:lunarlight-crypto-rustcrypto",
   "dep:lunarlight-port",

@@ -24,6 +24,7 @@ use Lunarlight\Crypto\JwsError;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\MadeError;
 use Lunarlight\Crypto\Parts;
+use Lunarlight\Crypto\PasswordError;
 use Lunarlight\Crypto\PemError;
 use Lunarlight\Crypto\Sealing;
 use Lunarlight\Crypto\SharedKey;
@@ -37,6 +38,7 @@ use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\JoseAnswers;
 use Lunarlight\Tests\Support\KeyAnswers;
+use Lunarlight\Tests\Support\PasswordAnswers;
 use Lunarlight\Tests\Support\VapidAnswers;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use Lunarlight\Tests\Support\X509Answers;
@@ -62,7 +64,6 @@ final class CryptoVectorsTest extends VectorsTestCase
     protected const array PASSED_OVER = [
         'base64/decode-into/',
         'base64url/decode-into/',
-        'password/',
         'pkcs12/',
     ];
 
@@ -112,9 +113,13 @@ final class CryptoVectorsTest extends VectorsTestCase
                 self::of($case, JoseAnswers::KINDS) => JoseAnswers::answer($case, $input),
                 self::of($case, X509Answers::KINDS) => X509Answers::answer($case, $input),
                 self::of($case, VapidAnswers::KINDS) => VapidAnswers::answer($case, $input),
+                self::of($case, PasswordAnswers::KINDS) => PasswordAnswers::answer($case, $input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
-        } catch (KeyError|CryptoError|DrawError|PemError|JwsError|X509Error|ChainError|MadeError|VapidError $refused) {
+        } catch (
+            KeyError|CryptoError|DrawError|PemError|JwsError|X509Error
+            |ChainError|MadeError|VapidError|PasswordError $refused
+        ) {
             return ['error' => $refused->kind()];
         }
     }

@@ -2,8 +2,8 @@
 //! parts every language computes alike, the encodings bytes are written
 //! in, the DER and PEM keys travel in, keys read and drawn, signatures,
 //! JSON Web Keys and tokens, X.509 certificates read, checked to roots and
-//! made, VAPID's tokens, and values sealed, agreed and opened, over the
-//! crate.
+//! made, VAPID's tokens, passwords' hashes, and values sealed, agreed and
+//! opened, over the crate.
 //!
 //! A hash, an HMAC and a digest have one answer, which every library gives,
 //! so the crate computes them itself rather than through a port, and so
@@ -42,6 +42,7 @@ mod jws;
 mod jws_error;
 mod key;
 mod made;
+mod password;
 mod pem;
 mod private;
 mod public;
@@ -69,6 +70,7 @@ pub(crate) use jws::{Compact, Jws};
 pub(crate) use jws_error::{JwsError, JwsReason};
 pub(crate) use key::SharedKey;
 pub(crate) use made::{Named, Purpose, SelfSigned};
+pub(crate) use password::{Hashing, PasswordError, PasswordHash, PasswordLimits, PasswordReason};
 pub(crate) use pem::{Pem, PemError, PemReason};
 pub(crate) use private::{Key, PrivateKey};
 pub(crate) use public::PublicKey;
@@ -99,6 +101,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<MadeReason>()
         .enumeration::<Purpose>()
         .enumeration::<VapidReason>()
+        .enumeration::<PasswordReason>()
         .class::<KeyError>()
         .class::<PemError>()
         .class::<JwsError>()
@@ -106,6 +109,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<ChainError>()
         .class::<MadeError>()
         .class::<VapidError>()
+        .class::<PasswordError>()
         .class::<CryptoError>()
         .class::<DrawError>()
         .class::<SharedKey>()
@@ -151,6 +155,9 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Subject>()
         .class::<VapidClaims>()
         .class::<Vapid>()
+        .class::<Hashing>()
+        .class::<PasswordLimits>()
+        .class::<PasswordHash>()
 }
 
 /// Registers `Hash`, whose cases answer their length and their digest,

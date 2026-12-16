@@ -356,6 +356,23 @@ final class NoTraceShowsTest extends TestCase
                     self::SECRET,
                 ))->certificates(),
             ],
+            'a password hash that is no form' => [
+                static fn(): mixed => Crypto\PasswordHash::read(self::SECRET),
+            ],
+            'a password bcrypt does not read' => [
+                static fn(): mixed => Crypto\PasswordHash::salted(
+                    Crypto\Hashing::bcrypt(4)->belowFloor(),
+                    new Secret(self::SECRET . "\0"),
+                    str_repeat("\x01", Crypto\PasswordHash::SALT_LENGTH),
+                ),
+            ],
+            'a salt no hash is made with' => [
+                static fn(): mixed => Crypto\PasswordHash::salted(
+                    Crypto\Hashing::bcrypt(4)->belowFloor(),
+                    new Secret('a'),
+                    self::SECRET,
+                ),
+            ],
             'a VAPID key of another curve' => [
                 static fn(): mixed => Crypto\VapidKey::of(
                     Crypto\PrivateKey::ed25519(new Secret(str_pad(self::SHOWN, 32, '.'), 'VAPID_KEY')),

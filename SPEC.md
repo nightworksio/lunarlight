@@ -451,7 +451,8 @@ checked, a key drawn, and a value sealed, agreed and opened by
 `crypto-native` and `crypto-rustcrypto`, and DER, PEM, a JWK, a JWK set,
 a JWS, a COSE key and an X.509 certificate read and written by the
 crate's own readers and writers, a chain of certificates checked by its
-own rules.
+own rules, and a VAPID token signed and a password's hash made and
+checked as the crate does both.
 
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.

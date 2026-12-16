@@ -487,3 +487,11 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `VapidError` of its `VapidReason`; `Vapid::token()` signs a token with
   aws-lc into a `Secret`, and `Vapid::authorization()` writes the header
   that carries it as a `SecretText`.
+- It answers `password/` too. `Hashing::argon2id()`, `bcrypt()` and
+  `qtPbkdf2Sha512()` make a way of hashing from the crate's parameters,
+  held to the floor: `PasswordHash::make()` and `salted()` refuse one
+  below it with a `PasswordError` of `below_floor`, unless it is made
+  through `belowFloor()`. `PasswordHash::read()` reads any of the three
+  forms within `PasswordLimits`; a hash is held as a secret, its dump
+  showing how it was made, its written form a `Secret`, and a password,
+  a salt and a hash's text are `SensitiveParameter`s.

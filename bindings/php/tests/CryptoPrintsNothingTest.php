@@ -221,6 +221,24 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(static fn() => new Crypto\Check([])->verify([])),
                 self::SHOWN,
             ],
+            // A password's hash is made of a password and holds its salt and its hash; how it is
+            // made and the bounds it is read within are no secret.
+            Crypto\Hashing::class => [static fn(): object => Crypto\Hashing::bcrypt(4), self::SHOWN],
+            Crypto\PasswordLimits::class => [static fn(): object => new Crypto\PasswordLimits(), self::SHOWN],
+            Crypto\PasswordHash::class => [
+                static fn(): object => Crypto\PasswordHash::salted(
+                    Crypto\Hashing::bcrypt(4)->belowFloor(),
+                    new Secret(self::SECRET, 'PASSWORD'),
+                    self::AUTH,
+                ),
+                self::SHOWN,
+            ],
+            Crypto\PasswordError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => Crypto\PasswordHash::read(self::SECRET),
+                ),
+                self::SHOWN,
+            ],
             // A VAPID key holds a private key and shows its public half and the private half's
             // redaction; a contact and claims are what every token says in the clear.
             Crypto\VapidKey::class => [
