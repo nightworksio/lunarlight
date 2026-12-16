@@ -195,6 +195,11 @@ fn a_refusal_says_what_it_is_about_and_the_issuers_keys_are_checked_alone() {
 fn an_instant_is_written_in_rfc_3339() {
     assert_eq!(instant(NOW).unwrap().as_second(), 1_767_225_600);
     assert_eq!(instant("yesterday").unwrap_err().kind, "request");
+    let unread = verified(
+        &request(&json!({ "vendor": "stripe", "now": "yesterday" })),
+        b"",
+    );
+    assert_eq!(unread.unwrap_err().kind, "request");
 }
 
 /// A delivery Stripe signed, which is identified and accepted until

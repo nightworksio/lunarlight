@@ -51,7 +51,6 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, JwkSet};
 use lunarlight_webhook::Refused;
 use lunarlight_webhook::openid::{ALGORITHMS, BotFramework, Rules};
@@ -85,7 +84,7 @@ struct Presented {
     fewest_rsa_bits: Option<u64>,
     #[serde(default)]
     claims: BTreeMap<String, String>,
-    now: Timestamp,
+    now: At,
 }
 
 /// Which claims a token has to carry, as the rules' constructors say.
@@ -194,7 +193,7 @@ fn stated(request: &str, secrets: &[&Secret]) -> Result<Stated, Failure> {
         token,
         jwks: presented.jwks,
         rules,
-        clock: At(presented.now),
+        clock: presented.now,
     })
 }
 
@@ -266,7 +265,7 @@ struct Framed {
     cloud: Option<String>,
     app_id: String,
     channel: String,
-    now: Timestamp,
+    now: At,
 }
 
 /// Checks the token the Bot Framework sent with the delivery `request`
@@ -290,7 +289,7 @@ pub fn check_bot_framework(request: &str, secrets: &[&Secret]) -> Result<IdToken
         .map_err(|refused| refusal(&refused))?;
     let headers = arrived(framed.headers, secrets)?;
     let verifier = verifier();
-    let clock = At(framed.now);
+    let clock = framed.now;
     let checked = cloud.verify(&verifier, &headers, &framed.app_id, &keys, &clock);
     at_once(checked, |refused| refusal(&refused)).map(IdToken)
 }

@@ -88,6 +88,7 @@
 
 #[cfg(feature = "webhook-id-token")]
 mod id_token;
+mod rfc3339;
 #[cfg(feature = "webhook-sign")]
 mod sign;
 
@@ -126,9 +127,22 @@ pub(crate) fn verifier() -> RustCrypto<()> {
     RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
 }
 
+/// What a request is refused with where a time it names is not an instant.
+const UNWRITTEN: &str = "the time is not written in RFC 3339";
+
 /// The instant a request names, as a check reads the time: a host hands
 /// over the time it read from its own clock.
 pub(crate) struct At(pub(crate) Timestamp);
+
+/// An instant is read from its text as `rfc3339` reads it.
+impl<'de> Deserialize<'de> for At {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        rfc3339::read(&text)
+            .map(Self)
+            .ok_or_else(|| serde::de::Error::custom(UNWRITTEN))
+    }
+}
 
 impl Clock for At {
     fn now(&self) -> Timestamp {
@@ -146,7 +160,7 @@ struct Delivery {
     headers: Vec<(String, Written)>,
     #[serde(default)]
     keys: Vec<Given>,
-    now: Timestamp,
+    now: At,
     tolerance: Option<f64>,
     most_signatures: Option<f64>,
     method: Option<String>,
@@ -204,7 +218,7 @@ struct Pushed {
     audience: String,
     email: String,
     issuers: Option<Vec<String>>,
-    now: Timestamp,
+    now: At,
 }
 
 /// The names of the vendors in the catalogue, as JSON.
@@ -242,7 +256,7 @@ pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verifie
             })
         })
         .collect::<Result<_, Failure>>()?;
-    let (crypto, clock) = (verifier(), At(delivery.now));
+    let (crypto, clock) = (verifier(), delivery.now);
     let verified = match delivery.method.as_deref().zip(delivery.url.as_deref()) {
         Some((method, url)) => {
             let sent = Sent::new(method, url);
@@ -377,7 +391,7 @@ pub fn verify_token(request: &str, secrets: &[&Secret]) -> Result<Verified, Fail
     if pushed.issuers.is_some() {
         expected.issuers = &issuers;
     }
-    let (crypto, clock) = (verifier(), At(pushed.now));
+    let (crypto, clock) = (verifier(), pushed.now);
     at_once(
         openid::verify(&crypto, &headers, &keys, &expected, &clock),
         |refused| refusal(&refused),
@@ -633,8 +647,7 @@ fn timed(name: &str) -> Result<Timing, Failure> {
 ///
 /// A [`Failure`] of kind `request` where it writes none.
 fn instant(text: &str) -> Result<Timestamp, Failure> {
-    text.parse()
-        .map_err(|_| Failure::new(Failure::REQUEST, "the time is not written in RFC 3339"))
+    rfc3339::read(text).ok_or_else(|| Failure::new(Failure::REQUEST, UNWRITTEN))
 }
 
 #[cfg(test)]

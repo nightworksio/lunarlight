@@ -15,7 +15,6 @@
 //! It is the `webhook-sign` feature, apart from `webhook`, so that a build
 //! that only verifies carries no signer and no reader of private keys.
 
-use jiff::Timestamp;
 use lunarlight_crypto::PrivateKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_rand::{Random, RandomError};
@@ -33,7 +32,7 @@ struct Signing {
     vendor: Option<String>,
     scheme: Option<Own>,
     key: Sending,
-    at: Timestamp,
+    at: super::At,
     id: Option<String>,
     method: Option<String>,
     url: Option<String>,
@@ -60,7 +59,7 @@ enum Sending {
 pub fn sign(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<String, Failure> {
     let signing: Signing = read(request)?;
     let scheme = chosen(signing.vendor.as_deref(), signing.scheme.as_ref())?;
-    let mut outgoing = Outgoing::new(body, signing.at);
+    let mut outgoing = Outgoing::new(body, signing.at.0);
     if let Some(id) = &signing.id {
         outgoing = outgoing.id(id);
     }

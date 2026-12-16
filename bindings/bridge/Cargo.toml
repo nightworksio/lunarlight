@@ -99,8 +99,6 @@ webhook = [
   # A key, a token and what a token is checked against are secret handles.
   "secret",
   "dep:jiff",
-  # The instants a request names are read straight into jiff's types.
-  "jiff/serde",
   # The instant a request names, as a check reads the time.
   "dep:lunarlight-clock",
   # The keys a token is checked with, read as a JWK set, and the algorithms
