@@ -3,28 +3,15 @@
 // the crate's own tests.
 import { describe, expect, test } from 'vitest';
 
-import { ConfigError, Toml, TOML_MOST_DEPTH, TomlValue } from '../src/index.ts';
+import { Toml, TOML_MOST_DEPTH, TomlValue } from '../src/index.ts';
+
+import { put, refusal } from './edits.ts';
 
 const int = (value: number): TomlValue => TomlValue.integer(BigInt(value));
 const txt = (value: string): TomlValue => TomlValue.text(value);
 const yes = TomlValue.bool(true);
 const table = (...entries: [string, TomlValue][]): TomlValue => TomlValue.table(entries);
 const list = (...items: TomlValue[]): TomlValue => TomlValue.list(items);
-
-/** `text` with `value` put at `path`, which reads back as `value`; set there, the same or refused. */
-function put(text: string, path: readonly string[], value: TomlValue): string {
-    const file = Toml.read(text);
-    file.put(path, value);
-    expect(file.get(path)?.equals(value)).toBe(true);
-    const set = Toml.read(text);
-    try {
-        set.set(path, value);
-        expect(set.text).toBe(file.text);
-    } catch (error) {
-        expect(error instanceof ConfigError && error.kind).toBe('no_path');
-    }
-    return file.text;
-}
 
 /** `text` with `value` pushed onto `path`, which reads back as its last item. */
 function pushed(text: string, path: readonly string[], value: TomlValue): string {
@@ -40,24 +27,6 @@ function cleared(text: string, path: readonly string[]): string {
     file.clear(path);
     expect(file.get(path)?.equals(table())).toBe(true);
     return file.text;
-}
-
-/** What `edit` of `text` is refused for: its kind, its byte and its path, the file as it was. */
-function refusal(
-    text: string,
-    edit: (file: Toml) => void,
-): [string, number | undefined, readonly string[]] {
-    const file = Toml.read(text);
-    try {
-        edit(file);
-    } catch (error) {
-        expect(file.text).toBe(text);
-        if (error instanceof ConfigError) {
-            return [error.kind, error.at, error.path ?? []];
-        }
-        throw error;
-    }
-    throw new Error('the edit was made');
 }
 
 describe('a TOML table', () => {

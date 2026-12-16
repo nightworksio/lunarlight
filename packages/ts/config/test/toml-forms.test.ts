@@ -5,45 +5,14 @@ import { describe, expect, test } from 'vitest';
 
 import { ConfigError, Limits, Toml, TomlValue } from '../src/index.ts';
 
+import { put, refusal } from './edits.ts';
+
 const int = (value: number): TomlValue => TomlValue.integer(BigInt(value));
 const txt = (value: string): TomlValue => TomlValue.text(value);
 const table = (...entries: [string, TomlValue][]): TomlValue => TomlValue.table(entries);
 const inline = (...entries: [string, TomlValue][]): TomlValue => TomlValue.inline(entries);
 const list = (...items: TomlValue[]): TomlValue => TomlValue.list(items);
 const secret = (name: string): TomlValue => inline(['secret', txt(name)]);
-
-/** `text` with `value` put at `path`, which reads back as `value`; set there, the same or refused. */
-function put(text: string, path: readonly string[], value: TomlValue): string {
-    const file = Toml.read(text);
-    file.put(path, value);
-    expect(file.get(path)?.equals(value)).toBe(true);
-    const set = Toml.read(text);
-    try {
-        set.set(path, value);
-        expect(set.text).toBe(file.text);
-    } catch (error) {
-        expect(error instanceof ConfigError && error.kind).toBe('no_path');
-    }
-    return file.text;
-}
-
-/** What `edit` of `text` is refused for: its kind, its byte and its path, the file as it was. */
-function refusal(
-    text: string,
-    edit: (file: Toml) => void,
-): [string, number | undefined, readonly string[]] {
-    const file = Toml.read(text);
-    try {
-        edit(file);
-    } catch (error) {
-        expect(file.text).toBe(text);
-        if (error instanceof ConfigError) {
-            return [error.kind, error.at, error.path ?? []];
-        }
-        throw error;
-    }
-    throw new Error('the edit was made');
-}
 
 /** `text` with `comment` written above what `path` names, which reads back as `text` does. */
 function commented(text: string, path: readonly string[], comment: string): string {
