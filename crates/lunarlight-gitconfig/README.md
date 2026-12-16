@@ -6,13 +6,14 @@ Layer 1, values: git's config files read as git reads them, with no
 A program that works in a checkout asks its config what git would: where
 `origin` points, so that it knows the forge and the repository it is
 in, and who commits. Running `git config` for that needs git on the
-machine and a process for each question, and reading the file by hand
-with an INI reader gets it wrong where git's format is its own: a
-subsection in quotes is read in its case and a section's name in any,
-a value goes on past a `\` at its line's end, a `#` inside quotes is
-text, and a later setting overrides an earlier. So the file is read
-here, a character at a time as git's own reader reads it, and refused
-where git refuses it.
+machine and a process for each question.
+
+Reading the file by hand with an INI reader gets it wrong where git's
+format is its own: a subsection in quotes is read in its case and a
+section's name in any, a value goes on past a `\` at its line's end, a
+`#` inside quotes is text, and a later setting overrides an earlier. So
+the file is read here, a character at a time as git's own reader reads
+it, and refused where git refuses it.
 
 - `GitConfig::read` reads a file's text into its settings, in order:
   each `Entry` has its section and its key in lower case, its
@@ -56,12 +57,13 @@ the caller finds and reads each file.
 A config holds the URLs of remotes, and a URL may carry a token, as
 `https://user:token@host/…` does, or a header a config adds to each
 request, and a subsection is often a URL, as `[url "<base>"]` and
-`[credential "<url>"]` name one. So a `GitConfig` prints how many
-settings it has, an `Entry` its section, its key and how long its
-subsection and its value are, and an `Error` its kind and its line:
-none of them shows a subsection or a value. A value leaves only through
-`Entry::value` and `GitConfig::remote_url`, which the caller asks for
-by name.
+`[credential "<url>"]` name one.
+
+So a `GitConfig` prints how many settings it has, an `Entry` its
+section, its key and how long its subsection and its value are, and an
+`Error` its kind and its line: none of them shows a subsection or a
+value. A value leaves only through `Entry::value` and
+`GitConfig::remote_url`, which the caller asks for by name.
 
 ## Bounds
 
