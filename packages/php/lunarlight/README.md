@@ -19,19 +19,20 @@ composer require nightworksio/lunarlight
 `csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
 `jsonld` and `trace`. A component too large for one file has a file for
 each of its parts, `<component>-<part>.stub.php`: `crypto`'s are
-`crypto-hashes`, `crypto-sealing`, `crypto-keys`, `crypto-der` and
-`crypto-jose`.
-Each declares the classes the extension registers for that component under
-their final names,
+`crypto-hashes`, `crypto-sealing`, `crypto-keys`, `crypto-der`,
+`crypto-jose`, `crypto-x509`, `crypto-password`, `crypto-vapid` and
+`crypto-pkcs12`, whose classes the extension registers where its build
+carries `crypto-rustcrypto`. Each declares the classes the extension
+registers for that component under their final names,
 `Lunarlight\<Component>\`, but for those of `redact`, `webhook`,
 `statement`, `locale` and `messageformat` that are no enum, exception or
 interface, and every class of `trace`, which are under
-`Lunarlight\Native\<Component>\`. A plain value
-an object holds is a `readonly` property, which the extension serves by a
-getter; what may hold a credential is behind a method, and every parameter
-that may carry one is a `SensitiveParameter`. The extension's README lists
-each class. Besides what each stub says a method throws, any call may throw
-an `Error` saying `the library broke off where it panicked`, where the
+`Lunarlight\Native\<Component>\`. A plain value an object holds is a
+`readonly` property, which the extension serves by a getter; what may
+hold a credential is behind a method, and every parameter that may carry
+one is a `SensitiveParameter`. The extension's README lists each class.
+Besides what each stub says a method throws, any call may throw an
+`Error` saying `the library broke off where it panicked`, where the
 extension panicked, which it never does on purpose; it quotes nothing the
 panic said.
 
