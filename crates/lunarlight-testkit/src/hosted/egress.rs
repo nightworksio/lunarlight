@@ -235,6 +235,16 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         let brief = (self.client)(within)?;
         let torrent = self.get("torrent").at_most(Policy::MOST_BODY_BYTES);
         self.sent(&brief, torrent, "timed_out").await;
+        // A waiting call has no total, and what never answers and what
+        // stops between two parts are given up on at its idle all the same.
+        let Some(within) = self.within(BRIEF) else {
+            return Ok(());
+        };
+        let quiet = within.longest_wait();
+        let waiting = (self.client)(within.idle(quiet).without_total())?;
+        for path in ["silent", "stalled"] {
+            self.sent(&waiting, self.get(path), "timed_out").await;
+        }
         Ok(())
     }
 
