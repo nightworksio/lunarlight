@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use lunarlight_egress::{counted, held_to_addresses};
 use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
-use url::{Position, Url};
+use lunarlight_url::{Position, Url};
 
 /// A request in the parts `wasi:http` takes one in. It holds them with their
 /// secrets in them, so it has no `Debug`.
@@ -48,11 +48,17 @@ impl Asked {
         }
         Ok(Self {
             secure: url.scheme() == "https",
-            authority: url[Position::BeforeHost..Position::AfterPort].to_owned(),
-            path: url[Position::BeforePath..Position::AfterQuery].to_owned(),
+            // Neither run holds the login, which the URL alone shows.
+            authority: shown(&url, Position::BeforeHost..Position::AfterPort),
+            path: shown(&url, Position::BeforePath..Position::AfterQuery),
             headers,
         })
     }
+}
+
+/// The run of `url` between two places, which holds no login.
+fn shown(url: &Url, run: std::ops::Range<Position>) -> String {
+    url.slice(run).unwrap_or_default().to_owned()
 }
 
 /// `limit` in the nanoseconds a host counts in.

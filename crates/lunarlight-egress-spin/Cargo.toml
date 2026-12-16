@@ -17,7 +17,8 @@ crate-type = ["cdylib"]
 [dependencies]
 lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
-url.workspace = true
+# A request's URL cut into the authority and the path `wasi:http` takes.
+lunarlight-url.workspace = true
 
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
 wasip2.workspace = true
