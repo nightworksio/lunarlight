@@ -1,6 +1,6 @@
 {
   "component": "config",
-  "case": "toml/splice/over-a-value-taken-out-first",
+  "case": "toml/splice/over-a-value-is-refused",
   "input": {
     "text": "theme = 1\n",
     "path": [
@@ -12,6 +12,10 @@
     ]
   },
   "expect": {
-    "ok": "[theme]\nk = 1\n"
+    "ok": {
+      "error": "mismatch",
+      "at": 0,
+      "line": 1
+    }
   }
 }
