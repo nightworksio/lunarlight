@@ -11,13 +11,19 @@ batches before a push. A package's box is ticked once its batch passes.
 
 Quality comes first (the owner, 2026-12-13). An open Q box, a review finding
 and a failing check are worked before any feature box starts, and a feature
-box waits while one is open that its files touch. After them, the feature
-boxes are taken by who can adopt them: what a project that adopts from git
-today asks for first, smaller before larger; the release's own work (P4.0,
-P6.3 and P4.6) beside them; and what a project waiting for the release asks
-for beside that, so it is built by then. A box no project asks for is ranked
-among them by its size and worth. Later, after all of these: the languages
-of P6.4 to P6.11, P9.8, P9.9 and P9.73.
+box waits while one is open that its files touch.
+
+After them, the feature boxes are taken by who can adopt them:
+
+- what a project that adopts from git today asks for first, smaller before
+  larger;
+- the release's own work (P4.0, P6.3 and P4.6) beside them;
+- what a project waiting for the release asks for beside that, so it is
+  built by then.
+
+A box no project asks for is ranked among them by its size and worth.
+Later, after all of these: the languages of P6.4 to P6.11, P9.8, P9.9 and
+P9.73.
 
 Moth (P10) is ranked with the feature boxes by who can adopt it, and the
 boxes of the kit it builds on, P9.74, P9.93, P9.94, P9.96 and P9.97, are
@@ -189,11 +195,13 @@ Not now, with what would change that:
 ## P6 — More languages (agent: per item)
 
 Starts when P4.1, P4.2 and P4.4 are ticked; the release waits only for P6.3.
+
 The owner's choice: the languages come at the very end, after every other
 package; the bridge (P6.1) is in the tree. The C ABI (P6.3) is the
 exception: the release waits for P4.6, which stands on it, so it runs
 beside P4.0. Python (P6.2) is ranked with the feature boxes, for an SDK
 that needs it; P6.4 onwards waits.
+
 The owner's choices for every slice:
 
 - Each new language is a shim over the Rust engine, with no pure twin. Where
@@ -218,15 +226,17 @@ The owner's choices for every slice:
   in `agents/` before P6.2; the bridge, the C ABI and WIT belong to
   `lunarlight-bindings`.
 
-Every slice delivers, for the components it names: the shim,
-the language's package with the API of the PHP and TS packages, a runner
-that reads every file of `vectors/<component>/`, a secrets test that prints
-every type holding a credential with every printer the language has, and
-the release job for its registry. A language's first slice carries
-`redact`, `webhook` (`verify`, `verifyToken`, and `once` through the
-question loop), `statement`, `messageformat` and `locale`. `doctor`,
-`cassette`, `problem` and `egress`'s address check come in one later slice
-that serves every language at once.
+Every slice delivers, for the components it names: the shim, the language's
+package with the API of the PHP and TS packages, a runner that reads every
+file of `vectors/<component>/`, a secrets test that prints every type
+holding a credential with every printer the language has, and the release
+job for its registry.
+
+A language's first slice carries `redact`, `webhook` (`verify`,
+`verifyToken`, and `once` through the question loop), `statement`,
+`messageformat` and `locale`. `doctor`, `cassette`, `problem` and
+`egress`'s address check come in one later slice that serves every
+language at once.
 
 - [x] **P6.1 `bridge`** (agent: `lunarlight-bindings`). `bindings/bridge`,
       `lunarlight-bridge`: the JSON-and-bytes surface lifted out of
@@ -350,10 +360,12 @@ Each item has at least two users among the projects that build on
 Lunarlight, or one project that writes it in several languages. Several
 copies inside one project earn a place too when they build on a component
 Lunarlight has: they land as a module of that component, Rust only until
-another language asks. The first two items come before the first push, and
-P8.1 is taken now, ahead of every new component, because two projects wait
-on it; the rest are taken as agents free up, in the order below, side by
-side where their files are disjoint.
+another language asks.
+
+The first two items come before the first push, and P8.1 is taken now,
+ahead of every new component, because two projects wait on it; the rest
+are taken as agents free up, in the order below, side by side where their
+files are disjoint.
 
 - [x] **P8.1 Shared dependencies at the versions the users hold, and the
       licence by its id.** (agent: `lunarlight-architect`, M) `jiff` 1.0,
