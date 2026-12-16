@@ -33,8 +33,18 @@ fn weekday(day: i64) -> PhpResult<Weekday> {
 #[php(name = "Lunarlight\\Schedule\\Days")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Days(lunarlight_schedule::Days);
+
+/// Sunday alone, which PHP never makes of a final class of an extension
+/// with no constructor. It is neither no day nor every day, so that
+/// `Days::none()` or `Days::every()` answering this in its place would be
+/// told apart.
+impl Default for Days {
+    fn default() -> Self {
+        Self(lunarlight_schedule::Days::of([Weekday::Sunday]))
+    }
+}
 
 #[php_impl]
 impl Days {
