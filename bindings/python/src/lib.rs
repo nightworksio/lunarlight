@@ -4,12 +4,14 @@
 //!
 //! Every engine is reached through `lunarlight-bridge`, the surface of JSON
 //! and bytes that every binding is a layer over, and this crate is the glue
-//! between it and Python, built with `pyo3` against the stable ABI of
+//! between it and Python. It is built with `pyo3` against the stable ABI of
 //! Python 3.11 (abi3): one wheel for each platform serves every Python from
-//! 3.11 on. What crosses is text, bytes, numbers and the objects the
-//! bridge hands out, and each package under `packages/python` builds its
-//! own typed values from what it is answered, in one place. No value of a
-//! host is read here.
+//! 3.11 on.
+//!
+//! What crosses is text, bytes, numbers and the objects the bridge hands
+//! out, and each package under `packages/python` builds its own typed
+//! values from what it is answered, in one place. No value of a host is
+//! read here.
 //!
 //! Each component is behind a feature of its name, as in the bridge:
 //!
@@ -36,9 +38,9 @@
 //!   over, and with `webhook-sign`, signing a delivery as its vendor would.
 //!
 //! `secret` is not carried: a secret is a value of Python's own, which the
-//! `lunarlight-secret` package holds, and its value crosses only where an
+//! `lunarlight-secret` package holds. Its value crosses only where an
 //! engine reads it, as text in a list handed beside the request, whose JSON
-//! names it by its place, `{ "secret": 0 }`: the module holds it as the
+//! names it by its place, `{ "secret": 0 }`. The module holds it as the
 //! bridge's secret handle from there, and no credential is written into
 //! JSON.
 //!
@@ -48,35 +50,43 @@
 //! for text and JSON and `bytes` for bytes, and answers what it answers:
 //! `str`, `bytes`, a number, a flag, `None` where the bridge answers
 //! nothing, or an object of this module, which holds the bridge's own and
-//! is used from any thread. Its names are the bridge's: a function of a
-//! component is named `<component>_<function>`, and a class by the bridge's
-//! type.
+//! is used from any thread.
+//!
+//! Its names are the bridge's: a function of a component is named
+//! `<component>_<function>`, and a class by the bridge's type.
 //!
 //! A call that fails raises `Failure`, whose one argument is the failure as
 //! JSON, `{ "kind", "message", "detail" }`: its kind, the name the vectors
 //! expect and every language shares; its message, which names no secret it
 //! was given; and its detail, what else it says, from which a package
-//! builds its own error. The bridge's kinds `request`, of what was handed
-//! in wrong, and `unanswered` are joined by `fault`, of a call that broke
-//! off where the library panicked, which no code of it does on purpose: the
-//! panic is caught at the boundary, which it cannot cross, and told with
-//! words that quote nothing it said.
+//! builds its own error.
+//!
+//! The bridge's kinds `request`, of what was handed in wrong, and
+//! `unanswered` are joined by `fault`, of a call that broke off where the
+//! library panicked, which no code of it does on purpose: the panic is
+//! caught at the boundary, which it cannot cross, and told with words that
+//! quote nothing it said.
 //!
 //! # The question loop
 //!
 //! An operation that may ask the host, writing a message with the
 //! application's own functions, accepting a delivery once or releasing
-//! it, answers its answer, or a `Task` where it asks. The package reads
-//! the task's `question`, JSON that names the port and the call, asks
-//! the application's port, and hands the answer, `{ "ok": … }` or
-//! `{ "error": "<kind>" }`, to the task's `answer`, which answers as the
-//! operation did: the answer, or the next task. A task is answered once. A
-//! Python host can be called back, and the one port read at once and never
-//! awaited, the clock of the values learned, is a function the package
-//! hands over, which reads the milliseconds since the Unix epoch. A trace
-//! is told the time with each call that reads it, and handed the random
-//! bytes each span's ids are drawn from as it is begun, as the bridge has
-//! a host do, so the package reads its clock and its source itself.
+//! it, answers its answer, or a `Task` where it asks.
+//!
+//! The package reads the task's `question`, JSON that names the port and
+//! the call, asks the application's port, and hands the answer,
+//! `{ "ok": … }` or `{ "error": "<kind>" }`, to the task's `answer`, which
+//! answers as the operation did: the answer, or the next task. A task is
+//! answered once.
+//!
+//! A Python host can be called back, and the one port read at once and
+//! never awaited, the clock of the values learned, is a function the
+//! package hands over, which reads the milliseconds since the Unix epoch.
+//!
+//! A trace is told the time with each call that reads it, and handed the
+//! random bytes each span's ids are drawn from as it is begun, as the
+//! bridge has a host do, so the package reads its clock and its source
+//! itself.
 //!
 //! # Versions
 //!
