@@ -68,11 +68,11 @@ export function assertingFormats(schema: Schema): Schema {
 export function holds(format: string, text: string, pattern: number): boolean | undefined {
     switch (format) {
         case 'date-time':
-            return whole(text, (cursor) => cursor.date() && cursor.eat('T') && cursor.time());
+            return dateTimeIn(text);
         case 'date':
-            return whole(text, (cursor) => cursor.date());
+            return dateIn(text);
         case 'time':
-            return whole(text, (cursor) => cursor.time());
+            return timeIn(text);
         case 'duration':
             return duration(text);
         case 'email':
@@ -107,110 +107,68 @@ export function holds(format: string, text: string, pattern: number): boolean | 
     }
 }
 
-/** Whether `read` reads the whole of `text`. */
-function whole(text: string, read: (cursor: Cursor) => boolean): boolean {
-    const cursor = new Cursor(text);
-    return read(cursor) && cursor.done();
+/** RFC 3339's `full-date`: a year, a month and a day, each of ASCII's digits alone. */
+const DATES = /^(\d{4})-(\d{2})-(\d{2})$/u;
+
+/**
+ * RFC 3339's `full-time`: an hour, a minute and a second, a fraction where one is written, and the
+ * offset from UTC, `Z` or a sign, hours and minutes. Its letters are in either case.
+ */
+const TIMES = /^(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|([+-])(\d{2}):(\d{2}))$/u;
+
+/** Whether `text` is a `full-date` of a day there is. */
+function dateIn(text: string): boolean {
+    return matched(DATES.exec(text), dayOf);
 }
 
-/** A text read a character at a time, by the grammar of RFC 3339's dates and times. */
-class Cursor {
-    readonly #text: string;
-    #at = 0;
+/** Whether `text` is a `full-time` of a time there is. */
+function timeIn(text: string): boolean {
+    return matched(TIMES.exec(text), timeOf);
+}
 
-    constructor(text: string) {
-        this.#text = text;
-    }
+/**
+ * Whether `text` is a `date-time`: a `full-date`, which is ten characters long, a `T` in either
+ * case, and a `full-time`.
+ */
+function dateTimeIn(text: string): boolean {
+    return 'Tt'.includes(text.charAt(10)) && dateIn(text.slice(0, 10)) && timeIn(text.slice(11));
+}
 
-    /** Whether all of it is read. */
-    done(): boolean {
-        return this.#at === this.#text.length;
-    }
+/** Whether `found` matched, and `read` takes the groups it holds. */
+function matched(
+    found: RegExpExecArray | null,
+    read: (groups: readonly (string | undefined)[]) => boolean,
+): boolean {
+    return found !== null && read(found.slice(1));
+}
 
-    /** The next character, read where it is `character`, or its ASCII letter in lower case. */
-    eat(character: string): boolean {
-        const next = this.#text[this.#at];
-        if (next !== character && next !== character.toLowerCase()) {
-            return false;
-        }
-        this.#at += 1;
-        return true;
-    }
+/** The number the group at `index` of `groups` writes, or 0 where it is not written. */
+function numberAt(groups: readonly (string | undefined)[], index: number): number {
+    return Number(groups[index] ?? 0);
+}
 
-    /** The number the next `count` digits write, of ASCII's digits alone, or -1. */
-    number(count: number): number {
-        const digits = this.#text.slice(this.#at, this.#at + count);
-        if (!/^\d+$/u.test(digits) || digits.length !== count) {
-            return -1;
-        }
-        this.#at += count;
-        return Number(digits);
-    }
+/** Whether the year, month and day `groups` holds are a day of that month. */
+function dayOf(groups: readonly (string | undefined)[]): boolean {
+    const day = numberAt(groups, 2);
+    return day >= 1 && day <= daysIn(numberAt(groups, 0), numberAt(groups, 1));
+}
 
-    /** `full-date`: a year, a month and a day of that month. */
-    date(): boolean {
-        const year = this.number(4);
-        const month = this.eat('-') ? this.number(2) : -1;
-        const day = this.eat('-') ? this.number(2) : -1;
-        return year >= 0 && day >= 1 && day <= daysIn(year, month);
+/**
+ * Whether the hour, minute and second `groups` holds, then the sign, hours and minutes of the
+ * offset, are a time. A second of 60 is a leap second, which UTC adds after 23:59:59 alone, so it
+ * is taken where the time less its offset is 23:59. An offset of `Z` writes none of its three, and
+ * is 0.
+ */
+function timeOf(groups: readonly (string | undefined)[]): boolean {
+    const [hour, minute, second, hours, minutes] = [0, 1, 2, 4, 5].map((index) =>
+        numberAt(groups, index),
+    ) as [number, number, number, number, number];
+    if (hour > 23 || minute > 59 || second > 60 || hours > 23 || minutes > 59) {
+        return false;
     }
-
-    /**
-     * `full-time`: an hour, a minute and a second, its fraction, and its offset from UTC. A second of
-     * 60 is a leap second, which UTC adds after 23:59:59 alone, so it is taken where the time less
-     * its offset is 23:59.
-     */
-    time(): boolean {
-        const hour = this.number(2);
-        const minute = this.eat(':') ? this.number(2) : -1;
-        const second = this.eat(':') ? this.number(2) : -1;
-        if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 60) {
-            return false;
-        }
-        if (!this.fraction()) {
-            return false;
-        }
-        const offset = this.offset();
-        if (offset === undefined) {
-            return false;
-        }
-        const day = 24 * 60;
-        return (
-            second !== 60 || (((hour * 60 + minute - offset) % day) + day) % day === 23 * 60 + 59
-        );
-    }
-
-    /** A second's fraction, where one is written: a `.` and at least one digit. */
-    fraction(): boolean {
-        if (!this.eat('.')) {
-            return true;
-        }
-        if (this.number(1) < 0) {
-            return false;
-        }
-        while (this.number(1) >= 0) {
-            // Every digit of the fraction is read.
-        }
-        return true;
-    }
-
-    /** The offset from UTC in minutes, `Z` or a sign, hours and minutes, or `undefined`. */
-    offset(): number | undefined {
-        if (this.eat('Z')) {
-            return 0;
-        }
-        const sign = this.#text[this.#at];
-        if (sign !== '+' && sign !== '-') {
-            return undefined;
-        }
-        this.#at += 1;
-        const hours = this.number(2);
-        const minutes = this.eat(':') ? this.number(2) : -1;
-        if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
-            return undefined;
-        }
-        return (sign === '+' ? 1 : -1) * (hours * 60 + minutes);
-    }
+    const offset = (groups[3] === '-' ? -1 : 1) * (hours * 60 + minutes);
+    const day = 24 * 60;
+    return second !== 60 || (((hour * 60 + minute - offset) % day) + day) % day === 23 * 60 + 59;
 }
 
 /**
@@ -225,19 +183,21 @@ function duration(text: string): boolean {
     }
     const rest = upper.slice(1);
     const at = rest.indexOf('T');
-    const date = units(at < 0 ? rest : rest.slice(0, at));
-    const time = at < 0 ? '' : units(rest.slice(at + 1));
-    if (
-        date === undefined ||
-        time === undefined ||
-        (at >= 0 && (time === '' || !'HMS'.includes(time)))
-    ) {
+    const timed = at >= 0;
+    const date = units(timed ? rest.slice(0, at) : rest);
+    if (date === undefined) {
         return false;
     }
-    if (date === 'W') {
-        return at < 0;
+    if (timed) {
+        const time = units(rest.slice(at + 1));
+        if (time === undefined || time === '' || !'HMS'.includes(time)) {
+            return false;
+        }
     }
-    return date === '' ? at >= 0 : 'YMD'.includes(date);
+    if (date === 'W') {
+        return !timed;
+    }
+    return date === '' ? timed : 'YMD'.includes(date);
 }
 
 /** The letters of `part`, a run of numbers each with a letter after it, or nothing. */
@@ -247,7 +207,7 @@ function units(part: string): string | undefined {
     for (const character of part) {
         if (character >= '0' && character <= '9') {
             digits += 1;
-        } else if (character >= 'A' && character <= 'Z' && digits > 0) {
+        } else if ('YMWDHS'.includes(character) && digits > 0) {
             letters += character;
             digits = 0;
         } else {

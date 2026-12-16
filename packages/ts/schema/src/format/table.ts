@@ -18,14 +18,19 @@ export class Runs {
     static read(words: readonly string[]): Runs {
         const runs: [number, number][] = [];
         for (const word of words) {
-            const dash = word.indexOf('-');
-            const from = point(dash < 0 ? word : word.slice(0, dash));
-            const to = point(dash < 0 ? word : word.slice(dash + 1));
-            if (from !== undefined && to !== undefined) {
+            const ends = word.split('-');
+            const from = point(String(ends[0]));
+            const to = point(String(ends.at(-1)));
+            if (ends.length <= 2 && from !== undefined && to !== undefined) {
                 runs.push([from, to]);
             }
         }
         return new Runs(runs);
+    }
+
+    /** The set that holds nothing. */
+    static none(): Runs {
+        return new Runs([]);
     }
 
     /** The runs it holds, for its tests. */
@@ -71,9 +76,9 @@ const READ: { tables?: Tables } = {};
 /** What the file says. */
 export class Tables {
     /** The characters RFC 5892 derives as PVALID. */
-    pvalid: Runs = Runs.read([]);
+    pvalid: Runs = Runs.none();
     /** The combining marks a U-label may hold, which none begins with. */
-    marks: Runs = Runs.read([]);
+    marks: Runs = Runs.none();
     readonly bidis: [Bidi, Runs][] = [];
     readonly joinings: [Joining, Runs][] = [];
     readonly scripts: [string, Runs][] = [];
@@ -93,8 +98,8 @@ export class Tables {
     static read(written: string): Tables {
         const tables = new Tables();
         for (const line of written.split('\n')) {
-            const [name = '', ...words] = line.split(' ');
-            tables.#line(name, words);
+            const [name, ...words] = line.split(' ');
+            tables.#line(String(name), words);
         }
         return tables;
     }

@@ -21,8 +21,9 @@ const PAST = 2 ** 32;
  */
 export function decode(text: string): number[] | undefined {
     const at = text.lastIndexOf('-');
-    const basic = at < 0 ? '' : text.slice(0, at);
-    const encoded = at < 0 ? text : text.slice(at + 1);
+    // Without a hyphen, `at` is -1: nothing is basic, and the whole is encoded.
+    const basic = text.slice(0, Math.max(at, 0));
+    const encoded = text.slice(at + 1);
     if (!/^[\u0000-\u007f]*$/u.test(basic)) {
         return undefined;
     }
@@ -71,9 +72,10 @@ function variable(
             return undefined;
         }
         value += digit * weight;
-        // A weight past 32 bits is refused here, before it is read again, as the crate refuses it
-        // when it is reached: the digit after it is read first, or is none.
-        if (value >= PAST || weight >= PAST) {
+        // The weight passes 32 bits only after a digit has carried the value past them, as each
+        // digit that goes on is at least the threshold the weight was last multiplied after, so
+        // the value alone is held below 2^32, as the crate holds both.
+        if (value >= PAST) {
             return undefined;
         }
         const t = threshold(k, bias);
@@ -108,7 +110,7 @@ export function encode(codes: readonly number[]): string | undefined {
     let handled = basic;
     while (handled < codes.length) {
         const least = codes.reduce(
-            (low, code) => (code >= n && code < low ? code : low),
+            (low, code) => (code >= n ? Math.min(low, code) : low),
             Number.POSITIVE_INFINITY,
         );
         delta += (least - n) * (handled + 1);

@@ -55,10 +55,9 @@ export function hostname(text: string): boolean {
  */
 export function idnHostname(text: string): boolean {
     // A label's A-label is at least as long as it is in characters, so a text of more characters
-    // than a name holds, or a label of more than a label holds, is refused before any label is
-    // read, and reading one never takes more than the few characters DNS takes. A character is at
-    // most two units of UTF-16.
-    if (text.length > 2 * MOST_BYTES || points(text).length > MOST_BYTES) {
+    // than a name holds is refused before any label is read, and reading one never takes more than
+    // the few characters DNS takes.
+    if (points(text).length > MOST_BYTES) {
         return false;
     }
     const written: string[] = [];
@@ -68,14 +67,10 @@ export function idnHostname(text: string): boolean {
             continue;
         }
         const characters = points(label);
-        const encoded =
-            characters.length <= MOST_LABEL_BYTES && uLabel(characters)
-                ? encode(characters)
-                : undefined;
-        if (encoded === undefined) {
+        if (!uLabel(characters)) {
             return false;
         }
-        written.push(ACE + encoded);
+        written.push(ACE + String(encode(characters)));
     }
     return hostname(written.join('.'));
 }
@@ -83,21 +78,19 @@ export function idnHostname(text: string): boolean {
 /**
  * The domain of a mailbox with SMTPUTF8 (RFC 6531, section 3.3): each label past ASCII a U-label
  * whose A-label DNS takes, and, where a label is written right to left, every label held to the
- * Bidi rule. Its ASCII labels are SMTP's, which the caller reads.
+ * Bidi rule. Its ASCII labels are SMTP's, which the caller reads, as it holds the whole domain to
+ * the 255 bytes SMTP takes before any label is read here.
  */
 export function idnDomain(domain: string): boolean {
     const labels: number[][] = [];
     for (const label of domain.split('.')) {
         const characters = points(label);
-        if (!ascii(label)) {
-            // A label longer than DNS takes is refused before it is read.
-            const encoded =
-                characters.length <= MOST_LABEL_BYTES && uLabel(characters)
-                    ? encode(characters)
-                    : undefined;
-            if (encoded === undefined || ACE.length + encoded.length > MOST_LABEL_BYTES) {
-                return false;
-            }
+        if (
+            !ascii(label) &&
+            (!uLabel(characters) ||
+                ACE.length + String(encode(characters)).length > MOST_LABEL_BYTES)
+        ) {
+            return false;
         }
         labels.push(characters);
     }
@@ -115,7 +108,9 @@ export function aLabel(label: string): number[] | undefined {
     if (characters === undefined || encode(characters) !== encoded) {
         return undefined;
     }
-    return characters.some((code) => code >= 0x80) && uLabel(characters) ? characters : undefined;
+    return !ascii(String.fromCodePoint(...characters)) && uLabel(characters)
+        ? characters
+        : undefined;
 }
 
 /**
@@ -145,17 +140,15 @@ export function uLabel(label: readonly number[]): boolean {
  * rather than once for each such character.
  */
 interface Holds {
-    /** Whether it holds an Arabic-Indic digit, and an extended one. */
-    readonly arabicIndic: boolean;
-    readonly extended: boolean;
+    /** Whether it holds an Arabic-Indic digit and an extended one both, which neither takes. */
+    readonly mixedDigits: boolean;
     /** Whether it holds a character of Hiragana, Katakana or Han. */
     readonly kana: boolean;
 }
 
 function holdsOf(tables: Tables, label: readonly number[]): Holds {
     return {
-        arabicIndic: label.some((code) => code >= 0x660 && code <= 0x669),
-        extended: label.some((code) => code >= 0x6f0 && code <= 0x6f9),
+        mixedDigits: label.some(arabicIndic) && label.some(extendedArabicIndic),
         kana: label.some((code) =>
             ['Hiragana', 'Katakana', 'Han'].some((script) => tables.script(code, script)),
         ),
@@ -191,13 +184,20 @@ function contextual(
     if (code === 0x30fb) {
         return holds.kana;
     }
-    if (code >= 0x660 && code <= 0x669) {
-        return !holds.extended;
-    }
-    if (code >= 0x6f0 && code <= 0x6f9) {
-        return !holds.arabicIndic;
+    if (arabicIndic(code) || extendedArabicIndic(code)) {
+        return !holds.mixedDigits;
     }
     return false;
+}
+
+/** Whether `code` is an ARABIC-INDIC DIGIT, from zero to nine. */
+function arabicIndic(code: number): boolean {
+    return code >= 0x660 && code <= 0x669;
+}
+
+/** Whether `code` is an EXTENDED ARABIC-INDIC DIGIT, from zero to nine. */
+function extendedArabicIndic(code: number): boolean {
+    return code >= 0x6f0 && code <= 0x6f9;
 }
 
 /**
@@ -235,20 +235,32 @@ export function normalized(tables: Tables, label: readonly number[]): boolean {
             }
         }
     }
-    for (let end = 1; end < decomposed.length; end += 1) {
-        for (let at = end; at > 0; at -= 1) {
-            const before = Number(decomposed[at - 1]);
-            const here = Number(decomposed[at]);
-            const class_ = tables.class(here);
-            if (class_ === 0 || tables.class(before) <= class_) {
-                break;
-            }
-            decomposed[at - 1] = here;
-            decomposed[at] = before;
+    const composed = composedOf(tables, ordered(tables, decomposed));
+    return String.fromCodePoint(...composed) === String.fromCodePoint(...label);
+}
+
+/**
+ * `decomposed` in canonical order: each run of marks, the characters of a class other than 0,
+ * sorted by class, those of one class kept in the order they are written, as a stable sort keeps
+ * them.
+ */
+function ordered(tables: Tables, decomposed: readonly number[]): number[] {
+    const output: number[] = [];
+    let marks: number[] = [];
+    const flush = (): void => {
+        output.push(...marks.sort((one, other) => tables.class(one) - tables.class(other)));
+        marks = [];
+    };
+    for (const code of decomposed) {
+        if (tables.class(code) === 0) {
+            flush();
+            output.push(code);
+        } else {
+            marks.push(code);
         }
     }
-    const composed = composedOf(tables, decomposed);
-    return composed.length === label.length && composed.every((code, at) => code === label[at]);
+    flush();
+    return output;
 }
 
 /** `decomposed`, in canonical order, put together as NFC puts it. */
@@ -267,11 +279,6 @@ function composedOf(tables: Tables, decomposed: readonly number[]): number[] {
         }
         if (class_ === 0) {
             starter = output.length;
-        } else if (starter === undefined) {
-            // A mark before any starter composes with nothing.
-            last = 256;
-            output.push(code);
-            continue;
         }
         last = class_;
         output.push(code);

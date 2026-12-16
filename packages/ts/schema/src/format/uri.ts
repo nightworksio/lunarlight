@@ -43,12 +43,9 @@ export function reference(text: string, form: Form): boolean {
         return false;
     }
     // A relative reference's first segment holds no `:`, which would make what is before it a
-    // scheme.
-    if (
-        parts.scheme === undefined &&
-        parts.authority === undefined &&
-        /^[^/]*:/u.test(parts.path)
-    ) {
+    // scheme. `split` reads any such segment with a character before its `:` as a scheme, and a
+    // path after an authority starts with `/`, so the one left is a path that starts with `:`.
+    if (parts.scheme === undefined && parts.path.startsWith(':')) {
         return false;
     }
     return (
@@ -62,8 +59,8 @@ export function reference(text: string, form: Form): boolean {
 /** `authority`: a user, `@`, a host and a port, the user and the port each where it is written. */
 function authorityOf(authority: string, international: boolean): boolean {
     const at = authority.indexOf('@');
-    const user = at < 0 ? undefined : authority.slice(0, at);
-    const rest = at < 0 ? authority : authority.slice(at + 1);
+    const [user, rest] =
+        at < 0 ? [undefined, authority] : [authority.slice(0, at), authority.slice(at + 1)];
     if (user !== undefined && !characters(user, ':', international, false)) {
         return false;
     }
@@ -85,11 +82,11 @@ function hostAndPort(rest: string): readonly [string, string | undefined] | unde
         const colon = rest.indexOf(':');
         return colon < 0 ? [rest, undefined] : [rest.slice(0, colon), rest.slice(colon + 1)];
     }
-    const end = rest.indexOf(']');
-    if (end < 0 || !ipLiteral(rest.slice(1, end))) {
+    const parts = rest.slice(1).split(']');
+    if (parts.length !== 2 || !ipLiteral(String(parts[0]))) {
         return undefined;
     }
-    const after = rest.slice(end + 1);
+    const after = String(parts[1]);
     if (after === '') {
         return ['', undefined];
     }
@@ -98,7 +95,7 @@ function hostAndPort(rest: string): readonly [string, string | undefined] | unde
 
 /** `IP-literal`: an IPv6 address, or `v`, a version in hexadecimal, `.` and what it writes. */
 function ipLiteral(inside: string): boolean {
-    if (/^[vV]/u.test(inside)) {
+    if (inside[0]?.toLowerCase() === 'v') {
         return /^[vV][0-9A-Fa-f]+\.[A-Za-z0-9\-._~!$&'()*+,;=:]+$/u.test(inside);
     }
     return ipv6(inside);
@@ -127,27 +124,29 @@ function characters(
 
 /** Whether every character of `text` is `taken`, or a `%` and two hexadecimal digits. */
 function each(text: string, taken: (character: string) => boolean): boolean {
-    const all = Array.from(text);
-    for (let at = 0; at < all.length; at += 1) {
-        const character = String(all[at]);
-        if (character === '%') {
-            if (
-                !/^[0-9A-Fa-f]$/u.test(all[at + 1] ?? '') ||
-                !/^[0-9A-Fa-f]$/u.test(all[at + 2] ?? '')
-            ) {
+    // How many hexadecimal digits the last `%` still asks for.
+    let owed = 0;
+    for (const character of text) {
+        if (owed > 0) {
+            if (!/[0-9A-Fa-f]/u.test(character)) {
                 return false;
             }
-            at += 2;
+            owed -= 1;
+        } else if (character === '%') {
+            owed = 2;
         } else if (!taken(character)) {
             return false;
         }
     }
-    return true;
+    return owed === 0;
 }
 
-/** `unreserved`, and `iunreserved` where `international`. */
+/**
+ * `unreserved`, and `iunreserved` where `international`. Here and below, `character` is one
+ * character, so a class needs no anchors.
+ */
 function unreserved(character: string, international: boolean): boolean {
-    return /^[A-Za-z0-9\-._~]$/u.test(character) || (international && isUcschar(character));
+    return /[A-Za-z0-9\-._~]/u.test(character) || (international && isUcschar(character));
 }
 
 /** RFC 3987's `ucschar`: past ASCII, and no control, surrogate, private use or noncharacter. */
@@ -177,24 +176,18 @@ function isPrivate(character: string): boolean {
  * it has one and variables parted by commas, each a name and a prefix length or `*`.
  */
 export function template(text: string): boolean {
-    let rest = text;
-    while (rest !== '') {
-        if (rest.startsWith('{')) {
-            const end = rest.indexOf('}');
-            if (end < 0 || !expressionOf(rest.slice(1, end))) {
-                return false;
-            }
-            rest = rest.slice(end + 1);
-            continue;
-        }
-        const start = rest.indexOf('{');
-        const literal = start < 0 ? rest : rest.slice(0, start);
-        if (!literals(literal)) {
-            return false;
-        }
-        rest = start < 0 ? '' : rest.slice(start);
-    }
-    return true;
+    // Neither a literal nor an expression holds a brace, so each piece after a `{` is an
+    // expression, its one `}`, and the literal after it.
+    const [first, ...pieces] = text.split('{');
+    return (
+        literals(String(first)) &&
+        pieces.every((piece) => {
+            const [expression, ...after] = piece.split('}');
+            return (
+                after.length === 1 && expressionOf(String(expression)) && literals(String(after[0]))
+            );
+        })
+    );
 }
 
 /**
@@ -204,7 +197,7 @@ export function template(text: string): boolean {
  */
 function literals(literal: string): boolean {
     return each(literal, (character) =>
-        /^[!-~]$/u.test(character)
+        /[!-~]/u.test(character)
             ? !`"'<>\\^\`{|}`.includes(character)
             : isUcschar(character) || isPrivate(character),
     );
@@ -218,20 +211,13 @@ function expressionOf(expression: string): boolean {
 
 /** A `varspec`: a name, then `*` or `:` and a length from 1 to 9999. */
 function variable(spec: string): boolean {
-    const colon = spec.indexOf(':');
-    let name = spec;
-    if (colon >= 0) {
-        name = spec.slice(0, colon);
-        if (!/^[1-9]\d{0,3}$/u.test(spec.slice(colon + 1))) {
-            return false;
-        }
-    } else if (spec.endsWith('*')) {
-        name = spec.slice(0, -1);
+    const [head, length, ...more] = spec.split(':');
+    if (more.length > 0 || (length !== undefined && !/^[1-9]\d{0,3}$/u.test(length))) {
+        return false;
     }
-    return (
-        name !== '' &&
-        name
-            .split('.')
-            .every((part) => part !== '' && each(part, (character) => /^\w$/u.test(character)))
-    );
+    const written = String(head);
+    const name = length === undefined && written.endsWith('*') ? written.slice(0, -1) : written;
+    return name
+        .split('.')
+        .every((part) => part !== '' && each(part, (character) => /\w/u.test(character)));
 }

@@ -16,10 +16,10 @@ const DOMAIN = 255;
  * character past ASCII is taken in the local part, and a label of the domain may be a U-label.
  */
 export function email(text: string, international: boolean): boolean {
-    const at = text.lastIndexOf('@');
-    if (at < 0) {
+    if (!text.includes('@')) {
         return false;
     }
+    const at = text.lastIndexOf('@');
     const local = text.slice(0, at);
     const domain = text.slice(at + 1);
     return (
@@ -44,10 +44,13 @@ function localPart(local: string, international: boolean): boolean {
         );
 }
 
-/** `atext` (RFC 5322, section 3.2.3), and past ASCII with SMTPUTF8. */
+/**
+ * `atext` (RFC 5322, section 3.2.3), and past ASCII with SMTPUTF8. `character` is one character, so
+ * the class needs no anchors.
+ */
 function atext(character: string, international: boolean): boolean {
     return (
-        /^[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~]$/u.test(character) || (international && !ascii(character))
+        /[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~]/u.test(character) || (international && !ascii(character))
     );
 }
 
@@ -56,23 +59,22 @@ function atext(character: string, international: boolean): boolean {
  * them, and past ASCII with SMTPUTF8.
  */
 function quotedContent(quoted: string, international: boolean): boolean {
-    const characters = Array.from(quoted);
-    for (let at = 0; at < characters.length; at += 1) {
-        const character = String(characters[at]);
-        let taken: boolean;
-        if (character === '\\') {
-            at += 1;
-            taken = /^[ -~]$/u.test(String(characters[at]));
-        } else if (character === '"') {
-            taken = false;
-        } else {
-            taken = /^[ -~]$/u.test(character) || (international && !ascii(character));
-        }
-        if (!taken) {
+    // Whether the character before was a `\` that quotes this one.
+    let quoting = false;
+    for (const character of quoted) {
+        const printable = /[ -~]/u.test(character);
+        if (quoting) {
+            quoting = false;
+            if (!printable) {
+                return false;
+            }
+        } else if (character === '\\') {
+            quoting = true;
+        } else if (character === '"' || !(printable || (international && !ascii(character)))) {
             return false;
         }
     }
-    return true;
+    return !quoting;
 }
 
 /**
@@ -80,7 +82,7 @@ function quotedContent(quoted: string, international: boolean): boolean {
  * literal of another tag needs the tag registered with IANA, and none is.
  */
 function literal(domain: string): boolean {
-    if (domain.length < 2 || !domain.startsWith('[') || !domain.endsWith(']')) {
+    if (!domain.startsWith('[') || !domain.endsWith(']')) {
         return false;
     }
     const inner = domain.slice(1, -1);
