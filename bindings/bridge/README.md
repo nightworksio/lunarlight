@@ -100,8 +100,10 @@ client asked to send a request. A host that cannot be called back, as
 a C caller or a module with no imports cannot, answers it in a loop
 instead.
 An operation that may ask answers a `Step`: `Step::Done` with its
-answer or its failure, or `Step::Asks` with a `Task`. The task's `Task::question` is JSON that names the port, the
-call of it, and what the call is given:
+answer or its failure, or `Step::Asks` with a `Task`, in a build
+that carries a component that asks: `cassette`, `egress`,
+`messageformat` or `webhook`. The task's `Task::question` is JSON that
+names the port, the call of it, and what the call is given:
 
 ```text
 { "port": "seen", "call": "insert", "id": "stripe:…", "until": "2026-01-01T00:05:00Z" }
