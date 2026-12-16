@@ -21,6 +21,8 @@ accept = ["200", "206", "429", "500..=599"]
 
 # Links no runner can check, each with why. The link stays in the docs, and
 # a reader's browser opens it.
-#   opensource.org  its host answers a GitHub runner 403 for its pages,
-#                   which it serves a browser
-exclude = ['^https://opensource\.org/']
+#   opensource.org        its host answers a GitHub runner 403 for its pages,
+#                         which it serves a browser
+#   docs.plugandpay.nl    its host's Cloudflare answers any client but a
+#                         browser 403, on every page
+exclude = ['^https://opensource\.org/', '^https://docs\.plugandpay\.nl/']
