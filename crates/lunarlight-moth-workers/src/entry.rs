@@ -418,15 +418,6 @@ async fn answered(
             evented(events, response)
         }
         Some(Connection::Socket(accepted)) => upgraded(app, accepted, &response, place),
-        Some(connection) => {
-            said(
-                Some(app),
-                format_args!(
-                    "an answer holds a connection this host does not carry: {connection:?}"
-                ),
-            );
-            respond(&Unserved::Unheld.outgoing())
-        }
         None => respond(&Outgoing::from(response)),
     }
 }

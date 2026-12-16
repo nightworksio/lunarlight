@@ -11,7 +11,7 @@ use std::task::{Context, Poll};
 
 use http::{Request, Response};
 use hyper::body::{Body, Bytes, Frame, SizeHint};
-use lunarlight_moth::{App, Connection, Hold, Level, Taken, Unserved, Writing};
+use lunarlight_moth::{App, Connection, Hold, Taken, Unserved, Writing};
 use lunarlight_port::Boxed;
 use lunarlight_secret::SecretText;
 use tokio::sync::watch;
@@ -109,13 +109,6 @@ where
                 .socket
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner) = Some(Box::pin(work));
-            None
-        }
-        Some(connection) => {
-            carrying.notes.write(
-                Level::Error,
-                &format!("an answer holds a connection this host does not carry: {connection:?}"),
-            );
             None
         }
         None => None,

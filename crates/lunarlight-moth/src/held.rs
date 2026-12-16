@@ -69,7 +69,9 @@ impl Hold for Held {}
 
 /// A connection an answer holds open, which its host carries on once it has
 /// sent the answer's head.
-#[non_exhaustive]
+///
+/// It is matched whole: a host names each kind it carries, so a kind added
+/// here does not build in a host until the host carries it.
 pub enum Connection {
     /// A stream of server-sent events, written as its host's timer paces
     /// it.
