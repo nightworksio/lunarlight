@@ -5,6 +5,7 @@ An advisory or a yanked crate published today turns one job red. Every
 other check of the dependencies asks cargo deny for bans, licences and
 sources, so the same finding does not turn five jobs red and hide what they
 would have said."""
+import os
 import pathlib
 import re
 import shutil
@@ -58,7 +59,37 @@ class Lockfiles(unittest.TestCase):
             "Cargo.lock", "bindings/php/Cargo.lock", "bindings/python/Cargo.lock",
             "standalone/lunarlight-egress-fastly/Cargo.lock", "standalone/lunarlight-moth-fastly/Cargo.lock",
             "standalone/lunarlight-store-fastly-kv/Cargo.lock",
-            "packages/ts/pnpm-lock.yaml", "packages/python/uv.lock"})
+            "packages/ts/pnpm-lock.yaml", "packages/python/uv.lock", "packages/php/lunarlight/composer.lock"})
+        self.assertEqual(read["packages/php/lunarlight/composer.lock"], "composer")
+
+    def test_a_composer_lockfile_is_read_for_what_it_ships_and_for_its_tools(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / ".github/scripts").mkdir(parents=True)
+            shutil.copy(SCRIPT, root / ".github/scripts/advisories.sh")
+            for package in ["package", "examples/ci/php"]:
+                (root / package).mkdir(parents=True)
+                (root / package / "composer.lock").write_text("{}")
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            # A composer that passes what is required alone and finds an
+            # advisory in what is required for development.
+            (root / "bin").mkdir()
+            (root / "bin/composer").write_text(
+                '#!/bin/sh\necho "$*" >> "$(dirname "$0")/ran"\ncase "$*" in *--no-dev*) exit 0 ;; *) exit 1 ;; esac\n')
+            (root / "bin/composer").chmod(0o755)
+            run = subprocess.run([root / ".github/scripts/advisories.sh"], cwd=root, capture_output=True, text=True,
+                                 env={**os.environ, "PATH": f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}"})
+            self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+            self.assertEqual(sorted((root / "bin/ran").read_text().splitlines()), sorted([
+                "audit --locked --no-dev --working-dir package", "audit --locked --working-dir package",
+                "audit --locked --no-dev --working-dir examples/ci/php", "audit --locked --working-dir examples/ci/php"]))
+            errors = [line for line in run.stdout.splitlines() if line.startswith("::error")]
+            self.assertEqual(sorted(errors), sorted([
+                "::error file=package/composer.lock::advisories (tooling): package/composer.lock names a dependency "
+                "with an advisory, or one that is yanked",
+                "::error file=examples/ci/php/composer.lock::advisories (tooling): examples/ci/php/composer.lock "
+                "names a dependency with an advisory, or one that is yanked"]))
 
     def test_a_lockfile_no_reader_knows_fails_the_run(self):
         with tempfile.TemporaryDirectory() as directory:

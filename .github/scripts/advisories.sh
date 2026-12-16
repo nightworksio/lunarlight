@@ -19,9 +19,12 @@
 # apart so an advisory in what a user installs is seen first: tooling is a
 # lockfile of the fuzz targets, of a test's probe, of CI's own tools under
 # .github, of the extension's tests, or of a
-# project in examples/ci that kit.yml holds the kit to. A pnpm lockfile is read twice, for the packages'
-# own dependencies, which are shipped where the lockfile is, and for their
-# development tools. It asks the network.
+# project in examples/ci that kit.yml holds the kit to. A pnpm or a Composer
+# lockfile is read twice, for the packages' own dependencies, which are
+# shipped where the lockfile is, and for their development tools. Composer
+# reads what is required alone (--no-dev) or everything, so its second
+# reading names a shipped dependency's advisory again, as tooling. It asks
+# the network.
 #
 #   advisories.sh           read every lockfile
 #   advisories.sh --list    name each lockfile, its reader and what it is
@@ -83,7 +86,11 @@ read_one() {
       ;;
     pnpm) pnpm --dir "$directory" audit "--${3:-prod}" ;;
     npm) (cd "$directory" && npm audit --package-lock-only) ;;
-    composer) composer audit --locked --working-dir "$directory" ;;
+    composer)
+      local only=()
+      [[ "${3:-prod}" == prod ]] && only=(--no-dev)
+      composer audit --locked ${only[@]+"${only[@]}"} --working-dir "$directory"
+      ;;
     uv) (cd "$directory" && uv audit --locked) ;;
     *)
       echo "advisories: no reading is written for ${kind}" >&2
@@ -113,10 +120,11 @@ if [[ "${1:-}" == --list ]]; then
   exit 0
 fi
 
-# Each reading: a lockfile, what it is for, and for pnpm which dependencies.
+# Each reading: a lockfile, what it is for, and for pnpm and Composer which
+# dependencies.
 readings=()
 for lockfile in "${lockfiles[@]}"; do
-  if [[ "$(reader "$lockfile")" == pnpm ]]; then
+  if [[ "$(reader "$lockfile")" == pnpm || "$(reader "$lockfile")" == composer ]]; then
     readings+=("${lockfile} $(purpose "$lockfile") prod" "${lockfile} tooling dev")
   else
     readings+=("${lockfile} $(purpose "$lockfile") all")
