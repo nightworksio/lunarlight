@@ -103,8 +103,8 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
             "`supply-chian` is no tier this checks; did you mean `supply-chain`?",
         ),
         (
-            &["coverage", "--flor", "90"],
-            "`--flor` is no option of `coverage`; did you mean `--floor`?",
+            &["coverage", "--floors", "90"],
+            "`--floors` is no option of `coverage`; did you mean `--floor`?",
         ),
         (
             &["test", "--no-typos"],
