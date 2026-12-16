@@ -26,11 +26,13 @@
 //! lunarlight_moth_spin::export!(app);
 //! ```
 //!
-//! Spin makes a new instance of a component for each request and each
-//! tick, so the function runs, and the application starts, each time: a
-//! start step is cheap once it has run, as a migration that has run is one
-//! read. The host draws request ids from the machine's randomness. A
-//! component whose application could not be built or started answers
+//! Spin makes a new instance of a component for each request and each tick,
+//! so the function runs, and the application starts, each time: a start
+//! step is cheap once it has run, as a migration that has run is one read.
+//!
+//! The host draws request ids from the machine's randomness.
+//!
+//! A component whose application could not be built or started answers
 //! `503`, as `lunarlight_moth::Unserved` says, and writes why to its
 //! standard error, which Spin keeps in its log; each line passes through
 //! the application's redactor first, or one of the rules that ship where
@@ -48,10 +50,11 @@
 //!
 //! For the same reason it holds no connection: no stream of events is
 //! written after the answer, as nothing in the instance is left to publish
-//! to it, and `wasi:http` upgrades no request to a WebSocket. The function
-//! [`export!`] is handed answers an `App<C>`, which holds none, so an
-//! application with a route of `App::events` or `App::socket`, an
-//! `App<C, Held>`, fails to build as a component, as it is compiled, and
+//! to it, and `wasi:http` upgrades no request to a WebSocket.
+//!
+//! The function [`export!`] is handed answers an `App<C>`, which holds
+//! none, so an application with a route of `App::events` or `App::socket`,
+//! an `App<C, Held>`, fails to build as a component, as it is compiled, and
 //! not at its first request.
 //!
 //! # What the host hands the application
@@ -79,11 +82,13 @@
 //! [`Config::from_secrets`] reads [`DATABASE_URL`] from the component's
 //! environment: `postgres://…` or `postgresql://…` is a Postgres server,
 //! `sqlite:` and a label one of Spin's SQLite databases, and nothing at all
-//! Spin's own, `default`. `export!(app, configure)` hands that
-//! configuration to `configure`, a `fn(Config) -> Config`, before the host
-//! opens anything, so a component sets what its environment does not say:
-//! how long SQLite is waited for, the certificate authority of its own
-//! Postgres server, and how its queues are polled.
+//! Spin's own, `default`.
+//!
+//! `export!(app, configure)` hands that configuration to `configure`, a
+//! `fn(Config) -> Config`, before the host opens anything, so a component
+//! sets what its environment does not say: how long SQLite is waited for,
+//! the certificate authority of its own Postgres server, and how its queues
+//! are polled.
 //!
 //! # Its scheduled jobs and its queues
 //!
@@ -99,15 +104,20 @@
 //!
 //! Each tick runs every job the application added with `App::schedule`
 //! whose schedule fired since it last ran, then polls the queues it
-//! consumes, which `lunarlight-moth-queue`'s `queue` adds. Which job is due is kept in a table
-//! of the database, `lunarlight_cron`, so that of the instances that tick
-//! at once one runs each job. A job that fell behind runs once, for the
-//! last instant it missed; a job the table does not know yet runs from its
-//! next instant on. A queue is the table `lunarlight_queue`, which each
-//! tick polls a batch at a time, again while a whole batch was due, as
-//! many rounds as [`Polling`] allows, and which the application's start
-//! makes where it consumes a queue or was handed one. The tick answers the
-//! trigger with what broke, each by its name alone.
+//! consumes, which `lunarlight-moth-queue`'s `queue` adds.
+//!
+//! Which job is due is kept in a table of the database, `lunarlight_cron`,
+//! so that of the instances that tick at once one runs each job.
+//!
+//! A job that fell behind runs once, for the last instant it missed; a job
+//! the table does not know yet runs from its next instant on.
+//!
+//! A queue is the table `lunarlight_queue`, which each tick polls a batch
+//! at a time, again while a whole batch was due, as many rounds as
+//! [`Polling`] allows, and which the application's start makes where it
+//! consumes a queue or was handed one.
+//!
+//! The tick answers the trigger with what broke, each by its name alone.
 //!
 //! A job runs no more often than the trigger ticks, so the trigger's
 //! schedule is at least as frequent as the most frequent job's: each
