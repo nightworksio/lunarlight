@@ -8,7 +8,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 /// Each script the command carries, by its name in `.github/scripts`, the
 /// directory a script finds the others in, as `scripts/` beside the
 /// manifest of pins, where the install script finds it.
-const SCRIPTS: [(&str, &str); 9] = [
+const SCRIPTS: [(&str, &str); 10] = [
+    ("fuzz.sh", include_str!("../../../.github/scripts/fuzz.sh")),
     (
         "install-tool.sh",
         include_str!("../../../.github/scripts/install-tool.sh"),

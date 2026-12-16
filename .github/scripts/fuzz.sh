@@ -29,9 +29,13 @@
 #   fuzz.sh --targets              every target, one to a line
 #   fuzz.sh --changed < paths      the targets the changed paths reach
 #   fuzz.sh --result <status> <kept> < log   what one run came to
+#
+# It reads the repository it is in, or the project FUZZ_ROOT names, as
+# lunarlight-check fuzz names the project it checks, whose targets are in
+# its own fuzz/.
 set -euo pipefail
 
-cd "$(dirname "$0")/../.."
+cd "${FUZZ_ROOT:-$(dirname "$0")/../..}"
 
 slowest=30
 

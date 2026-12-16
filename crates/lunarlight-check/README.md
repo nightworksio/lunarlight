@@ -62,6 +62,20 @@ mutants --workspace --no-shuffle --in-place`, the default of the kit's
 Rust workflow, or the words after `--`. cargo-mutants is held to its
 pin, and each mutant it missed or that timed out is named.
 
+### fuzz
+
+```text
+lunarlight-check fuzz [--seconds <seconds>] [--base <commit>]
+```
+
+Each fuzz target of the project's `fuzz/Cargo.toml` built once on the
+nightly toolchain and run for its seconds, 60 by default, as
+Lunarlight's own fuzz workflow runs its targets, by the kit's
+`fuzz.sh`, which the command carries: a target fails where it found an
+input, which it leaves in `fuzz/artifacts`, where it never started, and
+where it ran no input. With `--base`, only the targets the change since
+that commit reaches run. cargo-fuzz is held to its pin.
+
 ### supply-chain
 
 ```text

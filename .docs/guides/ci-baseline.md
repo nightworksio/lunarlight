@@ -168,6 +168,9 @@ kit runs it.
   the command after `--`, over the change since where HEAD parts from
   `--base`, or over everything, by `kit-mutants.sh`, each test held to a
   bound of memory, and names each mutant missed or timed out.
+- `fuzz` runs each target of the project's `fuzz/Cargo.toml` for
+  `--seconds`, 60 by default, or those the change since `--base`
+  reaches, by `fuzz.sh`, the script Lunarlight's fuzz workflow runs.
 - `supply-chain` runs `cargo deny --locked check bans licenses sources`
   and `advisories.sh` over every lockfile git tracks.
 - `secrets` runs gitleaks over the history, or the commits `--log-opts`

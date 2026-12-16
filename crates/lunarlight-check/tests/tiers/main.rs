@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod coverage;
 #[cfg(test)]
+mod fuzz;
+#[cfg(test)]
 mod install;
 #[cfg(test)]
 mod mutants;

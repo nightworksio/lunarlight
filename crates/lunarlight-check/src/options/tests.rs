@@ -89,6 +89,17 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
         ),
         (&["coverage", "--report"], "--report names no file"),
         (&["mutants", "--base"], "--base names no commit"),
+        (&["fuzz", "--base"], "--base names no commit"),
+        (&["fuzz", "--seconds"], "--seconds names no number"),
+        (
+            &["fuzz", "--seconds", "0"],
+            "`0` is no number of seconds: it is a whole number above nought",
+        ),
+        (
+            &["fuzz", "--seconds", "a minute"],
+            "`a minute` is no number of seconds: it is a whole number above nought",
+        ),
+        (&["fuzz", "--", "add_sum"], "`fuzz` takes no command"),
         (&["mutants", "--"], "`--` hands `mutants` no command"),
         (
             &["supply-chain", "--", "true"],
@@ -288,6 +299,26 @@ fn install_reads_its_tools() {
         read.tier,
         Tier::Install(Install {
             tools: vec!["typos".to_owned(), "gitleaks".to_owned()]
+        })
+    );
+}
+
+#[test]
+fn the_fuzz_tier_reads_its_seconds_and_base() {
+    assert_eq!(
+        options(&["fuzz"]).map(|read| read.tier),
+        Ok(Tier::Fuzz(Fuzz {
+            seconds: "60".to_owned(),
+            base: None
+        }))
+    );
+    let read = options(&["fuzz", "--seconds", "300", "--base", "origin/main"]).unwrap();
+    assert_eq!(read.tier.name(), "fuzz");
+    assert_eq!(
+        read.tier,
+        Tier::Fuzz(Fuzz {
+            seconds: "300".to_owned(),
+            base: Some("origin/main".to_owned())
         })
     );
 }

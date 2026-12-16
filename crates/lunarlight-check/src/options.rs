@@ -2,7 +2,7 @@
 
 use lunarlight_named::{Budget, nearest};
 
-use crate::{Coverage, History, Install, Mutants, Smoke, Test, Vectors};
+use crate::{Coverage, Fuzz, History, Install, Mutants, Smoke, Test, Vectors};
 
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
@@ -12,17 +12,19 @@ pub const USAGE: &str =
   test [-- <command>...]
   coverage [--floor <percent>] [--report <file>] [-- <command>...]
   mutants [--base <commit>] [-- <command> <argument>...]
+  fuzz [--seconds <seconds>] [--base <commit>]
   supply-chain
   secrets [--log-opts <options>]
   vectors --runner <command> [--directory <directory>] -- <component>...
   install -- <tool>...";
 
 /// The tiers this checks.
-const TIERS: [&str; 8] = [
+const TIERS: [&str; 9] = [
     "smoke",
     "test",
     "coverage",
     "mutants",
+    "fuzz",
     "supply-chain",
     "secrets",
     "vectors",
@@ -59,6 +61,8 @@ pub enum Tier {
     Coverage(Coverage),
     /// The mutants of a change, each caught by the tests.
     Mutants(Mutants),
+    /// Each fuzz target run a while.
+    Fuzz(Fuzz),
     /// What the project builds with: its bans, licences, sources and
     /// advisories.
     SupplyChain,
@@ -82,6 +86,7 @@ impl Tier {
             "test" => Some(Self::Test(Test::default())),
             "coverage" => Some(Self::Coverage(Coverage::default())),
             "mutants" => Some(Self::Mutants(Mutants::default())),
+            "fuzz" => Some(Self::Fuzz(Fuzz::default())),
             "supply-chain" => Some(Self::SupplyChain),
             "secrets" => Some(Self::History(History::default())),
             "vectors" => Some(Self::Vectors(Vectors::default())),
@@ -98,6 +103,7 @@ impl Tier {
             Self::Test(_) => "test",
             Self::Coverage(_) => "coverage",
             Self::Mutants(_) => "mutants",
+            Self::Fuzz(_) => "fuzz",
             Self::SupplyChain => "supply-chain",
             Self::History(_) => "secrets",
             Self::Vectors(_) => "vectors",
@@ -112,6 +118,7 @@ impl Tier {
             Self::Test(_) | Self::Install(_) => &["--"],
             Self::Coverage(_) => &["--floor", "--report", "--"],
             Self::Mutants(_) => &["--base", "--"],
+            Self::Fuzz(_) => &["--seconds", "--base"],
             Self::SupplyChain => &[],
             Self::History(_) => &["--log-opts"],
             Self::Vectors(_) => &["--runner", "--directory", "--"],
@@ -151,14 +158,9 @@ impl Tier {
             (Self::Vectors(vectors), "--directory") => {
                 vectors.directory = file(option, words.next())?;
             }
-            (Self::Mutants(mutants), "--base") => {
-                mutants.base = Some(
-                    words
-                        .next()
-                        .map(str::to_owned)
-                        .ok_or_else(|| format!("--base names no commit\n{USAGE}"))?,
-                );
-            }
+            (Self::Fuzz(fuzz), "--seconds") => fuzz.seconds = seconds(words.next())?,
+            (Self::Fuzz(fuzz), "--base") => fuzz.base = Some(commit(words.next())?),
+            (Self::Mutants(mutants), "--base") => mutants.base = Some(commit(words.next())?),
             (tier, other) => {
                 let what = format!("no option of `{}`", tier.name());
                 let known: Vec<&str> = COMMON.iter().chain(tier.known()).copied().collect();
@@ -175,7 +177,7 @@ impl Tier {
     fn rest(&mut self, rest: Vec<String>) -> Result<(), String> {
         let name = self.name();
         match self {
-            Self::SupplyChain | Self::History(_) => {
+            Self::SupplyChain | Self::History(_) | Self::Fuzz(_) => {
                 return Err(format!("`{name}` takes no command\n{USAGE}"));
             }
             Self::Smoke(smoke) => smoke.commands = rest,
@@ -255,6 +257,24 @@ fn refused(word: &str, what: &str, known: &[&str]) -> String {
 /// Why `--` is refused where it ends the arguments of `tier`.
 fn empty(tier: &str) -> String {
     format!("`--` hands `{tier}` no command\n{USAGE}")
+}
+
+/// The seconds `--seconds` names, a whole number above nought.
+fn seconds(named: Option<&str>) -> Result<String, String> {
+    let named = named.ok_or_else(|| format!("--seconds names no number\n{USAGE}"))?;
+    match named.parse::<u32>() {
+        Ok(seconds) if seconds > 0 => Ok(named.to_owned()),
+        _ => Err(format!(
+            "`{named}` is no number of seconds: it is a whole number above nought\n{USAGE}"
+        )),
+    }
+}
+
+/// The commit `--base` names.
+fn commit(named: Option<&str>) -> Result<String, String> {
+    named
+        .map(str::to_owned)
+        .ok_or_else(|| format!("--base names no commit\n{USAGE}"))
 }
 
 /// The floor `--floor` names, a share in percent from 0 to 100.
