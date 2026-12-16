@@ -9,7 +9,7 @@ use lunarlight_egress::outward::literal;
 use lunarlight_egress::{Outward, Policy, Proxy};
 use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_native::{BuildError, Carrying, Proxied, Proxies};
-use reqwest::Url;
+use lunarlight_url::Url;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use rustls::ClientConfig;
 
@@ -81,8 +81,9 @@ impl ReqwestHttp {
             // request it carries goes through a tunnel.
             let read = proxies.clone();
             builder.proxy(reqwest::Proxy::custom(move |url| {
-                let via = proxied(&read, url).filter(|via| !via.secured())?;
-                Url::parse(&via.url().expose()).ok()
+                let to = (url.scheme(), url.host_str(), url.port_or_known_default());
+                let via = proxied(&read, to).filter(|via| !via.secured())?;
+                reqwest::Url::parse(&via.url().expose()).ok()
             }))
         };
         Ok(Self {
@@ -110,7 +111,7 @@ impl ReqwestHttp {
         if written.is_some_and(|written| !addresses.contains(&written)) {
             return Err("its host stands for no address it may connect to");
         }
-        if url.is_some_and(|url| proxied(&self.proxies, &url).is_some()) {
+        if url.is_some_and(|url| proxied(&self.proxies, parts(&url)).is_some()) {
             return Err("it is held to addresses, and a proxy looks names up itself");
         }
         Ok(builder(&self.policy, &self.tls)
@@ -120,15 +121,26 @@ impl ReqwestHttp {
     }
 }
 
-/// The proxy a request to `url` goes through, or none where it reaches its
-/// host directly.
-fn proxied<'p>(proxies: &'p Proxies, url: &Url) -> Option<&'p Proxied> {
-    let carrying = match url.scheme() {
+/// Where a request to `url` goes: its scheme, its host and its port, the
+/// scheme's own where it names none.
+type To<'u> = (&'u str, Option<&'u str>, Option<u16>);
+
+/// Where `url` goes, as a proxy is chosen by it.
+fn parts(url: &Url) -> To<'_> {
+    (url.scheme(), url.host_str(), url.port_or_known_default())
+}
+
+/// The proxy a request to `to` goes through, or none where it reaches its
+/// host directly. It is asked by the URL this crate reads and by the one
+/// reqwest reads, which name the same scheme, host and port: both read a
+/// URL as the URL Standard does.
+fn proxied<'p>(proxies: &'p Proxies, (scheme, host, port): To<'_>) -> Option<&'p Proxied> {
+    let carrying = match scheme {
         "http" => Carrying::Http,
         "https" => Carrying::Https,
         _ => return None,
     };
-    proxies.through(carrying, url.host_str()?, url.port_or_known_default()?)
+    proxies.through(carrying, host?, port?)
 }
 
 /// What every client of `policy` is built from. A redirect is the answer:
@@ -168,7 +180,7 @@ impl Http for ReqwestHttp {
             .map_err(|why| HttpError::new(UnansweredKind::Refused, &url, why))?;
         let at = Url::parse(&url.expose()).ok();
         let tunnelled = at
-            .and_then(|at| proxied(&self.proxies, &at))
+            .and_then(|at| proxied(&self.proxies, parts(&at)))
             .filter(|via| via.secured());
         let answered = match tunnelled {
             None => exchange(client, request, None).await,

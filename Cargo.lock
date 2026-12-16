@@ -2240,6 +2240,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-native",
  "lunarlight-secret",
+ "lunarlight-url",
  "rcgen",
  "reqwest",
  "rustls",

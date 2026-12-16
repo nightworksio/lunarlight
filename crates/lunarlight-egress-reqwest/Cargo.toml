@@ -25,6 +25,9 @@ lunarlight-http.workspace = true
 # system resolver, which every native adapter shares.
 lunarlight-native = { workspace = true, features = ["policy"] }
 lunarlight-secret.workspace = true
+# A request's URL read as the client reads it, to find the proxy it goes
+# through and the address its host is written as.
+lunarlight-url.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
 # The tunnel's connection driven apart from its answer, the clock on its
