@@ -15,9 +15,10 @@ for statement, check in zip(found.statements, found.checks):
 ```
 
 `detect` tells the format of a file from its bytes without reading all of
-it, and `formats()` names every format in the order it tries them. `read`
-reads every statement of a file as the format `Options` names, or as the
-one it is detected to be, with the check of each: `"balanced"`,
+it, and `formats()` names every format in the order it tries them.
+
+`read` reads every statement of a file as the format `Options` names, or as
+the one it is detected to be, with the check of each: `"balanced"`,
 `{"unchecked": why}`, or `{"unbalanced": {"difference": …}}` where the
 opening balance and the entries do not add up to the closing balance. A
 statement that does not add up is read all the same. Each statement is the
@@ -25,11 +26,12 @@ JSON the engine writes, read into dicts and lists.
 
 `Options(year, limits=None, format=None)` holds the year a file is read in,
 which settles a two-digit year, since a component reads no clock, and the
-limits on its size, lines and fields that are lowered or raised. Options
-are checked when they are made, and a year, a limit or a format the engine
-does not take raises `ValueError` in the crate's words. A file that cannot
-be read raises `Unreadable`, whose `kind` every language shares and whose
-message names a line or a limit, never content of the file.
+limits on its size, lines and fields that are lowered or raised.
+
+Options are checked when they are made, and a year, a limit or a format the
+engine does not take raises `ValueError` in the crate's words. A file that
+cannot be read raises `Unreadable`, whose `kind` every language shares and
+whose message names a line or a limit, never content of the file.
 
 Every answer is the engine's, the answer of the Rust crate, the PHP
 extension and the TypeScript package to the cases of `vectors/statement/`.

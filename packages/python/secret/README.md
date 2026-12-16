@@ -17,11 +17,13 @@ send(header.expose())  # the value, where it is sent
 A `Secret` and a `SecretText` show their redaction wherever Python would
 show a value: their `repr`, their `str`, `format` and an f-string, and so a
 log line, a traceback's locals and `pprint`. They refuse to be pickled and
-are not JSON. The value leaves only through a method whose name starts with
-`expose`, so every place it does is found by that name. `same_as` compares
-two secrets in constant time, and `matches(presented)` whether what a
-request presented, such as a token, is the value, in time that tells
-neither where the two differ nor how long the value is.
+are not JSON.
+
+The value leaves only through a method whose name starts with `expose`, so
+every place it does is found by that name. `same_as` compares two secrets
+in constant time, and `matches(presented)` whether what a request
+presented, such as a token, is the value, in time that tells neither where
+the two differ nor how long the value is.
 
 A class of your own that is made from a secret, such as a key read from one,
 extends `HoldsSecret`: it is shown as the secret's redaction, is not
@@ -74,11 +76,13 @@ is_secret("STRIPE_API_KEY")  # True
 A settings line loses its value where its name holds a credential word
 (`is_secret`), and a sentence keeps its words but for an address's login, a
 query, a key in a path, a header whose value is a credential, a field
-written out mid-sentence and a JWT. `Withholder.of(marker)` shows another
-marker, and `withheld_by(line, vouched_for)` lets the names a caller
-vouches for keep their values. `login(url)` answers where a URL carries a
-login: a `Login`, shown as the address with its login withheld, whose
-login leaves only through `expose_login()`.
+written out mid-sentence and a JWT.
+
+`Withholder.of(marker)` shows another marker, and
+`withheld_by(line, vouched_for)` lets the names a caller vouches for keep
+their values. `login(url)` answers where a URL carries a login: a `Login`,
+shown as the address with its login withheld, whose login leaves only
+through `expose_login()`.
 
 A character is a code point, as Rust counts one, and what is a letter, a
 lowercase letter, a number or white space is Unicode 17.0's, the version

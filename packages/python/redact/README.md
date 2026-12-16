@@ -18,10 +18,12 @@ Three kinds of rule work together in a `Redactor`: by key (`Keys`), by
 shape (`Shape`, with the shapes that ship in `Shape.standard()`) and by
 known value (a list of `Secret`s). Whatever is left out is what ships: the
 marker `[REDACTED]`, the keys of the credential and private-content sets,
-and every standard shape. Four promises hold for every rule: the rules read
-the text as it arrived; redacting twice is redacting once; a `Stream`, from
-`redactor.stream()`, answers as `text` does wherever its bytes were cut;
-and twice the text is twice the work, whatever is in it.
+and every standard shape.
+
+Four promises hold for every rule: the rules read the text as it arrived;
+redacting twice is redacting once; a `Stream`, from `redactor.stream()`,
+answers as `text` does wherever its bytes were cut; and twice the text is
+twice the work, whatever is in it.
 
 With `named_known=True`, a known value with a name is written as
 `[REDACTED:NAME]`, so a log says which secret was withheld without showing
@@ -32,10 +34,11 @@ values of different names.
 With `references=Keys.none().named("secret")`, a secret's name under one
 of those keys (`secret = "API_TOKEN"`) is left, and so is a marker
 `[REDACTED:API_TOKEN]` standing alone, a name being words of capitals and
-digits joined by `_`. `handed` are `Secret`s you show a person on purpose,
-a token or a signed link, each left, matched exactly, where it stands
-alone. A known value is never left by a name, and what reaches past a
-value handed goes.
+digits joined by `_`.
+
+`handed` are `Secret`s you show a person on purpose, a token or a signed
+link, each left, matched exactly, where it stands alone. A known value is
+never left by a name, and what reaches past a value handed goes.
 
 Beside the redactor:
 

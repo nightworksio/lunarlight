@@ -18,11 +18,13 @@ Tag.parse("nl-BE").spelled("posix")  # 'nl_BE'
 
 A `Tag` is read from its text or its bytes, as a header or a file hands it
 over, and is written in the case RFC 5646 writes each part in; two tags are
-equal where they are written alike. It gives its `parts()`, its
-`canonical()` form, its `maximize()`d and `minimize()`d forms by CLDR's
-likely subtags, its `english_name` and `own_name`, its `direction`, and
-`validate()` asks the IANA registry whether each subtag exists.
-`Tag.named` finds a language by its English or its own name.
+equal where they are written alike.
+
+It gives its `parts()`, its `canonical()` form, its `maximize()`d and
+`minimize()`d forms by CLDR's likely subtags, its `english_name` and
+`own_name`, its `direction`, and `validate()` asks the IANA registry
+whether each subtag exists. `Tag.named` finds a language by its English or
+its own name.
 
 A `Range` is what someone asks for, and `filter`, `lookup` and
 `AcceptLanguage.lookup` choose among the tags you have, answering with the
