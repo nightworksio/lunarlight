@@ -665,10 +665,10 @@ mod tests {
         let refused = one(root.clone(), "lunarlight-arch")
             .alone_by(OsStr::new("/no/such/cargo"), Edges::Normal)
             .unwrap_err();
-        let ReadError::Io { path, .. } = &refused else {
-            panic!("{refused}");
-        };
-        assert_eq!(path, &root.join("Cargo.toml"));
+        assert!(
+            matches!(&refused, ReadError::Io { path, .. } if *path == root.join("Cargo.toml")),
+            "{refused}"
+        );
         assert!(
             refused.to_string().starts_with(&format!(
                 "{} could not be read: ",
