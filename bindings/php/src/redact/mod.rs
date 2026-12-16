@@ -1,7 +1,8 @@
 //! `Lunarlight\Redact\…`: the component, over the bridge's `redact`.
 //!
-//! `Keys`, `Shape`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike` and
-//! `Spelling` take and give what the crate's types of the same names do.
+//! `Keys`, `Shape`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike`,
+//! `Difference`, `Learned` and `Spelling` take and give what the crate's
+//! types of the same names do.
 //! A rule that cannot be made is an `InvalidRule`, of the same kind in every
 //! language, a value of more values than are read a `TooMany`, and a text
 //! the gate finds a secret in a `Leak`; one it finds none in is `Checked`.
@@ -15,6 +16,7 @@ mod alike;
 mod checked;
 mod checksum;
 mod gate;
+mod learned;
 mod redactor;
 mod refused;
 mod rules;
@@ -38,10 +40,11 @@ use crate::bridged;
 use crate::entries::json_serializable;
 use crate::failure::refused;
 
-pub(crate) use alike::Alike;
+pub(crate) use alike::{Alike, Difference};
 pub(crate) use checked::Checked;
 pub(crate) use checksum::Checksum;
 pub(crate) use gate::Gate;
+pub(crate) use learned::Learned;
 pub(crate) use redactor::{Redactor, Stream};
 pub(crate) use refused::{InvalidRule, Leak, TooMany};
 pub(crate) use spelling::Spelling;
@@ -61,6 +64,8 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Stream>()
         .class::<Gate>()
         .class::<Alike>()
+        .class::<Difference>()
+        .class::<Learned>()
         .class::<Spelling>()
 }
 

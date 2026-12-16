@@ -7,6 +7,10 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
+# A PHP constructor takes its options as named arguments, each left out
+# where it is not wanted: `Learned`'s takes a redactor's seven and the
+# fewest characters of a value it removes.
+too-many-arguments-threshold = 8
 # Names that are written in prose as their owners write them.
 doc-valid-idents = ["MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
 

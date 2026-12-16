@@ -219,8 +219,8 @@ final class RedactClassesTest extends TestCase
     {
         $alike = new Alike(false, [], false);
         self::assertNull($alike->difference(['a' => [1, 2]], ['a' => [1, 2]]));
-        self::assertSame([''], $alike->difference([], new stdClass()), 'an empty list is no object');
-        self::assertSame(['/a'], $alike->difference(['a' => 1], ['a' => 2]));
+        self::assertSame([''], $alike->difference([], new stdClass())?->pointers, 'an empty list is no object');
+        self::assertSame(['/a'], $alike->difference(['a' => 1], ['a' => 2])?->pointers);
         $deepest = 1;
         for ($level = 0; $level < 127; $level++) {
             $deepest = [$deepest];

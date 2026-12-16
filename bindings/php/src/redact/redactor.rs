@@ -9,10 +9,8 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use lunarlight_bridge::redact as bridge;
 use serde::Deserialize;
-use serde_json::{Value, json};
 
 use super::{Fired, Keys, Report, invalid, value};
-use crate::bridged::Lent;
 use crate::secret::Secret;
 use crate::{bridged, failure};
 
@@ -30,6 +28,12 @@ pub struct Redactor {
 }
 
 impl Redactor {
+    /// The redactor `engine`, which writes `marker`: what a `Learned` hands
+    /// out.
+    pub(super) const fn of(engine: bridge::Redactor, marker: String) -> Self {
+        Self { engine, marker }
+    }
+
     /// The bridge's redactor, which a trace's texts pass through.
     #[cfg(feature = "trace")]
     pub(crate) const fn bridge(&self) -> &bridge::Redactor {
@@ -82,31 +86,15 @@ impl Redactor {
         references: Option<&Keys>,
         handed: Option<&ZendHashTable>,
     ) -> PhpResult<Self> {
-        let mut rules = serde_json::Map::new();
-        rules.insert("marker".to_owned(), json!(marker));
-        rules.insert("named_known".to_owned(), json!(named_known));
-        if let Some(keys) = keys {
-            rules.insert("keys".to_owned(), json!(keys.0));
-        }
-        if let Some(shapes) = shapes {
-            rules.insert("shapes".to_owned(), super::rules::shapes(shapes)?);
-        }
-        // Each known value and each value handed is lent to the bridge as a
-        // secret, and the rules name it by its place: no value is written
-        // into them.
-        let mut lent = Lent::default();
-        rules.insert(
-            "known".to_owned(),
-            json!(super::rules::known(known, &mut lent)?),
-        );
-        if let Some(references) = references {
-            rules.insert("references".to_owned(), json!(references.0));
-        }
-        rules.insert(
-            "handed".to_owned(),
-            json!(super::rules::handed(handed, &mut lent)?),
-        );
-        let rules = Value::Object(rules).to_string();
+        let (rules, lent) = super::rules::written(
+            &marker,
+            keys,
+            shapes,
+            known,
+            named_known,
+            references,
+            handed,
+        )?;
         let engine = bridge::Redactor::new(&rules, &lent.all()).map_err(invalid)?;
         Ok(Self { engine, marker })
     }

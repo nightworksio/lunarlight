@@ -6,13 +6,17 @@ namespace Lunarlight\Native\Tests;
 
 use Closure;
 use Lunarlight\Redact\Alike;
+use Lunarlight\Redact\Difference;
 use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\Keys;
+use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Shape;
 use Lunarlight\Redact\Spelling;
 use Lunarlight\Redact\TooMany;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use Lunarlight\Tests\Support\Printing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -21,8 +25,10 @@ use PHPUnit\Framework\TestCase;
  * Nothing a class of `Lunarlight\Redact\` holds can be printed (AGENTS.md rule 3), as
  * NothingPrintsTest holds every other class the extension registers: each made holding a
  * credential wherever it can hold one, printed every way PHP prints an object and refused by
- * `serialize`. A redactor shows its marker alone, a stream its report and a gate how many secrets
- * it looks for; what a redactor took out of a text is a secret that prints nothing. The
+ * `serialize`. A redactor shows its marker alone, a stream its report, a gate how many secrets
+ * it was handed, and values learned the fewest characters they remove one of, how many are many
+ * and whether they are told the time; what a redactor took out of a text is a secret that prints
+ * nothing, and a difference says where two values differ and never what. The
  * credentials here are made up, and spelled in two halves so that no scanner reads them as real
  * ones.
  */
@@ -76,6 +82,13 @@ final class RedactPrintsNothingTest extends TestCase
             }, self::SHOWN],
             Gate::class => [static fn(): object => new Gate([self::SECRET]), self::SHOWN],
             Alike::class => [static fn(): object => new Alike(true, [32], true), self::SHOWN],
+            Difference::class => [
+                static fn(): object => self::present(
+                    new Alike(true, [32], true)->difference(['token' => self::SECRET], ['token' => 'another']),
+                ),
+                self::SHOWN,
+            ],
+            Learned::class => [static fn(): object => self::learned(), self::SHOWN],
             Spelling::class => [null, self::SHOWN],
         ];
     }
@@ -85,6 +98,43 @@ final class RedactPrintsNothingTest extends TestCase
     public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
     {
         Printing::showsNothing((string) $this->dataName(), $made, $held);
+    }
+
+    public function testWhatLearnedValuesHandOutPrintsNothing(): void
+    {
+        $learned = self::learned();
+        foreach ([$learned->redactor(), $learned->gate()] as $handed) {
+            foreach (Printing::printed($handed) as $printer => $printed) {
+                self::assertStringNotContainsString(self::SHOWN, $printed, $printer);
+            }
+        }
+        self::assertSame(['secrets' => null], $learned->gate()->__debugInfo());
+    }
+
+    /** Values learned that hold {@see self::SECRET} as a known value, kept, and sent in a text. */
+    private static function learned(): Learned
+    {
+        $learned = new Learned(8, known: ['token' => self::SECRET]);
+        $learned->keep(new Secret(self::SECRET . '-kept', 'kept'));
+        $learned->sent(SecretText::empty()->and('Bearer ')->andSecret(new Secret(self::SECRET . '-sent')));
+
+        return $learned;
+    }
+
+    /**
+     * `object`, which a test makes sure is there.
+     *
+     * @template T of object
+     *
+     * @param ?T $object
+     *
+     * @return T
+     */
+    private static function present(?object $object): object
+    {
+        self::assertNotNull($object);
+
+        return $object;
     }
 
     public function testWhatARedactorTookOutOfATextIsASecretThatPrintsNothing(): void

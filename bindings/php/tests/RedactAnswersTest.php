@@ -4,23 +4,32 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use DateTimeImmutable;
 use Lunarlight\Redact\Alike;
 use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
+use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Shape;
 use Lunarlight\Redact\Spelling;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
+use Lunarlight\Tests\Support\Moving;
+use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
+use stdClass;
+use TypeError;
+use ValueError;
 
 /**
  * What each of the extension's redact classes answers, held to the value: a text, a value and a
  * stream written without what the rules match, what fired, what a gate finds, how a value is
- * spelled and what a dump shows, each with a value no default holds, so that a method that
- * answered anything else would be told apart.
+ * spelled, where two values differ, what values learned are removed and until when, and what a
+ * dump shows, each with a value no default holds, so that a method that answered anything else
+ * would be told apart.
  */
 final class RedactAnswersTest extends TestCase
 {
@@ -117,6 +126,134 @@ final class RedactAnswersTest extends TestCase
         self::assertNull($alike->difference(['id' => '0b5f9d5e-4f4b-4c1e-9a3e-2b7e1c6d8f10'], [
             'id' => '1c6e0e6f-5a5c-4d2f-8b4f-3c8f2d7e9a21',
         ]));
-        self::assertSame(['/n'], $alike->difference(['n' => 1], ['n' => 2]));
+        self::assertSame(['/n'], $alike->difference(['n' => 1], ['n' => 2])?->pointers);
+    }
+
+    public function testADifferenceSaysWhereEachPointerIsAndNeverWhat(): void
+    {
+        $difference = new Alike(false, [], false)->difference(
+            ['doc' => '{"secret": "a"}'],
+            ['doc' => '{"secret": "b"}'],
+        );
+
+        self::assertNotNull($difference);
+        self::assertSame(['/doc', '/secret'], $difference->pointers);
+        self::assertSame('/doc', $difference->pointer);
+        self::assertSame('the values differ at "/doc", in the JSON it holds at "/secret"', (string) $difference);
+        $whole = new Alike(false, [], false)->difference(1, 2);
+        self::assertNotNull($whole);
+        self::assertSame(['', 'the values differ at ""'], [$whole->pointer, (string) $whole]);
+    }
+
+    public function testLearnedValuesTakeTheCratesBounds(): void
+    {
+        $tables = Tables::of('redact');
+
+        self::assertSame(
+            [$tables['MARGIN_SECONDS'] ?? null, $tables['RETAINED_SECONDS'] ?? null, $tables['MANY_VALUES'] ?? null],
+            [Learned::MARGIN, Learned::RETAINED, Learned::MANY_VALUES],
+        );
+        self::assertSame(Learned::MANY_VALUES, new Learned(8)->many());
+    }
+
+    public function testAValueLearnedIsRemovedByEveryRedactorAndGateHandedOutFromThen(): void
+    {
+        $learned = new Learned(8, marker: '<gone>', known: ['DOOR' => self::KNOWN]);
+        self::assertSame('<gone> hunter22', $learned->redactor()->text('opensesame hunter22'));
+
+        $learned->keep(new Secret('hunter22', 'PIN'));
+        $learned->keep(Secret::of('short'));
+
+        $report = new Report();
+        self::assertSame('<gone> <gone> short', $learned->redactor()->text('opensesame hunter22 short', $report));
+        self::assertSame(['known:DOOR' => 1, 'known:PIN' => 1], $report->toArray());
+        self::assertSame(['marker' => '<gone>'], $learned->redactor()->__debugInfo());
+        $gate = $learned->gate();
+        self::assertSame([true, false], [$gate->finds('it is hunter22'), $gate->finds('it is short')]);
+        self::assertSame(['shortest' => 8, 'many' => 4096, 'timed' => false], $learned->__debugInfo());
+    }
+
+    public function testEachSettingAnswersTheSameValues(): void
+    {
+        $learned = new Learned(4);
+
+        self::assertSame($learned, $learned->timed(Moving::at('2026-01-01T00:00:00Z')));
+        self::assertSame($learned, $learned->margin(60));
+        self::assertSame($learned, $learned->retained(1.5));
+        self::assertSame($learned, $learned->crowdedPast(2));
+        self::assertSame($learned, $learned->spelled());
+        self::assertSame(['shortest' => 4, 'many' => 2, 'timed' => true], $learned->__debugInfo());
+        $learned->keep(Secret::of('a b c'));
+        self::assertSame('[REDACTED] [REDACTED]', $learned->redactor()->text('a b c a%20b%20c'));
+    }
+
+    public function testPastManyItIsSaidOnce(): void
+    {
+        $learned = new Learned(4)->crowdedPast(2);
+        $learned->sent(SecretText::empty()->and('Bearer ')->andSecret(Secret::of('first-token')));
+        $learned->keep(Secret::of('second-token'));
+        self::assertNull($learned->crowded());
+
+        $learned->keep(Secret::of('third-token'));
+
+        self::assertSame([3, null], [$learned->crowded(), $learned->crowded()]);
+        self::assertSame(2, $learned->many());
+    }
+
+    public function testAValueIsLetGoByTheClockOnceItCanNoLongerBeValid(): void
+    {
+        $clock = Moving::at('2026-01-01T00:00:00Z');
+        $learned = new Learned(4)->timed($clock)->margin(60)->retained(120);
+        $learned->keepUntil(Secret::of('until-noon'), new DateTimeImmutable('2026-01-01T00:00:00Z'));
+        $learned->keep(Secret::of('carried')->withExpires(new DateTimeImmutable('2026-01-01T00:02:00Z')));
+        $learned->sent(SecretText::empty()->andSecret(Secret::of('only-sent')));
+        $line = 'until-noon carried only-sent';
+
+        $clock->move('2026-01-01T00:01:00Z');
+        self::assertSame('[REDACTED] [REDACTED] [REDACTED]', $learned->redactor()->text($line));
+        $clock->move('2026-01-01T00:02:01Z');
+        self::assertSame('until-noon [REDACTED] only-sent', $learned->redactor()->text($line));
+        $clock->move('2026-01-01T00:03:01Z');
+        self::assertSame($line, $learned->redactor()->text($line));
+    }
+
+    public function testWithoutAClockNothingIsLetGo(): void
+    {
+        $learned = new Learned(4);
+        $learned->keepUntil(Secret::of('long-gone'), new DateTimeImmutable('1970-01-01T00:00:00Z'));
+
+        self::assertSame('[REDACTED]', $learned->redactor()->text('long-gone'));
+    }
+
+    public function testWhatIsNoSettingIsRefusedInTheBridgesWords(): void
+    {
+        foreach ([
+            'the shortest value is 0' => static fn(): mixed => new Learned(0),
+            'how many are many is 0' => static fn(): mixed => new Learned(8)->crowdedPast(-1),
+        ] as $message => $refused) {
+            try {
+                $refused();
+                self::fail("{$message} was taken");
+            } catch (ValueError $error) {
+                self::assertSame($message, $error->getMessage());
+            }
+        }
+        $this->expectException(ValueError::class);
+        new Learned(8)->margin(INF);
+    }
+
+    public function testAClockThatIsNoneIsRefusedWhenItIsHandedOver(): void
+    {
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage('a Lunarlight\Clock\Clock or a Psr\Clock\ClockInterface was expected');
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        new Learned(8)->timed(new stdClass());
+    }
+
+    public function testASecretThatIsNoTextIsRefused(): void
+    {
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage("a secret is not UTF-8, which the engine's rules cannot look for");
+        new Learned(8)->keep(Secret::of("\xFF\xFE"));
     }
 }

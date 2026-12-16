@@ -164,7 +164,10 @@ namespace Lunarlight\Redact {
         public function __debugInfo(): array {}
     }
 
-    /** What looks for known secrets. A dump shows how many it looks for, and none of them. */
+    /**
+     * What looks for known secrets. A dump shows how many it was handed, null for one a
+     * {@see Learned} handed out, and none of them.
+     */
     final class Gate
     {
         /**
@@ -174,7 +177,7 @@ namespace Lunarlight\Redact {
          */
         public function __construct(#[SensitiveParameter] array $secrets) {}
 
-        /** @return array{secrets: int} */
+        /** @return array{secrets: ?int} */
         public function __debugInfo(): array {}
 
         public function finds(#[SensitiveParameter] string $text): bool {}
@@ -192,11 +195,41 @@ namespace Lunarlight\Redact {
         public function __construct(bool $uuids, array $hex, bool $moments) {}
 
         /**
-         * @return ?list<string>
+         * Where `taken` first differs from `held`, or null where they are alike.
          *
          * @throws TypeError where a value is no JSON the engine reads
          */
-        public function difference(#[SensitiveParameter] mixed $held, #[SensitiveParameter] mixed $taken): ?array {}
+        public function difference(
+            #[SensitiveParameter]
+            mixed $held,
+            #[SensitiveParameter]
+            mixed $taken,
+        ): ?Difference {}
+    }
+
+    /**
+     * Where two values first differ, as JSON Pointers (RFC 6901): the first into the values, and
+     * where the difference is inside a text that holds JSON in both, the next into that document, and
+     * so on. It says where and never what, so it is shown wherever the values cannot be. Only an
+     * {@see Alike} makes one.
+     */
+    final class Difference implements Stringable
+    {
+        /**
+         * Each pointer, the first into the values and each next one into the document the text at the
+         * one before holds.
+         *
+         * @var list<string>
+         */
+        public readonly array $pointers;
+
+        /** Where in the values: the text that holds a document, where the difference is inside one. */
+        public readonly string $pointer;
+
+        private function __construct() {}
+
+        /** Where they differ, in words: `the values differ at "/a", in the JSON it holds at "/b"`. */
+        public function __toString(): string {}
     }
 
     final class Spelling

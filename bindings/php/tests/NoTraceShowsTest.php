@@ -24,6 +24,7 @@ use Lunarlight\Named\Nearest;
 use Lunarlight\Problem;
 use Lunarlight\Redact\Alike;
 use Lunarlight\Redact\Gate;
+use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Spelling;
 use Lunarlight\Schedule;
@@ -91,6 +92,12 @@ final class NoTraceShowsTest extends TestCase
             'a value that is no JSON' => [
                 static fn(): mixed => new Alike(true, [32], true)->difference(self::SECRET, "\xFF"),
             ],
+            'a learned secret that is not UTF-8' => [
+                static function (): void {
+                    new Learned(8, known: [self::SECRET])->keep(Secret::of(self::SECRET . "\xFF"));
+                },
+            ],
+            'values learned of no shortest' => [static fn(): mixed => new Learned(0, known: [self::SECRET])],
             'a spelling there is not' => [static fn(): mixed => Spelling::of('nothing', self::SECRET)],
             'a known value that has no text' => [
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)

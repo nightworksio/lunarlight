@@ -1,5 +1,5 @@
 //! Which values are held to their shape alone, where a recorded body is
-//! compared with what was taken again.
+//! compared with what was taken again, and where two values first differ.
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -8,6 +8,7 @@ use lunarlight_bridge::redact as bridge;
 use serde_json::{Map, Value};
 
 use super::value::{key_bytes, scalar};
+use crate::thrown::made_by_factories;
 use crate::{bridged, failure};
 
 /// How many lists and objects deep a value is read: as deep as the
@@ -38,8 +39,8 @@ impl Alike {
         Self(bridge::Alike::new(uuids, &hex, moments))
     }
 
-    /// The pointers of the first difference of `taken` from `held`, or
-    /// nothing where they are alike, as the engine answers them.
+    /// Where `taken` first differs from `held`, or nothing where they are
+    /// alike, as the engine answers it.
     ///
     /// # Errors
     ///
@@ -47,7 +48,7 @@ impl Alike {
     /// is not UTF-8, a number that is not finite, an object that is no
     /// `stdClass`, or lists and objects deeper than the engine reads.
     #[php(sensitive(held, taken))]
-    pub fn difference(&self, held: &Zval, taken: &Zval) -> PhpResult<Option<Vec<String>>> {
+    pub fn difference(&self, held: &Zval, taken: &Zval) -> PhpResult<Option<Difference>> {
         let held = self::json(held, 0)?.to_string();
         let taken = self::json(taken, 0)?.to_string();
         // What is compared is JSON no deeper than the bridge reads, so it
@@ -55,7 +56,53 @@ impl Alike {
         // as a closure for it would be code no comparison runs.
         let refused = unread();
         let pointers = self.0.difference(&held, &taken).or(Err(refused))?;
-        bridged::typed(pointers)
+        let pointers: Option<Vec<String>> = bridged::typed(pointers)?;
+        Ok(pointers.map(Difference))
+    }
+}
+
+/// Where two values first differ, as JSON Pointers (RFC 6901): the first
+/// into the values, and where the difference is inside a text that holds
+/// JSON in both, the next into that document, and so on. It says where and
+/// never what, so it is shown wherever the values cannot be. Only an
+/// `Alike` makes one.
+#[php_class]
+#[php(name = "Lunarlight\\Redact\\Difference")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[php(no_constructor, modifier = made_by_factories)]
+#[derive(Default)]
+pub struct Difference(Vec<String>);
+
+#[php_impl]
+impl Difference {
+    /// Each pointer, the first into the values and each next one into the
+    /// document the text at the one before holds.
+    #[php(getter)]
+    pub fn get_pointers(&self) -> Vec<String> {
+        self.0.clone()
+    }
+
+    /// Where in the values: the text that holds a document, where the
+    /// difference is inside one.
+    #[php(getter)]
+    pub fn get_pointer(&self) -> String {
+        self.0.first().cloned().unwrap_or_default()
+    }
+
+    /// Where they differ, in words, as the engine writes it: `the values
+    /// differ at "/a", in the JSON it holds at "/b"`.
+    pub fn __to_string(&self) -> String {
+        self.0
+            .iter()
+            .enumerate()
+            .map(|(at, pointer)| {
+                if at == 0 {
+                    format!("the values differ at \"{pointer}\"")
+                } else {
+                    format!(", in the JSON it holds at \"{pointer}\"")
+                }
+            })
+            .collect()
     }
 }
 

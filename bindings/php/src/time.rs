@@ -10,8 +10,8 @@ use crate::{failure, php};
 #[cfg(any(
     feature = "backoff",
     feature = "http",
+    feature = "redact",
     feature = "schedule",
-    feature = "trace",
     feature = "webhook"
 ))]
 /// The clocks a caller hands over where it tells the time: the extension's
@@ -25,8 +25,8 @@ const CLOCKS: [&str; 2] = ["Lunarlight\\Clock\\Clock", "Psr\\Clock\\ClockInterfa
 #[cfg(any(
     feature = "backoff",
     feature = "http",
+    feature = "redact",
     feature = "schedule",
-    feature = "trace",
     feature = "webhook"
 ))]
 /// The instant `clock` tells, a `Lunarlight\Clock\Clock` or a PSR-20

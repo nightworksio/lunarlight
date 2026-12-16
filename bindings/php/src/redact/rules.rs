@@ -6,18 +6,54 @@ use std::borrow::Cow;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ArrayKey, ZendHashTable, Zval};
 use lunarlight_bridge::secret::Secret as Known;
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
-use super::Shape;
+use super::{Keys, Shape};
 use crate::bridged::Lent;
 use crate::php;
+
+/// The rules of a redactor, as the bridge reads them, and the values they
+/// name by their places: what a `Redactor` is made of, and a `Learned`
+/// beside what it learns. Each known value and each value handed is lent
+/// to the bridge as a secret, and no value is written into the rules.
+///
+/// # Errors
+///
+/// A `TypeError` where a shape, a known value or a value handed is not
+/// one, or where a known value, its name or a value handed is not UTF-8.
+pub(super) fn written(
+    marker: &str,
+    keys: Option<&Keys>,
+    shapes: Option<&ZendHashTable>,
+    known: Option<&ZendHashTable>,
+    named_known: bool,
+    references: Option<&Keys>,
+    handed: Option<&ZendHashTable>,
+) -> PhpResult<(String, Lent<'static>)> {
+    let mut rules = Map::new();
+    rules.insert("marker".to_owned(), json!(marker));
+    rules.insert("named_known".to_owned(), json!(named_known));
+    if let Some(keys) = keys {
+        rules.insert("keys".to_owned(), json!(keys.0));
+    }
+    if let Some(shapes) = shapes {
+        rules.insert("shapes".to_owned(), self::shapes(shapes)?);
+    }
+    let mut lent = Lent::default();
+    rules.insert("known".to_owned(), json!(self::known(known, &mut lent)?));
+    if let Some(references) = references {
+        rules.insert("references".to_owned(), json!(references.0));
+    }
+    rules.insert("handed".to_owned(), json!(self::handed(handed, &mut lent)?));
+    Ok((Value::Object(rules).to_string(), lent))
+}
 
 /// The rules of `shapes`, as the bridge reads them.
 ///
 /// # Errors
 ///
 /// A `TypeError` where one is no `Shape`.
-pub(super) fn shapes(shapes: &ZendHashTable) -> PhpResult<Value> {
+fn shapes(shapes: &ZendHashTable) -> PhpResult<Value> {
     let mut given = Vec::new();
     for shape in shapes.values() {
         let shape = shape
@@ -36,7 +72,7 @@ pub(super) fn shapes(shapes: &ZendHashTable) -> PhpResult<Value> {
 ///
 /// A `TypeError` where a value or a name is not UTF-8, or a value has no
 /// text.
-pub(super) fn known(known: Option<&ZendHashTable>, lent: &mut Lent<'_>) -> PhpResult<Vec<usize>> {
+fn known(known: Option<&ZendHashTable>, lent: &mut Lent<'_>) -> PhpResult<Vec<usize>> {
     let mut places = Vec::new();
     for (key, given) in known.into_iter().flat_map(ZendHashTable::iter) {
         // A list is every value of one name, and the key is that name
@@ -70,7 +106,7 @@ pub(super) fn known(known: Option<&ZendHashTable>, lent: &mut Lent<'_>) -> PhpRe
 /// # Errors
 ///
 /// A `TypeError` where one is not UTF-8, or has no text.
-pub(super) fn handed(handed: Option<&ZendHashTable>, lent: &mut Lent<'_>) -> PhpResult<Vec<usize>> {
+fn handed(handed: Option<&ZendHashTable>, lent: &mut Lent<'_>) -> PhpResult<Vec<usize>> {
     let mut places = Vec::new();
     for given in handed.into_iter().flat_map(ZendHashTable::values) {
         if let Some(value) = text(given, "a value handed")? {

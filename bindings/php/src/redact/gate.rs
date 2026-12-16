@@ -18,15 +18,26 @@ use super::rules::not_text;
 use super::{Checked, Leak, Redactor, invalid};
 use crate::php;
 
-/// What looks for known secrets. A dump shows how many it looks for, and
+/// What looks for known secrets. A dump shows how many it was handed, and
 /// none of them.
 #[php_class]
 #[php(name = "Lunarlight\\Redact\\Gate")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Gate {
     engine: bridge::Gate,
-    /// How many secrets it was handed, as PHP counts.
-    secrets: i64,
+    /// How many secrets it was handed, as PHP counts, or nothing for one a
+    /// `Learned` handed out, which looks for what it learned.
+    secrets: Option<i64>,
+}
+
+impl Gate {
+    /// The gate `engine`, which a `Learned` handed out.
+    pub(super) const fn learned(engine: bridge::Gate) -> Self {
+        Self {
+            engine,
+            secrets: None,
+        }
+    }
 }
 
 /// `secret`, a `Lunarlight\Secret\Secret` or a text, as the bridge's
@@ -67,11 +78,12 @@ impl Gate {
         let engine = bridge::Gate::new(&lent).map_err(invalid)?;
         Ok(Self {
             engine,
-            secrets: i64::try_from(given.len()).unwrap_or(i64::MAX),
+            secrets: Some(i64::try_from(given.len()).unwrap_or(i64::MAX)),
         })
     }
 
-    /// What a dump shows of it: how many secrets it was handed.
+    /// What a dump shows of it: how many secrets it was handed, `null` for
+    /// one a `Learned` handed out.
     ///
     /// # Errors
     ///

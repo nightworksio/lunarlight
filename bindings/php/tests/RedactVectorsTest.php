@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use DateTimeImmutable;
 use Lunarlight\Redact\Alike;
 use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
+use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Shape;
@@ -15,7 +17,9 @@ use Lunarlight\Redact\Spelling;
 use Lunarlight\Redact\Stream;
 use Lunarlight\Redact\TooMany;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use Lunarlight\Tests\Support\Input;
+use Lunarlight\Tests\Support\Moving;
 use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,9 +35,6 @@ use stdClass;
 final class RedactVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'redact';
-
-    /** The values a redactor learns as it is used, which the extension has no class for. */
-    protected const array PASSED_OVER = ['learned/'];
 
     /** What a vector says a text a gate finds a secret in is refused as. */
     private const string LEAK = 'leak';
@@ -75,6 +76,7 @@ final class RedactVectorsTest extends VectorsTestCase
                 $input->has('spell') => ['ok' => self::spelled($input->text('spell'))],
                 $input->has('gate') => self::gated($input),
                 $input->has('alike') => ['ok' => self::compared($input->object('alike'))],
+                $input->has('learned') => ['ok' => self::learning($input)],
                 default => self::redacted($input),
             };
         } catch (InvalidRule $refused) {
@@ -130,7 +132,7 @@ final class RedactVectorsTest extends VectorsTestCase
         }
         $alike = new Alike($uuids, $hex, $moments);
 
-        return ['difference' => $alike->difference($given->any('held'), $given->any('taken'))];
+        return ['difference' => $alike->difference($given->any('held'), $given->any('taken'))?->pointers];
     }
 
     /**
@@ -325,6 +327,25 @@ final class RedactVectorsTest extends VectorsTestCase
      */
     private static function redactor(Input $rules): Redactor
     {
+        return new Redactor(...self::rules($rules));
+    }
+
+    /**
+     * What a redactor is made with: its marker, keys, shapes and known values, named where the
+     * rules say so, each left to what ships where the rules leave it out.
+     *
+     * @return array{
+     *     marker: string,
+     *     keys: ?Keys,
+     *     shapes: ?list<Shape>,
+     *     known: array<string|list<string>>,
+     *     named_known: bool,
+     *     references: ?Keys,
+     *     handed: list<string>,
+     * }
+     */
+    private static function rules(Input $rules): array
+    {
         $keys = $rules->has('keys') ? self::keys($rules->object('keys')) : null;
         $marker = $rules->maybe('marker') ?? '[REDACTED]';
         // Each value no name is given, and a list of the values of each name, in the order the
@@ -355,15 +376,118 @@ final class RedactVectorsTest extends VectorsTestCase
             $rules->objects('shapes'),
         );
 
-        return new Redactor(
-            $marker,
-            $keys,
-            $rules->has('shapes') ? $shapes : null,
-            $known,
-            $rules->any('named_known') === true,
-            $rules->has('references') ? self::keys($rules->object('references')) : null,
-            $rules->texts('handed'),
+        return [
+            'marker' => $marker,
+            'keys' => $keys,
+            'shapes' => $rules->has('shapes') ? $shapes : null,
+            'known' => $known,
+            'named_known' => $rules->any('named_known') === true,
+            'references' => $rules->has('references') ? self::keys($rules->object('references')) : null,
+            'handed' => $rules->texts('handed'),
+        ];
+    }
+
+    /**
+     * The answer of each step to values learned as `input` says, by a clock that each `at` step
+     * sets.
+     *
+     * @return list<mixed>
+     *
+     * @throws InvalidRule
+     */
+    private static function learning(Input $input): array
+    {
+        $given = $input->object('learned');
+        $learned = new Learned($given->number('shortest'), ...self::rules($input->object('rules')));
+        $clock = null;
+        if ($given->has('timed')) {
+            $clock = Moving::at($given->text('timed'));
+            self::assertSame($learned, $learned->timed($clock));
+        }
+        if ($given->has('many')) {
+            $learned->crowdedPast($given->number('many'));
+        }
+        if ($given->has('margin')) {
+            $learned->margin($given->real('margin'));
+        }
+        if ($given->has('retained')) {
+            $learned->retained($given->real('retained'));
+        }
+        if ($given->any('spelled') === true) {
+            $learned->spelled();
+        }
+
+        return array_map(
+            static fn(Input $step): mixed => self::step($learned, $clock, $step),
+            $input->objects('steps'),
         );
+    }
+
+    /**
+     * What one step of `learning` answers: null for one that tells, and what is asked for one that
+     * asks.
+     *
+     * @throws InvalidRule
+     */
+    private static function step(Learned $learned, ?Moving $clock, Input $step): mixed
+    {
+        $asked = ['crowded' => $step->has('crowded'), 'many' => $step->has('many')];
+        // A step that asks is an object of one key whose value is null, which is read all the same.
+        $step->any('crowded');
+        $step->any('many');
+        if ($step->has('keep')) {
+            $learned->keep(self::carried($step->object('keep')));
+        } elseif ($step->has('keep_until')) {
+            $until = $step->object('keep_until');
+            $learned->keepUntil(self::secret($until, false), new DateTimeImmutable($until->text('expires')));
+        } elseif ($step->has('sent')) {
+            $learned->sent(array_reduce(
+                $step->objects('sent'),
+                static fn(SecretText $sent, Input $piece): SecretText => $piece->has('plain')
+                    ? $sent->and($piece->text('plain'))
+                    : $sent->andSecret(self::carried($piece->object('secret'))),
+                SecretText::empty(),
+            ));
+        } elseif ($step->has('at')) {
+            ($clock ?? self::fail('a clock is set where there is none'))->move($step->text('at'));
+        } else {
+            return match (true) {
+                $asked['crowded'] => $learned->crowded(),
+                $asked['many'] => $learned->many(),
+                // The text is read first, as rules no redactor is made of are refused by the redactor.
+                $step->has('text') => self::redactedBy($learned, $step->text('text')),
+                default => self::fail('no step'),
+            };
+        }
+
+        return null;
+    }
+
+    /**
+     * `text` redacted by a redactor of what `learned` holds now.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws InvalidRule
+     */
+    private static function redactedBy(Learned $learned, string $text): array
+    {
+        return self::text($learned->redactor(), $text);
+    }
+
+    /** The secret `given` names, carrying when it expires where it says. */
+    private static function carried(Input $given): Secret
+    {
+        return self::secret($given, true);
+    }
+
+    /** The secret `given` names, carrying when it expires where `expiring` and it says. */
+    private static function secret(Input $given, bool $expiring): Secret
+    {
+        $secret = new Secret($given->text('value'), $given->maybe('name'));
+        $expires = $expiring ? $given->maybe('expires') : null;
+
+        return $expires === null ? $secret : $secret->withExpires(new DateTimeImmutable($expires));
     }
 
     private static function keys(Input $given): Keys
