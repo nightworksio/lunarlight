@@ -198,6 +198,8 @@ mod postgres_host;
 mod server;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod spin;
+#[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
+mod spin_postgres;
 mod sql;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod sqlite;
@@ -207,11 +209,11 @@ pub use database::{Answered, Database, Stored, Unanswered};
 pub use kv::SpinKv;
 pub use lunarlight_store::postgres::Quoting;
 pub use postgres::SpinPostgresSql;
-#[cfg(all(target_os = "wasi", target_env = "p2"))]
-pub use postgres_host::SpinPostgres;
 pub use server::{Field, Held, Returned, Server, Unserved};
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 pub use spin::Spin;
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
+pub use spin_postgres::SpinPostgres;
 pub use sql::SpinSql;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 pub use sqlite::SpinSqlite;
