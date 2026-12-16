@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
+use DateTimeImmutable;
+use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\Certificate;
+use Lunarlight\Crypto\ChainError;
+use Lunarlight\Crypto\ChainReason;
+use Lunarlight\Crypto\Check;
 use Lunarlight\Crypto\Extension;
 use Lunarlight\Crypto\Hashing;
 use Lunarlight\Crypto\Reading;
@@ -12,14 +18,16 @@ use Lunarlight\Tests\Support\Decoded;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Tests\Support\Vector;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * What the extension's crypto classes answer where neither the vectors nor the other tests hold the
  * value: each way of hashing's name, whether each meets the floor on either side of it, each
- * parameter of a way of hashing given alone beside the crate's others, and a certificate that marks
- * an extension critical that is not understood here, each with a value no default holds, so that a
- * method that answered anything else would be told apart.
+ * parameter of a way of hashing given alone beside the crate's others, a certificate that marks an
+ * extension critical that is not understood here, and a chain that answers one thing under a rule
+ * its check is given and another without it, each with a value no default holds, so that a method
+ * that answered anything else would be told apart.
  */
 final class CryptoAnswersTest extends TestCase
 {
@@ -118,5 +126,79 @@ final class CryptoAnswersTest extends TestCase
         self::assertFalse($read->understood());
         $critical = array_map(static fn(Extension $extension): bool => $extension->critical(), $read->extensions());
         self::assertContains(true, $critical);
+    }
+
+    /**
+     * Each case of `x509/chain/` whose check is given a rule, the rule, and what the chain answers
+     * with it and without it: null where it vouches for its key.
+     *
+     * @return iterable<string, array{Closure(Check): Check, ?ChainReason, ?ChainReason}>
+     */
+    public static function rules(): iterable
+    {
+        $accepting = static fn(Algorithm ...$accepted): Closure => static fn(Check $check): Check => $check->accepting(
+            array_values($accepted),
+        );
+
+        yield 'algorithm-not-accepted' => [
+            $accepting(
+                Algorithm::RsaPkcs1Sha256,
+                Algorithm::RsaPkcs1Sha384,
+                Algorithm::RsaPkcs1Sha512,
+                Algorithm::EcdsaP256Sha256,
+                Algorithm::EcdsaP256Sha384,
+                Algorithm::EcdsaP384Sha384,
+                Algorithm::Ed25519,
+                Algorithm::MlDsa44,
+                Algorithm::MlDsa65,
+                Algorithm::MlDsa87,
+            ),
+            ChainReason::UnacceptedAlgorithm,
+            null,
+        ];
+        yield 'rsa-sha1-accepted' => [
+            $accepting(Algorithm::RsaPkcs1Sha1, Algorithm::RsaPkcs1Sha256),
+            null,
+            ChainReason::NoRoot,
+        ];
+        yield 'leaf-expired-its-dates-set-aside' => [
+            static fn(Check $check): Check => $check->ignoringTheKeysDates(),
+            null,
+            ChainReason::OutOfDate,
+        ];
+    }
+
+    /** @param Closure(Check): Check $rule */
+    #[DataProvider('rules')]
+    public function testAChainAnswersOneThingUnderARuleAndAnotherWithoutIt(
+        Closure $rule,
+        ?ChainReason $with,
+        ?ChainReason $without,
+    ): void {
+        $input = Vector::read(Files::repository("vectors/crypto/x509/chain/{$this->dataName()}.json"))->input;
+        $read = static fn(string $name): array => array_map(
+            static fn(string $der): Certificate => Certificate::read(Decoded::base64($der)),
+            $input->texts($name),
+        );
+        $check = new Check($read('roots'), new DateTimeImmutable('@' . $input->number('now')));
+        $chain = $read('chain');
+
+        self::assertSame([$with, $without], [self::answered($rule($check), $chain), self::answered($check, $chain)]);
+    }
+
+    /**
+     * What `check` answers of `chain`: null where it vouches for its key, and otherwise why not.
+     *
+     * @param list<Certificate> $chain
+     */
+    private static function answered(Check $check, array $chain): ?ChainReason
+    {
+        try {
+            $check->verify($chain);
+        } catch (ChainError $refused) {
+            return $refused->reason;
+        }
+
+        return null;
     }
 }
