@@ -1,7 +1,8 @@
 // Credentials on a command line.
 
 import { anyOf, has, noneOf } from './bytes.ts';
-import { type Entry, position } from './keys.ts';
+import { position } from './keys.ts';
+import { LineReader } from './line.ts';
 import { type Range, back, quoted, run } from './scan.ts';
 import { isNamed } from './spared.ts';
 import {
@@ -61,51 +62,41 @@ interface Argument {
  * A flag is only read where a word starts, and no further than the word after it. So each word is
  * looked at for itself and for the flag before it.
  */
-export class Flags {
-    readonly #line: Uint8Array;
-    readonly #keys: readonly Entry[];
-    /** The keys under which a name is a reference, where they are read. */
-    readonly #references: readonly Entry[] | undefined;
+export class Flags extends LineReader {
     /** The commands that are in the line, once a flag has made them matter. */
     #commands: ReadonlySet<string> | undefined;
 
-    constructor(line: Uint8Array, keys: readonly Entry[], references?: readonly Entry[]) {
-        this.#line = line;
-        this.#keys = keys;
-        this.#references = references;
-    }
-
     /** The value of the flag that starts at `at`, where it is one that has a credential. */
     read(at: number): Found | undefined {
-        const line = this.#line;
+        const line = this.line;
         if (isWord(line[at - 1])) {
             return undefined;
         }
         const end = run(line, isFlag, at);
         // A key is compared without its dashes.
-        const [key, name] = named(line, [at, end], this.#keys) ?? [];
+        const [key, name] = named(line, [at, end], this.keys) ?? [];
         if (key !== undefined && name !== undefined) {
             const value = this.#named(end);
-            return value && !isNamed(this.#references, name, line.subarray(...value))
+            return value && !isNamed(this.references, name, line.subarray(...value))
                 ? { key, value }
                 : undefined;
         }
         const value = this.#unnamed(at, end);
-        const password = position(this.#keys, 'password');
+        const password = position(this.keys, 'password');
         return value && password >= 0 ? { key: password, value } : undefined;
     }
 
     /** The value of a flag that is known for what it takes. */
     #unnamed(at: number, end: number): Range | undefined {
         const attached = at + 2;
-        if (LOGINS.includes(word(this.#line, [at, end]))) {
+        if (LOGINS.includes(word(this.line, [at, end]))) {
             return this.#login(end);
         }
         // A flag shorter than that is a dash, which is neither of them.
-        if (LOGINS.includes(word(this.#line, [at, attached]))) {
+        if (LOGINS.includes(word(this.line, [at, attached]))) {
             return this.#login(attached);
         }
-        return has(this.#line, '-p', at) ? this.#password(attached, end === attached) : undefined;
+        return has(this.line, '-p', at) ? this.#password(attached, end === attached) : undefined;
     }
 
     /** The value after a flag that is named for a key and ends at `end`. */
@@ -117,7 +108,7 @@ export class Flags {
         if (argument.inQuotes) {
             return argument.inQuotes;
         }
-        const line = this.#line;
+        const line = this.line;
         const value = this.#word(argument.start);
         if (!value) {
             return undefined;
@@ -135,7 +126,7 @@ export class Flags {
         if (!value) {
             return undefined;
         }
-        const line = this.#line;
+        const line = this.line;
         const colon = run(line, isNoColon, value[0], value[1]);
         const password: Range = [colon + 1, value[1]];
         // Without a colon, the password starts past where it ends, and is no value.
@@ -162,7 +153,7 @@ export class Flags {
      * `["--password", "…"]`.
      */
     #argument(end: number): Argument | undefined {
-        const line = this.#line;
+        const line = this.line;
         const start = run(line, isBetween, end);
         // At the end of the line, the word there is empty and no value.
         if (has(line, '-', start)) {
@@ -174,13 +165,13 @@ export class Flags {
 
     /** The word that starts at `start`, where it can be a value. */
     #word(start: number): Range | undefined {
-        const value: Range = [start, run(this.#line, isWord, start)];
-        return isReal(this.#line, value) ? value : undefined;
+        const value: Range = [start, run(this.line, isWord, start)];
+        return isReal(this.line, value) ? value : undefined;
     }
 
     /** Whether the line has one of `commands` in it. It is read once for all of them. */
     #has(commands: readonly string[]): boolean {
-        this.#commands ??= commandsIn(this.#line);
+        this.#commands ??= commandsIn(this.line);
         return commands.some((command) => this.#commands?.has(command));
     }
 }
