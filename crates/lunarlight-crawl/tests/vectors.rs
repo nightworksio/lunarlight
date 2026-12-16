@@ -54,8 +54,8 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_crawl::{Entry, Grouping, Limits, Robots, Sitemap, Verdict};
-    use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::vectors::described::unbase64;
+    use lunarlight_testkit::vectors::{Vector, error_on_line};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -212,8 +212,9 @@ mod runner {
                 "skipped": sitemap.skipped(),
                 "entries": sitemap.entries().iter().map(entry).collect::<Vec<_>>(),
             } }),
-            Err(error) if error.kind() == "xml" => json!({ "error": error.kind() }),
-            Err(error) => json!({ "error": error.kind(), "line": error.line() }),
+            Err(error) => {
+                error_on_line(error.kind(), (error.kind() != "xml").then(|| error.line()))
+            }
         }
     }
 
