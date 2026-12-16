@@ -50,10 +50,11 @@ What is here:
 The zone is a `jiff` `TimeZone`, which the caller
 makes from the database it has: `TimeZone::get` with a build of `jiff`
 that carries one or reads the system's, or `TimeZone::tzif` from the
-bytes of a zone's file. Nothing here reaches for a database or for the
-host's zone, so the crate builds small for wasm32, and the time "now" is
-read only through the clock it is handed. Vectors under
-`vectors/schedule/`.
+bytes of a zone's file.
+
+Nothing here reaches for a database or for the host's zone, so the crate
+builds small for wasm32, and the time "now" is read only through the
+clock it is handed. Vectors under `vectors/schedule/`.
 
 ## Lunarlight
 
