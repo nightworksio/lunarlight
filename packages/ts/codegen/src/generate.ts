@@ -5,7 +5,7 @@ import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Model } from '@nightworksio/lunarlight-schema';
 
 import type { Language } from './escape.ts';
-import type { File } from './generate/file.ts';
+import { type File, NAMESPACE, ROOT } from './generate/file.ts';
 import { phpFiles } from './generate/php.ts';
 import { Plan } from './generate/plan.ts';
 import { pythonFiles } from './generate/python.ts';
@@ -56,11 +56,11 @@ export class Generator {
 
     constructor(language: Language, options: Options = {}) {
         this.language = language;
-        this.#root = options.root ?? 'Root';
+        this.#root = options.root ?? ROOT;
         const segments = (options.namespace ?? '')
             .split('\\')
             .flatMap((segment) => identifier('php', segment, 'pascal', 'type') ?? []);
-        this.#namespace = segments.length === 0 ? 'Types' : segments.join('\\');
+        this.#namespace = segments.length === 0 ? NAMESPACE : segments.join('\\');
     }
 
     /** The files of the types of `model`, in the order of their paths. */
