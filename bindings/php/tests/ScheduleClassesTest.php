@@ -116,10 +116,13 @@ final class ScheduleClassesTest extends TestCase
         $schedule = new Schedule(Cron::parse('@daily'), 'Europe/Amsterdam');
         $fires = $schedule->fires(new DateTimeImmutable('2026-01-01T12:00:00Z'));
         $walked = static function (Fires $fires): array {
+            // Two steps and no more, whatever the walk says its count is, so a walk that never
+            // moves on is told apart rather than walked forever.
             $times = [];
+            $steps = 0;
             foreach ($fires as $count => $at) {
                 $times[$count] = $at->format(DATE_ATOM);
-                if ($count === 1) {
+                if (++$steps === 2) {
                     break;
                 }
             }
