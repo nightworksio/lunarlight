@@ -82,12 +82,12 @@ With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
 
 ```rust
-use lunarlight_csv::{Delimiter, Reading, Writer, unguarded}.
+use lunarlight_csv::{Delimiter, Reading, Writer, unguarded};
 
-Let written = Writer::new().row(["name", "=1+1", "a;b"]);
-assert_eq!(written, "name,'=1+1,\"a;b\"\r\n").
+let written = Writer::new().row(["name", "=1+1", "a;b"]);
+assert_eq!(written, "name,'=1+1,\"a;b\"\r\n");
 
-Let table = Reading::new().read(b"\xEF\xBB\xBFname;amount\r\nCaf\xC3\xA9;-5\r\n").unwrap();
+let table = Reading::new().read(b"\xEF\xBB\xBFname;amount\r\nCaf\xC3\xA9;-5\r\n").unwrap();
 assert_eq!(table.delimiter(), Delimiter::Semicolon);
 assert_eq!(table.rows()[1].cells(), ["Café", "-5"]);
 assert_eq!(unguarded("'=1+1"), "=1+1");
@@ -95,7 +95,7 @@ assert_eq!(unguarded("'=1+1"), "=1+1");
 
 ## Lunarlight
 
-One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.
