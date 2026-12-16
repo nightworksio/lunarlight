@@ -492,6 +492,32 @@ final class NoTraceShowsTest extends TestCase
                 static fn(): mixed => Crypto\PublicKey::raw(Crypto\KeyKind::Ed25519, self::der()),
             ],
             'PKCS#8 read as a certificate' => [static fn(): mixed => Crypto\Certificate::read(self::der())],
+            // What reads and writes DER refuses nothing it is handed, so each is handed one argument
+            // more than it takes, or one it does not take, which it refuses in its own frame.
+            'PKCS#8 handed to a reader' => [
+                // @phpstan-ignore arguments.count (one too many, so that the call is refused)
+                static fn(): mixed => new Crypto\DerReader(self::der(), 1),
+            ],
+            'PKCS#8 read whole' => [
+                // @phpstan-ignore arguments.count (one too many, so that the call is refused)
+                static fn(): mixed => Crypto\Der::whole(self::der(), Crypto\Tag::explicit(0), 1),
+            ],
+            'PKCS#8 read as an integer' => [
+                // @phpstan-ignore arguments.count (one too many, so that the call is refused)
+                static fn(): mixed => Crypto\Der::unsigned(self::der(), 1),
+            ],
+            'PKCS#8 read as a bit string' => [
+                // @phpstan-ignore arguments.count (one too many, so that the call is refused)
+                static fn(): mixed => Crypto\Der::bits(self::der(), 1),
+            ],
+            'PKCS#8 written as an integer' => [
+                // @phpstan-ignore arguments.count (one too many, so that the call is refused)
+                static fn(): mixed => Crypto\Der::integer(self::der(), 1),
+            ],
+            'PKCS#8 written in an element' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => Crypto\Der::write(Crypto\Tag::explicit(0), self::der(), []),
+            ],
         ];
     }
 

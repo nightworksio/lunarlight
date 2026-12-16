@@ -50,7 +50,7 @@ final class DerAnswers
         $reader = new DerReader(Decoded::hex($input->text('hex')));
         $elements = [];
         while (($element = $reader->any()) !== null) {
-            $elements[] = [...self::tag($element->tag), 'content' => bin2hex($element->content)];
+            $elements[] = [...self::tag($element->tag), 'content' => bin2hex($element->content())];
         }
 
         return ['elements' => $elements, 'rest' => bin2hex($reader->rest())];
@@ -96,7 +96,7 @@ final class DerAnswers
         $reader = new DerReader($written);
         $read = $reader->any();
 
-        $back = $read !== null && $read->tag->equals($tag) && $read->content === implode('', $parts);
+        $back = $read !== null && $read->tag->equals($tag) && $read->content() === implode('', $parts);
 
         return $back && $reader->isEmpty()
             ? $written

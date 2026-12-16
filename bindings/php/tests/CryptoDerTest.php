@@ -112,8 +112,12 @@ final class CryptoDerTest extends TestCase
 
         self::assertSame(
             [self::SEQUENCE, substr(self::SEQUENCE, 2), 16],
-            [$element->encoded, $element->content, $element->tag->number],
+            [$element->encoded(), $element->content(), $element->tag->number],
         );
+        $shown = $element->__debugInfo();
+        self::assertSame(['tag', 'length'], array_keys($shown));
+        self::assertTrue($shown['tag']->equals($element->tag));
+        self::assertSame(\strlen($element->content()), $shown['length']);
     }
 
     public function testAWholeElementAnIntegerAndABitStringAreReadOrRefused(): void

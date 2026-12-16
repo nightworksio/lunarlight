@@ -1,8 +1,11 @@
 //! `Lunarlight\Crypto\Tag`, `TagClass`, `DerElement`, `DerReader` and
 //! `Der`: the reader of DER the keys and certificates travel in, one
 //! element at a time in DER's one spelling of each, and its writers, which
-//! write that spelling and no other. Everything here is public: a private
-//! key is read and written by `PrivateKey`, which keeps it in a secret.
+//! write that spelling and no other. DER may hold a private key, PKCS#8's,
+//! PKCS#1's or SEC1's, so whatever bytes they are handed are a
+//! `SensitiveParameter`, which no trace shows, and an element a dump shows
+//! by its tag and its length alone. A key is kept in a secret by
+//! `PrivateKey`, which is what reads one to be used.
 
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
@@ -13,6 +16,7 @@ use ext_php_rs::types::ZendHashTable;
 use lunarlight_crypto::der::{self, Class, MOST_TAG_NUMBER};
 
 use crate::failure;
+use crate::number::whole;
 use crate::thrown::made_by_factories;
 
 /// The class of a tag: whose numbering its number is in, by the name it
@@ -166,7 +170,9 @@ fn numbered(number: i64) -> PhpResult<u32> {
 }
 
 /// One element that was read: its tag, its content, and the whole of its
-/// encoding, tag and length too, which a signature over it covers.
+/// encoding, tag and length too, which a signature over it covers. Its
+/// content may be a private key's, so a dump shows its tag and the length
+/// of its content alone.
 #[php_class]
 #[php(name = "Lunarlight\\Crypto\\DerElement")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -197,22 +203,36 @@ impl DerElement {
         Tag(self.tag)
     }
 
-    /// The element's content, without its tag and its length.
-    #[php(getter)]
-    pub fn get_content(&self) -> Binary<u8> {
+    /// The element's content, without its tag and its length: a method,
+    /// and no property, so that nothing that prints the element shows it.
+    pub fn content(&self) -> Binary<u8> {
         Binary::from(self.content.clone())
     }
 
-    /// The element as it is written, tag and length and content.
-    #[php(getter)]
-    pub fn get_encoded(&self) -> Binary<u8> {
+    /// The element as it is written, tag and length and content: a method,
+    /// as `content()` is.
+    pub fn encoded(&self) -> Binary<u8> {
         Binary::from(self.encoded.clone())
+    }
+
+    /// What a dump shows of it: its tag and the length of its content, and
+    /// none of the content, which may be a private key's.
+    ///
+    /// # Errors
+    ///
+    /// Memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        let mut shown = ZendHashTable::new();
+        shown.insert("tag", Tag(self.tag))?;
+        shown.insert("length", whole(self.content.len()))?;
+        Ok(shown)
     }
 }
 
 /// A cursor over DER, which hands out one element at a time. Each method
 /// answers `null` where the next element is not what it asks for, and
-/// takes nothing then, so the caller says what that means.
+/// takes nothing then, so the caller says what that means. The DER may be
+/// a private key's, so no trace shows it and a dump shows none of it.
 #[php_class]
 #[php(name = "Lunarlight\\Crypto\\DerReader")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -225,6 +245,7 @@ pub struct DerReader {
 #[php_impl]
 impl DerReader {
     /// A reader at the start of `der`.
+    #[php(sensitive(der))]
     pub fn __construct(der: BinarySlice<u8>) -> Self {
         Self {
             der: <&[u8]>::from(der).to_vec(),
@@ -315,6 +336,7 @@ pub struct Der;
 impl Der {
     /// The content of the one element of tag `tag` that is the whole of
     /// `der`, or `null` where it is not.
+    #[php(sensitive(der))]
     pub fn whole(der: BinarySlice<u8>, tag: &Tag) -> Option<Binary<u8>> {
         der::whole(<&[u8]>::from(der), tag.0).map(|content| Binary::from(content.to_vec()))
     }
@@ -322,6 +344,7 @@ impl Der {
     /// The unsigned big-endian value of an `INTEGER`'s content, without the
     /// zero byte that keeps it positive, or `null` for a negative integer
     /// or one with more leading bytes than it needs.
+    #[php(sensitive(content))]
     pub fn unsigned(content: BinarySlice<u8>) -> Option<Binary<u8>> {
         der::unsigned(<&[u8]>::from(content)).map(|value| Binary::from(value.to_vec()))
     }
@@ -329,6 +352,7 @@ impl Der {
     /// The content of a `BIT STRING` that has no unused bits, which is how
     /// a key and a signature are written into one, or `null` where it has
     /// some.
+    #[php(sensitive(content))]
     pub fn bits(content: BinarySlice<u8>) -> Option<Binary<u8>> {
         der::bits(<&[u8]>::from(content)).map(|bits| Binary::from(bits.to_vec()))
     }
@@ -348,6 +372,7 @@ impl Der {
     /// One element of tag `tag` whose content is `parts` one after the
     /// other: a structure is written from the elements it holds, each
     /// written first.
+    #[php(sensitive(parts))]
     pub fn write(tag: &Tag, parts: &[BinarySlice<u8>]) -> Binary<u8> {
         let parts: Vec<&[u8]> = parts.iter().map(|part| **part).collect();
         Binary::from(der::write(tag.0, &parts))
@@ -356,6 +381,7 @@ impl Der {
     /// The unsigned big-endian `value` as one `INTEGER`: its leading zeros
     /// taken off, and one put back where the first bit would make it
     /// negative.
+    #[php(sensitive(value))]
     pub fn integer(value: BinarySlice<u8>) -> Binary<u8> {
         Binary::from(der::integer(<&[u8]>::from(value)))
     }

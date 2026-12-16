@@ -177,7 +177,7 @@ final class X509Answers
         \assert(Certificate::read($made->der())->der() === $made->der(), 'it reads back as it was made');
         [$sequence, $bits] = [Tag::fromByte(0x30) ?? self::none(), Tag::fromByte(0x03) ?? self::none()];
         $whole = new DerReader(Der::whole($made->der(), $sequence) ?? self::none());
-        $signed = $whole->any()->encoded ?? self::none();
+        $signed = $whole->any()?->encoded() ?? self::none();
         $algorithm = $whole->element($sequence);
         \assert($algorithm !== null, 'the algorithm follows the signed part');
         $written = Der::bits($whole->element($bits) ?? self::none()) ?? self::none();

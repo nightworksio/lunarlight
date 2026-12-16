@@ -171,14 +171,16 @@ final class CryptoPrintsNothingTest extends TestCase
                 ),
                 self::SHOWN,
             ],
-            // DER and PEM are public, and a refusal names what is wrong, never the text it read.
+            // DER may hold a private key: an element shows its tag and its length alone, and a reader
+            // none of what it reads. A block of PEM is public, and a refusal names what is wrong,
+            // never the text it read.
             Crypto\Tag::class => [static fn(): object => Crypto\Tag::explicit(0), self::SHOWN],
             Crypto\DerElement::class => [
-                static fn(): object => new Crypto\DerReader("\x05\x00")->any()
-                    ?? throw new RuntimeException('a NULL is read'),
+                static fn(): object => new Crypto\DerReader(self::der())->any()
+                    ?? throw new RuntimeException('an OCTET STRING is read'),
                 self::SHOWN,
             ],
-            Crypto\DerReader::class => [static fn(): object => new Crypto\DerReader("\x05\x00"), self::SHOWN],
+            Crypto\DerReader::class => [static fn(): object => new Crypto\DerReader(self::der()), self::SHOWN],
             Crypto\Der::class => [null, self::SHOWN],
             Crypto\Pem::class => [
                 static fn(): object => Crypto\Pem::unarmour(Crypto\Pem::armour('CERTIFICATE', 'der')),
@@ -348,6 +350,12 @@ final class CryptoPrintsNothingTest extends TestCase
         self::assertSame(1, preg_match('/^\$2b\$04\$([.\/A-Za-z0-9]{22})([.\/A-Za-z0-9]{31})$/', $written, $parts));
 
         return [$written, $parts[1], $parts[2], self::AUTH];
+    }
+
+    /** An `OCTET STRING` of {@see self::key()}, as PKCS#8 holds an Ed25519 key's seed. */
+    private static function der(): string
+    {
+        return "\x04\x20" . self::key();
     }
 
     /** A key of 32 bytes that holds {@see self::SHOWN}. */

@@ -84,29 +84,36 @@ namespace Lunarlight\Crypto {
         public function __debugInfo(): array {}
     }
 
-    /** One element of DER that was read. Only the extension makes one. */
+    /**
+     * One element of DER that was read. Its content may be a private key's, so a dump shows its tag
+     * and the length of its content alone. Only the extension makes one.
+     */
     final class DerElement
     {
         /** The element's tag. */
         public readonly Tag $tag;
 
+        private function __construct() {}
+
         /** The element's content, without its tag and its length. */
-        public readonly string $content;
+        public function content(): string {}
 
         /** The element as it is written, tag and length and content, which a signature covers. */
-        public readonly string $encoded;
+        public function encoded(): string {}
 
-        private function __construct() {}
+        /** @return array{tag: Tag, length: int} */
+        public function __debugInfo(): array {}
     }
 
     /**
      * A cursor over DER, which hands out one element at a time in DER's one spelling of each. Each
      * method answers null where the next element is not what it asks for, and takes nothing then.
+     * The DER may be a private key's, so no trace shows it and a dump shows none of it.
      */
     final class DerReader
     {
         /** A reader at the start of `der`. */
-        public function __construct(string $der) {}
+        public function __construct(#[SensitiveParameter] string $der) {}
 
         /** The tag of the next element, without reading it, where it can be read. */
         public function peek(): ?Tag {}
@@ -130,19 +137,22 @@ namespace Lunarlight\Crypto {
         public function isEmpty(): bool {}
     }
 
-    /** What reads an element of DER whole and what writes one. Only its static methods are called. */
+    /**
+     * What reads an element of DER whole and what writes one. What each is handed may be a private
+     * key's, so no trace shows it. Only its static methods are called.
+     */
     final class Der
     {
         private function __construct() {}
 
         /** The content of the one element of tag `tag` that is the whole of `der`, or null. */
-        public static function whole(string $der, Tag $tag): ?string {}
+        public static function whole(#[SensitiveParameter] string $der, Tag $tag): ?string {}
 
         /** The unsigned value of an `INTEGER`'s content, or null for a negative or overlong one. */
-        public static function unsigned(string $content): ?string {}
+        public static function unsigned(#[SensitiveParameter] string $content): ?string {}
 
         /** The content of a `BIT STRING` that has no unused bits, or null where it has some. */
-        public static function bits(string $content): ?string {}
+        public static function bits(#[SensitiveParameter] string $content): ?string {}
 
         /**
          * The tag and the length that open an element of `length` bytes of content.
@@ -152,10 +162,10 @@ namespace Lunarlight\Crypto {
         public static function header(Tag $tag, int $length): string {}
 
         /** One element of tag `tag` whose content is `parts` one after the other. */
-        public static function write(Tag $tag, string ...$parts): string {}
+        public static function write(Tag $tag, #[SensitiveParameter] string ...$parts): string {}
 
         /** The unsigned big-endian `value` as one `INTEGER`, in its one spelling. */
-        public static function integer(string $value): string {}
+        public static function integer(#[SensitiveParameter] string $value): string {}
     }
 
     /**
