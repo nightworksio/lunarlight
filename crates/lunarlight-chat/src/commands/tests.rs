@@ -26,6 +26,35 @@ fn each_kind_of_option_is_named_as_a_vector_names_it() {
 }
 
 #[test]
+fn a_command_says_what_it_was_made_of() {
+    let command = status();
+    assert_eq!(
+        (command.name(), command.description()),
+        ("status", "What is running")
+    );
+    let options = command.options();
+    let said = options
+        .iter()
+        .map(|option| {
+            (
+                option.takes(),
+                option.name(),
+                option.description(),
+                option.is_required(),
+                option.completes(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        said,
+        [
+            (Takes::Boolean, "share", "Shown to everyone", false, false),
+            (Takes::Text, "project", "Which project", true, true),
+        ]
+    );
+}
+
+#[test]
 fn commands_are_registered_in_every_server_or_in_one() {
     let target = discord();
     let everywhere = target.register("111", &[status()], None).unwrap();
