@@ -6,21 +6,24 @@ which every binding to another language is a layer over.
 What a binding can hand across differs by language: wasm-bindgen hands
 over strings, bytes and numbers, a C ABI pointers and lengths, a WIT
 world strings and lists. All of them hand over text and bytes, so this
-surface takes JSON and bytes and answers JSON and bytes. A binding is
-then glue alone, and each language's package builds its own typed values
-from what it is answered, in one place. A value of a host is never read
-here, so what a host's value means is settled by its package, the same
-way whichever binding it is handed to.
+surface takes JSON and bytes and answers JSON and bytes.
+
+A binding is then glue alone, and each language's package builds its own
+typed values from what it is answered, in one place. A value of a host is
+never read here, so what a host's value means is settled by its package,
+the same way whichever binding it is handed to.
 
 ## The surface
 
 An operation is a function, or a method of an object the surface hands
 out where the engine has one worth keeping, such as a redactor made once
 from its rules or a message read once: a binding keeps the object as a
-handle. Each takes its request as JSON, whose shape its module's doc
-writes, and bytes where the engine reads bytes, and answers JSON, bytes,
-a number or another object. Each component is behind a feature of its
-name, so a binding carries the components it chooses:
+handle.
+
+Each takes its request as JSON, whose shape its module's doc writes, and
+bytes where the engine reads bytes, and answers JSON, bytes, a number or
+another object. Each component is behind a feature of its name, so a
+binding carries the components it chooses:
 
 - `cassette`: reading a cassette of recorded HTTP exchanges, scrubbing
   it, replaying it, and recording one through the host's own client,
@@ -99,6 +102,7 @@ asked to write a value, a resolver asked what a name stands for, or a
 client asked to send a request. A host that cannot be called back, as
 a C caller or a module with no imports cannot, answers it in a loop
 instead.
+
 An operation that may ask answers a `Step`: `Step::Done` with its
 answer or its failure, or `Step::Asks` with a `Task`, in a build
 that carries a component that asks: `cassette`, `egress`,
@@ -112,12 +116,13 @@ names the port, the call of it, and what the call is given:
 The host asks its port, and hands what it answered to `Task::answer`
 as `{ "ok": <answer> }`, or as `{ "error": "<kind>" }` where the port
 refused or failed, and is handed the next step. Each module says what
-its ports answer. A kind is written as the vectors write one, so no
-words of another system cross with it: what a store says of its failure
-may name how it is reached. An answer of another shape ends the
-operation as a `request`. A host
-that can be called back runs the same loop, as the wasm module does
-with the promises of a JavaScript store.
+its ports answer.
+
+A kind is written as the vectors write one, so no words of another
+system cross with it: what a store says of its failure may name how it
+is reached. An answer of another shape ends the operation as a
+`request`. A host that can be called back runs the same loop, as the
+wasm module does with the promises of a JavaScript store.
 
 An engine that awaits its port is suspended: its future stands where the
 port's call stands, and goes on from there with the answer. An engine
