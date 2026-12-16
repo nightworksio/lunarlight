@@ -7,16 +7,18 @@ namespace Lunarlight\Native\Tests;
 use Closure;
 use Lunarlight\Crypto;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Tests\Support\Printing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Random\Randomizer;
 
 /**
  * Nothing a class of `Lunarlight\Crypto\` holds can be printed (AGENTS.md rule 3), as
  * NothingPrintsTest holds every other class the extension registers: each made holding a
  * credential wherever it can hold one, printed every way PHP prints an object and refused by
- * `serialize`. A key, a secret and an auth secret show their redaction alone; a public key, a
- * sealing and a coded body's header are no secret, and show what they are. The credentials here
+ * `serialize`. A key, a secret, an auth secret and a JWK show their redaction alone; a public key,
+ * a sealing and a coded body's header are no secret, and show what they are. The credentials here
  * are made up, and spelled in two halves so that no scanner reads them as real ones.
  */
 final class CryptoPrintsNothingTest extends TestCase
@@ -107,6 +109,35 @@ final class CryptoPrintsNothingTest extends TestCase
                     new Crypto\AuthSecret(self::AUTH),
                 ),
                 self::AUTH,
+            ],
+            // A private key is held as PKCS#8 in a secret, and so is a JWK's private or shared key;
+            // a public key is published. What signs, checks and reads a key makes no object.
+            Crypto\PrivateKey::class => [
+                static fn(): object => Crypto\PrivateKey::ed25519(new Secret(self::key(), 'SIGNING_KEY')),
+                self::SHOWN,
+            ],
+            Crypto\PublicKey::class => [
+                static fn(): object => Crypto\PrivateKey::ed25519(new Secret(self::key()))->public(),
+                self::SHOWN,
+            ],
+            Crypto\Jwk::class => [
+                static fn(): object => Crypto\Jwk::readSecret(new Secret(
+                    '{"kty":"oct","k":"' . rtrim(strtr(base64_encode(self::SECRET), '+/', '-_'), '=') . '"}',
+                    'JWK',
+                )),
+                self::SHOWN,
+            ],
+            Crypto\Key::class => [null, self::SHOWN],
+            Crypto\Signer::class => [null, self::SHOWN],
+            Crypto\Verifier::class => [null, self::SHOWN],
+            Crypto\DrawError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => Crypto\PrivateKey::drawn(
+                        Crypto\KeyKind::Ed25519,
+                        new Randomizer(new Handed(self::SHOWN)),
+                    ),
+                ),
+                self::SHOWN,
             ],
         ];
     }

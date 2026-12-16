@@ -18,7 +18,7 @@ use lunarlight_crypto::{AGREEMENT_PRIVATE_LENGTH, AGREEMENT_PUBLIC_LENGTH, AUTH_
 use lunarlight_crypto_rustcrypto::RustCrypto;
 
 use super::drawn::drawing;
-use super::key::{dumped, exposed};
+use super::key::{dumped, exposed, text};
 use super::{CryptoError, KeyError};
 use crate::secret::Secret;
 
@@ -130,7 +130,7 @@ impl AgreementPrivateKey {
     /// secret.
     #[php(name = "fromBase64url")]
     pub fn from_base64url(secret: &Secret) -> PhpResult<Self> {
-        lunarlight_crypto::AgreementPrivateKey::from_base64url(&written(secret))
+        lunarlight_crypto::AgreementPrivateKey::from_base64url(&text(secret))
             .map(Self)
             .map_err(KeyError::thrown)
     }
@@ -263,7 +263,7 @@ impl AuthSecret {
     /// secret.
     #[php(name = "fromBase64url")]
     pub fn from_base64url(secret: &Secret) -> PhpResult<Self> {
-        lunarlight_crypto::AuthSecret::from_base64url(&written(secret))
+        lunarlight_crypto::AuthSecret::from_base64url(&text(secret))
             .map(Self)
             .map_err(KeyError::thrown)
     }
@@ -389,12 +389,4 @@ impl Subscription {
         shown.insert("auth", self.0.auth().secret().redacted())?;
         Ok(shown)
     }
-}
-
-/// `secret` as a secret of text, named after it, for a reader of base64url:
-/// bytes that are no text are written in no base64url, so each is read as
-/// a character that is none, which the reader refuses as it refuses any.
-fn written(secret: &Secret) -> lunarlight_secret::Secret<String> {
-    let text = String::from_utf8_lossy(secret.0.expose()).into_owned();
-    lunarlight_secret::Secret::named_if(secret.0.name(), text)
 }

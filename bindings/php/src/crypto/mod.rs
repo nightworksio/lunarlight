@@ -24,24 +24,36 @@
 //! from PHP's own `random_bytes()`, and answers what it opens as a
 //! `Secret`.
 
+mod algorithm;
 mod digest;
+mod draw;
 mod drawn;
 mod encoding;
 mod error;
+mod jwk;
 mod key;
+mod private;
+mod public;
 mod push;
 mod sealed_box;
 mod sealing;
+mod signing;
 
 use ext_php_rs::builders::ModuleBuilder;
 
+pub(crate) use algorithm::{Algorithm, Curve, KeyKind};
 pub(crate) use digest::{Bucket, Digest, Framing, Hash, Parts};
+pub(crate) use draw::{DrawError, DrawReason};
 pub(crate) use encoding::Encoding;
 pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
+pub(crate) use jwk::Jwk;
 pub(crate) use key::SharedKey;
+pub(crate) use private::{Key, PrivateKey};
+pub(crate) use public::PublicKey;
 pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subscription};
 pub(crate) use sealed_box::{BoxPrivateKey, BoxPublicKey};
 pub(crate) use sealing::{Cipher, Coded, Coding, Sealing};
+pub(crate) use signing::{Signer, Verifier};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -50,8 +62,10 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Reason>()
         .enumeration::<Failure>()
         .enumeration::<Cipher>()
+        .enumeration::<DrawReason>()
         .class::<KeyError>()
         .class::<CryptoError>()
+        .class::<DrawError>()
         .class::<SharedKey>()
         .class::<Sealing>()
         .class::<Coding>()
@@ -62,6 +76,12 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<AgreementPrivateKey>()
         .class::<AuthSecret>()
         .class::<Subscription>()
+        .class::<PublicKey>()
+        .class::<PrivateKey>()
+        .class::<Key>()
+        .class::<Jwk>()
+        .class::<Signer>()
+        .class::<Verifier>()
         .class::<Digest>()
         .class::<Parts>()
         .class::<Bucket>()
@@ -69,11 +89,13 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 }
 
 /// Registers `Hash`, whose cases answer their length and their digest,
-/// when PHP starts the extension.
+/// and `Algorithm`, `KeyKind` and `Curve`, whose cases answer what the
+/// crate answers of them, when PHP starts the extension.
 ///
 /// # Errors
 ///
 /// Where PHP refuses it, which it does only for a name in use.
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
-    digest::startup()
+    digest::startup()?;
+    algorithm::startup()
 }

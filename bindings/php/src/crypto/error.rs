@@ -157,6 +157,23 @@ pub enum Failure {
     /// apart from a host that cannot seal.
     #[php(value = "uncodable")]
     Uncodable,
+    /// The key is not of the kind the algorithm takes: a shared secret for
+    /// a signature of a private key, or a key on another curve.
+    #[php(value = "wrong_key")]
+    WrongKey,
+    /// No signature of the algorithm is made or checked here: RSA over
+    /// SHA-1 and ML-DSA are checked and never made.
+    #[php(value = "unsupported")]
+    Unsupported,
+    /// No public half of a key of its kind is given here. It names the
+    /// kind, where `Refused` is a key of a kind that is taken and refused,
+    /// so that a caller knows to give another kind of key.
+    #[php(value = "unsupported_key")]
+    UnsupportedKey,
+    /// The key could not be read from the secret it was handed in, as the
+    /// `KeyError` it holds says.
+    #[php(value = "unread")]
+    Unread,
 }
 
 /// Why what was asked of a key could not be done: the failure, and the
@@ -198,9 +215,16 @@ impl CryptoError {
     /// the secret, so it is shown.
     #[php(getter)]
     pub fn get_name(&self) -> Option<String> {
-        use lunarlight_crypto::CryptoError::{Refused, Unsealable, Unsealed};
+        use lunarlight_crypto::CryptoError::{
+            Refused, Unread, Unsealable, Unsealed, UnsupportedKey, WrongKey,
+        };
         match &self.refusal {
-            Refused { name } | Unsealable { name } | Unsealed { name } => name.clone(),
+            Refused { name }
+            | Unsealable { name }
+            | Unsealed { name }
+            | WrongKey { name, .. }
+            | UnsupportedKey { name, .. } => name.clone(),
+            Unread(error) => error.name().map(str::to_owned),
             _ => None,
         }
     }

@@ -245,6 +245,72 @@ final class NoTraceShowsTest extends TestCase
                     new Crypto\AuthSecret(substr(self::SHOWN, 0, 16)),
                 )->seal(self::SECRET, 4000),
             ],
+            'a private key that is no PEM block' => [
+                static fn(): mixed => Crypto\PrivateKey::fromPem(new Secret(self::SECRET, 'SIGNING_KEY')),
+            ],
+            'a private key that is no PKCS#8' => [
+                static fn(): mixed => Crypto\PrivateKey::fromPkcs8(new Secret(self::SECRET, 'SIGNING_KEY')),
+            ],
+            'a private key that is no PKCS#1' => [
+                static fn(): mixed => Crypto\PrivateKey::fromPkcs1(new Secret(self::SECRET)),
+            ],
+            'a private key that is no SEC1' => [
+                static fn(): mixed => Crypto\PrivateKey::fromSec1(new Secret(self::SECRET)),
+            ],
+            'a seed of the wrong length' => [
+                static fn(): mixed => Crypto\PrivateKey::ed25519(new Secret(self::SECRET, 'SEED')),
+            ],
+            'a scalar of the wrong length' => [
+                static fn(): mixed => Crypto\PrivateKey::ec(Crypto\Curve::P256, new Secret(self::SECRET), self::SECRET),
+            ],
+            'a JWK that is no JSON' => [static fn(): mixed => Crypto\Jwk::read('{"kty": "' . self::SECRET)],
+            'a secret JWK of no key type' => [
+                static fn(): mixed => Crypto\Jwk::readSecret(new Secret('{"kty":"' . self::SECRET . '"}', 'JWK')),
+            ],
+            'a key read for an algorithm that is none' => [
+                static fn(): mixed => Crypto\Key::read(Crypto\Algorithm::Ed25519, new Secret(self::SECRET, 'KEY')),
+            ],
+            'a message signed with a key of the wrong kind' => [
+                static fn(): mixed => Crypto\Signer::sign(
+                    Crypto\Algorithm::Ed25519,
+                    new Crypto\SharedKey(self::SECRET),
+                    self::SECRET,
+                ),
+            ],
+            'a message signed with a secret that holds no key' => [
+                static fn(): mixed => Crypto\Signer::sign(
+                    Crypto\Algorithm::EcdsaP256Sha256,
+                    new Secret(self::SECRET, 'KEY'),
+                    self::SECRET,
+                ),
+            ],
+            'a message signed with a text' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => Crypto\Signer::sign(Crypto\Algorithm::HmacSha256, self::SECRET, self::SECRET),
+            ],
+            'a signature checked with a key of the wrong kind' => [
+                static fn(): mixed => Crypto\Verifier::verify(
+                    Crypto\Algorithm::Ed25519,
+                    new Crypto\SharedKey(self::SECRET),
+                    self::SECRET,
+                    self::SECRET,
+                ),
+            ],
+            'a signature checked with a text' => [
+                static fn(): mixed => Crypto\Verifier::verify(
+                    Crypto\Algorithm::HmacSha256,
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    self::SECRET,
+                    self::SECRET,
+                    self::SECRET,
+                ),
+            ],
+            'a key drawn from too few bytes' => [
+                static fn(): mixed => Crypto\PrivateKey::drawn(
+                    Crypto\KeyKind::Ed25519,
+                    new Randomizer(new Handed(self::SHOWN)),
+                ),
+            ],
             'an expression that is no schedule' => [static fn(): mixed => Schedule\Cron::parse(self::SECRET)],
             'a window that is no window' => [static fn(): mixed => Schedule\Quiet::parse(self::SECRET, 'UTC')],
             'days that are no days' => [static fn(): mixed => Schedule\Days::parse(self::SECRET)],

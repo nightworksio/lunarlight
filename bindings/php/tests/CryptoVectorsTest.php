@@ -15,6 +15,7 @@ use Lunarlight\Crypto\Coded;
 use Lunarlight\Crypto\Coding;
 use Lunarlight\Crypto\CryptoError;
 use Lunarlight\Crypto\Digest;
+use Lunarlight\Crypto\DrawError;
 use Lunarlight\Crypto\Encoding;
 use Lunarlight\Crypto\Framing;
 use Lunarlight\Crypto\Hash;
@@ -24,8 +25,10 @@ use Lunarlight\Crypto\Sealing;
 use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Crypto\Subscription;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Decoded;
 use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Tests\Support\Input;
+use Lunarlight\Tests\Support\KeyAnswers;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use Random\Randomizer;
 use RuntimeException;
@@ -43,25 +46,19 @@ final class CryptoVectorsTest extends VectorsTestCase
 
     /** The kinds of case the classes of this build do not answer yet. */
     protected const array PASSED_OVER = [
-        'algorithm/',
         'claims/',
         'cose-key/',
         'der/',
         'der-tag/',
         'der-write/',
-        'drawn/',
-        'ecdsa/',
         'jwk-set/',
         'jwk-write/',
         'jws/',
         'jwt/',
-        'key/',
         'password/',
         'pem/',
         'pkcs12/',
-        'sign/',
         'vapid/',
-        'verify/',
         'x509/',
         'x5c/',
     ];
@@ -86,9 +83,9 @@ final class CryptoVectorsTest extends VectorsTestCase
                     $input->text('subject'),
                     $input->number('percent'),
                 ),
-                str_starts_with($case, 'base64/encode/') => Encoding::base64(self::unhex($input->text('hex'))),
+                str_starts_with($case, 'base64/encode/') => Encoding::base64(Decoded::hex($input->text('hex'))),
                 str_starts_with($case, 'base64/decode/') => self::hexOrNull(Encoding::fromBase64($input->text('text'))),
-                str_starts_with($case, 'hex/encode/') => Encoding::hex(self::bytes($input->text('base64'))),
+                str_starts_with($case, 'hex/encode/') => Encoding::hex(Decoded::base64($input->text('base64'))),
                 str_starts_with($case, 'hex/decode/') => self::base64OrNull(Encoding::fromHex($input->text('text'))),
                 str_starts_with($case, 'hex/lower/') => Encoding::isLowerHex($input->text('text')),
                 str_starts_with($case, 'seal/') => base64_encode(self::sealed($input)),
@@ -96,29 +93,40 @@ final class CryptoVectorsTest extends VectorsTestCase
                 str_starts_with($case, 'box-seal/') => base64_encode(self::boxed($input)),
                 str_starts_with($case, 'box-open/') => self::boxOpened($input),
                 str_starts_with($case, 'box-public/') => base64_encode(
-                    new BoxPrivateKey(self::bytes($input->text('private')))->public()->bytes(),
+                    new BoxPrivateKey(Decoded::base64($input->text('private')))->public()->bytes(),
                 ),
                 str_starts_with($case, 'agree/') => self::agreed($input),
                 str_starts_with($case, 'agreement-public/') => base64_encode(
-                    new AgreementPrivateKey(self::bytes($input->text('private')))->public()->bytes(),
+                    new AgreementPrivateKey(Decoded::base64($input->text('private')))->public()->bytes(),
                 ),
                 str_starts_with($case, 'push-seal/') => base64_encode(self::pushed($input)),
                 str_starts_with($case, 'push-open/') => self::pushOpened($input),
                 str_starts_with($case, 'coded-seal/') => base64_encode(self::coded($input)),
                 str_starts_with($case, 'coded-open/') => self::codedOpened($input),
                 str_starts_with($case, 'coded-read/') => self::header($input),
+                self::of($case, KeyAnswers::KINDS) => KeyAnswers::answer($case, $input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
-        } catch (KeyError|CryptoError $refused) {
+        } catch (KeyError|CryptoError|DrawError $refused) {
             return ['error' => $refused->kind()];
         }
+    }
+
+    /**
+     * Whether `case` is of one of `kinds`, by how its name starts.
+     *
+     * @param list<string> $kinds
+     */
+    private static function of(string $case, array $kinds): bool
+    {
+        return array_any($kinds, static fn(string $kind): bool => str_starts_with($case, $kind));
     }
 
     /** The value of `seal/`, sealed with the nonce it says is drawn. */
     private static function sealed(Input $input): string
     {
         [$key, $sealing] = self::sealing($input);
-        $plain = self::bytes($input->text('plain'));
+        $plain = Decoded::base64($input->text('plain'));
         $nonce = self::drawn($input->text('nonce'));
 
         return $key->seal($sealing, $plain, $nonce);
@@ -129,7 +137,7 @@ final class CryptoVectorsTest extends VectorsTestCase
     {
         [$key, $sealing] = self::sealing($input);
 
-        return self::base64($key->open($sealing, self::bytes($input->text('sealed'))));
+        return self::base64($key->open($sealing, Decoded::base64($input->text('sealed'))));
     }
 
     /**
@@ -142,18 +150,18 @@ final class CryptoVectorsTest extends VectorsTestCase
         $cipher = $input->maybe('cipher');
         $sealing = new Sealing(
             $input->text('purpose'),
-            self::bytes($input->text('bound')),
+            Decoded::base64($input->text('bound')),
             $cipher === null ? null : Cipher::from($cipher),
         );
 
-        return [new SharedKey(self::bytes($input->text('under'))), $sealing];
+        return [new SharedKey(Decoded::base64($input->text('under'))), $sealing];
     }
 
     /** The box of `box-seal/`, its key pair's private half the bytes it says are drawn. */
     private static function boxed(Input $input): string
     {
-        $to = self::bytes($input->text('to'));
-        $plain = self::bytes($input->text('plain'));
+        $to = Decoded::base64($input->text('to'));
+        $plain = Decoded::base64($input->text('plain'));
         $drawn = self::drawn($input->text('drawn'));
 
         return new BoxPublicKey($to)->seal($plain, $drawn);
@@ -162,8 +170,8 @@ final class CryptoVectorsTest extends VectorsTestCase
     /** What the box of `box-open/` holds, in base64. */
     private static function boxOpened(Input $input): string
     {
-        $private = self::bytes($input->text('private'));
-        $sealed = self::bytes($input->text('sealed'));
+        $private = Decoded::base64($input->text('private'));
+        $sealed = Decoded::base64($input->text('sealed'));
 
         return self::base64(new BoxPrivateKey($private)->open($sealed));
     }
@@ -171,8 +179,8 @@ final class CryptoVectorsTest extends VectorsTestCase
     /** The secret of `agree/`, in base64, the private key read before the point. */
     private static function agreed(Input $input): string
     {
-        $private = self::bytes($input->text('private'));
-        $public = self::bytes($input->text('public'));
+        $private = Decoded::base64($input->text('private'));
+        $public = Decoded::base64($input->text('public'));
 
         return self::base64(new AgreementPrivateKey($private)->agree(new AgreementPublicKey($public)));
     }
@@ -180,9 +188,9 @@ final class CryptoVectorsTest extends VectorsTestCase
     /** The message of `push-seal/`, the browser's key read before its secret. */
     private static function pushed(Input $input): string
     {
-        $public = self::bytes($input->text('public'));
-        $auth = self::bytes($input->text('auth'));
-        $plain = self::bytes($input->text('plain'));
+        $public = Decoded::base64($input->text('public'));
+        $auth = Decoded::base64($input->text('auth'));
+        $plain = Decoded::base64($input->text('plain'));
         $padding = $input->number('padding');
         $drawn = self::drawn($input->text('drawn'));
         $subscription = new Subscription(new AgreementPublicKey($public), new AuthSecret($auth));
@@ -193,9 +201,9 @@ final class CryptoVectorsTest extends VectorsTestCase
     /** What the message of `push-open/` holds, in base64, the private key read before the secret. */
     private static function pushOpened(Input $input): string
     {
-        $private = self::bytes($input->text('private'));
-        $auth = self::bytes($input->text('auth'));
-        $sealed = self::bytes($input->text('sealed'));
+        $private = Decoded::base64($input->text('private'));
+        $auth = Decoded::base64($input->text('auth'));
+        $sealed = Decoded::base64($input->text('sealed'));
         $key = new AgreementPrivateKey($private);
 
         return self::base64($key->openPush(new AuthSecret($auth), $sealed));
@@ -204,9 +212,9 @@ final class CryptoVectorsTest extends VectorsTestCase
     /** The body of `coded-seal/`, coded under the salt it says is drawn. */
     private static function coded(Input $input): string
     {
-        $key = new SharedKey(self::bytes($input->text('under')));
-        $coding = new Coding($input->number('record_size'), self::bytes($input->text('key_id')));
-        $plain = self::bytes($input->text('plain'));
+        $key = new SharedKey(Decoded::base64($input->text('under')));
+        $coding = new Coding($input->number('record_size'), Decoded::base64($input->text('key_id')));
+        $plain = Decoded::base64($input->text('plain'));
 
         return $key->sealCoded($coding, $plain, self::drawn($input->text('drawn')));
     }
@@ -214,8 +222,8 @@ final class CryptoVectorsTest extends VectorsTestCase
     /** What the body of `coded-open/` holds, in base64. */
     private static function codedOpened(Input $input): string
     {
-        $under = self::bytes($input->text('under'));
-        $sealed = self::bytes($input->text('sealed'));
+        $under = Decoded::base64($input->text('under'));
+        $sealed = Decoded::base64($input->text('sealed'));
 
         return self::base64(new SharedKey($under)->openCoded($sealed));
     }
@@ -227,7 +235,7 @@ final class CryptoVectorsTest extends VectorsTestCase
      */
     private static function header(Input $input): ?array
     {
-        $read = Coded::read(self::bytes($input->text('sealed')));
+        $read = Coded::read(Decoded::base64($input->text('sealed')));
 
         return $read === null ? null : [
             'salt' => base64_encode($read->salt),
@@ -240,7 +248,7 @@ final class CryptoVectorsTest extends VectorsTestCase
     /** A randomizer that hands the bytes `hex` writes, and none after. */
     private static function drawn(string $hex): Randomizer
     {
-        return new Randomizer(new Handed(self::unhex($hex)));
+        return new Randomizer(new Handed(Decoded::hex($hex)));
     }
 
     /** What `secret` holds, in base64. */
@@ -275,7 +283,7 @@ final class CryptoVectorsTest extends VectorsTestCase
     /** Whether the tag of `hmac-holds/` is the HMAC. */
     private static function hmacHolds(Input $input): bool
     {
-        $tag = self::unhex($input->text('tag'));
+        $tag = Decoded::hex($input->text('tag'));
         [$hash, $key, $message] = self::keyed($input);
 
         return $key->hmacHolds($hash, $message, $tag);
@@ -291,7 +299,7 @@ final class CryptoVectorsTest extends VectorsTestCase
         $hash = Hash::from($input->text('hash'));
         $message = self::message($input);
 
-        return [$hash, new SharedKey(self::unhex($input->text('key'))), $message];
+        return [$hash, new SharedKey(Decoded::hex($input->text('key'))), $message];
     }
 
     /** The digest of `digest/`, of bytes in hex or of a text's bytes. */
@@ -326,7 +334,7 @@ final class CryptoVectorsTest extends VectorsTestCase
     /** The bytes a vector hands over: `hex`, or the bytes of `text`. */
     private static function message(Input $input): string
     {
-        return $input->has('hex') ? self::unhex($input->text('hex')) : $input->text('text');
+        return $input->has('hex') ? Decoded::hex($input->text('hex')) : $input->text('text');
     }
 
     private static function hexOrNull(?string $bytes): ?string
@@ -337,19 +345,5 @@ final class CryptoVectorsTest extends VectorsTestCase
     private static function base64OrNull(?string $bytes): ?string
     {
         return $bytes === null ? null : base64_encode($bytes);
-    }
-
-    private static function unhex(string $hex): string
-    {
-        $bytes = hex2bin($hex);
-
-        return $bytes === false ? throw new RuntimeException("{$hex} is no hex") : $bytes;
-    }
-
-    private static function bytes(string $base64): string
-    {
-        $bytes = base64_decode($base64, true);
-
-        return $bytes === false ? throw new RuntimeException("{$base64} is no base64") : $bytes;
     }
 }

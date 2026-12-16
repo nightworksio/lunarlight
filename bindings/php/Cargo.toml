@@ -223,8 +223,10 @@ lunarlight-clock = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-crawl = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
-# AWS-LC alone: a build carries the one library it seals with.
-lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws-lc"] }
+# AWS-LC alone: a build carries the one library it signs and seals with.
+# RSA over SHA-1 is checked, as every other language checks it, for a TPM's
+# attestation, and never made.
+lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws-lc", "sha1"] }
 # What aws-lc carries no part of: the sealed box, and the agreement on
 # P-256 a push message is sealed with.
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["push", "sealed-box"] }

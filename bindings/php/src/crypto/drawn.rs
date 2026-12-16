@@ -1,6 +1,6 @@
-//! Where a sealed value's nonce, a sealed box's key pair and a coded
-//! body's salt are drawn from: the `Random\Randomizer` the caller hands
-//! over, or PHP's own `random_bytes()` where it hands none.
+//! Where a sealed value's nonce, a sealed box's key pair, a coded body's
+//! salt and a private key are drawn from: the `Random\Randomizer` the
+//! caller hands over, or PHP's own `random_bytes()` where it hands none.
 //!
 //! The crate's implementations draw through a source of random bytes they
 //! hold, which is `Sync`, and draw as often as each needs: a push message
@@ -16,7 +16,7 @@ use std::cell::RefCell;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::convert::IntoZval;
-use ext_php_rs::exception::PhpResult;
+use ext_php_rs::exception::{PhpException, PhpResult};
 use ext_php_rs::types::{ZendObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_rand::{Random, RandomError};
@@ -84,6 +84,22 @@ pub(crate) fn drawing<T>(
     random: Option<&Zval>,
     work: impl FnOnce(&Drawn) -> Result<T, lunarlight_crypto::CryptoError>,
 ) -> PhpResult<T> {
+    drawing_or(random, work, CryptoError::thrown)
+}
+
+/// What `work` answers, drawing as `drawing` draws, its refusal thrown as
+/// `thrown` makes it, with what the source threw, where it threw, as the
+/// throwable before it.
+///
+/// # Errors
+///
+/// A `TypeError` for a randomizer of another type, asked before anything
+/// is drawn, and what `thrown` makes of the refusal `work` answers.
+pub(crate) fn drawing_or<T, E>(
+    random: Option<&Zval>,
+    work: impl FnOnce(&Drawn) -> Result<T, E>,
+    thrown: impl FnOnce(E, Option<Zval>) -> PhpException,
+) -> PhpResult<T> {
     let random = random.filter(|random| !random.is_null());
     if let Some(random) = random {
         failure::randomizer(random)?;
@@ -99,6 +115,6 @@ pub(crate) fn drawing<T>(
     let after = HANDED.replace(before);
     answered.map_err(|error| {
         let previous = after.thrown.and_then(|thrown| thrown.into_zval(false).ok());
-        CryptoError::thrown(error, previous)
+        thrown(error, previous)
     })
 }

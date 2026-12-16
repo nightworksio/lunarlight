@@ -202,6 +202,14 @@ pub(super) fn dumped<T: Zeroize>(
     Ok(shown)
 }
 
+/// `secret` as a secret of text, named after it, for a reader of text, a
+/// PEM block, a JWK or base64url: bytes that are no text are read as
+/// characters that are none, which each reader refuses as it refuses any.
+pub(super) fn text(secret: &Secret) -> lunarlight_secret::Secret<String> {
+    let text = String::from_utf8_lossy(secret.0.expose()).into_owned();
+    lunarlight_secret::Secret::named_if(secret.0.name(), text)
+}
+
 /// The bytes of a key held in `secret`, for the method whose name starts
 /// with `expose` and nothing else.
 pub(super) fn exposed<const N: usize>(secret: &lunarlight_secret::Secret<[u8; N]>) -> Binary<u8> {
