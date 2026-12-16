@@ -3,14 +3,16 @@
 //!
 //! A subject is often a person and a claim may be a credential, so claims
 //! are held as a secret is: a dump shows their names and nothing they say,
-//! they have no string, they cannot be serialised, and a text a claim is
-//! set to is a `SensitiveParameter`.
+//! they have no string, they cannot be serialised, a text a claim is set
+//! to is a `SensitiveParameter`, and the payload they write is a `Secret`.
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_crypto::jws;
+
+use crate::secret::Secret;
 
 /// A JWT's claims (RFC 7519, section 4), in the order they are added. A
 /// claim named twice is read as the first by some readers and the last by
@@ -50,9 +52,12 @@ impl Claims {
 
     /// The claims as a token's payload: a JSON object of each claim in the
     /// order it was added, with no space, each text escaped as
-    /// `JSON.stringify` escapes it; `null` where a name is given twice.
-    pub fn written(&self) -> Option<String> {
-        self.claims.written()
+    /// `JSON.stringify` escapes it; `null` where a name is given twice. A
+    /// claim may be a credential, so it is a `Secret`.
+    pub fn written(&self) -> Option<Secret> {
+        self.claims
+            .written()
+            .map(|written| Secret::made(written.as_bytes(), None))
     }
 
     /// What a dump shows of them: their names, in their order, and nothing

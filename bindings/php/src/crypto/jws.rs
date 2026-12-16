@@ -6,9 +6,9 @@
 //! a `Compact` is held as a secret is: a dump shows the algorithm and the
 //! key its header names and nothing else, it has no string, it cannot be
 //! serialised, and the token it is read from is a `SensitiveParameter`. A
-//! token signed here is answered as a `Secret`. Its signature is checked
-//! as a native process checks it, with aws-lc, through the crate's own
-//! steps, which answer at once.
+//! token written or signed here is answered as a `Secret`. Its signature
+//! is checked as a native process checks it, with aws-lc, through the
+//! crate's own steps, which answer at once.
 
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
@@ -54,10 +54,11 @@ impl Jws {
     }
 
     /// The token of `input`, what a token signs, and `signature`: the
-    /// input, a dot, and the signature in base64url.
+    /// input, a dot, and the signature in base64url. It is a bearer's
+    /// credential, so a `Secret`, as `sign()` answers one.
     #[php(sensitive(input, signature))]
-    pub fn compact(input: &str, signature: BinarySlice<u8>) -> String {
-        jws::compact(input, signature.into())
+    pub fn compact(input: &str, signature: BinarySlice<u8>) -> Secret {
+        Secret::made(jws::compact(input, signature.into()).as_bytes(), None)
     }
 
     /// The token of `header` and `payload` signed by `key` under

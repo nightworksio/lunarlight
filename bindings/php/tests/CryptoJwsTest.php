@@ -61,13 +61,15 @@ final class CryptoJwsTest extends TestCase
             $token->member('none'),
         ]);
         self::assertSame(Jws::signingInput($header, self::PAYLOAD), $token->signingInput());
-        self::assertSame($signed->expose(), Jws::compact($token->signingInput(), $token->signature()));
+        self::assertSame($signed->expose(), Jws::compact($token->signingInput(), $token->signature())->expose());
         self::assertSame([self::PAYLOAD, 64], [$token->payload(), \strlen($token->signature())]);
         self::assertSame(['alg' => 'EdDSA', 'kid' => 'one'], $token->__debugInfo());
 
-        $other = Compact::read(Jws::compact($token->signingInput(), str_repeat("\1", 64)));
+        $other = Compact::read(Jws::compact($token->signingInput(), str_repeat("\1", 64))->expose());
         self::assertSame(JwsReason::WrongSignature, self::refusal(static fn() => $other->verify($algorithm, $key)));
-        $long = Compact::read(Jws::compact($token->signingInput(), str_repeat("\1", Jws::MOST_SIGNATURE_BYTES + 1)));
+        $long = Compact::read(
+            Jws::compact($token->signingInput(), str_repeat("\1", Jws::MOST_SIGNATURE_BYTES + 1))->expose(),
+        );
         self::assertSame(JwsReason::Malformed, self::refusal(static fn() => $long->verify($algorithm, $key)));
         $shared = Jwk::readSecret(new Secret('{"kty":"oct","k":"c2VjcmV0"}'));
         self::assertSame(JwsReason::UnfitKey, self::refusal(static fn() => $token->verify($algorithm, $shared)));
@@ -98,7 +100,7 @@ final class CryptoJwsTest extends TestCase
 
     public function testATokenIsReadWithinItsBound(): void
     {
-        $token = Jws::compact(Jws::signingInput('{"alg":"HS256"}', ''), 'signature');
+        $token = Jws::compact(Jws::signingInput('{"alg":"HS256"}', ''), 'signature')->expose();
         $long = str_pad($token, Jws::MOST_COMPACT_BYTES + 1, 'A', STR_PAD_LEFT);
 
         self::assertSame('', Compact::read($token, \strlen($token))->payload());
@@ -124,8 +126,8 @@ final class CryptoJwsTest extends TestCase
     {
         $claims = new Claims()->text('sub', 'a person')->number('exp', 1_700_000_000);
 
-        self::assertSame('{"sub":"a person","exp":1700000000}', $claims->written());
-        self::assertSame('{}', new Claims()->written());
+        self::assertSame('{"sub":"a person","exp":1700000000}', $claims->written()?->expose());
+        self::assertSame('{}', new Claims()->written()?->expose());
         self::assertNull($claims->text('sub', 'another')->written());
         self::assertSame(['names' => ['sub', 'exp']], $claims->__debugInfo());
         self::assertStringNotContainsString('a person', print_r($claims, true));
@@ -134,8 +136,8 @@ final class CryptoJwsTest extends TestCase
     public function testTheClaimsATokenMakesAreReadInTheirOrderAsJsonDecodeReadsThem(): void
     {
         $claims = '{"sub":"joe","0":[1,{"a":null}],"exp":1.5}';
-        $signed = Compact::read(Jws::compact(Jws::signingInput('{"alg":"HS256"}', $claims), 'signature'));
-        $unsigned = Compact::read(Jws::compact(Jws::signingInput('{"alg":"HS256"}', $claims), ''));
+        $signed = Compact::read(Jws::compact(Jws::signingInput('{"alg":"HS256"}', $claims), 'signature')->expose());
+        $unsigned = Compact::read(Jws::compact(Jws::signingInput('{"alg":"HS256"}', $claims), '')->expose());
 
         self::assertSame(json_decode($claims, true), $signed->unverifiedClaims());
         self::assertSame(['sub', 0, 'exp'], array_keys($signed->unverifiedClaims()));
@@ -162,7 +164,7 @@ final class CryptoJwsTest extends TestCase
 
     public function testNoTokenOrClaimsAreWrittenOrSerialisedAndOnlyTheExtensionMakesOne(): void
     {
-        $token = Compact::read(Jws::compact(Jws::signingInput('{"alg":"HS256"}', ''), 'signature'));
+        $token = Compact::read(Jws::compact(Jws::signingInput('{"alg":"HS256"}', ''), 'signature')->expose());
         foreach ([$token, new Claims()] as $held) {
             $class = new ReflectionClass($held);
             self::assertTrue($class->isFinal(), $held::class);

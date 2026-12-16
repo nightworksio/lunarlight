@@ -194,13 +194,16 @@ namespace Lunarlight\Crypto {
         /** What a token signs: `header` and `payload`, each in base64url, joined by a dot. */
         public static function signingInput(string $header, #[SensitiveParameter] string $payload): string {}
 
-        /** The token of `input`, what a token signs, and `signature`: the input, a dot, and the signature. */
+        /**
+         * The token of `input`, what a token signs, and `signature`: the input, a dot, and the
+         * signature. It is a bearer's credential, so a Secret, as {@see Jws::sign()} answers one.
+         */
         public static function compact(
             #[SensitiveParameter]
             string $input,
             #[SensitiveParameter]
             string $signature,
-        ): string {}
+        ): Secret {}
 
         /**
          * The token of `header` and `payload` signed by `key` under `algorithm`, as
@@ -335,8 +338,11 @@ namespace Lunarlight\Crypto {
         /** The same claims, with `name` set to the whole number `value` after those they have. */
         public function number(string $name, #[SensitiveParameter] int $value): self {}
 
-        /** The claims as a token's payload, with no space; null where a name is given twice. */
-        public function written(): ?string {}
+        /**
+         * The claims as a token's payload, with no space, in a Secret, as a claim may be a credential;
+         * null where a name is given twice.
+         */
+        public function written(): ?Secret {}
 
         /**
          * What a dump shows of them: their names, in their order.

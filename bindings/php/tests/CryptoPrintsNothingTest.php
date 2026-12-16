@@ -147,7 +147,7 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => Crypto\Compact::read(Crypto\Jws::compact(
                     Crypto\Jws::signingInput('{"alg":"HS256","kid":"one"}', self::SECRET),
                     self::SECRET,
-                )),
+                )->expose()),
                 self::SHOWN,
             ],
             Crypto\Claims::class => [

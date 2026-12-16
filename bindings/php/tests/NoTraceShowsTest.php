@@ -282,7 +282,7 @@ final class NoTraceShowsTest extends TestCase
                 static fn(): mixed => Crypto\Compact::read(Crypto\Jws::compact(
                     Crypto\Jws::signingInput('{"alg":"HS256"}', '"' . self::SECRET . '"'),
                     self::SECRET,
-                ))->unverifiedClaims(),
+                )->expose())->unverifiedClaims(),
             ],
             'a token past its bound' => [static fn(): mixed => Crypto\Compact::read(self::SECRET, 4)],
             'a token whose signature is not its key\'s' => [
@@ -290,7 +290,7 @@ final class NoTraceShowsTest extends TestCase
                     Crypto\Compact::read(Crypto\Jws::compact(
                         Crypto\Jws::signingInput('{"alg":"HS256"}', self::SECRET),
                         self::SECRET,
-                    ))->verify(
+                    )->expose())->verify(
                         Crypto\Algorithm::HmacSha256,
                         Crypto\Jwk::readSecret(new Secret('{"kty":"oct","k":"c2VjcmV0"}')),
                     );
@@ -357,7 +357,7 @@ final class NoTraceShowsTest extends TestCase
                 static fn(): mixed => Crypto\Compact::read(Crypto\Jws::compact(
                     Crypto\Jws::signingInput('{"alg":"EdDSA","x5c":["' . self::SECRET . '"]}', self::SECRET),
                     self::SECRET,
-                ))->certificates(),
+                )->expose())->certificates(),
             ],
             'a bundle whose key is not its certificate\'s' => [
                 static fn(): mixed => Crypto\Pkcs12::bundled(
