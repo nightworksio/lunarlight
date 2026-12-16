@@ -1,7 +1,8 @@
 //! `Lunarlight\Crypto\…`: the hashes, the HMACs and the digests of framed
 //! parts every language computes alike, the encodings bytes are written
 //! in, the DER and PEM keys travel in, keys read and drawn, signatures,
-//! and values sealed, agreed and opened, over the crate.
+//! JSON Web Keys and tokens, and values sealed, agreed and opened, over
+//! the crate.
 //!
 //! A hash, an HMAC and a digest have one answer, which every library gives,
 //! so the crate computes them itself rather than through a port, and so
@@ -26,6 +27,7 @@
 //! `Secret`.
 
 mod algorithm;
+mod claims;
 mod der;
 mod digest;
 mod draw;
@@ -34,6 +36,8 @@ mod encoding;
 mod error;
 mod jwk;
 mod jwk_set;
+mod jws;
+mod jws_error;
 mod key;
 mod pem;
 mod private;
@@ -46,6 +50,7 @@ mod signing;
 use ext_php_rs::builders::ModuleBuilder;
 
 pub(crate) use algorithm::{Algorithm, Curve, KeyKind};
+pub(crate) use claims::Claims;
 pub(crate) use der::{Der, DerElement, DerReader, Tag, TagClass};
 pub(crate) use digest::{Bucket, Digest, Framing, Hash, Parts};
 pub(crate) use draw::{DrawError, DrawReason};
@@ -53,6 +58,8 @@ pub(crate) use encoding::Encoding;
 pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
 pub(crate) use jwk::Jwk;
 pub(crate) use jwk_set::{JwkSet, Limits};
+pub(crate) use jws::{Compact, Jws};
+pub(crate) use jws_error::{JwsError, JwsReason};
 pub(crate) use key::SharedKey;
 pub(crate) use pem::{Pem, PemError, PemReason};
 pub(crate) use private::{Key, PrivateKey};
@@ -72,8 +79,10 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<DrawReason>()
         .enumeration::<TagClass>()
         .enumeration::<PemReason>()
+        .enumeration::<JwsReason>()
         .class::<KeyError>()
         .class::<PemError>()
+        .class::<JwsError>()
         .class::<CryptoError>()
         .class::<DrawError>()
         .class::<SharedKey>()
@@ -92,6 +101,9 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Jwk>()
         .class::<Limits>()
         .class::<JwkSet>()
+        .class::<Jws>()
+        .class::<Compact>()
+        .class::<Claims>()
         .class::<Signer>()
         .class::<Verifier>()
         .class::<Digest>()

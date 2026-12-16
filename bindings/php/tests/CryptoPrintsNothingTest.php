@@ -136,6 +136,23 @@ final class CryptoPrintsNothingTest extends TestCase
                 self::SHOWN,
             ],
             Crypto\Limits::class => [static fn(): object => new Crypto\Limits(), self::SHOWN],
+            // A token is a bearer's credential and claims may hold one: each shows what names it alone.
+            Crypto\Compact::class => [
+                static fn(): object => Crypto\Compact::read(Crypto\Jws::compact(
+                    Crypto\Jws::signingInput('{"alg":"HS256","kid":"one"}', self::SECRET),
+                    self::SECRET,
+                )),
+                self::SHOWN,
+            ],
+            Crypto\Claims::class => [
+                static fn(): object => new Crypto\Claims()->text('sub', self::SECRET),
+                self::SHOWN,
+            ],
+            Crypto\Jws::class => [null, self::SHOWN],
+            Crypto\JwsError::class => [
+                static fn(): object => Printing::thrown(static fn(): mixed => Crypto\Compact::read(self::SECRET)),
+                self::SHOWN,
+            ],
             Crypto\Key::class => [null, self::SHOWN],
             Crypto\Signer::class => [null, self::SHOWN],
             Crypto\Verifier::class => [null, self::SHOWN],

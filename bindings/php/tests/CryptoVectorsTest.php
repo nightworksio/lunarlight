@@ -19,6 +19,7 @@ use Lunarlight\Crypto\DrawError;
 use Lunarlight\Crypto\Encoding;
 use Lunarlight\Crypto\Framing;
 use Lunarlight\Crypto\Hash;
+use Lunarlight\Crypto\JwsError;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\Parts;
 use Lunarlight\Crypto\PemError;
@@ -51,8 +52,6 @@ final class CryptoVectorsTest extends VectorsTestCase
     protected const array PASSED_OVER = [
         'claims/',
         'cose-key/',
-        'jws/',
-        'jwt/',
         'password/',
         'pkcs12/',
         'vapid/',
@@ -106,7 +105,7 @@ final class CryptoVectorsTest extends VectorsTestCase
                 self::of($case, JoseAnswers::KINDS) => JoseAnswers::answer($case, $input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
-        } catch (KeyError|CryptoError|DrawError|PemError $refused) {
+        } catch (KeyError|CryptoError|DrawError|PemError|JwsError $refused) {
             return ['error' => $refused->kind()];
         }
     }

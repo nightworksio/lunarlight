@@ -1521,6 +1521,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-jsonld",
  "lunarlight-named",
+ "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-schedule",

@@ -4,22 +4,27 @@ declare(strict_types=1);
 
 namespace Lunarlight\Tests\Support;
 
+use Lunarlight\Crypto\Claims;
+use Lunarlight\Crypto\Compact;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\JwkSet;
+use Lunarlight\Crypto\Jws;
+use Lunarlight\Crypto\JwsError;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\Limits;
 use RuntimeException;
 use stdClass;
 
 /**
- * What the classes of `Lunarlight\Crypto\` answer the vectors of `jwk-set/` and `jwk-write/`, as
- * the crate's own runner answers them: each member of a set is read or passed over, and a member
- * passed over that names itself is one the set skips.
+ * What the classes of `Lunarlight\Crypto\` answer the vectors of `jwk-set/`, `jwk-write/`, `jws/`
+ * and `jwt/`, as the crate's own runner answers them: each member of a set is read or passed over,
+ * and a member passed over that names itself is one the set skips; every token a case that is not
+ * checked accepts is its key's signature, which is checked too.
  */
 final class JoseAnswers
 {
     /** The kinds of case answered here, by how a case's name starts. */
-    public const array KINDS = ['jwk-set/', 'jwk-write/'];
+    public const array KINDS = ['jwk-set/', 'jwk-write/', 'jws/', 'jwt/'];
 
     /** What the case `case` of one of {@see self::KINDS} answers. */
     public static function answer(string $case, Input $input): mixed
@@ -30,6 +35,8 @@ final class JoseAnswers
                 static fn(mixed $key): Jwk => Jwk::read(self::json($key)),
                 $input->list('keys'),
             ))->toJson(),
+            str_starts_with($case, 'jws/') => self::token($input),
+            str_starts_with($case, 'jwt/') => self::jwt($input),
             default => throw new RuntimeException("no kind of case {$case}"),
         };
     }
@@ -68,6 +75,57 @@ final class JoseAnswers
                 $read->keys(),
             ),
             'skipped' => $skipped,
+        ];
+    }
+
+    /**
+     * The algorithm, the key and the payload of `jws/`'s token, checked as it says.
+     *
+     * @return array{algorithm: ?string, key: array{id: ?string, kind: string}, payload: string}
+     */
+    private static function token(Input $input): array
+    {
+        $checked = $input->any('verify') === true;
+        $accepted = array_map(KeyAnswers::algorithm(...), $input->texts('accepted'));
+        $keys = JwkSet::read(self::json($input->any('jwks')));
+        $most = $input->has('most') ? $input->number('most') : Jws::MOST_COMPACT_BYTES;
+        $token = Compact::read($input->text('token'), $most);
+        $algorithm = $token->algorithm($accepted);
+        $key = $token->key($keys, $algorithm);
+        if ($checked) {
+            $token->verify($algorithm, $key);
+        } else {
+            try {
+                $token->verify($algorithm, $key);
+            } catch (JwsError $refused) {
+                throw new RuntimeException("the token is its key's signature: {$refused->kind()}");
+            }
+        }
+
+        return [
+            'algorithm' => $algorithm->jws(),
+            'key' => ['id' => $key->id(), 'kind' => $key->kind()->value],
+            'payload' => base64_encode($token->payload()),
+        ];
+    }
+
+    /**
+     * The header and the claims of `jwt/`, as they are written.
+     *
+     * @return array{header: ?string, claims: ?string}
+     */
+    private static function jwt(Input $input): array
+    {
+        $claims = new Claims();
+        foreach ($input->list('claims') as $claim) {
+            \assert(\is_array($claim) && \is_string($claim[0]) && (\is_string($claim[1]) || \is_int($claim[1])));
+            [$name, $value] = $claim;
+            $claims = \is_string($value) ? $claims->text($name, $value) : $claims->number($name, $value);
+        }
+
+        return [
+            'header' => Jws::jwtHeader(KeyAnswers::algorithm($input->text('algorithm')), $input->maybe('key_id')),
+            'claims' => $claims->written(),
         ];
     }
 

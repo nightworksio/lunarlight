@@ -1,16 +1,20 @@
 <?php
 
 // The classes ext-lunarlight registers for `crypto`, under `Lunarlight\Crypto\`, as PHP declares
-// them, for an analysis and for an editor: JSON Web Keys, one at a time and as a set. The stubs
-// of `crypto` are a file for each part of it, `crypto-<part>.stub.php`. A plain value is a
-// `readonly` property, which the extension serves by a getter. It is never loaded: the extension
-// defines these classes. The extension's `tests/StubTest.php` holds each class, property and
-// method here to the extension's own.
+// them, for an analysis and for an editor: JSON Web Keys, one at a time and as a set, and JSON
+// Web Signatures and the claims of a JWT. The stubs of `crypto` are a file for each part of it,
+// `crypto-<part>.stub.php`. A plain value is a `readonly` property, which the extension serves
+// by a getter. It is never loaded: the extension defines these classes. The extension's
+// `tests/StubTest.php` holds each class, property and method here to the extension's own.
 
 declare(strict_types=1);
 
 namespace Lunarlight\Crypto {
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use Lunarlight\Secret\Secret;
+    use RuntimeException;
     use SensitiveParameter;
     use TypeError;
     use ValueError;
@@ -174,5 +178,186 @@ namespace Lunarlight\Crypto {
          * @return array{keys: int, skipped: int}
          */
         public function __debugInfo(): array {}
+    }
+
+    /** What a token in the compact form signs, and how it is written and signed. Only its static methods are called. */
+    final class Jws
+    {
+        /** The most bytes a token is read from, unless the caller says otherwise. */
+        public const int MOST_COMPACT_BYTES = 16_384;
+
+        /** The most bytes of a signature: one by the longest RSA key a signature is checked with. */
+        public const int MOST_SIGNATURE_BYTES = 1024;
+
+        private function __construct() {}
+
+        /** What a token signs: `header` and `payload`, each in base64url, joined by a dot. */
+        public static function signingInput(string $header, #[SensitiveParameter] string $payload): string {}
+
+        /** The token of `input`, what a token signs, and `signature`: the input, a dot, and the signature. */
+        public static function compact(
+            #[SensitiveParameter]
+            string $input,
+            #[SensitiveParameter]
+            string $signature,
+        ): string {}
+
+        /**
+         * The token of `header` and `payload` signed by `key` under `algorithm`, as
+         * {@see Signer::sign()} takes a key: a bearer's credential, so a Secret.
+         *
+         * @throws CryptoError as {@see Signer::sign()} refuses the key or the algorithm
+         * @throws TypeError for a key of another type
+         */
+        public static function sign(
+            Algorithm $algorithm,
+            #[SensitiveParameter]
+            SharedKey|PrivateKey|Secret $key,
+            string $header,
+            #[SensitiveParameter]
+            string $payload,
+        ): Secret {}
+
+        /**
+         * The header of a JWT signed under `algorithm`: `alg`, `typ` and `kid` where one is given, in
+         * that order with no space; null where JWS gives the algorithm no name.
+         */
+        public static function jwtHeader(Algorithm $algorithm, ?string $kid = null): ?string {}
+    }
+
+    /**
+     * A token in the compact form, read and found in its form. It is a bearer's credential, so it is
+     * held as a secret: a dump shows the algorithm and the key its header names alone, it has no
+     * string, and it cannot be serialised.
+     */
+    final class Compact
+    {
+        private function __construct() {}
+
+        /**
+         * The token `token`, of at most `most` bytes, or {@see Jws::MOST_COMPACT_BYTES}.
+         *
+         * @throws JwsError where it is not in its form
+         * @throws ValueError where `most` is below 0
+         */
+        public static function read(#[SensitiveParameter] string $token, ?int $most = null): self {}
+
+        /** What the signature is made over: the header and the payload as presented, and the dot. */
+        public function signingInput(): string {}
+
+        /** The header's member `name`, where it is text. */
+        public function member(string $name): ?string {}
+
+        /** The key the header names, its `kid`. */
+        public function keyId(): ?string {}
+
+        public function payload(): string {}
+
+        public function signature(): string {}
+
+        /**
+         * The algorithm the header names, where it is one of `accepted` and the header marks no
+         * member as critical.
+         *
+         * @param list<Algorithm> $accepted
+         *
+         * @throws JwsError of `critical` or `algorithm`
+         * @throws TypeError where one of `accepted` is no Algorithm
+         */
+        public function algorithm(array $accepted): Algorithm {}
+
+        /**
+         * The key of `keys` the token is checked with under `algorithm`.
+         *
+         * @throws JwsError of `unknown_key`, `unusable_key` or `unfit_key`
+         */
+        public function key(JwkSet $keys, Algorithm $algorithm): Jwk {}
+
+        /**
+         * Checks that the token's signature is `key`'s under `algorithm`.
+         *
+         * @throws JwsError of `unfit_key`, `malformed`, `unusable_key` or `wrong_signature`
+         */
+        public function verify(Algorithm $algorithm, Jwk $key): void {}
+
+        /**
+         * What a dump shows of it: the algorithm and the key its header names.
+         *
+         * @return array{alg: ?string, kid: ?string}
+         */
+        public function __debugInfo(): array {}
+    }
+
+    /**
+     * A JWT's claims, in the order they are added, written as the bytes a token signs, the same in
+     * every language. A dump shows their names and nothing they say, they have no string, and they
+     * cannot be serialised.
+     */
+    final class Claims
+    {
+        /** No claims. */
+        public function __construct() {}
+
+        /** The same claims, with `name` set to the text `value` after those they have. */
+        public function text(string $name, #[SensitiveParameter] string $value): self {}
+
+        /** The same claims, with `name` set to the whole number `value` after those they have. */
+        public function number(string $name, #[SensitiveParameter] int $value): self {}
+
+        /** The claims as a token's payload, with no space; null where a name is given twice. */
+        public function written(): ?string {}
+
+        /**
+         * What a dump shows of them: their names, in their order.
+         *
+         * @return array{names: list<string>}
+         */
+        public function __debugInfo(): array {}
+    }
+
+    /** Why a token is refused, by the name each has in every language, in the order they are asked. */
+    enum JwsReason: string
+    {
+        /** The token is not in its form, or its signature is longer than any algorithm makes. */
+        case Malformed = 'malformed';
+
+        /** The header names an algorithm that is not accepted, or none. */
+        case Algorithm = 'algorithm';
+
+        /** The header marks a member as critical: an extension that is not understood here. */
+        case Critical = 'critical';
+
+        /** The header names a key the set does not hold, or none where it holds more than one. */
+        case UnknownKey = 'unknown_key';
+
+        /** The key that was found is not one for the algorithm. */
+        case UnfitKey = 'unfit_key';
+
+        /** The key that was named cannot be used: the set passed it over, or it is refused. */
+        case UnusableKey = 'unusable_key';
+
+        /** The signature is not the key's signature of what the token signs. */
+        case WrongSignature = 'wrong_signature';
+    }
+
+    /**
+     * A token that was refused: why. It names what is wrong and never a part of the token. Only the
+     * extension makes one. Where the extension carries `problem`, it explains itself as the problem
+     * its caller sees.
+     */
+    final class JwsError extends RuntimeException implements Explain
+    {
+        /** Why the token was refused. */
+        public readonly JwsReason $reason;
+
+        private function __construct() {}
+
+        public function reason(): JwsReason {}
+
+        /** Why, in `snake_case`: the name of the reason, the same in every language. */
+        public function kind(): string {}
+
+        /** This refusal, explained as the problem `code`, with its message as the detail. */
+        public function explain(Code $code): Problem {}
     }
 }

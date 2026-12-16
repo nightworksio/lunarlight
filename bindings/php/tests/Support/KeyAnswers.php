@@ -296,7 +296,7 @@ final class KeyAnswers
     }
 
     /** The algorithm JWS names `name`, or where it names none, the one of that name in the crate. */
-    private static function algorithm(string $name): Algorithm
+    public static function algorithm(string $name): Algorithm
     {
         return Algorithm::fromJws($name) ?? Algorithm::from($name);
     }

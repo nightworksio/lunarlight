@@ -32,11 +32,11 @@ impl Limits {
     /// The most bytes of JSON read, unless the limits say otherwise: 256
     /// KiB, room for every key a provider publishes at once, several times
     /// over.
-    const MOST_BYTES: i64 = 262_144;
+    const MOST_BYTES: usize = lunarlight_crypto::Limits::new().most_bytes();
 
     /// The most keys in a set, those passed over among them, unless the
     /// limits say otherwise.
-    const MOST_KEYS: i64 = 64;
+    const MOST_KEYS: usize = lunarlight_crypto::Limits::new().most_keys();
 
     /// The reader's own limits, each its `MOST_` constant.
     pub fn __construct() -> Self {
@@ -83,7 +83,7 @@ impl Limits {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
 #[derive(Default)]
-pub struct JwkSet(lunarlight_crypto::JwkSet);
+pub struct JwkSet(pub(crate) lunarlight_crypto::JwkSet);
 
 #[php_impl]
 impl JwkSet {

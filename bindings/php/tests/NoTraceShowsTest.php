@@ -274,6 +274,29 @@ final class NoTraceShowsTest extends TestCase
                     new Crypto\Limits()->bytes(8),
                 ),
             ],
+            'a compact token that is none' => [static fn(): mixed => Crypto\Compact::read(self::SECRET)],
+            'a token past its bound' => [static fn(): mixed => Crypto\Compact::read(self::SECRET, 4)],
+            'a token whose signature is not its key\'s' => [
+                static function (): mixed {
+                    Crypto\Compact::read(Crypto\Jws::compact(
+                        Crypto\Jws::signingInput('{"alg":"HS256"}', self::SECRET),
+                        self::SECRET,
+                    ))->verify(
+                        Crypto\Algorithm::HmacSha256,
+                        Crypto\Jwk::readSecret(new Secret('{"kty":"oct","k":"c2VjcmV0"}')),
+                    );
+
+                    return null;
+                },
+            ],
+            'a token signed with a key of the wrong kind' => [
+                static fn(): mixed => Crypto\Jws::sign(
+                    Crypto\Algorithm::Ed25519,
+                    new Crypto\SharedKey(self::SECRET),
+                    '{"alg":"EdDSA"}',
+                    self::SECRET,
+                ),
+            ],
             'a key read for an algorithm that is none' => [
                 static fn(): mixed => Crypto\Key::read(Crypto\Algorithm::Ed25519, new Secret(self::SECRET, 'KEY')),
             ],

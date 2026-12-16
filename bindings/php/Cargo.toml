@@ -35,6 +35,7 @@ lunarlight-ip = { path = "../../crates/lunarlight-ip" }
 lunarlight-json = { path = "../../crates/lunarlight-json" }
 lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
+lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-problem = { path = "../../crates/lunarlight-problem" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand" }
 lunarlight-schema = { path = "../../crates/lunarlight-schema" }
@@ -117,6 +118,7 @@ crypto = [
   "dep:lunarlight-crypto",
   "dep:lunarlight-crypto-native",
   "dep:lunarlight-crypto-rustcrypto",
+  "dep:lunarlight-port",
   "dep:lunarlight-rand",
   "dep:zeroize",
   "secret",
@@ -236,6 +238,9 @@ lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
+# What polls a port's future once: the native backend answers a token's
+# check at once, and PHP waits for nothing.
+lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 # The source of random bytes the crates draw through, which PHP's
 # randomizer answers.

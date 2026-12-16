@@ -141,6 +141,19 @@ impl Algorithm {
     fn of(algorithm: lunarlight_crypto::Algorithm) -> Option<Self> {
         Self::ALL.into_iter().find(|case| case.read() == algorithm)
     }
+
+    /// The case that is the crate's `algorithm`, which every algorithm the
+    /// crate names has.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` that names an algorithm PHP has no case for, which no
+    /// build of the extension's own crate makes: it is made before it is
+    /// known to be needed, as a closure for it would be code nothing runs.
+    pub(crate) fn of_crate(algorithm: lunarlight_crypto::Algorithm) -> PhpResult<Self> {
+        let uncased = failure::uncased(format!("{algorithm:?}"));
+        Self::of(algorithm).ok_or(uncased)
+    }
 }
 
 /// The kind of key a signature is made or checked with, by its name in
