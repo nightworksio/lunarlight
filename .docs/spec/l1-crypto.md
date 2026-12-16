@@ -318,8 +318,11 @@ and its implementations; the other values are in [L1 values](l1.md) and
 - `crypto-native` carries out `Signer`, `Verifier` and `Sealer` with ring
   (`Ring`) or aws-lc-rs (`AwsLc`), each behind a feature of its name, for a
   process that has one of them beneath its TLS already or is held to a
-  validated module. Both build C and assembly of their own, which no wasm32
-  target has a compiler for, so it is an adapter built off wasm32 alone.
+  validated module. Both build C of their own: AWS-LC's for no wasm32
+  target, so it is an adapter and no core crate, and ring's for
+  `wasm32-wasip1` and `wasm32-wasip2` too, so `Ring` signs in a WASI
+  component as in a native process. A `Ring` is a `Random` as well, whose
+  every draw is the source it is made with.
   What neither library carries out, ECDSA over the other curve's hash and
   ML-DSA, it hands to `crypto-rustcrypto`; it checks Ed25519 as strictly as
   that does, refusing a point of small order or not written canonically
