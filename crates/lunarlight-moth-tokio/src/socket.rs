@@ -9,8 +9,10 @@
 //! taken for gone. The process's stop closes the socket with
 //! [`close::GOING_AWAY`], which the work hears as its next receive.
 
+use std::convert::Infallible;
 use std::fmt;
 use std::future::pending;
+use std::sync::Arc;
 
 use hyper::upgrade::OnUpgrade;
 use hyper_util::rt::TokioIo;
@@ -21,7 +23,7 @@ use lunarlight_secret::SecretText;
 use lunarlight_socket::frame::{Arrived, Fault, Frames, Opcode, closing, unmasked};
 use lunarlight_socket::{Received, WebSocket};
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
-use tokio::sync::{oneshot, watch};
+use tokio::sync::{Mutex, oneshot, watch};
 
 use crate::notes::Notes;
 use crate::task::stopped;
@@ -67,17 +69,18 @@ where
         heard_close: false,
         over: None,
     };
-    let (back, returned) = oneshot::channel();
+    let socket = Arc::new(Mutex::new(socket));
+    let (held, let_go) = oneshot::channel();
     let lent = Lent {
-        socket: Some(socket),
-        back: Some(back),
+        socket: Arc::clone(&socket),
+        _held: held,
     };
     accepted.run(Box::new(lent)).await;
     // The work may hand its socket on and end before it: the socket is
-    // closed once whatever holds it last lets it go.
-    if let Ok(socket) = returned.await {
-        socket.finished().await;
-    }
+    // closed once whatever holds it last lets it go, which drops the
+    // sender that is never sent on.
+    let_go.await.ok();
+    socket.lock().await.finished().await;
 }
 
 /// The connection a socket is served over, and where it is in its close.
@@ -253,7 +256,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
     /// [`close::DONE`] where the work did not, and waits [`CLOSING`] at
     /// most for the client to close it in turn, before the connection is
     /// let go of.
-    async fn finished(mut self) {
+    async fn finished(&mut self) {
         self.going(Some(close::DONE)).await;
         if self.torn {
             return;
@@ -271,65 +274,42 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
     }
 }
 
-/// The socket as its work holds it, handed back to [`served`] once the
-/// work lets it go, to be closed.
+/// The socket as its work holds it, shared with [`run`], which closes it
+/// once the work lets it go.
 struct Lent<S> {
-    socket: Option<ServedSocket<S>>,
-    back: Option<oneshot::Sender<ServedSocket<S>>>,
-}
-
-impl<S> Lent<S> {
-    /// The socket; it is held until the work drops it.
-    fn socket(&mut self) -> Result<&mut ServedSocket<S>, HttpError> {
-        self.socket.as_mut().ok_or_else(|| {
-            HttpError::new(
-                UnansweredKind::Broken,
-                &SecretText::plain("a WebSocket"),
-                "the socket was let go of",
-            )
-        })
-    }
-}
-
-impl<S> Drop for Lent<S> {
-    fn drop(&mut self) {
-        if let (Some(socket), Some(back)) = (self.socket.take(), self.back.take()) {
-            // Gone where the work outlived the connection's task, which
-            // let go of the connection then.
-            let _ = back.send(socket);
-        }
-    }
+    socket: Arc<Mutex<ServedSocket<S>>>,
+    /// Dropped as the work lets the socket go, which tells [`run`] to close
+    /// it: nothing is ever sent on it.
+    _held: oneshot::Sender<Infallible>,
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin + Send> WebSocket for Lent<S> {
     async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
-        let socket = self.socket()?;
+        let mut socket = self.socket.lock().await;
         socket.open().await?;
         let exposed = text.expose();
         socket.sent(Opcode::Text, exposed.as_bytes()).await
     }
 
     async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
-        let socket = self.socket()?;
+        let mut socket = self.socket.lock().await;
         socket.open().await?;
         socket.sent(Opcode::Binary, &bytes).await
     }
 
     async fn receive(&mut self) -> Result<Received, HttpError> {
-        self.socket()?.received().await
+        self.socket.lock().await.received().await
     }
 
     async fn ping(&mut self) -> Result<bool, HttpError> {
-        let socket = self.socket()?;
+        let mut socket = self.socket.lock().await;
         socket.open().await?;
         socket.sent(Opcode::Ping, &[]).await?;
         Ok(true)
     }
 
     async fn close(&mut self, code: u16) {
-        if let Ok(socket) = self.socket() {
-            socket.going(Some(code)).await;
-        }
+        self.socket.lock().await.going(Some(code)).await;
     }
 }
 

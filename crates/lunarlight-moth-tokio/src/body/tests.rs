@@ -229,3 +229,20 @@ fn a_whole_body_is_one_frame_of_its_exact_length() {
     assert_eq!(empty.size_hint().exact(), Some(0));
     assert_eq!(now(read_whole(empty)), (Vec::new(), 0));
 }
+
+#[test]
+fn a_body_shows_its_length_or_its_stream_and_never_its_bytes() {
+    assert_eq!(format!("{:?}", Sent::whole(b"hello".to_vec())), "Whole(5)");
+    assert_eq!(format!("{:?}", Sent::whole(Vec::new())), "Whole(0)");
+    let app = App::new(())
+        .events("/events", |stream: lunarlight_moth::EventStream| {
+            let (_publisher, events) = stream.channel(4);
+            async move { events }
+        })
+        .unwrap();
+    let (body, _) = Frames::of(&[]);
+    let request = Request::get("/events").body(body).unwrap();
+    let response = now(respond(&app, request, &carrying()));
+    let shown = format!("{:?}", response.into_body());
+    assert!(shown.starts_with("Streamed(Writing { events: "), "{shown}");
+}

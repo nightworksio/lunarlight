@@ -295,3 +295,188 @@ async fn work_that_hands_its_socket_on_has_it_closed_once_it_is_let_go_of() {
     client.send(Opcode::Close, &[]).await;
     running.await.unwrap();
 }
+
+/// Work that notes, as its `Debug` shows it, each answer `steps` gives over
+/// its socket, in turn.
+fn noting<F>(
+    heard: &Heard,
+    steps: F,
+) -> impl FnOnce(Box<dyn DynWebSocket>) -> Boxed<'static, ()> + Clone + Send + Sync + 'static
+where
+    F: Fn(Box<dyn DynWebSocket>, Heard) -> Boxed<'static, ()> + Clone + Send + Sync + 'static,
+{
+    let heard = Arc::clone(heard);
+    move |socket: Box<dyn DynWebSocket>| steps(socket, heard)
+}
+
+#[tokio::test]
+async fn a_socket_whose_connection_is_never_handed_back_is_noted_and_runs_no_work() {
+    let heard = Heard::default();
+    let (notes, kept) = crate::testing::redacted();
+    // A request that was never upgraded hands back no connection.
+    let upgrade = hyper::upgrade::on(Request::new(()));
+    let (_stopping, told) = watch::channel(false);
+    served(
+        upgrade,
+        accepted(64, echoing(&heard)),
+        told,
+        SecretText::plain("/socket"),
+        notes,
+    )
+    .await;
+    assert!(heard.lock().unwrap().is_empty(), "the work never ran");
+    let said = crate::testing::said(&kept);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with("debug a WebSocket was not handed its connection: "),
+        "{said:?}"
+    );
+}
+
+#[tokio::test]
+async fn work_that_pings_sends_a_ping_and_is_refused_once_the_socket_closed() {
+    let heard = Heard::default();
+    let work = noting(&heard, |mut socket, heard| {
+        Box::pin(async move {
+            let pinged = socket.ping().await;
+            heard.lock().unwrap().push(format!("{pinged:?}"));
+            socket.close(1000).await;
+            let again = socket.ping().await;
+            heard.lock().unwrap().push(format!("{again:?}"));
+        })
+    });
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    assert!(matches!(client.next().await, Some(Arrived::Ping(payload)) if payload.is_empty()));
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    let heard = heard.lock().unwrap();
+    assert_eq!(heard[0], "Ok(true)");
+    assert!(heard[1].contains("the socket is closed"), "{heard:?}");
+}
+
+#[tokio::test]
+async fn a_socket_closed_answers_each_receive_after_with_its_code() {
+    let heard = Heard::default();
+    let work = noting(&heard, |mut socket, heard| {
+        Box::pin(async move {
+            for _ in 0..2 {
+                let received = socket.receive().await;
+                heard.lock().unwrap().push(format!("{received:?}"));
+            }
+        })
+    });
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    client.send(Opcode::Close, &4001_u16.to_be_bytes()).await;
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(4001))));
+    running.await.unwrap();
+    assert_eq!(
+        *heard.lock().unwrap(),
+        ["Ok(Closed(4001))", "Ok(Closed(4001))"]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_message_sent_before_the_client_s_close_in_turn_is_passed_over() {
+    let work = |_socket: Box<dyn DynWebSocket>| async {};
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    client.send(Opcode::Text, b"one more").await;
+    client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    assert!(began.elapsed() < CLOSING, "the close was heard");
+    assert_eq!(client.next().await, None);
+}
+
+#[tokio::test]
+async fn a_client_that_ends_its_connection_without_a_close_breaks_the_socket_off() {
+    let heard = Heard::default();
+    let (client, _stopping, running) = opened(accepted(64, echoing(&heard)));
+    drop(client);
+    running.await.unwrap();
+    let heard = heard.lock().unwrap();
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    assert!(
+        heard[0].contains("the client ended its connection without a close"),
+        "{heard:?}"
+    );
+}
+
+/// A connection whose every read fails, and which takes every write.
+struct Reset;
+
+impl AsyncRead for Reset {
+    fn poll_read(
+        self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+        _: &mut tokio::io::ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Poll::Ready(Err(std::io::Error::other("the connection was reset")))
+    }
+}
+
+impl AsyncWrite for Reset {
+    fn poll_write(
+        self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+        written: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        Poll::Ready(Ok(written.len()))
+    }
+
+    fn poll_flush(
+        self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_shutdown(
+        self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+}
+
+#[tokio::test]
+async fn a_connection_that_cannot_be_read_breaks_the_socket_off_with_its_error() {
+    let heard = Heard::default();
+    let (_stopping, told) = watch::channel(false);
+    run(
+        Reset,
+        accepted(64, echoing(&heard)),
+        told,
+        SecretText::plain("/socket"),
+    )
+    .await;
+    let heard = heard.lock().unwrap();
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    assert!(heard[0].contains("the connection was reset"), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_frame_cut_off_as_it_was_sent_is_followed_by_nothing() {
+    let heard = Heard::default();
+    let work = noting(&heard, |mut socket, heard| {
+        Box::pin(async move {
+            // Longer than the pipe holds, to a client that reads nothing.
+            let sending = socket.send_binary(vec![0; 1 << 20]);
+            let cut = tokio::time::timeout(std::time::Duration::from_millis(1), sending).await;
+            heard.lock().unwrap().push(format!("{:?}", cut.is_err()));
+            let again = socket.send(SecretText::plain("more")).await;
+            heard.lock().unwrap().push(format!("{again:?}"));
+        })
+    });
+    let (_client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    running.await.unwrap();
+    assert!(began.elapsed() < CLOSING, "no close is waited for");
+    let heard = heard.lock().unwrap();
+    assert_eq!(heard[0], "true", "the send was given up on");
+    assert!(
+        heard[1].contains("a frame was cut off as it was sent"),
+        "{heard:?}"
+    );
+}

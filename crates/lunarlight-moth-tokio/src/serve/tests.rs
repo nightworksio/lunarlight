@@ -342,3 +342,34 @@ fn a_request_with_no_host_is_given_the_host_and_the_port_it_was_sent_to() {
     );
     assert_eq!(host("/a", None), None);
 }
+
+/// Work after the answers that is never done as the process stops, and
+/// is asked for nothing while it goes on.
+struct Endless;
+
+impl After for Endless {
+    fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        (then == Then::Stops).then(|| -> Boxed<'static, ()> { Box::pin(std::future::pending()) })
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn work_after_the_answers_still_under_way_as_the_process_ends_is_cut() {
+    let app = hello().after(Endless);
+    let (notes, mut said) = sent();
+    let listener = Given(VecDeque::new());
+    let began = tokio::time::Instant::now();
+    serve(Arc::new(app), listener, async {}, idle(), SECOND, &notes).await;
+    assert_eq!(began.elapsed(), LAST);
+    let mut lines = Vec::new();
+    while let Ok(line) = said.try_recv() {
+        lines.push(line);
+    }
+    assert_eq!(
+        lines,
+        [
+            "info stopped",
+            "warning the work after the answers was cut after 5000 ms"
+        ]
+    );
+}

@@ -108,3 +108,10 @@ async fn what_a_process_says_of_itself_goes_where_and_through_what_it_is_told() 
     assert!(note.starts_with("info the password is "), "{note}");
     assert!(!note.contains("swordfish"), "{note}");
 }
+
+#[tokio::test]
+async fn a_process_hands_out_the_files_below_a_directory_it_is_named() {
+    let host = opened().await;
+    let files = host.files("/srv/notes");
+    assert_eq!(files.directory().root(), std::path::Path::new("/srv/notes"));
+}
