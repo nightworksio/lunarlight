@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "html/render/a-footnote-and-an-image-keep-their-targets-under-the-caller-s-function",
+  "input": {
+    "text": "A[^n] ![b][b].\n\n[b]: b.md\n\n[^n]: [c](c.md)\n",
+    "syntax": [
+      "gfm"
+    ],
+    "links": "pages"
+  },
+  "expect": {
+    "ok": "<p>A<sup><a href=\"#user-content-fn-n\" id=\"user-content-fnref-n\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup> <img src=\"b.md\" alt=\"b\" />.</p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-n\">\n<p><a href=\"c.html\">c</a> <a href=\"#user-content-fnref-n\" data-footnote-backref=\"\" aria-label=\"Back to content\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  }
+}
