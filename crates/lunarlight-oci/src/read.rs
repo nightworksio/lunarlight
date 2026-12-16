@@ -553,8 +553,8 @@ impl Following {
             .and_then(|location| joined(&self.url.expose(), &location.expose()));
         // A login is sent on as a credential of its own, so a URL with one
         // is at no origin, as a page's link with one is.
-        let unlogged = led.as_ref().filter(|led| !has_login(led.as_str()));
-        let origin = unlogged.and_then(|led| origin_of(led.as_str()));
+        let unlogged = led.as_ref().filter(|led| !has_login(led.expose_href()));
+        let origin = unlogged.and_then(|led| origin_of(led.expose_href()));
         let registry = session.registry();
         let own = origin.as_deref() == Some(registry.origin());
         let stored = origin
@@ -565,7 +565,7 @@ impl Following {
         };
         // Below MOST_REDIRECTS, so no sum here passes it.
         self.hops = self.hops.saturating_add(1);
-        self.url = led_to(led.as_str());
+        self.url = led_to(led.expose_href());
         let request = Self::request(session, self.method, self.url.clone(), self.bound);
         self.stored = stored && !own;
         if self.stored {

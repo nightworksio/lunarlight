@@ -7,7 +7,7 @@ use lunarlight_secret::SecretText;
 
 use crate::digest::Digest;
 use crate::error::{Error, Kind};
-use crate::flow::{Asking, joined, led_to};
+use crate::flow::{Asking, appended, joined, led_to};
 use crate::manifest::Descriptor;
 use crate::media;
 use crate::reference::{repository_written, target_of};
@@ -167,17 +167,16 @@ fn put_to(
         .headers
         .get("location")
         .ok_or_else(|| Error::new(Kind::NoLocation))?;
-    let mut at = joined(url, &location.expose()).ok_or_else(|| Error::new(Kind::NoLocation))?;
-    let origin = (!has_login(at.as_str()))
-        .then(|| origin_of(at.as_str()))
+    let at = joined(url, &location.expose()).ok_or_else(|| Error::new(Kind::NoLocation))?;
+    let origin = (!has_login(at.expose_href()))
+        .then(|| origin_of(at.expose_href()))
         .flatten();
     if origin.as_deref() != Some(session.registry().origin()) {
         return Err(Error::at(Kind::Elsewhere, origin));
     }
-    at.query_pairs_mut()
-        .append_pair("digest", &digest.to_string());
+    let asked = appended(&at, &[("digest", &digest.to_string())]);
     let request = session
-        .request(Method::Put, led_to(at.as_str()))
+        .request(Method::Put, led_to(&asked))
         .header("Content-Type", SecretText::plain(media::OCTET_STREAM))
         .body(bytes);
     Ok(Asking::new(session, request))

@@ -13,9 +13,9 @@
 //! the answer.
 
 use lunarlight_http::base::led;
-use lunarlight_http::{Request, Response};
+use lunarlight_http::{Request, Response, percent};
 use lunarlight_secret::SecretText;
-use url::Url;
+use lunarlight_url::{Position, Url};
 
 use crate::error::Error;
 use crate::session::{Answer, Exchange, Session};
@@ -63,6 +63,24 @@ pub(crate) fn joined(base: &str, target: &str) -> Option<Url> {
     Url::parse(base).and_then(|base| base.join(target)).ok()
 }
 
+/// The text of `url` with `pairs` written after its query, each as a form
+/// writes a field, and its fragment after them, as a client adds what it
+/// asks to a URL a registry handed out.
+pub(crate) fn appended(url: &Url, pairs: &[(&str, &str)]) -> String {
+    let mut query = url.query().unwrap_or_default().to_owned();
+    for (name, value) in pairs {
+        if !query.is_empty() {
+            query.push('&');
+        }
+        query.push_str(&percent::form(name.as_bytes()));
+        query.push('=');
+        query.push_str(&percent::form(value.as_bytes()));
+    }
+    let before = url.expose_slice(..Position::AfterPath).unwrap_or_default();
+    let after = url.expose_slice(Position::AfterQuery..).unwrap_or_default();
+    format!("{before}?{query}{after}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,11 +92,30 @@ mod tests {
             "/v2/a/tags/list?n=2&last=b",
         );
         assert_eq!(
-            next.map(String::from).as_deref(),
+            next.as_ref().map(Url::expose_href),
             Some("https://r.example/v2/a/tags/list?n=2&last=b")
         );
         assert!(joined("not a url", "/x").is_none());
         assert!(joined("https://r.example/", "http://[").is_none());
+    }
+
+    #[test]
+    fn what_is_asked_is_written_after_the_query_as_a_form_writes_it() {
+        let asked = |url: &str, pairs: &[(&str, &str)]| appended(&Url::parse(url).unwrap(), pairs);
+        let scope = [("scope", "repository:a/b:pull"), ("service", "r e+g")];
+        assert_eq!(
+            asked("https://auth.example/token", &scope),
+            "https://auth.example/token?scope=repository%3Aa%2Fb%3Apull&service=r+e%2Bg"
+        );
+        assert_eq!(
+            asked("https://auth.example/token?", &scope[..1]),
+            "https://auth.example/token?scope=repository%3Aa%2Fb%3Apull"
+        );
+        assert_eq!(
+            asked("https://r.example/up?state=x#f", &[("digest", "sha256:0")]),
+            "https://r.example/up?state=x&digest=sha256%3A0#f"
+        );
+        assert_eq!(asked("https://r.example/up", &[]), "https://r.example/up?");
     }
 
     #[test]

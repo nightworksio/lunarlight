@@ -7,8 +7,8 @@ use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::base::{has_login, origin_of};
 use lunarlight_http::{Credential, Method, Request, Response, TooLong, status};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_url::Url;
 use serde::Deserialize;
-use url::Url;
 
 use crate::error::{Error, Kind};
 use crate::reference::repository_written;
@@ -274,27 +274,25 @@ impl Session {
         if has_login(&realm) {
             return Err(Error::new(Kind::UntrustedRealm));
         }
-        let mut url = Url::parse(&realm).map_err(|_| Error::new(Kind::BadChallenge))?;
-        let origin = origin_of(url.as_str());
+        let url = Url::parse(&realm).map_err(|_| Error::new(Kind::BadChallenge))?;
+        let origin = origin_of(url.expose_href());
         if !origin
             .as_deref()
             .is_some_and(|origin| self.registry.hands_out_tokens(origin))
         {
             return Err(Error::at(Kind::UntrustedRealm, origin));
         }
-        {
-            let mut query = url.query_pairs_mut();
-            if let Some(name) = &service.name {
-                query.append_pair("service", name);
-            }
-            for scope in self.scopes(service) {
-                query.append_pair("scope", scope);
-            }
-        }
+        let named = service.name.as_deref().map(|name| ("service", name));
+        let scopes = self
+            .scopes(service)
+            .into_iter()
+            .map(|scope| ("scope", scope));
+        let pairs: Vec<(&str, &str)> = named.into_iter().chain(scopes).collect();
+        let asked = crate::flow::appended(&url, &pairs);
         // The realm is a URL, and may carry what a service signs, so all of
         // it past its origin is held as the registry led to it.
         let request = self
-            .request(Method::Get, crate::flow::led_to(url.as_str()))
+            .request(Method::Get, crate::flow::led_to(&asked))
             .at_most(MOST_TOKEN);
         Ok(
             match self.registry.credentials_given().map(Credentials::basic) {

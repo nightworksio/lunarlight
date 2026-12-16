@@ -28,14 +28,14 @@ lunarlight-http.workspace = true
 lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
+# Where a challenge, a page and an upload lead, read as the client that
+# follows them reads a URL, and the origin each is matched by.
+lunarlight-url.workspace = true
 # A tag, read by the grammar every registry takes.
 lunarlight-version.workspace = true
 # A manifest, a tag listing and a token service's answer are JSON.
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
-# Where a challenge, a page and an upload lead, read as the client that
-# follows them reads a URL, and the origin each is matched by.
-url.workspace = true
 
 [dev-dependencies]
 # The conversations with registries the flows are held to.
