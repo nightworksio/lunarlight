@@ -210,15 +210,13 @@ fn the_routes_are_listed_in_the_order_they_were_added_and_a_bad_one_refused() {
 
 #[test]
 fn an_application_s_answer_can_be_sent_to_another_thread() {
-    fn sendable<T: Send>(_: &T) {}
     fn shared<T: Send + Sync>(_: &T) {}
     let app = app()
         .starting("ready", async { Ok::<_, std::io::Error>(()) })
         .get("/greet/{name}", greet)
         .unwrap();
     shared(&app);
-    let answering = app.answer(request(Method::GET, "/greet/a", b""));
-    sendable(&answering);
+    let answering = lunarlight_testkit::sendable(app.answer(request(Method::GET, "/greet/a", b"")));
     let Poll::Ready(response) = poll_once(answering) else {
         panic!("the handler answers at once");
     };
