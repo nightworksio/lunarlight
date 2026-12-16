@@ -5,11 +5,11 @@ Layer 1, values: a URL read as the WHATWG URL Standard reads one.
 A browser, a Worker's `fetch`, Node and every client built on them read
 a URL by the URL Standard, and RFC 3986 reads some texts otherwise: to
 the standard a `\` in an `https` URL is a `/`, a tab anywhere is
-dropped, `0x7f.1` is `127.0.0.1` and `EXAMPLE.com` is `example.com`. A
-service that judges a URL by one reading and sends it by the other
-sends it somewhere it did not judge. This crate reads it as the
-standard does, state for state, so what it judges is where the request
-goes:
+dropped, `0x7f.1` is `127.0.0.1` and `EXAMPLE.com` is `example.com`.
+
+A service that judges a URL by one reading and sends it by the other
+sends it somewhere it did not judge. This crate reads it as the standard
+does, state for state, so what it judges is where the request goes:
 
 - `Url::parse` reads a URL on its own and `Url::join` against a
   base, as a link is read against its page: the special schemes and
