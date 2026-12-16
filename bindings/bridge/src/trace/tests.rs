@@ -486,3 +486,46 @@ fn a_logger_keeps_each_record_in_the_span_it_was_written_in() {
         1
     );
 }
+
+#[test]
+fn what_is_held_is_counted_due_and_shown_without_a_word_of_it() {
+    let tracer = tracer(r#"{ "service": "notes", "limits": { "batch": 2 } }"#);
+    let logger = Logger::new(
+        r#"{ "service": "notes", "limits": { "batch": 2 } }"#,
+        &json_endpoint(),
+        &redactor(),
+    )
+    .unwrap();
+    assert_eq!((tracer.pending(), logger.pending()), (0, 0));
+    assert!(!tracer.due(1.0) && !logger.due(1.0));
+    for random in [[1; 24], [2; 24]] {
+        tracer
+            .begin(r#"{ "name": "x", "kind": "internal" }"#, &random, 1.0)
+            .unwrap()
+            .unwrap()
+            .end(2.0);
+        logger
+            .emit(r#"{ "severity": "info", "body": "x" }"#, 1.0)
+            .unwrap();
+    }
+    assert_eq!((tracer.pending(), logger.pending()), (2, 2));
+    assert!(tracer.due(2.0) && logger.due(2.0));
+    assert!(format!("{tracer:?}").contains("pending: 2"));
+    assert!(format!("{logger:?}").contains("pending: 2"));
+    let meter = Meter::new(
+        r#"{ "service": "notes", "temporality": "delta", "scope": { "name": "mine", "version": "1" } }"#,
+        &redactor(),
+        1.0,
+    )
+    .unwrap();
+    let histogram = meter.histogram("sizes", "", "", "[1]").unwrap();
+    histogram.record(0.5, "[]").unwrap();
+    assert_eq!(format!("{histogram:?}"), r#"Histogram("sizes")"#);
+    assert!(format!("{meter:?}").contains("instruments: 1"));
+    let body: Json =
+        serde_json::from_slice(meter.take(&json_endpoint(), 2.0).unwrap().body()).unwrap();
+    assert_eq!(
+        body["resourceMetrics"][0]["scopeMetrics"][0]["scope"],
+        json!({ "name": "mine", "version": "1" })
+    );
+}
