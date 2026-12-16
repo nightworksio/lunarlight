@@ -57,14 +57,52 @@ impl Alike {
         let refused = unread();
         let pointers = self.0.difference(&held, &taken).or(Err(refused))?;
         let pointers: Option<Vec<String>> = bridged::typed(pointers)?;
-        Ok(pointers.map(Difference))
+        Ok(pointers.map(|pointers| Difference(withheld(pointers))))
     }
+}
+
+thread_local! {
+    /// The redactor of the rules that ship, which reads each key a
+    /// difference names: made once a thread, where one is first found.
+    static STANDARD: Option<bridge::Redactor> = bridge::Redactor::new("{}", &[]).ok();
+}
+
+/// `pointers` with each reference token in them that the rules that ship
+/// change, as a text, withheld: a map may be keyed by the very token it
+/// is about, and a difference is shown wherever the values cannot be.
+fn withheld(pointers: Vec<String>) -> Vec<String> {
+    STANDARD.with(|standard| {
+        pointers
+            .into_iter()
+            .map(|pointer| {
+                pointer
+                    .split('/')
+                    .map(|token| {
+                        if token.is_empty() || standard.as_ref().is_some_and(|it| kept(it, token)) {
+                            token
+                        } else {
+                            bridge::MARKER
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join("/")
+            })
+            .collect()
+    })
+}
+
+/// Whether `standard` leaves `token`, a reference token of a pointer, as
+/// the key it names is written.
+fn kept(standard: &bridge::Redactor, token: &str) -> bool {
+    let key = token.replace("~1", "/").replace("~0", "~");
+    super::redactor::text(standard, &key).is_ok_and(|(left, _)| left == key)
 }
 
 /// Where two values first differ, as JSON Pointers (RFC 6901): the first
 /// into the values, and where the difference is inside a text that holds
 /// JSON in both, the next into that document, and so on. It says where and
-/// never what, so it is shown wherever the values cannot be. Only an
+/// never what, so it is shown wherever the values cannot be: a key the
+/// rules that ship would remove from a text is withheld in it. Only an
 /// `Alike` makes one.
 #[php_class]
 #[php(name = "Lunarlight\\Redact\\Difference")]

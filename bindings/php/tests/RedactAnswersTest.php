@@ -145,6 +145,20 @@ final class RedactAnswersTest extends TestCase
         self::assertSame(['', 'the values differ at ""'], [$whole->pointer, (string) $whole]);
     }
 
+    public function testADifferenceWithholdsAKeyThatWouldBeRedacted(): void
+    {
+        $token = 'sk_live_' . 'n0tAr3alOne4uN0tAr3alOne4u';
+        $difference = new Alike(false, [], false)->difference(
+            [$token => ['a/b' => 1], 'doc' => '{}'],
+            [$token => ['a/b' => 2], 'doc' => '{}'],
+        );
+
+        self::assertNotNull($difference);
+        self::assertSame(['/[REDACTED]/a~1b'], $difference->pointers);
+        self::assertSame('/[REDACTED]/a~1b', $difference->pointer);
+        self::assertSame('the values differ at "/[REDACTED]/a~1b"', (string) $difference);
+    }
+
     public function testLearnedValuesTakeTheCratesBounds(): void
     {
         $tables = Tables::of('redact');

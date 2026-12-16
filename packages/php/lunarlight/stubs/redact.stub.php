@@ -210,8 +210,8 @@ namespace Lunarlight\Redact {
     /**
      * Where two values first differ, as JSON Pointers (RFC 6901): the first into the values, and
      * where the difference is inside a text that holds JSON in both, the next into that document, and
-     * so on. It says where and never what, so it is shown wherever the values cannot be. Only an
-     * {@see Alike} makes one.
+     * so on. It says where and never what, so it is shown wherever the values cannot be: a key the
+     * rules that ship would remove from a text is withheld in it. Only an {@see Alike} makes one.
      */
     final class Difference implements Stringable
     {
