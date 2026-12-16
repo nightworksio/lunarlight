@@ -42,7 +42,7 @@ type Evidence struct {
 // it found, what it Means and what to do about it, and the Location it
 // points at and the Evidence it saw. A [Warn] or a [Fail] says what it
 // means and what to do, or, from a check written as sentences, says all
-// three in the one sentence of What and leaves Means and Todo empty; any
+// three in the one sentence of What and leaves the other two empty; any
 // check may say either or neither, empty where it says none.
 type Check struct {
 	ID       string
