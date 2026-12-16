@@ -207,7 +207,7 @@ function streamed(redactor: Redactor, pieces: readonly Uint8Array[], longestLine
 }
 
 function rules(given: Fields): Options {
-    fields(given, ['marker', 'named_known', 'keys', 'shapes', 'known']);
+    fields(given, ['marker', 'named_known', 'keys', 'shapes', 'known', 'references', 'handed']);
     return {
         marker: optional(given['marker']),
         namedKnown: given['named_known'] === undefined ? undefined : given['named_known'] === true,
@@ -217,6 +217,9 @@ function rules(given: Fields): Options {
             const { value, name } = fields(known, ['value', 'name']);
             return { value: text(value), name: optional(name) };
         }),
+        references:
+            given['references'] === undefined ? undefined : keys(fields(given['references'])),
+        handed: given['handed'] === undefined ? undefined : list(given['handed']).map(text),
     };
 }
 

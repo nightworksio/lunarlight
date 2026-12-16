@@ -42,6 +42,38 @@ export interface Options {
      * secret, and looking for it takes an ordinary word out of every line. A blank value is left out.
      */
     readonly known?: readonly Known[] | undefined;
+    /**
+     * The keys under which a secret's name is left, written as {@link keys} is, and with them a
+     * marker `[REDACTED:NAME]` that names a secret. None, unless it is given; with no keys, markers
+     * alone.
+     *
+     * A text that tells a person how to set a secret up names it, as `secret = "NAME"`, and one that
+     * shows a request the secrets of which are withheld writes `Authorization: Bearer
+     * [REDACTED:NAME]`. A name is told from a value by its form alone, which no random value takes:
+     * words of capitals, each with digits after it or none, or of digits, joined by `_` and
+     * beginning with a capital, a word at most 15 long and the name at most 64 (`SERVER_TOKEN`,
+     * `S3_KEY`). What else is under one of the keys goes as it would, and so does a marker with
+     * anything but such a name in it, or glued to what is around it. A scheme before a marker,
+     * `Bearer` and the others that take one word, is left with it.
+     *
+     * Name only the keys whose value is a name in what is redacted: under one, a password written in
+     * capitals would be left as a name is. A known value is removed wherever it is, also as a name,
+     * and every shape is still looked for.
+     */
+    readonly references?: Keys | undefined;
+    /**
+     * Values the caller shows a person on purpose, a token made for them or a link signed for them,
+     * each left where it stands alone, which a key, a shape or a known value would take. None,
+     * unless it is given.
+     *
+     * Each is matched as it is written, never by a pattern, and left only where it stands alone: with
+     * no letter, digit or sign that goes on a value (`%+-./:@_~`, and `=` after it) on either side.
+     * Where it is glued to more, it is part of another value and goes as that goes. What a rule takes
+     * within it is left, with the scheme of a header before it (`Bearer`). What a rule takes that
+     * reaches past it goes whole. A blank value is left out, and so is one of several lines. With a
+     * value handed, a stream holds back the line that has not ended, as it does with keys or shapes.
+     */
+    readonly handed?: readonly string[] | undefined;
 }
 
 /**

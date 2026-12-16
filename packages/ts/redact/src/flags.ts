@@ -3,6 +3,7 @@
 import { anyOf, has, noneOf } from './bytes.ts';
 import { type Entry, position } from './keys.ts';
 import { type Range, back, quoted, run } from './scan.ts';
+import { isNamed } from './spared.ts';
 import {
     type Found,
     SHORTEST_PASSWORD,
@@ -63,12 +64,15 @@ interface Argument {
 export class Flags {
     readonly #line: Uint8Array;
     readonly #keys: readonly Entry[];
+    /** The keys under which a name is a reference, where they are read. */
+    readonly #references: readonly Entry[] | undefined;
     /** The commands that are in the line, once a flag has made them matter. */
     #commands: ReadonlySet<string> | undefined;
 
-    constructor(line: Uint8Array, keys: readonly Entry[]) {
+    constructor(line: Uint8Array, keys: readonly Entry[], references?: readonly Entry[]) {
         this.#line = line;
         this.#keys = keys;
+        this.#references = references;
     }
 
     /** The value of the flag that starts at `at`, where it is one that has a credential. */
@@ -79,10 +83,12 @@ export class Flags {
         }
         const end = run(line, isFlag, at);
         // A key is compared without its dashes.
-        const [key] = named(line, [at, end], this.#keys) ?? [];
-        if (key !== undefined) {
+        const [key, name] = named(line, [at, end], this.#keys) ?? [];
+        if (key !== undefined && name !== undefined) {
             const value = this.#named(end);
-            return value && { key, value };
+            return value && !isNamed(this.#references, name, line.subarray(...value))
+                ? { key, value }
+                : undefined;
         }
         const value = this.#unnamed(at, end);
         const password = position(this.#keys, 'password');

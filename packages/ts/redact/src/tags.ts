@@ -3,6 +3,7 @@
 import { anyOf, has, noneOf } from './bytes.ts';
 import type { Entry } from './keys.ts';
 import { run } from './scan.ts';
+import { isNamed } from './spared.ts';
 import { type Found, isName, isRandom, isReal, isWord, named } from './values.ts';
 
 const isSlash = anyOf(String.raw`\/`);
@@ -24,13 +25,15 @@ interface Started {
 export class Tags {
     readonly #line: Uint8Array;
     readonly #keys: readonly Entry[];
+    readonly #references: readonly Entry[] | undefined;
     readonly #started = new Map<number, number>();
     /** The last tag of the line so far, where an element starts with it. */
     #last: Started | undefined;
 
-    constructor(line: Uint8Array, keys: readonly Entry[]) {
+    constructor(line: Uint8Array, keys: readonly Entry[], references?: readonly Entry[]) {
         this.#line = line;
         this.#keys = keys;
+        this.#references = references;
     }
 
     /** The value that ends with the tag at `at`, where it ends one. A look ends at the next tag. */
@@ -45,12 +48,12 @@ export class Tags {
             start = end + 1;
             end = run(line, isName, start);
         }
-        const [key] = named(line, [start, end], this.#keys) ?? [];
-        if (key === undefined) {
+        const [key, name] = named(line, [start, end], this.#keys) ?? [];
+        if (key === undefined || name === undefined) {
             return [];
         }
         if (ends) {
-            return this.#ended(key, at);
+            return this.#ended(key, name, at);
         }
         const close = run(line, isWithin, end);
         if (has(line, '>', close) && !has(line, '/', close - 1)) {
@@ -60,12 +63,13 @@ export class Tags {
         return [];
     }
 
-    #ended(key: number, at: number): Found[] {
+    #ended(key: number, name: string, at: number): Found[] {
         const start = this.#started.get(key);
         this.#started.delete(key);
         return start !== undefined &&
             isReal(this.#line, [start, at]) &&
-            run(this.#line, isBlank, start, at) < at
+            run(this.#line, isBlank, start, at) < at &&
+            !isNamed(this.#references, name, this.#line.subarray(start, at))
             ? [{ key, value: [start, at] }]
             : [];
     }

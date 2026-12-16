@@ -26,6 +26,7 @@ import { type Entry, isSetting, position } from './keys.ts';
 import { type Report, count } from './report.ts';
 import { type Range, back, run } from './scan.ts';
 import type { Compiled } from './shape.ts';
+import { Places as Held, Spared } from './spared.ts';
 import { type Mark, Places, type Shown, shownWith } from './taken.ts';
 
 /**
@@ -142,10 +143,15 @@ export function* lines(text: Uint8Array, from: number, to: number): Generator<Ra
     yield [from + start, from + piece.length];
 }
 
-/** The rules: the marker, the known values, the keys and the shapes. */
+/** The rules: the marker, the known values, the keys and the shapes, and what is spared them. */
 export class Rules {
     readonly marker: string;
-    /** Whether a line is read whole or not at all: a pattern has no length to hold back. */
+    /**
+     * Whether a line is read whole or not at all, which is so when there are shapes or keys, as a
+     * pattern has no length to hold back, and when values are handed, as whether one stands alone
+     * is said by the bytes on either side of it, and a line's start has none before it however the
+     * text was cut.
+     */
     readonly byLine: boolean;
     /** How much to keep of the end of a line that is too long. */
     readonly kept: number;
@@ -169,10 +175,14 @@ export class Rules {
      * that keeps one from counting.
      */
     readonly #reach: number;
+    /** The references and the values handed, which no key or shape takes. */
+    readonly #spared: Spared;
 
     /**
      * The rules over `known`, `keys` and `shapes`, writing `marker`, and for a known value of a name
-     * that is shown, where they are `named`, the marker that names it.
+     * that is shown, where they are `named`, the marker that names it. A name under one of
+     * `references` says where a secret lives, where they are given, and each of `handed` is left
+     * where it stands alone.
      *
      * @throws {@link RuleError} where the marker cannot stand for a credential.
      */
@@ -182,6 +192,7 @@ export class Rules {
         keys: readonly Entry[],
         shapes: readonly Compiled[],
         named: boolean,
+        spared: Spared = new Spared(undefined, []),
     ) {
         if (!standsAlone(marker)) {
             throw new RuleError(
@@ -213,9 +224,10 @@ export class Rules {
         ];
         this.#firstShape = this.#names.length - shapes.length;
         this.#firstKey = this.#firstShape - keys.length;
-        this.byLine = shapes.length > 0 || keys.length > 0;
-        // With shapes or keys, a stream lets go at the end of a line, and only a value of several
-        // lines can lie across one. A named marker is as much a wall as the marker is.
+        this.#spared = spared;
+        this.byLine = shapes.length > 0 || keys.length > 0 || spared.hands;
+        // A stream that reads by lines lets go at the end of one, and only a value of several lines
+        // can lie across one. A named marker is as much a wall as the marker is.
         const across = this.byLine ? values.filter((value) => value.some(isBreak)) : values;
         const longest = walls.reduce(
             (most, wall) => Math.max(most, wall.length),
@@ -316,7 +328,33 @@ export class Rules {
             }
             this.#read(text, [from, until], carried, unread, spans);
         }
-        return [...spans, ...walls.map(([start, end]) => ({ start, end, order: MARKER }))];
+        return [
+            ...this.#spare(text, spans),
+            ...walls.map(([start, end]) => ({ start, end, order: MARKER })),
+        ];
+    }
+
+    /**
+     * `spans` without what is within a value handed that stands alone in `text`, and what a key or
+     * a shape took within a marker that names a secret. A known value is a secret beside a name, so
+     * only a value handed spares one.
+     */
+    #spare(text: Uint8Array, spans: readonly Span[]): Span[] {
+        const handed = new Held(this.#spared.handedIn(text));
+        const named = new Held(this.#spared.names(text));
+        return spans.filter(
+            ({ start, end, order }) =>
+                order === OVERLONG ||
+                !(
+                    handed.hold([start, end]) ||
+                    (order >= this.#firstKey && named.hold([start, end]))
+                ),
+        );
+    }
+
+    /** Whether `value`, under `key` in a document, is left whole by the key's rule, as it is spared. */
+    spares(key: string, value: string): boolean {
+        return this.#spared.spares(key, value);
     }
 
     /**
@@ -402,7 +440,7 @@ export class Rules {
         // once for every key.
         const isEnded = end === text.length || isBreak(text[end]);
         const line = text.subarray(start, isEnded ? back(text, isSpace, end, start) : end);
-        const { found, below } = fieldsIn(line, this.#keys);
+        const { found, below } = fieldsIn(line, this.#keys, this.#spared.references);
         if (carried.below) {
             const value = partOf(carried.below, line);
             if (!value) {

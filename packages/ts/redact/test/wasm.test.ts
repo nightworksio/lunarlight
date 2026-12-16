@@ -141,6 +141,8 @@ test('only the rules the package reads are handed over', async () => {
         keys: { sets: ['settings'], named: ['a'], holding: ['b'], ending: ['c'], more: 1 },
         shapes: [{ name: 'd', pattern: 'e', proof: 'f', checksum: 'iban', more: 1 }],
         known: [{ value: 'g', name: 'h', more: 1 }],
+        references: { named: ['secret'], more: 1 },
+        handed: ['i'],
         more: 1,
     } as const;
     new Redactor(options);
@@ -149,9 +151,14 @@ test('only the rules the package reads are handed over', async () => {
         keys: { sets: ['settings'], named: ['a'], holding: ['b'], ending: ['c'] },
         shapes: [{ name: 'd', pattern: 'e', proof: 'f', checksum: 'iban' }],
         known: [0],
+        references: { named: ['secret'] },
+        handed: [1],
     });
-    // A value the rules know is handed beside them, which name it by its place.
-    expect(lent).toEqual([['g'], ['h']]);
+    // A value the rules know or hand is handed beside them, which name it by its place.
+    expect(lent).toEqual([
+        ['g', 'i'],
+        ['h', undefined],
+    ]);
     new Redactor();
     expect(given).toBe('{}');
     expect(lent).toEqual([[], []]);

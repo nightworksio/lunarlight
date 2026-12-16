@@ -14,10 +14,23 @@ import { engine } from './wasm.ts';
  */
 export class Redactor {
     readonly #engine: Engine;
+    readonly #options: Options;
 
     /** @throws {@link RuleError} where the marker or a pattern cannot be used. */
     constructor(options: Options = {}) {
         this.#engine = engine(options);
+        this.#options = options;
+    }
+
+    /**
+     * A redactor of the same rules, leaving each of `handed` where it stands alone, as
+     * {@link Options.handed} says: values the caller shows a person on purpose. None that this
+     * redactor left before is left. It is made with the engine in use now, as a new one is.
+     *
+     * @throws {@link RuleError} where the values are too many to look for.
+     */
+    handing(handed: readonly string[]): Redactor {
+        return new Redactor({ ...this.#options, handed });
     }
 
     /**

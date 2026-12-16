@@ -23,6 +23,7 @@ import { Flags } from './flags.ts';
 import { type Entry, isAccount, isSetting, meansOtherwise } from './keys.ts';
 import { Pattern } from './pattern.ts';
 import { LOOK, type Range, back, balanced, quoted, run, window } from './scan.ts';
+import { isNamed } from './spared.ts';
 import { Tags } from './tags.ts';
 import {
     type Found,
@@ -137,17 +138,18 @@ interface Written {
 
 /**
  * Where in `line` there is a value under one of `keys`, and which, and the key whose value is below
- * the line.
+ * the line. A name under one of `references` is no value.
  */
 export function fieldsIn(
     line: Uint8Array,
     keys: readonly Entry[],
+    references?: readonly Entry[],
 ): { found: Found[]; below: Below | undefined } {
     const found: Found[] = [];
     let under: Below | undefined;
     let answered = 0;
-    const tags = new Tags(line, keys);
-    const flags = new Flags(line, keys);
+    const tags = new Tags(line, keys, references);
+    const flags = new Flags(line, keys, references);
     for (const [at, byte] of line.entries()) {
         if (!isSign(byte)) {
             continue;
@@ -160,7 +162,7 @@ export function fieldsIn(
         if (at < answered) {
             continue;
         }
-        const read = has(line, '-', at) ? flags.read(at) : separated(line, at, keys);
+        const read = has(line, '-', at) ? flags.read(at) : separated(line, at, keys, references);
         if (read && 'indent' in read) {
             under = read;
         } else if (read) {
@@ -177,6 +179,7 @@ function separated(
     line: Uint8Array,
     at: number,
     keys: readonly Entry[],
+    references: readonly Entry[] | undefined,
 ): Found | Below | undefined {
     const isAssigned = has(line, '=', at) && !has(line, '=>', at);
     const hasColon = has(line, ':', at) && !has(line, ':=', at);
@@ -204,7 +207,9 @@ function separated(
     if (unset || (mayBeSentence && isSentence(name, look))) {
         return undefined;
     }
-    return valued(line, from, written, { key, name, setting: isSetting(keys, name) });
+    const found = valued(line, from, written, { key, name, setting: isSetting(keys, name) });
+    // A name under a key of the references says where a secret lives.
+    return found && isNamed(references, name, line.subarray(...found.value)) ? undefined : found;
 }
 
 /** The value of `key`, called `name`, from `from` on, unless it means something else. */

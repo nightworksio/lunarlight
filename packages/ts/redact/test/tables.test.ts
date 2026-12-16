@@ -9,6 +9,7 @@ import * as keys from '../src/keys.ts';
 import { Learned } from '../src/learned.ts';
 import { LONGEST_SHOWN_NAME, READINGS, SHOWN_NAME_SIGNS } from '../src/rules.ts';
 import { LOOK } from '../src/scan.ts';
+import * as spared from '../src/spared.ts';
 import { ESCAPED, RANDOM, SEGMENT, SLASH, shapes } from '../src/shape.ts';
 import { LONGEST } from '../src/stream.ts';
 import * as values from '../src/values.ts';
@@ -75,6 +76,10 @@ test.each([
     ['MARGIN_SECONDS', Learned.MARGIN],
     ['RETAINED_SECONDS', Learned.RETAINED],
     ['MANY_VALUES', Learned.MANY_VALUES],
+    ['LONGEST_REFERENCE', spared.LONGEST_REFERENCE],
+    ['LONGEST_WORD', spared.LONGEST_WORD],
+    ['GLUED', spared.GLUED],
+    ['GLUED_AFTER', spared.GLUED_AFTER],
 ])('the Rust crate has the same %s', (name, value) => {
     expect(value).toEqual(rust[name]);
 });

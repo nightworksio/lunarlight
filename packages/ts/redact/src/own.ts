@@ -5,6 +5,7 @@ import { type Keys, isCount, listed, meansOtherwise } from './keys.ts';
 import { type Report, count } from './report.ts';
 import { Rules } from './rules.ts';
 import { Compiled, shapes } from './shape.ts';
+import { Spared } from './spared.ts';
 import { type Engine, MOST_DEPTH, MOST_VALUES, type Options, type Stream } from './engine.ts';
 import { TooMany } from './error.ts';
 import { Stream as OwnStream } from './stream.ts';
@@ -28,6 +29,7 @@ export class Own implements Engine {
             listed(options.keys ?? SHIPPED),
             (options.shapes ?? shapes).map((shape) => new Compiled(shape)),
             options.namedKnown ?? false,
+            new Spared(options.references && listed(options.references), options.handed ?? []),
         );
     }
 
@@ -92,10 +94,11 @@ export class Own implements Engine {
             const matched = this.#rules.key(name) === undefined ? shown : name;
             const rule = this.#rules.key(matched);
             let left: unknown = marker;
-            // A setting's value goes whatever it says, as the withholder takes it; a key of
-            // another set keeps a count or a result.
+            // What is spared stays, and is read as text is. A setting's value goes whatever it
+            // says, as the withholder takes it; a key of another set keeps a count or a result.
+            const spared = typeof value === 'string' && this.#rules.spares(matched, value);
             const otherwise = !this.#rules.setting(matched) && isOtherwise(name, value);
-            if (rule === undefined || otherwise) {
+            if (rule === undefined || spared || otherwise) {
                 left = this.#read(value, depth, report, another(reading));
             } else if (value !== marker) {
                 count(report, rule);

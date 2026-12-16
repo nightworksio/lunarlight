@@ -5,6 +5,7 @@ import { REDACTED } from '@nightworksio/lunarlight-secret';
 
 import type { Engine, Options, Stream } from './engine.ts';
 import { RuleError, TooMany } from './error.ts';
+import type { Keys } from './keys.ts';
 import type { Finds } from './layers.ts';
 import { Own } from './own.ts';
 import { type Report, inOrder } from './report.ts';
@@ -211,30 +212,33 @@ class Streamed implements Stream {
  * know is added to `values`, with its name at the same place in `names`, and named by its place.
  */
 function written(
-    { marker, namedKnown, keys, shapes, known }: Options,
+    { marker, namedKnown, keys, shapes, known, references, handed }: Options,
     values: string[],
     names: Named,
 ): object {
+    const lent = (value: string, name?: string): number => {
+        names.push(name);
+        return values.push(value) - 1;
+    };
     return {
         marker,
         named_known: namedKnown,
-        keys: keys && {
-            sets: keys.sets,
-            named: keys.named,
-            holding: keys.holding,
-            ending: keys.ending,
-        },
+        keys: keys && writtenKeys(keys),
+        references: references && writtenKeys(references),
         shapes: shapes?.map(({ name, pattern, proof, checksum }) => ({
             name,
             pattern,
             proof,
             checksum,
         })),
-        known: known?.map(({ value, name }) => {
-            names.push(name);
-            return values.push(value) - 1;
-        }),
+        known: known?.map(({ value, name }) => lent(value, name)),
+        handed: handed?.map((value) => lent(value)),
     };
+}
+
+/** Keys as the module reads them: the fields this package reads and no others. */
+function writtenKeys({ sets, named, holding, ending }: Keys): object {
+    return { sets, named, holding, ending };
 }
 
 function read(json: string): Answer {

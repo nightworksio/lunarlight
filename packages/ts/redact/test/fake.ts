@@ -26,9 +26,10 @@ class Redactor {
 
     /** The rules, each value they know at the place they name in `values`, named as `names` say. */
     constructor(rules: string, values: string[] = [], names: (string | undefined)[] = []) {
-        const written = JSON.parse(rules) as Omit<Options, 'known' | 'namedKnown'> & {
+        const written = JSON.parse(rules) as Omit<Options, 'known' | 'namedKnown' | 'handed'> & {
             known?: number[];
             named_known?: boolean;
+            handed?: number[];
         };
         const options: Options = {
             ...written,
@@ -37,6 +38,7 @@ class Redactor {
                 value: values[place] ?? '',
                 name: names[place],
             })),
+            handed: written.handed?.map((place) => values[place] ?? ''),
         };
         if (options.marker !== undefined && typeof options.marker !== 'string') {
             throw failed('request', 'the request cannot be read, at line 1 column 12');
