@@ -6,6 +6,7 @@ namespace Lunarlight\Native\Tests;
 
 use DateTimeImmutable;
 use Lunarlight\Native\Redact\Redactor;
+use Lunarlight\Native\Trace\Answer;
 use Lunarlight\Native\Trace\Endpoint;
 use Lunarlight\Native\Trace\Export;
 use Lunarlight\Native\Trace\Limits;
@@ -62,6 +63,7 @@ final class TraceVectorsTest extends VectorsTestCase
                 'traces' => ['ok' => $this->traces($input)],
                 'metrics' => ['ok' => $this->metrics($input)],
                 'logs' => ['ok' => $this->logs($input)],
+                'answers' => ['ok' => $this->answers($input)],
                 default => throw new RuntimeException("{$this->case} is no kind of case trace answers"),
             };
         } catch (TraceparentError|TraceStateError $refused) {
@@ -224,6 +226,49 @@ final class TraceVectorsTest extends VectorsTestCase
         }
 
         return $this->written($logger->take());
+    }
+
+    /**
+     * How many of the records of an `answers/` case, taken in one export, the collector took of
+     * those it answered its `body` of, in JSON.
+     */
+    private function answers(Input $input): int
+    {
+        $records = $input->number('records');
+        $answer = Answer::of(200, [['content-type', 'application/json']], $input->text('body'));
+        $endpoint = $this->endpoint();
+        $redactor = new Redactor();
+        $made = range(0, $records - 1);
+        switch ($input->text('signal')) {
+            case 'traces':
+                $tracer = new Tracer('answered', $endpoint, $redactor);
+                foreach ($made as $_) {
+                    $tracer->begin('sent', random: new Randomizer(new Handed(str_repeat("\1", 24))))?->end();
+                }
+                $sent = $tracer->take();
+                self::assertNotNull($sent);
+
+                return $tracer->settle($sent, $answer);
+            case 'metrics':
+                $meter = new Meter('answered', $redactor, 'cumulative');
+                $counter = $meter->counter('sent');
+                foreach ($made as $record) {
+                    $counter->add(1, ['record' => $record]);
+                }
+                $sent = $meter->take($endpoint);
+                self::assertNotNull($sent);
+
+                return $meter->settle($sent, $answer);
+            default:
+                $logger = new Logger('answered', $endpoint, $redactor);
+                foreach ($made as $_) {
+                    $logger->emit('info', 'sent');
+                }
+                $sent = $logger->take();
+                self::assertNotNull($sent);
+
+                return $logger->settle($sent, $answer);
+        }
     }
 
     private function endpoint(): Endpoint
