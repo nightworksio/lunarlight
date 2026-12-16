@@ -26,6 +26,8 @@ lunarlight-idna.workspace = true
 # Addresses read, and judged by IANA's registries of special-purpose
 # addresses and by what an IPv6 address carries.
 lunarlight-ip.workspace = true
+# A list of pins refused by its line, in the shape every reader refuses.
+lunarlight-lines.workspace = true
 # Where a request may lead, found again by the name every language writes.
 lunarlight-named.workspace = true
 lunarlight-port.workspace = true

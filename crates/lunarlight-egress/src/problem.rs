@@ -9,6 +9,7 @@ use crate::hosts::NotAHost;
 use crate::list::{self, EntryFault};
 use crate::origins::NotAnOrigin;
 use crate::outward::Inward;
+use crate::pins::PinListFault;
 use crate::proxy::{NotAProxy, ProxyFault};
 use crate::resolver::Unresolved;
 use crate::tunnel::Refused;
@@ -198,6 +199,37 @@ impl Explain for Refused {
             code,
             format!("The tunnel was not opened: {self}."),
             UNOPENED,
+            todo,
+        )
+    }
+}
+
+/// What it means that a list of pins is not read.
+const UNPINNED: &str = "No pin of the list is taken, so nothing is sent until it is read.";
+
+/// What is wrong with the list, which a refusal adds its line to as the
+/// detail, and never a part of it: a line that is no pin may be a key
+/// pasted in its place.
+impl Explain for PinListFault {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::TooLarge { .. } | Self::TooMany { .. } => {
+                "List the pins in use and the next, and take out those of certificates no service shows any more."
+            }
+            Self::NotAPin => {
+                "Write each pin as the SHA-256 of a certificate's DER in 64 lower-case hexadecimal digits, one on each line, and start a comment with #."
+            }
+            Self::Duplicate => {
+                "Take out the pin listed twice, or write the one it was meant to be."
+            }
+            Self::Empty => {
+                "List the pin of the certificate the service shows, or take the pins out of the policy to trust the authorities."
+            }
+        };
+        Problem::new(
+            code,
+            format!("The pins are not read: {self}."),
+            UNPINNED,
             todo,
         )
     }
@@ -514,5 +546,32 @@ mod tests {
         );
         assert_eq!(problem.detail(), None);
         assert!(!format!("{problem:?}").contains("ns1.corp"));
+    }
+
+    #[test]
+    fn a_list_of_pins_not_read_says_why_and_its_line_and_nothing_of_it() {
+        let pasted = "# in use\n-----BEGIN PRIVATE KEY-----\n";
+        let problem = crate::Pin::list(pasted).unwrap_err().explain(INWARD);
+        assert_eq!(problem.code(), INWARD);
+        assert_eq!(
+            problem.what(),
+            "The pins are not read: the line is not 64 lower-case hexadecimal digits."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("line 2: the line is not 64 lower-case hexadecimal digits")
+        );
+        assert!(!format!("{problem:?}").contains("PRIVATE"));
+        for (fault, todo) in [
+            (PinListFault::TooLarge { limit: 1 }, "List the pins in use"),
+            (PinListFault::TooMany { limit: 1 }, "List the pins in use"),
+            (PinListFault::NotAPin, "Write each pin"),
+            (PinListFault::Duplicate, "Take out the pin listed twice"),
+            (PinListFault::Empty, "List the pin of the certificate"),
+        ] {
+            let problem = fault.explain(INWARD);
+            assert_eq!(problem.means(), UNPINNED);
+            assert!(problem.todo().starts_with(todo), "{}", problem.todo());
+        }
     }
 }

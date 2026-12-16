@@ -864,6 +864,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-idna",
  "lunarlight-ip",
+ "lunarlight-lines",
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-secret",

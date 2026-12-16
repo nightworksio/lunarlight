@@ -3,8 +3,8 @@
 //! They hold how a policy judges a connection before it is made: a stream's
 //! dial, a WebSocket's handshake and a tunnel a proxy is asked for with
 //! `CONNECT`, each held to the addresses its host was checked against or
-//! refused, and why; and how a proxy's URL is reached, and whether who asks
-//! is told it.
+//! refused, and why; how a proxy's URL is reached, and whether who asks
+//! is told it; and the pins a list writes.
 //!
 //! # The shapes
 //!
@@ -48,16 +48,24 @@
 //!   `{ "error": <fault> }`, the fault `unreadable`, `scheme`,
 //!   `in_the_clear` or `user`. Whatever is answered, its `Debug` shows
 //!   neither the password nor the value it is told.
+//! - `pins/…`: `input` is `{ "list" }`, the text of a list of pins, one on
+//!   each line. `expect` is `{ "ok": [<pin>] }`, each pin as 64 lower-case
+//!   hexadecimal digits in the order the list writes them; or
+//!   `{ "error": <kind>, "line": <line> }`, the kind `too_large`,
+//!   `not_a_pin`, `duplicate`, `too_many` or `empty`, and the line it is
+//!   on, counted from 1, for every kind but `too_large`, a refusal of the
+//!   whole list. Whatever is refused, the refusal shows nothing of the
+//!   list.
 
 #[cfg(test)]
 mod runner {
     use std::collections::BTreeMap;
     use std::net::IpAddr;
 
-    use lunarlight_egress::{Egress, Hosts, Outward, Policy, Proxy, SpecialUse, Tunnels};
+    use lunarlight_egress::{Egress, Hosts, Outward, Pin, Policy, Proxy, SpecialUse, Tunnels};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_socket::{Dial, Handshake};
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, error_on_line};
     use lunarlight_testkit::{FakeResolver, answered};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -117,6 +125,12 @@ mod runner {
     struct Proxied {
         url: String,
         proxy_basic: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Listed {
+        list: String,
     }
 
     fn policy(judged: Judged) -> Policy {
@@ -259,12 +273,28 @@ mod runner {
         }
     }
 
+    fn pins(given: Json) -> Json {
+        let given: Listed = serde_json::from_value(given).unwrap();
+        match Pin::list(&given.list) {
+            Ok(pins) => json!({ "ok": pins.iter().map(ToString::to_string).collect::<Vec<_>>() }),
+            Err(refused) => {
+                let shown = format!("{refused} {refused:?}");
+                for line in given.list.lines().filter(|line| line.trim().len() > 1) {
+                    assert!(!shown.contains(line.trim()), "{shown} shows {line}");
+                }
+                let whole = refused.kind() == "too_large";
+                error_on_line(refused.kind(), (!whole).then(|| refused.line()))
+            }
+        }
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split_once('/') {
             Some(("dial", _)) => dial(input),
             Some(("handshake", _)) => handshake(input),
             Some(("tunnel", _)) => tunnel(input),
             Some(("proxy", _)) => proxy(input),
+            Some(("pins", _)) => pins(input),
             _ => panic!("{case} is no kind of case egress answers"),
         }
     }

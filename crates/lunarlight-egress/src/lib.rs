@@ -30,7 +30,10 @@
 //!   clear may be told who asks, which it is not by default, and
 //!   [`Policy::proxy_at`], a proxy's URL read as that says, a [`ProxyAt`]
 //!   or a [`NotAProxy`] with the [`ProxyFault`] that says why, [`Roots`],
-//!   [`Pin`],
+//!   [`Pin`], with [`Pin::list`], the pins a list writes one on each
+//!   line, so the certificate in use and the next both pass while one is
+//!   rotated, or a [`NotAPinList`] with the [`PinListFault`] and the line
+//!   that say why,
 //!   [`Identity`], the certificate a client shows,
 //!   [`Hosts`], the only hosts it may lead to, and [`SpecialUse`], whether a
 //!   special-use name such as `printer.local` is refused unasked, as it is
@@ -62,7 +65,8 @@
 //!
 //! With the `problem` feature, which is off by default, an
 //! [`Inward`](outward::Inward), a tunnel's [`Refused`], an [`Unresolved`],
-//! a [`NotAHost`], a [`NotAnOrigin`], a [`NotAProxy`] and a [`NoTimeout`]
+//! a [`NotAHost`], a [`NotAnOrigin`], a [`NotAProxy`], a [`NotAPinList`]
+//! and a [`NoTimeout`]
 //! each explain themselves as a `lunarlight_problem::Problem`, the last
 //! with that crate's own `clock` feature, as the errors of
 //! `lunarlight-clock`, below it, are explained there.
@@ -86,6 +90,7 @@ mod list;
 mod origins;
 pub mod outward;
 mod pin;
+mod pins;
 mod policy;
 #[cfg(feature = "problem")]
 mod problem;
@@ -104,6 +109,7 @@ pub use list::EntryFault;
 pub use lunarlight_clock::{NoTimeout, Timeout};
 pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;
+pub use pins::{NotAPinList, PinListFault};
 pub use policy::{Outward, Policy, Proxy, ProxyCredentials, Roots, SpecialUse};
 pub use proxy::{NotAProxy, ProxyAt, ProxyFault};
 pub use resolver::{DynResolver, Resolver, Unresolved};
