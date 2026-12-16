@@ -266,6 +266,21 @@ impl Curve {
 pub(super) fn startup() -> ext_php_rs::error::Result<()> {
     let kind = || DataType::object(KeyKind::CLASS_NAME);
     let algorithm = || DataType::object(Algorithm::CLASS_NAME);
+    let curve_methods = vec![
+        FunctionBuilder::new("length", length).returns(DataType::Long, false, false),
+        FunctionBuilder::new("kind", kind_of_curve).returns(kind(), false, false),
+        FunctionBuilder::new("signatureFromDer", signature_from_der)
+            .arg(Arg::new("der", DataType::String))
+            .returns(DataType::String, false, true),
+        FunctionBuilder::new("signatureToDer", signature_to_der)
+            .arg(Arg::new("fixed", DataType::String))
+            .returns(DataType::String, false, true),
+    ];
+    let kind_methods = vec![FunctionBuilder::new("curve", curve).returns(
+        DataType::object(Curve::CLASS_NAME),
+        false,
+        true,
+    )];
     cases::register_with::<Algorithm>(
         vec![
             FunctionBuilder::new("key", key).returns(kind(), false, false),
@@ -288,22 +303,9 @@ pub(super) fn startup() -> ext_php_rs::error::Result<()> {
                 .arg(Arg::new("number", DataType::Long))
                 .returns(algorithm(), false, true),
         ],
-    )?;
-    cases::register::<KeyKind>(vec![FunctionBuilder::new("curve", curve).returns(
-        DataType::object(Curve::CLASS_NAME),
-        false,
-        true,
-    )])?;
-    cases::register::<Curve>(vec![
-        FunctionBuilder::new("length", length).returns(DataType::Long, false, false),
-        FunctionBuilder::new("kind", kind_of_curve).returns(kind(), false, false),
-        FunctionBuilder::new("signatureFromDer", signature_from_der)
-            .arg(Arg::new("der", DataType::String))
-            .returns(DataType::String, false, true),
-        FunctionBuilder::new("signatureToDer", signature_to_der)
-            .arg(Arg::new("fixed", DataType::String))
-            .returns(DataType::String, false, true),
-    ])
+    )
+    .and_then(|()| cases::register::<KeyKind>(kind_methods))
+    .and_then(|()| cases::register::<Curve>(curve_methods))
 }
 
 /// Answers a method of a case of `T` that takes nothing with what
