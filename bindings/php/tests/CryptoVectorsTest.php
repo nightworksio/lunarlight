@@ -54,8 +54,14 @@ final class CryptoVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'crypto';
 
-    /** The kinds of case the classes of this build do not answer yet. */
+    /**
+     * The kinds of case the classes of this build do not answer yet, and the reading of base64 into
+     * a caller's buffer, which PHP has no form of: a string is a value, not a buffer a caller lends,
+     * so `Encoding::fromBase64` answering a new string is all PHP needs.
+     */
     protected const array PASSED_OVER = [
+        'base64/decode-into/',
+        'base64url/decode-into/',
         'password/',
         'pkcs12/',
     ];
