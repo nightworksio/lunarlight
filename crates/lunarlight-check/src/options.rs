@@ -7,7 +7,7 @@ use crate::{Coverage, History, Install, Mutants, Smoke, Test, Vectors};
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
 pub const USAGE: &str =
-    "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [<option>...]
+    "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [<option>...]
   smoke [--no-typos] [--no-workflows] [-- <command>...]
   test [-- <command>...]
   coverage [--floor <percent>] [--report <file>] [-- <command>...]
@@ -30,7 +30,7 @@ const TIERS: [&str; 8] = [
 ];
 
 /// The options every tier takes.
-const COMMON: [&str; 2] = ["--manifest", "--sarif"];
+const COMMON: [&str; 3] = ["--manifest", "--sarif", "--code-quality"];
 
 /// What one run is asked to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +41,9 @@ pub struct Options {
     /// Where the SARIF log is written, relative to the directory checked,
     /// if anywhere.
     pub sarif: Option<String>,
+    /// Where GitLab's Code Quality report is written, relative to the
+    /// directory checked, if anywhere.
+    pub code_quality: Option<String>,
     /// The tier run, with what it is asked to run.
     pub tier: Tier,
 }
@@ -210,12 +213,14 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, String> {
     let mut options = Options {
         manifest: None,
         sarif: None,
+        code_quality: None,
         tier,
     };
     while let Some(word) = words.next() {
         match word {
             "--manifest" => options.manifest = Some(file(word, words.next())?),
             "--sarif" => options.sarif = Some(file(word, words.next())?),
+            "--code-quality" => options.code_quality = Some(file(word, words.next())?),
             "--" => options
                 .tier
                 .rest(words.by_ref().map(str::to_owned).collect())?,

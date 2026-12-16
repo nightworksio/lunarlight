@@ -70,3 +70,49 @@ fn the_suite_is_the_one_the_kit_s_rust_workflow_runs_by_default() {
         .unwrap();
     assert_eq!(input, lunarlight_check::SUITE);
 }
+
+#[test]
+fn gitlab_s_code_quality_report_is_written_where_it_is_named() {
+    let project = Project::new("test-code-quality");
+    let answer = project.run(
+        &[
+            "test",
+            "--code-quality",
+            "gl-code-quality.json",
+            "--",
+            "false",
+        ],
+        &[],
+    );
+    assert_eq!(answer.code, 1, "{}", answer.out);
+    let report: serde_json::Value =
+        serde_json::from_str(&project.read("gl-code-quality.json")).unwrap();
+    let issues = report.as_array().unwrap();
+    assert_eq!(issues.len(), 1, "{report}");
+    assert!(
+        issues[0]["description"]
+            .as_str()
+            .unwrap()
+            .contains("`false` fails"),
+        "{report}"
+    );
+
+    let answer = project.run(
+        &[
+            "test",
+            "--code-quality",
+            "nowhere/gl-code-quality.json",
+            "--",
+            "true",
+        ],
+        &[],
+    );
+    assert_eq!(answer.code, lunarlight_check::UNREAD);
+    assert!(
+        answer
+            .err
+            .contains("gl-code-quality.json cannot be written"),
+        "{}",
+        answer.err
+    );
+}

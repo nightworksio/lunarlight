@@ -11,7 +11,10 @@ mod wrappers {
     }
 
     /// The wrappers, by their files.
-    const WRAPPERS: [&str; 1] = ["crates/lunarlight-check/wrappers/forgejo.yml"];
+    const WRAPPERS: [&str; 2] = [
+        "crates/lunarlight-check/wrappers/forgejo.yml",
+        "crates/lunarlight-check/wrappers/gitlab.yml",
+    ];
 
     /// The lines that install the command, as every wrapper writes them.
     const INSTALL: [&str; 5] = [

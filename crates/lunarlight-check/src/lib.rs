@@ -3,7 +3,7 @@
 //! kit's reusable workflows by the same name, run as the kit runs it.
 //!
 //! ```text
-//! lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [<option>...]
+//! lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [<option>...]
 //! ```
 //!
 //! ## smoke
@@ -140,7 +140,9 @@
 //! runner's machine, held to the SHA-256 the project pins, installs the
 //! tools each tier runs with `install`, and runs the tier in a job of its
 //! own: `forgejo.yml` is a workflow a project copies into
-//! `.forgejo/workflows/`.
+//! `.forgejo/workflows/`, and `gitlab.yml` a file a project's
+//! `.gitlab-ci.yml` includes by the commit of Lunarlight it pins, whose
+//! jobs hand GitLab their Code Quality reports.
 //!
 //! ## What it found
 //!
@@ -148,7 +150,9 @@
 //! standard output, annotations where the job runs on GitHub Actions or a
 //! CI that sets its variables, the Markdown of the step's summary where the
 //! job's CI names a file for one, as `lunarlight-ci` reads the job, and a
-//! SARIF log for code scanning where `--sarif` names a file. It exits 1
+//! SARIF log for code scanning where `--sarif` names a file, and GitLab's
+//! Code Quality report where `--code-quality` names one, each issue at
+//! `.gitlab-ci.yml`, since a check of the whole project points at no file. It exits 1
 //! where a check failed and 0 where none did, and 2 where it could not
 //! look, or could not write what it found: an argument it cannot read, a
 //! manifest it cannot read, or a summary or log it cannot write.
@@ -277,6 +281,14 @@ fn checked<S: AsRef<str>>(
     if let Some(sarif) = &options.sarif {
         let file = directory.join(sarif);
         std::fs::write(&file, report.sarif().to_string())
+            .map_err(|error| format!("{} cannot be written: {error}", file.display()))?;
+    }
+    if let Some(code_quality) = &options.code_quality {
+        let file = directory.join(code_quality);
+        // GitLab takes an issue only at a file, and a check of the whole
+        // project points at none, so each is put at the pipeline's own.
+        let issues = report.code_quality().unplaced_at(".gitlab-ci.yml");
+        std::fs::write(&file, issues.to_string())
             .map_err(|error| format!("{} cannot be written: {error}", file.display()))?;
     }
     Ok(report.exit_code(ExitCodes::FAILURES))

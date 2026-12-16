@@ -1,0 +1,91 @@
+# lunarlight-check on GitLab CI: the kit's tiers as one command, in a job
+# for each. A project includes this file by the commit of Lunarlight it
+# pins, and pins the command by its version and by the SHA-256 of its
+# archive for the runner's machine, which the release of check-v<version>
+# lists beside each archive:
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/nightworksio/lunarlight/<commit>/crates/lunarlight-check/wrappers/gitlab.yml
+#   variables:
+#     LUNARLIGHT_CHECK_VERSION: "<version>"
+#     LUNARLIGHT_CHECK_SHA256: "<SHA-256 of the x86_64 archive>"
+#
+# Each job installs the command, then the tools its tier runs at the pins
+# the command carries (lunarlight-check install), then runs the tier, whose
+# findings GitLab shows from its Code Quality report. A job is turned off
+# by `rules: [when: never]` in the project's own file, and the vectors tier
+# is a job of the project's, which extends .lunarlight-check:
+#
+#   lunarlight-check vectors:
+#     extends: .lunarlight-check
+#     variables:
+#       TIER: vectors
+#     script:
+#       - lunarlight-check vectors --runner "<runner>" --code-quality gl-code-quality.json -- <component>...
+variables:
+  LUNARLIGHT_CHECK_VERSION: "0.0.0"
+  LUNARLIGHT_CHECK_SHA256: "the SHA-256 the release lists for the archive"
+
+.lunarlight-check:
+  image: rust:1
+  variables:
+    GIT_DEPTH: "0"
+    TOOLS: ""
+    BEFORE: ""
+    ARGS: ""
+  before_script:
+    - archive="lunarlight-check-check-v${LUNARLIGHT_CHECK_VERSION}-$(uname -m)-unknown-linux-musl.tar.gz"
+    - curl -sSfL --proto '=https' -o "/tmp/${archive}" "https://github.com/nightworksio/lunarlight/releases/download/check-v${LUNARLIGHT_CHECK_VERSION}/${archive}"
+    - echo "${LUNARLIGHT_CHECK_SHA256}  /tmp/${archive}" | sha256sum -c -
+    - tar -xzf "/tmp/${archive}" -C /tmp
+    - cp /tmp/lunarlight-check/lunarlight-check /usr/local/bin/
+    - export PATH="${HOME}/.cargo/bin:${PATH}"
+    - if [ -n "$BEFORE" ]; then sh -c "$BEFORE"; fi
+    - if [ -n "$TOOLS" ]; then lunarlight-check install -- $TOOLS; fi
+  script:
+    - lunarlight-check "$TIER" --code-quality gl-code-quality.json $ARGS
+  artifacts:
+    when: always
+    reports:
+      codequality: gl-code-quality.json
+
+lunarlight-check smoke:
+  extends: .lunarlight-check
+  variables:
+    TIER: smoke
+    TOOLS: typos actionlint zizmor
+    BEFORE: apt-get update && apt-get install --yes shellcheck
+
+lunarlight-check test:
+  extends: .lunarlight-check
+  variables:
+    TIER: test
+
+lunarlight-check coverage:
+  extends: .lunarlight-check
+  variables:
+    TIER: coverage
+    TOOLS: cargo-llvm-cov
+    BEFORE: rustup component add llvm-tools-preview
+
+# A merge request's change since where it parts from its target, and a
+# push's since the commit before it.
+lunarlight-check mutants:
+  extends: .lunarlight-check
+  variables:
+    TIER: mutants
+    TOOLS: cargo-mutants
+  script:
+    - lunarlight-check mutants --code-quality gl-code-quality.json --base "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
+
+lunarlight-check supply-chain:
+  extends: .lunarlight-check
+  variables:
+    TIER: supply-chain
+    TOOLS: cargo-deny cargo-audit
+
+lunarlight-check secrets:
+  extends: .lunarlight-check
+  variables:
+    TIER: secrets
+    TOOLS: gitleaks

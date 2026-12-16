@@ -184,8 +184,8 @@ the command carries that manifest, and `--manifest` names another, in
 which a pin with no SHA-256 is refused. It reads the job through
 `lunarlight-ci` and reports through `lunarlight-doctor`: text,
 annotations on GitHub, Forgejo and Gitea Actions, the step's summary
-where the CI names a file for one, and SARIF where `--sarif` names a
-file. It exits 1 where a check failed, and 2 where it could not look or
+where the CI names a file for one, SARIF where `--sarif` names a file,
+and GitLab's Code Quality report where `--code-quality` names one. It exits 1 where a check failed, and 2 where it could not look or
 could not write what it found.
 
 What a tier of the kit's workflows and the command both do is written
@@ -203,4 +203,6 @@ A CI with no action of the kit's runs the command from a wrapper in
 runner's machine, held to the SHA-256 the project pins beside its
 version, installs each tier's tools with `install`, and runs each tier
 in a job of its own. `forgejo.yml` is the workflow a project copies into
-`.forgejo/workflows/`.
+`.forgejo/workflows/`, and `gitlab.yml` the file a project's
+`.gitlab-ci.yml` includes by the commit of Lunarlight it pins; its jobs
+write `--code-quality` reports, which GitLab shows on a merge request.

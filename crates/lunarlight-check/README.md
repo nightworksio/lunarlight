@@ -5,7 +5,7 @@ as one command: `lunarlight-check <tier>`, each tier the one of the
 kit's reusable workflows by the same name, run as the kit runs it.
 
 ```text
-lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [<option>...]
+lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [<option>...]
 ```
 
 ### smoke
@@ -142,7 +142,9 @@ crate's `wrappers/`, which installs the archive released for its
 runner's machine, held to the SHA-256 the project pins, installs the
 tools each tier runs with `install`, and runs the tier in a job of its
 own: `forgejo.yml` is a workflow a project copies into
-`.forgejo/workflows/`.
+`.forgejo/workflows/`, and `gitlab.yml` a file a project's
+`.gitlab-ci.yml` includes by the commit of Lunarlight it pins, whose
+jobs hand GitLab their Code Quality reports.
 
 ### What it found
 
@@ -150,7 +152,9 @@ What a tier found is one `lunarlight-doctor` report: lines on the
 standard output, annotations where the job runs on GitHub Actions or a
 CI that sets its variables, the Markdown of the step's summary where the
 job's CI names a file for one, as `lunarlight-ci` reads the job, and a
-SARIF log for code scanning where `--sarif` names a file. It exits 1
+SARIF log for code scanning where `--sarif` names a file, and GitLab's
+Code Quality report where `--code-quality` names one, each issue at
+`.gitlab-ci.yml`, since a check of the whole project points at no file. It exits 1
 where a check failed and 0 where none did, and 2 where it could not
 look, or could not write what it found: an argument it cannot read, a
 manifest it cannot read, or a summary or log it cannot write.

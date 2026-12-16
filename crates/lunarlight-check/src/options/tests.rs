@@ -18,6 +18,7 @@ fn the_smoke_tier_alone_runs_every_check_against_the_kit_s_manifest() {
         Ok(Options {
             manifest: None,
             sarif: None,
+            code_quality: None,
             tier: smoke(true, true, &[]),
         })
     );
@@ -33,6 +34,8 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
             "kit/tools.json",
             "--sarif",
             "smoke.sarif",
+            "--code-quality",
+            "gl-code-quality.json",
             "--no-typos",
             "--no-workflows",
             "--",
@@ -42,6 +45,7 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
         Ok(Options {
             manifest: Some("kit/tools.json".to_owned()),
             sarif: Some("smoke.sarif".to_owned()),
+            code_quality: Some("gl-code-quality.json".to_owned()),
             tier: smoke(false, false, &["cargo fmt --check", "--sarif"]),
         })
     );
@@ -58,6 +62,7 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
         (&["lint"][..], "`lint` is no tier this checks"),
         (&["smoke", "--manifest"], "--manifest names no file"),
         (&["smoke", "--sarif"], "--sarif names no file"),
+        (&["smoke", "--code-quality"], "--code-quality names no file"),
         (&["smoke", "--typos"], "`--typos` is no option of `smoke`"),
         (
             &["smok"],
