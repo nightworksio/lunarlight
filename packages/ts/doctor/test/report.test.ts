@@ -122,6 +122,7 @@ test("an application's object is kept as it was written, without its space", () 
     const report = new Report('doctor');
     expect(report.extension).toBeUndefined();
     expect(report.json()).not.toContain('extension');
+    expect(JSON.stringify(report)).toBe(report.json());
     report.setExtension('﻿{ "zone": "eu west",\r\n\t"10": 1, "2": 1.50, "said": "a \\" b\\\\" }');
     const object = '{"zone":"eu west","10":1,"2":1.50,"said":"a \\" b\\\\"}';
     expect(report.extension).toBe(object);

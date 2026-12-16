@@ -95,7 +95,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
     // Windows-1252 by `lines`' decoders, and a text's UTF-8 is `bytes`'.
     csv: 2_700,
-    doctor: 3_700,
+    // A report's findings with their evidence and places, and its six renderings: text, JSON,
+    // GitHub's annotations, a step's summary kept within its size, SARIF and GitLab's Code Quality
+    // with the fingerprint the two share; a workflow command's escapes are `ci`'s, the digest
+    // `crypto`'s and a value's secrets `secret`'s. Raised for an application's own object, read
+    // with each key once and written compacted as it was spelt, near 150 of it.
+    doctor: 3_900,
     // Each forge's requests and answers read as the Rust crate reads them, the files on a branch,
     // their base64 and the several requests of GitHub's commit of several files, a commit's
     // checks, a branch's required checks and a kept comment, a webhook delivery named by its
