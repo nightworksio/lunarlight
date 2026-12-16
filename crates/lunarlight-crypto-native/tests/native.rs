@@ -99,6 +99,22 @@ mod native {
         }};
     }
 
+    /// Asserts that `native` hands out the bytes the source it is made
+    /// with draws, in their order, and fails where the source does.
+    macro_rules! hands_out_drawn {
+        ($native:ident) => {{
+            use lunarlight_rand::Random;
+            let native = $native::new(FakeRandom::of([1, 2, 3, 4, 5]));
+            let mut drawn = [0; 2];
+            assert_eq!(native.fill(&mut drawn), Ok(()));
+            assert_eq!(drawn, [1, 2]);
+            assert_eq!(native.bytes(3), Ok(vec![3, 4, 5]));
+            assert_eq!(native.bytes(1).unwrap_err().kind(), "unavailable");
+            let source: &dyn Random = &native;
+            assert_eq!(source.bytes(0), Ok(Vec::new()));
+        }};
+    }
+
     #[cfg(all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi")))]
     #[test]
     fn ring_reads_an_ed25519_key_from_its_seed_as_the_crypto_crate_does() {
@@ -124,16 +140,14 @@ mod native {
     #[test]
     fn ring_hands_out_the_bytes_its_source_draws() {
         use lunarlight_crypto_native::Ring;
-        use lunarlight_rand::Random;
+        hands_out_drawn!(Ring);
+    }
 
-        let ring = Ring::new(FakeRandom::of([1, 2, 3, 4, 5]));
-        let mut drawn = [0; 2];
-        assert_eq!(ring.fill(&mut drawn), Ok(()));
-        assert_eq!(drawn, [1, 2]);
-        assert_eq!(ring.bytes(3), Ok(vec![3, 4, 5]));
-        assert_eq!(ring.bytes(1).unwrap_err().kind(), "unavailable");
-        let source: &dyn Random = &ring;
-        assert_eq!(source.bytes(0), Ok(Vec::new()));
+    #[cfg(all(feature = "aws-lc", not(target_family = "wasm")))]
+    #[test]
+    fn aws_lc_hands_out_the_bytes_its_source_draws() {
+        use lunarlight_crypto_native::AwsLc;
+        hands_out_drawn!(AwsLc);
     }
 
     #[cfg(all(feature = "aws-lc", not(target_family = "wasm")))]

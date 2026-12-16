@@ -17,7 +17,7 @@
 //! plain method beside it, for the caller that is not asynchronous:
 //! `signed`, `public_half`, `verified`, `sealed` and `opened`.
 //!
-//! A `Ring` made with a source of random bytes is that source too: it is
+//! Either, made with a source of random bytes, is that source too: it is
 //! a [`Random`](lunarlight_rand::Random) whose every draw is the
 //! source's, so a caller that signs and draws beside it, an identifier or
 //! a key, hands one value to both.

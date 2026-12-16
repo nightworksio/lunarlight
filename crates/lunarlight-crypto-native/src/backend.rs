@@ -22,7 +22,7 @@ use lunarlight_crypto::{
     VerifyingKey, ed25519_weak,
 };
 use lunarlight_crypto_rustcrypto::{DrawError, RustCrypto};
-use lunarlight_rand::Random;
+use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
@@ -351,6 +351,17 @@ impl<R> Native<R> {
         opened(key, sealing, sealed).ok_or_else(|| CryptoError::Unsealed {
             name: key.name().map(str::to_owned),
         })
+    }
+}
+
+/// It is a source of random bytes too, the one it is made with, so a
+/// caller that signs with it and draws beside it, a token's identifier or a
+/// key's, holds one value rather than the implementation and its source
+/// apart. Each draw is the inner source's, so a test that hands it a chosen
+/// source reads back the bytes it chose.
+impl<R: Random> Random for Native<R> {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+        self.random().fill(bytes)
     }
 }
 
