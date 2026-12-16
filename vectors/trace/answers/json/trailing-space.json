@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/trailing-space",
+  "input": {
+    "signal": "traces",
+    "records": 3,
+    "body": "{\"partialSuccess\":{\"rejectedSpans\":1}} \n"
+  },
+  "expect": {
+    "ok": 2
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/past-every-number",
+  "input": {
+    "signal": "traces",
+    "records": 3,
+    "body": "{\"partialSuccess\":{\"rejectedSpans\":1e400}}"
+  },
+  "expect": {
+    "ok": 3
+  }
+}

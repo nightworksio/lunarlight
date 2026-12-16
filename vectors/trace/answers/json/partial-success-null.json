@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/partial-success-null",
+  "input": {
+    "signal": "traces",
+    "records": 3,
+    "body": "{\"partialSuccess\":null}"
+  },
+  "expect": {
+    "ok": 3
+  }
+}

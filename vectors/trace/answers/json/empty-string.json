@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/empty-string",
+  "input": {
+    "signal": "traces",
+    "records": 3,
+    "body": "{\"partialSuccess\":{\"rejectedSpans\":\"\"}}"
+  },
+  "expect": {
+    "ok": 3
+  }
+}

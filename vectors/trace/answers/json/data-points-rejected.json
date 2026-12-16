@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/data-points-rejected",
+  "input": {
+    "signal": "metrics",
+    "records": 3,
+    "body": "{\"partialSuccess\":{\"rejectedDataPoints\":2,\"errorMessage\":\"two points were refused\"}}"
+  },
+  "expect": {
+    "ok": 1
+  }
+}

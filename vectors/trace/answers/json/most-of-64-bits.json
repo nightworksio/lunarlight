@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/most-of-64-bits",
+  "input": {
+    "signal": "logs",
+    "records": 3,
+    "body": "{\"partialSuccess\":{\"rejectedLogRecords\":18446744073709551615}}"
+  },
+  "expect": {
+    "ok": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/exponent",
+  "input": {
+    "signal": "traces",
+    "records": 3,
+    "body": "{\"partialSuccess\":{\"rejectedSpans\":1e0}}"
+  },
+  "expect": {
+    "ok": 3
+  }
+}

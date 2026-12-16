@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/log-records-rejected",
+  "input": {
+    "signal": "logs",
+    "records": 3,
+    "body": "{\"partialSuccess\":{\"rejectedLogRecords\":\"3\"}}"
+  },
+  "expect": {
+    "ok": 0
+  }
+}

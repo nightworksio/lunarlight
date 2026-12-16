@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/escaped-digit-in-a-string",
+  "input": {
+    "signal": "logs",
+    "records": 3,
+    "body": "{\"partialSuccess\":{\"rejectedLogRecords\":\"\\u0031\"}}"
+  },
+  "expect": {
+    "ok": 2
+  }
+}

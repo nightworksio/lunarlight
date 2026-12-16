@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/more-than-sent",
+  "input": {
+    "signal": "traces",
+    "records": 3,
+    "body": "{\"partialSuccess\":{\"rejectedSpans\":5}}"
+  },
+  "expect": {
+    "ok": 0
+  }
+}

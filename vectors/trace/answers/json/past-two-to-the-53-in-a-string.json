@@ -1,0 +1,12 @@
+{
+  "component": "trace",
+  "case": "answers/json/past-two-to-the-53-in-a-string",
+  "input": {
+    "signal": "metrics",
+    "records": 3,
+    "body": "{\"partialSuccess\":{\"rejectedDataPoints\":\"9007199254740993\"}}"
+  },
+  "expect": {
+    "ok": 0
+  }
+}
