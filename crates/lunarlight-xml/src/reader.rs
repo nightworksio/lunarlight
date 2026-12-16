@@ -87,7 +87,7 @@ impl<'t> Event<'t> {
 ///
 /// # HTML
 ///
-/// With the `html` feature and [`Options::html`], the text is read as
+/// With the `html` feature and `Options::html`, the text is read as
 /// WHATWG's tokenizer reads
 /// HTML, and every byte of it, the byte order mark aside, is in exactly one
 /// event, in order. Each element ends where HTML ends it: a void element at

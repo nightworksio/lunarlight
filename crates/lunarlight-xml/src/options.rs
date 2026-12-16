@@ -29,7 +29,7 @@ pub enum Doctype {
 /// way. A `&` that starts no reference, and a character reference that
 /// names a character XML does not allow, are refused whatever this says.
 ///
-/// [`Html`](Self::Html) is there with the `html` feature, so a match on
+/// `Html` is there with the `html` feature, so a match on
 /// this is never exhaustive: a crate that turns the feature on would
 /// otherwise break every other crate's match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -72,7 +72,7 @@ pub struct Options {
 
 impl Options {
     /// Elements nest at most `depth` deep, the root counting as one and an
-    /// empty element as one more than its parent; [`flat`](Self::flat)
+    /// empty element as one more than its parent; `flat`
     /// HTML puts one that holds no element a level past it. 128 holds
     /// every document written by hand or by a tool, and takes little of a
     /// thread's stack.
