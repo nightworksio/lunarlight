@@ -45,6 +45,15 @@
 //!   "attributes", "context" }`: its severity one of `trace`, `debug`,
 //!   `info`, `warn`, `error` and `fatal`, and its context none or
 //!   `{ "traceparent", "tracestate" }`, the span it was written in.
+//! - `answers/json/…`: `input` is `{ "signal", "records", "body" }`: of
+//!   `signal`, `traces`, `metrics` or `logs`, `records` records are made
+//!   and taken in one export, spans of no parent, points of a counter
+//!   each of its own attributes, or records at `info`, and the collector
+//!   answers it `200` in JSON with `body`, a text. `expect` is
+//!   `{ "ok": n }`, how many of them the collector took: all of them but
+//!   those its `partialSuccess` says it did not, a count read as
+//!   `serde_json` reads it, an integer or one in a string within 64 bits,
+//!   and none where it says nothing that is read so.
 //!
 //! Every text and every attribute passes through a redactor of the rules
 //! that ship, of which the cases ask one alone: an attribute whose key is
@@ -62,16 +71,19 @@
 //! the examples it gives. A case of `traces/`, `metrics/` and `logs/` holds
 //! to OTLP's encodings, in JSON and in the protobuf of
 //! `opentelemetry-proto` 1.12.0, and one of `metrics/prometheus/` to
-//! Prometheus' text exposition format 0.0.4.
+//! Prometheus' text exposition format 0.0.4, and one of `answers/` to
+//! OTLP's partial success, of which proto3's JSON writes a count of 64
+//! bits as an integer or as one in a string.
 
 #[cfg(test)]
 mod runner {
     use jiff::Timestamp;
+    use lunarlight_http::{Headers, Response};
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeClock, FakeRandom, FakeScrub};
     use lunarlight_trace::{
-        Endpoint, Kind, Limits, Logging, Metering, Severity, SpanContext, Status, Temporality,
-        TraceState, Tracing, Value, read_traceparent,
+        Endpoint, Export, JSON, Kind, Limits, Logging, Metering, Severity, SpanContext, Status,
+        Temporality, TraceState, Tracing, Value, read_traceparent,
     };
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -442,6 +454,57 @@ mod runner {
         json!({ "ok": sent })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Answered {
+        signal: String,
+        records: usize,
+        body: String,
+    }
+
+    /// How many of `records` records of `signal`, taken in one export, the
+    /// collector took of those it answered `body` of.
+    fn answers(input: Json) -> Json {
+        let input: Answered = serde_json::from_value(input).unwrap();
+        let endpoint = Endpoint::json("https://collector.example/v1/");
+        let clock = FakeClock::default();
+        let answer = Ok(Response::new(
+            200,
+            Headers::received([("content-type", JSON)]),
+            input.body.as_str(),
+        ));
+        let sent = |export: Option<Export>| export.unwrap().records();
+        let taken = match input.signal.as_str() {
+            "traces" => {
+                let tracer = Tracing::new("answered", endpoint, FakeScrub::shipped())
+                    .start(clock, FakeRandom::of(vec![1; 24 * input.records]));
+                for _ in 0..input.records {
+                    tracer.begin("sent", Kind::Internal, None).unwrap().end();
+                }
+                tracer.settle(sent(tracer.take()), &answer)
+            }
+            "metrics" => {
+                let meter =
+                    Metering::new("answered", FakeScrub::shipped(), Temporality::Cumulative)
+                        .start(clock);
+                let counter = meter.counter("sent", "", "");
+                for record in 0..input.records {
+                    counter.add(1, [("record", i64::try_from(record).unwrap())]);
+                }
+                meter.settle(sent(meter.take(&endpoint)), &answer)
+            }
+            "logs" => {
+                let logger = Logging::new("answered", endpoint, FakeScrub::shipped()).start(clock);
+                for _ in 0..input.records {
+                    logger.emit(Severity::Info, "sent", Vec::<(&str, Value)>::new(), None);
+                }
+                logger.settle(sent(logger.take()), &answer)
+            }
+            other => panic!("no signal {other}"),
+        };
+        json!({ "ok": taken.unwrap() })
+    }
+
     /// What this crate answers `input` of `case` with.
     pub(crate) fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
@@ -451,6 +514,7 @@ mod runner {
             Some("traces") => traces(case, input),
             Some("metrics") => metrics(case, input),
             Some("logs") => logs(case, input),
+            Some("answers") => answers(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }
