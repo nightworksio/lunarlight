@@ -1,3 +1,4 @@
+import { numbered } from '@nightworksio/lunarlight-bytes';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 /** Why a body is not in the cassette, as the format spells it. */
@@ -34,7 +35,7 @@ export class Held {
 }
 
 inspectedAs(Held, 'Held', (held) => ({
-    bytes: `${held.bytes.length} ${held.bytes.length === 1 ? 'byte' : 'bytes'}`,
+    bytes: numbered(held.bytes.length, 'byte', 'bytes'),
     scrubbed: held.scrubbed,
 }));
 

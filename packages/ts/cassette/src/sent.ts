@@ -1,4 +1,4 @@
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { numbered, upper } from '@nightworksio/lunarlight-bytes';
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
@@ -62,7 +62,7 @@ inspectedAs(Sent, 'Sent', (request) => ({
     method: request.method,
     url: withoutCredentials(request.url),
     headers: request.headers.map(([name]) => name),
-    body: `${request.body.length} ${request.body.length === 1 ? 'byte' : 'bytes'}`,
+    body: numbered(request.body.length, 'byte', 'bytes'),
 }));
 
 /** Each of `headers`, in order. */
