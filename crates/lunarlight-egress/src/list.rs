@@ -271,7 +271,10 @@ mod tests {
         }
         // An A-label is read as written, as a URL reads it, whether or not
         // it decodes.
-        for (label, listed) in [("xn--a.example", "xn--a.example"), ("api.XN--A", "api.xn--a")] {
+        for (label, listed) in [
+            ("xn--a.example", "xn--a.example"),
+            ("api.XN--A", "api.xn--a"),
+        ] {
             assert_eq!(host(label).as_deref(), Ok(listed), "{label:?}");
         }
     }
