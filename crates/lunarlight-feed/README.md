@@ -72,7 +72,7 @@ assert_eq!(entry.time().map(|time| time.to_string()).as_deref(), Some("2026-10-3
 
 ## Lunarlight
 
-One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.
