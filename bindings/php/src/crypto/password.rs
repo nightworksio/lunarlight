@@ -71,18 +71,12 @@ impl Hashing {
         passes: Option<i64>,
         lanes: Option<i64>,
     ) -> PhpResult<Self> {
-        let mut hashing = password::Hashing::ARGON2ID;
-        if let password::Hashing::Argon2id {
-            memory: most,
-            passes: over,
-            lanes: split,
-        } = &mut hashing
-        {
-            moved(most, memory, "memory")?;
-            moved(over, passes, "passes")?;
-            moved(split, lanes, "lanes")?;
-        }
-        Ok(Self::of(hashing))
+        let own = password::Hashing::ARGON2ID;
+        Ok(Self::of(password::Hashing::Argon2id {
+            memory: given(memory, memory_of(own), "memory")?,
+            passes: given(passes, passes_of(own), "passes")?,
+            lanes: given(lanes, lanes_of(own), "lanes")?,
+        }))
     }
 
     /// bcrypt at `cost`, 10 where it is left out, as PHP makes it.
@@ -91,11 +85,10 @@ impl Hashing {
     ///
     /// A `ValueError` where it is below zero or past 32 bits.
     pub fn bcrypt(cost: Option<i64>) -> PhpResult<Self> {
-        let mut hashing = password::Hashing::BCRYPT;
-        if let password::Hashing::Bcrypt { cost: at } = &mut hashing {
-            moved(at, cost, "cost")?;
-        }
-        Ok(Self::of(hashing))
+        let own = password::Hashing::BCRYPT;
+        Ok(Self::of(password::Hashing::Bcrypt {
+            cost: given(cost, cost_of(own), "cost")?,
+        }))
     }
 
     /// Qt's PBKDF2-SHA512 at `iterations`, the 100,000 a Qt program checks
@@ -106,11 +99,10 @@ impl Hashing {
     /// A `ValueError` where it is below zero or past 32 bits.
     #[php(name = "qtPbkdf2Sha512")]
     pub fn qt_pbkdf2_sha512(iterations: Option<i64>) -> PhpResult<Self> {
-        let mut hashing = password::Hashing::QT_PBKDF2_SHA512;
-        if let password::Hashing::QtPbkdf2Sha512 { iterations: at } = &mut hashing {
-            moved(at, iterations, "iterations")?;
-        }
-        Ok(Self::of(hashing))
+        let own = password::Hashing::QT_PBKDF2_SHA512;
+        Ok(Self::of(password::Hashing::QtPbkdf2Sha512 {
+            iterations: given(iterations, iterations_of(own), "iterations")?,
+        }))
     }
 
     /// Its name, the same in every language: `argon2id`, `bcrypt` or
@@ -121,42 +113,27 @@ impl Hashing {
 
     /// The memory of an Argon2id hash, in KiB, or `null`.
     pub fn memory(&self) -> Option<u32> {
-        match self.0.hashing() {
-            password::Hashing::Argon2id { memory, .. } => Some(memory),
-            _ => None,
-        }
+        memory_of(self.0.hashing())
     }
 
     /// The passes of an Argon2id hash, or `null`.
     pub fn passes(&self) -> Option<u32> {
-        match self.0.hashing() {
-            password::Hashing::Argon2id { passes, .. } => Some(passes),
-            _ => None,
-        }
+        passes_of(self.0.hashing())
     }
 
     /// The lanes of an Argon2id hash, or `null`.
     pub fn lanes(&self) -> Option<u32> {
-        match self.0.hashing() {
-            password::Hashing::Argon2id { lanes, .. } => Some(lanes),
-            _ => None,
-        }
+        lanes_of(self.0.hashing())
     }
 
     /// The cost of a bcrypt hash, or `null`.
     pub fn cost(&self) -> Option<u32> {
-        match self.0.hashing() {
-            password::Hashing::Bcrypt { cost } => Some(cost),
-            _ => None,
-        }
+        cost_of(self.0.hashing())
     }
 
     /// The iterations of a Qt hash, or `null`.
     pub fn iterations(&self) -> Option<u32> {
-        match self.0.hashing() {
-            password::Hashing::QtPbkdf2Sha512 { iterations } => Some(iterations),
-            _ => None,
-        }
+        iterations_of(self.0.hashing())
     }
 
     /// Whether a hash made this way costs at least the floor. A hash that
@@ -200,18 +177,56 @@ impl Hashing {
     }
 }
 
-/// `parameter`, a parameter of `what`, moved to `given` where it is given:
-/// a way of hashing starts from the crate's own, so that a parameter left
-/// out is the crate's.
+/// `what`, a parameter of a way of hashing or of reading a hash: `given`
+/// where it is given, and otherwise `own`, the crate's, so that a
+/// parameter left out is the crate's. Each caller hands the crate's own
+/// value, which is always there.
 ///
 /// # Errors
 ///
 /// A `ValueError` where it is below zero or past 32 bits.
-fn moved(parameter: &mut u32, given: Option<i64>, what: &str) -> PhpResult<()> {
-    if let Some(given) = given {
-        *parameter = count(given, what)?;
+fn given(given: Option<i64>, own: Option<u32>, what: &str) -> PhpResult<u32> {
+    given.map_or(Ok(own.unwrap_or_default()), |given| count(given, what))
+}
+
+/// The memory of `hashing`, in KiB, where it is Argon2id.
+const fn memory_of(hashing: password::Hashing) -> Option<u32> {
+    match hashing {
+        password::Hashing::Argon2id { memory, .. } => Some(memory),
+        _ => None,
     }
-    Ok(())
+}
+
+/// The passes of `hashing`, where it is Argon2id.
+const fn passes_of(hashing: password::Hashing) -> Option<u32> {
+    match hashing {
+        password::Hashing::Argon2id { passes, .. } => Some(passes),
+        _ => None,
+    }
+}
+
+/// The lanes of `hashing`, where it is Argon2id.
+const fn lanes_of(hashing: password::Hashing) -> Option<u32> {
+    match hashing {
+        password::Hashing::Argon2id { lanes, .. } => Some(lanes),
+        _ => None,
+    }
+}
+
+/// The cost of `hashing`, where it is bcrypt.
+const fn cost_of(hashing: password::Hashing) -> Option<u32> {
+    match hashing {
+        password::Hashing::Bcrypt { cost } => Some(cost),
+        _ => None,
+    }
+}
+
+/// The iterations of `hashing`, where it is Qt's.
+const fn iterations_of(hashing: password::Hashing) -> Option<u32> {
+    match hashing {
+        password::Hashing::QtPbkdf2Sha512 { iterations } => Some(iterations),
+        _ => None,
+    }
 }
 
 /// `hashing`'s name and parameters, as a dump shows them.
@@ -222,21 +237,17 @@ fn moved(parameter: &mut u32, given: Option<i64>, what: &str) -> PhpResult<()> {
 fn described(hashing: password::Hashing) -> PhpResult<ZBox<ZendHashTable>> {
     let mut shown = ZendHashTable::new();
     shown.insert("name", hashing.name())?;
-    match hashing {
-        password::Hashing::Argon2id {
-            memory,
-            passes,
-            lanes,
-        } => {
-            shown.insert("memory", memory)?;
-            shown.insert("passes", passes)?;
-            shown.insert("lanes", lanes)?;
+    let parameters = [
+        ("memory", memory_of(hashing)),
+        ("passes", passes_of(hashing)),
+        ("lanes", lanes_of(hashing)),
+        ("cost", cost_of(hashing)),
+        ("iterations", iterations_of(hashing)),
+    ];
+    for (name, value) in parameters {
+        if let Some(value) = value {
+            shown.insert(name, value)?;
         }
-        password::Hashing::Bcrypt { cost } => shown.insert("cost", cost)?,
-        password::Hashing::QtPbkdf2Sha512 { iterations } => {
-            shown.insert("iterations", iterations)?;
-        }
-        _ => {}
     }
     Ok(shown)
 }
@@ -355,8 +366,11 @@ impl PasswordHash {
         limits: Option<&PasswordLimits>,
         qt_iterations: Option<i64>,
     ) -> PhpResult<Self> {
-        let mut iterations = password::QT_ITERATIONS;
-        moved(&mut iterations, qt_iterations, "qt_iterations")?;
+        let iterations = given(
+            qt_iterations,
+            Some(password::QT_ITERATIONS),
+            "qt_iterations",
+        )?;
         let limits = limits.map_or_else(password::Limits::new, |limits| limits.0);
         let read = password::PasswordHash::read_within(text, &limits, iterations);
         read.map(|read| Self(Some(read)))
