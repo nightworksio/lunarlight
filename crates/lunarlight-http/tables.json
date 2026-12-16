@@ -19,6 +19,14 @@
     ],
     "LED": "a URL the service led to"
   },
+  "CALL": {
+    "KINDS": [
+      "status",
+      "too_long",
+      "not_json"
+    ],
+    "MOST_SAID": 300
+  },
   "COOKIE": {
     "KINDS": [
       "name",
@@ -120,6 +128,18 @@
     "PATCH",
     "DELETE"
   ],
+  "NEXT_PAGE": {
+    "KINDS": [
+      "too_long",
+      "too_many",
+      "malformed",
+      "elsewhere"
+    ],
+    "UNTAKEN": [
+      "unreadable",
+      "elsewhere"
+    ]
+  },
   "NOT_HERE_KINDS": [
     "host",
     "origin"
@@ -137,7 +157,26 @@
       "beyond",
       "too_many"
     ],
-    "MOST_RANGES": 100
+    "MOST_RANGES": 100,
+    "PART_KINDS": [
+      "partial",
+      "whole",
+      "unsatisfiable",
+      "status",
+      "content_range",
+      "other_part"
+    ]
+  },
+  "REQUEST": {
+    "MOST": 33554432
+  },
+  "SESSION": {
+    "HANDED": 409,
+    "KINDS": [
+      "refused",
+      "unopened"
+    ],
+    "SIGNED_OUT": 401
   },
   "STRUCTURED": {
     "KINDS": [
@@ -184,5 +223,12 @@
       "adjacent"
     ],
     "MOST_BYTES": 2048
-  }
+  },
+  "UNANSWERED_KINDS": [
+    "unsendable",
+    "refused",
+    "unconnected",
+    "broken",
+    "timed_out"
+  ]
 }

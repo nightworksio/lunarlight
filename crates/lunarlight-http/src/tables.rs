@@ -14,12 +14,13 @@ use crate::link::{self, LinkError};
 use crate::local::NotHereKind;
 use crate::percent::PercentKind;
 use crate::proxy::Forwarding;
-use crate::range::{self, ByteRangeKind};
+use crate::range::{self, ByteRangeKind, PartKind};
 use crate::structured::{self, StructuredError};
 use crate::template::{self, FillError, TemplateError};
 use crate::{
-    CredentialKind, FormKind, HeaderKind, IdempotencyKeyKind, Method, TargetKind, authorization,
-    idempotency, media, target,
+    CallKind, CredentialKind, FormKind, HeaderKind, IdempotencyKeyKind, Method, NextPageError,
+    Request, SessionKind, TargetKind, UnansweredKind, Untaken, authorization, call, idempotency,
+    media, session, target,
 };
 
 #[test]
@@ -46,6 +47,10 @@ fn the_tables_are_the_constants() {
                 "MOST_PARAMETERS": authorization::MOST_PARAMETERS,
             },
             "BASE": base(),
+            "CALL": {
+                "KINDS": ([CallKind::Status, CallKind::TooLong, CallKind::NotJson].map(CallKind::name)),
+                "MOST_SAID": call::MOST_SAID,
+            },
             "COOKIE": cookie(),
             "CREDENTIAL_KINDS": credentials,
             "FORM_KINDS": forms,
@@ -66,12 +71,20 @@ fn the_tables_are_the_constants() {
                 "XML": media::XML,
             },
             "METHODS": methods,
+            "NEXT_PAGE": next_page(),
             "NOT_HERE_KINDS": not_here,
             "PERCENT_KINDS": percent,
             "RANGE": range(),
+            "REQUEST": { "MOST": Request::MOST },
+            "SESSION": {
+                "HANDED": session::HANDED,
+                "KINDS": ([SessionKind::Refused, SessionKind::Unopened].map(SessionKind::name)),
+                "SIGNED_OUT": session::SIGNED_OUT,
+            },
             "STRUCTURED": structured(),
             "TARGET": target(),
             "TEMPLATE": template(),
+            "UNANSWERED_KINDS": UnansweredKind::ALL.map(UnansweredKind::name),
         }))
         .unwrap();
 }
@@ -174,7 +187,21 @@ fn link() -> Value {
     })
 }
 
-/// How many ranges a `Range` asks for, and why one is not read.
+/// Why the next page a response names is not followed, and why one read
+/// as written is not taken.
+fn next_page() -> Value {
+    let links = [LinkError::TooLong, LinkError::TooMany, LinkError::Malformed];
+    let kinds = links.map(|refused| NextPageError::Links(refused).kind());
+    let elsewhere = NextPageError::Elsewhere(None).kind();
+    let untaken = [Untaken::Unreadable, Untaken::Elsewhere(None)];
+    json!({
+        "KINDS": ([kinds.as_slice(), &[elsewhere]].concat()),
+        "UNTAKEN": untaken.iter().map(Untaken::kind).collect::<Vec<_>>(),
+    })
+}
+
+/// How many ranges a `Range` asks for, why one is not read, and why a
+/// part that came back is not the one asked for.
 fn range() -> Value {
     let kinds = [
         ByteRangeKind::Unit,
@@ -185,7 +212,16 @@ fn range() -> Value {
         ByteRangeKind::TooMany,
     ]
     .map(ByteRangeKind::name);
-    json!({ "KINDS": kinds, "MOST_RANGES": range::MOST_RANGES })
+    let parts = [
+        PartKind::Partial,
+        PartKind::Whole,
+        PartKind::Unsatisfiable,
+        PartKind::Status,
+        PartKind::ContentRange,
+        PartKind::OtherPart,
+    ]
+    .map(PartKind::name);
+    json!({ "KINDS": kinds, "MOST_RANGES": range::MOST_RANGES, "PART_KINDS": parts })
 }
 
 /// The largest integer a structured field holds, and why one is not read.
