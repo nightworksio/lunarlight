@@ -122,6 +122,9 @@ MIGHAgEA = "MIGHAgEA"
 2Etxt = "2Etxt"
 GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS = "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS"
 vFgrIy29clF9CC_oPPsw3c5D0bs = "vFgrIy29clF9CC_oPPsw3c5D0bs"
+# The tail of RFC 8291's example browser key on P-256, which a test cuts
+# from the rest of the key to keep its line short.
+pZGH6SRpkNtoIAiw4 = "pZGH6SRpkNtoIAiw4"
 # The plural of GTIN, GS1's Global Trade Item Number, which is cut at its
 # small letter into `GTI` and `Ns`.
 GTINs = "GTINs"
