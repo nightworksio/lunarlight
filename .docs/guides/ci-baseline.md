@@ -4,6 +4,7 @@ Lunarlight's own gate is made of pieces any project can call: three
 reusable GitHub Actions workflows, one for each language, with the
 composite actions and scripts they run. A project calls them as Lunarlight's
 `ci.yml` and `php.yml` do, and gets the same tiers, held to the same rules.
+
 `kit.yml` holds each of them to a small project in `examples/ci` and to
 twins of it that each break one tier, so a change to the kit that stops it
 catching what it is meant to catch fails there first.
@@ -96,41 +97,52 @@ configuration.
 
 A pull request mutates the lines its diff adds, against its base.
 
-A push's mutants converge, however big the push is. Each push takes the
-mutants of its change since the last push that kept a ledger, and the
-mutants that push left unproven and no run has proven since, the change's
-first, up to what the shards test in their time (16 shards of about 150,
-or of `mutants-per-shard` where a project's mutants each take longer to
-build and test); the rest is carried to the next push. A mutant is proven when a test
-caught it or it does not build. One that was missed, that timed out, that a
-cancelled shard never reported, or that was carried, stays in the ledger,
-which the push keeps as the artifact `<caller>-mutants-ledger`, and keeps
-the tier red, named in the job's summary, until a run proves it. A mutant
-on a line a later change touches is made anew from the change. A run that
-mutates elsewhere, as Lunarlight's nightly share of every mutant does, keeps
-what it proved as `<caller>-mutants-ledger-proven`, and the next push takes
-those off what is carried. A push with no ledger to read, such as a
-project's first, takes the change since the last commit where its mutants
-passed.
+A push's mutants converge, however big the push is. Each push takes:
+
+- the mutants of its change since the last push that kept a ledger;
+- the mutants that push left unproven and no run has proven since.
+
+It takes the change's first, up to what the shards test in their time (16
+shards of about 150, or of `mutants-per-shard` where a project's mutants
+each take longer to build and test); the rest is carried to the next push.
+
+A mutant is proven when a test caught it or it does not build. One that
+was missed, that timed out, that a cancelled shard never reported, or that
+was carried, stays in the ledger. The push keeps the ledger as the artifact
+`<caller>-mutants-ledger`, and it keeps the tier red, named in the job's
+summary, until a run proves it.
+
+A mutant on a line a later change touches is made anew from the change. A
+run that mutates elsewhere, as Lunarlight's nightly share of every mutant
+does, keeps what it proved as `<caller>-mutants-ledger-proven`, and the
+next push takes those off what is carried. A push with no ledger to read,
+such as a project's first, takes the change since the last commit where
+its mutants passed.
 
 The bases job deals the mutants a run takes round-robin over the shards,
 and each shard's command is handed its own names alone, in the file
 `MUTANTS_SELECTED` names: cargo-mutants compiles every name it is handed
 into one expression, which it fails to compile for a few thousand.
+
 `kit-mutants.sh` hands them on as `--re` patterns and as `--in-diff` of a
 diff that adds the lines they are on: cargo-mutants 27 applies `--re` to
 every mutant but one that deletes a field of a struct expression, and the
-diff keeps those to the shard's own lines. `SHARD` and `SHARDS` are 0 and 1
+diff keeps those to the shard's own lines.
+
+`SHARD` and `SHARDS` are 0 and 1
 in a shard, so a `mutants` command that deals by `--shard
 "${SHARD}/${SHARDS}"` takes its names whole.
 
 Each test a shard runs is held to a bound of memory, 2 GiB by default.
 `kit-mutants.sh` runs the command under `bounded.sh`, which makes `prlimit
 --data` cargo's runner of the host's target, so the bound is each test
-process's own and not the build's. A mutant that makes a test allocate
-without end fails that test, and is caught, rather than starve the runner:
-a runner lost so uploads nothing, and every mutant of its shard would go
-unreported. `MUTANTS_MEMORY` in `variables` sets another bound in bytes, or
+process's own and not the build's.
+
+A mutant that makes a test allocate without end fails that test, and is
+caught, rather than starve the runner: a runner lost so uploads nothing,
+and every mutant of its shard would go unreported.
+
+`MUTANTS_MEMORY` in `variables` sets another bound in bytes, or
 `unlimited`. The bound holds the unmutated baseline too, so a sound test
 that needs more fails every shard rather than pass a mutant. A runner of
 the host's target set in the environment leaves the tests unbounded, and
@@ -143,7 +155,9 @@ The TypeScript tier runs its commands in `mutants-shards` jobs at once, 1
 by default, `<caller> / mutants shard <index>`, each with `SHARD`, its
 index from 0, and `SHARDS`, the count, in the environment, so a project
 whose mutants are more than one job tests in `mutants-minutes` gives each
-shard its own files. `mutants-plan`, a command that reads `EVENT`, `BASE`
+shard its own files.
+
+`mutants-plan`, a command that reads `EVENT`, `BASE`
 and `SHARDS`, prints the shards that have something to mutate as a JSON
 list, so a change starts only those; with none, every shard starts.
 `<caller> / mutants` is their one answer: it fails where a shard failed or
@@ -184,12 +198,19 @@ kit runs it.
 Each check runs whatever the one before it found. A tool the kit's
 `.github/tools.json` pins is held to its pinned version before it runs;
 the command carries that manifest, and `--manifest` names another, in
-which a pin with no SHA-256 is refused. It reads the job through
-`lunarlight-ci` and reports through `lunarlight-doctor`: text,
-annotations on GitHub, Forgejo and Gitea Actions, the step's summary
-where the CI names a file for one, SARIF where `--sarif` names a file,
-and GitLab's Code Quality report where `--code-quality` names one. It exits 1 where a check failed, and 2 where it could not look or
-could not write what it found.
+which a pin with no SHA-256 is refused.
+
+It reads the job through `lunarlight-ci` and reports through
+`lunarlight-doctor`:
+
+- text;
+- annotations on GitHub, Forgejo and Gitea Actions;
+- the step's summary, where the CI names a file for one;
+- SARIF, where `--sarif` names a file;
+- GitLab's Code Quality report, where `--code-quality` names one.
+
+It exits 1 where a check failed, and 2 where it could not look or could
+not write what it found.
 
 What a tier of the kit's workflows and the command both do is written
 once, in the kit's script, and the command carries the scripts of the
@@ -205,7 +226,9 @@ A CI with no action of the kit's runs the command from a wrapper in
 `crates/lunarlight-check/wrappers`, which installs the archive for its
 runner's machine, held to the SHA-256 the project pins beside its
 version, installs each tier's tools with `install`, and runs each tier
-in a job of its own. `forgejo.yml` is the workflow a project copies into
+in a job of its own.
+
+`forgejo.yml` is the workflow a project copies into
 `.forgejo/workflows/`, and `gitlab.yml` the file a project's
 `.gitlab-ci.yml` includes by the commit of Lunarlight it pins; its jobs
 write `--code-quality` reports, which GitLab shows on a merge request.
@@ -213,10 +236,12 @@ write `--code-quality` reports, which GitLab shows on a merge request.
 The configurations of the tools, for a project to extend, are in
 `crates/lunarlight-check/presets`, which is the npm package
 `@nightworksio/lunarlight-check-presets` and the Composer package
-`nightworksio/lunarlight-check-presets`: gitleaks' rules, the nextest
-profiles the tiers ask for, and a Renovate preset that pins every action
-by its commit and raises `LUNARLIGHT_CHECK_VERSION` in a wrapper with
-each `check-v` release.
+`nightworksio/lunarlight-check-presets`:
+
+- gitleaks' rules;
+- the nextest profiles the tiers ask for;
+- a Renovate preset that pins every action by its commit and raises
+  `LUNARLIGHT_CHECK_VERSION` in a wrapper with each `check-v` release.
 
 The `check-wrappers` workflow runs every job of both wrappers over the
 kit's Rust project in `examples/ci`, as a branch's first push, with the
