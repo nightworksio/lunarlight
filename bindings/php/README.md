@@ -6,36 +6,48 @@ The engines of Lunarlight as one PHP extension, built from Rust with
 beside it (SPEC 2.3).
 
 It is glue over `lunarlight-bridge`, the surface of JSON and bytes every
-binding is a layer over: each class turns PHP's values into what the bridge
-reads, and what it answers into PHP's, and names no engine. A component the
-extension alone carries, as `secret`, `clock`, `cbor`, `named`, `shown`,
-`backoff`, `glob`, `ip`, `units`, `csv`, `json`, `problem`, `sse`, `yaml`,
-`schedule`, `codegen`, `crypto`, `crawl`, `jsonld` or `http`, is glue over its crate instead.
-Where an engine asks something only PHP can answer, an application's
-functions as a message is written or the store a delivery is accepted once
-by, the bridge asks it through its question loop, and the extension puts
+binding is a layer over. Each class turns PHP's values into what the bridge
+reads, and what it answers into PHP's, and names no engine.
+
+A component the extension alone carries, as `secret`, `clock`, `cbor`,
+`named`, `shown`, `backoff`, `glob`, `ip`, `units`, `csv`, `json`,
+`problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
+`jsonld` or `http`, is glue over its crate instead.
+
+Where an engine asks something only PHP can answer, the bridge asks it
+through its question loop: an application's functions as a message is
+written, or the store a delivery is accepted once by. The extension puts
 each question to the callable or the object it was handed.
 
 ## What it carries
 
-Each component is a Cargo feature of its own name, every one by default, and
-each layer is one that turns on the components of that layer it carries:
-`base` is `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`,
-`ip` and `units`, `values` is `codegen`, `crypto`, `csv`, `http`, `ident`, `json`, `locale`,
-`problem`, `schedule`, `sse`, `trace` and `yaml`, and `engines` is `redact`, `webhook`, `statement`,
-`messageformat`, `crawl` and `jsonld`. `crypto-rustcrypto`, an adapter
-and in no layer's feature, is `crypto` and its PKCS#12 bundles. It
-registers each component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
+Each component is a Cargo feature of its own name, every one by default.
+Each layer is one that turns on the components of that layer it carries:
+
+- `base` is `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`,
+  `glob`, `ip` and `units`;
+- `values` is `codegen`, `crypto`, `csv`, `http`, `ident`, `json`,
+  `locale`, `problem`, `schedule`, `sse`, `trace` and `yaml`;
+- `engines` is `redact`, `webhook`, `statement`, `messageformat`, `crawl`
+  and `jsonld`.
+
+`crypto-rustcrypto`, an adapter and in no layer's feature, is `crypto` and
+its PKCS#12 bundles. The extension registers each component's version as
+`LUNARLIGHT_<COMPONENT>_VERSION`.
 
 The classes of `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`,
 `glob`, `ip`, `units`, `csv`, `json`, `problem`, `sse`, `yaml`,
-`schedule`, `codegen`, `crypto`, `crawl`, `jsonld`, `http`, `ident`, `statement`, `locale`, `messageformat`, `redact` and `webhook`,
-and the interfaces an application implements, are under their final names,
-`Lunarlight\<Component>\`, and are the extension's own: no package is loaded
-beside it. The other classes are under `Lunarlight\Native\<Component>\`. A
-plain value an object holds is a read-only property, written `$name` below,
-which a getter of the extension serves; what may hold a credential is behind
-a method.
+`schedule`, `codegen`, `crypto`, `crawl`, `jsonld`, `http`, `ident`,
+`statement`, `locale`, `messageformat`, `redact` and `webhook`, and the
+interfaces an application implements, are under their final names,
+`Lunarlight\<Component>\`.
+
+They are the extension's own: no package is loaded beside it. The other
+classes are under `Lunarlight\Native\<Component>\`.
+
+A plain value an object holds is a read-only property, written `$name`
+below, which a getter of the extension serves; what may hold a credential
+is behind a method.
 
 | Component | Under its final name | Under `Native\` |
 |-----------|----------------------|------------------|
@@ -73,94 +85,127 @@ and code whichever call made it, and an application makes one with the
 same constructor and factories the extension does, in the engine's words.
 
 The classes of `sse` follow the crate's. `Parser::feed()` answers the
-events a chunk completed; where the chunk passes a limit it throws an
+events a chunk completed. Where the chunk passes a limit it throws an
 `SseError`, and the events it completed before that place are handed once
-by `Parser::beforeRefusal()`, as the crate leaves them on its list. An
-event's data is behind `data()`, as a server may put a token in it, and a
-frame shows nothing it carries but by `write()`.
+by `Parser::beforeRefusal()`, as the crate leaves them on its list.
 
-The classes of `trace` follow the bridge's: a `Tracer`, a `Meter` and a
+An event's data is behind `data()`, as a server may put a token in it, and
+a frame shows nothing it carries but by `write()`.
+
+The classes of `trace` follow the bridge's. A `Tracer`, a `Meter` and a
 `Logger` are each made with a `Redactor`, which every text they are told
-passes through, and hold what they are told until `take()` writes it as an
-`Export`, the request the application's client sends to the `Endpoint`;
-`settle()` counts what its `Answer` says came of it, and `flush()` does both
-through a callable. An endpoint's address and its headers are `Secret`s, and
-an endpoint and an export show the encoding and the host alone, in
-`var_dump()` as anywhere. Each method that reads the time takes a clock as
-webhook's do, PHP's own where it is left out, and `Tracer::begin()` draws a
-span's ids from a `Random\Randomizer`, or `random_bytes()`.
+passes through. Each holds what it is told until `take()` writes it as an
+`Export`, the request the application's client sends to the `Endpoint`.
+
+`settle()` counts what its `Answer` says came of it, and `flush()` does
+both through a callable.
+
+An endpoint's address and its headers are `Secret`s, and an endpoint and an
+export show the encoding and the host alone, in `var_dump()` as anywhere.
+
+Each method that reads the time takes a clock as webhook's do, PHP's own
+where it is left out, and `Tracer::begin()` draws a span's ids from a
+`Random\Randomizer`, or `random_bytes()`.
 
 The classes of `statement` and `messageformat` follow the crate's API in
 the style of the others. What the engine answers in a struct is an array
-with the names of its fields. A statement that cannot be read is an
-`Unreadable`, an `UnexpectedValueException` only the extension makes, with
-its `kind`. A statement that does not add up is no exception:
-`Statement::check()` answers `['unbalanced' => ['difference' => …]]` beside
-its other verdicts, as the crate and the TypeScript package do. A message
-that cannot be read is an `Unreadable`, an `InvalidArgumentException` with
-every error as `errors`, and an expression of gettext that has no value for
-a count an `Unevaluable`, a `RuntimeException` of its `kind`: only the
-extension makes either. `PluralRules::samples()` answers each category's
-`Samples`, each number or range of them a `Sample` as CLDR writes it. A `Formatter` takes an application's functions by
-their names, each a `MessageFunction` or a callable that only formats: its
-`format` is given the call and answers text, or what it resolved to with
-its text or `['error' => …]`, and its `select` is given a value it said it
-selects by, the keys of the variants and the locale, and answers those it
-matches, best first, and those it finds bad. A function fails by throwing a
-`FunctionError`, whose message is its kind, of one of MF2's five kinds; a number is a `Number`, so that
-`1.0` stays `1.0`.
+with the names of its fields.
+
+A statement that cannot be read is an `Unreadable`, an
+`UnexpectedValueException` only the extension makes, with its `kind`. A
+statement that does not add up is no exception: `Statement::check()`
+answers `['unbalanced' => ['difference' => …]]` beside its other verdicts,
+as the crate and the TypeScript package do.
+
+Only the extension makes either of a message's refusals:
+
+- a message that cannot be read is an `Unreadable`, an
+  `InvalidArgumentException` with every error as `errors`;
+- an expression of gettext that has no value for a count is an
+  `Unevaluable`, a `RuntimeException` of its `kind`.
+
+`PluralRules::samples()` answers each category's `Samples`, each number or
+range of them a `Sample` as CLDR writes it.
+
+A `Formatter` takes an application's functions by their names, each a
+`MessageFunction` or a callable that only formats:
+
+- its `format` is given the call, and answers text, or what it resolved to
+  with its text or `['error' => …]`;
+- its `select` is given a value it said it selects by, the keys of the
+  variants and the locale, and answers those it matches, best first, and
+  those it finds bad.
+
+A function fails by throwing a `FunctionError`, whose message is its kind,
+of one of MF2's five kinds; a number is a `Number`, so that `1.0` stays
+`1.0`.
 
 The Composer package `nightworksio/lunarlight`
 ([`packages/php/lunarlight`](../../packages/php/lunarlight)) declares the
 extension's classes, a stub for each component, for an analysis and for an
-editor, and `tests/StubTest.php` holds what they declare to what the
-extension registers: each class, in the stub of its own component, what it
-extends and implements, an enum's cases, the names of the public
-properties, which the stubs declare `readonly`, and each method with its
-parameters.
+editor.
+
+`tests/StubTest.php` holds what they declare to what the extension
+registers: each class, in the stub of its own component, what it extends
+and implements, an enum's cases, the names of the public properties, which
+the stubs declare `readonly`, and each method with its parameters.
 
 ## Nothing can be printed
 
 What an object of the extension holds that may be a credential is behind
 a method, never a property: a plain value is a read-only property, which
-every printer shows. No object can be serialised, and every parameter that
-may carry a credential is a `SensitiveParameter`, so no trace shows it;
+every printer shows.
+
+No object can be serialised, and every parameter that may carry a
+credential is a `SensitiveParameter`, so no trace shows it;
 `tests/StubTest.php` holds each mark to the stubs'.
+
 `tests/NothingPrintsTest.php` has a row for every class the extension
-registers, but its enums and its interface: each made holding a credential
-wherever it can hold one, then printed by `var_dump`, `print_r`,
-`var_export`, `debug_zval_dump`, `json_encode`, a cast to an array and the
-trace of a call it is handed to, none of which may show it, and refused by
-`serialize`. A class the extension adds fails it until it has its row.
-`tests/NoTraceShowsTest.php` reads the message and the trace of each
-refusal a credential is handed in, none of which may show it either.
+registers, but its enums and its interface. Each is made holding a
+credential wherever it can hold one, then printed by each of these, none of
+which may show it:
+
+- `var_dump`, `print_r`, `var_export` and `debug_zval_dump`;
+- `json_encode` and a cast to an array;
+- the trace of a call it is handed to.
+
+`serialize` refuses it. A class the extension adds fails the test until it
+has its row. `tests/NoTraceShowsTest.php` reads the message and the trace
+of each refusal a credential is handed in, none of which may show it
+either.
 
 A panic, which no code of the extension or of an engine makes on purpose,
-is a fault, the bridge's `Failure::FAULT`: PHP is thrown an `Error` whose
+is a fault, the bridge's `Failure::FAULT`. PHP is thrown an `Error` whose
 message is `the library broke off where it panicked`, and nothing the
 panic said, which may quote a value it was handed, is thrown or printed.
-Each handler the extension writes itself catches a panic in its body, the
-`Error` ext-php-rs throws for a panic it catches in one of its own is said
-again in those words as PHP throws it, and the extension's panic hook
-writes nothing to standard error. Any other panic of the process, on a
-thread PHP runs no request on or within a function another extension
-registered, the hook hands to the one that was there before it, so code
-beside the extension is told of its panics as it would be without it. A
-build with debug assertions, the one the suite loads, carries two
+
+- Each handler the extension writes itself catches a panic in its body.
+- The `Error` ext-php-rs throws for a panic it catches in one of its own
+  is said again in those words as PHP throws it.
+- The extension's panic hook writes nothing to standard error.
+
+Any other panic of the process, on a thread PHP runs no request on or
+within a function another extension registered, the hook hands to the one
+that was there before it. Code beside the extension is told of its panics
+as it would be without it.
+
+A build with debug assertions, the one the suite loads, carries two
 functions under `Lunarlight\Native\Tests\` that panic with a credential,
-one in each kind of handler, and a third that starts a thread that
-panics, which `tests/FaultTest.php` calls; a release carries none of
-them.
+one in each kind of handler, and a third that starts a thread that panics,
+which `tests/FaultTest.php` calls. A release carries none of them.
 
 ## Building and installing
 
 It is a Cargo workspace of its own, which depends on the bridge by its
 path, so that no command of the main workspace needs what it does: PHP 8.4
-or later with `php-config`, and libclang, from which ext-php-rs generates its
-bindings to PHP. Its `deny.toml` is the main workspace's, but for the second
-versions and the licences that ext-php-rs's build brings, and
-`lunarlight-arch` holds it, and the crate's dependencies, to the main
-workspace's rules. On macOS the build script finds Xcode's libclang through
+or later with `php-config`, and libclang, from which ext-php-rs generates
+its bindings to PHP.
+
+Its `deny.toml` is the main workspace's, but for the second versions and
+the licences that ext-php-rs's build brings. `lunarlight-arch` holds it,
+and the crate's dependencies, to the main workspace's rules.
+
+On macOS the build script finds Xcode's libclang through
 `DYLD_FALLBACK_LIBRARY_PATH`:
 
 ```sh
@@ -180,35 +225,47 @@ through `libloading`, which `deny.toml` refuses, so the build links it.
 
 `composer.json` describes the extension to [PIE](https://github.com/php/pie).
 It is installed from a release's built archives (`pre-packaged-binary`),
-named `php_lunarlight-<version>_php<8.4|8.5>-<arm64|x86_64>-<darwin|linux>-<glibc|musl|bsdlibc>[-zts].zip`,
-since PIE builds from source with `phpize` alone. A thread-safe (ZTS) PHP on
-Linux takes the archive named with `-zts`, built against one; macOS's
-archives are for a PHP that is not thread-safe, and Windows is not built.
+since PIE builds from source with `phpize` alone. Each archive is named:
+
+```text
+php_lunarlight-<version>_php<8.4|8.5>-<arm64|x86_64>-<darwin|linux>-<glibc|musl|bsdlibc>[-zts].zip
+```
+
+A thread-safe (ZTS) PHP on Linux takes the archive named with `-zts`, built
+against one. macOS's archives are for a PHP that is not thread-safe, and
+Windows is not built.
 
 ## Tests
 
 `just php-ext` runs the workspace's gates through
 `.github/scripts/php-ext.sh`: formatting, clippy, `cargo deny` over bans,
 licences and sources, PHPStan over the tests and the stubs, and the suite,
-`cargo test`; its advisories are
-`.github/scripts/advisories.sh`'s, which reads every lockfile. The suite is
-PHP's, and its Rust tests, `tests/suite.rs`, run it with the library cargo
-built for the test, the default build a release carries: so `cargo llvm-cov`
-measures what the PHP tests run of the extension, and `cargo mutants` asks
-them to catch each mutant of it. The PHP tests of the group `slow`, which
-take minutes where the rest take a moment, are a Rust test of their own,
-which a run for each mutant leaves out: a quick test holds what they hold.
-Each runs `vectors.sh` with that library, which checks that PHP loads it
-and that every component it carries registers the main workspace's version,
-which each component's manifest takes. It then runs the tests under `tests/`
-with the extension loaded: the vectors of every component it carries,
-answered by its native classes as the crates' own runners answer them, and
-the tests above. They run on tools of their own, which `tests/tools.sh`
-installs from `tests/composer.json`, with what they share in
-`tests/Support/`, and load no Composer package of this repository:
-`tests/NoPackageTest.php` fails where a class or a file of one is in reach.
-Redact's runner passes over `learned/`, which the extension has no class
-for.
+`cargo test`. Its advisories are `.github/scripts/advisories.sh`'s, which
+reads every lockfile.
+
+The suite is PHP's, and its Rust tests, `tests/suite.rs`, run it with the
+library cargo built for the test, the default build a release carries. So
+`cargo llvm-cov` measures what the PHP tests run of the extension, and
+`cargo mutants` asks them to catch each mutant of it.
+
+The PHP tests of the group `slow`, which take minutes where the rest take a
+moment, are a Rust test of their own, which a run for each mutant leaves
+out: a quick test holds what they hold.
+
+Each runs `vectors.sh` with that library. It checks that PHP loads it and
+that every component it carries registers the main workspace's version,
+which each component's manifest takes. It then runs the tests under
+`tests/` with the extension loaded:
+
+- the vectors of every component it carries, answered by its native
+  classes as the crates' own runners answer them;
+- the tests above.
+
+They run on tools of their own, which `tests/tools.sh` installs from
+`tests/composer.json`, with what they share in `tests/Support/`. They load
+no Composer package of this repository: `tests/NoPackageTest.php` fails
+where a class or a file of one is in reach. Redact's runner passes over
+`learned/`, which the extension has no class for.
 
 `library.sh` builds the library `vectors.sh` loads where it is run by
 itself, and prints where it is. Where `LUNARLIGHT_PHP_EXTENSION` names one
