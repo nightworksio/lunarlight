@@ -43,6 +43,14 @@ fn a_discord_interaction_names_its_server_its_member_s_roles_and_itself() {
     assert_eq!(command(read(&body)).parent(), Some("1566184281406177500"));
     body["channel"]["type"] = json!(0);
     assert_eq!(command(read(&body)).parent(), None);
+    // A press in a server names its member's roles as a command does.
+    let mut pressed = body.clone();
+    pressed["type"] = json!(3);
+    pressed["data"] = json!({ "custom_id": "go" });
+    assert_eq!(
+        press(read(&pressed)).roles(),
+        Some(["11".to_owned(), "12".to_owned()].as_slice())
+    );
     body["member"]["roles"] = Json::Null;
     assert_eq!(command(read(&body)).roles(), Some([].as_slice()));
     // Outside a server there is no member, and no roles.

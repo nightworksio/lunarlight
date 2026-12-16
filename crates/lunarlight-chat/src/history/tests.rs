@@ -535,6 +535,17 @@ fn a_mastodon_page_finds_the_account_s_statuses_by_a_link_in_their_content() {
         )
         .unwrap();
     assert_eq!(page.found().len(), 0);
+    // A page as full as Mastodon fills one goes on after its oldest status.
+    let full: Vec<Json> = (0..PAGE_STATUSES)
+        .map(|at| json!({ "id": (200 - at).to_string(), "account": { "id": "999" } }))
+        .collect();
+    let page = mastodon()
+        .read_history(
+            &account(Vendor::Mastodon, "14715"),
+            &answer(200, &[], Json::Array(full).to_string()),
+        )
+        .unwrap();
+    assert_eq!(page.next(), Some(&Cursor::new("161")));
 }
 
 #[test]

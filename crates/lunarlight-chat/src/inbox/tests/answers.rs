@@ -139,6 +139,7 @@ fn a_matrix_answer_carries_one_action_and_no_value() {
     let links = vec![link; MOST_BUTTONS + 1];
     let error = answer(&links).unwrap_err();
     assert_eq!(error.sizes(), Some((MOST_BUTTONS + 1, MOST_BUTTONS)));
+    assert!(answer(&links[..MOST_BUTTONS]).is_ok());
     assert_eq!(answer(&[deploy]).unwrap()[0]["lunarlight.button"], "deploy");
 }
 

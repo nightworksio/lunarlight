@@ -151,6 +151,12 @@ fn a_slack_token_names_its_scopes_and_whether_it_is_installed_across_an_organiza
     }
     let long = "a,".repeat(MOST_SCOPES_BYTES / 2 + 1);
     assert_eq!(answer(&[("X-OAuth-Scopes", &long)], bot).scopes(), None);
+    let most = "a,".repeat(MOST_SCOPES_BYTES / 2);
+    let read = answer(&[("X-OAuth-Scopes", &most)], bot);
+    assert_eq!(
+        read.scopes().map(<[String]>::len),
+        Some(MOST_SCOPES_BYTES / 2)
+    );
     let plain = answer(&[], r#"{"ok":true,"bot_id":"B1"}"#);
     assert_eq!((plain.scopes(), plain.enterprise_install()), (None, None));
     let kept = Account::kept(Vendor::Slack, "B1").unwrap();
@@ -451,6 +457,7 @@ fn a_bot_timed_out_sees_and_reads_alone_until_its_timeout_is_over() {
     assert!(!timed_out.holds(Permission::SendMessages));
     for over in [
         r#"{"roles":[],"communication_disabled_until":"2027-01-15T07:00:00+00:00"}"#,
+        r#"{"roles":[],"communication_disabled_until":"2027-01-15T08:00:00+00:00"}"#,
         r#"{"roles":[],"communication_disabled_until":null}"#,
         r#"{"roles":[]}"#,
     ] {
@@ -474,4 +481,61 @@ fn a_bot_timed_out_sees_and_reads_alone_until_its_timeout_is_over() {
         )
         .unwrap();
     assert_eq!(held.bits(), u64::MAX, "an administrator is not held back");
+}
+
+/// The permissions of the bot holding the roles `701` and `702`, each of
+/// which the server grants `role`, from the channel of `overwrites`, of
+/// `@everyone` granted `everyone`.
+fn held_twice(overwrites: &str, everyone: u64, role: u64) -> u64 {
+    let channel =
+        format!(r#"{{"type":0,"guild_id":"600","permission_overwrites":[{overwrites}]}}"#);
+    let server = format!(
+        r#"{{"owner_id":"1","roles":[{{"id":"600","permissions":"{everyone}"}},{{"id":"701","permissions":"{role}"}},{{"id":"702","permissions":"{role}"}}]}}"#
+    );
+    discord()
+        .read_permissions(
+            &bot(),
+            GUILD,
+            [
+                &response(200, &[], channel),
+                &response(200, &[], server),
+                &response(200, &[], r#"{"roles":["701","702"]}"#),
+            ],
+            now(),
+        )
+        .unwrap()
+        .bits()
+}
+
+#[test]
+fn a_permission_granted_or_taken_twice_is_granted_or_taken_once() {
+    let view = Permission::ViewChannel.bit();
+    let send = Permission::SendMessages.bit();
+    let pin = Permission::PinMessages.bit();
+    let embed = Permission::EmbedLinks.bit();
+    let manage = Permission::ManageMessages.bit();
+    // `@everyone` is granted again what it holds, and each role grants,
+    // allows and denies the same.
+    let overwrites = format!(
+        r#"{{"id":"600","type":0,"allow":"{view}","deny":"0"}},{{"id":"701","type":0,"allow":"{embed}","deny":"{manage}"}},{{"id":"702","type":0,"allow":"{embed}","deny":"{manage}"}}"#
+    );
+    assert_eq!(
+        held_twice(&overwrites, view | send | manage, pin),
+        view | send | pin | embed
+    );
+}
+
+#[test]
+fn without_send_messages_a_bot_holds_nothing_that_needs_it() {
+    let view = Permission::ViewChannel.bit();
+    let history = Permission::ReadMessageHistory.bit();
+    // `MENTION_EVERYONE`, `SEND_TTS_MESSAGES`, `EMBED_LINKS` and
+    // `ATTACH_FILES`.
+    let sending = (1 << 17) | (1 << 12) | (1 << 14) | (1 << 15);
+    assert_eq!(held_twice("", view | history | sending, 0), view | history);
+    let send = Permission::SendMessages.bit();
+    assert_eq!(
+        held_twice("", view | send | sending, 0),
+        view | send | sending
+    );
 }

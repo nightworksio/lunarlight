@@ -244,3 +244,57 @@ fn a_note_whose_first_piece_does_not_fit_its_message_is_too_narrow() {
         .unwrap_err();
     assert_eq!(error.reason(), Kind::TooNarrow);
 }
+
+#[test]
+fn a_note_is_held_to_its_whole_message_as_its_vendor_counts_one() {
+    let message = Posted::kept(Vendor::Slack, SLACK_TS).unwrap();
+    let long = "word ".repeat(100);
+    // Slack counts the bytes of the request.
+    let request = slack()
+        .limits(crate::Limits::new().message(200))
+        .note(&message, &long, Noting::InThread, None)
+        .unwrap();
+    let (_, _, body) = sent(&request);
+    assert!(
+        body["text"].as_str().unwrap().ends_with('\u{2026}'),
+        "{body}"
+    );
+    assert!(request.body.len() <= 200, "{body}");
+    // A Teams bot counts them as UTF-16, two bytes to a letter of ASCII.
+    let chain = Posted::kept(Vendor::Teams, "1:abc").unwrap();
+    let teams = |most: usize| {
+        let (_, _, body) = sent(
+            &teams()
+                .limits(crate::Limits::new().message(most))
+                .note(&chain, &long, Noting::InThread, None)
+                .unwrap(),
+        );
+        body["attachments"][0]["content"]["body"][0]["text"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(teams(4_000).trim_end(), long.trim_end());
+    assert!(teams(1_500).ends_with('\u{2026}'));
+    // Mastodon counts what a reader sees of the status, and none of the
+    // request around it. A note is cut where it would not fit with `…`
+    // after it, so the longest whole one is a character short of a status.
+    let status = Posted::kept(Vendor::Mastodon, "109372843234").unwrap();
+    let most = "a".repeat(crate::vendor::MOST_MASTODON_STATUS - 1);
+    let (_, _, body) = sent(
+        &mastodon()
+            .note(&status, &most, Noting::InThread, None)
+            .unwrap(),
+    );
+    assert_eq!(body["status"], most);
+}
+
+#[test]
+fn a_note_of_nothing_whose_request_is_longer_than_a_message_is_too_narrow() {
+    let message = Posted::kept(Vendor::Slack, SLACK_TS).unwrap();
+    let error = slack()
+        .limits(crate::Limits::new().message(10))
+        .note(&message, "", Noting::InThread, None)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+}

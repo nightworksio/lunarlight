@@ -517,13 +517,16 @@ impl Target {
                     .limits
                     .most_rest()
                     .unwrap_or(MOST_DISCORD_CONTENT_CHARS);
-                let counted = |whom: Whom| {
+                let (users, roles) =
                     part.mentions()
                         .iter()
-                        .filter(|mention| mention.whom() == whom)
-                        .count()
-                        <= MOST_DISCORD_ALLOWED_MENTIONS
-                };
+                        .fold(
+                            (0_usize, 0_usize),
+                            |(users, roles), mention| match mention.whom() {
+                                Whom::User => (users.saturating_add(1), roles),
+                                Whom::Role => (users, roles.saturating_add(1)),
+                            },
+                        );
                 // The first message's content is its mentions and its
                 // footer.
                 let content = if first {
@@ -532,8 +535,8 @@ impl Target {
                     mentioned
                 };
                 Measure::Chars.count(&content) <= most
-                    && counted(Whom::User)
-                    && counted(Whom::Role)
+                    && users <= MOST_DISCORD_ALLOWED_MENTIONS
+                    && roles <= MOST_DISCORD_ALLOWED_MENTIONS
                     && (!first
                         || Measure::Chars
                             .count(&head.plain)

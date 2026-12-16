@@ -212,10 +212,9 @@ impl Target {
                 part == Part::Later || fits(&Text::of(message).ended())
             })
             .map_err(|error| Error::unreadable(&error, vendor))?;
-        let first = cut.first().map_or_else(
-            || Text::of(&Message::from_parts(String::new(), None)),
-            Text::of,
-        );
+        // A cut is never of no part: no text is one empty part.
+        let empty = Message::from_parts(String::new(), None);
+        let first = Text::of(cut.first().unwrap_or(&empty));
         let text_of = if cut.len() > 1 { first.ended() } else { first };
         if !fits(&text_of) {
             return Err(Error::of(Kind::TooNarrow, vendor));

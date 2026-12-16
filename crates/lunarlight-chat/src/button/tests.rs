@@ -132,6 +132,8 @@ fn buttons_are_held_to_what_the_target_shows() {
     for (held, kind) in refused {
         assert_eq!(held.unwrap_err().reason(), kind);
     }
+    let most = vec![link.clone(); MOST_BUTTONS];
+    assert_eq!(slack().held_buttons(&most).unwrap().len(), MOST_BUTTONS);
     let hook = Target::teams_webhook(secret("https://example.org/hook")).unwrap();
     assert!(hook.held_buttons(&[link]).is_ok());
     let many = slack().held_buttons(&vec![go; 2]).unwrap_err();

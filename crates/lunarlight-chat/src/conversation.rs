@@ -315,10 +315,10 @@ impl Permission {
 /// overwrite.
 const ADMINISTRATOR: u64 = 1 << 3;
 /// The permissions that need Send Messages, which a bot denied it holds
-/// none of: `MENTION_EVERYONE`, `SEND_TTS_MESSAGES`, `EMBED_LINKS` and
-/// `ATTACH_FILES`
+/// none of: `MENTION_EVERYONE` (`1 << 17`), `SEND_TTS_MESSAGES`
+/// (`1 << 12`), `EMBED_LINKS` (`1 << 14`) and `ATTACH_FILES` (`1 << 15`)
 /// (<https://discord.com/developers/docs/topics/permissions#implicit-permissions>).
-const SENDING: u64 = (1 << 17) | (1 << 12) | (1 << 14) | (1 << 15);
+const SENDING: u64 = 0x2_D000;
 /// The channel types of a thread, whose permissions are its parent's
 /// (<https://discord.com/developers/docs/resources/channel#channel-object-channel-types>).
 const DISCORD_THREADS: [u64; 3] = [10, 11, 12];

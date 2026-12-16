@@ -228,6 +228,7 @@ fn commands_are_registered_each_named_once_and_at_most_a_hundred() {
     let error = target.register("111", &many, None).unwrap_err();
     assert_eq!(error.reason(), Kind::TooManyChoices);
     assert_eq!(error.sizes(), Some((MOST_COMMANDS + 1, MOST_COMMANDS)));
+    assert!(target.register("111", &many[..MOST_COMMANDS], None).is_ok());
 }
 
 #[test]
