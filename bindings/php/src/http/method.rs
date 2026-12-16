@@ -5,7 +5,7 @@ use super::refusal::kinds;
 
 kinds!(
     /// An HTTP method, by the name HTTP spells it with.
-    Method = "Lunarlight\\Http\\Method", default Get, into lunarlight_http::Method, [
+    Method = "Lunarlight\\Http\\Method", default Get, into_and_from lunarlight_http::Method, [
         /// `GET`: read it.
         Get = "Get": "GET",
         /// `HEAD`: read what a `GET` would be answered with, but for the

@@ -59,8 +59,7 @@ impl Request {
     /// does.
     #[php(getter)]
     pub fn get_method(&self) -> PhpResult<Method> {
-        let method = held(self.0.as_ref())?.method;
-        Ok(super::refusal::Kind::of(method.as_str()).unwrap_or_default())
+        Ok(Method::of_read(held(self.0.as_ref())?.method))
     }
 
     /// The most bytes of its answer's body it asked to read, or `null`
