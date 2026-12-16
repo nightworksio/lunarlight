@@ -6,12 +6,13 @@ read.
 A service that is reached with a token asks for it at its token
 endpoint, and every grant is a form posted there and a JSON object
 answered. What differs between services is where the endpoint is and
-which grant and proof it takes, which the caller knows; what is the same
-is written here once: the body, the client's proof, the answer read with
-a refusal named and nothing it said repeated, and the token held until
-shortly before it ends. The engine sends no request, reads no clock of
-its own and names no service's address: the caller hands over the
-endpoint, the clock and the client that sends.
+which grant and proof it takes, which the caller knows.
+
+What is the same is written here once: the body, the client's proof, the
+answer read with a refusal named and nothing it said repeated, and the
+token held until shortly before it ends. The engine sends no request,
+reads no clock of its own and names no service's address: the caller
+hands over the endpoint, the clock and the client that sends.
 
 What is here:
 
@@ -57,13 +58,17 @@ What is here:
   by; for a URL refused, its fault, and for metadata, the endpoint.
 
 Every URL a credential is sent to is `https`, or `http` to this machine
-alone, unless the caller allows plain `http` to any host:
-`Grant::allowing_http`, `DeviceAuthorization::allowing_http`,
-`Device::read_allowing_http`, `Revocation::allowing_http`,
-`Authorization::allowing_http`,
-`WellKnown::url_allowing_http` and `Metadata::read_allowing_http`,
-for a service on a network the caller trusts that serves no TLS. With the `problem` feature, which is off by default, an
-`Error` explains itself as a `lunarlight_problem::Problem`.
+alone, unless the caller allows plain `http` to any host, for a service
+on a network the caller trusts that serves no TLS. The caller allows it
+with:
+
+- `Grant::allowing_http`, `DeviceAuthorization::allowing_http`,
+  `Revocation::allowing_http` and `Authorization::allowing_http`;
+- `Device::read_allowing_http`, `WellKnown::url_allowing_http` and
+  `Metadata::read_allowing_http`.
+
+With the `problem` feature, which is off by default, an `Error`
+explains itself as a `lunarlight_problem::Problem`.
 
 With the `vendors` feature, which is off by default, `vendors` names the
 addresses of the services most callers ask: the Microsoft identity
