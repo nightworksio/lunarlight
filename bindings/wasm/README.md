@@ -22,24 +22,32 @@ carries follows from what each one is:
 | every other component | no | Rust only (ADR-0007). |
 
 So the features are `redact`, `webhook` and `statement`, and two parts of
-`webhook`: `webhook-id-token`, which is `webhook` with the check and the
-screen of an ID token against the rules a caller states, and `webhook-sign`, which is
-`webhook` with the signer of a delivery and the reader of a private key that
-it needs. A Worker that verifies vendors' deliveries builds `webhook` and
-carries neither; the TS package then checks an ID token and signs with its
-own code. All five are on by default.
+`webhook`:
+
+- `webhook-id-token`, which is `webhook` with the check and the screen of an
+  ID token against the rules a caller states;
+- `webhook-sign`, which is `webhook` with the signer of a delivery and the
+  reader of a private key that it needs.
+
+A Worker that verifies vendors' deliveries builds `webhook` and carries
+neither; the TS package then checks an ID token and signs with its own code.
+All five are on by default.
 
 ## Size
 
 `vectors.sh` builds each feature on its own, and `redact` and `webhook`
-together, small rather than fast (`opt-level = "z"`, LTO, one codegen unit,
-and the names left out by wasm-bindgen rather than stripped, since stripping
-takes the section wasm-bindgen reads the module's Wasm features from), then
-shrinks it with the `wasm-opt` of binaryen 134 (`-O1`, and the passes that
-fold identical functions and drop what nothing reaches), and holds each
-gzipped module to its budget. A Worker uploads the module gzipped, and
-`-Oz` makes it smaller raw but larger gzipped. The budgets are measured with
-that wasm-opt, so `build.sh` refuses any other. A path a panic names is said from a neutral root
+together, small rather than fast, and holds each gzipped module to its
+budget:
+
+- the build is `opt-level = "z"`, LTO and one codegen unit, with the names
+  left out by wasm-bindgen rather than stripped, since stripping takes the
+  section wasm-bindgen reads the module's Wasm features from;
+- the module is then shrunk with the `wasm-opt` of binaryen 134 (`-O1`, and
+  the passes that fold identical functions and drop what nothing reaches).
+
+A Worker uploads the module gzipped, and `-Oz` makes it smaller raw but
+larger gzipped. The budgets are measured with that wasm-opt, so `build.sh`
+refuses any other. A path a panic names is said from a neutral root
 (`/cargo`, `/rust`, `/lunarlight`), so the module names neither the machine
 nor whoever built it.
 
@@ -54,28 +62,31 @@ nor whoever built it.
 
 A budget is raised on purpose, in the change that needs it. Each is the size
 of the build and 5% more, and SPEC 2.3 sets the one of `redact` + `webhook` at
-the same. Most
-of `redact` is what its rules need at run time: the regex compiler for the
-patterns a caller gives, and Aho-Corasick for its keys and known values.
+the same. Most of `redact` is what its rules need at run time: the regex
+compiler for the patterns a caller gives, and Aho-Corasick for its keys and
+known values.
 
 ## The API
 
 What crosses into the module and out of it is JSON and bytes, so what a
 JavaScript value means is settled by the TS package that calls in, in one
-place, the same with and without the module. A credential, a key, a token, a
-header that carries one or a value the redactor is told of, crosses as its
-own text in a list handed beside the request, whose JSON names it by its
-place in the list, `{ "secret": 0 }`, and the module holds it as the bridge's
-secret handle from there, which wipes the module's copy of it when it is
-dropped: a JavaScript host holds no handle of the module's, and no
-credential is written into JSON. Every function and class is a
-turn of `lunarlight-bridge`, the surface of JSON and bytes that every binding
-is a layer over, and each of the module's features turns on the bridge's
-feature of the same name. A failure is an `Error` whose
-`kind` is the name the kind has in every language, and whose `detail` is an
-object of the texts it says more, by name: a refused time of a delivery
-names which as `timing`, and a refusal about a header or a claim names it
-as `what`.
+place, the same with and without the module.
+
+A credential, a key, a token, a header that carries one or a value the
+redactor is told of, crosses as its own text in a list handed beside the
+request, whose JSON names it by its place in the list, `{ "secret": 0 }`.
+The module holds it as the bridge's secret handle from there, which wipes
+the module's copy of it when it is dropped: a JavaScript host holds no
+handle of the module's, and no credential is written into JSON.
+
+Every function and class is a turn of `lunarlight-bridge`, the surface of
+JSON and bytes that every binding is a layer over, and each of the module's
+features turns on the bridge's feature of the same name.
+
+A failure is an `Error` whose `kind` is the name the kind has in every
+language, and whose `detail` is an object of the texts it says more, by
+name: a refused time of a delivery names which as `timing`, and a refusal
+about a header or a claim names it as `what`.
 
 - `versions()` answers, as JSON, the engines the build carries, each with
   its version: `{ "redact": "0.1.0" }`. A package hands its work only to a
@@ -159,8 +170,9 @@ as `what`.
 `build.sh <features>` builds the module with the features named, into
 `target/wasm-bindgen/<features>`. A feature is an engine, `redact`; a part of
 one, `webhook-id-token` or `webhook-sign`; or the layer whose engines it turns
-on, `engines`. The
-default is every engine with its parts, which is what a release attaches:
+on, `engines`.
+
+The default is every engine with its parts, which is what a release attaches:
 `just wasm redact` builds a variant and says where it is. It needs the
 `wasm32-unknown-unknown` target, the `wasm-bindgen` command of the version
 in `Cargo.lock`, and the `wasm-opt` of binaryen 134. The TypeScript packages'
