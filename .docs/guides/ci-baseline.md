@@ -209,3 +209,11 @@ in a job of its own. `forgejo.yml` is the workflow a project copies into
 `.forgejo/workflows/`, and `gitlab.yml` the file a project's
 `.gitlab-ci.yml` includes by the commit of Lunarlight it pins; its jobs
 write `--code-quality` reports, which GitLab shows on a merge request.
+
+The configurations of the tools, for a project to extend, are in
+`crates/lunarlight-check/presets`, which is the npm package
+`@nightworksio/lunarlight-check-presets` and the Composer package
+`nightworksio/lunarlight-check-presets`: gitleaks' rules, the nextest
+profiles the tiers ask for, and a Renovate preset that pins every action
+by its commit and raises `LUNARLIGHT_CHECK_VERSION` in a wrapper with
+each `check-v` release.

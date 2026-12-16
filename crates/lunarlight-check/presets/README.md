@@ -1,0 +1,27 @@
+# lunarlight-check presets
+
+The configurations of the tools `lunarlight-check` runs, for a project
+that builds on Lunarlight to extend, so its checks read as Lunarlight's
+own do. The same files are the npm package
+`@nightworksio/lunarlight-check-presets` and the Composer package
+`nightworksio/lunarlight-check-presets`, at the version of every
+Lunarlight package.
+
+- `gitleaks.toml`: gitleaks' own rules over every commit, and nothing
+  allowed but a fixtures directory. Extend it with `[extend] path =` and
+  the file's place in `node_modules/` or `vendor/`.
+- `nextest.toml`: the `ci` and `mutants` profiles the kit's tiers ask
+  for. Copy the ones the project runs into its `.config/nextest.toml`,
+  since nextest reads one file.
+- `renovate.json`: every action pinned by its commit, the lockfiles kept
+  fresh, and `LUNARLIGHT_CHECK_VERSION` in a Forgejo or GitLab wrapper
+  raised with each `check-v` release. Extend it with
+  `github>nightworksio/lunarlight//crates/lunarlight-check/presets/renovate`.
+  The pull request asks for the archive's SHA-256 beside the version,
+  and fails until it is pinned.
+
+## Lunarlight
+
+Part of [Lunarlight](../../../README.md). It is source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

@@ -158,6 +158,15 @@
 //! `.gitlab-ci.yml` includes by the commit of Lunarlight it pins, whose
 //! jobs hand GitLab their Code Quality reports.
 //!
+//! ## Presets
+//!
+//! The configurations of the tools it runs, for a project to extend, are in
+//! the crate's `presets/`: gitleaks' rules, the nextest profiles the tiers
+//! ask for, and a Renovate preset that pins every action by its commit and
+//! raises the command's version in a wrapper with each `check-v` release.
+//! They are the npm package `@nightworksio/lunarlight-check-presets` and
+//! the Composer package `nightworksio/lunarlight-check-presets`.
+//!
 //! ## What it found
 //!
 //! What a tier found is one `lunarlight-doctor` report: lines on the

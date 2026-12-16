@@ -1,0 +1,14 @@
+# gitleaks for a project that builds on Lunarlight, as Lunarlight's own
+# .gitleaks.toml reads its history: gitleaks' own rules over every commit,
+# and nothing allowed but what a test is handed as it was published, in a
+# fixtures directory. A project extends it from where its package manager
+# put it, and allows what it must beside it, with the reason:
+#
+#   [extend]
+#   path = "node_modules/@nightworksio/lunarlight-check-presets/gitleaks.toml"
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "every fixtures directory, which holds what a test is handed as it was published"
+paths = ['''(^|/)fixtures/''']

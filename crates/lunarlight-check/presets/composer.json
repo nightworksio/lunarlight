@@ -1,0 +1,10 @@
+{
+  "name": "nightworksio/lunarlight-check-presets",
+  "version": "0.0.0",
+  "description": "The configurations of lunarlight-check's tools for a project that builds on Lunarlight to extend: gitleaks, nextest and Renovate",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "archive": {
+    "exclude": ["*", "!README.md", "!gitleaks.toml", "!nextest.toml", "!renovate.json", "!composer.json"]
+  }
+}

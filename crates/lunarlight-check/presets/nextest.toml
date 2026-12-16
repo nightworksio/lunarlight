@@ -1,0 +1,18 @@
+# The nextest profiles the kit's tiers ask for, as Lunarlight's own
+# .config/nextest.toml holds them. A project copies the profiles it runs
+# into its .config/nextest.toml, since nextest reads one file.
+#
+# `ci`: every test runs even after one has failed, each failure is shown as
+# it happens and again at the end, and a test that takes over five minutes
+# is ended.
+[profile.ci]
+slow-timeout = { period = "60s", terminate-after = 5 }
+failure-output = "immediate-final"
+fail-fast = false
+
+# `mutants`: cargo-mutants runs the suite once for each mutant, and the
+# first failing test is its answer, so the tests still running are ended
+# at once; otherwise a mutant that makes one of them loop is reported as a
+# timeout though another test had caught it.
+[profile.mutants]
+fail-fast = { max-fail = 1, terminate = "immediate" }
