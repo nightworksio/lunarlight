@@ -5,10 +5,11 @@
 //! extensions it answers with are CBOR. Each is read from bytes an
 //! attacker chose, so a reader that takes more than one spelling of a
 //! value lets two readers see two values in the same bytes, and a reader
-//! that trusts a length allocates what the bytes only claim. So the
-//! bytes are read in CTAP2's canonical form (Web Authentication says a reader
-//! should refuse any other), and every length is held to what is left
-//! before anything is taken:
+//! that trusts a length allocates what the bytes only claim.
+//!
+//! So the bytes are read in CTAP2's canonical form (Web Authentication says
+//! a reader should refuse any other), and every length is held to what is
+//! left before anything is taken:
 //!
 //! - every head is written in its shortest form, and every length is
 //!   given before its item: an indefinite length is refused;
@@ -22,11 +23,13 @@
 //! [`Document::read`] reads one item and nothing after it, and
 //! [`Document::read_prefix`] one item at the start of bytes that go on,
 //! as a credential's public key is followed by the authenticator's
-//! extensions. The reader never recurses: it walks the bytes once with a
-//! stack of its own, as deep as [`Limits`] lets it go, and no string is
-//! copied: an [`Item`] borrows its bytes and its text from the input.
-//! [`Item::raw`] gives the bytes an item is written in, which a caller
-//! keeps as they were handed over.
+//! extensions.
+//!
+//! The reader never recurses: it walks the bytes once with a stack of its
+//! own, as deep as [`Limits`] lets it go, and no string is copied: an
+//! [`Item`] borrows its bytes and its text from the input. [`Item::raw`]
+//! gives the bytes an item is written in, which a caller keeps as they were
+//! handed over.
 //!
 //! An [`Error`] says why and at which byte, and holds nothing of the
 //! bytes, so it may be shown wherever they may not.
