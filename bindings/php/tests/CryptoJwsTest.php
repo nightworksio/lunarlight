@@ -213,6 +213,7 @@ final class CryptoJwsTest extends TestCase
     {
         $refused = self::thrown($call);
         self::assertInstanceOf(JwsError::class, $refused);
+        self::assertSame($refused->reason, $refused->reason());
 
         return $refused->reason;
     }

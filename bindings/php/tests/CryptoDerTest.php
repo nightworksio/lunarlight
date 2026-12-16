@@ -89,6 +89,7 @@ final class CryptoDerTest extends TestCase
         $reader = new DerReader(self::SEQUENCE);
         $sequence = new Tag(TagClass::Universal, true, 16);
 
+        self::assertFalse(new DerReader(self::SEQUENCE)->isEmpty());
         self::assertNull($reader->element(Tag::explicit(0)));
         self::assertNull($reader->optional(Tag::explicit(0)));
         self::assertNull($reader->unsigned());
