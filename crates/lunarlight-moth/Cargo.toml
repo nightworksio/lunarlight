@@ -113,6 +113,8 @@ jiff.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true
 # A secret an application's own redactor knows, in the tests of its logs.
 lunarlight-secret.workspace = true
+# The recording of a service the test host's application is answered over.
+lunarlight-cassette.workspace = true
 # The types the tests read a JSON body into and write an answer from.
 serde = { workspace = true, features = ["derive", "std"] }
 # A clock the tests move, a store of deliveries that remembers them on it,

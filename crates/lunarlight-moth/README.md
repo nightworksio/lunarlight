@@ -137,6 +137,13 @@ assert_eq!(response.body(), b"Buy milk");
   failure alike; and `Failure::decide`, how long the work waits
   before it is tried again, or the `GivenUp` that says why it is
   not, so that they try it again by one rule.
+- `TestHost`: a host in the test's own process, which runs an
+  application as every host runs it, over the ports its context was
+  built with, such as `lunarlight-testkit`'s fakes and a
+  `lunarlight-cassette` replay; and, with the `limit` feature,
+  `conformance`, the one application every host is held to by the
+  shared suite of `vectors/moth/hosts/`, in that host and in each real
+  one.
 
 With the `problem` feature, on by default, a `Refusal`, a
 `RouteError`, a `CorsError`, a `StartError`, a `JobError` and a

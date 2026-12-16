@@ -2644,6 +2644,7 @@ version = "0.0.0"
 dependencies = [
  "http",
  "jiff",
+ "lunarlight-cassette",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",

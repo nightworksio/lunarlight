@@ -886,6 +886,18 @@ running on every host is a thing tested, not hoped for. That suite stands
 where the kit's vectors stand: Moth has one language, and its promise is
 one answer on every host.
 
+The test host is `TestHost`, in the core: it starts the application, reads
+each request's body through `Taken`, puts a `Peer` beside it, and does the
+work after an answer before it hands the answer back, as every host does,
+with no runtime. The suite is the cases of `vectors/moth/hosts/`, each a
+list of requests and the answers they must have, asked of one application,
+the core's `conformance`, which every host's crate serves as it would any
+other: its routes, its body limit, its guards and its rate limit, kept in
+the store each host gives. The test host answers the cases in the core's
+own tests, and one script asks them of each real host over HTTP, of Lambda
+as an HTTP API's events through its runtime interface emulator, with its
+store in `DynamoDB` Local.
+
 ## Quality
 
 Moth is held to the kit's whole bar (SPEC 4): every line covered, no

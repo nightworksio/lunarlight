@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://weather.example/today",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: text/plain"
+        ],
+        "body": {
+          "text": [
+            "sunny"
+          ]
+        }
+      }
+    }
+  ]
+}

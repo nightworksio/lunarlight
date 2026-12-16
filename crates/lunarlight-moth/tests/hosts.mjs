@@ -1,0 +1,144 @@
+// The shared suite every host of Moth is held to: the cases of vectors/moth/hosts/,
+// each a list of requests sent in turn to the application of
+// `lunarlight_moth::conformance`, and the answers each must have. The test host
+// answers them in the crate's own tests (tests/vectors.rs); each real host's script
+// serves that application, hands `conform` a way to send it a request, and prints
+// what `conform` answers.
+//
+// A request is `{ method, path, headers, body }`, its headers as `[name, value]`, with
+// a `Host` of `localhost` where the case names none. What is sent answers `{ status,
+// headers, body }`, its headers as `[name, value]` in the order they came, and its body
+// as text. An answer is read as tests/vectors.rs reads it: its status, each header
+// named `access-control-…`, `vary`, `allow` or `content-type`, the values of one name
+// joined by `, `, the kind of its problem document or else its body, and whether a
+// `Retry-After` says how many whole seconds to wait.
+import { readdirSync, readFileSync } from "node:fs";
+import { request as asked } from "node:http";
+import { join } from "node:path";
+
+// Where the cases are.
+const CASES = join(import.meta.dirname, "..", "..", "..", "vectors", "moth", "hosts");
+
+// The words a script prints where every case was answered as it expects, which
+// `lunarlight_testkit::conforms_in_node!` reads.
+export const CONFORMS = "it conforms";
+
+// Each case's name and what it holds, by the name of its file.
+const cases = () =>
+  readdirSync(CASES, { recursive: true })
+    .filter((path) => path.endsWith(".json"))
+    .sort()
+    .map((path) => JSON.parse(readFileSync(join(CASES, path), "utf8")));
+
+// The request a case writes, with its Host where it names none.
+const written = ({ method, path, headers = [], body = "" }) => {
+  const named = headers.some(([name]) => name.toLowerCase() === "host");
+  return { method, path, headers: named ? headers : [["host", "localhost"], ...headers], body };
+};
+
+// What the suite reads of an answer.
+export const read = ({ status, headers, body }) => {
+  const kept = new Map();
+  for (const [name, value] of headers) {
+    const lower = name.toLowerCase();
+    if (lower.startsWith("access-control-") || ["vary", "allow", "content-type"].includes(lower)) {
+      kept.set(lower, [...(kept.get(lower) ?? []), value]);
+    }
+  }
+  const answer = {
+    status,
+    headers: Object.fromEntries([...kept].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, values]) => [name, values.join(", ")])),
+  };
+  if (kept.get("content-type")?.join(", ") === "application/problem+json") {
+    try {
+      answer.kind = JSON.parse(body).kind;
+    } catch {
+      answer.kind = `no problem document: ${body}`;
+    }
+  } else {
+    answer.body = body;
+  }
+  const waits = headers.filter(([name]) => name.toLowerCase() === "retry-after").map(([, value]) => value);
+  if (waits.length > 0) answer.waits = waits.length === 1 && /^[0-9]+$/.test(waits[0]) && Number(waits[0]) > 0;
+  return answer;
+};
+
+// A value written with its members in order, so two are compared as JSON is.
+const canonical = (value) =>
+  JSON.stringify(value, (_, held) =>
+    held && typeof held === "object" && !Array.isArray(held)
+      ? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : held,
+  );
+
+// Asks the host each case through `send`, and answers each way an answer was not
+// the one its case expects, by the case and the request: none where it conforms.
+export const conform = async (send) => {
+  const failures = [];
+  for (const { case: name, input, expect } of cases()) {
+    for (const [place, exchange] of input.exchanges.entries()) {
+      const wanted = expect.ok[place];
+      let got;
+      try {
+        got = read(await send(written(exchange)));
+      } catch (error) {
+        got = `no answer: ${error}`;
+      }
+      if (canonical(got) !== canonical(wanted)) {
+        failures.push(`${name}, request ${place + 1}: ${canonical(got)}, not ${canonical(wanted)}`);
+      }
+    }
+  }
+  return failures;
+};
+
+// A way to send a request over HTTP/1.1 to `port` of `address`, with exactly the
+// headers it names, its Host among them, and a Content-Length where it has a body.
+export const overHttp =
+  (port, address = "127.0.0.1") =>
+  ({ method, path, headers, body }) =>
+    new Promise((answered, failed) => {
+      const sent = [...headers];
+      if (body.length > 0) sent.push(["content-length", String(Buffer.byteLength(body))]);
+      const outgoing = asked({ host: address, port, method, path, headers: sent, setHost: false }, (incoming) => {
+        const chunks = [];
+        incoming.on("data", (chunk) => chunks.push(chunk));
+        incoming.on("error", failed);
+        incoming.on("end", () => {
+          const pairs = [];
+          for (let at = 0; at < incoming.rawHeaders.length; at += 2) {
+            pairs.push([incoming.rawHeaders[at], incoming.rawHeaders[at + 1]]);
+          }
+          answered({ status: incoming.statusCode, headers: pairs, body: Buffer.concat(chunks).toString("utf8") });
+        });
+      });
+      outgoing.on("error", failed);
+      outgoing.end(body);
+    });
+
+// Asks `send` for `GET /hello` until the host answers, a minute at most: no host says
+// it listens in a way that is the same in every version.
+export const listening = async (send, gone = new Promise(() => {})) => {
+  const asking = (async () => {
+    for (let tried = 0; tried < 300; tried++) {
+      try {
+        return await send(written({ method: "GET", path: "/hello" }));
+      } catch {
+        await new Promise((waited) => setTimeout(waited, 200));
+      }
+    }
+    throw new Error("the host did not answer within a minute");
+  })();
+  return Promise.race([asking, gone]);
+};
+
+// Prints that the host conforms, or each failure, and sets the exit code of the
+// script that asked.
+export const said = (failures) => {
+  if (failures.length === 0) {
+    console.log(CONFORMS);
+  } else {
+    console.error(failures.join("\n"));
+    process.exitCode = 1;
+  }
+};

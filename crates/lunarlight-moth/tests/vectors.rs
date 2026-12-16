@@ -47,10 +47,27 @@
 //! `Connection` does not name the upgrade, or whose key is not one of
 //! sixteen bytes in base64, is answered `400`.
 //!
+//! - `hosts/…`: the shared suite every host is held to, which the test
+//!   host answers here over a store and a clock in memory, and
+//!   `tests/hosts.mjs` asks each real host over HTTP. `input` is `{
+//!   "exchanges" }`, the requests sent in turn to one application, that of
+//!   `lunarlight_moth::conformance`, each `{ "method", "path", "headers",
+//!   "body" }`: its headers as `[name, value]`, in order, with a `Host` of
+//!   `localhost` where they name none, and its body as text, each of the
+//!   two left out where it is empty. `expect` is `{ "ok": [answer] }`, an
+//!   answer for each request: `{ "status", "headers" }`, with each of its
+//!   headers named `access-control-…`, `vary`, `allow` or `content-type`,
+//!   by its name, the values of one name joined by `, `; the `kind` of the
+//!   problem document it holds or else its `body` as text; and `"waits":
+//!   true` where it says how many whole seconds to wait in a
+//!   `Retry-After`, which is left out where it says none. The client of
+//!   each request is loopback's, and every request of one case comes from
+//!   it.
+//!
 //! They run with the `socket` feature, which answers a handshake, on as
 //! the crate's tests build it.
 
-#![cfg(feature = "socket")]
+#![cfg(all(feature = "socket", feature = "limit"))]
 
 #[cfg(test)]
 mod runner {
@@ -59,8 +76,10 @@ mod runner {
     use std::time::Duration;
 
     use http::{HeaderName, Method, Request, Response};
-    use lunarlight_moth::{App, Cors, CorsError, Hold, Upgrade};
+    use lunarlight_moth::{App, Cors, CorsError, Hold, TestHost, Upgrade, conformance};
+    use lunarlight_store::Limiter;
     use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::{FakeClock, FakeKv, answered as polled};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -214,9 +233,92 @@ mod runner {
         json!({ "ok": { "status": response.status().as_u16(), "headers": headers(&response, kept) } })
     }
 
+    /// A request of the shared suite as a case writes it.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Exchange {
+        method: String,
+        path: String,
+        #[serde(default)]
+        headers: Vec<(String, String)>,
+        #[serde(default)]
+        body: String,
+    }
+
+    /// The requests of a case of the shared suite.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Exchanges {
+        exchanges: Vec<Exchange>,
+    }
+
+    /// What the shared suite reads of an answer, as its runner in
+    /// `tests/hosts.mjs` reads it of each real host's.
+    fn read(response: &Response<Vec<u8>>) -> Json {
+        let kept = |name: &str| {
+            name.starts_with("access-control-") || matches!(name, "vary" | "allow" | "content-type")
+        };
+        let mut answer = json!({
+            "status": response.status().as_u16(),
+            "headers": headers(response, kept),
+        });
+        let problem = response
+            .headers()
+            .get("content-type")
+            .is_some_and(|kind| kind == "application/problem+json");
+        if problem {
+            let document: Json = serde_json::from_slice(response.body()).unwrap();
+            answer["kind"] = document["kind"].clone();
+        } else {
+            answer["body"] = json!(String::from_utf8(response.body().clone()).unwrap());
+        }
+        let waits = response
+            .headers()
+            .get("retry-after")
+            .and_then(|wait| wait.to_str().ok());
+        if let Some(wait) = waits {
+            answer["waits"] = json!(wait.parse::<u64>().is_ok_and(|seconds| seconds > 0));
+        }
+        answer
+    }
+
+    fn hosted(input: Json) -> Json {
+        let exchanges: Exchanges = serde_json::from_value(input).unwrap();
+        let limiter = Limiter::new(
+            FakeKv::default(),
+            FakeClock::default(),
+            vec!["limits".to_owned()],
+        );
+        let app = conformance::application(limiter).unwrap();
+        let host = polled(TestHost::start(app)).unwrap().unwrap();
+        let answers: Vec<Json> = exchanges
+            .exchanges
+            .into_iter()
+            .map(|exchange| {
+                let mut request = Request::builder()
+                    .method(Method::from_bytes(exchange.method.as_bytes()).unwrap())
+                    .uri(exchange.path);
+                if !exchange
+                    .headers
+                    .iter()
+                    .any(|(name, _)| name.eq_ignore_ascii_case("host"))
+                {
+                    request = request.header("host", "localhost");
+                }
+                for (name, value) in &exchange.headers {
+                    request = request.header(name, value);
+                }
+                let request = request.body(exchange.body.into_bytes()).unwrap();
+                read(&polled(host.answer(request)).unwrap())
+            })
+            .collect();
+        json!({ "ok": answers })
+    }
+
     fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("cors") => crossed(input),
+            Some("hosts") => hosted(input),
             Some("upgrade") => upgraded(input),
             _ => panic!("{case}: no such kind of case"),
         }
