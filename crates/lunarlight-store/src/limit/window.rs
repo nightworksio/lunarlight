@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use jiff::Timestamp;
+use lunarlight_backoff::{at_ms, instant_ms};
 use serde_json::Value;
 
 use super::Judged;
@@ -171,20 +172,18 @@ impl Tally {
     #[must_use]
     pub fn new(start: Timestamp, count: u32, refused: bool) -> Self {
         Self {
-            start: millis(start),
+            start: instant_ms(start),
             count,
             refused,
         }
     }
 
-    /// When its window started. An instant past the latest a timestamp
-    /// holds is the latest; [`start_ms`](Self::start_ms) says it exactly.
+    /// When its window started. An instant past the last whole millisecond
+    /// a timestamp holds is that millisecond, as a bucket's is;
+    /// [`start_ms`](Self::start_ms) says it exactly.
     #[must_use]
     pub fn start(&self) -> Timestamp {
-        i64::try_from(self.start)
-            .ok()
-            .and_then(|ms| Timestamp::from_millisecond(ms).ok())
-            .unwrap_or(Timestamp::MAX)
+        at_ms(self.start)
     }
 
     /// When its window started, in milliseconds since 1970, as a limiter
@@ -252,13 +251,8 @@ impl Tally {
     /// counts for nothing then, and is kept for nothing.
     #[must_use]
     pub fn ended(&self, window: Window, now: Timestamp) -> bool {
-        self.start.saturating_add(window.length_ms()) <= millis(now)
+        self.start.saturating_add(window.length_ms()) <= instant_ms(now)
     }
-}
-
-/// `at` in milliseconds since 1970, an instant before 1970 being 1970.
-fn millis(at: Timestamp) -> u64 {
-    u64::try_from(at.as_millisecond()).unwrap_or(0)
 }
 
 /// What holding a request to a [`Tally`] came to.
@@ -381,12 +375,12 @@ pub(super) fn judge(held: Option<Tally>, window: Window, now: Timestamp, cost: u
     let before = match held {
         Some(tally) if !tally.ended(window, now) => tally,
         _ => Tally {
-            start: window.opened(millis(now)),
+            start: window.opened(instant_ms(now)),
             count: 0,
             refused: false,
         },
     };
-    let now = millis(now);
+    let now = instant_ms(now);
     if length == 0 {
         return Judging {
             judged: Judged {

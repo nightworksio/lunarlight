@@ -254,13 +254,11 @@ fn a_tally_a_caller_keeps_is_made_and_read_by_its_parts() {
     assert_eq!(Tally::new(at(-5), 0, false), Tally::NONE);
     assert_eq!(Tally::NONE, Tally::default());
     assert_eq!(Tally::NONE.start(), at(0));
-    assert_eq!(tally(u64::MAX, 0, false).start(), Timestamp::MAX);
-    let latest = u64::try_from(Timestamp::MAX.as_millisecond()).unwrap();
-    assert_eq!(tally(latest + 1, 0, false).start(), Timestamp::MAX);
-    assert_eq!(
-        tally(latest, 0, false).start().as_millisecond(),
-        Timestamp::MAX.as_millisecond()
-    );
+    let latest = Timestamp::MAX.as_millisecond();
+    let last = u64::try_from(latest).unwrap();
+    assert_eq!(tally(u64::MAX, 0, false).start().as_millisecond(), latest);
+    assert_eq!(tally(last + 1, 0, false).start().as_millisecond(), latest);
+    assert_eq!(tally(last, 0, false).start().as_millisecond(), latest);
 }
 
 #[test]
