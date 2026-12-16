@@ -1,6 +1,6 @@
 // What a run may spend in a unit the caller names.
 
-import { counted } from '@nightworksio/lunarlight-bytes';
+import { counted, numbered } from '@nightworksio/lunarlight-bytes';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 
 /**
@@ -196,7 +196,7 @@ export class Overdrawn extends Error implements Explain {
     constructor(unit: Unit, most: number, asked: number, left: number) {
         super(
             `the allowance of ${most} ${unit.of(most)} cannot pay for ${asked} more ` +
-                `${unit.of(asked)}: ${left} ${left === 1 ? 'is' : 'are'} left`,
+                `${unit.of(asked)}: ${numbered(left, 'is', 'are')} left`,
         );
         this.unit = unit;
         this.most = most;

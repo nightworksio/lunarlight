@@ -1,6 +1,6 @@
 // How many requests a run may send, and how much it may read.
 
-import { counted } from '@nightworksio/lunarlight-bytes';
+import { counted, numbered } from '@nightworksio/lunarlight-bytes';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 
 /**
@@ -93,7 +93,7 @@ export class Spent extends Error implements Explain {
     /** @internal */
     constructor(kind: SpentKind, most: number) {
         const [one, many] = kind === 'requests' ? ['request', 'requests'] : ['byte', 'bytes'];
-        super(`the budget of ${most} ${most === 1 ? one : many} is spent`);
+        super(`the budget of ${numbered(most, one, many)} is spent`);
         this.kind = kind;
         this.most = most;
     }
