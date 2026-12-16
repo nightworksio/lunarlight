@@ -197,3 +197,10 @@ Each `check-v<version>` tag releases the command, built by
 on x86_64 and arm64, linked statically against musl, and for macOS on
 arm64, as `lunarlight-check-<tag>-<target>.tar.gz`, each with an
 attestation and its SHA-256 beside it.
+
+A CI with no action of the kit's runs the command from a wrapper in
+`crates/lunarlight-check/wrappers`, which installs the archive for its
+runner's machine, held to the SHA-256 the project pins beside its
+version, installs each tier's tools with `install`, and runs each tier
+in a job of its own. `forgejo.yml` is the workflow a project copies into
+`.forgejo/workflows/`.

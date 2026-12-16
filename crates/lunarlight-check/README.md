@@ -135,6 +135,15 @@ arm64, linked statically against musl, and for macOS on arm64, as
 the run that built it and its SHA-256 beside it. What it carries, the
 manifest of pins and the kit's scripts, is that commit's.
 
+### Wrappers
+
+A CI with no action of the kit's runs the command from a wrapper in the
+crate's `wrappers/`, which installs the archive released for its
+runner's machine, held to the SHA-256 the project pins, installs the
+tools each tier runs with `install`, and runs the tier in a job of its
+own: `forgejo.yml` is a workflow a project copies into
+`.forgejo/workflows/`.
+
 ### What it found
 
 What a tier found is one `lunarlight-doctor` report: lines on the

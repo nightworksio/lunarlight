@@ -3,9 +3,9 @@
 # packed inside it, built for Linux on x86_64 and arm64, linked statically
 # against musl so it runs in any container, and for macOS on arm64. Each
 # archive carries an attestation of the run that built it and its SHA-256
-# beside it, which the Forgejo and GitLab wrappers pin (ci/). The release
-# is made by this run's own token, so release.yml, which builds what the
-# components' releases attach, does not run for it.
+# beside it, which the wrappers in crates/lunarlight-check/wrappers pin.
+# The release is made by this run's own token, so release.yml, which
+# builds what the components' releases attach, does not run for it.
 #
 # Started by hand, the same is built from the commit chosen and packed,
 # and nothing is released (check-release.sh's DRY_RUN), so a build a
