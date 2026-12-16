@@ -844,7 +844,18 @@ credential is a `Secret`, and nothing prints one.
   lets past, as `App::doctor` is: the text names the routes and how much
   each is asked. It is counted from when the meter started whatever its
   temporality, so a scrape takes nothing an export sends. Any host sends
-  the meter to a collector over OTLP.
+  the meter to a collector over OTLP. On Workers, `moth-workers`'
+  `Analytics`, an `After`, writes each point of a meter of delta points
+  to an Analytics Engine dataset once each event is done: the metric's
+  name its one index, its attributes its blobs, sorted by key, each
+  `key=value`, and a counter's value, or a histogram's count, sum and
+  buckets, its doubles, as `vectors/moth-workers/analytics/` holds it. A
+  cumulative meter is refused, as Analytics Engine sums what it is
+  written, and so is a metric no data point holds, such as a histogram
+  of more than 17 bounds, whose buckets are past a data point's 20
+  doubles: whole, with a line of the console, rather than cut. At most
+  250 points are written in an invocation, and the rest are counted as
+  refused.
 - **An audit log.** Who did what to what, and when: the core's `Audit`,
   behind its `audit` feature, over the store's `Kv`, the host's clock and
   its random bytes. Each entry is written once, with `set_if` and no

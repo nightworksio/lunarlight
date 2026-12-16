@@ -7,7 +7,8 @@
 //! Object, a room of sockets and streams held there, a private room whose
 //! socket and stream open to a bearer token alone, a session kept in D1, and its
 //! health: liveness, readiness over D1, and doctor's report past an
-//! operator's bearer token.
+//! operator's bearer token; and a counter of its own, written to an
+//! Analytics Engine dataset once each request is answered.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -36,14 +37,15 @@ mod worker {
     use lunarlight_moth_workers::durable_object::Reached;
     use lunarlight_moth_workers::files_r2::R2Files;
     use lunarlight_moth_workers::{
-        Connections, Console, Env, Handled, Object, Opened, Said, Socket, Worker, WorkersQueues,
-        WorkersWorkflows, serve,
+        Analytics, Connections, Console, Env, Handled, Object, Opened, Said, Socket, Worker,
+        WorkersQueues, WorkersWorkflows, serve,
     };
     use lunarlight_moth_workflow::{
         self as workflow, AppWorkflows, Attempt, Flow, InstanceId, Started, Steps, Stop, Workflow,
         WorkflowName, Workflows,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
+    use lunarlight_redact::Redactor;
     use lunarlight_schedule::{Cron, Schedule};
     use lunarlight_secret::SecretText;
     use lunarlight_socket::{Received as Heard, WebSocket as _};
@@ -52,12 +54,14 @@ mod worker {
     use lunarlight_testkit::conformance::files_conformance;
     use lunarlight_testkit::hosted::said;
     use lunarlight_token::Keys;
+    use lunarlight_trace::{Counter, Metering, Temporality};
     use send_wrapper::SendWrapper;
 
     /// What the handlers use: the D1 database, the queue it sends to, the
     /// database of the Durable Object `kept`, the workflow of orders with
     /// the Workflow its instances run in, the files of an R2 bucket, and
-    /// the sessions it begins, kept in D1.
+    /// the sessions it begins, kept in D1; and the counter of its requests
+    /// to `/counted`, whose points are written to Analytics Engine.
     struct Notes {
         db: Arc<D1>,
         files: R2Files,
@@ -67,6 +71,8 @@ mod worker {
         flows: WorkersWorkflows,
         sessions: Sessions,
         kv: SessionKv,
+        counted: Counter,
+        analytics: Analytics,
     }
 
     /// A word on a queue.
@@ -174,6 +180,17 @@ mod worker {
 
     async fn flowed(notes: Arc<Notes>) -> Result<String, StatusCode> {
         listed(notes, "SELECT said FROM flowed ORDER BY said").await
+    }
+
+    /// Counts the request, and answers what came of the points written to
+    /// Analytics Engine once each request before it was answered.
+    async fn count(notes: Arc<Notes>) -> String {
+        notes.counted.add(1, [("route", "/counted")]);
+        let written = notes.analytics.written();
+        format!(
+            "written {} refused {} failed {}",
+            written.written, written.refused, written.failed
+        )
     }
 
     async fn hello() -> &'static str {
@@ -505,12 +522,38 @@ mod worker {
             .get("/whoami", whoami)
     }
 
+    /// The application's tables, laid out in `db` as it starts.
+    async fn laid_out(db: Arc<D1>) -> Result<Vec<Answer>, StoreError> {
+        let tables = [
+            "CREATE TABLE IF NOT EXISTS notes (word TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS queued (said TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS fired (name TEXT NOT NULL, due INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS flowed (said TEXT NOT NULL)",
+        ];
+        let statements = tables
+            .into_iter()
+            .map(|table| Statement::change(table, Vec::new()))
+            .collect();
+        db.transaction(statements).await
+    }
+
+    /// The counter of requests to `/counted`, of a meter of delta points,
+    /// and what writes them to the Analytics Engine dataset `METRICS`.
+    fn metered(env: &Env) -> Result<(Counter, Analytics), Box<dyn Error>> {
+        let meter = Metering::new("notes", Redactor::builder().build()?, Temporality::Delta)
+            .start(SystemClock);
+        let analytics = Analytics::new(env.binding("METRICS")?, &meter)?;
+        let counted = meter.counter("notes.counted", "Requests to /counted.", "{request}");
+        Ok((counted, analytics))
+    }
+
     fn build(env: &Env) -> Result<Worker<Notes, Held>, Box<dyn Error>> {
         let db = Arc::new(env.d1("DB")?);
         let queue = QueueName::new("work")?;
         let dead = QueueName::new("dead")?;
         let orders_flow = Flow::new(WorkflowName::new("orders")?);
         let (bearers, sessions, kv) = signing(env, &db)?;
+        let (counted, analytics) = metered(env)?;
         let context = Notes {
             db: Arc::clone(&db),
             files: env.r2("FILES")?,
@@ -520,21 +563,10 @@ mod worker {
             flows: env.workflows("FLOWS")?,
             sessions: sessions.clone(),
             kv: Arc::clone(&kv),
+            counted,
+            analytics: analytics.clone(),
         };
-        let tables = Arc::clone(&db);
-        let made = async move {
-            let tables_of = [
-                "CREATE TABLE IF NOT EXISTS notes (word TEXT NOT NULL)",
-                "CREATE TABLE IF NOT EXISTS queued (said TEXT NOT NULL)",
-                "CREATE TABLE IF NOT EXISTS fired (name TEXT NOT NULL, due INTEGER NOT NULL)",
-                "CREATE TABLE IF NOT EXISTS flowed (said TEXT NOT NULL)",
-            ];
-            let statements = tables_of
-                .into_iter()
-                .map(|table| Statement::change(table, Vec::new()))
-                .collect();
-            tables.transaction(statements).await
-        };
+        let made = laid_out(Arc::clone(&db));
         let worked = {
             let db = Arc::clone(&db);
             move |received: Received<Word>| {
@@ -577,7 +609,9 @@ mod worker {
             .listening(Listening::here(env.var("PORT")?.parse()?))
             .limits(Limits::new().body(16))
             .starting("tables", made)
+            .after(analytics)
             .get("/hello", hello)?
+            .get("/counted", count)?
             .get("/rooms/{room}/hello", room)?
             .post("/notes", note)?
             .get("/notes", notes)?

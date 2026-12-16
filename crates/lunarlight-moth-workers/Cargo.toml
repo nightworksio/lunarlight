@@ -38,6 +38,8 @@ lunarlight-moth-queue.workspace = true
 # The application's workflows, which Cloudflare's Workflows run, and the
 # instances of them a Workflow binding starts.
 lunarlight-moth-workflow.workspace = true
+# A double written as ECMAScript writes it, in a data point's blob.
+lunarlight-json.workspace = true
 # The future of a job's run and of a mark's delivery, boxed.
 lunarlight-port.workspace = true
 # Another system's words, every credential in them withheld, and a secret
@@ -45,6 +47,9 @@ lunarlight-port.workspace = true
 lunarlight-secret.workspace = true
 # The store that keeps the marks of messages done.
 lunarlight-store.workspace = true
+# A meter's metrics, each point written to Analytics Engine as a data
+# point.
+lunarlight-trace.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 # The kit's adapters for a Worker: egress through `fetch` and through
@@ -95,7 +100,14 @@ lunarlight-schedule.workspace = true
 # The example's WebSocket, and the events its stream is handed.
 lunarlight-socket.workspace = true
 lunarlight-sse.workspace = true
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "schedule", "store"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "schedule", "store", "vectors"] }
+# The metrics the tests write as data points, each attribute through a
+# redactor of the rules that ship.
+lunarlight-redact = { workspace = true, features = ["trace"] }
+# The shared vectors' cases, read into the runner's own types, and the
+# answers it writes.
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true

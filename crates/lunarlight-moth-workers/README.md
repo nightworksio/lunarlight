@@ -87,6 +87,8 @@ configuration:
   `cloudflare:sockets`, each held to an egress policy.
 - **Configuration**: `Env::var`, a variable, and `Env::secret`, a
   secret, kept where it cannot be printed.
+- **Metrics**: `Env::binding`, a dataset of Analytics Engine, which
+  `Analytics` writes a meter's points to.
 - **The time and random bytes**: `SystemClock` and `SystemRandom`,
   which `Worker::new` draws each request's id from as well.
 
@@ -135,6 +137,32 @@ answered, `lunarlight_moth::App::afterwards`, is handed to the event's
 that is held, as the platform may evict an isolate once its events are
 done. A Durable Object begins it beside the answer, as an object runs
 until the work it began is done.
+
+## Metrics in Analytics Engine
+
+`Analytics` writes a `lunarlight-trace` meter's points to a dataset of
+Workers Analytics Engine, bound by its name, once each event is done:
+it is an `After`, handed to the application with
+`App::after`, so its work runs through
+the event's `waitUntil`. Analytics Engine sums the points it is
+written, so the meter counts delta points, and `Analytics::new`
+refuses one that counts cumulative ones.
+
+Each point is one data point, as `analytics` lays it out: the
+metric's name its index, its attributes its blobs, sorted by key, each
+`key=value`, and a counter's value, or a histogram's count, sum and
+buckets, its doubles. A metric no data point holds, such as a
+histogram of more than 17 bounds, whose buckets are past the 20
+doubles of a data point, is refused whole, with a line of the console
+that names it, rather than cut; and at most 250 points are written in
+an invocation, as the runtime takes no more. `Analytics::written` counts
+what was written, refused and thrown back.
+
+```rust
+let meter = Metering::new("notes", redactor, Temporality::Delta).start(SystemClock);
+let analytics = Analytics::new(env.binding("METRICS")?, &meter)?;
+let app = App::new(context).metered(&meter, SystemClock).after(analytics);
+```
 
 ## Queues
 

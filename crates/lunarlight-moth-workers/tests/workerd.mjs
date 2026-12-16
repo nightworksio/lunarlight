@@ -6,9 +6,9 @@
 // WebSocket held in the isolate, the same stream answered in its Durable
 // Object, the SQL of the object, and a room of sockets and streams the object
 // holds, each guarded as any request, a room whose socket and stream open to a
-// bearer token alone, a session kept in D1 until its lifetime is up; and its health:
+// bearer token alone, a session kept in D1 until its lifetime is up; its health:
 // liveness, readiness over D1, and doctor's report to an operator's bearer
-// token alone.
+// token alone; and a counter written to an Analytics Engine dataset.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
@@ -89,6 +89,7 @@ try {
       ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
     ],
     d1Databases: ["DB"],
+    analyticsEngineDatasets: { METRICS: { dataset: "metrics" } },
     r2Buckets: ["FILES"],
     durableObjects: { HELD: { className: "Held", useSQLite: true } },
     workflows: { FLOWS: { name: "flows", className: "Flow" } },
@@ -113,6 +114,15 @@ try {
     let answer = await ask("/hello");
     check("a request is answered by the application", answer.status === 200 && (await answer.text()) === "hello from a Worker");
     check("a request is answered with its id", answer.headers.has("x-request-id"));
+
+    // A counter's points, written to Analytics Engine once each request is
+    // answered, through waitUntil: the second request reads what the
+    // first one's work wrote.
+    answer = await ask("/counted");
+    check("a counter is counted before anything was written", (await answer.text()) === "written 0 refused 0 failed 0");
+    await sleep(200);
+    answer = await ask("/counted");
+    check("a counter's point is written to Analytics Engine", (await answer.text()) === "written 1 refused 0 failed 0");
 
     // Liveness and readiness, as a health check answers, which no cache
     // keeps; doctor's report to a bearer token of the operator's alone,
