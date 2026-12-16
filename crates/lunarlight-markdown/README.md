@@ -31,8 +31,8 @@ writes a new value in the field's own style.
   names one, as a site of documents links its pages.
 - `escaped` writes a text as Markdown that shows it as it is, for a
   name or a title put into Markdown a caller writes, and `unescaped`
-  reads its backslash escapes, for a piece of Markdown a caller took out
-  of a document.
+  reads its backslash escapes, for a piece of Markdown a caller took
+  out of a document.
 
 All but `html`'s readers, `escaped` and `unescaped` is the `parse`
 feature's, which is on by default. A program that only reads HTML, in
