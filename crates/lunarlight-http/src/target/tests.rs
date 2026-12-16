@@ -19,6 +19,20 @@ fn a_target_splits_at_its_first_question_mark() {
 }
 
 #[test]
+fn a_debug_shows_the_path_and_withholds_the_query() {
+    let target = Target::read("/cb?code=X&access_token=tok").unwrap();
+    assert_eq!(
+        format!("{target:?}"),
+        r#"Target { path: "/cb", query: Some("[REDACTED]") }"#
+    );
+    let bare = Target::read("/cb").unwrap();
+    assert_eq!(
+        format!("{bare:?}"),
+        r#"Target { path: "/cb", query: None }"#
+    );
+}
+
+#[test]
 fn parameters_keep_their_order_and_their_bytes() {
     let target = Target::read("/a?a=1&&b&c=x=y&").unwrap();
     assert_eq!(

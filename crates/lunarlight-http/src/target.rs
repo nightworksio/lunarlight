@@ -27,7 +27,7 @@ pub const MOST_BYTES: usize = 8000;
 
 /// A request's target in origin form (RFC 9112, section 3.2.1), held to
 /// the normal form, as its bytes arrived.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Target {
     written: String,
     /// Where the path ends: at the `?`, or at the end.
@@ -194,6 +194,17 @@ impl Target {
 impl fmt::Display for Target {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.written)
+    }
+}
+
+/// Its path, and its query withheld: a query may carry a token, as the
+/// `code` of an OAuth callback or an `access_token` does.
+impl fmt::Debug for Target {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Target")
+            .field("path", &self.path())
+            .field("query", &self.query().map(|_| lunarlight_secret::REDACTED))
+            .finish()
     }
 }
 
