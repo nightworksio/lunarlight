@@ -53,6 +53,10 @@ fn a_panic_beside_the_library_reaches_the_hook_it_would_without_it() {
         called(None, || Ok(LunarlightStatus::Done)),
         LunarlightStatus::Done
     );
+    // The library's hook is in place now, and tells no hook of a panic
+    // inside a call, whose payload may quote what the call was lent.
+    assert_eq!(called(None, || panic!("hunter2")), LunarlightStatus::Failed);
+    assert_eq!(TOLD.with(Cell::get), 0);
     assert!(panic::catch_unwind(|| panic!("beside the library")).is_err());
     assert_eq!(TOLD.with(Cell::get), 1);
 }
