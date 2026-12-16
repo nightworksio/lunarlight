@@ -18,6 +18,11 @@ use ReflectionExtension;
  * A file declares the classes of its own component alone, under `Lunarlight\<Component>\` or
  * `Lunarlight\Native\<Component>\`. A component too large for one file has a file for each of its
  * parts, `<component>-<part>.stub.php`, so the name before the dash is the component's.
+ *
+ * A build may leave a component out, or a part of one that a feature of its own adds, and registers
+ * `LUNARLIGHT_<COMPONENT>_VERSION` for each it carries. So the stubs of what the build carries are
+ * held to it, and a class of them implements an interface of a component the build leaves out, and
+ * that interface's methods, only where the build carries that component too.
  */
 final class StubTest extends TestCase
 {
@@ -26,6 +31,9 @@ final class StubTest extends TestCase
 
     /** A class of the extension, its component's name in the first group, as its stub is named. */
     private const string COMPONENT = '/^Lunarlight\\\\(?:Native\\\\)?(\\w+)\\\\/';
+
+    /** The stubs of a part that a feature of its own adds, by the name the build registers it under. */
+    private const array PARTS = ['crypto-pkcs12' => 'CRYPTO_RUSTCRYPTO'];
 
     public function testTheStubsDeclareWhatTheExtensionRegisters(): void
     {
@@ -47,7 +55,7 @@ final class StubTest extends TestCase
                 . ' foreach ($stubs as $stub) { require_once $stub; } $declared = [];'
                 . ' foreach ([...get_declared_classes(), ...get_declared_interfaces()] as $class) {'
                 . ' $reflected = new ReflectionClass($class); if ($reflected->isInternal()) { continue; }'
-                . ' $declared[$class] = [strtok(basename((string) $reflected->getFileName(), ".stub.php"), "-"),'
+                . ' $declared[$class] = [basename((string) $reflected->getFileName(), ".stub.php"),'
                 . ' $of($reflected)]; }'
                 . ' echo json_encode($declared);',
             var_export($declaration, true),
@@ -57,8 +65,10 @@ final class StubTest extends TestCase
         $output = [];
         exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-n', '-r', $script])), $output, $status);
         self::assertSame(0, $status, implode("\n", $output));
-        $declared = json_decode(implode('', $output), true, flags: JSON_THROW_ON_ERROR);
-        self::assertIsArray($declared);
+        $all = json_decode(implode('', $output), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($all);
+        $declared = self::carried($all);
+        self::assertNotSame([], $declared, 'the build carries a component');
 
         $registered = (new ReflectionExtension('lunarlight'))->getClassNames();
         sort($registered);
@@ -70,12 +80,61 @@ final class StubTest extends TestCase
         self::assertInstanceOf(Closure::class, $of);
         foreach ($declared as $class => $stubbed) {
             self::assertIsArray($stubbed);
-            [$component, $declaration] = $stubbed;
-            self::assertIsString($component);
+            [$stub, $declaration] = $stubbed;
+            self::assertIsString($stub);
+            $component = strtok($stub, '-');
             self::assertTrue(class_exists($class) || interface_exists($class), (string) $class);
             self::assertSame($component, $this->component($class), "{$class} is declared in {$component}'s stub");
             self::assertSame($declaration, $of(new ReflectionClass($class)), $class);
         }
+    }
+
+    /**
+     * What the stubs declare that the build carries: each class of a stub of a component or a part
+     * it registers, which implements an interface of a component it leaves out, and that interface's
+     * methods, only where it carries that component too.
+     *
+     * @param array<mixed> $all
+     *
+     * @return array<mixed>
+     */
+    private static function carried(array $all): array
+    {
+        $carried = [];
+        foreach ($all as $class => $stubbed) {
+            self::assertIsArray($stubbed);
+            [$stub, $declaration] = $stubbed;
+            self::assertIsString($stub);
+            self::assertIsArray($declaration);
+            if (!self::registers($stub)) {
+                continue;
+            }
+            self::assertIsArray($declaration['implements']);
+            self::assertIsArray($declaration['methods']);
+            foreach ($declaration['implements'] as $at => $interface) {
+                self::assertIsString($interface);
+                $of = $all[$interface] ?? null;
+                if (!\is_array($of) || !\is_string($of[0]) || self::registers($of[0])) {
+                    continue;
+                }
+                unset($declaration['implements'][$at]);
+                self::assertIsArray($of[1]);
+                self::assertIsArray($of[1]['methods']);
+                $declaration['methods'] = array_diff_key($declaration['methods'], $of[1]['methods']);
+            }
+            $declaration['implements'] = array_values($declaration['implements']);
+            $carried[$class] = [$stub, $declaration];
+        }
+
+        return $carried;
+    }
+
+    /** Whether the build carries the component or the part of one that `stub` is named for. */
+    private static function registers(string $stub): bool
+    {
+        $name = self::PARTS[$stub] ?? strtok($stub, '-');
+
+        return \defined('LUNARLIGHT_' . strtoupper(str_replace('-', '_', (string) $name)) . '_VERSION');
     }
 
     /** The component a class of the extension is of, by its namespace, as its stub is named. */
