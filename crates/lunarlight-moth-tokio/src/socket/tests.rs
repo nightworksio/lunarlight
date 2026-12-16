@@ -182,7 +182,7 @@ async fn a_client_that_answers_a_ping_is_kept() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_message_longer_than_the_route_takes_closes_the_socket_with_1009() {
     let heard = Heard::default();
     let (mut client, _stopping, running) = opened(accepted(8, echoing(&heard)));
@@ -193,7 +193,7 @@ async fn a_message_longer_than_the_route_takes_closes_the_socket_with_1009() {
     assert_eq!(*heard.lock().unwrap(), ["Ok(Closed(1009))"]);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_frame_a_client_did_not_mask_closes_the_socket_with_1002() {
     let heard = Heard::default();
     let (mut client, _stopping, running) = opened(accepted(64, echoing(&heard)));
