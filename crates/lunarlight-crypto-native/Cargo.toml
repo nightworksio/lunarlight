@@ -11,8 +11,8 @@ publish.workspace = true
 
 [features]
 # Each library is a feature, so that a build carries the one it calls:
-# both build C and assembly of their own, which no wasm32 target has a
-# compiler for, and a process that has one of them already, beneath its
+# both build C of their own, AWS-LC's for no wasm32 target and ring's for
+# WASI's too, and a process that has one of them already, beneath its
 # TLS, takes the same here.
 default = ["aws-lc", "ring"]
 # The ports carried out with aws-lc-rs, which links AWS-LC statically.
@@ -25,7 +25,6 @@ ring = ["dep:ring"]
 sha1 = []
 
 [dependencies]
-aws-lc-rs = { workspace = true, optional = true }
 lunarlight-crypto.workspace = true
 # What neither library carries out: ECDSA over the other curve's hash, and
 # ML-DSA, whose signatures are checked and never made; and a key drawn on a
@@ -35,9 +34,19 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519
 lunarlight-rand.workspace = true
 # What is opened is answered as a secret.
 lunarlight-secret.workspace = true
-ring = { workspace = true, optional = true }
 # Zeroing the buffer a value is sealed or opened in.
 zeroize.workspace = true
+
+# AWS-LC builds for no wasm32 target, so there the feature takes nothing
+# and the crate carries no `AwsLc`.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+aws-lc-rs = { workspace = true, optional = true }
+
+# ring builds for WASI, whose source it draws from, and for no other
+# wasm32 target, which has none it reads, so there the feature takes
+# nothing and the crate carries no `Ring`.
+[target.'cfg(any(not(target_family = "wasm"), target_os = "wasi"))'.dependencies]
+ring = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Reading the vectors' bytes.

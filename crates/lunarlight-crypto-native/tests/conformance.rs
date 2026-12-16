@@ -4,7 +4,10 @@
 //! what a first drew passes as well.
 
 #[cfg(test)]
-#[cfg(any(feature = "aws-lc", feature = "ring"))]
+#[cfg(any(
+    all(feature = "aws-lc", not(target_family = "wasm")),
+    all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi"))
+))]
 mod conformance {
     use lunarlight_testkit::FakeRandom;
 
@@ -19,7 +22,7 @@ mod conformance {
         }};
     }
 
-    #[cfg(feature = "ring")]
+    #[cfg(all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi")))]
     #[test]
     fn ring_signs_verifies_and_seals_as_every_implementation_does() {
         use lunarlight_crypto_native::Ring;
@@ -27,7 +30,7 @@ mod conformance {
         twice!(Ring::new(FakeRandom::seeded(7)), sealer_conformance);
     }
 
-    #[cfg(feature = "aws-lc")]
+    #[cfg(all(feature = "aws-lc", not(target_family = "wasm")))]
     #[test]
     fn aws_lc_signs_verifies_and_seals_as_every_implementation_does() {
         use lunarlight_crypto_native::AwsLc;

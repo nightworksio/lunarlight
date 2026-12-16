@@ -2,6 +2,7 @@
 
 use ::ring as lib;
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_rand::{Random, RandomError};
 
 /// How a [`Ring`] shows itself.
 const SHOWN: &str = "Ring";
@@ -21,6 +22,17 @@ pub struct Ring<R> {
 
 /// The implementation the code it shares with aws-lc-rs is written over.
 type Native<R> = Ring<R>;
+
+/// A `Ring` is a source of random bytes too, the one it is made with, so a
+/// caller that signs with it and draws beside it, a token's identifier or a
+/// key's, holds one value rather than the implementation and its source
+/// apart. Each draw is the inner source's, so a test that hands it a
+/// chosen source reads back the bytes it chose.
+impl<R: Random> Random for Ring<R> {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+        self.random().fill(bytes)
+    }
+}
 
 /// The ECDSA key pair the PKCS#8 `der` holds, signing under `algorithm`.
 /// ring blinds the key as it reads it, with bytes from the system.

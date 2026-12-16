@@ -12,7 +12,10 @@
 //! RSA key.
 
 #[cfg(test)]
-#[cfg(any(feature = "aws-lc", feature = "ring"))]
+#[cfg(any(
+    all(feature = "aws-lc", not(target_family = "wasm")),
+    all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi"))
+))]
 mod runner {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
@@ -192,13 +195,13 @@ mod runner {
         assert_eq!(seen.iter().sum::<usize>(), answered_count);
     }
 
-    #[cfg(feature = "ring")]
+    #[cfg(all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi")))]
     #[test]
     fn ring_answers_every_vector_of_the_ports() {
         every_case_of_the_ports(lunarlight_crypto_native::Ring::new);
     }
 
-    #[cfg(feature = "aws-lc")]
+    #[cfg(all(feature = "aws-lc", not(target_family = "wasm")))]
     #[test]
     fn aws_lc_answers_every_vector_of_the_ports() {
         every_case_of_the_ports(lunarlight_crypto_native::AwsLc::new);
@@ -302,7 +305,7 @@ mod runner {
             .map(|bits| usize::try_from(bits.as_u64().unwrap()).unwrap())
     }
 
-    #[cfg(feature = "ring")]
+    #[cfg(all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi")))]
     #[test]
     fn ring_draws_every_key_but_rsa_as_the_vectors_have_it() {
         use lunarlight_crypto_native::Ring;
@@ -315,7 +318,7 @@ mod runner {
         });
     }
 
-    #[cfg(feature = "aws-lc")]
+    #[cfg(all(feature = "aws-lc", not(target_family = "wasm")))]
     #[test]
     fn aws_lc_draws_every_key_as_the_vectors_have_it() {
         use lunarlight_crypto_native::AwsLc;

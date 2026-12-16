@@ -5,7 +5,10 @@
 //! is written.
 
 #[cfg(test)]
-#[cfg(any(feature = "aws-lc", feature = "ring"))]
+#[cfg(any(
+    all(feature = "aws-lc", not(target_family = "wasm")),
+    all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi"))
+))]
 mod native {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
@@ -96,28 +99,44 @@ mod native {
         }};
     }
 
-    #[cfg(feature = "ring")]
+    #[cfg(all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi")))]
     #[test]
     fn ring_reads_an_ed25519_key_from_its_seed_as_the_crypto_crate_does() {
         use lunarlight_crypto_native::Ring;
         ed25519_read_alike!(Ring);
     }
 
-    #[cfg(feature = "aws-lc")]
+    #[cfg(all(feature = "aws-lc", not(target_family = "wasm")))]
     #[test]
     fn aws_lc_reads_an_ed25519_key_from_its_seed_as_the_crypto_crate_does() {
         use lunarlight_crypto_native::AwsLc;
         ed25519_read_alike!(AwsLc);
     }
 
-    #[cfg(feature = "ring")]
+    #[cfg(all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi")))]
     #[test]
     fn ring_verifies_alone_shows_its_name_and_seals_nothing_with_no_nonce() {
         use lunarlight_crypto_native::Ring;
         its_own!(Ring, "Ring");
     }
 
-    #[cfg(feature = "aws-lc")]
+    #[cfg(all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi")))]
+    #[test]
+    fn ring_hands_out_the_bytes_its_source_draws() {
+        use lunarlight_crypto_native::Ring;
+        use lunarlight_rand::Random;
+
+        let ring = Ring::new(FakeRandom::of([1, 2, 3, 4, 5]));
+        let mut drawn = [0; 2];
+        assert_eq!(ring.fill(&mut drawn), Ok(()));
+        assert_eq!(drawn, [1, 2]);
+        assert_eq!(ring.bytes(3), Ok(vec![3, 4, 5]));
+        assert_eq!(ring.bytes(1).unwrap_err().kind(), "unavailable");
+        let source: &dyn Random = &ring;
+        assert_eq!(source.bytes(0), Ok(Vec::new()));
+    }
+
+    #[cfg(all(feature = "aws-lc", not(target_family = "wasm")))]
     #[test]
     fn aws_lc_verifies_alone_shows_its_name_and_seals_nothing_with_no_nonce() {
         use lunarlight_crypto_native::AwsLc;
