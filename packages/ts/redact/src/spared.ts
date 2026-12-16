@@ -10,7 +10,7 @@
 // an exact one the caller passes, left where it stands alone and nowhere else. A known value is
 // taken within a reference still: one that is held is a secret, whatever it is written beside.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { anyOf, has, isBlank, members } from './bytes.ts';
 import { Exact } from './exact.ts';
@@ -110,7 +110,7 @@ export function withScheme(text: Uint8Array, [start]: Range): number {
     }
     // A scheme is a word of its own: `9Bearer`, as `XBearer`, is none.
     const isAlone = !isDigit(text[word - 1]);
-    const scheme = String.fromCharCode(...text.subarray(word, spaced)).toLowerCase();
+    const scheme = lower(String.fromCharCode(...text.subarray(word, spaced)));
     return isAlone && ONE_WORD.includes(scheme) ? word : start;
 }
 
