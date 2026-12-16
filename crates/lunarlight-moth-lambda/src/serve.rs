@@ -28,8 +28,9 @@ pub type LambdaHost = Host<Client, SystemClock, SystemRandom>;
 /// failed.
 pub const UNSTARTED: &str = "Moth.Unstarted";
 
-/// The longest a request to the runtime API waits: as long as Lambda lets
-/// an invocation run. The request for the next invocation waits until
+/// The longest a request to the runtime API waits, and the longest it
+/// waits with nothing coming back: as long as Lambda lets an invocation
+/// run. The request for the next invocation is answered nothing until
 /// there is one, and one that timed out is asked again.
 const WAITED: Timeout = Timeout::seconds::<900>();
 
@@ -95,6 +96,7 @@ where
     // connections are made on.
     let entered = executor.enter();
     let waiting = Policy {
+        idle: WAITED,
         total: WAITED,
         ..Policy::STANDARD
     };
