@@ -34,8 +34,9 @@ function bytes(text: string, at: number): number {
  *
  * A `table` {@link TomlValue} is a table, and a list of tables an array of tables: where a header
  * can open it, set or added as a section of its own, and in braces anywhere else, as
- * {@link TomlValue} says. A table set over one the file has keeps its header and its place, and its
- * keys are written into it one after another, as {@link Toml.insert} writes a key.
+ * {@link TomlValue} says; an `inline` one is a table in braces wherever it goes,
+ * `token = { secret = "NAME" }`. A table set over one the file has keeps its header and its place,
+ * and its keys are written into it one after another, as {@link Toml.insert} writes a key.
  *
  * A key the file does not have is added where a person would write it:
  *
@@ -131,8 +132,8 @@ export class Toml {
      * written into it: the table is cleared as {@link Toml.clear} clears it, its header and its
      * place kept, and each key of the value inserted in its order. Any other value set over such a
      * table, which no value is written over, takes it out as {@link Toml.remove} does, and adds the
-     * key as {@link Toml.put} adds it. An inline table is a value like any other, written over in
-     * braces.
+     * key as {@link Toml.put} adds it, an `inline` table among them, which is written in braces on
+     * its key's line. An inline table is a value like any other, written over in braces.
      *
      * @throws {ConfigError} `no_path` where the file has no value at `path`, and for the empty path,
      * the file's own table; `mismatch` where it steps into a value of another kind, or names an item
@@ -378,7 +379,7 @@ export class Toml {
      *
      * @throws {ConfigError} as {@link Toml.set} where the path steps into a value of another kind,
      * and `mismatch` where it names a value that is no array, or an array of tables and `value` is
-     * no table.
+     * no `table`, an `inline` one among them, which no array of tables holds.
      */
     push(path: readonly string[], value: TomlValue): void {
         const document = this.#document;

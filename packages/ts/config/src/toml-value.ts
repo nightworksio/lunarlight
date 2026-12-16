@@ -4,7 +4,7 @@
 import { LEAST_I64, MOST_I64, upperHex } from '@nightworksio/lunarlight-bytes';
 
 /** The kinds of a {@link TomlValue}, by the names every language gives them. */
-export type TomlKind = 'text' | 'integer' | 'bool' | 'list' | 'table';
+export type TomlKind = 'text' | 'integer' | 'bool' | 'list' | 'table' | 'inline';
 
 /**
  * A value a TOML file holds, of a type every language reads the same way: text, an integer that
@@ -13,7 +13,9 @@ export type TomlKind = 'text' | 'integer' | 'bool' | 'list' | 'table';
  *
  * Where a header can open it, a table set into a file is written as a section of its own, `[a.b]`
  * and its keys' lines, and a list of tables as an array of tables, `[[a.b]]` for each item;
- * anywhere else, in an inline table or an array, in braces.
+ * anywhere else, in an inline table or an array, in braces. An `inline` table is written in braces
+ * wherever it goes, `token = { secret = "NAME" }`, and a list of them is an array, never an array
+ * of tables. A table read from a file is always a `table`, however the file writes it.
  *
  * A float has no one spelling in every language, and a date or a time is held differently by each
  * reader, so neither is one: reading one answers nothing, and a caller that sets one writes it as
@@ -21,7 +23,7 @@ export type TomlKind = 'text' | 'integer' | 'bool' | 'list' | 'table';
  * serialisation shows it.
  */
 export class TomlValue {
-    /** `text`, `integer`, `bool`, `list` or `table`. */
+    /** `text`, `integer`, `bool`, `list`, `table` or `inline`. */
     readonly kind: TomlKind;
     /** What it holds: a list's items, each of which keeps what it holds to itself. */
     readonly #held: string | bigint | boolean | readonly TomlValue[];
@@ -74,6 +76,25 @@ export class TomlValue {
         );
     }
 
+    /**
+     * A table written in braces wherever it is set, `{ key = value }`, on the line of its key or
+     * within the value that holds it: a table its author keeps on one line, such as
+     * `token = { secret = "NAME" }`, or a list of them, which is an array and never an array of
+     * tables.
+     *
+     * It is how a table is written, and says what a `table` of the same keys says: the two are
+     * {@link TomlValue.equals}, a file is never read as one, an inline table the file writes being a
+     * `table` like any other, and one set over a table that already holds its keys leaves that table
+     * as it is written.
+     */
+    static inline(entries: readonly (readonly [string, TomlValue])[]): TomlValue {
+        return new TomlValue(
+            'inline',
+            [],
+            entries.map(([key, value]) => [key, value] as const),
+        );
+    }
+
     /** The text of a `text` value; `undefined` for any other. */
     said(): string | undefined {
         return typeof this.#held === 'string' ? this.#held : undefined;
@@ -94,18 +115,21 @@ export class TomlValue {
         return typeof this.#held === 'object' ? [...this.#held] : [];
     }
 
-    /** The keys of a table, each with its value, in their order; none for any other value. */
+    /** The keys of a table or an inline one, each with its value, in their order; none for any other value. */
     entries(): [string, TomlValue][] {
         return this.#entries.map(([key, value]) => [key, value]);
     }
 
-    /** Whether `other` is the same value: of the same kind, holding the same, a table's keys in the same order. */
+    /**
+     * Whether `other` is the same value: of the same kind, holding the same, a table's keys in the
+     * same order, written in braces or not.
+     */
     equals(other: TomlValue): boolean {
         const [mine, theirs] = [this.items(), other.items()];
         const [keys, others] = [this.#entries, other.#entries];
         return (
-            this.kind === other.kind &&
-            (this.kind === 'list' || this.kind === 'table' || this.#held === other.#held) &&
+            this.#form() === other.#form() &&
+            (typeof this.#held === 'object' || this.#held === other.#held) &&
             mine.length === theirs.length &&
             mine.every((item, index) => theirs[index]?.equals(item) === true) &&
             keys.length === others.length &&
@@ -116,10 +140,15 @@ export class TomlValue {
         );
     }
 
+    /** The kind a value is told by in {@link TomlValue.equals}: a table's for an inline one. */
+    #form(): TomlKind {
+        return this.kind === 'inline' ? 'table' : this.kind;
+    }
+
     /**
      * @internal Whether the value is written as sections of its own where a header can open it: a
      * table, or a list that holds tables and nothing else, which is an array of tables. An empty
-     * list is an array.
+     * list is an array, and so is a list that holds an `inline` table.
      */
     sectioned(): boolean {
         // Only a list holds items.
@@ -161,9 +190,9 @@ export class TomlValue {
             return [twice[0]];
         }
         const within: [string, TomlValue][] =
-            this.kind === 'table'
-                ? this.entries()
-                : this.items().map((item, index) => [String(index), item]);
+            this.kind === 'list'
+                ? this.items().map((item, index) => [String(index), item])
+                : this.entries();
         for (const [step, item] of within) {
             const steps = item.repeated();
             if (steps !== undefined) {
@@ -188,7 +217,7 @@ export class TomlValue {
         if (typeof held === 'string') {
             return literal && !/['\0-\b\n-\u001F\u007F]/u.test(held) ? `'${held}'` : quoted(held);
         }
-        if (this.kind === 'table') {
+        if (this.kind === 'table' || this.kind === 'inline') {
             const entries = this.#entries.map(
                 ([step, item]) => `${key(step)} = ${item.written(false)}`,
             );

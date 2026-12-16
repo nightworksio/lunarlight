@@ -243,8 +243,12 @@ function tomlShown(value: TomlValue): unknown {
         case 'bool':
             return { bool: value.flag() };
         case 'table':
+        case 'inline':
             return {
-                table: value.entries().map(([key, item]) => ({ key, value: tomlShown(item) })),
+                [value.kind]: value.entries().map(([key, item]) => ({
+                    key,
+                    value: tomlShown(item),
+                })),
             };
         default:
             return { list: value.items().map(tomlShown) };
@@ -254,7 +258,8 @@ function tomlShown(value: TomlValue): unknown {
 /** The TOML value a vector writes. */
 function tomlTyped(json: unknown): TomlValue {
     const [kind, held] =
-        Object.entries(fields(json, ['text', 'integer', 'bool', 'list', 'table']))[0] ?? [];
+        Object.entries(fields(json, ['text', 'integer', 'bool', 'list', 'table', 'inline']))[0] ??
+        [];
     switch (kind) {
         case 'text':
             return TomlValue.text(text(held));
@@ -265,12 +270,13 @@ function tomlTyped(json: unknown): TomlValue {
         case 'list':
             return TomlValue.list(list(held).map(tomlTyped));
         case 'table':
-            return TomlValue.table(
-                list(held).map((entry) => {
-                    const { key, value } = fields(entry, ['key', 'value']);
-                    return [text(key), tomlTyped(value)] as const;
-                }),
-            );
+        case 'inline': {
+            const entries = list(held).map((entry) => {
+                const { key, value } = fields(entry, ['key', 'value']);
+                return [text(key), tomlTyped(value)] as const;
+            });
+            return kind === 'table' ? TomlValue.table(entries) : TomlValue.inline(entries);
+        }
         default:
             throw new TypeError(`no TOML value ${String(kind)}`);
     }
