@@ -30,6 +30,7 @@ use std::net::{IpAddr, Ipv6Addr};
 use lunarlight_http::HostName;
 use lunarlight_http::base::bracketed;
 use lunarlight_http::host::Fault;
+use lunarlight_idna::Options;
 use lunarlight_url::Host;
 
 /// What is wrong with an entry of a list of hosts or of origins.
@@ -47,6 +48,11 @@ pub enum EntryFault {
     /// to 255 with no zero before a digit, or IPv6 text as RFC 4291 writes
     /// it, in brackets or without.
     Address,
+    /// The host is a host name with an A-label that writes no name UTS #46
+    /// takes, such as `xn--a`. The URL Standard reads such a label as
+    /// written, and browsers, Node and the Rust clients read it through
+    /// UTS #46 and refuse it, so no request reaches the host.
+    Unreached,
     /// The entry of a list of origins is not an origin on its own: it is
     /// not an `http` or `https` URL with a host, or carries a user, a path,
     /// a query or a fragment.
@@ -62,6 +68,7 @@ impl EntryFault {
         match self {
             Self::Name(fault) => fault.kind(),
             Self::Address => "address",
+            Self::Unreached => "unreached",
             Self::Origin => "not_an_origin",
         }
     }
@@ -74,6 +81,7 @@ impl fmt::Display for EntryFault {
         match self {
             Self::Name(fault) => fmt::Display::fmt(fault, f),
             Self::Address => f.write_str("the host is not written as an address is"),
+            Self::Unreached => f.write_str("the host has an A-label no client reaches"),
             Self::Origin => {
                 f.write_str("the entry is not a scheme and a host, with any port, on their own")
             }
@@ -132,10 +140,21 @@ pub(crate) fn host(host: &str) -> Result<String, Misread> {
         return Ok(address.to_string());
     }
     match HostName::new(host) {
-        // A URL reads a name of ASCII alone as itself in lower case, an
-        // A-label among it, so the name a request is sent to is the one
-        // listed.
-        Ok(name) => Ok(name.folded()),
+        Ok(name) => {
+            // The grammar takes an A-label as written, and so does the URL
+            // Standard. Browsers, Node and the Rust clients read the name
+            // through UTS #46 as a browser does, which refuses an A-label
+            // that writes no name it takes: a name it does not give back as
+            // written is one no request reaches, so it is refused rather
+            // than listed.
+            let folded = name.folded();
+            let reached = lunarlight_idna::to_ascii(&folded, Options::new());
+            if reached.as_deref() == Ok(folded.as_str()) {
+                Ok(folded)
+            } else {
+                Err((EntryFault::Unreached, 0))
+            }
+        }
         // What is bracketed, ends in a number or is read by a URL as an
         // address was meant as one, and is refused as an address is, so
         // its owner reads that it is the spelling that is wrong.
@@ -269,14 +288,17 @@ mod tests {
         ] {
             assert_eq!(host(address), Err((EntryFault::Address, 0)), "{address:?}");
         }
-        // An A-label is read as written, as a URL reads it, whether or not
-        // it decodes.
-        for (label, listed) in [
-            ("xn--a.example", "xn--a.example"),
-            ("api.XN--A", "api.xn--a"),
-        ] {
-            assert_eq!(host(label).as_deref(), Ok(listed), "{label:?}");
+        for unreached in ["xn--a.example", "api.XN--A"] {
+            assert_eq!(
+                host(unreached),
+                Err((EntryFault::Unreached, 0)),
+                "{unreached:?}"
+            );
         }
+        assert_eq!(
+            host("XN--BCHER-KVA.example").as_deref(),
+            Ok("xn--bcher-kva.example")
+        );
     }
 
     #[test]
@@ -291,6 +313,11 @@ mod tests {
                 EntryFault::Address,
                 "address",
                 "the host is not written as an address is",
+            ),
+            (
+                EntryFault::Unreached,
+                "unreached",
+                "the host has an A-label no client reaches",
             ),
             (
                 EntryFault::Origin,

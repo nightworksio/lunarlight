@@ -123,6 +123,7 @@ fn an_origin_s_host_is_listed_only_as_dns_writes_it() {
         ("https://127.1", "address", 8),
         ("http://0x7f000001:8080", "address", 7),
         ("https://[2000::00007]", "address", 8),
+        ("https://xn--a.example", "unreached", 8),
     ] {
         assert_eq!(
             refused(["https://api.example", entry]),

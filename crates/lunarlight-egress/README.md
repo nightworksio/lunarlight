@@ -38,7 +38,10 @@ What is here:
 - `Origins`, the other origins one request may be redirected to, sent
   through `Egress::following` as a `Following`.
 - `NotAHost` and `NotAnOrigin`, an entry of either list that is
-  refused, with the `EntryFault` that says what is wrong with it.
+  refused, with the `EntryFault` that says what is wrong with it. A
+  host on either list is one every client reaches: an A-label that
+  writes no name UTS #46 takes, such as `xn--a`, is refused, as
+  browsers, Node and the Rust clients refuse it.
 - `Unkept` and `NoResolver`, for a host that looks names up itself,
   and so keeps less of a policy, with what every adapter for such a host
   says alike: `held_to_addresses`, the request or the connection it
