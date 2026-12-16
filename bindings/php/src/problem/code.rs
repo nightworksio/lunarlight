@@ -13,7 +13,7 @@ use crate::thrown::made_by_factories;
 /// Every declaration PHP made, each kept once for the life of the process,
 /// as the crate holds a code's: declaring the same code again finds it, so
 /// a process that declares its codes on every request keeps one of each.
-static DECLARED: Mutex<Vec<&'static Declaration>> = Mutex::new(Vec::new());
+static DECLARED: Mutex<Vec<&Declaration>> = Mutex::new(Vec::new());
 
 /// A kind of problem, with everything published about it: its status, its
 /// severity, what a process that ends on it exits with, its title, its docs
