@@ -13,13 +13,16 @@ lists no outside crate.
 
 ## A route's types
 
-A handler reads its body and answers through extractors of any type,
-and the core keeps no word of which. So an application says it: each
-type a route reads or answers with implements `Typed`, its name and
-its JSON Schema, written by hand as Moth has no procedural macro, and
-each route a client calls is described, after it is added, as an
-`Operation`: its name, its method and template, the parameters of its
-query, the type of its body, and its status and type of success.
+A handler reads its body and answers through extractors of any type, and
+the core keeps no word of which.
+
+So an application says it: each type a route reads or answers with
+implements `Typed`, its name and its JSON Schema, written by hand as
+Moth has no procedural macro, and each route a client calls is
+described, after it is added, as an `Operation`: its name, its method
+and template, the parameters of its query, the type of its body, and its
+status and type of success.
+
 `AppContract::describe` holds the description to a route the
 application has, and keeps it in the application's `Contract`.
 
