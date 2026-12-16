@@ -21,7 +21,9 @@
 //! such as `printer.local` is refused unasked; and `own` this host's own
 //! addresses, which no connection leads back to however the rest is
 //! judged. Each may be left out for the policy's default: `only`, any
-//! host, `refused`, none.
+//! host, `refused`, none. A policy's timeouts, its connect, its idle and
+//! any total, are not written: they hold a connection or a request that is
+//! made, which the host makes, and the check judges only where it may be.
 //!
 //! A connection is judged as a dial, `{ "host", "port", "tls", "held" }`,
 //! or as a WebSocket's handshake, `{ "url", "headers", "cleartext",
