@@ -73,22 +73,27 @@ With the `seal` feature, off by default as well, `Sealed` is a `Kv` over
 another whose values are sealed through `lunarlight-crypto` before they
 reach it, each bound to the key it is kept under.
 
-With the `lease` feature, off by default too, `Lease` is a lock held for
-a while at one key of a `Kv`, for work that outlives a process: one
-runner holds it at a time, renews it while its work goes on, and releases
-it, and a lease its holder left past its time is taken over, with the
-lapse counted, so the runner that takes up the work knows a runner
-stopped in it, and how many did. `Leases` keeps the leases of one kind
-of work under a prefix and finds those that lapsed. Its time is read
-through `lunarlight-clock`.
+With the `lease` feature, off by default too, `Lease` is a lock held
+for a while at one key of a `Kv`, for work that outlives a process.
+
+One runner holds it at a time, renews it while its work goes on, and
+releases it, and a lease its holder left past its time is taken over,
+with the lapse counted, so the runner that takes up the work knows a
+runner stopped in it, and how many did.
+
+`Leases` keeps the leases of one kind of work under a prefix and finds
+those that lapsed. Its time is read through `lunarlight-clock`.
 
 With the `limit` feature, off by default too, `Limiter` holds requests
 coming in to chained `Limit`s, each a token bucket of
-`lunarlight-backoff`'s or a fixed `Window` per subject kept at a key of
-a `Kv`, so the isolates of one service that share no memory share each
-count. A request goes where every limit lets it, and one refused costs
-nothing; the `Verdict` says how many are left, how long to wait, and
-whether a window's refusal is its first, so a caller logs once a window.
+`lunarlight-backoff`'s or a fixed `Window` per subject kept at a key
+of a `Kv`, so the isolates of one service that share no memory share
+each count.
+
+A request goes where every limit lets it, and one refused costs nothing;
+the `Verdict` says how many are left, how long to wait, and whether a
+window's refusal is its first, so a caller logs once a window.
+
 A window starts at a whole multiple of its length or at a subject's
 first request (`Starts`), and a caller that keeps a window's `Tally`
 in a record of its own steps it with `Tally::take`, the step the
@@ -100,13 +105,17 @@ keys of that one, no more than a piece's bytes at each, behind a head that
 a write is conditional on, and read back whole. Each generation of pieces
 is drawn through `lunarlight-rand`.
 
-The backends are crates of their own, `lunarlight-store-<backend>`, so that
-a runtime stays out of this one, and each passes the suite `lunarlight-testkit`
-has for its port. Those behind a JavaScript binding share what they have in
-common through `lunarlight-store-js`. Every SQL backend is a key-value one
-as well, through `SqlKv`. There are no tables here but the one
-`migrate` keeps its record in and the one `SqlKv` keeps its values in:
-the others belong to the application.
+The backends are crates of their own, `lunarlight-store-<backend>`, so
+that a runtime stays out of this one, and each passes the suite
+`lunarlight-testkit` has for its port.
+
+Those behind a JavaScript binding share what they have in common through
+`lunarlight-store-js`. Every SQL backend is a key-value one as well,
+through `SqlKv`.
+
+There are no tables here but the one `migrate` keeps its record in and
+the one `SqlKv` keeps its values in: the others belong to the
+application.
 
 ## Lunarlight
 
