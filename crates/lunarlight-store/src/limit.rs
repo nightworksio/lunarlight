@@ -379,7 +379,9 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
                 }
             };
             if !judged.admitted {
-                let mut refused = (place, judged);
+                // The refusal that names the verdict, with the limit and
+                // the subject its mark is made at.
+                let mut refused = (place, judged, *limit, *subject);
                 let rest = chain.get(place.saturating_add(1)..).unwrap_or_default();
                 for (after, (limit, subject)) in (place.saturating_add(1)..).zip(rest) {
                     // A limit the store cannot read now does not undo the
@@ -388,15 +390,13 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
                         continue;
                     };
                     if !peeked.admitted && longer(peeked.wait, refused.1.wait) {
-                        refused = (after, peeked);
+                        refused = (after, peeked, *limit, *subject);
                     }
                 }
                 self.give_back(chain, &took, cost).await;
-                let (named, judged) = refused;
+                let (named, judged, limit, subject) = refused;
                 let mut refused = Verdict::of(named, judged);
-                if let Some((limit, subject)) = chain.get(named) {
-                    refused.first = self.mark(limit, subject, now, cost).await;
-                }
+                refused.first = self.mark(limit, subject, now, cost).await;
                 return Ok(refused);
             }
             took.push(taken);
