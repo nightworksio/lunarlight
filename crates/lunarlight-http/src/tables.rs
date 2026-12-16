@@ -23,23 +23,36 @@ use crate::{
     media, session, target,
 };
 
+/// Every variant of the enum `$kind`, in the order listed, each with what
+/// it holds. The list is matched too, with no wildcard, so a variant added
+/// to the enum fails to build here until it has its place in the table,
+/// where the twins would otherwise never learn of it.
+macro_rules! every {
+    (
+        $kind:ident:
+        $($variant:ident $(($($held:expr),*))? $({ $($field:ident: $value:expr),* })?),+ $(,)?
+    ) => {{
+        fn listed(kind: $kind) -> $kind {
+            match kind {
+                $($kind::$variant { .. })|+ => kind,
+            }
+        }
+        [$($kind::$variant $(($($held),*))? $({ $($field: $value),* })?),+].map(listed)
+    }};
+}
+
 #[test]
 fn the_tables_are_the_constants() {
-    let credentials = [CredentialKind::Empty, CredentialKind::Character].map(CredentialKind::name);
-    let forms = [FormKind::TooLong, FormKind::TooMany, FormKind::Repeated].map(FormKind::name);
-    let headers = [HeaderKind::Name, HeaderKind::Value].map(HeaderKind::name);
-    let not_here = [NotHereKind::Host, NotHereKind::Origin].map(NotHereKind::name);
-    let percent = [PercentKind::Escape, PercentKind::Text].map(PercentKind::name);
-    let forwarding = [Forwarding::Forwarded, Forwarding::XForwardedFor].map(Forwarding::name);
-    let methods = [
-        Method::Get,
-        Method::Head,
-        Method::Post,
-        Method::Put,
-        Method::Patch,
-        Method::Delete,
-    ]
-    .map(Method::as_str);
+    let credentials = every!(CredentialKind: Empty, Character).map(CredentialKind::name);
+    let forms = every!(FormKind: TooLong, TooMany, Repeated).map(FormKind::name);
+    let headers = every!(HeaderKind: Name, Value).map(HeaderKind::name);
+    let not_here = every!(NotHereKind: Host, Origin).map(NotHereKind::name);
+    let percent = every!(PercentKind: Escape, Text).map(PercentKind::name);
+    let forwarding = every!(Forwarding: Forwarded, XForwardedFor).map(Forwarding::name);
+    // `ALL` is public, so it is held to the list that names every kind.
+    let unanswered = every!(UnansweredKind: Unsendable, Refused, Unconnected, Broken, TimedOut);
+    assert_eq!(UnansweredKind::ALL, unanswered);
+    let methods = every!(Method: Get, Head, Post, Put, Patch, Delete).map(Method::as_str);
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "AUTHORIZATION": {
@@ -48,7 +61,7 @@ fn the_tables_are_the_constants() {
             },
             "BASE": base(),
             "CALL": {
-                "KINDS": ([CallKind::Status, CallKind::TooLong, CallKind::NotJson].map(CallKind::name)),
+                "KINDS": (every!(CallKind: Status, TooLong, NotJson).map(CallKind::name)),
                 "MOST_SAID": call::MOST_SAID,
             },
             "COOKIE": cookie(),
@@ -78,13 +91,13 @@ fn the_tables_are_the_constants() {
             "REQUEST": { "MOST": Request::MOST },
             "SESSION": {
                 "HANDED": session::HANDED,
-                "KINDS": ([SessionKind::Refused, SessionKind::Unopened].map(SessionKind::name)),
+                "KINDS": (every!(SessionKind: Refused, Unopened).map(SessionKind::name)),
                 "SIGNED_OUT": session::SIGNED_OUT,
             },
             "STRUCTURED": structured(),
             "TARGET": target(),
             "TEMPLATE": template(),
-            "UNANSWERED_KINDS": UnansweredKind::ALL.map(UnansweredKind::name),
+            "UNANSWERED_KINDS": unanswered.map(UnansweredKind::name),
         }))
         .unwrap();
 }
@@ -92,24 +105,16 @@ fn the_tables_are_the_constants() {
 /// A base's kinds of fault, an authority's and the name of a URL a service
 /// led to.
 fn base() -> Value {
-    let kinds = [
-        BaseFault::Character,
-        BaseFault::Scheme,
-        BaseFault::Plain,
-        BaseFault::Login,
-        BaseFault::Host,
-        BaseFault::Query,
-        BaseFault::Fragment,
-    ]
-    .map(BaseFault::kind);
-    let authority = [AuthorityError::Host, AuthorityError::Port].map(AuthorityError::kind);
+    let kinds = every!(BaseFault: Character, Scheme, Plain, Login, Host, Query, Fragment)
+        .map(BaseFault::kind);
+    let authority = every!(AuthorityError: Host, Port).map(AuthorityError::kind);
     json!({ "AUTHORITY_KINDS": authority, "KINDS": kinds, "LED": base::LED })
 }
 
 /// A cookie's bounds, its kinds of fault and how `SameSite` is written.
 fn cookie() -> Value {
-    let kinds = [CookieKind::Name, CookieKind::Value, CookieKind::Attribute].map(CookieKind::name);
-    let same_site = [SameSite::Strict, SameSite::Lax, SameSite::None].map(SameSite::written);
+    let kinds = every!(CookieKind: Name, Value, Attribute).map(CookieKind::name);
+    let same_site = every!(SameSite: Strict, Lax, None).map(SameSite::written);
     json!({
         "KINDS": kinds,
         "MOST_BYTES": cookie::MOST_BYTES,
@@ -121,16 +126,9 @@ fn cookie() -> Value {
 
 /// A host name's bounds and its kinds of fault.
 fn host() -> Value {
-    let kinds = [
-        HostFault::Empty,
-        HostFault::TooLong,
-        HostFault::EmptyLabel,
-        HostFault::LabelTooLong,
-        HostFault::Character,
-        HostFault::Hyphen,
-        HostFault::Numeric,
-    ]
-    .map(HostFault::kind);
+    let kinds =
+        every!(HostFault: Empty, TooLong, EmptyLabel, LabelTooLong, Character, Hyphen, Numeric)
+            .map(HostFault::kind);
     json!({
         "KINDS": kinds,
         "MOST_BYTES": host::MOST_BYTES,
@@ -140,12 +138,7 @@ fn host() -> Value {
 
 /// An idempotency key's header, its bound and its kinds of fault.
 fn idempotency() -> Value {
-    let kinds = [
-        IdempotencyKeyKind::Empty,
-        IdempotencyKeyKind::TooLong,
-        IdempotencyKeyKind::Character,
-    ]
-    .map(IdempotencyKeyKind::name);
+    let kinds = every!(IdempotencyKeyKind: Empty, TooLong, Character).map(IdempotencyKeyKind::name);
     json!({
         "HEADER": idempotency::HEADER,
         "KINDS": kinds,
@@ -155,19 +148,19 @@ fn idempotency() -> Value {
 
 /// What a jar keeps by, how many, and why it keeps a cookie not.
 fn jar() -> Value {
-    let kinds = [
-        JarKind::Url,
-        JarKind::Character,
-        JarKind::TooLong,
-        JarKind::Domain,
-        JarKind::PublicSuffix,
-        JarKind::Secure,
-        JarKind::Overwrite,
-        JarKind::SameSite,
-        JarKind::Prefix,
-    ]
+    let kinds = every!(JarKind:
+        Url,
+        Character,
+        TooLong,
+        Domain,
+        PublicSuffix,
+        Secure,
+        Overwrite,
+        SameSite,
+        Prefix,
+    )
     .map(JarKind::name);
-    let scopes = [Scope::Origin, Scope::Host].map(Scope::name);
+    let scopes = every!(Scope: Origin, Host).map(Scope::name);
     json!({
         "KINDS": kinds,
         "PER_KEY": jar::PER_KEY,
@@ -178,7 +171,7 @@ fn jar() -> Value {
 
 /// The bounds of links and their kinds of fault.
 fn link() -> Value {
-    let kinds = [LinkError::TooLong, LinkError::TooMany, LinkError::Malformed].map(LinkError::kind);
+    let kinds = every!(LinkError: TooLong, TooMany, Malformed).map(LinkError::kind);
     json!({
         "KINDS": kinds,
         "MOST_BYTES": link::MOST_BYTES,
@@ -190,12 +183,20 @@ fn link() -> Value {
 /// Why the next page a response names is not followed, and why one read
 /// as written is not taken.
 fn next_page() -> Value {
-    let links = [LinkError::TooLong, LinkError::TooMany, LinkError::Malformed];
-    let kinds = links.map(|refused| NextPageError::Links(refused).kind());
-    let elsewhere = NextPageError::Elsewhere(None).kind();
-    let untaken = [Untaken::Unreadable, Untaken::Elsewhere(None)];
+    // A reason is one for each fault of the links, and one more for a page
+    // elsewhere; the match names each of its own with no wildcard, as
+    // `every!` does.
+    let kinds: Vec<_> = every!(LinkError: TooLong, TooMany, Malformed)
+        .map(NextPageError::Links)
+        .into_iter()
+        .chain([NextPageError::Elsewhere(None)])
+        .map(|reason| match reason {
+            NextPageError::Links(_) | NextPageError::Elsewhere(_) => reason.kind(),
+        })
+        .collect();
+    let untaken = every!(Untaken: Unreadable, Elsewhere(None));
     json!({
-        "KINDS": ([kinds.as_slice(), &[elsewhere]].concat()),
+        "KINDS": kinds,
         "UNTAKEN": untaken.iter().map(Untaken::kind).collect::<Vec<_>>(),
     })
 }
@@ -203,80 +204,62 @@ fn next_page() -> Value {
 /// How many ranges a `Range` asks for, why one is not read, and why a
 /// part that came back is not the one asked for.
 fn range() -> Value {
-    let kinds = [
-        ByteRangeKind::Unit,
-        ByteRangeKind::Malformed,
-        ByteRangeKind::Number,
-        ByteRangeKind::Backwards,
-        ByteRangeKind::Beyond,
-        ByteRangeKind::TooMany,
-    ]
-    .map(ByteRangeKind::name);
-    let parts = [
-        PartKind::Partial,
-        PartKind::Whole,
-        PartKind::Unsatisfiable,
-        PartKind::Status,
-        PartKind::ContentRange,
-        PartKind::OtherPart,
-    ]
-    .map(PartKind::name);
+    let kinds = every!(ByteRangeKind: Unit, Malformed, Number, Backwards, Beyond, TooMany)
+        .map(ByteRangeKind::name);
+    let parts = every!(PartKind: Partial, Whole, Unsatisfiable, Status, ContentRange, OtherPart)
+        .map(PartKind::name);
     json!({ "KINDS": kinds, "MOST_RANGES": range::MOST_RANGES, "PART_KINDS": parts })
 }
 
 /// The largest integer a structured field holds, and why one is not read.
 fn structured() -> Value {
-    let kinds = [
-        StructuredError::Malformed { at: 0 },
-        StructuredError::Unwritable,
-    ]
-    .map(StructuredError::kind);
+    let kinds = every!(StructuredError: Malformed { at: 0 }, Unwritable).map(StructuredError::kind);
     json!({ "KINDS": kinds, "MOST_INTEGER": structured::MOST_INTEGER })
 }
 
 /// A target's bound and the rules of its normal form.
 fn target() -> Value {
-    let kinds = [
-        TargetKind::TooLong,
-        TargetKind::NotOrigin,
-        TargetKind::Segment,
-        TargetKind::Character,
-        TargetKind::Escape,
-        TargetKind::Control,
-        TargetKind::NeedlessEscape,
-        TargetKind::Text,
-        TargetKind::Trimmed,
-        TargetKind::EncodedName,
-    ]
+    let kinds = every!(TargetKind:
+        TooLong,
+        NotOrigin,
+        Segment,
+        Character,
+        Escape,
+        Control,
+        NeedlessEscape,
+        Text,
+        Trimmed,
+        EncodedName,
+    )
     .map(TargetKind::name);
     json!({ "KINDS": kinds, "MOST_BYTES": target::MOST_BYTES })
 }
 
 /// A template's bound, why one is refused, and why it is not filled.
 fn template() -> Value {
-    let kinds = [
-        TemplateError::TooLong,
-        TemplateError::Relative,
-        TemplateError::Character,
-        TemplateError::EmptySegment,
-        TemplateError::DotSegment,
-        TemplateError::Unclosed,
-        TemplateError::Unopened,
-        TemplateError::Nested,
-        TemplateError::Name,
-        TemplateError::Repeated,
-        TemplateError::Adjacent,
-    ]
+    let kinds = every!(TemplateError:
+        TooLong,
+        Relative,
+        Character,
+        EmptySegment,
+        DotSegment,
+        Unclosed,
+        Unopened,
+        Nested,
+        Name,
+        Repeated,
+        Adjacent,
+    )
     .map(TemplateError::kind);
     let name = || String::from("id");
-    let fill = [
-        FillError::Missing { name: name() },
-        FillError::Unknown { name: name() },
-        FillError::Repeated { name: name() },
-        FillError::Empty { name: name() },
-        FillError::Dot { name: name() },
-        FillError::Base,
-    ]
+    let fill = every!(FillError:
+        Missing { name: name() },
+        Unknown { name: name() },
+        Repeated { name: name() },
+        Empty { name: name() },
+        Dot { name: name() },
+        Base,
+    )
     .map(|error| error.kind());
     json!({ "FILL_KINDS": fill, "KINDS": kinds, "MOST_BYTES": template::MOST_BYTES })
 }
