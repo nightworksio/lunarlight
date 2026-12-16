@@ -1,10 +1,8 @@
 // JSON on one line of a CI's log, which no runner reads as a command, as the Rust crate writes it.
 
+import { isControl } from '@nightworksio/lunarlight-bytes';
 import { Limits, parse } from '@nightworksio/lunarlight-json';
 import { isInvisible } from '@nightworksio/lunarlight-shown';
-
-/** The control characters, which a log acts on. */
-const CONTROL = /\p{Cc}/u;
 
 /** The white space JSON takes between its tokens. */
 const SPACE: ReadonlySet<string> = new Set([' ', '\t', '\r', '\n']);
@@ -14,7 +12,7 @@ const SPACE: ReadonlySet<string> = new Set([' ', '\t', '\r', '\n']);
  * character.
  */
 function actedOn(character: string): boolean {
-    return character === '#' || CONTROL.test(character);
+    return character === '#' || isControl(Number(character.codePointAt(0)));
 }
 
 /**
