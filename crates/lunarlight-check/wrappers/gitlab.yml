@@ -39,7 +39,9 @@ variables:
   LUNARLIGHT_CHECK_SHA256: "the SHA-256 the release lists for the archive"
 
 .lunarlight-check:
-  image: rust:1
+  # rust:1 by the digest Lunarlight's check-wrappers workflow runs every
+  # job in, so a job runs in the image it was checked in.
+  image: rust:1@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2
   variables:
     GIT_DEPTH: "0"
     TOOLS: ""

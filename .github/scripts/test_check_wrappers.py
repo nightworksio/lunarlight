@@ -88,6 +88,15 @@ class Wrappers(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "cannot read: \\$CI_COMMIT_BRANCH =~ /main/"):
             check_wrappers.runs([{"if": "$CI_COMMIT_BRANCH =~ /main/"}], {})
 
+    def test_both_wrappers_run_in_the_image_check_wrappers_runs_them_in(self):
+        workflow = check_wrappers.yaml.safe_load((HERE.parents[1] / ".github/workflows/check-wrappers.yml").read_text())
+        checked = workflow["jobs"]["wrappers"]["container"]["image"]
+        self.assertRegex(checked, r"^rust:1@sha256:[0-9a-f]{64}$")
+        gitlab = check_wrappers.yaml.safe_load((check_wrappers.WRAPPERS / "gitlab.yml").read_text())
+        forgejo = check_wrappers.yaml.safe_load((check_wrappers.WRAPPERS / "forgejo.yml").read_text())
+        self.assertEqual(gitlab[".lunarlight-check"]["image"], checked)
+        self.assertEqual(forgejo["jobs"]["check"]["container"]["image"], checked)
+
     def test_an_expression_it_cannot_render_is_refused(self):
         with self.assertRaisesRegex(SystemExit, "cannot render: secrets.TOKEN"):
             check_wrappers.rendered("${{ secrets.TOKEN }}", {})
