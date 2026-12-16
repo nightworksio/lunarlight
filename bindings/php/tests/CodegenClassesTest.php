@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArgumentCountError;
 use Closure;
 use Error;
 use LogicException;
@@ -366,6 +367,40 @@ final class CodegenClassesTest extends TestCase
         $this->expectException($class);
         $this->expectExceptionMessage($message);
         $call();
+    }
+
+    /** @return array<string, array{Closure(): mixed}> */
+    public static function miscounted(): array
+    {
+        return [
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
+            'a casing of nothing' => [static fn(): string => Casing::Snake->of()],
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
+            'the words of nothing' => [static fn(): array => Casing::words()],
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
+            'an indent asked of more' => [static fn(): Indent => Language::Php->indent(4)],
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
+            'the words reserved nowhere' => [static fn(): array => Language::Rust->reserved()],
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
+            'a word reserved nowhere' => [static fn(): bool => Language::Rust->isReserved('type')],
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
+            'a word kept clear of nowhere' => [static fn(): string => Language::Rust->unreserved('type')],
+            'a name in no place' => [
+                // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
+                static fn(): ?string => Language::Rust->identifier('user id', Casing::Snake),
+            ],
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
+            'a literal of nothing' => [static fn(): string => Language::Rust->literal()],
+        ];
+    }
+
+    /** @param Closure(): mixed $call */
+    #[DataProvider('miscounted')]
+    public function testACallOfTooFewOrTooManyArgumentsIsRefusedAsPhpRefusesIt(Closure $call): void
+    {
+        $refused = self::thrown($call);
+
+        self::assertSame(ArgumentCountError::class, $refused::class);
     }
 
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
