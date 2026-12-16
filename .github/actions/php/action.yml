@@ -42,7 +42,13 @@ runs:
         ini-values: zend.assertions=1
     - if: inputs.extension == 'true' && runner.os == 'Linux'
       shell: bash
-      run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
+      # libclang comes from Ubuntu's own archive. An archive of a third party
+      # that the runner image lists, such as Microsoft's, at times answers
+      # 403, which fails the update though Ubuntu's lists were read; so the
+      # install goes on from them, and fails itself where they were not.
+      run: |
+        sudo apt-get update || echo "::warning::apt-get update failed for an archive; libclang is installed from the lists that were read"
+        sudo apt-get install --yes --no-install-recommends libclang-dev
     - if: inputs.tools != ''
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
