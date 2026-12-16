@@ -6,9 +6,11 @@
 //! came, a line break in one starts a line that reads as the tool's own, an
 //! escape sequence moves the cursor or clears the screen, and a
 //! right-to-left override shows a name backwards, so that it reads as
-//! another than it is. Every tool that prints such text needs the same
-//! small rule, and each that writes it for itself leaves out a different
-//! character. It is written here once, where any layer can use it:
+//! another than it is.
+//!
+//! Every tool that prints such text needs the same small rule, and each
+//! that writes it for itself leaves out a different character. It is
+//! written here once, where any layer can use it:
 //!
 //! - [`Shown`]: one value, such as a name or a path, with every control
 //!   character and every character that shows as nothing written as its
