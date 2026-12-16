@@ -31,6 +31,7 @@ const PART: u64 = 1 << 16;
 #[derive(Debug, Clone)]
 pub struct SpinHttp {
     connect: Duration,
+    idle: Duration,
     total: Duration,
 }
 
@@ -46,6 +47,7 @@ pub struct SpinHttp {
 pub fn client(policy: Policy) -> Result<Egress<SpinHttp, NoResolver>, Unkept> {
     let http = SpinHttp {
         connect: policy.connect.get(),
+        idle: policy.idle.get(),
         total: policy.total.get(),
     };
     Egress::hosted(http, policy)
@@ -79,16 +81,27 @@ impl From<ErrorCode> for Failed {
     }
 }
 
-/// The moment by which a request must have been answered to its end.
-struct Deadline(Pollable);
+/// The moment by which a request must have been answered to its end, and
+/// how long it may wait for any one thing on the way.
+struct Deadline {
+    total: Pollable,
+    idle: Duration,
+}
 
 impl Deadline {
-    /// Waits for `awaited`, and no longer than this. Whether it has passed is
-    /// asked even where there is more to read, or an answer that is sent a
-    /// little at a time would never end.
+    /// Waits for `awaited`, and no longer than the idle or than the moment
+    /// allows. Whether the moment has passed is asked even where there is
+    /// more to read, or an answer that is sent a little at a time would
+    /// never end.
     fn wait(&self, awaited: &Pollable) -> Result<(), Failed> {
-        if poll(&[awaited, &self.0]).contains(&1) {
+        let quiet = subscribe_duration(nanoseconds(self.idle));
+        let ready = poll(&[awaited, &self.total, &quiet]);
+        if ready.contains(&1) {
             let why = "it took longer than it may";
+            return Err(Failed(UnansweredKind::TimedOut, why.to_owned()));
+        }
+        if !ready.contains(&0) {
+            let why = "nothing came back in the time the policy gives between two parts";
             return Err(Failed(UnansweredKind::TimedOut, why.to_owned()));
         }
         Ok(())
@@ -102,9 +115,14 @@ impl SpinHttp {
         let unsent = |()| Failed::refused("the host gave it no body");
         let body = outgoing.body().map_err(unsent)?;
         let options = RequestOptions::new();
-        // A host may have no such limit. The deadline holds either way.
+        // A host may have no such limits. The deadline holds either way.
         let _ = options.set_connect_timeout(Some(nanoseconds(self.connect)));
-        let deadline = Deadline(subscribe_duration(nanoseconds(self.total)));
+        let _ = options.set_first_byte_timeout(Some(nanoseconds(self.idle)));
+        let _ = options.set_between_bytes_timeout(Some(nanoseconds(self.idle)));
+        let deadline = Deadline {
+            total: subscribe_duration(nanoseconds(self.total)),
+            idle: self.idle,
+        };
         let coming = handle(outgoing, Some(options))?;
         write(body, &request.body, &deadline)?;
         deadline.wait(&coming.subscribe())?;
