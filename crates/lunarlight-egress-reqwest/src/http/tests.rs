@@ -351,6 +351,52 @@ async fn a_request_is_given_no_more_time_than_the_policy_gives() {
     );
 }
 
+/// A host that answers with a head that says no length, then with `parts`
+/// parts of its body, each after `pause`, and then waits `then` before it
+/// hangs up.
+async fn pausing(parts: usize, pause: Duration, then: Duration) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        stream.read_buf(&mut Vec::new()).await.unwrap();
+        stream.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await.unwrap();
+        for _ in 0..parts {
+            tokio::time::sleep(pause).await;
+            stream.write_all(b"ab").await.unwrap();
+        }
+        tokio::time::sleep(then).await;
+    });
+    port
+}
+
+#[tokio::test]
+async fn a_service_that_goes_quiet_is_given_up_on_at_the_idle_and_not_before() {
+    let hour = Duration::from_secs(3600);
+    let idle = Duration::from_millis(300);
+    let quiet = http(Policy {
+        idle: Timeout::new(idle).unwrap(),
+        total: Timeout::new(hour).unwrap(),
+        ..Policy::STANDARD.outward(Outward::InternalAllowed)
+    });
+    // It takes the request and never answers it.
+    let url = format!("http://127.0.0.1:{}/", taking(hour).await);
+    assert_eq!(got(&quiet, &url).await, UnansweredKind::TimedOut);
+    // It answers, and stops between two parts of the body.
+    let url = format!(
+        "http://127.0.0.1:{}/",
+        pausing(2, Duration::ZERO, hour).await
+    );
+    assert_eq!(got(&quiet, &url).await, UnansweredKind::TimedOut);
+    // Each part comes well within the idle, the whole of them past it.
+    let pause = Duration::from_millis(50);
+    let url = format!(
+        "http://127.0.0.1:{}/",
+        pausing(10, pause, Duration::ZERO).await
+    );
+    assert_eq!(body_of(&quiet, get(&url)).await, "ab".repeat(10));
+}
+
 fn through(proxy: Proxy) -> Policy {
     Policy {
         proxy,

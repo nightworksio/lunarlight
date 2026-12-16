@@ -4,6 +4,7 @@ use std::fmt;
 use std::future::ready;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
+use std::time::Duration;
 
 use lunarlight_egress::outward::literal;
 use lunarlight_egress::{Outward, Policy, Proxy};
@@ -144,13 +145,16 @@ fn proxied<'p>(proxies: &'p Proxies, (scheme, host, port): To<'_>) -> Option<&'p
 }
 
 /// What every client of `policy` is built from. A redirect is the answer:
-/// whether it is followed is for what checks the next host.
+/// whether it is followed is for what checks the next host. Each read of a
+/// connection waits no longer than the policy's idle, so a service that
+/// goes quiet is given up on before the total has run out.
 fn builder(policy: &Policy, tls: &ClientConfig) -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .tls_backend_preconfigured(tls.clone())
         .https_only(policy.pins.is_some())
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(policy.connect.get())
+        .read_timeout(policy.idle.get())
         .timeout(policy.total.get())
 }
 
@@ -183,11 +187,12 @@ impl Http for ReqwestHttp {
             .and_then(|at| proxied(&self.proxies, parts(&at)))
             .filter(|via| via.secured());
         let answered = match tunnelled {
-            None => exchange(client, request, None).await,
+            None => exchange(client, request, None, self.policy.idle.get()).await,
             // reqwest's own clock is not on a tunnel's request, so this one
             // is, over the whole of it, its body read included.
             Some(via) => {
-                let sent = exchange(client, request, Some((&self.tunnels, via)));
+                let tunnel = Some((&self.tunnels, via));
+                let sent = exchange(client, request, tunnel, self.policy.idle.get());
                 let timed = tokio::time::timeout(self.policy.total.get(), sent).await;
                 timed.unwrap_or_else(|_| {
                     let why = "it was not answered in the time the policy gives";
@@ -200,11 +205,13 @@ impl Http for ReqwestHttp {
 }
 
 /// What `request` is answered with: by the client, or through a tunnel
-/// where `tunnelled` says so, the client building it alone.
+/// where `tunnelled` says so, the client building it alone. No part of the
+/// answer's body is waited for longer than `idle`.
 async fn exchange(
     client: reqwest::Result<reqwest::Client>,
     request: Request,
     tunnelled: Option<(&Tunnels, &Proxied)>,
+    idle: Duration,
 ) -> Result<Response, Failure> {
     let client = client.map_err(failure)?;
     let method = match request.method {
@@ -240,31 +247,46 @@ async fn exchange(
     .within(most);
     if request.method.answered_with_body() {
         let announced = answer.announced_length();
-        answer.body = body(&mut response, most, announced)
-            .await
-            .map_err(failure)?;
+        answer.body = body(&mut response, most, announced, idle).await?;
     }
     Ok(answer)
 }
 
 /// The body of `response`, or nothing where it is longer than `most`: not
 /// read where its headers announce that, as every adapter reads them, and no
-/// further than `most` where they do not.
+/// further than `most` where they do not. Each part is waited for no longer
+/// than `idle`: reqwest's own clock between reads is not on a body that
+/// came through a tunnel, so this one is, on every body alike.
 async fn body(
     response: &mut reqwest::Response,
     most: usize,
     announced: Option<u64>,
-) -> reqwest::Result<Option<Vec<u8>>> {
+    idle: Duration,
+) -> Result<Option<Vec<u8>>, Failure> {
     let mut body = Capped::new(most);
     if body.announced(announced).is_err() {
         return Ok(None);
     }
-    while let Some(chunk) = response.chunk().await? {
+    loop {
+        let part = tokio::time::timeout(idle, response.chunk()).await;
+        let Ok(part) = part else {
+            return Err(quiet());
+        };
+        let Some(chunk) = part.map_err(failure)? else {
+            break;
+        };
         if body.push(&chunk).is_err() {
             return Ok(None);
         }
     }
     Ok(body.finish())
+}
+
+/// The failure of a request whose service went quiet for longer than the
+/// policy's idle.
+pub(crate) fn quiet() -> Failure {
+    let why = "nothing came back in the time the policy gives between two parts";
+    (UnansweredKind::TimedOut, why.to_owned())
 }
 
 /// The policy alone: a client's own `Debug` shows the proxy it goes through.

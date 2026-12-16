@@ -287,3 +287,35 @@ async fn a_tunnel_is_given_the_policy_s_time_to_open_and_its_request_the_policy_
         "{unfinished}"
     );
 }
+
+#[tokio::test]
+async fn a_tunnel_s_request_is_given_up_on_once_its_service_goes_quiet() {
+    let at = certificate_for("127.0.0.1");
+    let host = certificate();
+    let hour = Timeout::new(Duration::from_secs(3600)).unwrap();
+    let brief = Timeout::new(Duration::from_millis(300)).unwrap();
+    // The one says nothing once asked, the other stops between two parts.
+    for answer in ["", "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nab"] {
+        let quiet = Host {
+            acceptor: Some(host.acceptor(None)),
+            answer: answer.to_owned(),
+            stalls: true,
+        };
+        let (port, _told) = proxy(at.acceptor(None), "200 OK", quiet).await;
+        let policy = Policy {
+            idle: brief,
+            total: hour,
+            ..through(port, &[&at, &host])
+        };
+        let unfinished = sent(policy, "https://service.example/").await.unwrap_err();
+        assert_eq!(
+            unfinished.unanswered(),
+            UnansweredKind::TimedOut,
+            "{answer}"
+        );
+        assert!(
+            unfinished.to_string().contains("between two parts"),
+            "{unfinished}"
+        );
+    }
+}

@@ -24,8 +24,10 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_rustls::TlsConnector;
 
 use crate::error::{Failure, failure};
+use crate::http::quiet;
 
-/// The TLS of each end of a tunnel, and how long it may take to open.
+/// The TLS of each end of a tunnel, how long it may take to open, and how
+/// long the head of an answer is waited for once it is.
 #[derive(Clone)]
 pub(crate) struct Tunnels {
     /// The proxy's: the policy's roots, and neither its pins nor its
@@ -34,6 +36,7 @@ pub(crate) struct Tunnels {
     /// The host's, as the policy asks for it, inside the tunnel.
     host: TlsConnector,
     connect: Duration,
+    idle: Duration,
     /// Whether certificates are pinned, so that nothing is sent in the
     /// clear, as reqwest sends nothing of a pinned client's.
     pinned: bool,
@@ -49,6 +52,7 @@ impl Tunnels {
             proxy: TlsConnector::from(Arc::new(proxy)),
             host: TlsConnector::from(Arc::new(host)),
             connect: policy.connect.get(),
+            idle: policy.idle.get(),
             pinned: policy.pins.is_some(),
         })
     }
@@ -100,8 +104,8 @@ impl Tunnels {
                 .map(|tls| Opened::Tls(Box::new(tls)))
         });
         match opened.await {
-            Ok(Ok(Opened::Plain(link))) => over(link, request).await,
-            Ok(Ok(Opened::Tls(tls))) => over(tls, request).await,
+            Ok(Ok(Opened::Plain(link))) => over(link, request, self.idle).await,
+            Ok(Ok(Opened::Tls(tls))) => over(tls, request, self.idle).await,
             Ok(Err(why)) => Err((UnansweredKind::Unconnected, why.to_string())),
             Err(_) => Err((
                 UnansweredKind::Unconnected,
@@ -118,8 +122,20 @@ enum Opened {
     Tls(Box<tokio_rustls::client::TlsStream<lunarlight_native::Link>>),
 }
 
-/// `request` sent over `stream` with HTTP/1.1, and the answer's head.
+/// `request` sent over `stream` with HTTP/1.1, and the answer's head,
+/// which is waited for no longer than `idle`: reqwest's clock between reads
+/// is not on a tunnel's connection, so this one is.
 async fn over<S: AsyncRead + AsyncWrite + Send + Unpin + 'static>(
+    stream: S,
+    request: HyperRequest<reqwest::Body>,
+    idle: Duration,
+) -> Result<reqwest::Response, Failure> {
+    let headed = tokio::time::timeout(idle, headed(stream, request)).await;
+    headed.unwrap_or_else(|_| Err(quiet()))
+}
+
+/// `request` sent over `stream` with HTTP/1.1, and the answer's head.
+async fn headed<S: AsyncRead + AsyncWrite + Send + Unpin + 'static>(
     stream: S,
     request: HyperRequest<reqwest::Body>,
 ) -> Result<reqwest::Response, Failure> {
