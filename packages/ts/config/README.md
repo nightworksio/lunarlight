@@ -78,9 +78,10 @@ Each of the three is edited with the edits of the json package's
 `put` one with what is missing on the way added, `insert` a key the file
 or its table lacks, `remove` and `rename`; and in TOML `insertAt` an
 index among a table's members, `push` an item onto an array or an array
-of tables, `clear` a table so that it is filled again in its place, and
+of tables, `clear` a table so that it is filled again in its place,
 `splice` in another file's table or item of an array of tables with its
-own bytes, as a preset is taken over.
+own bytes, as a preset is taken over, and `comment` what a path names
+with a line above it.
 A key that is missing is refused as
 `no_path`, a step into a value of another kind as `mismatch`, and a key
 added that is there as `key_exists`. Every other character stays as it

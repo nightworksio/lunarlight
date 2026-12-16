@@ -331,6 +331,7 @@ const EDITS = new Set([
     'rename',
     'clear',
     'splice',
+    'comment',
 ]);
 
 /**
@@ -348,7 +349,17 @@ function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
             index,
             from,
             from_path: fromPath,
-        } = fields(input, ['text', 'path', 'key', 'typed', 'index', 'from', 'from_path']);
+            comment,
+        } = fields(input, [
+            'text',
+            'path',
+            'key',
+            'typed',
+            'index',
+            'from',
+            'from_path',
+            'comment',
+        ]);
         const file = Toml.read(text(written), limits);
         const named = () => list(steps).map(text);
         switch (how) {
@@ -377,6 +388,9 @@ function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
                 break;
             case 'splice':
                 file.splice(named(), Toml.read(text(from)), list(fromPath).map(text));
+                break;
+            case 'comment':
+                file.comment(named(), text(comment));
                 break;
             case 'insert':
                 file.insert(named(), text(key), tomlTyped(typed));

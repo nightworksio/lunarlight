@@ -1,8 +1,8 @@
-// How a TOML table is written, in braces or as sections, as the Rust crate's `Toml` takes them.
-// Each case here is one of the crate's own tests.
+// How a TOML table is written, in braces or as sections, and a comment written above what a path
+// names, as the Rust crate's `Toml` takes them. Each case here is one of the crate's own tests.
 import { describe, expect, test } from 'vitest';
 
-import { ConfigError, Toml, TomlValue } from '../src/index.ts';
+import { ConfigError, Limits, Toml, TomlValue } from '../src/index.ts';
 
 const int = (value: number): TomlValue => TomlValue.integer(BigInt(value));
 const txt = (value: string): TomlValue => TomlValue.text(value);
@@ -42,6 +42,14 @@ function refusal(
         throw error;
     }
     throw new Error('the edit was made');
+}
+
+/** `text` with `comment` written above what `path` names, which reads back as `text` does. */
+function commented(text: string, path: readonly string[], comment: string): string {
+    const file = Toml.read(text);
+    file.comment(path, comment);
+    expect(file.settings()).toEqual(Toml.read(text).settings());
+    return file.text;
 }
 
 describe('an inline TOML table', () => {
@@ -143,5 +151,74 @@ describe('an inline TOML table', () => {
         expect(int(1).equals(int(2))).toBe(false);
         expect(TomlValue.bool(true).equals(TomlValue.bool(false))).toBe(false);
         expect(list().equals(list(TomlValue.bool(true)))).toBe(false);
+    });
+});
+
+describe('a TOML comment', () => {
+    test('is written above the line that names the path', () => {
+        expect(commented('[a]\nk = 1\n', ['a'], 'why')).toBe('# why\n[a]\nk = 1\n');
+        expect(commented('[a]\nk = 1\n', ['a', 'k'], 'why')).toBe('[a]\n# why\nk = 1\n');
+        expect(commented('[a]\n  k = 1\n  # j\n  j = 2\n', ['a', 'j'], 'two')).toBe(
+            '[a]\n  k = 1\n  # j\n  # two\n  j = 2\n',
+        );
+        expect(commented('a = 1\r\nk = 1\r\n', ['k'], 'x\r\n\ny')).toBe(
+            'a = 1\r\n# x\r\n#\r\n# y\r\nk = 1\r\n',
+        );
+        expect(commented('k = 1\n', ['k'], '')).toBe('#\nk = 1\n');
+        expect(commented('﻿k = 1\n', ['k'], 'c')).toBe('﻿# c\nk = 1\n');
+        const items = '[[p]]\nn = 1\n[[p]]\nn = 2\n';
+        expect(commented(items, ['p', '1'], 'c')).toBe('[[p]]\nn = 1\n# c\n[[p]]\nn = 2\n');
+        expect(commented(items, ['p'], 'c')).toBe(`# c\n${items}`);
+        expect(commented(items, ['p', '1', 'n'], 'c')).toBe('[[p]]\nn = 1\n[[p]]\n# c\nn = 2\n');
+        expect(commented('[a.b]\n', ['a'], 'c')).toBe('# c\n[a.b]\n');
+        expect(commented('x = 1\na.b = 1\n', ['a', 'b'], 'c')).toBe('x = 1\n# c\na.b = 1\n');
+        expect(commented('a = [\n  1,\n]\n', ['a'], 'c')).toBe('# c\na = [\n  1,\n]\n');
+        expect(commented('t = { k = 1 }\n', ['t'], 'c')).toBe('# c\nt = { k = 1 }\n');
+    });
+
+    test('goes between a section added and the blank line before it', () => {
+        const file = Toml.read('x = 1\n');
+        file.put(['presets', 'r'], table(['use', txt('releases')]));
+        file.comment(['presets', 'r'], 'imported from a, b');
+        expect(file.text).toBe('x = 1\n\n# imported from a, b\n[presets.r]\nuse = "releases"\n');
+        const routes = Toml.read('[[routes]]\nid = "a"\n');
+        routes.push(['routes'], table(['id', txt('b')]));
+        routes.comment(['routes', '1'], 'imported from c');
+        expect(routes.text).toBe(
+            '[[routes]]\nid = "a"\n\n# imported from c\n[[routes]]\nid = "b"\n',
+        );
+    });
+
+    test("where no line of its own is the path's is refused", () => {
+        const comment =
+            (path: readonly string[], said: string) =>
+            (file: Toml): void => {
+                file.comment(path, said);
+            };
+        expect(refusal('t = { k = 1 }\n', comment(['t', 'k'], 'c'))).toEqual([
+            'mismatch',
+            6,
+            ['t', 'k'],
+        ]);
+        expect(refusal('a = [1]\n', comment(['a', '0'], 'c'))).toEqual(['mismatch', 5, ['a', '0']]);
+        expect(refusal('a = [{ k = 1 }]\n', comment(['a', '0', 'k'], 'c'))).toEqual([
+            'mismatch',
+            7,
+            ['a', '0', 'k'],
+        ]);
+        expect(refusal('t = { d.k = 1 }\n', comment(['t', 'd', 'k'], 'c'))).toEqual([
+            'mismatch',
+            8,
+            ['t', 'd', 'k'],
+        ]);
+        expect(refusal('k = 1\n', comment([], 'c'))).toEqual(['no_path', 0, []]);
+        expect(refusal('k = 1\n', comment(['x'], 'c'))).toEqual(['no_path', 0, ['x']]);
+        expect(refusal('k = 1\n', comment(['k'], 'a\u0007b'))).toEqual(['toml', 3, []]);
+        expect(refusal('k = 1\n', comment(['k'], 'a\rb'))).toEqual(['toml', 3, []]);
+        const file = Toml.read('k = 1\n', new Limits().lines(2));
+        expect(() => {
+            file.comment(['k'], 'a\nb');
+        }).toThrow(ConfigError);
+        expect(file.text).toBe('k = 1\n');
     });
 });

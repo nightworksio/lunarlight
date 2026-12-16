@@ -24,7 +24,8 @@ function bytes(text: string, at: number): number {
  * {@link Toml.insert} a key a table lacks, or {@link Toml.insertAt} an index among its members,
  * {@link Toml.remove} and {@link Toml.rename}, and a path that names nothing is refused as there.
  * Two are TOML's own: {@link Toml.push} an item onto an array or an array of tables, and
- * {@link Toml.clear} a table of every key it holds. A refused edit leaves the file as it was.
+ * {@link Toml.clear} a table of every key it holds; and {@link Toml.comment} writes a comment above
+ * what a path names. A refused edit leaves the file as it was.
  *
  * A key path names a value as a `ConfigError`'s `path` holds one: each step a key of a table, the
  * empty key `""` among them, or the index of an item of an array or of an array of tables, from
@@ -401,6 +402,53 @@ export class Toml {
         } else {
             throw this.#refusal('mismatch', index, steps);
         }
+    }
+
+    /**
+     * Writes `comment` on lines of its own, each `# ` and one of its lines, straight before the line
+     * that first names what `path` names, with that line's indentation: a key's line, or the header
+     * of a table or of an item of an array of tables. A line the comment holds is ended by `\n`, and
+     * a `\r` before it is the line end's, not the comment's; an empty one is written `#`.
+     *
+     * A comment says why a setting is there, so it goes where a person reads it, above the setting,
+     * after any comment already above it. What {@link Toml.put}, {@link Toml.push} or
+     * {@link Toml.insert} adds is commented by naming it next: a table added as a section after a
+     * blank line has its comment between the two, and a new item of an array of tables,
+     * `['routes', '2']`, above its `[[routes]]`.
+     *
+     * @throws {ConfigError} `no_path` and `mismatch` as for {@link Toml.set}, and `mismatch` where
+     * what `path` names is within an array or an inline table, whose members a line of their own need
+     * not hold. The bounds of the limits it was read within over the file it would make, and a
+     * refusal of what it would make as {@link Toml.read} refuses a file, a control character in the
+     * comment among it, at its place in that text.
+     */
+    comment(path: readonly string[], comment: string): void {
+        const index = this.#found(path);
+        if (this.#braced(index)) {
+            throw this.#refusal('mismatch', index, path);
+        }
+        const lines = comment
+            .split('\n')
+            .map((line) => line.replace(/\r$/u, ''))
+            .map((line) => (line === '' ? '#' : `# ${line}`));
+        const { at } = this.#document.node(index);
+        this.#become(this.#lineBefore(at, lines.join(lineEnd(this.#text))));
+    }
+
+    /** Whether the node `index` is within an array or an inline table, or a member of one. */
+    #braced(index: number): boolean {
+        const document = this.#document;
+        for (
+            let at = document.node(index).parent;
+            at !== undefined;
+            at = document.node(at).parent
+        ) {
+            const held = document.node(at);
+            if (held.shape === 'array' || held.table?.how === 'inline') {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The text with the item `written` after the last item of the array `index`, as {@link Toml.push} says. */
