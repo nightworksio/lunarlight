@@ -6,7 +6,14 @@
 // `bytes` are read, every position is a byte counted from 0 and held in 64 bits as a bigint, and a
 // part's last byte is in it.
 
-import { MOST_U64, RefusedAt, isDigit, lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import {
+    MOST_U64,
+    RefusedAt,
+    isDigit,
+    least,
+    lower,
+    trimmedEnd,
+} from '@nightworksio/lunarlight-bytes';
 
 import { tokenAt } from './field.ts';
 import type { HttpResponse } from './response.ts';
@@ -75,16 +82,6 @@ export class PartError extends Error {
         super(PART_SAYS[kind]);
         this.kind = kind;
     }
-}
-
-/**
- * The less of `a` and `b`, each a count 64 bits hold: their difference shifted past those bits is
- * all ones where it is negative and none where it is not, so it masks the difference to itself or
- * to nothing.
- */
-function least(a: bigint, b: bigint): bigint {
-    const difference = a - b;
-    return b + (difference & (difference >> 64n));
 }
 
 /** `value`, which a caller gives as a byte's position or a length: within what 64 bits count. */
