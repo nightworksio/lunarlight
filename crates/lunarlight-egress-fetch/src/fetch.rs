@@ -2,7 +2,7 @@
 
 use std::future::Future;
 
-use js_sys::{Array, Error, Object, Reflect, Uint8Array};
+use js_sys::{Array, Error, Function, Object, Reflect, Uint8Array};
 use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept, timer_millis};
 use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use send_wrapper::SendWrapper;
@@ -12,14 +12,26 @@ use crate::limits::{unsendable, without_url};
 
 #[wasm_bindgen]
 extern "C" {
+    #[wasm_bindgen(js_name = AbortController)]
+    type Aborter;
+
+    #[wasm_bindgen(constructor, js_class = "AbortController")]
+    fn new() -> Aborter;
+
+    #[wasm_bindgen(method, getter)]
+    fn signal(this: &Aborter) -> Limit;
+
     #[wasm_bindgen(js_name = AbortSignal)]
     type Limit;
 
-    #[wasm_bindgen(static_method_of = Limit, js_class = "AbortSignal")]
-    fn timeout(milliseconds: i32) -> Limit;
-
     #[wasm_bindgen(method, getter)]
     fn aborted(this: &Limit) -> bool;
+
+    #[wasm_bindgen(js_name = setTimeout)]
+    fn set_timeout(then: &Function, milliseconds: i32) -> JsValue;
+
+    #[wasm_bindgen(js_name = clearTimeout)]
+    fn clear_timeout(timer: &JsValue);
 
     #[wasm_bindgen(js_name = Request)]
     type Asked;
@@ -72,6 +84,7 @@ extern "C" {
 /// URL leads, and there is nothing on a request it could be held to.
 #[derive(Debug, Clone)]
 pub struct FetchHttp {
+    idle: Timeout,
     total: Timeout,
 }
 
@@ -86,6 +99,7 @@ pub struct FetchHttp {
 /// standard policy does, because it has names checked.
 pub fn client(policy: Policy) -> Result<Egress<FetchHttp, NoResolver>, Unkept> {
     let http = FetchHttp {
+        idle: policy.idle,
         total: policy.total,
     };
     Egress::hosted(http, policy)
@@ -96,42 +110,101 @@ impl Http for FetchHttp {
     /// only one there is. That makes it `Send`, as the port asks, although the
     /// JavaScript values in it are not.
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        let total = timer_millis(self.total);
+        let (idle, total) = (timer_millis(self.idle), timer_millis(self.total));
         SendWrapper::new(async move {
             if let Some(refused) = unsendable(&request) {
                 return Err(refused);
             }
-            exchange(&request, total)
+            exchange(&request, idle, total)
                 .await
                 .map_err(|(unanswered, why)| HttpError::new(unanswered, &request.url, why))
         })
     }
 }
 
+/// The timers a request is given up on by, which abort it through one
+/// signal: one for the whole, and one for the idle, set again each time
+/// something comes back. `fetch` has no clock between two parts of an
+/// answer, so this is it.
+struct Timers {
+    aborter: Aborter,
+    /// The aborter's `abort`, bound to it, as a timer calls it.
+    abort: Function,
+    idle: i32,
+    whole: JsValue,
+    quiet: JsValue,
+}
+
+impl Timers {
+    /// The timers of a request that may take `total` milliseconds, and
+    /// `idle` with nothing coming back, both set from now.
+    fn set(idle: i32, total: i32) -> Result<Self, JsValue> {
+        let aborter = Aborter::new();
+        let abort = Reflect::get(&aborter, &"abort".into())?.dyn_into::<Function>()?;
+        let abort = abort.bind0(&aborter);
+        Ok(Self {
+            whole: set_timeout(&abort, total),
+            quiet: set_timeout(&abort, idle),
+            aborter,
+            abort,
+            idle,
+        })
+    }
+
+    /// Sets the idle's timer again, as something came back.
+    fn heard(&mut self) {
+        clear_timeout(&self.quiet);
+        self.quiet = set_timeout(&self.abort, self.idle);
+    }
+
+    /// Whether either timer went off, and the request was given up on.
+    fn ran_out(&self) -> bool {
+        self.aborter.signal().aborted()
+    }
+}
+
+/// A request that has ended leaves no timer behind to go off.
+impl Drop for Timers {
+    fn drop(&mut self) {
+        clear_timeout(&self.whole);
+        clear_timeout(&self.quiet);
+    }
+}
+
 /// What `request`, which may be sent, is answered with, within `total`
-/// milliseconds.
-async fn exchange(request: &Request, total: i32) -> Result<Response, (UnansweredKind, String)> {
-    let limit = Limit::timeout(total);
-    // What the host says of a request it does not take quotes the header it
-    // stumbled on, which may hold a credential.
-    let asked = asked(request, &limit).map_err(|_| {
+/// milliseconds, and with nothing coming back for no more than `idle`.
+async fn exchange(
+    request: &Request,
+    idle: i32,
+    total: i32,
+) -> Result<Response, (UnansweredKind, String)> {
+    let unsent = |_| {
         let why = "its URL or one of its headers cannot be sent";
         (UnansweredKind::Refused, why.to_owned())
+    };
+    let mut timers = Timers::set(idle, total).map_err(|_| {
+        let why = "this host gives no way to give a request up";
+        (UnansweredKind::Refused, why.to_owned())
     })?;
-    answered(&asked, request).await.map_err(|thrown| {
-        let said = thrown
-            .dyn_ref::<Error>()
-            .map(|error| String::from(error.message()));
-        let said = without_url(&said.unwrap_or_default(), &asked.url());
-        // `fetch` does not say whether it connected, so a request it failed on
-        // may have been acted on.
-        let unanswered = if limit.aborted() {
-            UnansweredKind::TimedOut
-        } else {
-            UnansweredKind::Broken
-        };
-        (unanswered, said)
-    })
+    // What the host says of a request it does not take quotes the header it
+    // stumbled on, which may hold a credential.
+    let asked = asked(request, &timers.aborter.signal()).map_err(unsent)?;
+    answered(&asked, request, &mut timers)
+        .await
+        .map_err(|thrown| {
+            let said = thrown
+                .dyn_ref::<Error>()
+                .map(|error| String::from(error.message()));
+            let said = without_url(&said.unwrap_or_default(), &asked.url());
+            // `fetch` does not say whether it connected, so a request it failed on
+            // may have been acted on.
+            let unanswered = if timers.ran_out() {
+                UnansweredKind::TimedOut
+            } else {
+                UnansweredKind::Broken
+            };
+            (unanswered, said)
+        })
 }
 
 /// `request` as `fetch` takes one. A redirect is the answer: whether it is
@@ -161,9 +234,14 @@ fn asked(request: &Request, limit: &Limit) -> Result<Asked, JsValue> {
 
 /// What the host answers `asked` with, its body absent where it is longer
 /// than `request` reads. The answer to a `HEAD` has no body to read, and
-/// `fetch` gives it none.
-async fn answered(asked: &Asked, request: &Request) -> Result<Response, JsValue> {
+/// `fetch` gives it none. `timers` hear of the head and of each part.
+async fn answered(
+    asked: &Asked,
+    request: &Request,
+    timers: &mut Timers,
+) -> Result<Response, JsValue> {
     let answered = fetch(asked).await?;
+    timers.heard();
     let headers = Array::from(&answered.headers());
     let mut response = Response::new(
         answered.status(),
@@ -178,7 +256,7 @@ async fn answered(asked: &Asked, request: &Request) -> Result<Response, JsValue>
         && request.method.answered_with_body()
     {
         let announced = response.announced_length();
-        response.body = read(&body.reader(), request.reads(), announced).await?;
+        response.body = read(&body.reader(), request.reads(), announced, timers).await?;
     }
     Ok(response)
 }
@@ -191,6 +269,7 @@ async fn read(
     reader: &Reader,
     most: usize,
     announced: Option<u64>,
+    timers: &mut Timers,
 ) -> Result<Option<Vec<u8>>, JsValue> {
     let mut body = Capped::new(most);
     if body.announced(announced).is_err() {
@@ -200,6 +279,7 @@ async fn read(
         return Ok(None);
     }
     while let Some(part) = reader.read().await?.value() {
+        timers.heard();
         let length = part.length() as usize;
         if body.push_with(length, || part.to_vec()).is_err() {
             // Nothing more is wanted of it, so how the giving up went is not

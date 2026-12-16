@@ -17,7 +17,9 @@
 //! - A policy with pins, further roots or a proxy is refused, and so is a
 //!   request held to addresses.
 //! - The time a connection may take to open is not counted apart. It is part
-//!   of the whole, which is kept to the end of the body.
+//!   of the whole, which is kept to the end of the body, and of the idle,
+//!   the longest the head of an answer or the next part of its body is
+//!   waited for.
 //! - `fetch` sends no `GET` or `HEAD` that has a body, so one is refused.
 //! - `fetch` decompresses. The body is the one it decoded, and is what the most
 //!   bytes are counted of.
