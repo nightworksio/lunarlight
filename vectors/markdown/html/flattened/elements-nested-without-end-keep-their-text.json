@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "html/flattened/elements-nested-without-end-keep-their-text",
+  "input": {
+    "repeat": {
+      "text": "<div><b>",
+      "times": 25000
+    },
+    "text": "deep <i>text</i>"
+  },
+  "expect": {
+    "ok": "deep text"
+  }
+}

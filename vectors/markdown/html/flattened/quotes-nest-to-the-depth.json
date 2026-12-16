@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "html/flattened/quotes-nest-to-the-depth",
+  "input": {
+    "repeat": {
+      "text": "<blockquote>",
+      "times": 10
+    },
+    "text": "q",
+    "depth": 3
+  },
+  "expect": {
+    "ok": "> > > q"
+  }
+}

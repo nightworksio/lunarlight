@@ -1,0 +1,11 @@
+{
+  "component": "markdown",
+  "case": "html/flattened/a-list-within-the-depth-nests",
+  "input": {
+    "text": "<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul>",
+    "depth": 6
+  },
+  "expect": {
+    "ok": "- a\n  - b\n    - c"
+  }
+}

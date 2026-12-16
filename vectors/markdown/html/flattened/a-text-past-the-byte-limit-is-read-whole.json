@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "html/flattened/a-text-past-the-byte-limit-is-read-whole",
+  "input": {
+    "repeat": {
+      "text": "<i></i>",
+      "times": 40000
+    },
+    "text": "<p>end &amp; all</p>"
+  },
+  "expect": {
+    "ok": "end & all"
+  }
+}

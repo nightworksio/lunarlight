@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/flattened/entry",
+  "input": {
+    "text": "<p>Caf&eacute; <b>news</b></p><script>steal()</script><ul><li>one</li></ul>"
+  },
+  "expect": {
+    "ok": "Café news\n\n- one"
+  }
+}

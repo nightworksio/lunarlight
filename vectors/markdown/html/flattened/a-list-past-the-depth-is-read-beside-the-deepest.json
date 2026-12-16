@@ -1,0 +1,11 @@
+{
+  "component": "markdown",
+  "case": "html/flattened/a-list-past-the-depth-is-read-beside-the-deepest",
+  "input": {
+    "text": "<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul>",
+    "depth": 5
+  },
+  "expect": {
+    "ok": "- a\n  - b\n    -\n\nc"
+  }
+}

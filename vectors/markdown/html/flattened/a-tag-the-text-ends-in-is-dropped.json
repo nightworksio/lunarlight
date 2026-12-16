@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/flattened/a-tag-the-text-ends-in-is-dropped",
+  "input": {
+    "text": "<p>a</p><b"
+  },
+  "expect": {
+    "ok": "a"
+  }
+}

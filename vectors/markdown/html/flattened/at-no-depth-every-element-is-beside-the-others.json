@@ -1,0 +1,11 @@
+{
+  "component": "markdown",
+  "case": "html/flattened/at-no-depth-every-element-is-beside-the-others",
+  "input": {
+    "text": "<h1>T</h1><p>a <b>b</b></p>",
+    "depth": 0
+  },
+  "expect": {
+    "ok": "T\n\na b"
+  }
+}
