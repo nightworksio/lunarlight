@@ -8,13 +8,16 @@ Object.
 
 A Worker is a module the runtime calls by name: `fetch` for a request,
 `scheduled` for a cron trigger, `queue` for a batch of messages, and a
-class of its own for each Durable Object and each Workflow. An application names none of
-that. Its crate builds as a `cdylib` for `wasm32-unknown-unknown`, hands
-`serve!` the function that builds it, and this crate's `ENTRY`
-module, `worker.js`, is the Worker's main module, which hands each
-event to the application. It reaches the runtime through the `worker`
-crate's bindings; anywhere else this crate holds the entry module and
-nothing a program can call.
+class of its own for each Durable Object and each Workflow. An
+application names none of that.
+
+Its crate builds as a `cdylib` for `wasm32-unknown-unknown` and hands
+`serve!` the function that builds it. This crate's `ENTRY` module,
+`worker.js`, is the Worker's main module, which hands each event to the
+application.
+
+It reaches the runtime through the `worker` crate's bindings; anywhere
+else this crate holds the entry module and nothing a program can call.
 
 ```rust
 use std::error::Error;
@@ -101,21 +104,29 @@ Worker's console, which the platform's logs and `wrangler tail` read.
 A request is read into an `http` crate request, its body as far as the
 application reads one, as `App::taken`
 reads it: none where its `Content-Length` announces more than the
-application's body limit, and otherwise one byte past it at most, so
-that the application refuses it `413` as it refuses every body too
-long. A header's value is read a byte for each of its characters, as
-Fetch holds one, and written back so.
+application's body limit, and otherwise one byte past it at most. So the
+application refuses it `413` as it refuses every body too long.
+
+A header's value is read a byte for each of its characters, as Fetch
+holds one, and written back so.
 
 Each is answered by the host, with no body and a line on the console
 that names no value of the request, where the application cannot
 answer it. The line passes through the application's redactor, or
 through one of every rule that ships where the isolate holds no
-application. It answers as every host does where it can, as
-`lunarlight_moth::Unserved` says: `503` where it did not build or
-start, `400` where the request cannot be held as an `http` request or
-its body broke off; and `500` where the Worker's configuration lacks a
-binding the request is sent on through. A status Fetch sends no
-response with, outside 200 to 599, is answered `500`.
+application.
+
+It answers as every host does where it can, as
+`lunarlight_moth::Unserved` says:
+
+- `503` where it did not build or start;
+- `400` where the request cannot be held as an `http` request or its
+  body broke off;
+- `500` where the Worker's configuration lacks a binding the request is
+  sent on through.
+
+A status Fetch sends no response with, outside 200 to 599, is answered
+`500`.
 
 ## Scheduled jobs
 
@@ -123,40 +134,50 @@ The application's jobs are its own, each a schedule read on a zone's
 wall clock, and a cron trigger is the platform's, read in UTC. So the
 Worker has one cron trigger, `* * * * *`, and each time it fires the
 jobs due since it last fired run, each for the instant it was due at,
-in the order they are due. A Worker whose trigger fires less often says
-how often with `Worker::every`. A firing whose jobs did not all run
-throws, naming the jobs that failed, so that the platform counts it as
-failed; the application logged each failure as it happened.
+in the order they are due.
+
+A Worker whose trigger fires less often says how often with
+`Worker::every`. A firing whose jobs did not all run throws, naming the
+jobs that failed, so that the platform counts it as failed; the
+application logged each failure as it happened.
 
 ## Work after an answer
 
 Once a request is answered, a cron trigger's jobs have run or a batch
 of messages is handled, the work the application does once it has
 answered, `lunarlight_moth::App::afterwards`, is handed to the event's
-`waitUntil`, which keeps the isolate running until it is done; as all
+`waitUntil`. That keeps the isolate running until it is done; as all
 that is held, as the platform may evict an isolate once its events are
-done. A Durable Object begins it beside the answer, as an object runs
-until the work it began is done.
+done.
+
+A Durable Object begins it beside the answer, as an object runs until
+the work it began is done.
 
 ## Metrics in Analytics Engine
 
 `Analytics` writes a `lunarlight-trace` meter's points to a dataset of
-Workers Analytics Engine, bound by its name, once each event is done:
-it is an `After`, handed to the application with
+Workers Analytics Engine, bound by its name, once each event is done.
+It is an `After`, handed to the application with
 `App::after`, so its work runs through
-the event's `waitUntil`. Analytics Engine sums the points it is
-written, so the meter counts delta points, and `Analytics::new`
-refuses one that counts cumulative ones.
+the event's `waitUntil`.
 
-Each point is one data point, as `analytics` lays it out: the
-metric's name its index, its attributes its blobs, sorted by key, each
-`key=value`, and a counter's value, or a histogram's count, sum and
-buckets, its doubles. A metric no data point holds, such as a
-histogram of more than 17 bounds, whose buckets are past the 20
-doubles of a data point, is refused whole, with a line of the console
-that names it, rather than cut; and at most 250 points are written in
-an invocation, as the runtime takes no more. `Analytics::written` counts
-what was written, refused and thrown back.
+Analytics Engine sums the points it is written, so the meter counts
+delta points, and `Analytics::new` refuses one that counts cumulative
+ones.
+
+Each point is one data point, as `analytics` lays it out:
+
+- the metric's name is its index;
+- its attributes are its blobs, sorted by key, each `key=value`;
+- a counter's value, or a histogram's count, sum and buckets, are its
+  doubles.
+
+A metric no data point holds, such as a histogram of more than 17
+bounds, whose buckets are past the 20 doubles of a data point, is
+refused whole, with a line of the console that names it, rather than
+cut. At most 250 points are written in an invocation, as the runtime
+takes no more. `Analytics::written` counts what was written, refused and
+thrown back.
 
 ```rust
 let meter = Metering::new("notes", redactor, Temporality::Delta).start(SystemClock);
@@ -201,25 +222,29 @@ done once by the marks of `lunarlight-moth-queue`'s `Once`.
 
 An application keeps its workflows with `lunarlight-moth-workflow`'s
 `AppWorkflows::keep_workflows`, and starts an instance through
-`Env::workflows`. The Workflow's class is `Flow` of `ENTRY`, which
-runs every workflow of the application, so a Worker binds one Workflow
-for them all: an instance is known there by its workflow's name and its
-id joined by `_`, and its input, a character for each byte, names its
-workflow.
+`Env::workflows`.
+
+The Workflow's class is `Flow` of `ENTRY`, which runs every workflow
+of the application, so a Worker binds one Workflow for them all. An
+instance is known there by its workflow's name and its id joined by
+`_`, and its input, a character for each byte, names its workflow.
 
 Each try of a step is a `step.do` of the platform's, which records its
 value as text, and each wait, between two tries or the workflow's own,
 a `step.sleep`. The platform tries no step again itself: its tries and
-the waits between them are the workflow's, as on every host. A try's
-key carries the instant the platform made the instance at, the same
-on every run of it, so an instance made again under its id keys its
-work afresh. A run
-that stops, its workflow's own failure or a step that failed for good,
-throws, and the platform ends the instance as errored, with what it
-threw; an instance's status reads it back. A `step.do` or a
-`step.sleep` that throws stops the run, which throws again what the
-platform threw, so that the platform deals with its own error as it
-deals with any, as a run over a store leaves a store that did not
+the waits between them are the workflow's, as on every host.
+
+A try's key carries the instant the platform made the instance at, the
+same on every run of it, so an instance made again under its id keys its
+work afresh.
+
+A run that stops, its workflow's own failure or a step that failed for
+good, throws, and the platform ends the instance as errored, with what
+it threw; an instance's status reads it back.
+
+A `step.do` or a `step.sleep` that throws stops the run, which throws
+again what the platform threw. So the platform deals with its own error
+as it deals with any, as a run over a store leaves a store that did not
 answer to the run after it.
 
 A step's work is done at least once, as on every host: an isolate that
@@ -230,53 +255,63 @@ work to the next run.
 
 A route of `App::events` or `App::socket` is held by the isolate that
 answered it, for as long as the runtime keeps the request, so a
-`Worker` takes an `App<C, Held>` as it takes an `App<C>`. A stream of
-events is the readable end of a `TransformStream` whose writer is fed
-each piece the stream writes, paced by `WorkersTimer`, and a write
-waits until the client took the one before, so a client that reads
-slowly holds its publishers back. A socket is answered `101` with the
-client's end of a `WebSocketPair`, and its work is run on the server's
-end, held as `lunarlight-egress-workers` holds a socket it opened: its
-messages in an inbox of the route's most bytes in all, which closes
-the socket `1009` where more than that waits for the work. The runtime
-writes the handshake's own headers, and every other header of the
-application's `101` is answered.
+`Worker` takes an `App<C, Held>` as it takes an `App<C>`.
+
+A stream of events is the readable end of a `TransformStream` whose
+writer is fed each piece the stream writes, paced by `WorkersTimer`. A
+write waits until the client took the one before, so a client that reads
+slowly holds its publishers back.
+
+A socket is answered `101` with the client's end of a `WebSocketPair`,
+and its work is run on the server's end, held as
+`lunarlight-egress-workers` holds a socket it opened. Its messages wait
+in an inbox of the route's most bytes in all, which closes the socket
+`1009` where more than that waits for the work.
+
+The runtime writes the handshake's own headers, and every other header
+of the application's `101` is answered.
 
 ## Connections held in a Durable Object
 
 A WebSocket, or a stream of events, that outlives one request is held
-in a Durable Object: a request that `Worker::forward` names an object
+in a Durable Object. A request that `Worker::forward` names an object
 for is sent on to that object of the Worker's class `Held`, and there
-the application's `Connections` say what it opens: a WebSocket the
-object holds through the runtime's hibernation API, with tags it is
-found by again, a stream of events the object holds open with its
-tags, or the application's answer, as any request has. A message a
-socket sends, and its close, are handed to the connections with the
-`Object` that holds them, which finds the sockets and the streams of a
-tag.
+the application's `Connections` say what it opens:
+
+- a WebSocket the object holds through the runtime's hibernation API,
+  with tags it is found by again;
+- a stream of events the object holds open with its tags;
+- or the application's answer, as any request has.
+
+A message a socket sends, and its close, are handed to the connections
+with the `Object` that holds them, which finds the sockets and the
+streams of a tag.
 
 A stream is written as it is in the isolate: the object's request is
 answered by the application's route of `App::events`, through its
-router, and the object keeps a `Publisher` of the `Events` it answers,
+router. The object keeps a `Publisher` of the `Events` it answers,
 which `Object::streams` hands back, so the room's events are published
-as any handler publishes its own. The stream stays open while the
-object keeps it, until its client goes or `Object::let_go` lets go of
-it, and is written as the isolate writes one, paced by
-`WorkersTimer`.
+as any handler publishes its own.
+
+The stream stays open while the object keeps it, until its client goes
+or `Object::let_go` lets go of it, and is written as the isolate writes
+one, paced by `WorkersTimer`.
 
 A socket is opened past the application's router, so the object holds
 its request to the application's guards first, through `App::admit`:
 one sent elsewhere, or one opened from a page of another site, is
-answered with its refusal, and the rate limits are asked. Its
-admissions then put who opened it beside it, as a bearer token or a
+answered with its refusal, and the rate limits are asked.
+
+Its admissions then put who opened it beside it, as a bearer token or a
 session says, and `Connections::admits` says whether it may open the
-socket: one it refuses is answered through the application's
-pipeline, by `App::refuse`. The `101` carries the headers the guards
-answer with, its id and what its CORS says. A stream, routed, passes
-the guards and the admissions as any request does, and is asked
-`Connections::admits` before its handler runs, through
-`App::answer_admitting`, so a room is held alike over a socket and a
-stream.
+socket: one it refuses is answered through the application's pipeline,
+by `App::refuse`. The `101` carries the headers the guards answer with,
+its id and what its CORS says.
+
+A stream, routed, passes the guards and the admissions as any request
+does, and is asked `Connections::admits` before its handler runs,
+through `App::answer_admitting`, so a room is held alike over a socket
+and a stream.
 
 The class's `transaction` answers the SQL of `Env::object_sql`, so a
 Worker reaches the object's database through it.
