@@ -1,6 +1,6 @@
 //! `Lunarlight\Crypto\…`: the hashes, the HMACs and the digests of framed
-//! parts every language computes alike, and the encodings bytes are
-//! written in, over the crate.
+//! parts every language computes alike, the encodings bytes are written
+//! in, and values sealed, agreed and opened, over the crate.
 //!
 //! A hash, an HMAC and a digest have one answer, which every library gives,
 //! so the crate computes them itself rather than through a port, and so
@@ -15,24 +15,53 @@
 //! with `expose`, as in every language. Every parameter that takes a key,
 //! or bytes that may be one, is a `SensitiveParameter`, which no trace
 //! shows.
+//!
+//! What is sealed is sealed as a native process seals it: a value under a
+//! `SharedKey` with aws-lc, through `lunarlight-crypto-native`, and what
+//! that hands on, a sealed box, a secret agreed on P-256, a push message
+//! and a coded body, with `lunarlight-crypto-rustcrypto`. Each draws its
+//! random bytes from the `Random\Randomizer` the caller hands over, or
+//! from PHP's own `random_bytes()`, and answers what it opens as a
+//! `Secret`.
 
 mod digest;
+mod drawn;
 mod encoding;
+mod error;
 mod key;
+mod push;
+mod sealed_box;
+mod sealing;
 
 use ext_php_rs::builders::ModuleBuilder;
 
 pub(crate) use digest::{Bucket, Digest, Framing, Hash, Parts};
 pub(crate) use encoding::Encoding;
-pub(crate) use key::{KeyError, Reason, SharedKey};
+pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
+pub(crate) use key::SharedKey;
+pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subscription};
+pub(crate) use sealed_box::{BoxPrivateKey, BoxPublicKey};
+pub(crate) use sealing::{Cipher, Coded, Coding, Sealing};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Framing>()
         .enumeration::<Reason>()
+        .enumeration::<Failure>()
+        .enumeration::<Cipher>()
         .class::<KeyError>()
+        .class::<CryptoError>()
         .class::<SharedKey>()
+        .class::<Sealing>()
+        .class::<Coding>()
+        .class::<Coded>()
+        .class::<BoxPublicKey>()
+        .class::<BoxPrivateKey>()
+        .class::<AgreementPublicKey>()
+        .class::<AgreementPrivateKey>()
+        .class::<AuthSecret>()
+        .class::<Subscription>()
         .class::<Digest>()
         .class::<Parts>()
         .class::<Bucket>()

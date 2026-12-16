@@ -27,6 +27,8 @@ lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-codegen = { path = "../../crates/lunarlight-codegen" }
 lunarlight-crawl = { path = "../../crates/lunarlight-crawl" }
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
+lunarlight-crypto-native = { path = "../../crates/lunarlight-crypto-native", default-features = false }
+lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
 lunarlight-csv = { path = "../../crates/lunarlight-csv" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-ip = { path = "../../crates/lunarlight-ip" }
@@ -34,6 +36,7 @@ lunarlight-json = { path = "../../crates/lunarlight-json" }
 lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-problem = { path = "../../crates/lunarlight-problem" }
+lunarlight-rand = { path = "../../crates/lunarlight-rand" }
 lunarlight-schema = { path = "../../crates/lunarlight-schema" }
 lunarlight-schedule = { path = "../../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
@@ -52,6 +55,9 @@ serde = { version = "1", default-features = false, features = ["derive"] }
 # An object keeps the order of its fields, as a PHP array does: what an
 # engine writes reaches PHP in the order every other language writes it.
 serde_json = { version = "1", features = ["preserve_order"] }
+# What a secret of any value is zeroed with, which a key's dump and its
+# bytes are read from.
+zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 
 [package]
 name = "lunarlight-php"
@@ -103,8 +109,18 @@ codegen = ["dep:lunarlight-codegen", "dep:lunarlight-schema"]
 crawl = ["dep:lunarlight-crawl"]
 # Hashes, HMACs and digests of framed parts, and the encodings bytes are
 # written in, computed as the crate computes them; a key is held as a
-# secret of `secret`.
-crypto = ["dep:lunarlight-crypto", "secret"]
+# secret of `secret`, and what is opened is answered as one. A value is
+# sealed as a native process seals it, with aws-lc, and what aws-lc does
+# not carry, a sealed box, a secret agreed on P-256, a push message and a
+# coded body, with RustCrypto, each drawing from PHP's randomizer.
+crypto = [
+  "dep:lunarlight-crypto",
+  "dep:lunarlight-crypto-native",
+  "dep:lunarlight-crypto-rustcrypto",
+  "dep:lunarlight-rand",
+  "dep:zeroize",
+  "secret",
+]
 # A file a person uploads or downloads, read and written as the crate
 # reads and writes it, within its bounds.
 csv = ["dep:lunarlight-csv"]
@@ -207,6 +223,11 @@ lunarlight-clock = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-crawl = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
+# AWS-LC alone: a build carries the one library it seals with.
+lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws-lc"] }
+# What aws-lc carries no part of: the sealed box, and the agreement on
+# P-256 a push message is sealed with.
+lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["push", "sealed-box"] }
 lunarlight-csv = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
@@ -214,6 +235,9 @@ lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
+# The source of random bytes the crates draw through, which PHP's
+# randomizer answers.
+lunarlight-rand = { workspace = true, optional = true }
 lunarlight-schema = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
@@ -223,6 +247,7 @@ lunarlight-units = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
 
 # The workspace's lints, but for `unsafe`: this is the one crate that may hold
 # it (SPEC 2.1, principle 6), and every block says why it is sound.

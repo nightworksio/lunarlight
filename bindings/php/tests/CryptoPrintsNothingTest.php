@@ -15,8 +15,9 @@ use PHPUnit\Framework\TestCase;
  * Nothing a class of `Lunarlight\Crypto\` holds can be printed (AGENTS.md rule 3), as
  * NothingPrintsTest holds every other class the extension registers: each made holding a
  * credential wherever it can hold one, printed every way PHP prints an object and refused by
- * `serialize`. A key shows its redaction alone. The credentials here are made up, and spelled in
- * two halves so that no scanner reads them as real ones.
+ * `serialize`. A key, a secret and an auth secret show their redaction alone; a public key, a
+ * sealing and a coded body's header are no secret, and show what they are. The credentials here
+ * are made up, and spelled in two halves so that no scanner reads them as real ones.
  */
 final class CryptoPrintsNothingTest extends TestCase
 {
@@ -24,6 +25,13 @@ final class CryptoPrintsNothingTest extends TestCase
 
     /** What no printing may show of {@see self::SECRET}: it, without the prefix every vendor shares. */
     private const string SHOWN = 'n0t-a-real-one-4u';
+
+    /** What no printing may show of an auth secret, which is 16 bytes. */
+    private const string AUTH = 'n0t-a-real-one-4';
+
+    /** A browser's point on P-256, from RFC 8291's example. */
+    private const string POINT = 'BCVxsr7N/eNgVRqvHtD0zTZsEc6+VV+JvLexhqUzORcxaOzi6+AYWXvTBHm4bjyPjs7Vd8'
+        . 'pZGH6SRpkNtoIAiw4=';
 
     /**
      * Every class of crypto the extension registers objects of, as {@see NothingPrintsTest::made()}
@@ -46,6 +54,13 @@ final class CryptoPrintsNothingTest extends TestCase
                 ),
                 self::SHOWN,
             ],
+            Crypto\CryptoError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => new Crypto\SharedKey(self::SECRET, 'RECORD_KEY')
+                        ->open(new Crypto\Sealing('app/token/1'), self::SECRET),
+                ),
+                self::SHOWN,
+            ],
             Crypto\Parts::class => [
                 static fn(): object => new Crypto\Parts(Crypto\Framing::Netstring, 'app/key/1')->part(self::SECRET),
                 self::SHOWN,
@@ -53,6 +68,46 @@ final class CryptoPrintsNothingTest extends TestCase
             Crypto\Digest::class => [static fn(): object => Crypto\Digest::of(self::SECRET), self::SHOWN],
             Crypto\Bucket::class => [null, self::SHOWN],
             Crypto\Encoding::class => [null, self::SHOWN],
+            // What a value is sealed for and how a body is coded are no secret; a coded body's
+            // header holds nothing of the key it was coded under.
+            Crypto\Sealing::class => [
+                static fn(): object => new Crypto\Sealing('app/token/1', 'record-1'),
+                self::SHOWN,
+            ],
+            Crypto\Coding::class => [static fn(): object => new Crypto\Coding(4096, 'key-1'), self::SHOWN],
+            Crypto\Coded::class => [
+                static fn(): object => Crypto\Coded::read(
+                    new Crypto\SharedKey(self::SECRET)->sealCoded(new Crypto\Coding(4096), self::SECRET),
+                ) ?? self::fail('a coded body has a header'),
+                self::SHOWN,
+            ],
+            // The private half of a box's key pair and of an agreement's, and an auth secret, are
+            // secrets; a public half is published, and a subscription shows its auth secret's
+            // redaction.
+            Crypto\BoxPrivateKey::class => [
+                static fn(): object => new Crypto\BoxPrivateKey(self::key(), 'BOX_KEY'),
+                self::SHOWN,
+            ],
+            Crypto\BoxPublicKey::class => [
+                static fn(): object => new Crypto\BoxPrivateKey(self::key())->public(),
+                self::SHOWN,
+            ],
+            Crypto\AgreementPrivateKey::class => [
+                static fn(): object => new Crypto\AgreementPrivateKey(self::key(), 'PUSH_KEY'),
+                self::SHOWN,
+            ],
+            Crypto\AgreementPublicKey::class => [
+                static fn(): object => new Crypto\AgreementPublicKey(self::point()),
+                self::SHOWN,
+            ],
+            Crypto\AuthSecret::class => [static fn(): object => new Crypto\AuthSecret(self::AUTH, 'AUTH'), self::AUTH],
+            Crypto\Subscription::class => [
+                static fn(): object => new Crypto\Subscription(
+                    new Crypto\AgreementPublicKey(self::point()),
+                    new Crypto\AuthSecret(self::AUTH),
+                ),
+                self::AUTH,
+            ],
         ];
     }
 
@@ -61,5 +116,31 @@ final class CryptoPrintsNothingTest extends TestCase
     public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
     {
         Printing::showsNothing((string) $this->dataName(), $made, $held);
+    }
+
+    public function testWhatIsOpenedIsASecretThatPrintsNothing(): void
+    {
+        $key = new Crypto\SharedKey(self::SECRET);
+        $sealing = new Crypto\Sealing('app/token/1');
+        $opened = $key->open($sealing, $key->seal($sealing, self::SECRET));
+
+        self::assertSame(self::SECRET, $opened->expose());
+        foreach (Printing::printed($opened) as $printer => $printed) {
+            self::assertStringNotContainsString(self::SHOWN, $printed, $printer);
+        }
+    }
+
+    /** A key of 32 bytes that holds {@see self::SHOWN}. */
+    private static function key(): string
+    {
+        return str_pad(self::SHOWN, 32, '.');
+    }
+
+    /** The bytes of {@see self::POINT}. */
+    private static function point(): string
+    {
+        $point = base64_decode(self::POINT, true);
+
+        return $point === false ? self::fail('the point is base64') : $point;
     }
 }

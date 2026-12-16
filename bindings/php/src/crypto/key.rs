@@ -1,139 +1,25 @@
-//! `Lunarlight\Crypto\SharedKey`, the secret an HMAC is keyed with, and
-//! `KeyError` and its `Reason`, why a key could not be read.
+//! `Lunarlight\Crypto\SharedKey`, the secret an HMAC is keyed with, a
+//! value is sealed under and a body is coded under.
 
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
-use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::ZendHashTable;
+use ext_php_rs::types::{ZendHashTable, Zval};
+use lunarlight_crypto_native::AwsLc;
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use zeroize::Zeroize;
 
-use super::Hash;
-use crate::entries::invalid_argument_exception;
-use crate::failure;
-#[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
+use super::drawn::drawing;
+use super::{Coding, CryptoError, Hash, KeyError, Sealing};
 use crate::secret::Secret;
-use crate::thrown::{Made, made_by_factories};
 
-/// Why a key could not be read, by the name each has in every language.
-/// An object PHP makes with no constructor holds the first, which PHP
-/// never makes of a final class of an extension.
-#[php_enum]
-#[php(name = "Lunarlight\\Crypto\\Reason")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Reason {
-    /// The text is not one PEM block with a label the reader takes.
-    #[default]
-    #[php(value = "armour")]
-    Armour,
-    /// The bytes are not DER of the structure the key is written in, or a
-    /// member of a JWK is not base64url.
-    #[php(value = "encoding")]
-    Encoding,
-    /// The text is not a JWK, or a JWK set: not a JSON object, or without
-    /// a member its key type needs.
-    #[php(value = "json")]
-    Json,
-    /// The key is of an algorithm, a curve or a type that is not read.
-    #[php(value = "unsupported")]
-    Unsupported,
-    /// The key is written correctly and cannot be a key: a value of the
-    /// wrong length, a zero modulus, an empty secret.
-    #[php(value = "invalid")]
-    Invalid,
-    /// The text, a JWK set or the key in it is larger than is read.
-    #[php(value = "too_large")]
-    TooLarge,
-}
-
-/// A key that could not be read: why, and the name of the secret it was
-/// read from, where it has one. It holds nothing of the key, so it may be
-/// printed.
-#[php_class]
-#[php(name = "Lunarlight\\Crypto\\KeyError")]
-#[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
-pub struct KeyError {
-    reason: Reason,
-    refusal: lunarlight_crypto::KeyError,
-}
-
-/// A key of no armour, which PHP never makes of a final class of an
-/// extension with no constructor.
-impl Default for KeyError {
-    fn default() -> Self {
-        Self {
-            reason: Reason::default(),
-            refusal: lunarlight_crypto::KeyError::from(lunarlight_crypto::Reason::Armour),
-        }
-    }
-}
-
-#[php_impl]
-impl KeyError {
-    /// Why the key could not be read.
-    #[php(getter)]
-    pub fn get_reason(&self) -> Reason {
-        self.reason
-    }
-
-    /// The name of the secret the key was read from, or `null` where it
-    /// has none. A name is never a part of the secret, so it is shown.
-    #[php(getter)]
-    pub fn get_name(&self) -> Option<String> {
-        self.refusal.name().map(str::to_owned)
-    }
-
-    /// Why the key could not be read.
-    pub fn reason(&self) -> Reason {
-        self.reason
-    }
-
-    /// Why, in `snake_case`: the name of the reason, the same in every
-    /// language.
-    pub fn kind(&self) -> &'static str {
-        self.reason.into()
-    }
-}
-
-impl KeyError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
-    pub(crate) fn thrown(error: lunarlight_crypto::KeyError) -> PhpException {
-        let unknown = failure::uncased(error.kind());
-        let made = Reason::try_from(error.kind()).ok().map(|reason| {
-            let message = error.to_string();
-            Made::new(
-                Self {
-                    reason,
-                    refusal: error,
-                },
-                message,
-            )
-        });
-        made.map_or(unknown, Made::thrown)
-    }
-}
-
-/// A key that cannot be read turns into the problem its reader sees, under
-/// the code the caller gives it, as the crate explains it.
-#[cfg(feature = "problem")]
-#[php_impl_interface]
-impl Explain for KeyError {
-    fn explain(&self, code: &Code) -> Problem {
-        explained(&self.refusal, code)
-    }
-}
-
-/// A secret both sides hold: what an HMAC is keyed with. It is held as the
-/// crate holds it, in a secret no printer of PHP reaches: a dump shows its
-/// redaction, it has no string, it cannot be serialised, and its bytes
-/// leave only through `exposeBytes()`, which the caller writes.
+/// A secret both sides hold: what an HMAC is keyed with, a value is sealed
+/// under and a body is coded under. It is held as the crate holds it, in a
+/// secret no printer of PHP reaches: a dump shows its redaction, it has no
+/// string, it cannot be serialised, and its bytes leave only through
+/// `exposeBytes()`, which the caller writes.
 #[php_class]
 #[php(name = "Lunarlight\\Crypto\\SharedKey")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -205,17 +91,121 @@ impl SharedKey {
         lunarlight_crypto::hmac_holds(&self.0, hash.read(), message.into(), tag.into())
     }
 
+    /// `plain` sealed under the key as `sealing` says: a nonce drawn for
+    /// it from `random`, a `Random\Randomizer`, PHP's own where it is left
+    /// out, then the ciphertext and the tag, under the key HKDF-SHA256
+    /// derives for the sealing's purpose and cipher, bound to its data. A
+    /// value kept so carries its own nonce, and opens with `open()` in
+    /// every language.
+    ///
+    /// # Errors
+    ///
+    /// A `CryptoError` of `Failure::Unsealable` where the randomizer gives
+    /// no bytes, with what it threw before it, and a `TypeError` for a
+    /// randomizer of another type.
+    #[php(sensitive(plain))]
+    pub fn seal(
+        &self,
+        sealing: &Sealing,
+        plain: BinarySlice<u8>,
+        random: Option<&Zval>,
+    ) -> PhpResult<Binary<u8>> {
+        let plain = <&[u8]>::from(plain);
+        drawing(random, |drawn| {
+            AwsLc::new(drawn).sealed(&self.0, sealing.read(), plain)
+        })
+        .map(Binary::from)
+    }
+
+    /// What `sealed` holds, sealed under the key as `sealing` says, as a
+    /// secret with no name: what is sealed is most often a credential.
+    ///
+    /// # Errors
+    ///
+    /// A `CryptoError` of `Failure::Unsealed` where it was sealed under
+    /// another key, for another purpose, bound to other data, with another
+    /// cipher, or changed since.
+    #[php(sensitive(sealed))]
+    pub fn open(&self, sealing: &Sealing, sealed: BinarySlice<u8>) -> PhpResult<Secret> {
+        AwsLc::verifying()
+            .opened(&self.0, sealing.read(), sealed.into())
+            .map(Secret)
+            .map_err(|error| CryptoError::thrown(error, None))
+    }
+
+    /// `plain` coded under the key, the keying material, in RFC 8188's
+    /// `aes128gcm` as `coding` says, with a salt drawn for it from
+    /// `random`, a `Random\Randomizer`, PHP's own where it is left out.
+    ///
+    /// # Errors
+    ///
+    /// A `CryptoError` of `Failure::Uncodable` for a record size below
+    /// `Coding::FEWEST_RECORD_BYTES` or past four bytes, or a key id past
+    /// 255 bytes, asked before anything is drawn; one of
+    /// `Failure::Unsealable` where the randomizer gives no bytes; and a
+    /// `TypeError` for a randomizer of another type.
+    #[php(sensitive(plain))]
+    pub fn seal_coded(
+        &self,
+        coding: &Coding,
+        plain: BinarySlice<u8>,
+        random: Option<&Zval>,
+    ) -> PhpResult<Binary<u8>> {
+        let plain = <&[u8]>::from(plain);
+        drawing(random, |drawn| {
+            let coding = coding
+                .read()
+                .ok_or(lunarlight_crypto::CryptoError::Uncodable)?;
+            RustCrypto::new(drawn).sealed_coded(&self.0, coding, plain)
+        })
+        .map(Binary::from)
+    }
+
+    /// What the coded body `sealed` holds under the key, as a secret with
+    /// no name.
+    ///
+    /// # Errors
+    ///
+    /// A `CryptoError` of `Failure::Unsealed` where it was coded under
+    /// other keying material, changed since, cut short, or is not a coded
+    /// body.
+    #[php(sensitive(sealed))]
+    pub fn open_coded(&self, sealed: BinarySlice<u8>) -> PhpResult<Secret> {
+        RustCrypto::verifying()
+            .opened_coded(&self.0, sealed.into())
+            .map(Secret)
+            .map_err(|error| CryptoError::thrown(error, None))
+    }
+
     /// What a dump shows of it: its name and its redaction.
     ///
     /// # Errors
     ///
     /// Memory for the array.
     pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
-        let mut shown = ZendHashTable::new();
-        shown.insert("name", self.get_name())?;
-        shown.insert("key", self.redacted())?;
-        Ok(shown)
+        dumped(self.0.secret())
     }
+}
+
+/// What a dump shows of a key held in `secret`: the name of the secret it
+/// was read from, and its redaction, which says nothing of its bytes.
+///
+/// # Errors
+///
+/// Memory for the array.
+pub(super) fn dumped<T: Zeroize>(
+    secret: &lunarlight_secret::Secret<T>,
+) -> PhpResult<ZBox<ZendHashTable>> {
+    let mut shown = ZendHashTable::new();
+    shown.insert("name", secret.name())?;
+    shown.insert("key", secret.redacted())?;
+    Ok(shown)
+}
+
+/// The bytes of a key held in `secret`, for the method whose name starts
+/// with `expose` and nothing else.
+pub(super) fn exposed<const N: usize>(secret: &lunarlight_secret::Secret<[u8; N]>) -> Binary<u8> {
+    Binary::from(secret.expose().to_vec())
 }
 
 impl SharedKey {

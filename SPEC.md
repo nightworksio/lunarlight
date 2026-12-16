@@ -399,7 +399,7 @@ there, so no credential is written into the JSON either way.
 | `clock` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and its `Clock` is asked as PSR-20's is, so one class of an application's can be both. |
 | `shown` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `backoff` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and a breaker and a bucket are told the time by a clock, its `Clock` or PSR-20's. |
-| `crypto` | package | yes | no | no | no | no | Values, small in every language: in TypeScript crossing into a binding costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has: its hashes, HMACs and digests are the crate's, and a key is held as the crate holds it, in a secret no printer of PHP reaches. |
+| `crypto` | package | yes | no | no | no | no | Values, small in every language: in TypeScript crossing into a binding costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has: its hashes, HMACs and digests are the crate's, a value is sealed with aws-lc as a native process seals it, and the sealed box, an agreement on P-256 and a push message with `crypto-rustcrypto`, as `crypto-native` hands them on, and a key is held as the crate holds it, in a secret no printer of PHP reaches. |
 | `crypto-rustcrypto`, `http` | package | no | no | no | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `json` | package | yes | no | no | no | no | A document is read, edited or written once for each file or message, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `problem` | package | yes | no | yes | no | package | Values, small in every language: in TypeScript crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. The C ABI carries it so a host that calls C writes a problem's document, its exit code and a retry's wait as every language does, and Go's package is a layer over it. |
@@ -445,7 +445,8 @@ makes and checks a password's hash, and is pure code; every signature is made an
 agrees keys, seals push messages and seals a value at rest too, and the
 sealed box is Rust's alone (L1 `crypto`). In PHP the extension carries
 `crypto` over its crate, so a hash, an HMAC and a digest are computed by
-the code every other language is held to.
+the code every other language is held to, and a value is sealed, agreed
+and opened by `crypto-native` and `crypto-rustcrypto`.
 
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.

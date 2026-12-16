@@ -34,6 +34,7 @@ use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
 use Lunarlight\Sse;
+use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Units\Duration;
 use Lunarlight\Units\Rate as TimeRate;
 use Lunarlight\Units\Size;
@@ -42,6 +43,7 @@ use Lunarlight\Webhook\Refused;
 use Lunarlight\Yaml;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Random\Randomizer;
 use RuntimeException;
 use stdClass;
 use Throwable;
@@ -170,6 +172,78 @@ final class NoTraceShowsTest extends TestCase
             'bytes to hash that are no string' => [
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => Crypto\Hash::Sha256->digest([self::SECRET]),
+            ],
+            'a value sealed under a key it was not' => [
+                static fn(): mixed => new Crypto\SharedKey(self::SECRET, 'RECORD_KEY')
+                    ->open(new Crypto\Sealing('app/token/1'), self::SECRET),
+            ],
+            'a value sealed with a randomizer that has no bytes' => [
+                static fn(): mixed => new Crypto\SharedKey(self::SECRET)->seal(
+                    new Crypto\Sealing('app/token/1'),
+                    self::SECRET,
+                    new Randomizer(new Handed('')),
+                ),
+            ],
+            'a value sealed with a randomizer of another type' => [
+                static fn(): mixed => new Crypto\SharedKey(self::SECRET)->seal(
+                    new Crypto\Sealing('app/token/1'),
+                    self::SECRET,
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    new stdClass(),
+                ),
+            ],
+            'a body coded in records too short' => [
+                static fn(): mixed => new Crypto\SharedKey(self::SECRET)
+                    ->sealCoded(new Crypto\Coding(17), self::SECRET),
+            ],
+            'a coded body under a key it was not' => [
+                static fn(): mixed => new Crypto\SharedKey(self::SECRET)->openCoded(self::SECRET),
+            ],
+            'a box key of the wrong length' => [
+                static fn(): mixed => new Crypto\BoxPrivateKey(self::SECRET, 'BOX_KEY'),
+            ],
+            'a box sealed for a key it was not' => [
+                static fn(): mixed => new Crypto\BoxPrivateKey(str_pad(self::SECRET, 32, '.'))->open(self::SECRET),
+            ],
+            'a box public key of the wrong length' => [static fn(): mixed => new Crypto\BoxPublicKey(self::SECRET)],
+            'a box sealed for a point of small order' => [
+                static fn(): mixed => new Crypto\BoxPublicKey(str_repeat("\0", 32))->seal(self::SECRET),
+            ],
+            'an agreement key of the wrong length' => [
+                static fn(): mixed => new Crypto\AgreementPrivateKey(self::SECRET, 'PUSH_KEY'),
+            ],
+            'an agreement key that is no base64url' => [
+                static fn(): mixed => Crypto\AgreementPrivateKey::fromBase64url(
+                    new Secret(self::SECRET . '!', 'PUSH_KEY'),
+                ),
+            ],
+            'a scalar of zero' => [
+                static fn(): mixed => new Crypto\AgreementPrivateKey(str_repeat("\0", 32))->public(),
+            ],
+            'a point that is no point' => [
+                static fn(): mixed => new Crypto\AgreementPublicKey(str_pad(self::SECRET, 65, '.')),
+            ],
+            'a point that is no base64url' => [
+                static fn(): mixed => Crypto\AgreementPublicKey::fromBase64url(self::SECRET . '!'),
+            ],
+            'a push message opened by a key it was not for' => [
+                static fn(): mixed => new Crypto\AgreementPrivateKey(str_pad(self::SECRET, 32, '.'))
+                    ->openPush(new Crypto\AuthSecret(substr(self::SHOWN, 0, 16)), self::SECRET),
+            ],
+            'an auth secret of the wrong length' => [static fn(): mixed => new Crypto\AuthSecret(self::SECRET, 'AUTH')],
+            'an auth secret that is no base64url' => [
+                static fn(): mixed => Crypto\Subscription::fromBase64url(
+                    'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+                    new Secret(self::SECRET . '!', 'AUTH'),
+                ),
+            ],
+            'a push message too long' => [
+                static fn(): mixed => new Crypto\Subscription(
+                    Crypto\AgreementPublicKey::fromBase64url(
+                        'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+                    ),
+                    new Crypto\AuthSecret(substr(self::SHOWN, 0, 16)),
+                )->seal(self::SECRET, 4000),
             ],
             'an expression that is no schedule' => [static fn(): mixed => Schedule\Cron::parse(self::SECRET)],
             'a window that is no window' => [static fn(): mixed => Schedule\Quiet::parse(self::SECRET, 'UTC')],

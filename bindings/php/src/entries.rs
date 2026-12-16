@@ -11,6 +11,7 @@ use ext_php_rs::zend::ClassEntry;
 #[cfg(any(
     feature = "codegen",
     feature = "crawl",
+    feature = "crypto",
     feature = "csv",
     feature = "glob",
     feature = "ip",
@@ -101,6 +102,7 @@ unsafe extern "C" {
     #[cfg(any(
         feature = "codegen",
         feature = "crawl",
+        feature = "crypto",
         feature = "csv",
         feature = "glob",
         feature = "ip",
