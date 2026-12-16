@@ -39,8 +39,8 @@ use crate::records::{Attempts, Change, Record, RecordError, Records, Unfit};
 
 mod window;
 
-pub use window::Window;
-use window::{Judging, Tally};
+use window::Judging;
+pub use window::{Counted, Starts, Tally, Window};
 
 /// A bucket is kept as the JSON every language keeps it as,
 /// `{ "full_at_ms" }`, so an isolate in another language shares it.
@@ -135,7 +135,7 @@ impl Limit {
 }
 
 /// What holding a request to one limit came to, whatever its mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct Judged {
     admitted: bool,
     remaining: u32,
@@ -568,7 +568,7 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
                     .await
             }
             Mode::Window(window) => {
-                self.sweep_where::<Tally>(&under, |tally| window::ended(tally, window, now))
+                self.sweep_where::<Tally>(&under, |tally| tally.ended(window, now))
                     .await
             }
         }

@@ -104,7 +104,13 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
 - `Limiter` (the `limit` feature, off by default) holds requests coming in
   to a chain of `Limit`s, each a name and a `Mode`: a `backoff` `Rate` or a
   fixed `Window`, so many requests in each window of a set length, the
-  windows starting at whole multiples of it since 1970. A limit is held by
+  windows starting at whole multiples of it since 1970, or at a subject's
+  first request after its last window ended (`Starts::AtFirst`). The step
+  is public and pure, `Tally::take(window, now, cost)` over a `Tally` the
+  caller keeps, which counts what goes, marks a window's first refusal and
+  otherwise leaves the tally as it was, so a caller that keeps a window in
+  a record of its own writes it with compare-and-set only where it
+  changed. A limit is held by
   a subject for each: an address, an account, a key. Each subject's bucket
   is `backoff`'s `Bucket`, and its window a tally kept as
   `{ "start_ms", "count", "refused" }`, kept at the limiter's prefix, the

@@ -10,22 +10,25 @@ use super::Judged;
 use crate::records::{Record, Unfit};
 
 /// How many requests go in each window of time: `holds` in each window
-/// `length` long.
+/// `length` long, each starting where [`starts`](Self::starts) says.
 ///
 /// A window and not a bucket where a caller counts by the window it names:
 /// so many sign-ins a minute, so many messages an hour, a count that starts
 /// over at each window's start and says once a window that it ran out.
-/// The windows start at whole multiples of `length` since 1970, so every
-/// isolate that reads the one clock draws the same windows.
+/// By default the windows start at whole multiples of `length` since 1970,
+/// so every isolate that reads the one clock draws the same windows; a
+/// caller whose windows start at a subject's first request says so
+/// ([`Starts::AtFirst`]).
 ///
 /// ```
 /// use std::time::Duration;
 ///
-/// use lunarlight_store::Window;
+/// use lunarlight_store::{Starts, Window};
 ///
 /// // Five in each minute.
 /// let window = Window::of(Duration::from_secs(60)).holds(5);
 /// assert_eq!((window.length, window.holds), (Duration::from_secs(60), 5));
+/// assert_eq!(window.starts, Starts::Aligned);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Window {
@@ -35,19 +38,46 @@ pub struct Window {
     /// that holds nothing would let nothing through, and a budget of no
     /// requests is how to say that.
     pub holds: u32,
+    /// Where each window starts.
+    pub starts: Starts,
+}
+
+/// Where a [`Window`] starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Starts {
+    /// At a whole multiple of its length since 1970, whoever asks: every
+    /// isolate that reads the one clock draws the same windows, and a
+    /// window's end is the same for every subject.
+    #[default]
+    Aligned,
+    /// At the first request after the subject's last window ended: a
+    /// subject that was quiet has its whole window from the request that
+    /// opens it, and no window starts until it asks.
+    AtFirst,
 }
 
 impl Window {
-    /// One request in each window `length` long.
+    /// One request in each window `length` long, the windows starting at
+    /// whole multiples of it since 1970.
     #[must_use]
     pub const fn of(length: Duration) -> Self {
-        Self { length, holds: 1 }
+        Self {
+            length,
+            holds: 1,
+            starts: Starts::Aligned,
+        }
     }
 
     /// The same windows, each holding `holds` requests.
     #[must_use]
     pub const fn holds(self, holds: u32) -> Self {
         Self { holds, ..self }
+    }
+
+    /// The same windows, each starting where `starts` says.
+    #[must_use]
+    pub const fn starting(self, starts: Starts) -> Self {
+        Self { starts, ..self }
     }
 
     /// How many requests a window holds, none being one.
@@ -68,23 +98,211 @@ impl Window {
         now.checked_rem(length)
             .map_or(now, |into| now.saturating_sub(into))
     }
+
+    /// When a window opened by a request at `now` starts, in milliseconds
+    /// since 1970.
+    fn opened(self, now: u64) -> u64 {
+        match self.starts {
+            Starts::Aligned => Self::start(self.length_ms(), now),
+            Starts::AtFirst => now,
+        }
+    }
 }
 
-/// What one subject's window holds, kept at its key: when it started, how
-/// many requests it let through, and whether it refused one yet.
+/// What one subject's window holds: when it started, how many requests it
+/// let through, and whether it refused one yet.
 ///
-/// It is kept as `{ "start_ms", "count", "refused" }`, an object of those
-/// three alone, so a store's value says the same in every language that
-/// reads it. One that was never written is a window that let nothing
-/// through and refused nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Tally {
+/// A [`Limiter`](crate::Limiter) keeps one at a key of its store. A caller
+/// that keeps its own, in a record of its own written with
+/// compare-and-set, steps it with [`take`](Self::take) and writes it back
+/// where it changed, as the limiter does: of the isolates that take the
+/// window's last request at once, the one whose write lands goes, and of
+/// those refused at once, the one whose write lands is told it was the
+/// first.
+///
+/// A limiter keeps it as `{ "start_ms", "count", "refused" }`, an object of
+/// those three alone, so a store's value says the same in every language
+/// that reads it.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use jiff::{SignedDuration, Timestamp};
+/// use lunarlight_store::{Starts, Tally, Window};
+///
+/// let window = Window::of(Duration::from_secs(60)).holds(2).starting(Starts::AtFirst);
+/// let now = Timestamp::from_second(1_800_000_030).unwrap();
+/// let mut tally = Tally::NONE;
+/// assert!(tally.take(window, now, 1).admitted());
+/// assert_eq!((tally.start(), tally.count()), (now, 1));
+/// assert!(tally.take(window, now, 1).admitted());
+/// let refused = tally.take(window, now, 1);
+/// assert!(!refused.admitted() && refused.first());
+/// assert_eq!(refused.wait(), Some(Duration::from_secs(60)));
+/// let kept = tally;
+/// assert!(!tally.take(window, now, 1).first());
+/// assert_eq!(tally, kept, "nothing changed, so nothing is written");
+/// let later = now + SignedDuration::from_secs(60);
+/// assert!(tally.take(window, later, 1).admitted());
+/// assert_eq!((tally.start(), tally.count(), tally.refused()), (later, 1, false));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct Tally {
     /// When its window started, in milliseconds since 1970.
     pub(super) start: u64,
     /// How many requests it let through.
     pub(super) count: u32,
     /// Whether it refused one: the refusal it marked was the first.
     pub(super) refused: bool,
+}
+
+impl Tally {
+    /// The tally of a window never written: it let nothing through and
+    /// refused nothing, and the next request opens a window.
+    pub const NONE: Self = Self {
+        start: 0,
+        count: 0,
+        refused: false,
+    };
+
+    /// The tally a caller kept: of the window that started at `start`,
+    /// having let `count` requests through and, where `refused`, refused
+    /// one. An instant before 1970 is taken as 1970.
+    #[must_use]
+    pub fn new(start: Timestamp, count: u32, refused: bool) -> Self {
+        Self {
+            start: millis(start),
+            count,
+            refused,
+        }
+    }
+
+    /// When its window started. An instant past the latest a timestamp
+    /// holds is the latest; [`start_ms`](Self::start_ms) says it exactly.
+    #[must_use]
+    pub fn start(&self) -> Timestamp {
+        i64::try_from(self.start)
+            .ok()
+            .and_then(|ms| Timestamp::from_millisecond(ms).ok())
+            .unwrap_or(Timestamp::MAX)
+    }
+
+    /// When its window started, in milliseconds since 1970, as a limiter
+    /// keeps it.
+    #[must_use]
+    pub const fn start_ms(&self) -> u64 {
+        self.start
+    }
+
+    /// How many requests its window let through.
+    #[must_use]
+    pub const fn count(&self) -> u32 {
+        self.count
+    }
+
+    /// Whether its window refused a request yet.
+    #[must_use]
+    pub const fn refused(&self) -> bool {
+        self.refused
+    }
+
+    /// Holds a request of `cost` at `now` to `window`, and says what came
+    /// of it.
+    ///
+    /// Where the window the tally is of ended, the request opens the next,
+    /// where [`Window::starts`] says. A request that goes is counted. One
+    /// that is refused is marked where it is the window's first refusal,
+    /// and the answer says so ([`Counted::first`]). Where nothing is
+    /// counted or marked, the tally is left as it was, so a caller that
+    /// writes it back only where it changed writes nothing for a refusal
+    /// after the first.
+    ///
+    /// A tally of a window that starts after `now` was written by an
+    /// isolate whose clock is ahead, and is judged as it is, so an isolate
+    /// whose clock is behind lets nothing through faster than the one
+    /// ahead of it. A cost of more than a window holds is never let
+    /// through. A window of no length limits nothing, and counts nothing.
+    pub fn take(&mut self, window: Window, now: Timestamp, cost: u32) -> Counted {
+        let Judging {
+            judged,
+            before,
+            after,
+        } = judge(Some(*self), window, now, cost);
+        let first = !judged.admitted && !before.refused;
+        if first {
+            *self = Self {
+                refused: true,
+                ..before
+            };
+        } else if after != before {
+            *self = after;
+        }
+        Counted { judged, first }
+    }
+
+    /// What [`take`](Self::take) would answer at `now`, leaving the tally
+    /// as it is.
+    #[must_use]
+    pub fn peek(&self, window: Window, now: Timestamp, cost: u32) -> Counted {
+        let mut tally = *self;
+        tally.take(window, now, cost)
+    }
+
+    /// Whether its window, `window` long, ended by `now`: what it holds
+    /// counts for nothing then, and is kept for nothing.
+    #[must_use]
+    pub fn ended(&self, window: Window, now: Timestamp) -> bool {
+        self.start.saturating_add(window.length_ms()) <= millis(now)
+    }
+}
+
+/// `at` in milliseconds since 1970, an instant before 1970 being 1970.
+fn millis(at: Timestamp) -> u64 {
+    u64::try_from(at.as_millisecond()).unwrap_or(0)
+}
+
+/// What holding a request to a [`Tally`] came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Counted {
+    judged: Judged,
+    first: bool,
+}
+
+impl Counted {
+    /// Whether the request may go.
+    #[must_use]
+    pub const fn admitted(&self) -> bool {
+        self.judged.admitted
+    }
+
+    /// How many requests of a cost of one the window holds after this one.
+    #[must_use]
+    pub const fn remaining(&self) -> u32 {
+        self.judged.remaining
+    }
+
+    /// How long until the request would go, where it was refused: none
+    /// where it went, and `None` where it never will, because it costs more
+    /// than a window holds.
+    #[must_use]
+    pub const fn wait(&self) -> Option<Duration> {
+        self.judged.wait
+    }
+
+    /// How long until the window holds all it holds again: until it ends,
+    /// where it counted any.
+    #[must_use]
+    pub const fn full_in(&self) -> Duration {
+        self.judged.full_in
+    }
+
+    /// Whether this is a refusal that is the first its window refused, so
+    /// a caller that logs refusals logs this one and not the rest of the
+    /// window. A request that went is never the first refusal.
+    #[must_use]
+    pub const fn first(&self) -> bool {
+        self.first
+    }
 }
 
 /// Why bytes are not a tally, in words that quote none of them.
@@ -148,27 +366,27 @@ pub(super) struct Judging {
 /// Holds a request of `cost` at `now` to `window`, whose subject's tally is
 /// `held`, and says what came of it.
 ///
-/// A tally of a window before the one `now` falls in is of a window that
-/// ended, and counts nothing. One of a window after it was written by an
-/// isolate whose clock is ahead, and is judged as it is: a window that
-/// ends later and holds what that isolate counted, so an isolate whose clock
-/// is behind lets nothing through faster than the one ahead of it does.
+/// A tally of a window that ended by `now` counts nothing, and the request
+/// opens the next window where [`Window::starts`] says. One of a window
+/// after `now` was written by an isolate whose clock is ahead, and is
+/// judged as it is: a window that ends later and holds what that isolate
+/// counted, so an isolate whose clock is behind lets nothing through
+/// faster than the one ahead of it does.
 ///
 /// A cost of more than a window holds is never let through. A window of no
 /// length limits nothing, and counts nothing.
 pub(super) fn judge(held: Option<Tally>, window: Window, now: Timestamp, cost: u32) -> Judging {
-    let now = u64::try_from(now.as_millisecond()).unwrap_or(0);
     let length = window.length_ms();
     let holds = window.held();
-    let current = Window::start(length, now);
     let before = match held {
-        Some(tally) if tally.start >= current => tally,
+        Some(tally) if !tally.ended(window, now) => tally,
         _ => Tally {
-            start: current,
+            start: window.opened(millis(now)),
             count: 0,
             refused: false,
         },
     };
+    let now = millis(now);
     if length == 0 {
         return Judging {
             judged: Judged {
@@ -224,14 +442,6 @@ pub(super) fn give_back(held: Tally, start: u64, cost: u32) -> Option<Tally> {
         count: held.count.saturating_sub(cost),
         ..held
     })
-}
-
-/// Whether the window of `held` ended by `now`, where its length is
-/// `window`'s: what it holds counts for nothing then, and is kept for
-/// nothing.
-pub(super) fn ended(held: Tally, window: Window, now: Timestamp) -> bool {
-    let now = u64::try_from(now.as_millisecond()).unwrap_or(0);
-    held.start.saturating_add(window.length_ms()) <= now
 }
 
 #[cfg(test)]

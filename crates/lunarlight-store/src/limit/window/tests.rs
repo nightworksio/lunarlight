@@ -19,6 +19,13 @@ fn tally(start: u64, count: u32, refused: bool) -> Tally {
 fn a_window_holds_one_unless_told_and_none_is_one() {
     let window = Window::of(MINUTE);
     assert_eq!((window.length, window.holds, window.held()), (MINUTE, 1, 1));
+    assert_eq!(window.starts, Starts::Aligned);
+    assert_eq!(Starts::default(), Starts::Aligned);
+    let first = window.holds(3).starting(Starts::AtFirst);
+    assert_eq!(
+        (first.length, first.holds, first.starts),
+        (MINUTE, 3, Starts::AtFirst)
+    );
     assert_eq!(window.holds(5).held(), 5);
     assert_eq!(window.holds(0).held(), 1);
 }
@@ -177,9 +184,11 @@ fn a_give_back_is_to_the_window_it_was_taken_from_alone() {
 #[test]
 fn a_window_has_ended_at_the_instant_the_next_starts() {
     let window = Window::of(MINUTE);
-    assert!(!ended(tally(60_000, 1, false), window, at(119_999)));
-    assert!(ended(tally(60_000, 1, false), window, at(120_000)));
-    assert!(!ended(tally(u64::MAX, 1, false), window, at(120_000)));
+    assert!(!tally(60_000, 1, false).ended(window, at(119_999)));
+    assert!(tally(60_000, 1, false).ended(window, at(120_000)));
+    assert!(!tally(u64::MAX, 1, false).ended(window, at(120_000)));
+    assert!(Tally::NONE.ended(window, at(60_000)));
+    assert!(!Tally::NONE.ended(window, at(59_999)));
 }
 
 #[test]
@@ -210,4 +219,116 @@ fn a_tally_is_kept_as_its_json_and_bytes_that_are_none_are_refused_unquoted() {
         let refused = Tally::from_bytes(unread).unwrap_err();
         assert_eq!(refused.reason(), UNTALLIED);
     }
+}
+
+#[test]
+fn a_window_that_starts_at_its_first_request_runs_its_whole_length_from_it() {
+    let window = Window::of(MINUTE).holds(2).starting(Starts::AtFirst);
+    let first = judge(None, window, at(125_000), 1);
+    assert_eq!(first.before, tally(125_000, 0, false));
+    assert_eq!(first.after, tally(125_000, 1, false));
+    assert_eq!(first.judged.full_in, MINUTE);
+    let last = judge(Some(first.after), window, at(184_999), 1);
+    assert_eq!(last.after, tally(125_000, 2, false));
+    assert_eq!(last.judged.full_in, Duration::from_millis(1));
+    let refused = judge(Some(last.after), window, at(184_999), 1);
+    assert_eq!(
+        (refused.judged.admitted, refused.judged.wait),
+        (false, Some(Duration::from_millis(1)))
+    );
+    // A quiet subject's next window starts at its next request.
+    let next = judge(Some(last.after), window, at(300_000), 1);
+    assert_eq!(next.before, tally(300_000, 0, false));
+    assert_eq!(next.after, tally(300_000, 1, false));
+}
+
+#[test]
+fn a_tally_a_caller_keeps_is_made_and_read_by_its_parts() {
+    let start = at(1_800_000_000_123);
+    let kept = Tally::new(start, 4, true);
+    assert_eq!(kept, tally(1_800_000_000_123, 4, true));
+    assert_eq!(
+        (kept.start(), kept.start_ms(), kept.count(), kept.refused()),
+        (start, 1_800_000_000_123, 4, true)
+    );
+    assert_eq!(Tally::new(at(-5), 0, false), Tally::NONE);
+    assert_eq!(Tally::NONE, Tally::default());
+    assert_eq!(Tally::NONE.start(), at(0));
+    assert_eq!(tally(u64::MAX, 0, false).start(), Timestamp::MAX);
+    let latest = u64::try_from(Timestamp::MAX.as_millisecond()).unwrap();
+    assert_eq!(tally(latest + 1, 0, false).start(), Timestamp::MAX);
+    assert_eq!(
+        tally(latest, 0, false).start().as_millisecond(),
+        Timestamp::MAX.as_millisecond()
+    );
+}
+
+#[test]
+fn a_take_counts_what_goes_marks_the_first_refusal_and_else_leaves_the_tally() {
+    let window = Window::of(MINUTE).holds(1);
+    let mut kept = Tally::NONE;
+    let went = kept.take(window, at(125_000), 1);
+    assert_eq!(
+        (
+            went.admitted(),
+            went.remaining(),
+            went.wait(),
+            went.full_in(),
+            went.first()
+        ),
+        (
+            true,
+            0,
+            Some(Duration::ZERO),
+            Duration::from_secs(55),
+            false
+        )
+    );
+    assert_eq!(kept, tally(120_000, 1, false));
+    let peeked = kept.peek(window, at(130_000), 1);
+    assert_eq!(kept, tally(120_000, 1, false), "a peek changes nothing");
+    let refused = kept.take(window, at(130_000), 1);
+    assert_eq!(peeked, refused);
+    assert_eq!(
+        (
+            refused.admitted(),
+            refused.remaining(),
+            refused.wait(),
+            refused.full_in(),
+            refused.first()
+        ),
+        (
+            false,
+            0,
+            Some(Duration::from_secs(50)),
+            Duration::from_secs(50),
+            true
+        )
+    );
+    assert_eq!(kept, tally(120_000, 1, true));
+    let again = kept.take(window, at(131_000), 1);
+    assert_eq!((again.admitted(), again.first()), (false, false));
+    assert_eq!(
+        kept,
+        tally(120_000, 1, true),
+        "a later refusal changes nothing"
+    );
+    // A request that costs nothing goes and leaves the window it found.
+    let mut ended = tally(0, 1, true);
+    assert!(ended.take(window, at(125_000), 0).admitted());
+    assert_eq!(ended, tally(0, 1, true));
+    // A cost no window holds opens the next window to mark its refusal.
+    let never = ended.take(window, at(125_000), 2);
+    assert_eq!(
+        (never.admitted(), never.wait(), never.first()),
+        (false, None, true)
+    );
+    assert_eq!(ended, tally(120_000, 0, true));
+    // A window of no length lets everything through and counts nothing.
+    let mut open = tally(0, 3, true);
+    assert!(
+        open.take(Window::of(Duration::ZERO), at(500), 100)
+            .admitted()
+    );
+    assert_eq!(open, tally(0, 3, true));
 }

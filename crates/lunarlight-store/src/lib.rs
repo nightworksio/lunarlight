@@ -87,6 +87,10 @@
 //! count. A request goes where every limit lets it, and one refused costs
 //! nothing; the [`Verdict`] says how many are left, how long to wait, and
 //! whether a window's refusal is its first, so a caller logs once a window.
+//! A window starts at a whole multiple of its length or at a subject's
+//! first request ([`Starts`]), and a caller that keeps a window's [`Tally`]
+//! in a record of its own steps it with [`Tally::take`], the step the
+//! limiter takes, and writes it back as it writes the rest of the record.
 //!
 //! With the `pieces` feature, off by default as well, [`Pieced`] is a [`Kv`]
 //! over another whose values are small: each value is kept over numbered
@@ -138,7 +142,7 @@ pub use kv::{DynKv, Kv, Pair, Stamped, Versionstamp};
 #[cfg(feature = "lease")]
 pub use lease::{Held, Lapsed, Lease, Leases, NoLifetime, Taken};
 #[cfg(feature = "limit")]
-pub use limit::{Limit, Limiter, Mode, Verdict, Window};
+pub use limit::{Counted, Limit, Limiter, Mode, Starts, Tally, Verdict, Window};
 /// The rate a [`Limit`] holds each subject to, as a caller names it from
 /// the crate it configures; it is `lunarlight-backoff`'s, as the bucket is.
 #[cfg(feature = "limit")]
