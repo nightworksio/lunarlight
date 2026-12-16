@@ -245,6 +245,14 @@ fn any_other_answer_asks_again_after_a_wait_as_long_as_slack_asked() {
     for (answered, wait) in [
         (Err(unconnected), 1_000),
         (Ok(answer(500, "")), 1_000),
+        // An address in an answer that failed is not taken.
+        (
+            Ok(answer(
+                503,
+                &format!(r#"{{"ok": true, "url": "{ADDRESS}"}}"#),
+            )),
+            1_000,
+        ),
         (Ok(answer(200, "not json")), 1_000),
         (Ok(answer(200, r#"{"ok": true}"#)), 1_000),
         (
