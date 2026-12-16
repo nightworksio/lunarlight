@@ -112,8 +112,10 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
             ("lunarlight-crypto-webcrypto", 1),
             ("lunarlight-testkit", 8),
             ("lunarlight-moth-contract", 1),
+            ("lunarlight-moth-tokio", 1),
             ("lunarlight-moth-workers", 1),
             ("lunarlight-moth-spin", 1),
+            ("lunarlight-moth-lambda", 1),
             ("lunarlight-php", 1),
             ("lunarlight-check", 9)
         ],
