@@ -25,19 +25,20 @@ empty, and names each place when it is not.
 | `versions`  | Every version written by hand, in a manifest, a `package.json`, a `composer.json`, a `pyproject.toml` and the pins of ours it requires, or a TypeScript, Python or Go constant, is the root manifest's. |
 
 Lunarlight's own table is `table::TABLE`, in `src/table.rs`, and the
-binary prints lists from it for the build steps:
-`cargo run -p lunarlight-arch -- core|engines|js|hosts|standalone`, where
-`hosts` pairs each of Moth's host crates with the target it is built for,
-and `standalone` names each workspace of its own under `standalone/`,
-which CI gates one job each.
-`cargo run -p lunarlight-arch -- readme <crate directory>` prints the README
-a crate's doc gives, which is what its `README.md` is held to.
-`cargo run -p lunarlight-arch -- vector-schema <component>` prints the
-schema of a component's vectors its row in `vectors/README.md` gives,
-which is what `schemas/vectors/<component>.schema.json` is held to.
-`git diff --name-only <base> | cargo run -p lunarlight-arch -- affected`
-prints what a change reaches, the crates, the TypeScript packages and the
-vectors, or `everything`, which CI's jobs follow.
+binary prints from it for the build steps:
+
+- `cargo run -p lunarlight-arch -- core|engines|js|hosts|standalone`
+  prints lists, where `hosts` pairs each of Moth's host crates with the
+  target it is built for, and `standalone` names each workspace of its own
+  under `standalone/`, which CI gates one job each.
+- `cargo run -p lunarlight-arch -- readme <crate directory>` prints the
+  README a crate's doc gives, which is what its `README.md` is held to.
+- `cargo run -p lunarlight-arch -- vector-schema <component>` prints the
+  schema of a component's vectors its row in `vectors/README.md` gives,
+  which is what `schemas/vectors/<component>.schema.json` is held to.
+- `git diff --name-only <base> | cargo run -p lunarlight-arch -- affected`
+  prints what a change reaches, the crates, the TypeScript packages and
+  the vectors, or `everything`, which CI's jobs follow.
 
 ## In another workspace
 
