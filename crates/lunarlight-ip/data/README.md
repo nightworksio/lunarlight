@@ -21,7 +21,9 @@ The flags are one letter each, in the registry's order: `Source`,
 `Destination`, `Forwardable`, `Globally Reachable` and
 `Reserved-by-Protocol`. `t` is true, `f` false, and `-` stands for `N/A` or
 for nothing, which the registry says of a block it deprecated. A note the
-registry adds to a flag, such as `False [1]`, is left out. A row of several
+registry adds to a flag, such as `False [1]`, is left out.
+
+A row of several
 blocks, such as `192.0.0.170/32, 192.0.0.171/32`, is a line for each. The
 blocks are in the order of their family, their first address and their
 prefix, so the blocks that hold an address come the widest first.
