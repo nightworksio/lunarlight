@@ -3,11 +3,12 @@
 //!
 //! A page says what it is about in `<script type="application/ld+json">`
 //! blocks: a recipe, a product, an organisation, a podcast's episode, as
-//! schema.org names them. A reader of a stranger's page has to find those
-//! blocks where a browser finds them, take the ones a careless writer
-//! broke without losing the rest, and find each thing a block describes
-//! however the block is laid out. A writer has to put data there that no
-//! value of it can end early.
+//! schema.org names them.
+//!
+//! A reader of a stranger's page has to find those blocks where a browser
+//! finds them, take the ones a careless writer broke without losing the
+//! rest, and find each thing a block describes however the block is laid
+//! out. A writer has to put data there that no value of it can end early.
 //!
 //! - [`read`] finds every block through `xml`'s HTML reader, so a block
 //!   ends where a browser ends it: at its first `</script`, but for one
