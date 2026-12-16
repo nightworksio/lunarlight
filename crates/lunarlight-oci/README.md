@@ -71,23 +71,26 @@ over the bytes that arrived, never taken from the registry's header,
 and content asked for by its digest is refused where its bytes have
 another. A token service is asked only at the registry's own origin or
 at one it was given, as the registry's credentials go with the request.
+
 A blob is followed only to the registry's own origin, with its
-credential, and to the origins the registry was given, without it: by
-the client, such as `egress`'s `Egress::following` with its
+credential, and to the origins the registry was given, without it. That
+is done by the client, such as `egress`'s `Egress::following` with its
 `Registry::redirects`, which follows a redirect only there and sends
 no credential along, or by the flow, where the client hands the redirect
-back. A blob redirected anywhere else is refused as
-`Kind::Redirected`. Every read is bounded by `Limits`, and a bound
-is raised to a number, never removed.
+back. A blob redirected anywhere else is refused as `Kind::Redirected`.
+
+Every read is bounded by `Limits`, and a bound is raised to a number,
+never removed.
 
 A token, a password and a URL a registry signs are held as secrets, so
-no `Debug` or error shows one, and each is named, so a caller that
-refuses a secret with no name can send it: a token after the password
-it was issued for, or as the registry's token, and a URL the registry
-led to as one. An error says what went wrong by its `Kind`, with the
-status or the origin where that is part of it, and what a token service
-answered carries the service's origin, so it is told from what the
-registry answered.
+no `Debug` or error shows one. Each is named, so a caller that refuses a
+secret with no name can send it: a token after the password it was
+issued for, or as the registry's token, and a URL the registry led to as
+one.
+
+An error says what went wrong by its `Kind`, with the status or the
+origin where that is part of it. What a token service answered carries
+the service's origin, so it is told from what the registry answered.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
