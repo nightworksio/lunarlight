@@ -7,9 +7,10 @@ YAML is where settings, workflows and manifests are kept, and it is the
 format with the most ways to surprise whoever reads it: an alias that
 multiplies ten lines into ten thousand million values, a `no` that is a
 boolean to one reader and text to the next, a tag that asks the reader
-to build a type of its own. A reader that takes all of it gives each
-caller another answer. This one takes the part every reader agrees on,
-and refuses the rest by name.
+to build a type of its own.
+
+A reader that takes all of it gives each caller another answer. This one
+takes the part every reader agrees on, and refuses the rest by name.
 
 - `read` reads the one document of a text into a `Document`, and
   `read_all` every document of a stream.
@@ -89,13 +90,14 @@ program reads, as `password: !secret db_password` does. With
 the text it says, with its tag as written, which `Node::tag` answers;
 a tag is not followed, so `!!int 5` is the text `5`.
 
-A merge key is a type of YAML 1.1 that the core schema does not have:
-to a reader that merges, `<<: *base` copies the members of `base` in,
-and to one that does not, `<<` is a key like any other. With
+A merge key is a type of YAML 1.1 that the core schema does not have: to
+a reader that merges, `<<: *base` copies the members of `base` in, and
+to one that does not, `<<` is a key like any other. With
 `MergeKeys::Plain`, which `Options::merge_keys` sets, a plain `<<`
-is read as the key it is written as, as GitHub reads a workflow; a key
-twice is refused still, and nothing is ever merged. Written in quotes,
-`"<<"` is the key `<<` whichever is set.
+is read as the key it is written as, as GitHub reads a workflow;
+
+a key twice is refused still, and nothing is ever merged. Written in
+quotes, `"<<"` is the key `<<` whichever is set.
 
 The three bounds on what the text expands to are what refuse a "billion
 laughs": each value is counted where it is written and again wherever
@@ -109,16 +111,21 @@ limits say; a text that passes that is refused as `Kind::Syntax`.
 
 ## Editing
 
-A file of settings someone else owns is changed one value at a time,
-and only that value's bytes change. `edit` reads the text as `read`
-does, finds the scalar a path names, and writes the new value in its
-place, in the style the old one was written in where that style holds
-it: a text written over a literal block, a `|` and its lines, is a
-literal block at the same column, its chomping indicator saying how the
-text ends, and one written over a folded block, after `>`, is plain or
-quoted. A key that `edit::put` adds goes in a line of its own after the
-last member of its block mapping, at the column of its keys, with the
-text's own line end. What it refuses:
+A file of settings someone else owns is changed one value at a time, and
+only that value's bytes change.
+
+`edit` reads the text as `read` does, finds the scalar a path names,
+and writes the new value in its place, in the style the old one was
+written in where that style holds it.
+
+A text written over a literal block, a `|` and its lines, is a literal
+block at the same column, its chomping indicator saying how the text
+ends, and one written over a folded block, after `>`, is plain or
+quoted.
+
+A key that `edit::put` adds goes in a line of its own after the last
+member of its block mapping, at the column of its keys, with the text's
+own line end. What it refuses:
 
 | The path | Is refused as |
 |----------|---------------|
