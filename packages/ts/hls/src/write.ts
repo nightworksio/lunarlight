@@ -11,7 +11,7 @@
 // for a variable, or hold half of a character that no UTF-8 can is refused, since the playlist it
 // makes says something the caller did not write.
 
-import { isControl, joined, lossy, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, joined, lossy, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { PlaylistError } from './error.ts';
 import type { Address, Role } from './playlist.ts';
@@ -21,7 +21,7 @@ import { referred } from './variables.ts';
 function readable(replacement: string, role: Role): boolean {
     const plain =
         replacement !== '' &&
-        !Array.from(replacement).some((character) => isControl(Number(character.codePointAt(0)))) &&
+        !holdsControl(replacement) &&
         !referred(replacement) &&
         wellFormed(replacement) === replacement;
     return (
