@@ -232,10 +232,17 @@ fn outgoing(request: &Request, uri: Uri) -> Result<hyper::Request<Whole>, String
     Ok(outgoing)
 }
 
-/// The method hyper sends for `method`, which reads each one as HTTP spells
-/// it.
-fn method(method: Method) -> HyperMethod {
-    HyperMethod::from_bytes(method.as_str().as_bytes()).unwrap_or_default()
+/// The method hyper sends for `method`, named by hyper's own constant, so
+/// that no method can fail to be read and none is sent as another.
+const fn method(method: Method) -> HyperMethod {
+    match method {
+        Method::Get => HyperMethod::GET,
+        Method::Head => HyperMethod::HEAD,
+        Method::Post => HyperMethod::POST,
+        Method::Put => HyperMethod::PUT,
+        Method::Patch => HyperMethod::PATCH,
+        Method::Delete => HyperMethod::DELETE,
+    }
 }
 
 /// Whether the header `name` of `request` holds a secret, which HTTP/2's
