@@ -37,37 +37,25 @@
 //! The tokens are found by `quick-xml`. Names, attributes, references and
 //! where text begins and ends are read here, byte by byte.
 //!
-// The paragraph on HTML links to what the `html` feature adds, so a build
-// without it has one that names those parts and links to none.
-#![cfg_attr(
-    feature = "html",
-    doc = "With the `html` feature, which is off by default, [`Options::html`] has
-the text read as HTML instead, by a tokenizer
-of this crate that follows WHATWG's, into the same events, elements and
-ranges: an HTML template, with the template language's own syntax in it
-as text, is edited the way an XML file is. HTML adds void elements, end
-tags left out, attributes without quotes or values, raw text in
-`script` and `style`, and HTML's named references. A reader gives the
-tokens and the ends HTML implies, not the tree a browser builds:
-[`Reader`] says what that leaves out. [`Options::flat`] has an element
-that would nest past the depth read beside the deepest, as a browser
-puts it, rather than refused, so a reader that wants every word of a
-page reads it however deep it nests, in time linear in the text times
-the depth. The tokenizer and the table of
-HTML's names are most of what the crate weighs, so a reader of XML alone
-carries neither: [`Entities::Html`] comes with the same feature, and so
-does [`html::is_reference_name`], which says whether a name is one of
-them, for a writer that has to know which `&name;` a reader decodes,
-and [`html::unescape`], which reads a text's references as HTML reads
-them between tags, for raw text whose writer escaped it all the same."
-)]
-#![cfg_attr(
-    not(feature = "html"),
-    doc = "With the `html` feature, which is off by default, `Options::html` has
-the text read as HTML instead, by a tokenizer of this crate that follows
-WHATWG's, into the same events, elements and ranges. What it reads, and
-what else the feature adds, is documented in a build with the feature."
-)]
+//! With the `html` feature, which is off by default, `Options::html` has
+//! the text read as HTML instead, by a tokenizer
+//! of this crate that follows WHATWG's, into the same events, elements and
+//! ranges: an HTML template, with the template language's own syntax in it
+//! as text, is edited the way an XML file is. HTML adds void elements, end
+//! tags left out, attributes without quotes or values, raw text in
+//! `script` and `style`, and HTML's named references. A reader gives the
+//! tokens and the ends HTML implies, not the tree a browser builds:
+//! [`Reader`] says what that leaves out. `Options::flat` has an element
+//! that would nest past the depth read beside the deepest, as a browser
+//! puts it, rather than refused, so a reader that wants every word of a
+//! page reads it however deep it nests, in time linear in the text times
+//! the depth. The tokenizer and the table of
+//! HTML's names are most of what the crate weighs, so a reader of XML alone
+//! carries neither: `Entities::Html` comes with the same feature, and so
+//! does `html::is_reference_name`, which says whether a name is one of
+//! them, for a writer that has to know which `&name;` a reader decodes,
+//! and `html::unescape`, which reads a text's references as HTML reads
+//! them between tags, for raw text whose writer escaped it all the same.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
