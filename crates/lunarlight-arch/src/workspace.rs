@@ -332,11 +332,17 @@ impl Workspace {
     /// # Errors
     ///
     /// As [`Workspace::alone`].
-    pub fn alone_through(mut self, edges: Edges) -> Result<Self, ReadError> {
+    pub fn alone_through(self, edges: Edges) -> Result<Self, ReadError> {
+        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+        self.alone_by(&cargo, edges)
+    }
+
+    /// [`Workspace::alone_through`], asking `cargo` for each tree.
+    fn alone_by(mut self, cargo: &OsStr, edges: Edges) -> Result<Self, ReadError> {
         for package in &mut self.packages {
             let manifest = package.workspace.join("Cargo.toml");
             if package.workspace.join("Cargo.lock").is_file() {
-                package.reaches = tree(&manifest, &package.name, edges)?;
+                package.reaches = tree(cargo, &manifest, &package.name, edges)?;
             }
         }
         Ok(self)
@@ -455,13 +461,14 @@ fn reaches(
 }
 
 /// What `name`, a member of the workspace of `manifest`, reaches through
-/// `edges` when it is built alone, as `cargo tree` resolves it.
+/// `edges` when it is built alone, as `cargo tree`, asked of `cargo`,
+/// resolves it.
 fn tree(
+    cargo: &OsStr,
     manifest: &Path,
     name: &str,
     edges: Edges,
 ) -> Result<BTreeMap<String, Vec<String>>, ReadError> {
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = std::process::Command::new(cargo)
         .arg("tree")
         .arg("--manifest-path")
@@ -619,8 +626,57 @@ pub(crate) fn entries(directory: &Path) -> Result<Vec<PathBuf>, ReadError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, Package, Workspace, inherits_lints, opens_workspace, reaches_in_tree};
+    use std::ffi::OsStr;
+    use std::path::PathBuf;
+
+    use super::{
+        Edges, Kind, Package, ReadError, Workspace, inherits_lints, opens_workspace,
+        reaches_in_tree,
+    };
     use crate::table::TABLE;
+
+    /// A workspace of one package `name`, of the workspace at `root`, that
+    /// reaches `serde` by its own word.
+    fn one(root: PathBuf, name: &str) -> Workspace {
+        Workspace {
+            root: root.clone(),
+            packages: vec![Package {
+                name: name.to_owned(),
+                reaches: [("serde".to_owned(), vec!["serde".to_owned()])].into(),
+                workspace: root,
+                ..Package::default()
+            }],
+        }
+    }
+
+    #[test]
+    fn a_package_of_a_workspace_with_no_lockfile_keeps_what_it_reached() {
+        let unlocked = one(PathBuf::from("/no/such/workspace"), "lib");
+        let read = unlocked
+            .clone()
+            .alone_by(OsStr::new("/no/such/cargo"), Edges::NormalAndBuild)
+            .unwrap();
+        assert_eq!(read, unlocked);
+    }
+
+    #[test]
+    fn a_cargo_that_cannot_be_started_is_said_to_be_unread_by_its_manifest() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let refused = one(root.clone(), "lunarlight-arch")
+            .alone_by(OsStr::new("/no/such/cargo"), Edges::Normal)
+            .unwrap_err();
+        let ReadError::Io { path, .. } = &refused else {
+            panic!("{refused}");
+        };
+        assert_eq!(path, &root.join("Cargo.toml"));
+        assert!(
+            refused.to_string().starts_with(&format!(
+                "{} could not be read: ",
+                root.join("Cargo.toml").display()
+            )),
+            "{refused}"
+        );
+    }
 
     #[test]
     fn only_a_core_crate_that_declares_the_feature_is_named_for_it() {
