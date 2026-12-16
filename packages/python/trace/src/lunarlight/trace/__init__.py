@@ -38,7 +38,7 @@ from typing import Any, ClassVar, Final, Literal, NamedTuple, TypeVar, final
 import lunarlight_native
 from lunarlight.redact import Redactor
 from lunarlight.secret import Secret
-from lunarlight_native import Failed, Failure
+from lunarlight_native import Failed, Failure, Fault
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -229,9 +229,9 @@ def _called(call: Callable[[], _Answer]) -> _Answer:
         raise _refused(failure) from None
 
 
-def _refused(failure: Failure) -> Exception:
+def _refused(failure: Failure) -> TraceparentError | TraceStateError | ExportError | Fault | ValueError:
     """The exception ``failure`` is, by its kind."""
-    kinds: dict[str, Callable[[Failed], Exception]] = {
+    kinds: dict[str, Callable[[Failed], TraceparentError | TraceStateError | ExportError]] = {
         **{kind: (lambda said: TraceparentError(said.kind, said.message)) for kind in _TRACEPARENT_KINDS},
         **{kind: (lambda said: TraceStateError(said.kind, said.message)) for kind in _TRACESTATE_KINDS},
         **{
