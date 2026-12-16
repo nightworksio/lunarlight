@@ -16,14 +16,17 @@ passed, err := policy.Dialing(egress.Dial{Host: "api.example", Port: 443, TLS: t
 A `Policy` says where a connection may lead (`Only` outward, the default,
 `NamesUnchecked` or `InternalAllowed`), the only hosts it may lead to,
 whether a special-use name such as `printer.local` is refused unasked, and
-this host's own addresses, which no connection leads back to. `Dialing`
-judges a dial and `Opening` a WebSocket's handshake, whose URL and headers
-are `secret.Text`s, asking your `Resolver` for each name it looks up, and
-answer what `Passed`: the host or the URL as the connection is made to it,
-holding each secret the handshake's did, and the addresses it may be made
-to and nothing else. A refusal is a
-`*RefusedError`, whose `Kind` every language shares, and which unwraps to
-what your resolver said where it could not look a name up.
+this host's own addresses, which no connection leads back to.
+
+`Dialing` judges a dial and `Opening` a WebSocket's handshake, whose URL
+and headers are `secret.Text`s, asking your `Resolver` for each name it
+looks up. Both answer what `Passed`: the host or the URL as the connection
+is made to it, holding each secret the handshake's did, and the addresses
+it may be made to and nothing else.
+
+A refusal is a `*RefusedError`, whose `Kind` every language shares, and
+which unwraps to what your resolver said where it could not look a name
+up.
 
 A policy is freed when it is no longer reached, or at once by `Close`.
 Every answer is the engine's, the answer of the Rust crate and every other

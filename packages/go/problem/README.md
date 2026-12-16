@@ -24,12 +24,14 @@ wait, err := problem.Retry{Attempts: 3}.After(1, nil) // wait.Millis is 200
 crate writes, and the exit code a process that ends on it exits with; its
 `Detail` is for whoever runs the service and is no member of the document.
 `Folded` says a list of problems once each, with how often each came.
+
 `Explained` answers whether a `Declared` code explains itself, as the
 crate's `codes!` refuses to compile one that does not: a code is declared
 once, for as long as the process runs, and a problem whose code does not
-explain itself is an error of kind `request`. `Retry.After` tells whether
-to try again after an attempt, and after how long, spread by a draw where
-the backoff is jittered.
+explain itself is an error of kind `request`.
+
+`Retry.After` tells whether to try again after an attempt, and after how
+long, spread by a draw where the backoff is jittered.
 
 Every answer is the engine's, the answer of the Rust crate and every other
 language's package to the cases of `vectors/problem/`, which `go test`

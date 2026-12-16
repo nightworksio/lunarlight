@@ -17,19 +17,22 @@ for at, one := range read.Statements {
 ```
 
 `Detect` tells the format of a file from its bytes without reading all of
-it, and `Formats()` names every format in the order it tries them. `Read`
-reads every statement of a file as the format `Options` names, or as the
-one it is detected to be, with the check of each: `"balanced"`,
+it, and `Formats()` names every format in the order it tries them.
+
+`Read` reads every statement of a file as the format `Options` names, or
+as the one it is detected to be, with the check of each: `"balanced"`,
 `{"unchecked": why}`, or `{"unbalanced": {"difference": …}}` where the
 opening balance and the entries do not add up to the closing balance. A
-statement that does not add up is read all the same. Each statement is the
-JSON the engine writes, read into maps and slices, each number a
-`json.Number`.
+statement that does not add up is read all the same.
+
+Each statement is the JSON the engine writes, read into maps and slices,
+each number a `json.Number`.
 
 `NewOptions(year, limits, format)` holds the year a file is read in, which
 settles a two-digit year, since a component reads no clock, the limits on
 its size, lines and fields that are lowered or raised, and the format it is
 read as; `OptionsFromJSON` reads them as a configuration writes them.
+
 Options are checked when they are made, and a year, a limit or a format the
 engine does not take is an error of kind `request` in the crate's words. A
 file that cannot be read is an `*UnreadableError`, whose `Kind` every

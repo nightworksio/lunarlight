@@ -23,15 +23,17 @@ err = replay.Finish() // a *cassette.StrayedError where the test strayed
 ```
 
 A `Request` writes its URL and its headers as `secret.Text`s, so a
-credential crosses to the engine as a secret and never as text. A
-`Replay` answers each request with what was recorded for the request it
-matches, and `Finish` says which requests it held no answer to and which
-exchanges were not asked for. A `Recorder` sends each request through your
-`Client` and records it with its answer; `Cassette` hands over what it
-recorded, scrubbed, and refuses it, as `leak`, while a secret it sent or
-was told of is still in it, in any of redact's spellings. `Scrubbed`
-scrubs a cassette recorded elsewhere by the same rules, which are
-redact's `Keys` and `Shape`s.
+credential crosses to the engine as a secret and never as text.
+
+- A `Replay` answers each request with what was recorded for the request
+  it matches, and `Finish` says which requests it held no answer to and
+  which exchanges were not asked for.
+- A `Recorder` sends each request through your `Client` and records it
+  with its answer; `Cassette` hands over what it recorded, scrubbed, and
+  refuses it, as `leak`, while a secret it sent or was told of is still in
+  it, in any of redact's spellings.
+- `Scrubbed` scrubs a cassette recorded elsewhere by the same rules, which
+  are redact's `Keys` and `Shape`s.
 
 A request that goes unanswered is an `*UnansweredError` of the way it
 went: `unsendable`, `refused`, `unconnected`, `broken` or `timed_out`. A

@@ -28,16 +28,19 @@ code, err := report.ExitCode(1, 2)
 A `Check` says how it came out, `OK`, `Warn`, `Fail` or `Skip`, what it
 found, and for a warning or a failure what it means and what to do, or
 all three in the one sentence of `What` from a check written as
-sentences, with
-the `Location` it points at and the `Evidence` it saw, each value a
-`secret.Text`. No rendering shows a secret's value: it is written as its
-redaction, and a value that is a credential and nothing else is `null` in
-the JSON. The report's `Status` is the worst of its checks', and
-`ExitCode` the code a process exits with for it. The last argument of
-`NewReport` is the JSON text of the application's own object, a section
-of its own beside the checks, none where it is empty: the JSON writes it
-as `extension` and the SARIF as its run's `properties.extension`, as the
-application wrote it with the space between its tokens taken out.
+sentences, with the `Location` it points at and the `Evidence` it saw,
+each value a `secret.Text`.
+
+No rendering shows a secret's value: it is written as its redaction, and
+a value that is a credential and nothing else is `null` in the JSON. The
+report's `Status` is the worst of its checks', and `ExitCode` the code a
+process exits with for it.
+
+The last argument of `NewReport` is the JSON text of the application's
+own object, a section of its own beside the checks, none where it is
+empty: the JSON writes it as `extension` and the SARIF as its run's
+`properties.extension`, as the application wrote it with the space
+between its tokens taken out.
 
 A report is freed when it is no longer reached, or at once by `Close`.
 Every rendering is the engine's, the answer of the Rust crate and every

@@ -38,10 +38,12 @@ module's version, and a package refuses an engine of another. It is
 compiled once, when a package first calls it, and runs one call at a
 time. A handle that holds something of the engine's, such as a redactor,
 is freed when the garbage collector finds it unreachable, or at once by
-its `Close`. What a component refuses is an error of its own; what no
-component names is a `*lunarlight.Error` of kind `request`, `unanswered`
-or `fault`. A fault is the engine breaking off, which no input should make
-it do: the package answers it, and starts the engine afresh.
+its `Close`.
+
+What a component refuses is an error of its own; what no component names
+is a `*lunarlight.Error` of kind `request`, `unanswered` or `fault`. A
+fault is the engine breaking off, which no input should make it do: the
+package answers it, and starts the engine afresh.
 
 ## Building it here
 
@@ -56,10 +58,11 @@ names in its `toolchain` line and the Rust toolchain the repository pins.
 The module is published from its own repository,
 `github.com/nightworksio/lunarlight-go`, which a release writes with the
 engine built from its tag, because a module's files are what its
-repository holds and the engine is not in this one. Its tags are
-`v<version>` at that repository's root, the version every component of
-the release shares; from 2.0.0 on, the module's path ends in `/v2`, as Go
-asks of a major version. Nothing is published before 0.1.0.
+repository holds and the engine is not in this one.
+
+Its tags are `v<version>` at that repository's root, the version every
+component of the release shares; from 2.0.0 on, the module's path ends in
+`/v2`, as Go asks of a major version. Nothing is published before 0.1.0.
 
 ## Lunarlight
 

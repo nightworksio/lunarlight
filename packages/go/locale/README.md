@@ -18,10 +18,13 @@ best, err := accept.Lookup(available)   // one of available, or nil
 A `Tag` and a `Range` are read from their text, which may be any bytes, as
 a header or a file hands them over: their length first, and then that they
 are UTF-8. A refusal is a `*TagError` of the engine's `Kind`, with the
-`Subtag` it is refused for where it names one. A tag knows its parts, its
-canonical form, whether each subtag is registered, its likely script and
-region, its names in English and in its own language, and the way it is
-written. A choice among the available tags, `Lookup`, `Filter` and
+`Subtag` it is refused for where it names one.
+
+A tag knows its parts, its canonical form, whether each subtag is
+registered, its likely script and region, its names in English and in its
+own language, and the way it is written.
+
+A choice among the available tags, `Lookup`, `Filter` and
 `AcceptLanguage.Lookup`, answers with the very tags it was handed; an
 `Accept-Language` header is never refused. `ReadSpelled`, `ReadAnySpelled`
 and `Tag.Spelled` read and write a language as POSIX, Android and others
