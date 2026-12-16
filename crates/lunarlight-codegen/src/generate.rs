@@ -169,10 +169,7 @@ impl Generator {
     ) -> Result<Vec<File>, Unread> {
         let files = self.files(model);
         for file in &files {
-            grammar(file).map_err(|reason| Unread {
-                path: file.path.clone(),
-                reason,
-            })?;
+            grammar(file).map_err(|reason| Unread::new(&file.path, &reason))?;
         }
         Ok(files)
     }
@@ -213,6 +210,24 @@ pub struct Unread {
 }
 
 impl Unread {
+    /// That the file at `path` is not read back, and what its grammar said
+    /// of it: what a caller that reads back the files itself, rather than
+    /// through [`Generator::kept`], refuses one with.
+    ///
+    /// ```
+    /// use lunarlight_codegen::Unread;
+    ///
+    /// let unread = Unread::new("pet.py", "unexpected indent");
+    /// assert_eq!(unread.to_string(), "pet.py is not read back: unexpected indent");
+    /// ```
+    #[must_use]
+    pub fn new(path: &str, reason: &str) -> Self {
+        Self {
+            path: path.to_owned(),
+            reason: reason.to_owned(),
+        }
+    }
+
     /// The file's path.
     #[must_use]
     pub fn path(&self) -> &str {
