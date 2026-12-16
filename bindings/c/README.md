@@ -62,7 +62,6 @@ a length, where a length of 0 is nothing whatever the pointer, a text is
 UTF-8, and JSON is written as the bridge's module of the component says.
 What it answers is written through out-parameters, over what they hold
 without reading it:
-without reading it:
 
 - a `LunarlightBuffer`, bytes the host frees with
   `lunarlight_buffer_free`, which writes 0 over them first; a buffer
