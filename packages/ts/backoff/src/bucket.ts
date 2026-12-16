@@ -1,19 +1,13 @@
 // A token bucket: how fast requests may come, as a plain value a store can hold, worked out as the
 // Rust crate does.
 
+import { counted } from '@nightworksio/lunarlight-bytes';
+
 import { checked } from './backoff.ts';
 import { MOST_INSTANT, instant } from './breaker.ts';
 
 /** The most requests a bucket holds, or a cost asks for: what 32 bits hold, as in Rust. */
 const MOST_COUNT = 0xff_ff_ff_ff;
-
-/** `count`, where it is a whole number from 0 to 4,294,967,295. */
-function counted(count: number, what: string): number {
-    if (!Number.isInteger(count) || count < 0 || count > MOST_COUNT) {
-        throw new RangeError(`${what} is a count from 0 to 4294967295, not ${count}`);
-    }
-    return count;
-}
 
 /**
  * How fast requests may go: {@link Rate.burst} at once, and one more each {@link Rate.every}
@@ -38,7 +32,7 @@ export class Rate {
     /** One request each `every` milliseconds, `burst` at once, one where it is left out. */
     constructor(every: number, burst = 1) {
         this.every = checked(every, 'an interval');
-        this.burst = counted(burst, 'a burst');
+        this.burst = counted(burst, 'a burst', MOST_COUNT);
     }
 }
 
@@ -148,7 +142,7 @@ export class Bucket {
      * that were never served, because a limit after it refused them. Never fuller than full.
      */
     giveBack(rate: Rate, cost: number): Bucket {
-        const back = BigInt(rate.every) * BigInt(counted(cost, 'a cost'));
+        const back = BigInt(rate.every) * BigInt(counted(cost, 'a cost', MOST_COUNT));
         const at = BigInt(this.#fullAt) - back;
         // A sum past what a number holds exactly is still below nothing, which it is held to.
         return new Bucket(Math.max(Number(at), 0));
@@ -156,7 +150,7 @@ export class Bucket {
 
     /** What taking `cost` at `now` comes to, the bucket kept where `taking` and it goes. */
     #taking(rate: Rate, now: number, cost: number, taking: boolean): Taken {
-        counted(cost, 'a cost');
+        counted(cost, 'a cost', MOST_COUNT);
         const held = BigInt(Math.max(rate.burst, 1));
         const moment = instant(now);
         const at = BigInt(moment);
