@@ -305,7 +305,10 @@ mod runner {
         } else if case.starts_with("session/") {
             session(input)
         } else if case.starts_with("number/") {
-            let bits = input.bits.as_deref().expect("the vector names a double's bits");
+            let bits = input
+                .bits
+                .as_deref()
+                .expect("the vector names a double's bits");
             let bits = u64::from_str_radix(bits, 16).expect("the bits are hexadecimal");
             Ok(json!(lunarlight_json::number(f64::from_bits(bits))))
         } else if case.starts_with("quoted/") {
