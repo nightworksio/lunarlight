@@ -36,8 +36,12 @@ export function defaultPort(scheme: string): number | undefined {
     return SPECIAL_SCHEMES.find(([special]) => special === scheme)?.[1] ?? undefined;
 }
 
-/** Four decimal numbers parted by dots: how the standard writes an IPv4 address. */
-const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/u;
+/**
+ * A last label of digits alone, after a dot: the standard writes an IPv4 address as four decimal
+ * numbers parted by dots, and a special URL's domain never ends in such a label, since one that
+ * does is read as an address or refused.
+ */
+const IPV4 = /\.\d+$/u;
 
 /** A URL's username and password, which nothing but a method named `expose…` shows. */
 export class Userinfo {
@@ -202,8 +206,8 @@ export class Url {
         if (this.hasOpaquePath()) {
             return undefined;
         }
-        const path = this.path();
-        return (path.startsWith('/') ? path.slice(1) : path).split('/');
+        // A path that is not opaque is empty or starts with its `/`.
+        return this.path().slice(1).split('/');
     }
 
     /** The query, without its `?`, where the URL has one: an empty one too, as `a?` has. */

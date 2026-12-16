@@ -46,6 +46,13 @@ test('an empty query or fragment is told apart from none', () => {
 
 test('a host is a domain, an address, opaque, empty or none', () => {
     expect(Url.parse('http://0x7f.1/').host()).toEqual({ kind: 'ipv4', text: '127.0.0.1' });
+    expect(Url.parse('http://10.20.30.40/').host()).toEqual({ kind: 'ipv4', text: '10.20.30.40' });
+    expect(Url.parse('http://1.2.3.4.example/').host()).toEqual({
+        kind: 'domain',
+        text: '1.2.3.4.example',
+    });
+    expect(Url.parse('http://x.1y/').host()).toEqual({ kind: 'domain', text: 'x.1y' });
+    expect(Url.parse('http://x1/').host()).toEqual({ kind: 'domain', text: 'x1' });
     expect(Url.parse('http://[::1]/').host()).toEqual({ kind: 'ipv6', text: '[::1]' });
     expect(Url.parse('sc://H%41/').host()).toEqual({ kind: 'opaque', text: 'H%41' });
     expect(Url.parse('file:///x').host()).toEqual({ kind: 'empty', text: '' });
