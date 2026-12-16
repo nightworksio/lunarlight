@@ -31,6 +31,21 @@ The project's suite, as the kit's test tier runs it: each command run by
 --workspace --all-features --locked`, the default of the kit's Rust
 workflow, where the project names none.
 
+### coverage
+
+```text
+lunarlight-check coverage [--floor <percent>] [--report <file>] [-- <command>...]
+```
+
+The share of lines the suite runs, held to a floor, 100 by default, as
+Lunarlight's own gate holds its workspace: the suite runs under `cargo
+llvm-cov --workspace --all-features --locked`, or under the project's
+commands, which leave an lcov report where `--report` names it,
+`lcov.info` by default. A line counts as run where any instance of its
+function runs it, and each line none runs is named. The kit's
+`kit-coverage.py` reads the report, the script Lunarlight's own
+`coverage.sh` reads its workspace's with, which the command carries.
+
 ### The pins
 
 A tool the manifest of pins names is held to the version pinned there

@@ -105,6 +105,16 @@ impl Project {
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    /// The host's own `name` placed among the fakes, for a run whose PATH
+    /// is the fakes' alone.
+    pub fn link(&self, name: &str) {
+        let found = std::env::split_paths(&host())
+            .map(|directory| directory.join(name))
+            .find(|file| file.is_file())
+            .unwrap();
+        std::os::unix::fs::symlink(found, self.root.join(".bin").join(name)).unwrap();
+    }
+
     /// Each run of the fake `name`, the words it was handed.
     pub fn ran(&self, name: &str) -> Vec<String> {
         std::fs::read_to_string(self.root.join(".tmp").join(format!("{name}.args")))
@@ -118,16 +128,17 @@ impl Project {
     /// beside the PATH, whose fakes come before the host's own tools, and
     /// the directory of temporary files.
     pub fn run(&self, arguments: &[&str], ci: &[(&str, &str)]) -> Answer {
-        let host = std::env::vars_os()
-            .find(|(name, _)| name == "PATH")
-            .map(|(_, value)| value)
-            .unwrap_or_default();
+        let host = host();
         let path = std::env::join_paths(
             std::iter::once(self.root.join(".bin")).chain(std::env::split_paths(&host)),
         )
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
+        .unwrap();
+        self.run_on(&path.to_string_lossy(), arguments, ci)
+    }
+
+    /// The command with `arguments`, in a job of `ci`, on `path` alone.
+    pub fn run_on(&self, path: &str, arguments: &[&str], ci: &[(&str, &str)]) -> Answer {
+        let path = path.to_owned();
         let temporary = self.root.join(".tmp").display().to_string();
         let variables: Variables = ci
             .iter()
@@ -142,4 +153,12 @@ impl Project {
             err: String::from_utf8(err).unwrap(),
         }
     }
+}
+
+/// The PATH this process was started with.
+fn host() -> std::ffi::OsString {
+    std::env::vars_os()
+        .find(|(name, _)| name == "PATH")
+        .map(|(_, value)| value)
+        .unwrap_or_default()
 }

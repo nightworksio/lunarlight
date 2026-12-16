@@ -1,17 +1,26 @@
-"""The coverage floor of a Clover report, as PHPUnit writes one:
-python3 .github/scripts/kit-coverage.py <clover.xml> <floor>
+"""The coverage floor of a report, a Clover one as PHPUnit writes it or an
+lcov one as cargo llvm-cov writes it:
+python3 .github/scripts/kit-coverage.py <report> <floor>
 
-A statement is run when its `count` is more than nought. The report passes
-when the share of statements run is at least <floor> percent, and fails
-naming each statement no test ran, as `<file>:<line>`. A report with no
-statement in it is no proof that every line ran, and fails too."""
+In Clover, a statement is run when its `count` is more than nought. In
+lcov, a line is run when any instance of its function runs it: `DA:<line>,
+<count>` is a line and how often an instance ran it, and a line written
+more than once, for each instance or each run, is run when any count of it
+is more than nought. A report that begins with `<` is Clover, and any other
+is lcov. The report passes when the share run is at least <floor> percent,
+and fails naming each statement or line no test ran, as `<file>:<line>`, a
+file below the working directory named from it. A report with nothing in
+it is no proof that everything ran, and fails too. coverage.sh holds
+Lunarlight's workspace to its floor with it, and lunarlight-check coverage
+any project's."""
 import pathlib
 import sys
 import xml.etree.ElementTree as ElementTree
 
 
-def missed(report: str) -> tuple[int, list[str]]:
-    """How many statements the report holds, and each that no test ran."""
+def clover(report: str) -> tuple[int, list[str]]:
+    """How many statements a Clover report holds, and each that no test
+    ran."""
     root = ElementTree.fromstring(report)
     statements = 0
     found = []
@@ -26,21 +35,48 @@ def missed(report: str) -> tuple[int, list[str]]:
     return statements, found
 
 
+def lcov(report: str) -> tuple[int, list[str]]:
+    """How many lines an lcov report holds, and each that no instance ran."""
+    here = pathlib.Path.cwd().resolve()
+    file = ""
+    run: dict[tuple[str, int], bool] = {}
+    for line in report.splitlines():
+        if line.startswith("SF:"):
+            file = named(line[3:], here)
+        elif line.startswith("DA:"):
+            number, count = line[3:].split(",")[:2]
+            place = (file, int(number))
+            run[place] = run.get(place, False) or int(count) > 0
+    return len(run), [f"{name}:{number}" for (name, number), ran in run.items() if not ran]
+
+
+def named(file: str, here: pathlib.Path) -> str:
+    """`file` named from `here` where it is below it, and as written
+    otherwise."""
+    try:
+        return pathlib.Path(file).resolve().relative_to(here).as_posix()
+    except ValueError:
+        return file
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 3:
-        print("usage: kit-coverage.py <clover.xml> <floor>", file=sys.stderr)
+        print("usage: kit-coverage.py <report> <floor>", file=sys.stderr)
         return 2
-    statements, found = missed(pathlib.Path(argv[1]).read_text())
+    text = pathlib.Path(argv[1]).read_text()
+    xml = text.lstrip().startswith("<")
+    what = "statements" if xml else "lines"
+    total, found = clover(text) if xml else lcov(text)
     floor = float(argv[2])
-    if statements == 0:
-        print("kit-coverage: the report holds no statement")
+    if total == 0:
+        print(f"kit-coverage: the report holds no {what[:-1]}")
         return 1
-    run = statements - len(found)
-    share = 100 * run / statements
-    print(f"kit-coverage: {run} of {statements} statements run, {share:.2f}%, and the floor is {floor:g}%")
+    run = total - len(found)
+    share = 100 * run / total
+    print(f"kit-coverage: {run} of {total} {what} run, {share:.2f}%, and the floor is {floor:g}%")
     if share >= floor:
         return 0
-    print("kit-coverage: each statement no test ran:")
+    print(f"kit-coverage: each {what[:-1]} no test ran:")
     for place in found:
         print(f"  {place}")
     return 1

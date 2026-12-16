@@ -372,6 +372,26 @@ class Coverage(Scratch):
     def test_a_report_with_no_statement_proves_nothing(self):
         self.assertEqual(self.floor(0, report="<coverage><project/></coverage>").returncode, 1)
 
+    def test_an_lcov_line_is_run_when_any_instance_runs_it(self):
+        report = (f"SF:{self.root}/src/lib.rs\nDA:1,0\nDA:2,4\nDA:3,0\nend_of_record\n"
+                  f"SF:{self.root}/src/lib.rs\nDA:1,2\nDA:3,0\nend_of_record\n")
+        path = self.root / "lcov.info"
+        path.write_text(report)
+        run = subprocess.run([sys.executable, str(HERE / "kit-coverage.py"), str(path), "100"],
+                             capture_output=True, text=True, check=False, cwd=self.root)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("2 of 3 lines run", run.stdout)
+        self.assertIn("  src/lib.rs:3\n", run.stdout)
+        self.assertNotIn("src/lib.rs:1", run.stdout)
+        run = subprocess.run([sys.executable, str(HERE / "kit-coverage.py"), str(path), "66"],
+                             capture_output=True, text=True, check=False, cwd=self.root)
+        self.assertEqual(run.returncode, 0)
+
+    def test_an_lcov_report_with_no_line_proves_nothing(self):
+        run = self.floor(0, report="TN:\nend_of_record\n")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("the report holds no line", run.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

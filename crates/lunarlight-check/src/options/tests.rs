@@ -72,6 +72,21 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
             "`--no-typo` is no option of `smoke`; did you mean `--no-typos`?",
         ),
         (&["test", "--"], "`--` hands `test` no command"),
+        (&["coverage", "--"], "`--` hands `coverage` no command"),
+        (&["coverage", "--floor"], "--floor names no share"),
+        (
+            &["coverage", "--floor", "101"],
+            "`101` is no floor: it is a share in percent from 0 to 100",
+        ),
+        (
+            &["coverage", "--floor", "most"],
+            "`most` is no floor: it is a share in percent from 0 to 100",
+        ),
+        (&["coverage", "--report"], "--report names no file"),
+        (
+            &["coverage", "--flor", "90"],
+            "`--flor` is no option of `coverage`; did you mean `--floor`?",
+        ),
         (
             &["test", "--no-typos"],
             "`--no-typos` is no option of `test`",
@@ -109,5 +124,40 @@ fn the_test_tier_runs_the_kit_s_suite_or_the_project_s_commands() {
         Tier::Test(Test {
             commands: vec!["make check".to_owned(), "--sarif".to_owned()]
         })
+    );
+}
+
+#[test]
+fn the_coverage_tier_reads_its_floor_report_and_commands() {
+    assert_eq!(
+        options(&["coverage"]).map(|read| read.tier),
+        Ok(Tier::Coverage(Coverage::default()))
+    );
+    let read = options(&[
+        "coverage",
+        "--floor",
+        "92.5",
+        "--report",
+        "out/lcov.info",
+        "--",
+        "just coverage",
+    ])
+    .unwrap();
+    assert_eq!(read.tier.name(), "coverage");
+    assert_eq!(
+        read.tier,
+        Tier::Coverage(Coverage {
+            floor: "92.5".to_owned(),
+            report: "out/lcov.info".to_owned(),
+            commands: vec!["just coverage".to_owned()],
+        })
+    );
+    assert_eq!(
+        Coverage::default(),
+        Coverage {
+            floor: "100".to_owned(),
+            report: "lcov.info".to_owned(),
+            commands: Vec::new(),
+        }
     );
 }

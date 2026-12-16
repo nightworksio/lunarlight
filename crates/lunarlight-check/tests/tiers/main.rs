@@ -3,6 +3,8 @@
 //! the run ends with.
 
 #[cfg(test)]
+mod coverage;
+#[cfg(test)]
 mod project;
 #[cfg(test)]
 mod suite;

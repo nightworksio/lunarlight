@@ -29,6 +29,21 @@
 //! --workspace --all-features --locked`, the default of the kit's Rust
 //! workflow, where the project names none.
 //!
+//! ## coverage
+//!
+//! ```text
+//! lunarlight-check coverage [--floor <percent>] [--report <file>] [-- <command>...]
+//! ```
+//!
+//! The share of lines the suite runs, held to a floor, 100 by default, as
+//! Lunarlight's own gate holds its workspace: the suite runs under `cargo
+//! llvm-cov --workspace --all-features --locked`, or under the project's
+//! commands, which leave an lcov report where `--report` names it,
+//! `lcov.info` by default. A line counts as run where any instance of its
+//! function runs it, and each line none runs is named. The kit's
+//! `kit-coverage.py` reads the report, the script Lunarlight's own
+//! `coverage.sh` reads its workspace's with, which the command carries.
+//!
 //! ## The pins
 //!
 //! A tool the manifest of pins names is held to the version pinned there
@@ -56,6 +71,8 @@
 #![forbid(unsafe_code)]
 
 mod checks;
+mod coverage;
+mod kit;
 mod manifest;
 mod options;
 mod smoke;
@@ -71,6 +88,8 @@ use std::path::Path;
 use lunarlight_ci::{Ci, Job, Variables};
 use lunarlight_doctor::ExitCodes;
 
+pub use coverage::{Coverage, coverage};
+pub use kit::Kit;
 pub use manifest::{KIT, Manifest, ManifestError, Pin};
 pub use options::{Options, Tier, USAGE, options};
 pub use smoke::{NAME, Smoke, smoke};
@@ -130,6 +149,7 @@ fn checked<S: AsRef<str>>(
     let report = match &options.tier {
         Tier::Smoke(asked) => smoke(&tools, &manifest, asked),
         Tier::Test(asked) => test(&tools, asked),
+        Tier::Coverage(asked) => coverage(&tools, &manifest, &unpacked(variables)?, asked),
     };
     write(out, "the standard output", report.text())?;
     let job = Job::read(variables);
@@ -155,6 +175,17 @@ fn checked<S: AsRef<str>>(
             .map_err(|error| format!("{} cannot be written: {error}", file.display()))?;
     }
     Ok(report.exit_code(ExitCodes::FAILURES))
+}
+
+/// The kit's scripts, unpacked for this run into the job's directory of
+/// temporary files, or why they could not be.
+fn unpacked(variables: &Variables) -> Result<Kit, String> {
+    let under = variables
+        .get("RUNNER_TEMP")
+        .or_else(|| variables.get("TMPDIR"))
+        .unwrap_or("/tmp");
+    Kit::unpack(Path::new(under))
+        .map_err(|error| format!("the kit's scripts cannot be unpacked under {under}: {error}"))
 }
 
 /// `what` written to `to`, which `name` names where it cannot be.

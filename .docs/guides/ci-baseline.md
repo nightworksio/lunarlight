@@ -159,6 +159,11 @@ kit runs it.
   git tracks, and the project's own commands after `--`.
 - `test` runs the project's commands after `--`, or `cargo test
   --workspace --all-features --locked`.
+- `coverage` holds the lines the suite runs to a floor, 100% by default,
+  a line counting as run where any instance of its function runs it, as
+  `coverage.sh` holds Lunarlight's: the suite runs under `cargo llvm-cov`,
+  or under the project's commands, which leave the lcov report
+  `--report` names, and `kit-coverage.py` reads it.
 
 Each check runs whatever the one before it found. A tool the kit's
 `.github/tools.json` pins is held to its pinned version before it runs;

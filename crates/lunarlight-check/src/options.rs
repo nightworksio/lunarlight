@@ -2,17 +2,18 @@
 
 use lunarlight_named::{Budget, nearest};
 
-use crate::{Smoke, Test};
+use crate::{Coverage, Smoke, Test};
 
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
 pub const USAGE: &str =
     "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [<option>...]
   smoke [--no-typos] [--no-workflows] [-- <command>...]
-  test [-- <command>...]";
+  test [-- <command>...]
+  coverage [--floor <percent>] [--report <file>] [-- <command>...]";
 
 /// The tiers this checks.
-const TIERS: [&str; 2] = ["smoke", "test"];
+const TIERS: [&str; 3] = ["smoke", "test", "coverage"];
 
 /// The options every tier takes.
 const COMMON: [&str; 2] = ["--manifest", "--sarif"];
@@ -37,6 +38,8 @@ pub enum Tier {
     Smoke(Smoke),
     /// The project's suite.
     Test(Test),
+    /// The share of lines the suite runs, held to a floor.
+    Coverage(Coverage),
 }
 
 impl Tier {
@@ -49,6 +52,7 @@ impl Tier {
                 commands: Vec::new(),
             })),
             "test" => Some(Self::Test(Test::default())),
+            "coverage" => Some(Self::Coverage(Coverage::default())),
             _ => None,
         }
     }
@@ -59,6 +63,7 @@ impl Tier {
         match self {
             Self::Smoke(_) => "smoke",
             Self::Test(_) => "test",
+            Self::Coverage(_) => "coverage",
         }
     }
 
@@ -67,6 +72,7 @@ impl Tier {
         match self {
             Self::Smoke(_) => &["--no-typos", "--no-workflows", "--"],
             Self::Test(_) => &["--"],
+            Self::Coverage(_) => &["--floor", "--report", "--"],
         }
     }
 
@@ -75,11 +81,15 @@ impl Tier {
     fn read<'a>(
         &mut self,
         option: &str,
-        _words: &mut impl Iterator<Item = &'a str>,
+        words: &mut impl Iterator<Item = &'a str>,
     ) -> Result<(), String> {
         match (self, option) {
             (Self::Smoke(smoke), "--no-typos") => smoke.typos = false,
             (Self::Smoke(smoke), "--no-workflows") => smoke.workflows = false,
+            (Self::Coverage(coverage), "--floor") => coverage.floor = floor(words.next())?,
+            (Self::Coverage(coverage), "--report") => {
+                coverage.report = file(option, words.next())?;
+            }
             (tier, other) => {
                 let what = format!("no option of `{}`", tier.name());
                 let known: Vec<&str> = COMMON.iter().chain(tier.known()).copied().collect();
@@ -90,13 +100,17 @@ impl Tier {
     }
 
     /// The tier with `rest`, every word after `--`, or why it cannot be
-    /// read: a tier whose commands are all it runs is handed at least one,
-    /// since one that runs nothing has proved nothing.
+    /// read: a tier but smoke, whose own checks run beside them, is handed
+    /// at least one, since commands put in place of its own that are none
+    /// prove nothing.
     fn rest(&mut self, rest: Vec<String>) -> Result<(), String> {
+        if rest.is_empty() && !matches!(self, Self::Smoke(_)) {
+            return Err(empty(self.name()));
+        }
         match self {
             Self::Smoke(smoke) => smoke.commands = rest,
-            Self::Test(_) if rest.is_empty() => return Err(empty(self.name())),
             Self::Test(test) => test.commands = rest,
+            Self::Coverage(coverage) => coverage.commands = rest,
         }
         Ok(())
     }
@@ -104,8 +118,8 @@ impl Tier {
 
 /// What `arguments`, the command line after the program's name, ask for,
 /// or why they cannot be read, the usage with it. The first is the tier.
-/// Every word after `--` is the tier's: for `smoke` and `test`, each is one
-/// of the project's own commands. A tier or an option there is not is refused with
+/// Every word after `--` is the tier's: for `smoke`, `test` and `coverage`,
+/// each is one of the project's own commands. A tier or an option there is not is refused with
 /// the one it most likely meant, where one is near it.
 ///
 /// # Errors
@@ -149,6 +163,17 @@ fn refused(word: &str, what: &str, known: &[&str]) -> String {
 /// Why `--` is refused where it ends the arguments of `tier`.
 fn empty(tier: &str) -> String {
     format!("`--` hands `{tier}` no command\n{USAGE}")
+}
+
+/// The floor `--floor` names, a share in percent from 0 to 100.
+fn floor(named: Option<&str>) -> Result<String, String> {
+    let named = named.ok_or_else(|| format!("--floor names no share\n{USAGE}"))?;
+    match named.parse::<f64>() {
+        Ok(share) if (0.0..=100.0).contains(&share) => Ok(named.to_owned()),
+        _ => Err(format!(
+            "`{named}` is no floor: it is a share in percent from 0 to 100\n{USAGE}"
+        )),
+    }
 }
 
 /// The file the option `option` names, which is the word after it.
