@@ -659,7 +659,7 @@ it.
 - `@nightworksio/lunarlight-wasm`: `wasm-bindgen`, with a feature per engine
   and one per layer, every engine by default, which is what a release
   attaches. A Worker builds the variant it uses, `just wasm redact`, which
-  says where it wrote the module (budget: redact+webhook ≤ 445 000 bytes
+  says where it wrote the module (budget: redact+webhook ≤ 423 000 bytes
   gzipped, checked in CI against the Workers script-size limit). Each build of one
   engine is shown to the packages of the others, and each refuses it. A part
   of an engine is a feature of its own, which a Worker that does not call it
