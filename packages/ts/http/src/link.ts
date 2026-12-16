@@ -1,7 +1,7 @@
 // The links a response points onward with (RFC 8288), read as the Rust crate `lunarlight-http`
 // reads them.
 
-import { longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { parameterIn, quotedAt, tokenAt } from './field.ts';
@@ -232,7 +232,7 @@ export class WrittenLink {
  * @internal
  */
 export function isReference(target: string): boolean {
-    return !/[<\p{White_Space}\p{Cc}]/u.test(target);
+    return !/[<\p{White_Space}]/u.test(target) && !holdsControl(target);
 }
 
 /**

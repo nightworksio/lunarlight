@@ -3,7 +3,7 @@
 // writes one, and the `Cookie` a request carries. A value is held as a secret wherever it is held,
 // and no error repeats a name or a value.
 
-import { cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, holdsControl, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { httpDate } from './date.ts';
@@ -156,7 +156,7 @@ export class SetCookie {
 
     /** The cookie, sent below `path`; a `CookieError` where it does not start with `/` or holds a `;` or a control. */
     path(path: string): SetCookie {
-        if (!path.startsWith('/') || /[;\p{Cc}]/u.test(path)) {
+        if (!path.startsWith('/') || path.includes(';') || holdsControl(path)) {
             throw new CookieError('attribute');
         }
         return this.#with({ path });
