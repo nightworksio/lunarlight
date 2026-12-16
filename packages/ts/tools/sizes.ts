@@ -276,8 +276,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // With what it hands the wasm module, how it puts the module's answers back together, its own
     // code for each part, which answers where no module is, the values learned, where each marker
     // stands in the text it was given, and how much of a run of text an IBAN or a BSN is; the length
-    // of each country's IBAN and the sums are `ident`'s.
-    redact: 19_800,
+    // of each country's IBAN and the sums are `ident`'s. Raised for what a redactor leaves: a
+    // secret's name where the references say it lives, and a value handed that stands alone.
+    redact: 21_100,
     // Cron and quiet hours, a wall clock as seconds, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
     // clock checked to be a time the calendar has; a date's days from 1970 and a leap year are
