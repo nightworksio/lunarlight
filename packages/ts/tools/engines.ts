@@ -198,8 +198,8 @@ function secretOf(given: unknown): {
 }
 
 /**
- * The rules `given`, none being what ships, as the module reads them: each value they know handed
- * beside them, at the place the rules name, with its name.
+ * The rules `given`, none being what ships, as the module reads them: each value they know, and
+ * each they hand, handed beside them, at the place the rules name, with its name where it has one.
  */
 function ruled(given: unknown): [string, string[], Names] {
     const rules: Record<string, unknown> = { ...fields(given ?? {}) };
@@ -210,6 +210,12 @@ function ruled(given: unknown): [string, string[], Names] {
             const { value, name } = secretOf(known);
             names.push(name);
             return values.push(value) - 1;
+        });
+    }
+    if (rules['handed'] !== undefined) {
+        rules['handed'] = list(rules['handed']).map((value) => {
+            names.push(undefined);
+            return values.push(text(value)) - 1;
         });
     }
     return [JSON.stringify(rules), values, names];
