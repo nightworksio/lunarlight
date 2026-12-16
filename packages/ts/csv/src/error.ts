@@ -1,6 +1,7 @@
 // Why a file is not read, by the name each reason has in every language, and the words the Rust
 // crate says it in.
 
+import { numbered } from '@nightworksio/lunarlight-bytes';
 import type { DecodeError } from '@nightworksio/lunarlight-lines';
 
 /** Why a file is not read. */
@@ -50,7 +51,7 @@ function limit(kind: Reason, most: number | undefined): string {
         return '';
     }
     const [one, many] = UNITS[kind] ?? ['byte', 'bytes'];
-    return `, which is ${String(most)} ${most === 1 ? one : many}`;
+    return `, which is ${numbered(most, one, many)}`;
 }
 
 /** Where a refusal is, and the limit it passed. */
