@@ -3,28 +3,13 @@
 //! event to starting where the one before it ended, so a text that is read
 //! is a text that is written back.
 
+use lunarlight_testkit::Seeded;
+
 use super::*;
 
-/// Numbers that are the same in every run, by `SplitMix64`.
-struct Draw(u64);
-
-impl Draw {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut mixed = self.0;
-        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        mixed ^ (mixed >> 31)
-    }
-
-    fn below(&mut self, most: usize) -> usize {
-        let most = u64::try_from(most).unwrap();
-        usize::try_from(self.next().checked_rem(most).unwrap()).unwrap()
-    }
-
-    fn pick<'a>(&mut self, from: &[&'a str]) -> &'a str {
-        from[self.below(from.len())]
-    }
+/// One of `from`, drawn by `draw`.
+fn pick<'a>(draw: &mut Seeded, from: &[&'a str]) -> &'a str {
+    from[draw.below(from.len())]
 }
 
 const NAMES: &[&str] = &[
@@ -169,25 +154,25 @@ const MARKUP: &[&str] = &[
     "<![endif]-->",
 ];
 
-fn document(draw: &mut Draw) -> String {
+fn document(draw: &mut Seeded) -> String {
     let mut text = String::new();
     for _ in 0..draw.below(48) {
         match draw.below(4) {
             0 => {
                 text.push('<');
-                text.push_str(draw.pick(NAMES));
+                text.push_str(pick(draw, NAMES));
                 for _ in 0..draw.below(4) {
-                    text.push_str(draw.pick(ATTRIBUTES));
+                    text.push_str(pick(draw, ATTRIBUTES));
                 }
                 text.push_str(if draw.below(4) == 0 { "/>" } else { ">" });
             }
             1 => {
                 text.push_str("</");
-                text.push_str(draw.pick(NAMES));
+                text.push_str(pick(draw, NAMES));
                 text.push_str(if draw.below(4) == 0 { " >" } else { ">" });
             }
-            2 => text.push_str(draw.pick(TEXTS)),
-            _ => text.push_str(draw.pick(MARKUP)),
+            2 => text.push_str(pick(draw, TEXTS)),
+            _ => text.push_str(pick(draw, MARKUP)),
         }
     }
     text
@@ -241,7 +226,7 @@ fn nested(text: &str, element: &Element<'_>) {
 
 #[test]
 fn generated_html_is_written_back_byte_for_byte() {
-    let mut draw = Draw(0x00c0_ffee);
+    let mut draw = Seeded::new(0x00c0_ffee);
     for _ in 0..4000 {
         read_back(&document(&mut draw));
     }
@@ -253,9 +238,9 @@ fn a_soup_of_markup_characters_is_written_back_or_refused_at_a_tag() {
         "<", ">", "/", "!", "-", "?", "=", "\"", "'", " ", "a", "b", "p", "&", "#", ";", "x", "\n",
         "[", "]", "CDATA", "svg", "script", "td", "table", "li", "\u{e9}",
     ];
-    let mut draw = Draw(7);
+    let mut draw = Seeded::new(7);
     for _ in 0..6000 {
-        let text: String = (0..draw.below(60)).map(|_| draw.pick(SOUP)).collect();
+        let text: String = (0..draw.below(60)).map(|_| pick(&mut draw, SOUP)).collect();
         read_back(&text);
     }
 }
