@@ -58,6 +58,20 @@ final class ProblemClassesTest extends TestCase
         self::assertSame(Severity::Warning, $other->severity);
     }
 
+    public function testAProcessThatDeclaresACodeOnEveryRequestKeepsItOnce(): void
+    {
+        // A title of a MiB, declared 256 times more, would hold 256 MiB more were each kept.
+        $title = str_repeat('t', 1 << 20);
+        $declare = static fn(): Code => Code::declare('ACME_E0009', 422, $title, 'Send another.', self::INDEX);
+        $declare();
+        $before = self::resident();
+        for ($request = 0; $request < 256; $request++) {
+            $declare();
+        }
+
+        self::assertLessThan(64 << 20, self::resident() - $before);
+    }
+
     public function testARetiredCodeSaysWhenAndIsKeptBesideTheOneRaised(): void
     {
         $raised = Code::declare('ACME_E0005', 503, 'Closed', 'Wait.', self::INDEX, Severity::Warning, 3);
@@ -353,5 +367,14 @@ final class ProblemClassesTest extends TestCase
         }
 
         return 'made';
+    }
+
+    /** The bytes of memory the process holds, as `ps` reads them on Linux and macOS alike. */
+    private static function resident(): int
+    {
+        $kibibytes = trim((string) shell_exec('ps -o rss= -p ' . getmypid()));
+        self::assertMatchesRegularExpression('/^\d+$/', $kibibytes);
+
+        return 1024 * (int) $kibibytes;
     }
 }

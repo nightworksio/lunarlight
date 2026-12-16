@@ -35,7 +35,7 @@ pub trait Explain {
 /// no other component whose crate explains its errors still declares the
 /// interface, for an application's own, and this is where the trait is
 /// named in every build.
-const _: fn(&dyn Explain, &Code) -> Problem = |error, code| error.explain(code);
+const _: fn(&(dyn Explain + 'static), &Code) -> Problem = <dyn Explain>::explain;
 
 #[cfg(any(
     feature = "crawl",
