@@ -1,0 +1,14 @@
+{
+  "component": "store",
+  "case": "limit/kept/read",
+  "input": {
+    "bytes": "{\"refused\":false,\"count\":4294967295,\"start_ms\":9007199254740991}"
+  },
+  "expect": {
+    "ok": {
+      "start_ms": 9007199254740991,
+      "count": 4294967295,
+      "refused": false
+    }
+  }
+}

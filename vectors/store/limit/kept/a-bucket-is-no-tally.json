@@ -1,0 +1,10 @@
+{
+  "component": "store",
+  "case": "limit/kept/a-bucket-is-no-tally",
+  "input": {
+    "bytes": "{\"full_at_ms\":1800000000000}"
+  },
+  "expect": {
+    "error": "unfit"
+  }
+}

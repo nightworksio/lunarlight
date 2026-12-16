@@ -1,0 +1,14 @@
+{
+  "component": "store",
+  "case": "limit/kept/read-with-spaces",
+  "input": {
+    "bytes": "{ \"start_ms\": 1, \"count\": 2, \"refused\": true }\n"
+  },
+  "expect": {
+    "ok": {
+      "start_ms": 1,
+      "count": 2,
+      "refused": true
+    }
+  }
+}

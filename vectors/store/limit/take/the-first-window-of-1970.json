@@ -1,0 +1,66 @@
+{
+  "component": "store",
+  "case": "limit/take/the-first-window-of-1970",
+  "input": {
+    "window": {
+      "length_ms": 60000,
+      "holds": 1,
+      "starts": "at_first"
+    },
+    "tally": null,
+    "steps": [
+      {
+        "at_ms": 0,
+        "cost": 1
+      },
+      {
+        "at_ms": 1,
+        "cost": 1
+      },
+      {
+        "at_ms": 60000,
+        "cost": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "admitted": true,
+        "remaining": 0,
+        "wait_ms": 0,
+        "full_in_ms": 60000,
+        "first": false,
+        "tally": {
+          "start_ms": 0,
+          "count": 1,
+          "refused": false
+        }
+      },
+      {
+        "admitted": false,
+        "remaining": 0,
+        "wait_ms": 59999,
+        "full_in_ms": 59999,
+        "first": true,
+        "tally": {
+          "start_ms": 0,
+          "count": 1,
+          "refused": true
+        }
+      },
+      {
+        "admitted": true,
+        "remaining": 0,
+        "wait_ms": 0,
+        "full_in_ms": 60000,
+        "first": false,
+        "tally": {
+          "start_ms": 60000,
+          "count": 1,
+          "refused": false
+        }
+      }
+    ]
+  }
+}

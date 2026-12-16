@@ -1,0 +1,54 @@
+{
+  "component": "store",
+  "case": "limit/take/a-tally-kept-from-a-clock-ahead-is-judged-as-it-is",
+  "input": {
+    "window": {
+      "length_ms": 60000,
+      "holds": 1,
+      "starts": "aligned"
+    },
+    "tally": {
+      "start_ms": 1800000090000,
+      "count": 1,
+      "refused": false
+    },
+    "steps": [
+      {
+        "at_ms": 1800000030000,
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000120000,
+        "cost": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "admitted": false,
+        "remaining": 0,
+        "wait_ms": 120000,
+        "full_in_ms": 120000,
+        "first": true,
+        "tally": {
+          "start_ms": 1800000090000,
+          "count": 1,
+          "refused": true
+        }
+      },
+      {
+        "admitted": false,
+        "remaining": 0,
+        "wait_ms": 30000,
+        "full_in_ms": 30000,
+        "first": false,
+        "tally": {
+          "start_ms": 1800000090000,
+          "count": 1,
+          "refused": true
+        }
+      }
+    ]
+  }
+}

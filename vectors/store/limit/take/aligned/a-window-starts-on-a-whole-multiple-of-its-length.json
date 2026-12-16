@@ -1,0 +1,98 @@
+{
+  "component": "store",
+  "case": "limit/take/aligned/a-window-starts-on-a-whole-multiple-of-its-length",
+  "input": {
+    "window": {
+      "length_ms": 60000,
+      "holds": 2,
+      "starts": "aligned"
+    },
+    "tally": null,
+    "steps": [
+      {
+        "at_ms": 1800000030000,
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000031000,
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000032000,
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000033000,
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000060000,
+        "cost": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "admitted": true,
+        "remaining": 1,
+        "wait_ms": 0,
+        "full_in_ms": 30000,
+        "first": false,
+        "tally": {
+          "start_ms": 1800000000000,
+          "count": 1,
+          "refused": false
+        }
+      },
+      {
+        "admitted": true,
+        "remaining": 0,
+        "wait_ms": 0,
+        "full_in_ms": 29000,
+        "first": false,
+        "tally": {
+          "start_ms": 1800000000000,
+          "count": 2,
+          "refused": false
+        }
+      },
+      {
+        "admitted": false,
+        "remaining": 0,
+        "wait_ms": 28000,
+        "full_in_ms": 28000,
+        "first": true,
+        "tally": {
+          "start_ms": 1800000000000,
+          "count": 2,
+          "refused": true
+        }
+      },
+      {
+        "admitted": false,
+        "remaining": 0,
+        "wait_ms": 27000,
+        "full_in_ms": 27000,
+        "first": false,
+        "tally": {
+          "start_ms": 1800000000000,
+          "count": 2,
+          "refused": true
+        }
+      },
+      {
+        "admitted": true,
+        "remaining": 1,
+        "wait_ms": 0,
+        "full_in_ms": 60000,
+        "first": false,
+        "tally": {
+          "start_ms": 1800000060000,
+          "count": 1,
+          "refused": false
+        }
+      }
+    ]
+  }
+}

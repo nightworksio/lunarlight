@@ -1,0 +1,50 @@
+{
+  "component": "store",
+  "case": "limit/take/a-window-that-holds-none-holds-one",
+  "input": {
+    "window": {
+      "length_ms": 60000,
+      "holds": 0,
+      "starts": "aligned"
+    },
+    "tally": null,
+    "steps": [
+      {
+        "at_ms": 1800000030000,
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000030000,
+        "cost": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "admitted": true,
+        "remaining": 0,
+        "wait_ms": 0,
+        "full_in_ms": 30000,
+        "first": false,
+        "tally": {
+          "start_ms": 1800000000000,
+          "count": 1,
+          "refused": false
+        }
+      },
+      {
+        "admitted": false,
+        "remaining": 0,
+        "wait_ms": 30000,
+        "full_in_ms": 30000,
+        "first": true,
+        "tally": {
+          "start_ms": 1800000000000,
+          "count": 1,
+          "refused": true
+        }
+      }
+    ]
+  }
+}

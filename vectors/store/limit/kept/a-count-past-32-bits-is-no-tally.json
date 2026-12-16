@@ -1,0 +1,10 @@
+{
+  "component": "store",
+  "case": "limit/kept/a-count-past-32-bits-is-no-tally",
+  "input": {
+    "bytes": "{\"start_ms\":1,\"count\":4294967296,\"refused\":false}"
+  },
+  "expect": {
+    "error": "unfit"
+  }
+}

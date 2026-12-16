@@ -1,0 +1,54 @@
+{
+  "component": "store",
+  "case": "limit/take/a-window-lowered-under-what-was-counted",
+  "input": {
+    "window": {
+      "length_ms": 60000,
+      "holds": 2,
+      "starts": "aligned"
+    },
+    "tally": {
+      "start_ms": 1800000000000,
+      "count": 5,
+      "refused": false
+    },
+    "steps": [
+      {
+        "at_ms": 1800000030000,
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000030001,
+        "cost": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "admitted": false,
+        "remaining": 0,
+        "wait_ms": 30000,
+        "full_in_ms": 30000,
+        "first": true,
+        "tally": {
+          "start_ms": 1800000000000,
+          "count": 5,
+          "refused": true
+        }
+      },
+      {
+        "admitted": false,
+        "remaining": 0,
+        "wait_ms": 29999,
+        "full_in_ms": 29999,
+        "first": false,
+        "tally": {
+          "start_ms": 1800000000000,
+          "count": 5,
+          "refused": true
+        }
+      }
+    ]
+  }
+}

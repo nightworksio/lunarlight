@@ -1,0 +1,66 @@
+{
+  "component": "store",
+  "case": "limit/take/a-window-of-no-length-limits-nothing",
+  "input": {
+    "window": {
+      "length_ms": 0,
+      "holds": 1,
+      "starts": "aligned"
+    },
+    "tally": null,
+    "steps": [
+      {
+        "at_ms": 1800000030000,
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000030000,
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000030000,
+        "cost": 5
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "admitted": true,
+        "remaining": 1,
+        "wait_ms": 0,
+        "full_in_ms": 0,
+        "first": false,
+        "tally": {
+          "start_ms": 0,
+          "count": 0,
+          "refused": false
+        }
+      },
+      {
+        "admitted": true,
+        "remaining": 1,
+        "wait_ms": 0,
+        "full_in_ms": 0,
+        "first": false,
+        "tally": {
+          "start_ms": 0,
+          "count": 0,
+          "refused": false
+        }
+      },
+      {
+        "admitted": true,
+        "remaining": 1,
+        "wait_ms": 0,
+        "full_in_ms": 0,
+        "first": false,
+        "tally": {
+          "start_ms": 0,
+          "count": 0,
+          "refused": false
+        }
+      }
+    ]
+  }
+}

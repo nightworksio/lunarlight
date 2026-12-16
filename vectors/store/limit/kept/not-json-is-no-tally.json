@@ -1,0 +1,10 @@
+{
+  "component": "store",
+  "case": "limit/kept/not-json-is-no-tally",
+  "input": {
+    "bytes": "start_ms=1"
+  },
+  "expect": {
+    "error": "unfit"
+  }
+}
