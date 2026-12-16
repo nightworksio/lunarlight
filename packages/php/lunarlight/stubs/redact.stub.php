@@ -118,6 +118,8 @@ namespace Lunarlight\Native\Redact {
          * @param ?list<Shape> $shapes
          * @param ?array<string|list<string>> $known a value under a key that is a number has no
          *                                           name, and a list of values is named by its key
+         * @param ?list<string> $handed values shown to a person on purpose, each left where it
+         *                              stands alone
          */
         public function __construct(
             string $marker = '[REDACTED]',
@@ -126,6 +128,9 @@ namespace Lunarlight\Native\Redact {
             #[\SensitiveParameter]
             ?array $known = null,
             bool $named_known = false,
+            ?Keys $references = null,
+            #[\SensitiveParameter]
+            ?array $handed = null,
         ) {}
 
         public function text(#[\SensitiveParameter] string $text, ?Report $report = null): string {}

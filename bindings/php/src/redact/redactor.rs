@@ -59,18 +59,30 @@ impl Redactor {
     /// empty one is left out. With `named_known`, each known value is
     /// written as `[REDACTED:NAME]` where its name can be shown.
     ///
+    /// With `references`, a secret's name under one of those keys is left,
+    /// and a marker `[REDACTED:NAME]` that names one, where the name is
+    /// words of capitals and digits joined by `_`. Each of `handed`, values
+    /// shown to a person on purpose, is left where it stands alone, and an
+    /// empty one is left out.
+    ///
     /// # Errors
     ///
     /// An `InvalidRule` where a rule cannot be made, and a
-    /// `TypeError` where a shape or a known value is not one, or where a
-    /// known value or its name is not UTF-8.
-    #[php(defaults(marker = MARKER, named_known = false), sensitive(known))]
+    /// `TypeError` where a shape, a known value or a value handed is not
+    /// one, or where a known value, its name or a value handed is not
+    /// UTF-8.
+    #[php(
+        defaults(marker = MARKER, named_known = false),
+        sensitive(known, handed)
+    )]
     pub fn __construct(
         marker: String,
         keys: Option<&Keys>,
         shapes: Option<&ZendHashTable>,
         known: Option<&ZendHashTable>,
         named_known: bool,
+        references: Option<&Keys>,
+        handed: Option<&ZendHashTable>,
     ) -> PhpResult<Self> {
         let mut rules = serde_json::Map::new();
         rules.insert("marker".to_owned(), json!(marker));
@@ -100,11 +112,11 @@ impl Redactor {
                 let name = String::from_utf8(super::value::key_bytes(&key))
                     .map_err(|_| not_text("the name of a known value"))?;
                 for value in values.values() {
-                    if let Some(value) = known_value(value)? {
+                    if let Some(value) = known_value(value, "a known value")? {
                         places.push(lent.hand(Known::new(&value, Some(&name))));
                     }
                 }
-            } else if let Some(value) = known_value(given)? {
+            } else if let Some(value) = known_value(given, "a known value")? {
                 let name = match key {
                     ext_php_rs::types::ArrayKey::Long(_) => None,
                     name => Some(
@@ -116,6 +128,17 @@ impl Redactor {
             }
         }
         rules.insert("known".to_owned(), json!(places));
+        if let Some(references) = references {
+            rules.insert("references".to_owned(), json!(references.0));
+        }
+        // A value handed is lent as a known one is, with no name.
+        let mut handing = Vec::new();
+        for given in handed.into_iter().flat_map(ZendHashTable::values) {
+            if let Some(value) = known_value(given, "a value handed")? {
+                handing.push(lent.hand(Known::new(&value, None)));
+            }
+        }
+        rules.insert("handed".to_owned(), json!(handing));
         let rules = Value::Object(rules).to_string();
         let engine = bridge::Redactor::new(&rules, &lent.all()).map_err(invalid)?;
         Ok(Self { engine, marker })
@@ -215,7 +238,7 @@ impl Redactor {
 /// # Errors
 ///
 /// A `TypeError` where it is not UTF-8, or has no text.
-fn known_value(value: &Zval) -> PhpResult<Option<Cow<'_, [u8]>>> {
+fn known_value<'v>(value: &'v Zval, what: &str) -> PhpResult<Option<Cow<'v, [u8]>>> {
     let value = match php::bytes(value) {
         Some(bytes) => Cow::Borrowed(bytes),
         None => Cow::Owned(php::text(value)?),
@@ -227,7 +250,7 @@ fn known_value(value: &Zval) -> PhpResult<Option<Cow<'_, [u8]>>> {
     // would be looked for as another value and never found, and the
     // credential would stay in every line, so such a value is refused.
     if std::str::from_utf8(&value).is_err() {
-        return Err(not_text("a known value"));
+        return Err(not_text(what));
     }
     Ok(Some(value))
 }

@@ -61,6 +61,23 @@ final class RedactClassesTest extends TestCase
         self::assertSame('[REDACTED] [REDACTED] [REDACTED]', new Redactor(known: $known)->text($text));
     }
 
+    public function testANameUnderAReferenceAndAValueHandedAreLeft(): void
+    {
+        $text = "secret = \"API_TOKEN\"\nAuthorization: Bearer [REDACTED:API_TOKEN]\ntoken=t0ken5ecret5 xt0ken5ecret5";
+        self::assertSame(
+            "secret = \"API_TOKEN\"\nAuthorization: Bearer [REDACTED:API_TOKEN]\ntoken=t0ken5ecret5 x[REDACTED]",
+            new Redactor(
+                known: ['t0ken5ecret5'],
+                references: Keys::none()->named('secret'),
+                handed: ['t0ken5ecret5', ''],
+            )->text($text),
+        );
+        self::assertSame(
+            "secret = \"[REDACTED]\"\nAuthorization: [REDACTED]\ntoken=[REDACTED] x[REDACTED]",
+            new Redactor(known: ['t0ken5ecret5'])->text($text),
+        );
+    }
+
     public function testAReportCountsEachRuleAndAllOfThem(): void
     {
         $report = new Report();
@@ -234,6 +251,8 @@ final class RedactClassesTest extends TestCase
             "a secret is not UTF-8, which the engine's rules cannot look for" => static fn(): Gate => new Gate([1]),
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'a shape was expected' => static fn(): Redactor => new Redactor(shapes: [Keys::none()]),
+            "a value handed is not UTF-8, which the engine's rules cannot look for"
+                => static fn(): Redactor => new Redactor(handed: ["\xFF"]),
         ] as $message => $refused) {
             try {
                 $refused();
