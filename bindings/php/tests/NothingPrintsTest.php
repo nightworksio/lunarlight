@@ -28,6 +28,7 @@ use Lunarlight\Cbor\Item;
 use Lunarlight\Cbor\Limits;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Clock\SystemClock;
+use Lunarlight\Codegen;
 use Lunarlight\Crawl\Agent;
 use Lunarlight\Crawl\Entry;
 use Lunarlight\Crawl\Limits as CrawlLimits;
@@ -204,6 +205,30 @@ final class NothingPrintsTest extends TestCase
             SystemClock::class => [static fn(): object => new SystemClock(), self::SHOWN],
             StoppedClock::class => [
                 static fn(): object => new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00Z')),
+                self::SHOWN,
+            ],
+            // codegen: what a writer wrote and what a file says are behind a method
+            Codegen\Style::class => [static fn(): object => new Codegen\Style(), self::SHOWN],
+            Codegen\Indent::class => [static fn(): object => Codegen\Indent::tab(), self::SHOWN],
+            Codegen\Writer::class => [
+                static fn(): object => new Codegen\Writer(Codegen\Language::Php)
+                    ->doc(self::SECRET)
+                    ->line('$key = ' . Codegen\Language::Php->literal(self::SECRET) . ';'),
+                self::SHOWN,
+            ],
+            Codegen\Generator::class => [
+                static fn(): object => new Codegen\Generator(Codegen\Language::Php),
+                self::SHOWN,
+            ],
+            Codegen\File::class => [
+                static fn(): object => new Codegen\Generator(Codegen\Language::Php)->files(self::schema())[0],
+                self::SHOWN,
+            ],
+            Codegen\Unread::class => [
+                static fn(): object => self::thrown(
+                    static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)
+                        ->kept(self::schema(), static fn(): string => 'not read'),
+                ),
                 self::SHOWN,
             ],
             // crawl: a robots.txt and a sitemap are a site's public files, and what is read of them is
@@ -759,6 +784,18 @@ final class NothingPrintsTest extends TestCase
         }
 
         return $value;
+    }
+
+    /**
+     * A schema whose type is described by the credential, which the file written of it says.
+     *
+     * @return array<string, string>
+     */
+    private static function schema(): array
+    {
+        $schema = ['type' => 'object', 'description' => self::SECRET, 'properties' => ['a' => ['type' => 'string']]];
+
+        return ['' => json_encode([...$schema, 'required' => ['a']], JSON_THROW_ON_ERROR)];
     }
 
     /** A problem code, as an application declares one. */

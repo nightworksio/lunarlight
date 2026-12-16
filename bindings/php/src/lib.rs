@@ -8,6 +8,10 @@
 //!   bounds;
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
+//! - `codegen`: what a code generator writes for each language: names
+//!   cased and kept clear of reserved words, literals that read back as
+//!   their text, indented lines with comments nothing in them can end, and
+//!   a client's types from a JSON Schema;
 //! - `csv`: a file a person uploads or downloads, read within bounds in
 //!   the encoding and with the delimiter found, and written with every
 //!   cell a spreadsheet would run as a formula guarded;
@@ -61,7 +65,7 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `crawl`, `csv`, `glob`, `ip`, `json`, `jsonld`, `named`,
+//! `cbor`, `clock`, `codegen`, `crawl`, `csv`, `glob`, `ip`, `json`, `jsonld`, `named`,
 //! `problem`, `schedule`, `shown`, `sse`, `units` or `yaml`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
@@ -92,7 +96,7 @@
 //! principle 6). It holds it only where PHP's memory is read or written
 //! without a safe wrapper, and every block says why that is sound.
 
-#[cfg(any(feature = "glob", feature = "secret"))]
+#[cfg(any(feature = "codegen", feature = "glob", feature = "secret"))]
 mod asked;
 #[cfg(feature = "backoff")]
 mod backoff;
@@ -106,6 +110,7 @@ mod backoff;
 mod bridged;
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "glob",
     feature = "ip",
     feature = "locale",
@@ -119,6 +124,8 @@ mod cases;
 mod cbor;
 #[cfg(feature = "clock")]
 mod clock;
+#[cfg(feature = "codegen")]
+mod codegen;
 #[cfg(feature = "crawl")]
 mod crawl;
 #[cfg(feature = "csv")]
@@ -126,6 +133,7 @@ mod csv;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -144,6 +152,7 @@ mod csv;
 mod entries;
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "glob",
     feature = "ip",
     feature = "schedule",
@@ -155,6 +164,7 @@ mod enumeration;
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -239,6 +249,7 @@ mod statement;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",

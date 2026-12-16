@@ -9,14 +9,15 @@
 //! name, as `#[php_enum]` reads a case PHP hands over, and its arguments as
 //! ext-php-rs reads a function's.
 
-#[cfg(any(feature = "locale", feature = "webhook"))]
+#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
 use ext_php_rs::args::Arg;
 use ext_php_rs::builders::{EnumBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
-#[cfg(any(feature = "locale", feature = "webhook"))]
+#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
 use ext_php_rs::convert::FromZval;
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -26,15 +27,19 @@ use ext_php_rs::convert::{FromZendObject, IntoZval};
 use ext_php_rs::enum_::RegisteredEnum;
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "ip",
     feature = "locale",
     feature = "units",
     feature = "webhook"
 ))]
 use ext_php_rs::exception::{PhpException, PhpResult};
+#[cfg(any(feature = "codegen", feature = "locale"))]
+use ext_php_rs::flags::DataType;
 use ext_php_rs::flags::MethodFlags;
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -43,6 +48,7 @@ use ext_php_rs::flags::MethodFlags;
 use ext_php_rs::types::Zval;
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -52,6 +58,7 @@ use ext_php_rs::zend::ExecuteData;
 
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -61,6 +68,7 @@ use crate::failure;
 
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "glob",
     feature = "ip",
     feature = "schedule",
@@ -80,7 +88,12 @@ pub(crate) fn register<T: RegisteredEnum + RegisteredClass>(
     register_with::<T>(methods, Vec::new())
 }
 
-#[cfg(any(feature = "glob", feature = "schedule", feature = "yaml"))]
+#[cfg(any(
+    feature = "codegen",
+    feature = "glob",
+    feature = "schedule",
+    feature = "yaml"
+))]
 /// Registers the enum `T`, with its cases and no method: an enum whose
 /// case is named as one of PHP's types or words, which `#[php_enum]`
 /// refuses (`enumeration!`).
@@ -123,6 +136,7 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
 
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -144,7 +158,14 @@ pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> PhpResult<T> {
     case.ok_or(none)
 }
 
-#[cfg(any(feature = "locale", feature = "webhook"))]
+#[cfg(any(feature = "codegen", feature = "locale"))]
+/// The parameter `text` of a method of a case: a string from someone
+/// else, a name or a description, which no trace shows.
+pub(crate) fn text() -> Arg<'static> {
+    Arg::new("text", DataType::String).sensitive()
+}
+
+#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
 /// What `argument`, the parameter `name`, was given, as `T`.
 ///
 /// # Errors
@@ -157,7 +178,7 @@ pub(crate) fn given<'a, T: FromZval<'a>>(argument: &'a mut Arg<'_>, name: &str) 
         .ok_or_else(|| invalid(name))
 }
 
-#[cfg(any(feature = "locale", feature = "webhook"))]
+#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
 /// What `argument`, the parameter `name`, was given, as `T`, or nothing
 /// where it was left out or given `null`.
 ///
@@ -176,7 +197,7 @@ pub(crate) fn maybe<'a, T: FromZval<'a>>(
     }
 }
 
-#[cfg(any(feature = "locale", feature = "webhook"))]
+#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
 /// The `TypeError` ext-php-rs throws for an argument of another type.
 pub(crate) fn invalid(name: &str) -> PhpException {
     PhpException::new(
@@ -188,6 +209,7 @@ pub(crate) fn invalid(name: &str) -> PhpException {
 
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "ip",
     feature = "locale",
     feature = "units",

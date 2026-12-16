@@ -309,7 +309,7 @@ others are in [L1 values](l1.md).
   `vectors/version/bump/`, `message/` and `pattern/`; the rest of the
   crate is Rust's.
 
-## L1 `lunarlight-codegen`
+## L1 `lunarlight-codegen` (Rust + TS, ext)
 
 - `codegen` is what a code generator writes for Rust, TypeScript (which
   JavaScript reads alike), PHP and Python. `words` splits a name into runs
@@ -393,6 +393,18 @@ others are in [L1 values](l1.md).
   compiler, `php -l` and Python's `ast` in the TypeScript package. The
   vectors under `generate/` hold the files each language writes for a
   schema.
+- The extension's `Lunarlight\Codegen\…` answers every kind of
+  `vectors/codegen/` over the crate: the enums `Language`, `Casing`,
+  `Place` and `Quote`, each language's and casing's operations a method of
+  its case (`Language::Rust->identifier()`, `Casing::Snake->of()`,
+  `Casing::words()`), a `Style` and an `Indent`, a `Writer` whose calls
+  each answer the writer itself, so they chain, and a `Generator` of a
+  `Language` whose `files()` and `kept()` take the schema's documents and
+  read them through `schema` inside the extension. `kept()` hands each
+  `File` to a callable grammar, and a file it does not read back is an
+  `Unread`, which implements `Problem\Explain` where the build carries
+  `problem`. Documents that are not a schema are a `ValueError` that says
+  why and where, as `schema` does.
 
 ## L1 `lunarlight-schema` (Rust + TS)
 

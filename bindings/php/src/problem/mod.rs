@@ -38,6 +38,7 @@ pub trait Explain {
 const _: fn(&(dyn Explain + 'static), &Code) -> Problem = <dyn Explain>::explain;
 
 #[cfg(any(
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "json",

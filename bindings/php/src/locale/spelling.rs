@@ -56,7 +56,7 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
     cases::register_with::<Spelling>(
         vec![
             FunctionBuilder::new("read", read)
-                .arg(text_parameter())
+                .arg(cases::text())
                 .returns(DataType::object(Tag::CLASS_NAME), false, false),
             FunctionBuilder::new("write", write)
                 .arg(tag_parameter())
@@ -64,15 +64,10 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         ],
         vec![
             FunctionBuilder::new("readAny", read_any)
-                .arg(text_parameter())
+                .arg(cases::text())
                 .returns(DataType::Array, false, false),
         ],
     )
-}
-
-/// The parameter of `Spelling::read()` and `Spelling::readAny()`.
-fn text_parameter() -> Arg<'static> {
-    Arg::new("text", DataType::String).sensitive()
 }
 
 /// The parameter of `Spelling::write()`.
@@ -85,7 +80,7 @@ fn tag_parameter() -> Arg<'static> {
 extern "C" fn read(call: &mut ExecuteData, answered: &mut Zval) {
     crate::fault::caught(|| {
         let spelling = cases::this::<Spelling>(call);
-        let mut text = text_parameter();
+        let mut text = cases::text();
         if call.parser().arg(&mut text).parse().is_err() {
             return;
         }
@@ -121,7 +116,7 @@ extern "C" fn write(call: &mut ExecuteData, answered: &mut Zval) {
 /// case, as the list `[$tag, $spelling]`.
 extern "C" fn read_any(call: &mut ExecuteData, answered: &mut Zval) {
     crate::fault::caught(|| {
-        let mut text = text_parameter();
+        let mut text = cases::text();
         if call.parser().arg(&mut text).parse().is_err() {
             return;
         }

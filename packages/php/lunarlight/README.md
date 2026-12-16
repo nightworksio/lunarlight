@@ -16,8 +16,8 @@ composer require nightworksio/lunarlight
 `stubs/` holds a file for each component the extension carries: `secret`,
 `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`, `ip`, `units`,
 `redact`, `webhook`, `statement`, `locale`, `messageformat`, `json`,
-`csv`, `problem`, `sse`, `yaml`, `schedule`, `crawl`, `jsonld` and
-`trace`.
+`csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crawl`, `jsonld`
+and `trace`.
 Each declares the classes the extension registers for that component under
 their final names,
 `Lunarlight\<Component>\`, but for those of `redact`, `webhook`,

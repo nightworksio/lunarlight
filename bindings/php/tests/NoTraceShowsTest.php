@@ -7,6 +7,7 @@ namespace Lunarlight\Native\Tests;
 use Closure;
 use Lunarlight\Backoff\Breaker;
 use Lunarlight\Backoff\Bucket;
+use Lunarlight\Codegen;
 use Lunarlight\Csv;
 use Lunarlight\Ip\Address;
 use Lunarlight\Ip\Range as IpRange;
@@ -41,6 +42,7 @@ use Lunarlight\Yaml;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use stdClass;
 use Throwable;
 
 /**
@@ -134,6 +136,23 @@ final class NoTraceShowsTest extends TestCase
                 static fn(): mixed => Yaml\Yaml::read(self::SECRET . ": 1\n" . self::SECRET . ": 2\n"),
             ],
             'an edit at no path' => [static fn(): mixed => Yaml\Edit::set('a: 1', [self::SECRET], self::SECRET)],
+            'documents that are no schema' => [
+                static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)->files(['' => self::SECRET]),
+            ],
+            'a file of a schema not read back' => [
+                static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)->kept(
+                    ['' => '{"type": "object", "description": "' . self::SECRET . '", "properties": {"a": {}}}'],
+                    static fn(): string => 'not read',
+                ),
+            ],
+            'a literal of no style' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => Codegen\Language::Php->literal(self::SECRET, new stdClass()),
+            ],
+            'a name of no casing' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => Codegen\Language::Php->identifier(self::SECRET, 'snake', Codegen\Place::Type),
+            ],
             'an expression that is no schedule' => [static fn(): mixed => Schedule\Cron::parse(self::SECRET)],
             'a window that is no window' => [static fn(): mixed => Schedule\Quiet::parse(self::SECRET, 'UTC')],
             'days that are no days' => [static fn(): mixed => Schedule\Days::parse(self::SECRET)],

@@ -153,6 +153,7 @@ pub(crate) fn thrown_or(made: Result<Zval, PhpException>) -> PhpException {
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "codegen",
     feature = "glob",
     feature = "messageformat",
     feature = "redact",
@@ -172,6 +173,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -236,6 +238,7 @@ const MISSING: &str = "PHP has no such class or function";
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -260,6 +263,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",

@@ -74,8 +74,8 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | Component | PHP | TypeScript |
 |---|---|---|
 | `redact` · `webhook` · `statement` | extension | package, module |
-| `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `crawl` · `jsonld` | extension | package |
-| `activitypub` · `cassette` · `codegen` · `config` · `doctor` · `forge` (+ its six families of calls) · `gateway` · `mail` · `oauth` · `crypto` (+ its adapter) · `http` · `token` · `ident` · `webauthn` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` | | package |
+| `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crawl` · `jsonld` | extension | package |
+| `activitypub` · `cassette` · `config` · `doctor` · `forge` (+ its six families of calls) · `gateway` · `mail` · `oauth` · `crypto` (+ its adapter) · `http` · `token` · `ident` · `webauthn` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` | | package |
 
 Every other component is Rust only, `bytes` aside, which the packages share.
 [SPEC.md](SPEC.md) 2.3 says why each row is as it is.

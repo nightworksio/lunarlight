@@ -1,0 +1,259 @@
+//! `Lunarlight\Codegen\Generator`, the `File`s it writes, and `Unread`, a
+//! file its language's grammar did not read back.
+
+use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::prelude::*;
+use ext_php_rs::types::{ZendHashTable, Zval};
+use lunarlight_schema::{Limits, Model, Schema};
+
+use super::Language;
+use crate::asked::Asked;
+use crate::entries::runtime_exception;
+use crate::failure;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
+use crate::thrown::{Made, made_by_factories};
+
+/// Writes the types of a schema in one language, a file for each type, as
+/// a client reads and writes the JSON the schema checks: serde's structs
+/// and enums in Rust, interfaces in TypeScript, final readonly classes with
+/// phpstan's types in PHP and dataclasses in Python. A field that may be
+/// left out is told apart from one that may be null in each. Each change
+/// answers a new generator, as the crate's does.
+#[php_class]
+#[php(name = "Lunarlight\\Codegen\\Generator")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+pub struct Generator {
+    language: Language,
+    generator: lunarlight_codegen::Generator,
+}
+
+#[php_impl]
+impl Generator {
+    /// A generator of `language`, which names the document's type `Root`
+    /// and writes PHP in the namespace `Types`.
+    pub fn __construct(language: Language) -> Self {
+        Self {
+            language,
+            generator: lunarlight_codegen::Generator::new(language.read()),
+        }
+    }
+
+    /// The language it writes.
+    #[php(getter)]
+    pub fn get_language(&self) -> Language {
+        self.language
+    }
+
+    /// This generator, naming the document's type after `name` where the
+    /// schema names it nothing. It is cased as a type's name is.
+    pub fn root(&self, name: &str) -> Self {
+        Self {
+            language: self.language,
+            generator: self.generator.clone().root(name),
+        }
+    }
+
+    /// This generator, writing PHP in `namespace`: its segments, parted by
+    /// `\`, each cased as a class's name is. A namespace with no segment of
+    /// words is `Types`.
+    pub fn namespace(&self, namespace: &str) -> Self {
+        Self {
+            language: self.language,
+            generator: self.generator.clone().namespace(namespace),
+        }
+    }
+
+    /// The files of the types of the schema `documents` hold, each a name
+    /// and its text, read from the one `entry` names, or from the first,
+    /// in the order of their paths. A name PHP keeps as an integer key is
+    /// read as its digits. The documents are kept out of a trace, as a
+    /// schema's examples may hold anything.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where the documents are not a schema, which says why
+    /// and where as the schema crate does, and a `TypeError` where a
+    /// document's text is no string.
+    #[php(sensitive(documents))]
+    pub fn files(&self, documents: &ZendHashTable, entry: Option<&str>) -> PhpResult<Vec<File>> {
+        let model = model(documents, entry)?;
+        Ok(self.generator.files(&model).iter().map(File::of).collect())
+    }
+
+    /// The files of `files()`, each read back by `grammar`, the language's
+    /// own, before any is kept: it is handed each `File`, and answers null
+    /// where it reads it, or what it says of one it does not.
+    ///
+    /// # Errors
+    ///
+    /// An `Unread` for the first file `grammar` does not read, what
+    /// `files()` throws, a `TypeError` where `grammar` is no callable or
+    /// answers neither null nor a string, and what `grammar` throws, as it
+    /// is.
+    #[php(sensitive(documents))]
+    pub fn kept(
+        &self,
+        documents: &ZendHashTable,
+        grammar: &Zval,
+        entry: Option<&str>,
+    ) -> PhpResult<Vec<File>> {
+        let asked = Asked::of(grammar, "a grammar is a callable that is handed a File")?;
+        let model = model(documents, entry)?;
+        let kept = self.generator.kept(&model, |file| {
+            match asked.ask(&File::of(file), said, "a grammar answers null or a string") {
+                Said::Read => Ok(()),
+                Said::Unread(reason) => Err(reason),
+            }
+        });
+        let kept = asked.answered(kept)?;
+        kept.map(|files| files.iter().map(File::of).collect())
+            .map_err(Unread::thrown)
+    }
+}
+
+/// What a grammar said of a file. Once anything failed as it was asked,
+/// no file is asked of again, and each is taken as read: what failed is
+/// thrown in place of the files.
+#[derive(Default)]
+enum Said {
+    /// It answered null: it reads the file.
+    #[default]
+    Read,
+    /// It answered what it says of a file it does not read.
+    Unread(String),
+}
+
+/// What a grammar said of a file, as it answered: null or a string, and
+/// none where it is neither.
+fn said(answer: &Zval) -> Option<Said> {
+    if answer.is_null() {
+        Some(Said::Read)
+    } else {
+        answer.str().map(|reason| Said::Unread(reason.to_owned()))
+    }
+}
+
+/// The model of the schema `documents` hold, read from the one `entry`
+/// names, or from the first, within the schema crate's own limits.
+///
+/// # Errors
+///
+/// A `TypeError` where a document's text is no string, and a `ValueError`
+/// where it is not UTF-8 or the documents are not a schema.
+fn model(documents: &ZendHashTable, entry: Option<&str>) -> PhpResult<Model> {
+    let mut texts = Vec::with_capacity(documents.len());
+    for (name, text) in documents {
+        let read = match text.str() {
+            Some(text) => Ok(text),
+            None if text.is_string() => Err(failure::value_error("a document's text is not UTF-8")),
+            None => Err(failure::type_error("a document's text is a string")),
+        };
+        texts.push((name.to_string(), read?));
+    }
+    let named: Vec<(&str, &str)> = texts
+        .iter()
+        .map(|(name, text)| (name.as_str(), *text))
+        .collect();
+    let entry = entry.or_else(|| named.first().map(|(name, _)| *name));
+    let schema = Schema::read_all(entry.unwrap_or_default(), &named, &Limits::new());
+    let model = schema.and_then(|schema| schema.model());
+    model.map_err(|refused| {
+        failure::value_error(format!("the documents are not a schema: {refused}"))
+    })
+}
+
+/// A file a `Generator` writes: where it goes, under the directory of the
+/// types, with `/` between its parts, and what it says. What it says is a
+/// method's answer rather than a property, as it holds the schema's
+/// descriptions and examples.
+#[php_class]
+#[php(name = "Lunarlight\\Codegen\\File")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[php(no_constructor, modifier = made_by_factories)]
+#[derive(Debug, Clone, Default)]
+pub struct File {
+    path: String,
+    text: String,
+}
+
+#[php_impl]
+impl File {
+    /// Where it goes, under the directory of the types.
+    #[php(getter)]
+    pub fn get_path(&self) -> String {
+        self.path.clone()
+    }
+
+    /// What it says.
+    pub fn text(&self) -> String {
+        self.text.clone()
+    }
+}
+
+impl File {
+    /// The crate's `file`.
+    fn of(file: &lunarlight_codegen::File) -> Self {
+        Self {
+            path: file.path().to_owned(),
+            text: file.text().to_owned(),
+        }
+    }
+}
+
+/// A file a `Generator` wrote that its language's grammar did not read
+/// back, and what the grammar said of it: a fault of the generator, never
+/// of the schema, so no file was kept.
+#[php_class]
+#[php(name = "Lunarlight\\Codegen\\Unread")]
+#[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[php(no_constructor, modifier = made_by_factories)]
+pub struct Unread(lunarlight_codegen::Unread);
+
+/// A file of no path read back by nothing, which PHP never makes of a
+/// final class of an extension with no constructor.
+impl Default for Unread {
+    fn default() -> Self {
+        Self(lunarlight_codegen::Unread::new("", ""))
+    }
+}
+
+#[php_impl]
+impl Unread {
+    /// The file's path.
+    #[php(getter)]
+    pub fn get_path(&self) -> String {
+        self.0.path().to_owned()
+    }
+
+    /// What the grammar said of it.
+    pub fn reason(&self) -> String {
+        self.0.reason().to_owned()
+    }
+
+    /// Its kind, `unread`: the one fault a generator's files are refused
+    /// for, the same in every language whatever the grammar said.
+    pub fn kind(&self) -> &'static str {
+        self.0.kind()
+    }
+}
+
+impl Unread {
+    /// The crate's refusal, to be thrown.
+    fn thrown(refusal: lunarlight_codegen::Unread) -> PhpException {
+        let message = refusal.to_string();
+        Made::new(Self(refusal), message).thrown()
+    }
+}
+
+/// A file not read back turns into the problem its reader sees, under the
+/// code the caller gives it, as the crate explains it, with its message as
+/// the detail.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for Unread {
+    fn explain(&self, code: &Code) -> Problem {
+        explained(&self.0, code)
+    }
+}

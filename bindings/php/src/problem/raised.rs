@@ -146,6 +146,7 @@ impl Problem {
 }
 
 #[cfg(any(
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "json",

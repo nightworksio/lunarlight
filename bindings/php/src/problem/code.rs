@@ -199,6 +199,7 @@ impl Code {
 }
 
 #[cfg(any(
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "json",

@@ -1,0 +1,56 @@
+//! `Lunarlight\Codegen\…`: what a code generator writes for each language
+//! it writes, over the crate: names split into words, cased and kept clear
+//! of each language's reserved words, string literals that read back as
+//! exactly their text, lines indented with doc comments and comments that
+//! nothing in their text can end early, and a client's types written from
+//! a JSON Schema.
+//!
+//! A language, a casing and a place are enums, and what the crate asks of
+//! a language or a casing is a method of its case, as `Language::Rust->
+//! identifier(…)`, each registered by hand when PHP starts the extension
+//! (`cases`). `Place` has a case named `Function`, a word of PHP's, which
+//! `#[php_enum]` refuses, so its cases are registered by their names.
+//!
+//! A `Writer` is written a line at a time, as the crate's is, and each of
+//! its calls answers the writer itself, so calls chain as they do in every
+//! language. A `Generator` takes the schema's documents and reads them
+//! through the schema crate inside the extension, as the crate's own
+//! vectors read them, so PHP needs no schema of its own.
+
+mod casing;
+mod generate;
+mod language;
+mod writer;
+
+use ext_php_rs::builders::ModuleBuilder;
+
+pub(crate) use casing::Casing;
+pub(crate) use generate::{File, Generator, Unread};
+pub(crate) use language::{Language, Place, Quote, Style};
+pub(crate) use writer::{Indent, Writer};
+
+use crate::cases;
+
+/// The classes of the component.
+pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
+    module
+        .enumeration::<Quote>()
+        .class::<Style>()
+        .class::<Indent>()
+        .class::<Writer>()
+        .class::<File>()
+        .class::<Unread>()
+        .class::<Generator>()
+}
+
+/// Registers the enums whose cases have methods, and `Place`, whose cases
+/// are registered by their names, when PHP starts the extension.
+///
+/// # Errors
+///
+/// Where PHP refuses one, which it does only for a name in use.
+pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
+    cases::plain::<Place>()?;
+    casing::startup()?;
+    language::startup()
+}

@@ -41,6 +41,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::sse::register(module);
     #[cfg(feature = "units")]
     let module = crate::units::register(module);
+    #[cfg(feature = "codegen")]
+    let module = crate::codegen::register(module);
     #[cfg(feature = "locale")]
     let module = crate::locale::register(module);
     #[cfg(feature = "messageformat")]
@@ -91,6 +93,11 @@ fn started(kind: i32, module_number: i32) -> i32 {
         exceptions,
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
+        // `codegen`'s `Language` and `Casing` have methods of their cases,
+        // and its `Place` a case named `Function`, a word of PHP's, which
+        // `#[php_enum]` refuses.
+        #[cfg(feature = "codegen")]
+        crate::codegen::startup,
         // `glob`'s `Reason` has a case named `Parent`, as PHP names a class's
         // parent, `schedule`'s one named `Never`, one of PHP's types, and
         // `yaml`'s one named `Empty`, a word of PHP's, which `#[php_enum]`

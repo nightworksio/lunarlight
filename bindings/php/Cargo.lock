@@ -1220,6 +1220,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-codegen"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+ "lunarlight-problem",
+ "lunarlight-schema",
+ "lunarlight-shown",
+]
+
+[[package]]
 name = "lunarlight-crawl"
 version = "0.0.0"
 dependencies = [
@@ -1298,6 +1308,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-idna"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-ip"
 version = "0.0.0"
 
@@ -1362,6 +1376,7 @@ dependencies = [
  "lunarlight-bridge",
  "lunarlight-cbor",
  "lunarlight-clock",
+ "lunarlight-codegen",
  "lunarlight-crawl",
  "lunarlight-csv",
  "lunarlight-glob",
@@ -1371,6 +1386,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-schedule",
+ "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-shown",
  "lunarlight-sse",
@@ -1428,6 +1444,17 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-problem",
+]
+
+[[package]]
+name = "lunarlight-schema"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-calendar",
+ "lunarlight-http",
+ "lunarlight-idna",
+ "lunarlight-ip",
+ "lunarlight-json",
 ]
 
 [[package]]

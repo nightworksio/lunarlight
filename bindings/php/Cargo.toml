@@ -24,6 +24,7 @@ lunarlight-backoff = { path = "../../crates/lunarlight-backoff" }
 lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
+lunarlight-codegen = { path = "../../crates/lunarlight-codegen" }
 lunarlight-crawl = { path = "../../crates/lunarlight-crawl" }
 lunarlight-csv = { path = "../../crates/lunarlight-csv" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
@@ -32,6 +33,7 @@ lunarlight-json = { path = "../../crates/lunarlight-json" }
 lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-problem = { path = "../../crates/lunarlight-problem" }
+lunarlight-schema = { path = "../../crates/lunarlight-schema" }
 lunarlight-schedule = { path = "../../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
@@ -83,7 +85,7 @@ doctest = false
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["csv", "json", "locale", "problem", "schedule", "sse", "trace", "yaml"]
+values = ["codegen", "csv", "json", "locale", "problem", "schedule", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -91,6 +93,10 @@ backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
 cbor = ["dep:lunarlight-cbor"]
 # A clock's instants, read and written as PHP's dates.
 clock = ["dep:lunarlight-clock", "dep:jiff"]
+# Names, literals, comments and a client's types, written for each
+# language as the crate writes them; the types from the documents of a
+# JSON Schema, read through the schema crate.
+codegen = ["dep:lunarlight-codegen", "dep:lunarlight-schema"]
 # A robots.txt and its sitemaps, read and written as the crate reads and
 # writes them, within its bounds.
 crawl = ["dep:lunarlight-crawl"]
@@ -133,6 +139,7 @@ named = ["dep:lunarlight-named"]
 problem = [
   "dep:lunarlight-problem",
   "backoff",
+  "lunarlight-codegen?/problem",
   "lunarlight-crawl?/problem",
   "lunarlight-csv?/problem",
   "lunarlight-json?/problem",
@@ -191,6 +198,7 @@ lunarlight-bridge.workspace = true
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-crawl = { workspace = true, optional = true }
 lunarlight-csv = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
@@ -199,6 +207,7 @@ lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
+lunarlight-schema = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }

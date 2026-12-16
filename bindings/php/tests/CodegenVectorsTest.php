@@ -1,0 +1,217 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use Lunarlight\Codegen\Casing;
+use Lunarlight\Codegen\File;
+use Lunarlight\Codegen\Generator;
+use Lunarlight\Codegen\Indent;
+use Lunarlight\Codegen\Language;
+use Lunarlight\Codegen\Place;
+use Lunarlight\Codegen\Quote;
+use Lunarlight\Codegen\Style;
+use Lunarlight\Codegen\Writer;
+use Lunarlight\Tests\Support\Input;
+use Lunarlight\Tests\Support\VectorsTestCase;
+use ParseError;
+use RuntimeException;
+
+/**
+ * Every vector under `vectors/codegen/`, answered by the extension's classes as the crate's own
+ * runner answers it. A case's kind is the directory its path begins with; the shapes are written at
+ * the head of `crates/lunarlight-codegen/tests/vectors.rs`. Nothing there is refused, so every
+ * answer is `ok`.
+ *
+ * A writer's steps are its calls, chained as a caller chains them. A generator's files are those
+ * `Generator::kept()` keeps, each PHP file read back by PHP's own parser and the others by
+ * nothing, as PHP has no grammar of theirs; `Generator::files()` writes the same.
+ */
+final class CodegenVectorsTest extends VectorsTestCase
+{
+    protected const string COMPONENT = 'codegen';
+
+    /** The calls a writer's step may be, each with a text but the last three. */
+    private const array CALLS = ['line', 'open', 'close', 'doc', 'module_doc', 'comment', 'blank', 'indent', 'dedent'];
+
+    protected function answer(Input $input): array
+    {
+        $case = (string) $this->dataName();
+
+        return ['ok' => match (true) {
+            str_starts_with($case, 'words/') => ['words' => Casing::words($input->text('text'))],
+            str_starts_with($case, 'casing/') => self::cased($input->text('text')),
+            str_starts_with($case, 'reserved/') => [
+                'words' => self::language($input)->reserved(self::place($input)),
+            ],
+            str_starts_with($case, 'unreserved/') => self::unreserved($input),
+            str_starts_with($case, 'identifier/') => self::identifier($input),
+            str_starts_with($case, 'literal/') => self::literal($input),
+            str_starts_with($case, 'writer/') => self::written($input),
+            str_starts_with($case, 'generate/') => self::generated($input, $case),
+            default => throw new RuntimeException("no kind of case {$case}"),
+        }];
+    }
+
+    private static function language(Input $input): Language
+    {
+        return Language::from($input->text('language'));
+    }
+
+    private static function place(Input $input): Place
+    {
+        return Place::from($input->text('place'));
+    }
+
+    /**
+     * The text in every casing, by the casing's name.
+     *
+     * @return array<string, string>
+     */
+    private static function cased(string $text): array
+    {
+        $cased = [];
+        foreach (Casing::cases() as $casing) {
+            $cased[$casing->value] = $casing->of($text);
+        }
+
+        return $cased;
+    }
+
+    /** @return array{reserved: bool, name: string} */
+    private static function unreserved(Input $input): array
+    {
+        $language = self::language($input);
+        $place = self::place($input);
+        $word = $input->text('word');
+
+        return ['reserved' => $language->isReserved($word, $place), 'name' => $language->unreserved($word, $place)];
+    }
+
+    /** @return array{name: ?string} */
+    private static function identifier(Input $input): array
+    {
+        $language = self::language($input);
+        $casing = Casing::from($input->text('casing'));
+
+        return ['name' => $language->identifier($input->text('text'), $casing, self::place($input))];
+    }
+
+    /** @return array{literal: string} */
+    private static function literal(Input $input): array
+    {
+        $language = self::language($input);
+        $text = $input->text('text');
+        $quote = $input->maybe('quote');
+        $ascii = $input->any('ascii');
+        if (!\is_bool($ascii) && $ascii !== null) {
+            throw new RuntimeException('`ascii` is not a boolean');
+        }
+        if ($quote === null && $ascii === null) {
+            return ['literal' => $language->literal($text)];
+        }
+        $style = new Style()->prefer(Quote::from($quote ?? 'double'))->ascii($ascii ?? false);
+
+        return ['literal' => $language->literal($text, $style)];
+    }
+
+    /** @return array{text: string} */
+    private static function written(Input $input): array
+    {
+        $language = self::language($input);
+        $indent = match (true) {
+            !$input->has('indent') => null,
+            $input->any('indent') === 'tab' => Indent::tab(),
+            default => Indent::spaces($input->object('indent')->number('spaces')),
+        };
+        $writer = new Writer($language, $indent);
+        foreach ($input->objects('steps') as $step) {
+            $calls = array_values(array_filter(self::CALLS, static fn(string $call): bool => $step->has($call)));
+            if (\count($calls) !== 1) {
+                throw new RuntimeException('a step is one call');
+            }
+            $call = $calls[0];
+            $text = $step->maybe($call) ?? '';
+            $answered = match ($call) {
+                'line' => $writer->line($text),
+                'open' => $writer->open($text),
+                'close' => $writer->close($text),
+                'doc' => $writer->doc($text),
+                'module_doc' => $writer->moduleDoc($text),
+                'comment' => $writer->comment($text),
+                'blank' => $writer->blank(),
+                'indent' => $writer->indent(),
+                default => $writer->dedent(),
+            };
+            if ($answered !== $writer) {
+                throw new RuntimeException("{$call} answers another writer");
+            }
+        }
+
+        return ['text' => $writer->text()];
+    }
+
+    /** @return array{files: list<array{path: string, text: string}>} */
+    private static function generated(Input $input, string $case): array
+    {
+        $documents = [];
+        foreach ($input->list('documents') as $document) {
+            if (!\is_array($document) || \count($document) !== 2) {
+                throw new RuntimeException("{$case}: a document is a name and its text");
+            }
+            [$name, $text] = $document;
+            if (!\is_string($name) || !\is_string($text) || \array_key_exists($name, $documents)) {
+                throw new RuntimeException("{$case}: a document is a name of its own and a text");
+            }
+            $documents[$name] = $text;
+        }
+        $entry = $input->maybe('entry');
+        $generator = new Generator(self::language($input));
+        $root = $input->maybe('root');
+        if ($root !== null) {
+            $generator = $generator->root($root);
+        }
+        $namespace = $input->maybe('namespace');
+        if ($namespace !== null) {
+            $generator = $generator->namespace($namespace);
+        }
+        $kept = $generator->kept($documents, self::grammar($generator->language), $entry);
+        $files = array_map(
+            static fn(File $file): array => ['path' => $file->path, 'text' => $file->text()],
+            $kept,
+        );
+        $written = array_map(
+            static fn(File $file): array => ['path' => $file->path, 'text' => $file->text()],
+            $generator->files($documents, $entry),
+        );
+        if ($written !== $files) {
+            throw new RuntimeException("{$case}: files() writes other files than kept() keeps");
+        }
+
+        return ['files' => $files];
+    }
+
+    /**
+     * The grammar a file of `language` is read back by: PHP's own parser for PHP, and none for the
+     * others.
+     *
+     * @return callable(File): ?string
+     */
+    private static function grammar(Language $language): callable
+    {
+        if ($language !== Language::Php) {
+            return static fn(File $file): ?string => null;
+        }
+
+        return static function (File $file): ?string {
+            try {
+                token_get_all($file->text(), TOKEN_PARSE);
+            } catch (ParseError $error) {
+                return $error->getMessage();
+            }
+
+            return null;
+        };
+    }
+}

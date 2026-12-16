@@ -21,6 +21,7 @@ use std::ptr;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -41,6 +42,7 @@ use ext_php_rs::exception::{PhpException, PhpResult};
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -81,6 +83,7 @@ impl<T: RegisteredClass> Made<T> {
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -185,6 +188,7 @@ fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> Ph
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -212,6 +216,7 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -234,6 +239,7 @@ extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
