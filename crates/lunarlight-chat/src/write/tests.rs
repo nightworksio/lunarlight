@@ -484,3 +484,17 @@ fn a_card_shows_its_actions_after_its_body_and_names_its_version() {
         })
     );
 }
+
+#[test]
+fn a_text_cut_to_fit_keeps_each_grapheme_that_fits_whole_before_its_ellipsis() {
+    // The ellipsis takes three bytes, so four leave room for one more.
+    assert_eq!(escaped_within("abcdef", 4), "a\u{2026}");
+    assert_eq!(escaped_within("abcdef", 5), "ab\u{2026}");
+    assert_eq!(
+        escaped_within("a\"cdef", 5),
+        "a\u{2026}",
+        "a quote escaped is two"
+    );
+    assert_eq!(escaped_within("abcdef", 6), "abcdef");
+    assert_eq!(escaped_within("abcdef", 2), "");
+}

@@ -354,6 +354,12 @@ fn slack_s_forms_are_read_as_slack_posts_them() {
             ("user_id", "U1"),
             ("response_url", "https://hooks.slack.com.evil.example/x"),
         ],
+        vec![
+            ("command", "/d"),
+            ("channel_id", "C1"),
+            ("user_id", "U1"),
+            ("response_url", "https://hooks.slack.com/"),
+        ],
         vec![("command", "/d"), ("channel_id", "C1"), ("user_id", "U1")],
         // No channel, no member, no command.
         vec![
@@ -475,6 +481,13 @@ fn a_discord_interaction_is_read_with_its_subcommands_and_options() {
         "options": [{ "name": "admin", "type": 2, "options": [{ "name": "pin", "type": 1, "options": [] }] }]
     });
     assert_eq!(command(read(&body)).name(), Some("release admin pin"));
+    body["data"]["options"][0]["options"][0]["options"] =
+        json!([{ "name": "deeper", "type": 1, "options": [] }]);
+    assert_eq!(
+        command(read(&body)).name(),
+        Some("release admin pin"),
+        "a group and a subcommand are as deep as a command goes"
+    );
     body["member"] = Json::Null;
     body["user"] = json!({ "id": "80351110224678913" });
     assert_eq!(command(read(&body)).user(), "80351110224678913");
@@ -568,67 +581,6 @@ fn activity() -> Json {
         "text": "<at>Release bot</at> latest lunar",
         "entities": [{ "type": "mention", "text": "<at>Release bot</at>", "mentioned": { "id": "28:bot" } }]
     })
-}
-
-#[test]
-fn a_teams_message_to_the_bot_is_a_command() {
-    let origin = &public();
-    let read = |body: &Json| teams::read(origin, Some(SERVICE), body.to_string().as_bytes());
-    let asked = command(Some(read(&activity()).unwrap()));
-    assert_eq!((asked.name(), asked.text()), (None, "latest lunar"));
-    assert_eq!(asked.user(), "29:member");
-    assert_eq!(asked.place(), "19:abc@thread.tacv2;messageid=1699999999999");
-    assert_eq!(
-        asked.reply().service(),
-        Some("https://smba.trafficmanager.net/emea")
-    );
-    let mut unnamed = activity();
-    unnamed["entities"] = json!([]);
-    assert!(matches!(read(&unnamed), Ok(Interaction::Other)));
-    unnamed["conversation"]["conversationType"] = json!("personal");
-    unnamed["text"] = json!("latest lunar");
-    assert_eq!(
-        command(Some(read(&unnamed).unwrap())).text(),
-        "latest lunar"
-    );
-    let mut own = activity();
-    own["from"] = json!({ "id": "28:bot" });
-    assert!(matches!(read(&own), Ok(Interaction::Other)));
-    let mut typing = activity();
-    typing["type"] = json!("typing");
-    assert!(matches!(read(&typing), Ok(Interaction::Other)));
-}
-
-#[test]
-fn a_press_of_a_teams_card_s_button_is_a_press() {
-    let origin = &public();
-    let mut body = activity();
-    body["type"] = json!("invoke");
-    body["name"] = json!("adaptiveCard/action");
-    body["replyToId"] = json!("1700000000000");
-    body["value"] = json!({
-        "action": { "type": "Action.Execute", "verb": "subscribe", "data": { "project": "lunar" } },
-        "trigger": "manual"
-    });
-    let pressed = press(Some(
-        teams::read(origin, Some(SERVICE), body.to_string().as_bytes()).unwrap(),
-    ));
-    assert_eq!(pressed.action(), "subscribe");
-    assert_eq!(pressed.value(), Some(r#"{"project":"lunar"}"#));
-    assert_eq!(pressed.message(), Some("1700000000000"));
-    body["value"]["trigger"] = json!("automatic");
-    assert!(matches!(
-        teams::read(origin, Some(SERVICE), body.to_string().as_bytes()),
-        Ok(Interaction::Other)
-    ));
-    body["value"] = json!({ "action": { "type": "Action.Execute" }, "trigger": "manual" });
-    assert!(
-        matches!(
-            teams::read(origin, Some(SERVICE), body.to_string().as_bytes()),
-            Ok(Interaction::Other)
-        ),
-        "an action with no verb is no press"
-    );
 }
 
 #[test]
@@ -971,3 +923,4 @@ fn a_url_lies_under_a_base_past_a_slash_and_in_printable_ascii() {
 mod answers;
 mod fields;
 mod refusal;
+mod teams_read;

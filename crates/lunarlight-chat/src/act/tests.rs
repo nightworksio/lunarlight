@@ -607,6 +607,23 @@ fn an_act_already_done_is_read_as_done() {
 }
 
 #[test]
+fn a_matrix_delete_is_done_already_where_the_event_is_missing_and_not_found() {
+    let refused = |status: u16, code: &str| {
+        let response = answer(
+            status,
+            &[],
+            format!(r#"{{"errcode":"{code}","error":"x"}}"#),
+        );
+        matrix().read_act(Act::Delete, &response)
+    };
+    assert_eq!(refused(404, "M_NOT_FOUND"), Ok(()));
+    assert_eq!(
+        refused(404, "M_UNRECOGNIZED").unwrap_err().reason(),
+        Kind::Refused
+    );
+}
+
+#[test]
 fn a_matrix_room_s_pins_are_read_changed_and_written_whole() {
     let target = matrix();
     let read = target.pins().unwrap();
