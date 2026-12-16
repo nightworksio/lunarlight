@@ -10,6 +10,7 @@ use Lunarlight\Crypto\AuthSecret;
 use Lunarlight\Crypto\BoxPrivateKey;
 use Lunarlight\Crypto\BoxPublicKey;
 use Lunarlight\Crypto\Bucket;
+use Lunarlight\Crypto\BundleError;
 use Lunarlight\Crypto\ChainError;
 use Lunarlight\Crypto\Cipher;
 use Lunarlight\Crypto\Coded;
@@ -39,6 +40,7 @@ use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\JoseAnswers;
 use Lunarlight\Tests\Support\KeyAnswers;
 use Lunarlight\Tests\Support\PasswordAnswers;
+use Lunarlight\Tests\Support\Pkcs12Answers;
 use Lunarlight\Tests\Support\VapidAnswers;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use Lunarlight\Tests\Support\X509Answers;
@@ -57,14 +59,12 @@ final class CryptoVectorsTest extends VectorsTestCase
     protected const string COMPONENT = 'crypto';
 
     /**
-     * The kinds of case the classes of this build do not answer yet, and the reading of base64 into
-     * a caller's buffer, which PHP has no form of: a string is a value, not a buffer a caller lends,
-     * so `Encoding::fromBase64` answering a new string is all PHP needs.
+     * The reading of base64 into a caller's buffer, which PHP has no form of: a string is a value,
+     * not a buffer a caller lends, so `Encoding::fromBase64` answering a new string is all PHP needs.
      */
     protected const array PASSED_OVER = [
         'base64/decode-into/',
         'base64url/decode-into/',
-        'pkcs12/',
     ];
 
     protected function answer(Input $input): array
@@ -114,11 +114,12 @@ final class CryptoVectorsTest extends VectorsTestCase
                 self::of($case, X509Answers::KINDS) => X509Answers::answer($case, $input),
                 self::of($case, VapidAnswers::KINDS) => VapidAnswers::answer($case, $input),
                 self::of($case, PasswordAnswers::KINDS) => PasswordAnswers::answer($case, $input),
+                self::of($case, Pkcs12Answers::KINDS) => Pkcs12Answers::answer($input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
         } catch (
             KeyError|CryptoError|DrawError|PemError|JwsError|X509Error
-            |ChainError|MadeError|VapidError|PasswordError $refused
+            |ChainError|MadeError|VapidError|PasswordError|BundleError $refused
         ) {
             return ['error' => $refused->kind()];
         }

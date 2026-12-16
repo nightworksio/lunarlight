@@ -495,3 +495,11 @@ and its implementations; the other values are in [L1 values](l1.md) and
   forms within `PasswordLimits`; a hash is held as a secret, its dump
   showing how it was made, its written form a `Secret`, and a password,
   a salt and a hash's text are `SensitiveParameter`s.
+- Where the extension carries `crypto-rustcrypto`, it answers `pkcs12/`
+  too. `Bundling::of()` takes the password as a `Secret`, and `named()`,
+  `iterated()` and `belowFloor()` answer a bundling anew; a dump shows
+  the password's redaction. `Pkcs12::bundled()` writes the certificate
+  and its key with the adapter into a `Secret` named as the key is,
+  drawing its salts and IVs from PHP's randomizer, and refuses a bundling
+  below the floor unless it is made through `belowFloor()`, with a
+  `BundleError` of `below_floor`.

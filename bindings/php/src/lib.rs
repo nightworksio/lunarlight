@@ -22,6 +22,9 @@
 //!   computes it, bytes written and read in base64 and hex, and values
 //!   sealed and opened, under a shared key with aws-lc, in a sealed box,
 //!   as a push message and as a coded body, and secrets agreed on P-256;
+//! - `crypto-rustcrypto`: `crypto`, and a certificate and its private
+//!   key written in a PKCS#12 bundle, as the adapter writes it in pure
+//!   Rust;
 //! - `glob`: globs over paths matched in bounded time, what each wildcard
 //!   took of a path and the path written back from it, and paths kept
 //!   below their root;

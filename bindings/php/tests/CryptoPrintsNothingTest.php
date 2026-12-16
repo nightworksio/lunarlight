@@ -239,6 +239,22 @@ final class CryptoPrintsNothingTest extends TestCase
                 ),
                 self::SHOWN,
             ],
+            // A bundling holds a bundle's password; a bundle holds the key, and is a Secret.
+            Crypto\Bundling::class => [
+                static fn(): object => Crypto\Bundling::of(new Secret(self::SECRET, 'BUNDLE_PASSWORD'))->named('db'),
+                self::SHOWN,
+            ],
+            Crypto\Pkcs12::class => [null, self::SHOWN],
+            Crypto\BundleError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => Crypto\Pkcs12::bundled(
+                        self::certificate(),
+                        Crypto\PrivateKey::ed25519(new Secret(self::key(), 'SIGNING_KEY')),
+                        Crypto\Bundling::of(new Secret(self::SECRET))->named(''),
+                    ),
+                ),
+                self::SHOWN,
+            ],
             // A VAPID key holds a private key and shows its public half and the private half's
             // redaction; a contact and claims are what every token says in the clear.
             Crypto\VapidKey::class => [

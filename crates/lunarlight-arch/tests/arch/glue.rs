@@ -85,6 +85,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/crypto/made.rs", 300),
     ("bindings/php/src/crypto/password.rs", 650),
     ("bindings/php/src/crypto/pem.rs", 250),
+    ("bindings/php/src/crypto/pkcs12.rs", 400),
     ("bindings/php/src/crypto/mod.rs", 200),
     ("bindings/php/src/crypto/private.rs", 450),
     ("bindings/php/src/crypto/public.rs", 350),

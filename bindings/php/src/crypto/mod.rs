@@ -25,7 +25,8 @@
 //! and a coded body, with `lunarlight-crypto-rustcrypto`. Each draws its
 //! random bytes from the `Random\Randomizer` the caller hands over, or
 //! from PHP's own `random_bytes()`, and answers what it opens as a
-//! `Secret`.
+//! `Secret`. Where the build carries `crypto-rustcrypto`, a certificate
+//! and its key are written in a PKCS#12 bundle with the adapter too.
 
 mod algorithm;
 mod claims;
@@ -44,6 +45,8 @@ mod key;
 mod made;
 mod password;
 mod pem;
+#[cfg(feature = "crypto-rustcrypto")]
+mod pkcs12;
 mod private;
 mod public;
 mod push;
@@ -72,6 +75,8 @@ pub(crate) use key::SharedKey;
 pub(crate) use made::{Named, Purpose, SelfSigned};
 pub(crate) use password::{Hashing, PasswordError, PasswordHash, PasswordLimits, PasswordReason};
 pub(crate) use pem::{Pem, PemError, PemReason};
+#[cfg(feature = "crypto-rustcrypto")]
+pub(crate) use pkcs12::{BundleError, BundleReason, Bundling, Pkcs12};
 pub(crate) use private::{Key, PrivateKey};
 pub(crate) use public::PublicKey;
 pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subscription};
@@ -84,9 +89,10 @@ pub(crate) use x509_error::{
     ChainError, ChainReason, MadeError, MadeReason, X509Error, X509Reason,
 };
 
-/// The classes of the component.
+/// The classes of the component, and of its bundles where the build
+/// carries `crypto-rustcrypto`.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module
+    let module = module
         .enumeration::<Framing>()
         .enumeration::<Reason>()
         .enumeration::<Failure>()
@@ -157,7 +163,14 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Vapid>()
         .class::<Hashing>()
         .class::<PasswordLimits>()
-        .class::<PasswordHash>()
+        .class::<PasswordHash>();
+    #[cfg(feature = "crypto-rustcrypto")]
+    let module = module
+        .enumeration::<BundleReason>()
+        .class::<BundleError>()
+        .class::<Bundling>()
+        .class::<Pkcs12>();
+    module
 }
 
 /// Registers `Hash`, whose cases answer their length and their digest,

@@ -400,8 +400,8 @@ there, so no credential is written into the JSON either way.
 | `clock` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and its `Clock` is asked as PSR-20's is, so one class of an application's can be both. |
 | `shown` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `backoff` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and a breaker and a bucket are told the time by a clock, its `Clock` or PSR-20's. |
-| `crypto` | package | yes | no | no | no | no | Values, small in every language: in TypeScript crossing into a binding costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has: its hashes, HMACs and digests are the crate's, a signature is made and checked and a value sealed with aws-lc as a native process does it, and the sealed box, an agreement on P-256 and a push message with `crypto-rustcrypto`, as `crypto-native` hands them on, and a key is held as the crate holds it, in a secret no printer of PHP reaches. |
-| `crypto-rustcrypto`, `http` | package | no | no | no | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `crypto`, `crypto-rustcrypto` | package | yes | no | no | no | no | Values, small in every language: in TypeScript crossing into a binding costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has: its hashes, HMACs and digests are the crate's, a signature is made and checked and a value sealed with aws-lc as a native process does it, and the sealed box, an agreement on P-256 and a push message with `crypto-rustcrypto`, as `crypto-native` hands them on, and a PKCS#12 bundle with `crypto-rustcrypto` too, behind that adapter's own feature; a key is held as the crate holds it, in a secret no printer of PHP reaches. |
+| `http` | package | no | no | no | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `json` | package | yes | no | no | no | no | A document is read, edited or written once for each file or message, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `problem` | package | yes | no | yes | no | package | Values, small in every language: in TypeScript crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. The C ABI carries it so a host that calls C writes a problem's document, its exit code and a retry's wait as every language does, and Go's package is a layer over it. |
 | `trace` | package | yes | no | yes | yes | package | Traces, metrics and logs, a few attributes told of each piece of work: in TypeScript crossing into the module costs more than the work, and a Worker is a target, so the package is the engine on its own. The extension, the C ABI and Python carry it over the bridge, each text through the bridge's redactor, the host telling the time and handing the random bytes of each span, and Go's package is a layer over the C ABI. A collector's address and headers cross the C ABI as secret handles, and come back as them. |
@@ -451,8 +451,9 @@ checked, a key drawn, and a value sealed, agreed and opened by
 `crypto-native` and `crypto-rustcrypto`, and DER, PEM, a JWK, a JWK set,
 a JWS, a COSE key and an X.509 certificate read and written by the
 crate's own readers and writers, a chain of certificates checked by its
-own rules, and a VAPID token signed and a password's hash made and
-checked as the crate does both.
+own rules, a VAPID token signed and a password's hash made and checked
+as the crate does both, and, behind `crypto-rustcrypto`, a certificate
+and its key written in a PKCS#12 bundle as the adapter writes it.
 
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.
@@ -479,10 +480,11 @@ told of its panics as it would be without it.
   components compiled in (`secret`, `clock`, `cbor`, `named`, `shown`,
   `backoff`, `glob`, `ip`, `units`, `redact`, `webhook`, `statement`,
   `locale`, `messageformat`, `csv`, `json`, `problem`, `sse`, `yaml`,
-  `schedule`, `codegen`, `crypto`, `crawl`, `jsonld`)
-  and the parts of one (`webhook-sign`), with one per layer (`base`,
-  `values`, `engines`) that turns on the components of that layer it
-  carries; the default is all of them. PHP ^8.4.
+  `schedule`, `codegen`, `crypto`, `crypto-rustcrypto`, `crawl`,
+  `jsonld`) and the parts of one (`webhook-sign`), with one per layer
+  (`base`, `values`, `engines`) that turns on the core components of that
+  layer it carries; the adapter `crypto-rustcrypto` is in none. The
+  default is all of them. PHP ^8.4.
 - It is a Cargo workspace of its own, as `fuzz/` is. It builds against a
   PHP with `php-config` and against libclang, and ext-php-rs's build brings
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So

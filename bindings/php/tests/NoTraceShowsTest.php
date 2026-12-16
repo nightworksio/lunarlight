@@ -356,6 +356,17 @@ final class NoTraceShowsTest extends TestCase
                     self::SECRET,
                 ))->certificates(),
             ],
+            'a bundle whose key is not its certificate\'s' => [
+                static fn(): mixed => Crypto\Pkcs12::bundled(
+                    Crypto\SelfSigned::of([Crypto\Named::dns('localhost')])
+                        ->sign(Crypto\PrivateKey::drawn(Crypto\KeyKind::Ed25519)),
+                    Crypto\PrivateKey::ed25519(new Secret(str_pad(self::SHOWN, 32, '.'))),
+                    Crypto\Bundling::of(new Secret(self::SECRET)),
+                ),
+            ],
+            'a bundle under a password that is no text' => [
+                static fn(): mixed => Crypto\Bundling::of(new Secret(self::SECRET . "\xFF")),
+            ],
             'a password hash that is no form' => [
                 static fn(): mixed => Crypto\PasswordHash::read(self::SECRET),
             ],

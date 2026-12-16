@@ -91,7 +91,7 @@ doctest = false
 # every component, and the suite and clippy read every line. A variant is
 # `just ext redact,webhook` or `just ext engines`.
 [features]
-default = ["base", "engines", "values", "webhook-sign"]
+default = ["base", "crypto-rustcrypto", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["codegen", "crypto", "csv", "json", "locale", "problem", "schedule", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
@@ -127,6 +127,17 @@ crypto = [
   "dep:serde_json",
   "dep:zeroize",
   "secret",
+]
+# A certificate and its private key written in a PKCS#12 bundle, as the
+# adapter writes it in pure Rust, with the arithmetic of each family of keys
+# it works a key's public half out by.
+crypto-rustcrypto = [
+  "crypto",
+  "dep:lunarlight-crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto/ecdsa",
+  "lunarlight-crypto-rustcrypto/ed25519",
+  "lunarlight-crypto-rustcrypto/pkcs12",
+  "lunarlight-crypto-rustcrypto/rsa",
 ]
 # A file a person uploads or downloads, read and written as the crate
 # reads and writes it, within its bounds.
