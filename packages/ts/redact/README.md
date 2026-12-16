@@ -29,6 +29,14 @@ A name is shown where it is 1 to 64 ASCII letters, digits, `-`, `.` and `_`;
 any other, or none, is written as the marker, and so is one marker for values
 of different names.
 
+With `references: { named: ['secret'] }`, a secret's name under one of those
+keys (`secret = "API_TOKEN"`) is left, and so is a marker `[REDACTED:API_TOKEN]`
+standing alone, a name being words of capitals and digits joined by `_`.
+`handed` are values you show a person on purpose, a token or a signed link,
+each left, matched exactly, where it stands alone, and
+`redactor.handing(values)` is the same redactor handing those. A known value is
+never left by a name, and what reaches past a value handed goes.
+
 A shape with a `checksum` fires only where what it finds starts with a value
 that holds to it: `iban`, an IBAN by its country's length and mod 97, and
 `bsn`, a Dutch BSN by the 11-test. Both ship among `shapes`, as `iban` and
