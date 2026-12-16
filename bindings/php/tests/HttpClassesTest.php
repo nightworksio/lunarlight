@@ -1,0 +1,269 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use BackedEnum;
+use DateTimeImmutable;
+use Error;
+use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Http;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
+use Lunarlight\Tests\Support\Tables;
+use PHPUnit\Framework\TestCase;
+use stdClass;
+use TypeError;
+use ValueError;
+
+/**
+ * The classes of `Lunarlight\Http\`, for what the vectors do not ask: the crate's bounds, names and
+ * kinds, headers given and taken, a position past PHP's integers, a jar told the time by its clock,
+ * and that only the extension makes a value or a refusal.
+ */
+final class HttpClassesTest extends TestCase
+{
+    public function testTheBoundsAndTheNamesAreTheCrates(): void
+    {
+        $tables = Tables::of('http');
+        self::assertSame(
+            [
+                'AUTHORIZATION' => [
+                    'MOST_BYTES' => Http\Authorization::MOST_BYTES,
+                    'MOST_PARAMETERS' => Http\Authorization::MOST_PARAMETERS,
+                ],
+                'BASE' => ['LED' => Http\Base::LED],
+                'COOKIE' => [
+                    'MOST_BYTES' => Http\SetCookie::MOST_BYTES,
+                    'MOST_HEADER_BYTES' => Http\Cookies::MOST_HEADER_BYTES,
+                    'MOST_MAX_AGE' => Http\SetCookie::MOST_MAX_AGE,
+                ],
+                'HOST' => [
+                    'MOST_BYTES' => Http\HostName::MOST_BYTES,
+                    'MOST_LABEL_BYTES' => Http\HostName::MOST_LABEL_BYTES,
+                ],
+                'IDEMPOTENCY' => [
+                    'HEADER' => Http\IdempotencyKey::HEADER,
+                    'MOST_BYTES' => Http\IdempotencyKey::MOST_BYTES,
+                ],
+                'JAR' => ['PER_KEY' => Http\Jar::PER_KEY, 'TOTAL' => Http\Jar::TOTAL],
+                'LINK' => [
+                    'MOST_BYTES' => Http\Link::MOST_BYTES,
+                    'MOST_LINKS' => Http\Link::MOST_LINKS,
+                    'MOST_PARAMETERS' => Http\Link::MOST_PARAMETERS,
+                ],
+                'MEDIA' => [
+                    'FORM' => Http\MediaType::FORM,
+                    'HTML' => Http\MediaType::HTML,
+                    'JSON' => Http\MediaType::JSON,
+                    'MOST_BYTES' => Http\MediaType::MOST_BYTES,
+                    'OCTET_STREAM' => Http\MediaType::OCTET_STREAM,
+                    'PROBLEM' => Http\MediaType::PROBLEM,
+                    'TEXT' => Http\MediaType::TEXT,
+                    'XML' => Http\MediaType::XML,
+                ],
+                'RANGE' => ['MOST_RANGES' => Http\ByteRanges::MOST_RANGES],
+                'STRUCTURED' => ['MOST_INTEGER' => Http\Structured::MOST_INTEGER],
+                'TARGET' => ['MOST_BYTES' => Http\Target::MOST_BYTES],
+                'TEMPLATE' => ['MOST_BYTES' => Http\PathTemplate::MOST_BYTES],
+            ],
+            self::bounds($tables),
+        );
+    }
+
+    public function testEachKindAndEachCaseHasTheCratesName(): void
+    {
+        $tables = Tables::of('http');
+        self::assertSame(
+            [
+                'BASE' => [
+                    'AUTHORITY_KINDS' => self::names(Http\AuthorityFault::class),
+                    'KINDS' => self::names(Http\BaseFault::class),
+                ],
+                'COOKIE' => [
+                    'KINDS' => self::names(Http\CookieKind::class),
+                    'SAME_SITE' => self::names(Http\SameSite::class),
+                ],
+                'CREDENTIAL_KINDS' => self::names(Http\CredentialKind::class),
+                'FORM_KINDS' => self::names(Http\FormKind::class),
+                'FORWARDING' => self::names(Http\Forwarding::class),
+                'HEADER_KINDS' => self::names(Http\HeaderKind::class),
+                'HOST' => ['KINDS' => self::names(Http\HostNameFault::class)],
+                'IDEMPOTENCY' => ['KINDS' => self::names(Http\IdempotencyKeyKind::class)],
+                'JAR' => ['KINDS' => self::names(Http\JarKind::class), 'SCOPES' => self::names(Http\Scope::class)],
+                'LINK' => ['KINDS' => self::names(Http\LinkFault::class)],
+                'METHODS' => self::names(Http\Method::class),
+                'NOT_HERE_KINDS' => self::names(Http\NotHereKind::class),
+                'PERCENT_KINDS' => self::names(Http\PercentKind::class),
+                'RANGE' => ['KINDS' => self::names(Http\ByteRangeKind::class)],
+                'STRUCTURED' => ['KINDS' => self::names(Http\StructuredFault::class)],
+                'TARGET' => ['KINDS' => self::names(Http\TargetKind::class)],
+                'TEMPLATE' => [
+                    'FILL_KINDS' => self::names(Http\FillFault::class),
+                    'KINDS' => self::names(Http\TemplateFault::class),
+                ],
+            ],
+            self::kinds($tables),
+        );
+    }
+
+    public function testHeadersAreHeldInOrderAndEachValueIsASecret(): void
+    {
+        $headers = new Http\Headers([['Accept', 'application/json']])
+            ->with('Authorization', new Secret('token', 'API_TOKEN'))
+            ->with('accept', SecretText::of('text/plain'));
+
+        self::assertCount(3, $headers);
+        self::assertSame('application/json', $headers->get('ACCEPT')?->expose());
+        self::assertSame(
+            ['application/json', 'text/plain'],
+            array_map(static fn(SecretText $value): string => $value->expose(), $headers->all('accept')),
+        );
+        self::assertSame('[REDACTED:API_TOKEN]', $headers->get('authorization')?->redacted());
+        self::assertSame(
+            ['text/xml'],
+            array_map(
+                static fn(SecretText $value): string => $value->expose(),
+                $headers->replacing('Accept', 'text/xml')->all('Accept'),
+            ),
+        );
+        self::assertNull($headers->unsendable());
+    }
+
+    public function testATextIsHeldAsAReceivedValueIs(): void
+    {
+        $headers = new Http\Headers([['Content-Type', 'text/html'], ['X-Api-Key', 'key']])
+            ->with('Authorization', 'Bearer token');
+
+        self::assertSame('text/html', $headers->get('content-type')?->redacted());
+        $key = $headers->get('x-api-key');
+        $authorization = $headers->get('authorization');
+        self::assertInstanceOf(SecretText::class, $key);
+        self::assertInstanceOf(SecretText::class, $authorization);
+        self::assertSame('key', $key->expose());
+        self::assertStringNotContainsString('key', $key->redacted());
+        self::assertStringNotContainsString('token', $authorization->redacted());
+    }
+
+    public function testAHeaderThatCannotBeWrittenIsNotHeldAndIsNamed(): void
+    {
+        $headers = new Http\Headers()->with('X-Token', SecretText::of('a ')->andSecret(new Secret("b\n", 'TOKEN')));
+        $refused = $headers->unsendable();
+
+        self::assertCount(0, $headers);
+        self::assertInstanceOf(Http\HeaderError::class, $refused);
+        self::assertSame(Http\HeaderKind::Value, $refused->reason);
+        self::assertSame('value', $refused->kind());
+        self::assertSame(3, $refused->at);
+        self::assertSame('TOKEN', $refused->secret);
+        self::assertNull(Http\Headers::unwritable('X-Ok', 'fine'));
+        self::assertSame('name', Http\Headers::malformed('a b', 'c')?->kind());
+    }
+
+    public function testAPositionPastPhpsIntegersIsItsDigits(): void
+    {
+        $range = Http\ByteRange::startingAt('18446744073709551615');
+
+        self::assertSame('18446744073709551615', $range->first);
+        self::assertSame('18446744073709551615-', $range->written);
+        self::assertSame('20', Http\ByteRange::suffix(20)?->suffix);
+    }
+
+    public function testAPositionIsAWholeNumberFromZero(): void
+    {
+        $this->expectException(ValueError::class);
+
+        Http\ByteRange::startingAt(-1);
+    }
+
+    public function testAJarIsToldTheTimeByItsClock(): void
+    {
+        $clock = new StoppedClock(new DateTimeImmutable('@0'));
+        $jar = new Http\Jar($clock);
+        $jar->set('https://api.example/', Http\SetCookie::parse('a=1; Max-Age=60') ?? self::fail('a cookie'));
+
+        self::assertSame('a=1', $jar->header('https://api.example/')?->expose());
+        $clock->set(new DateTimeImmutable('@61'));
+        self::assertNull($jar->header('https://api.example/'));
+        self::assertSame(0, $jar->count());
+    }
+
+    public function testAJarTakesNoClockThatIsNone(): void
+    {
+        $this->expectException(TypeError::class);
+
+        // @phpstan-ignore argument.type (a clock that is none, on purpose, to be refused)
+        new Http\Jar(new stdClass());
+    }
+
+    public function testOnlyTheExtensionMakesAValueOrARefusal(): void
+    {
+        foreach ([Http\HostName::class, Http\HostNameError::class, Http\Authorization::class] as $class) {
+            try {
+                // Made from outside on purpose, to be refused.
+                // @phpstan-ignore new.privateConstructor, new.privateConstructor, new.privateConstructor
+                new $class();
+                self::fail("{$class} is made");
+            } catch (Error $refused) {
+                self::assertStringContainsString('private', $refused->getMessage(), $class);
+            }
+        }
+    }
+
+    /**
+     * The tables' bounds and names, without the lists of kinds and cases.
+     *
+     * @param array<string, mixed> $tables
+     *
+     * @return array<string, mixed>
+     */
+    private static function bounds(array $tables): array
+    {
+        $kept = [];
+        foreach ($tables as $key => $value) {
+            if (\is_array($value) && !array_is_list($value)) {
+                $within = array_filter($value, static fn(mixed $inner): bool => !\is_array($inner));
+                if ($within !== []) {
+                    $kept[$key] = $within;
+                }
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * The tables' lists of kinds and cases, without the bounds.
+     *
+     * @param array<string, mixed> $tables
+     *
+     * @return array<string, mixed>
+     */
+    private static function kinds(array $tables): array
+    {
+        $kept = [];
+        foreach ($tables as $key => $value) {
+            if (\is_array($value) && array_is_list($value)) {
+                $kept[$key] = $value;
+            } elseif (\is_array($value)) {
+                $within = array_filter($value, \is_array(...));
+                if ($within !== []) {
+                    $kept[$key] = $within;
+                }
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * @param class-string<BackedEnum> $enum
+     *
+     * @return list<int|string> the value of each case of `enum`, in order
+     */
+    private static function names(string $enum): array
+    {
+        return array_map(static fn(BackedEnum $case): int|string => $case->value, $enum::cases());
+    }
+}

@@ -9,6 +9,7 @@ use crate::{failure, php};
 
 #[cfg(any(
     feature = "backoff",
+    feature = "http",
     feature = "schedule",
     feature = "trace",
     feature = "webhook"
@@ -23,6 +24,7 @@ const CLOCKS: [&str; 2] = ["Lunarlight\\Clock\\Clock", "Psr\\Clock\\ClockInterfa
 
 #[cfg(any(
     feature = "backoff",
+    feature = "http",
     feature = "schedule",
     feature = "trace",
     feature = "webhook"
@@ -95,7 +97,12 @@ pub(crate) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
         .map_err(|_| failure::type_error("the date is outside the years the engine reads"))
 }
 
-#[cfg(any(feature = "clock", feature = "schedule", feature = "secret"))]
+#[cfg(any(
+    feature = "clock",
+    feature = "http",
+    feature = "schedule",
+    feature = "secret"
+))]
 /// The instant `at` names, which is a date: where a date is asked for,
 /// `null` is refused rather than read as this moment.
 ///
@@ -112,6 +119,7 @@ pub(crate) fn given(at: &Zval) -> Result<Timestamp, PhpException> {
 
 #[cfg(any(
     feature = "clock",
+    feature = "http",
     feature = "schedule",
     feature = "secret",
     feature = "webhook"

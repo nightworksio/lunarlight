@@ -14,6 +14,7 @@ use ext_php_rs::zend::ClassEntry;
     feature = "crypto",
     feature = "csv",
     feature = "glob",
+    feature = "http",
     feature = "ip",
     feature = "json",
     feature = "jsonld",
@@ -37,6 +38,7 @@ pub(crate) fn runtime_exception() -> &'static ClassEntry {
 #[cfg(any(
     feature = "cbor",
     feature = "crypto",
+    feature = "http",
     feature = "locale",
     feature = "messageformat",
     feature = "redact"
@@ -107,6 +109,7 @@ unsafe extern "C" {
         feature = "crypto",
         feature = "csv",
         feature = "glob",
+        feature = "http",
         feature = "ip",
         feature = "json",
         feature = "jsonld",
@@ -122,6 +125,7 @@ unsafe extern "C" {
     #[cfg(any(
         feature = "cbor",
         feature = "crypto",
+        feature = "http",
         feature = "locale",
         feature = "messageformat",
         feature = "redact"

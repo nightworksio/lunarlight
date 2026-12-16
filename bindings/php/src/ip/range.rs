@@ -22,7 +22,7 @@ use crate::thrown::made_by_factories;
 #[php(name = "Lunarlight\\Ip\\Range")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-pub struct Range(pub(super) lunarlight_ip::Range);
+pub struct Range(pub(crate) lunarlight_ip::Range);
 
 /// The unspecified IPv4 address alone: what an object PHP makes with no
 /// constructor holds, which PHP never makes of a final class of an

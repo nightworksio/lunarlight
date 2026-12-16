@@ -1465,6 +1465,7 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-named",
  "lunarlight-port",
+ "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-units",
 ]
@@ -1552,6 +1553,7 @@ dependencies = [
  "lunarlight-crypto-rustcrypto",
  "lunarlight-csv",
  "lunarlight-glob",
+ "lunarlight-http",
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-jsonld",

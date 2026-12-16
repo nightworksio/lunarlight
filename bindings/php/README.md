@@ -10,7 +10,7 @@ binding is a layer over: each class turns PHP's values into what the bridge
 reads, and what it answers into PHP's, and names no engine. A component the
 extension alone carries, as `secret`, `clock`, `cbor`, `named`, `shown`,
 `backoff`, `glob`, `ip`, `units`, `csv`, `json`, `problem`, `sse`, `yaml`,
-`schedule`, `codegen`, `crypto`, `crawl` or `jsonld`, is glue over its crate instead.
+`schedule`, `codegen`, `crypto`, `crawl`, `jsonld` or `http`, is glue over its crate instead.
 Where an engine asks something only PHP can answer, an application's
 functions as a message is written or the store a delivery is accepted once
 by, the bridge asks it through its question loop, and the extension puts
@@ -21,7 +21,7 @@ each question to the callable or the object it was handed.
 Each component is a Cargo feature of its own name, every one by default, and
 each layer is one that turns on the components of that layer it carries:
 `base` is `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`,
-`ip` and `units`, `values` is `codegen`, `crypto`, `csv`, `json`, `locale`,
+`ip` and `units`, `values` is `codegen`, `crypto`, `csv`, `http`, `json`, `locale`,
 `problem`, `schedule`, `sse`, `trace` and `yaml`, and `engines` is `redact`, `webhook`, `statement`,
 `messageformat`, `crawl` and `jsonld`. `crypto-rustcrypto`, an adapter
 and in no layer's feature, is `crypto` and its PKCS#12 bundles. It
@@ -29,7 +29,7 @@ registers each component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
 
 The classes of `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`,
 `glob`, `ip`, `units`, `csv`, `json`, `problem`, `sse`, `yaml`,
-`schedule`, `codegen`, `crypto`, `crawl`, `jsonld`, `statement`, `locale`, `messageformat`, `redact` and `webhook`,
+`schedule`, `codegen`, `crypto`, `crawl`, `jsonld`, `http`, `statement`, `locale`, `messageformat`, `redact` and `webhook`,
 and the interfaces an application implements, are under their final names,
 `Lunarlight\<Component>\`, and are the extension's own: no package is loaded
 beside it. The other classes are under `Lunarlight\Native\<Component>\`. A
@@ -47,6 +47,7 @@ a method.
 | `backoff` | `Backoff` (`$first`, `$longest`, `$jitter`), `Jitter` (`$percent`), `Draw`, `Target` (`$hash`), `Trip` (`$failures`, `$pause`, `$trial`), `Admission` (`$kind`, `$until`, `$admitted`, `$breaker`), `Outcome` (`$kind`, `$target`, `$after`), `Breaker` (`$failures`, `$trips`, `$openUntil`, `$trialUntil`, `$target`), `UnreadableBreaker`, `Rate` (`$every`, `$burst`), `Taken` (`$admitted`, `$remaining`, `$wait`, `$fullIn`, `$bucket`), `Bucket` (`$fullAt`), `UnreadableBucket`, the enums `AdmissionKind` and `OutcomeKind` | |
 | `glob` | `Glob`, `Options`, `Limits`, `Captures`, `Capture` (`$wildcard`, `$name`, `$text`, `$start`, `$end`), `Candidate` (`$name`, `$text`, `$start`, `$end`, `$after`), `GlobError` (`$reason`, `$length`, `$most`, `$at`), the enums `Wildcard` and `Reason` | |
 | `ip` | `Address`, `Carried` (`$form`, `$ipv4`, `$server`), `Special` (`$range`, `$name`, `$source`, `$destination`, `$forwardable`, `$globallyReachable`, `$reservedByProtocol`), `Range`, `IpError` (`$reason`), the enums `Form` and `Reason` | |
+| `http` | `Headers`, each value a `SecretText`, a text held as a received one is, `HeaderError` (`$reason`, `$at`, `$secret`), `HostName` (`$name`, `$folded`, `$rooted`, `$labels`, `$specialUse`, `$customary`), `HostNameError` (`$reason`, `$at`), `HttpDate`, `Authorization` (`$scheme`) and `Credential`, which show their scheme or their redaction alone and hand a credential over as a `Secret` or a `SecretText`, `CredentialError` (`$reason`, `$at`), `Percent`, `PercentError` (`$reason`, `$at`), `MediaType` (`$essence`, `$type`, `$subtype`, `$suffix`, `$parameters`, `$written`), `Structured`, `Item` (`$bare`, `$parameters`), `InnerList` (`$items`, `$parameters`), `Bare` (`$kind`), which shows its kind alone, `StructuredError` (`$reason`, `$at`), `Link` and `WrittenLink` (`$relations`), each target a `SecretText`, `LinkError` (`$reason`), `Reference`, `Target` (`$target`, `$path`, `$query`, `$segments`, `$pairs`), `TargetError` (`$reason`, `$at`), `Base` (`$url`, `$path`, `$query`, `$origin`), `BaseError` and `AuthorityError` (`$reason`), `IdempotencyKey` (`$key`), `IdempotencyKeyError` (`$reason`, `$at`), `FormLimits` (`$mostBytes`, `$mostFields`), `Form` (`$repeated`), which shows its names alone and hands each value over as a `Secret`, `FormError` (`$reason`), `PathTemplate` (`$template`, `$parameters`), `TemplateError` (`$reason`), `FillError` (`$reason`, `$parameter`), `ByteRange` (`$first`, `$last`, `$suffix`, `$written`), `ByteRanges` (`$ranges`, `$written`), `Part` (`$first`, `$last`, `$length`), `ContentRange` (`$part`, `$complete`, `$written`) and `RangeAnswer` (`$status`, `$contentRange`), each position its decimal digits, `ByteRangeError` (`$reason`, `$at`), `Proxy`, `Client` (`$address`, `$proto`, `$host`), `Listening` (`$port`), `NotHere` (`$reason`), `SetCookie` (`$name`, `$expiresAt`, `$maxAgeSeconds`, `$domainNamed`, `$pathNamed`, `$sameSiteNamed`), which shows its value's redaction alone, `Cookies`, `CookieError` (`$reason`), `Jar` (`$keptBy`), which shows how it keeps cookies and none of them, and `JarError` (`$reason`); each refusal implements `Problem\Explain` where the build carries `problem`. The enums of each refusal's kinds, and `MediaReading`, `Plain`, `Method`, `Forwarding`, `SameSite` and `Scope` | |
 | `units` | `Size`, `Places` (`$count`), `Written` (`$unit`, `$places`, `$whole`, `$fraction`), `UnitsError` (`$reason`, `$meant`), `Duration`, `Rate` (`$count`, `$per`), `TimeError` (`$reason`, `$meant`), the enums `System`, `Unit`, `Bare`, `Reason`, `TimeUnit` and `TimeReason` | |
 | `redact` | `TooMany`, `InvalidRule` (`$kind`), `Leak`, `Checked` (`$text`), `Keys`, `Shape` (`$name`), `Redactor`, which shows its marker alone, `Stream` (`$report`), `Report`, `Gate`, which looks for a `Secret` or a text and shows how many it looks for, `Alike`, `Spelling`, the enum `Checksum` | |
 | `webhook` | `Key` (`$id`), `Sent` (`$method`), `Verifier`, `OpenId`, `Jwks` and `IdTokenRules`, each of which shows the redaction of what it holds, `Scheme` (`$name`), `Verified` (`$scheme`, `$proof`, `$id`, `$until`), `Screened` (`$issuer`, `$keyId`), `IdToken` (`$issuer`, `$verified`), which shows its issuer alone, `BotFramework` (`$appId`, `$cloud`), `Endorsement` (`$endorsed`, `$passedOver`), `Refused` (`$reason`, `$what`, `$timing`), and with `webhook-sign`, `PrivateKey` (`$id`) and `Signer`, which show their key's redaction, and `Unsigned` (`$reason`), the interface `Seen`, the enums `Vendor`, `Hash`, `Encoding`, `Proof`, `Timing`, `Reason` and `UnsignedReason` | |

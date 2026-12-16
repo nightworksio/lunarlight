@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use DateTimeImmutable;
 use Lunarlight\Backoff\Breaker;
 use Lunarlight\Backoff\Bucket;
+use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Codegen;
 use Lunarlight\Crypto;
 use Lunarlight\Csv;
+use Lunarlight\Http;
 use Lunarlight\Ip\Address;
 use Lunarlight\Ip\Range as IpRange;
 use Lunarlight\Json;
@@ -445,6 +448,49 @@ final class NoTraceShowsTest extends TestCase
             ],
             'a token that is no token' => [
                 static fn(): mixed => self::rules(['https://issuer.example.test'], ['audience'])->screen(self::SECRET),
+            ],
+            'a host name that is none' => [static fn(): mixed => Http\HostName::of(self::SECRET . ' ')],
+            'a credential with a control byte' => [
+                static fn(): mixed => Http\Credential::of(new Secret(self::SECRET . "\x7f")),
+            ],
+            'a percent-encoded text that is no UTF-8' => [
+                static fn(): mixed => Http\Percent::decodeText(self::SECRET . '%FF'),
+            ],
+            'a structured field that is not read' => [static fn(): mixed => Http\Structured::item(self::SECRET . '"')],
+            'a link that is not closed' => [static fn(): mixed => Http\Link::parse('<' . self::SECRET)],
+            'a target not in the origin form' => [static fn(): mixed => Http\Target::read(self::SECRET)],
+            'a base with a login' => [
+                static fn(): mixed => Http\Base::new('https://token:' . self::SECRET . '@api.example/'),
+            ],
+            'an authority whose port is none' => [static fn(): mixed => Http\Base::hostAndPort(self::SECRET . ':x')],
+            'an idempotency key with a line break' => [
+                static fn(): mixed => Http\IdempotencyKey::of(self::SECRET . "\n"),
+            ],
+            'a form past its bytes' => [
+                static fn(): mixed => Http\Form::read('password=' . self::SECRET, new Http\FormLimits(4)),
+            ],
+            'a path template that is relative' => [static fn(): mixed => new Http\PathTemplate(self::SECRET)],
+            'a template filled with a dot segment' => [
+                static fn(): mixed => new Http\PathTemplate('/v1/{id}/{key}')
+                    ->fill(['id' => '..', 'key' => self::SECRET]),
+            ],
+            'a range that is no range' => [static fn(): mixed => Http\ByteRanges::read(self::SECRET)],
+            'a cookie whose value holds a semicolon' => [
+                static fn(): mixed => new Http\SetCookie('session', new Secret(self::SECRET . ';')),
+            ],
+            'a host cookie set over plain HTTP' => [
+                static function (): void {
+                    new Http\Jar(new StoppedClock(new DateTimeImmutable('@0')))->set(
+                        'http://api.example/',
+                        Http\SetCookie::parse('__Host-session=' . self::SECRET)
+                            ?? throw new RuntimeException('a cookie'),
+                    );
+                },
+            ],
+            'a request to a host a local API is not' => [
+                static function (): void {
+                    Http\Listening::here(8080)->admits(Http\Headers::received([['Host', self::SHOWN . '.example']]));
+                },
             ],
         ];
     }

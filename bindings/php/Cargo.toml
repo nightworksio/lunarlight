@@ -31,6 +31,7 @@ lunarlight-crypto-native = { path = "../../crates/lunarlight-crypto-native", def
 lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
 lunarlight-csv = { path = "../../crates/lunarlight-csv" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
+lunarlight-http = { path = "../../crates/lunarlight-http" }
 lunarlight-ip = { path = "../../crates/lunarlight-ip" }
 lunarlight-json = { path = "../../crates/lunarlight-json" }
 lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
@@ -93,7 +94,7 @@ doctest = false
 [features]
 default = ["base", "crypto-rustcrypto", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["codegen", "crypto", "csv", "json", "locale", "problem", "schedule", "sse", "trace", "yaml"]
+values = ["codegen", "crypto", "csv", "http", "json", "locale", "problem", "schedule", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -145,6 +146,11 @@ csv = ["dep:lunarlight-csv"]
 # Globs, what their wildcards took of a path, and paths kept below their
 # root, matched and written as the crate matches and writes them.
 glob = ["dep:lunarlight-glob"]
+# HTTP's values as the crate reads and writes them: a header, a cookie and
+# a form held as `secret`'s secrets, a jar told the time by a PHP clock
+# through the clock crate's port, and the client a proxy names as `ip`'s
+# address.
+http = ["dep:lunarlight-http", "dep:lunarlight-clock", "dep:jiff", "ip", "secret"]
 # IP addresses and ranges, read and written as the crate reads and writes
 # them, with IANA's special-purpose registries it holds.
 ip = ["dep:lunarlight-ip"]
@@ -182,6 +188,7 @@ problem = [
   "lunarlight-crawl?/problem",
   "lunarlight-crypto?/problem",
   "lunarlight-csv?/problem",
+  "lunarlight-http?/problem",
   "lunarlight-json?/problem",
   "lunarlight-jsonld?/problem",
   "lunarlight-schedule?/problem",
@@ -250,6 +257,7 @@ lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["push", "sealed-box"] }
 lunarlight-csv = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
+lunarlight-http = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }

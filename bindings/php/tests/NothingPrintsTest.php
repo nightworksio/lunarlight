@@ -106,13 +106,14 @@ use RuntimeException;
 
 /**
  * Nothing the extension holds can be printed (AGENTS.md rule 3). Every class it registers is in
- * the table here, crypto's, redact's or webhook's: each made holding a credential wherever it can
- * hold one, and printed by
+ * the table here, crypto's, redact's, webhook's or http's: each made holding a credential wherever
+ * it can hold one, and printed by
  * `var_dump`, `print_r`, `var_export`, `debug_zval_dump`, `json_encode`, a cast to an array and
  * the trace of a call it is handed to, none of which may show it, and refused by `serialize`. A
  * plain value it shows as a read-only property; only what holds a credential is behind a
  * method. CryptoPrintsNothingTest holds crypto's classes so, RedactPrintsNothingTest redact's,
- * WebhookPrintsNothingTest webhook's, and NoTraceShowsTest each refusal.
+ * WebhookPrintsNothingTest webhook's, HttpPrintsNothingTest http's, and NoTraceShowsTest each
+ * refusal.
  * The credentials here are made up, and spelled in two halves so that no scanner reads them as
  * real ones.
  */
@@ -614,6 +615,7 @@ final class NothingPrintsTest extends TestCase
             ...CryptoPrintsNothingTest::made(),
             ...RedactPrintsNothingTest::made(),
             ...WebhookPrintsNothingTest::made(),
+            ...HttpPrintsNothingTest::made(),
         ]);
         sort($made);
         $registered = array_values(array_filter(

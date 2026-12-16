@@ -91,6 +91,7 @@ pub(crate) fn register<T: RegisteredEnum + RegisteredClass>(
 #[cfg(any(
     feature = "codegen",
     feature = "glob",
+    feature = "http",
     feature = "schedule",
     feature = "yaml"
 ))]

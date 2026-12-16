@@ -29,6 +29,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::csv::register(module);
     #[cfg(feature = "glob")]
     let module = crate::glob::register(module);
+    #[cfg(feature = "http")]
+    let module = crate::http::register(module);
     #[cfg(feature = "ip")]
     let module = crate::ip::register(module);
     #[cfg(feature = "json")]
@@ -109,6 +111,10 @@ fn started(kind: i32, module_number: i32) -> i32 {
         // refuses: their cases are registered by their names.
         #[cfg(feature = "glob")]
         crate::cases::plain::<crate::glob::Reason>,
+        // `http`'s enums have cases named as PHP's words, `Empty` among
+        // them, which `#[php_enum]` refuses.
+        #[cfg(feature = "http")]
+        crate::http::startup,
         #[cfg(feature = "ip")]
         crate::ip::startup,
         #[cfg(feature = "locale")]

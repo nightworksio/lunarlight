@@ -1,13 +1,14 @@
 //! What PHP's strings are to the engines, and back; its integers are
 //! `number`'s.
 
-#[cfg(feature = "redact")]
+#[cfg(any(feature = "http", feature = "redact"))]
 use ext_php_rs::binary::Binary;
-#[cfg(feature = "redact")]
+#[cfg(any(feature = "http", feature = "redact"))]
 use ext_php_rs::convert::IntoZval;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "http",
     feature = "redact",
     feature = "schedule",
     feature = "secret",
@@ -17,6 +18,7 @@ use ext_php_rs::exception::PhpException;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "http",
     feature = "named",
     feature = "redact",
     feature = "schedule",
@@ -75,7 +77,7 @@ pub(crate) fn text(value: &Zval) -> Result<Vec<u8>, PhpException> {
     bytes(&written).map(<[u8]>::to_vec).ok_or(none)
 }
 
-#[cfg(feature = "redact")]
+#[cfg(any(feature = "http", feature = "redact"))]
 /// `bytes` as a PHP string.
 ///
 /// # Errors

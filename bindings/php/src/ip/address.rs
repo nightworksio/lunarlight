@@ -59,7 +59,7 @@ pub enum Form {
 #[php(name = "Lunarlight\\Ip\\Address")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-pub struct Address(pub(super) IpAddr);
+pub struct Address(pub(crate) IpAddr);
 
 /// The unspecified IPv4 address: what an object PHP makes with no
 /// constructor holds, which PHP never makes of a final class of an
