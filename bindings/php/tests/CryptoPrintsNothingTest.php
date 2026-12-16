@@ -12,6 +12,7 @@ use Lunarlight\Tests\Support\Printing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Random\Randomizer;
+use RuntimeException;
 
 /**
  * Nothing a class of `Lunarlight\Crypto\` holds can be printed (AGENTS.md rule 3), as
@@ -137,6 +138,23 @@ final class CryptoPrintsNothingTest extends TestCase
                         new Randomizer(new Handed(self::SHOWN)),
                     ),
                 ),
+                self::SHOWN,
+            ],
+            // DER and PEM are public, and a refusal names what is wrong, never the text it read.
+            Crypto\Tag::class => [static fn(): object => Crypto\Tag::explicit(0), self::SHOWN],
+            Crypto\DerElement::class => [
+                static fn(): object => new Crypto\DerReader("\x05\x00")->any()
+                    ?? throw new RuntimeException('a NULL is read'),
+                self::SHOWN,
+            ],
+            Crypto\DerReader::class => [static fn(): object => new Crypto\DerReader("\x05\x00"), self::SHOWN],
+            Crypto\Der::class => [null, self::SHOWN],
+            Crypto\Pem::class => [
+                static fn(): object => Crypto\Pem::unarmour(Crypto\Pem::armour('CERTIFICATE', 'der')),
+                self::SHOWN,
+            ],
+            Crypto\PemError::class => [
+                static fn(): object => Printing::thrown(static fn(): mixed => Crypto\Pem::unarmour(self::SECRET)),
                 self::SHOWN,
             ],
         ];

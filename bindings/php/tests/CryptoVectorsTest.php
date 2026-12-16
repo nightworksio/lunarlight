@@ -21,11 +21,13 @@ use Lunarlight\Crypto\Framing;
 use Lunarlight\Crypto\Hash;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\Parts;
+use Lunarlight\Crypto\PemError;
 use Lunarlight\Crypto\Sealing;
 use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Crypto\Subscription;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Decoded;
+use Lunarlight\Tests\Support\DerAnswers;
 use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\KeyAnswers;
@@ -48,15 +50,11 @@ final class CryptoVectorsTest extends VectorsTestCase
     protected const array PASSED_OVER = [
         'claims/',
         'cose-key/',
-        'der/',
-        'der-tag/',
-        'der-write/',
         'jwk-set/',
         'jwk-write/',
         'jws/',
         'jwt/',
         'password/',
-        'pem/',
         'pkcs12/',
         'vapid/',
         'x509/',
@@ -105,9 +103,10 @@ final class CryptoVectorsTest extends VectorsTestCase
                 str_starts_with($case, 'coded-open/') => self::codedOpened($input),
                 str_starts_with($case, 'coded-read/') => self::header($input),
                 self::of($case, KeyAnswers::KINDS) => KeyAnswers::answer($case, $input),
+                self::of($case, DerAnswers::KINDS) => DerAnswers::answer($case, $input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
-        } catch (KeyError|CryptoError|DrawError $refused) {
+        } catch (KeyError|CryptoError|DrawError|PemError $refused) {
             return ['error' => $refused->kind()];
         }
     }

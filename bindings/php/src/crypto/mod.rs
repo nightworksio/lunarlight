@@ -1,6 +1,7 @@
 //! `Lunarlight\Crypto\…`: the hashes, the HMACs and the digests of framed
 //! parts every language computes alike, the encodings bytes are written
-//! in, and values sealed, agreed and opened, over the crate.
+//! in, the DER and PEM keys travel in, keys read and drawn, signatures,
+//! and values sealed, agreed and opened, over the crate.
 //!
 //! A hash, an HMAC and a digest have one answer, which every library gives,
 //! so the crate computes them itself rather than through a port, and so
@@ -25,6 +26,7 @@
 //! `Secret`.
 
 mod algorithm;
+mod der;
 mod digest;
 mod draw;
 mod drawn;
@@ -32,6 +34,7 @@ mod encoding;
 mod error;
 mod jwk;
 mod key;
+mod pem;
 mod private;
 mod public;
 mod push;
@@ -42,12 +45,14 @@ mod signing;
 use ext_php_rs::builders::ModuleBuilder;
 
 pub(crate) use algorithm::{Algorithm, Curve, KeyKind};
+pub(crate) use der::{Der, DerElement, DerReader, Tag, TagClass};
 pub(crate) use digest::{Bucket, Digest, Framing, Hash, Parts};
 pub(crate) use draw::{DrawError, DrawReason};
 pub(crate) use encoding::Encoding;
 pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
 pub(crate) use jwk::Jwk;
 pub(crate) use key::SharedKey;
+pub(crate) use pem::{Pem, PemError, PemReason};
 pub(crate) use private::{Key, PrivateKey};
 pub(crate) use public::PublicKey;
 pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subscription};
@@ -63,7 +68,10 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Failure>()
         .enumeration::<Cipher>()
         .enumeration::<DrawReason>()
+        .enumeration::<TagClass>()
+        .enumeration::<PemReason>()
         .class::<KeyError>()
+        .class::<PemError>()
         .class::<CryptoError>()
         .class::<DrawError>()
         .class::<SharedKey>()
@@ -86,6 +94,11 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Parts>()
         .class::<Bucket>()
         .class::<Encoding>()
+        .class::<Tag>()
+        .class::<DerElement>()
+        .class::<DerReader>()
+        .class::<Der>()
+        .class::<Pem>()
 }
 
 /// Registers `Hash`, whose cases answer their length and their digest,

@@ -305,6 +305,10 @@ final class NoTraceShowsTest extends TestCase
                     self::SECRET,
                 ),
             ],
+            'a private key armoured from a text' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => Crypto\Pem::armourPrivate(self::SECRET),
+            ],
             'a key drawn from too few bytes' => [
                 static fn(): mixed => Crypto\PrivateKey::drawn(
                     Crypto\KeyKind::Ed25519,
