@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArgumentCountError;
 use Closure;
 use Error;
 use Exception;
@@ -49,6 +50,23 @@ final class CryptoClassesTest extends TestCase
             $lengths,
         );
         self::assertSame(hash('sha512', "\xFF\x00", true), Hash::Sha512->digest("\xFF\x00"));
+    }
+
+    public function testAMethodOfAHashTakesTheArgumentsItNames(): void
+    {
+        $calls = [
+            ['length', [1], 'exactly 0 arguments, 1 given'],
+            ['digest', [], 'exactly 1 argument, 0 given'],
+        ];
+        foreach ($calls as [$name, $given, $said]) {
+            try {
+                // Called as reflection calls it, which hands the arguments on as any call does.
+                new ReflectionMethod(Hash::Sha256, $name)->invoke(Hash::Sha256, ...$given);
+                self::fail("Hash::{$name}() took what it was given");
+            } catch (ArgumentCountError $refused) {
+                self::assertSame(Hash::class . "::{$name}() expects {$said}", $refused->getMessage());
+            }
+        }
     }
 
     public function testAHashIsFoundByItsNameInItsCaseAlone(): void
