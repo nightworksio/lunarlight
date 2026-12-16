@@ -23,6 +23,9 @@
 //!   package in another language or a binding carries it, and says so in
 //!   each column, and its row that names no component says `no` in each.
 //!
+//! The page of [`Spec::overview`], which sums the components up, is held
+//! so too, as [`Overview`] says.
+//!
 //! A package is a directory of the component's short name under a
 //! language's directory with that language's manifest in it; a binding
 //! carries a component where it has a feature of the component's short
@@ -31,6 +34,10 @@
 use crate::layout::{Role, Table};
 use crate::source::read;
 use crate::workspace::{ReadError, Workspace};
+
+mod overview;
+
+pub use overview::{Overview, Says};
 
 /// Where a workspace's specification names its components, and the words
 /// it says which have twins in.
@@ -50,6 +57,8 @@ pub struct Spec<L: 'static> {
     pub languages: &'static [Language],
     /// The crates that carry components to another language.
     pub carriers: &'static [Binding],
+    /// The page that sums the components up, if the workspace has one.
+    pub overview: Option<Overview<L>>,
 }
 
 /// One layer as the specification writes it.
@@ -223,6 +232,27 @@ pub fn findings<L: PartialEq>(
         if !sources.is_empty() {
             found.extend(headings(&known, at, &sources));
         }
+    }
+    if let Some(overview) = &spec.overview {
+        let layers: Vec<(usize, &str)> = overview
+            .rows
+            .iter()
+            .filter_map(|layer| {
+                let (at, part) = spec
+                    .parts
+                    .iter()
+                    .enumerate()
+                    .find(|(_, part)| part.layer == *layer)?;
+                Some((
+                    at,
+                    part.label
+                        .rsplit_once(' ')
+                        .map_or(part.label, |(_, word)| word),
+                ))
+            })
+            .collect();
+        let text = read(&root.join(overview.file))?;
+        found.extend(overview::findings(&known, overview, &layers, &text));
     }
     Ok(found)
 }

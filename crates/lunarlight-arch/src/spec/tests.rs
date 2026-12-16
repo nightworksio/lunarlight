@@ -438,6 +438,7 @@ const SPEC: Spec<u8> = Spec {
     ],
     languages: LANGUAGES,
     carriers: &[CARRIERS[0]],
+    overview: None,
 };
 
 #[test]
@@ -476,6 +477,52 @@ fn the_specification_is_read_from_the_tree_and_judged_whole() {
     let error = findings(&TABLE, &SPEC, &workspace).expect_err("the specification is missing");
     assert!(
         error.to_string().contains("SPEC.md could not be read"),
+        "{error}"
+    );
+}
+
+const OVERVIEWED: Spec<u8> = Spec {
+    overview: Some(Overview {
+        file: "components.md",
+        layers: "## By layer",
+        rows: &[0, 2, 7],
+        languages: "## Languages",
+        columns: &[Says {
+            column: "Go",
+            words: &[("package", "Go")],
+        }],
+    }),
+    ..SPEC
+};
+
+#[test]
+fn the_page_that_sums_the_components_up_is_read_from_the_tree_with_its_layers() {
+    let tree = Tree::new("overview");
+    tree.write(
+        "SPEC.md",
+        "### 2.2 Layers\n```\nL0 base a · b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | Go | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
+    );
+    tree.write(
+        "l0.md",
+        "## L0 `pre-a` (Rust + Go, ext)\n## L0 `pre-b` (Rust only)\n",
+    );
+    tree.write("go/a/go.mod", "{}");
+    tree.write(
+        "components.md",
+        "## By layer\n| Layer | Components |\n|-|-|\n| base | `a` |\n| bindings | `ext` · `wasm` |\n## Languages\n| Component | Go |\n|-|-|\n| `a` | package |\n",
+    );
+    let workspace = tree.workspace();
+    assert_eq!(
+        findings(&TABLE, &OVERVIEWED, &workspace).expect("the tree is read"),
+        ["components.md: the table under `## By layer` leaves `b` out of base"],
+        "a layer is named by its label's last word, and one the specification has no part of has no row"
+    );
+    std::fs::remove_file(tree.root.join("components.md")).expect("the file is there");
+    let error = findings(&TABLE, &OVERVIEWED, &workspace).expect_err("the page is missing");
+    assert!(
+        error
+            .to_string()
+            .contains("components.md could not be read"),
         "{error}"
     );
 }

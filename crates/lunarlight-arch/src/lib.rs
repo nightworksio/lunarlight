@@ -46,7 +46,8 @@
 //! - [`spec`] reads the specification beside the table: its diagram of
 //!   the layers, its table of twins and bindings, and the heading of each
 //!   component's section name exactly the crates the table places, and say
-//!   truly which have a package in another language.
+//!   truly which have a package in another language; so do the tables of
+//!   the page that sums the components up.
 //! - [`scratch`] reads every test as tokens, so none names its scratch by
 //!   its process's id, which a fresh runner hands out again.
 //! - [`strays`] reads every test as tokens, so each that makes a scripted

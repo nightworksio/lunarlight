@@ -11,7 +11,7 @@
 //! table, and the two change together.
 
 use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
-use crate::spec::{Binding, Language, Part, Spec};
+use crate::spec::{Binding, Language, Overview, Part, Says, Spec};
 use crate::umbrella::{Carrier, Carriers};
 
 mod rows;
@@ -588,6 +588,28 @@ pub const SPEC: Spec<Layer> = Spec {
             column: "Python",
         },
     ],
+    overview: Some(Overview {
+        file: ".docs/components.md",
+        layers: "## By layer",
+        rows: &[
+            Layer::Base,
+            Layer::Values,
+            Layer::Engines,
+            Layer::Edges,
+            Layer::Proof,
+        ],
+        languages: "## In PHP and TypeScript",
+        columns: &[
+            Says {
+                column: "PHP",
+                words: &[("extension", "ext")],
+            },
+            Says {
+                column: "TypeScript",
+                words: &[("package", "TS"), ("module", "wasm")],
+            },
+        ],
+    }),
 };
 
 /// The row for `name`, if the table places it.
