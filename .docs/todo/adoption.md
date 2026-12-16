@@ -385,16 +385,16 @@ which is taken when; each box earns its place by P8's rule.
       means and what to do, with `means` and `todo` null, for a doctor
       whose checks were written as sentences and moves onto the shared
       report with its own fields under `extension`. In the crate, the
-      bridge and the C ABI (which no longer refuse such a finding), the
-      TypeScript twin (`Finding.said`) and Go's docs, with a vector of
-      such findings beside an application's object. Decided with the
-      owner on 2026-12-16.
+      bridge and the C ABI, which take such a finding, the TypeScript
+      twin (`Finding.said`) and Go's docs, with a vector of such findings
+      beside an application's object. Decided with the owner on
+      2026-12-16.
 - [ ] **P9.127 `arch`: a crate built alone read through its
       build-dependencies.** (agent: `lunarlight-architect`, S)
       `Workspace::alone_through(Edges::NormalAndBuild)` reads what each
       crate reaches as `cargo tree --edges normal,build` resolves it, so a
       workspace that holds its build scripts to its lists drops an
-      architecture crate of its own; `alone()` stays normal edges.
+      architecture crate of its own; `alone()` reads normal edges.
 - [ ] **P9.128 `markdown`: a link's target passed through the caller's
       function.** (agent: `lunarlight-extractor`, S)
       `html::Options::links(fn(&str) -> Cow<str>)`, which a site of
