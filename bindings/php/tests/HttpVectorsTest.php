@@ -58,6 +58,8 @@ use Lunarlight\Ip\Address;
 use Lunarlight\Ip\Range;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
+use Lunarlight\Tests\Support\HttpAnswers;
+use Lunarlight\Tests\Support\HttpFlows;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use RuntimeException;
@@ -67,33 +69,23 @@ use stdClass;
  * Every vector under `vectors/http/`, answered by the extension's classes as the crate's own
  * runner answers it. A case's kind is told by its first directory, and by its second below one
  * that has several; the shapes are written at the head of `crates/lunarlight-http/tests/vectors.rs`.
+ * What a client reads of a response and how a request goes are answered by {@see HttpAnswers}, and
+ * a poll and a session by {@see HttpFlows}.
  */
 final class HttpVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'http';
 
-    /**
-     * What a client and a response read: a wait a response asks for, the limit it names, the length
-     * it announces, its links and the page after, a call and how it went unanswered, a poll, a
-     * session's flows, and the part a response sent. Their classes are not in the extension.
-     */
-    protected const array PASSED_OVER = [
-        'announced/',
-        'call/',
-        'link/',
-        'next/',
-        'poll/',
-        'range/received/',
-        'rate-limit/',
-        'retry-after/',
-        'session/',
-        'unanswered/',
-    ];
-
     protected function answer(Input $input): array
     {
         $path = (string) $this->dataName();
         $kind = strstr($path, '/', true);
+        if (HttpAnswers::answers($path)) {
+            return HttpAnswers::answer($path, $input);
+        }
+        if (HttpFlows::answers($path)) {
+            return HttpFlows::answer($path, $input);
+        }
 
         try {
             return ['ok' => match ($kind) {

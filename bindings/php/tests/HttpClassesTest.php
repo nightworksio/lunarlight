@@ -34,6 +34,7 @@ final class HttpClassesTest extends TestCase
                     'MOST_PARAMETERS' => Http\Authorization::MOST_PARAMETERS,
                 ],
                 'BASE' => ['LED' => Http\Base::LED],
+                'CALL' => ['MOST_SAID' => Http\CallError::MOST_SAID],
                 'COOKIE' => [
                     'MOST_BYTES' => Http\SetCookie::MOST_BYTES,
                     'MOST_HEADER_BYTES' => Http\Cookies::MOST_HEADER_BYTES,
@@ -64,6 +65,8 @@ final class HttpClassesTest extends TestCase
                     'XML' => Http\MediaType::XML,
                 ],
                 'RANGE' => ['MOST_RANGES' => Http\ByteRanges::MOST_RANGES],
+                'REQUEST' => ['MOST' => Http\Request::MOST],
+                'SESSION' => ['HANDED' => Http\Session::HANDED, 'SIGNED_OUT' => Http\Session::SIGNED_OUT],
                 'STRUCTURED' => ['MOST_INTEGER' => Http\Structured::MOST_INTEGER],
                 'TARGET' => ['MOST_BYTES' => Http\Target::MOST_BYTES],
                 'TEMPLATE' => ['MOST_BYTES' => Http\PathTemplate::MOST_BYTES],
@@ -81,6 +84,7 @@ final class HttpClassesTest extends TestCase
                     'AUTHORITY_KINDS' => self::names(Http\AuthorityFault::class),
                     'KINDS' => self::names(Http\BaseFault::class),
                 ],
+                'CALL' => ['KINDS' => self::names(Http\CallKind::class)],
                 'COOKIE' => [
                     'KINDS' => self::names(Http\CookieKind::class),
                     'SAME_SITE' => self::names(Http\SameSite::class),
@@ -94,15 +98,24 @@ final class HttpClassesTest extends TestCase
                 'JAR' => ['KINDS' => self::names(Http\JarKind::class), 'SCOPES' => self::names(Http\Scope::class)],
                 'LINK' => ['KINDS' => self::names(Http\LinkFault::class)],
                 'METHODS' => self::names(Http\Method::class),
+                'NEXT_PAGE' => [
+                    'KINDS' => self::names(Http\NextPageFault::class),
+                    'UNTAKEN' => self::names(Http\Untaken::class),
+                ],
                 'NOT_HERE_KINDS' => self::names(Http\NotHereKind::class),
                 'PERCENT_KINDS' => self::names(Http\PercentKind::class),
-                'RANGE' => ['KINDS' => self::names(Http\ByteRangeKind::class)],
+                'RANGE' => [
+                    'KINDS' => self::names(Http\ByteRangeKind::class),
+                    'PART_KINDS' => self::names(Http\PartKind::class),
+                ],
+                'SESSION' => ['KINDS' => self::names(Http\SessionKind::class)],
                 'STRUCTURED' => ['KINDS' => self::names(Http\StructuredFault::class)],
                 'TARGET' => ['KINDS' => self::names(Http\TargetKind::class)],
                 'TEMPLATE' => [
                     'FILL_KINDS' => self::names(Http\FillFault::class),
                     'KINDS' => self::names(Http\TemplateFault::class),
                 ],
+                'UNANSWERED_KINDS' => self::names(Http\UnansweredKind::class),
             ],
             self::kinds($tables),
         );

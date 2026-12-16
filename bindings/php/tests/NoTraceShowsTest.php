@@ -35,6 +35,7 @@ use Lunarlight\Secret\Withholder;
 use Lunarlight\Sse;
 use Lunarlight\Statement;
 use Lunarlight\Tests\Support\Handed;
+use Lunarlight\Tests\Support\Sending;
 use Lunarlight\Units\Duration;
 use Lunarlight\Units\Rate as TimeRate;
 use Lunarlight\Units\Size;
@@ -514,6 +515,31 @@ final class NoTraceShowsTest extends TestCase
                 static function (): void {
                     Http\Listening::here(8080)->admits(Http\Headers::received([['Host', self::SHOWN . '.example']]));
                 },
+            ],
+            'a call refused with a token in its body' => [
+                static fn(): mixed => new Http\Response(401, null, '{"token":"' . self::SECRET . '"}')->jsonBody(),
+            ],
+            'a next page at another origin' => [
+                static fn(): mixed => new Http\Response(
+                    200,
+                    Http\Headers::received([['Link', '<https://elsewhere.example/?t=' . self::SECRET . '>; rel=next']]),
+                )->nextPage('https://api.example/?t=' . self::SECRET),
+            ],
+            'a response whose status is none' => [
+                static fn(): mixed => new Http\Response(99, null, self::SECRET),
+            ],
+            'a request whose header no client sends' => [
+                static fn(): mixed => Http\Session::handed(new Http\Jar(), 'X-Session')->run(
+                    new Sending(
+                        new Http\Request(Http\Method::Get, 'https://api.example/')
+                            ->header('Authorization', new Secret(self::SECRET . "\n")),
+                    ),
+                    static fn(): Http\Response => new Http\Response(200),
+                ),
+            ],
+            'an item whose time is no date' => [
+                // @phpstan-ignore argument.type (a time that is none, on purpose, to be refused)
+                static fn(): mixed => new Http\Stamped(self::SECRET, new stdClass()),
             ],
         ];
     }

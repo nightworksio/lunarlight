@@ -47,7 +47,7 @@ fn digits(position: u64) -> String {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
 #[derive(Default)]
-pub struct ByteRange(Option<range::ByteRange>);
+pub struct ByteRange(pub(crate) Option<range::ByteRange>);
 
 #[php_impl]
 impl ByteRange {

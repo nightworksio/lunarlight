@@ -26,7 +26,7 @@ static KEPT: Mutex<BTreeMap<String, Kept>> = Mutex::new(BTreeMap::new());
 /// never reads. That field is held only so they live, which its leading
 /// underscore says.
 struct Kept {
-    #[cfg(any(feature = "messageformat", feature = "webhook"))]
+    #[cfg(any(feature = "http", feature = "messageformat", feature = "webhook"))]
     entry: &'static ClassEntry,
     _tables: ArgInfoTables,
 }
@@ -59,7 +59,7 @@ pub(crate) fn declare(
     interface.registration(keep).register()
 }
 
-#[cfg(any(feature = "messageformat", feature = "webhook"))]
+#[cfg(any(feature = "http", feature = "messageformat", feature = "webhook"))]
 /// The interface `name`, as PHP registered it when the extension declared
 /// it, or nothing where it declared none of that name.
 pub(crate) fn declared(name: &str) -> Option<&'static ClassEntry> {
@@ -75,7 +75,7 @@ fn keep(interface: &'static mut ClassEntry, tables: ArgInfoTables) {
     kept.insert(
         name,
         Kept {
-            #[cfg(any(feature = "messageformat", feature = "webhook"))]
+            #[cfg(any(feature = "http", feature = "messageformat", feature = "webhook"))]
             entry: interface,
             _tables: tables,
         },

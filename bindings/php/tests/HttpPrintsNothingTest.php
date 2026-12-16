@@ -11,6 +11,8 @@ use Lunarlight\Http;
 use Lunarlight\Ip\Address;
 use Lunarlight\Ip\Range;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
+use Lunarlight\Tests\Support\Each;
 use Lunarlight\Tests\Support\Printing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -225,6 +227,96 @@ final class HttpPrintsNothingTest extends TestCase
                 ),
                 self::SHOWN,
             ],
+            // A request and a response carry tokens in a URL, a header and a body, and show their
+            // names and lengths alone; what a client reads of them is withheld.
+            Http\Request::class => [
+                static fn(): object => new Http\Request(Http\Method::Post, new Secret(self::SECRET))
+                    ->header('Authorization', 'Bearer ' . self::SECRET)
+                    ->body(new Secret(self::SECRET)),
+                self::SHOWN,
+            ],
+            Http\Response::class => [static fn(): object => self::answered(), self::SHOWN],
+            Http\HttpError::class => [
+                static fn(): object => Http\HttpError::of(
+                    Http\UnansweredKind::Broken,
+                    SecretText::of('https://api.example/')->andSecret(new Secret(self::SECRET)),
+                    'reset at https://api.example/' . self::SECRET,
+                ),
+                self::SHOWN,
+            ],
+            Http\CallError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => new Http\Response(401, null, '{"token":"' . self::SECRET . '"}')->jsonBody(),
+                ),
+                self::SHOWN,
+            ],
+            Http\NextPage::class => [
+                static fn(): object => self::answered()->nextPageAsWritten('https://api.example/') ?? self::none(),
+                self::SHOWN,
+            ],
+            Http\NextPageError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => self::answered()->nextPage('https://elsewhere.example/?t=' . self::SECRET),
+                ),
+                self::SHOWN,
+            ],
+            Http\PartError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => self::answered()->received(Http\ByteRange::startingAt(0)),
+                ),
+                self::SHOWN,
+            ],
+            // A poll's ids may be a private feed's links, and show how many there are alone.
+            Http\Validators::class => [static fn(): object => new Http\Validators('"v1"'), self::SHOWN],
+            Http\Stamped::class => [
+                static fn(): object => new Http\Stamped(self::SECRET, '2026-01-01T00:00:00Z'),
+                self::SHOWN,
+            ],
+            Http\Cursor::class => [static fn(): object => new Http\Cursor(null, null, [self::SECRET]), self::SHOWN],
+            Http\ReadBack::class => [
+                static function (): object {
+                    $read = new Http\ReadBack(new Http\Cursor(), 4);
+                    $read->page(self::answered(), [new Http\Stamped(self::SECRET)]);
+
+                    return $read;
+                },
+                self::SHOWN,
+            ],
+            // A step and a session hold what a flow found and the token a session rides in.
+            Http\Step::class => [static fn(): object => Http\Step::done(self::SECRET), self::SHOWN],
+            Http\Session::class => [
+                static function (): object {
+                    $session = Http\Session::handed(new Http\Jar(), 'X-Session');
+                    $answers = [
+                        new Http\Response(409, Http\Headers::received([['X-Session', self::SECRET]])),
+                        new Http\Response(200),
+                    ];
+                    $session->run(
+                        new Each(['https://api.example/']),
+                        static function () use (&$answers): Http\Response {
+                            return array_shift($answers) ?? self::none();
+                        },
+                    );
+
+                    return $session;
+                },
+                self::SHOWN,
+            ],
+            Http\SessionError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => Http\Session::signingIn(
+                        new Http\Jar(),
+                        new Http\Request(Http\Method::Post, 'https://api.example/login'),
+                    )->run(
+                        new Each(['https://api.example/']),
+                        static fn(): Http\Response => new Http\Response(
+                            403,
+                            Http\Headers::received([['Set-Cookie', 'session=' . self::SECRET]]),
+                        ),
+                    ),
+                ),
+                self::SHOWN,
+            ],
         ];
     }
 
@@ -257,6 +349,22 @@ final class HttpPrintsNothingTest extends TestCase
                 self::assertStringNotContainsString(self::BASIC, $printed, "handed {$at}, {$printer}");
             }
         }
+    }
+
+    /**
+     * A response that carries a token in a header, in its body and in the link to its next page,
+     * which is at its origin.
+     */
+    private static function answered(): Http\Response
+    {
+        return new Http\Response(
+            200,
+            Http\Headers::received([
+                ['Set-Cookie', 'session=' . self::SECRET],
+                ['Link', '<https://api.example/?t=' . self::SECRET . '>; rel=next'],
+            ]),
+            '{"access_token":"' . self::SECRET . '"}',
+        );
     }
 
     /** A jar that keeps a session cookie for `https://api.example/`. */

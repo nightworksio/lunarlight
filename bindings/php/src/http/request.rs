@@ -1,0 +1,342 @@
+//! `Lunarlight\Http\Request`: one request, as a value, before any client
+//! sees it.
+//!
+//! Its URL and its headers may carry secrets, so each is held as the crate
+//! holds it, a `SecretText`, and handed over only through a method; its
+//! body may carry a credential, and is a `Secret`. A dump shows its method,
+//! its URL withheld, the names of its headers and its body's length. Each
+//! change answers a new request, as the crate's builders do.
+
+use ext_php_rs::boxed::ZBox;
+use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::prelude::*;
+use ext_php_rs::types::{ZendHashTable, Zval};
+
+use super::{
+    HeaderCredential, Headers, HttpError, IdempotencyKey, Method, body_of, header_value_of,
+    headers_of, held, secret_text, url_of,
+};
+use crate::number;
+use crate::secret::{Secret, SecretText};
+
+/// One request: what it does, to which URL, with which headers and body,
+/// and how much of its answer is read. A header given that cannot be
+/// written as one header is not held, and `unsendable()` says why: no
+/// client sends it.
+#[php_class]
+#[php(name = "Lunarlight\\Http\\Request")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[derive(Default)]
+pub struct Request(pub(crate) Option<lunarlight_http::Request>);
+
+#[php_impl]
+impl Request {
+    /// The most bytes of an answer's body a request reads where nothing
+    /// says otherwise: 32 MiB.
+    const MOST: i64 = 32 << 20;
+
+    /// A request `method` to `url`, a text, a `Secret` or a `SecretText`,
+    /// with no headers and no body. A text is held as plain: a token in
+    /// one is withheld where the request is shown, and one handed over as
+    /// a `Secret` is never shown.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where `url` is none of those.
+    #[php(sensitive(url))]
+    pub fn __construct(method: Method, url: &Zval) -> PhpResult<Self> {
+        Ok(Self(Some(lunarlight_http::Request::new(
+            method.read(),
+            url_of(url)?,
+        ))))
+    }
+
+    /// What it does to the resource.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where PHP made it with no constructor, which it never
+    /// does.
+    #[php(getter)]
+    pub fn get_method(&self) -> PhpResult<Method> {
+        let method = held(self.0.as_ref())?.method;
+        Ok(super::refusal::Kind::of(method.as_str()).unwrap_or_default())
+    }
+
+    /// The most bytes of its answer's body it asked to read, or `null`
+    /// where it asked for no ceiling of its own.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    #[php(getter)]
+    pub fn get_most(&self) -> PhpResult<Option<i64>> {
+        Ok(held(self.0.as_ref())?.most.map(number::whole))
+    }
+
+    /// Whether its body carries a secret, and is shown by its length alone
+    /// even where bodies are shown.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    #[php(getter)]
+    pub fn get_sealed(&self) -> PhpResult<bool> {
+        Ok(held(self.0.as_ref())?.sealed)
+    }
+
+    /// Whether sending it again changes nothing, though its method is not
+    /// `GET` or `HEAD`, as the caller said.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    #[php(getter)]
+    pub fn get_repeatable(&self) -> PhpResult<bool> {
+        Ok(held(self.0.as_ref())?.repeatable)
+    }
+
+    /// Its URL.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn url(&self) -> PhpResult<SecretText> {
+        Ok(secret_text(held(self.0.as_ref())?.url.clone()))
+    }
+
+    /// Its headers, in order.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn headers(&self) -> PhpResult<Headers> {
+        headers_of(self.0.as_ref(), |request| &request.headers)
+    }
+
+    /// Its body, empty where it has none, as a `Secret`: a body may carry
+    /// a credential.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn payload(&self) -> PhpResult<Secret> {
+        Ok(Secret::made(&held(self.0.as_ref())?.body, None))
+    }
+
+    /// The same request with the header `name` added, as `Headers::with()`
+    /// adds it.
+    ///
+    /// # Errors
+    ///
+    /// As `method`, and a `TypeError` where `value` is neither a text, a
+    /// `Secret` nor a `SecretText`.
+    #[php(sensitive(value))]
+    pub fn header(&self, name: &str, value: &Zval) -> PhpResult<Self> {
+        let value = header_value_of(name, value)?;
+        self.changed(|request| request.header(name, value))
+    }
+
+    /// The same request with the header `name` set to `value` alone, as
+    /// `Headers::replacing()` sets it.
+    ///
+    /// # Errors
+    ///
+    /// As `header()`.
+    #[php(sensitive(value))]
+    pub fn replacing(&self, name: &str, value: &Zval) -> PhpResult<Self> {
+        let value = header_value_of(name, value)?;
+        self.changed(|request| request.replacing(name, value))
+    }
+
+    /// The same request carrying `token` as its bearer token.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn bearer(&self, token: &HeaderCredential) -> PhpResult<Self> {
+        let token = held(token.0.as_ref())?;
+        self.changed(|request| request.bearer(token))
+    }
+
+    /// The same request asking for a body of the media type `kind`.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn accepting(&self, kind: &str) -> PhpResult<Self> {
+        self.changed(|request| request.accepting(kind))
+    }
+
+    /// The same request saying who sends it, by its `User-Agent`.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn identified(&self, agent: &str) -> PhpResult<Self> {
+        self.changed(|request| request.identified(agent))
+    }
+
+    /// The same request, asking only for what changed since `etag` and
+    /// `lastModified`, each where an earlier answer gave it and a header
+    /// can carry it back.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn conditional(&self, etag: Option<&str>, last_modified: Option<&str>) -> PhpResult<Self> {
+        self.changed(|request| request.conditional(etag, last_modified))
+    }
+
+    /// The same request with `body`: a text, sent and shown as it is, or a
+    /// `Secret`, sent as it is and shown by its length alone.
+    ///
+    /// # Errors
+    ///
+    /// As `method`, and a `TypeError` where `body` is neither.
+    #[php(sensitive(body))]
+    pub fn body(&self, body: &Zval) -> PhpResult<Self> {
+        let (body, sealed) = body_of(body)?;
+        self.changed(|request| {
+            if sealed {
+                request.sealed_body(body)
+            } else {
+                request.body(body)
+            }
+        })
+    }
+
+    /// The same request sending `body`, which is JSON, saying so by its
+    /// `Content-Type` and asking for JSON back by its `Accept`.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    #[php(sensitive(body))]
+    pub fn json(&self, body: &str) -> PhpResult<Self> {
+        self.changed(|request| request.json(body))
+    }
+
+    /// The same request reading at most `bytes` of its answer's body.
+    ///
+    /// # Errors
+    ///
+    /// As `method`, and a `ValueError` where `bytes` is below zero.
+    pub fn at_most(&self, bytes: i64) -> PhpResult<Self> {
+        let bytes = number::limit(bytes)?;
+        self.changed(|request| request.at_most(bytes))
+    }
+
+    /// The same request reading no more than `bytes` of its answer's body,
+    /// nor more than the ceiling it asked for: for a policy, which only
+    /// narrows what the caller asked for.
+    ///
+    /// # Errors
+    ///
+    /// As `atMost()`.
+    pub fn within(&self, bytes: i64) -> PhpResult<Self> {
+        let bytes = number::limit(bytes)?;
+        self.changed(|request| request.within(bytes))
+    }
+
+    /// The most bytes of its answer's body it reads: its ceiling, or
+    /// `MOST` where it asked for none.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn reads(&self) -> PhpResult<i64> {
+        Ok(number::whole(held(self.0.as_ref())?.reads()))
+    }
+
+    /// The same request, said to change nothing when it is sent again.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn repeatable(&self) -> PhpResult<Self> {
+        self.changed(lunarlight_http::Request::repeatable)
+    }
+
+    /// The same request carrying `key` as its `Idempotency-Key`, and said
+    /// to be repeatable.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn idempotent(&self, key: &IdempotencyKey) -> PhpResult<Self> {
+        let key = held(key.0.as_ref())?;
+        self.changed(|request| request.idempotent(key))
+    }
+
+    /// Whether it may be sent again where it failed in a way that may
+    /// pass: a `GET` or a `HEAD`, or one said to be repeatable.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn repeats(&self) -> PhpResult<bool> {
+        Ok(held(self.0.as_ref())?.repeats())
+    }
+
+    /// Why no client sends it, as the `HttpError` of `unsendable` every
+    /// client answers it with, or `null` where one may.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn unsendable(&self) -> PhpResult<Option<Zval>> {
+        held(self.0.as_ref())?
+            .unsendable()
+            .map(HttpError::object)
+            .transpose()
+    }
+
+    /// The request as HTTP writes it, each secret redacted, its body shown
+    /// by its length, or in full where `withBody` says so and it is not
+    /// sealed: for a dry run, which shows what would be sent.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    #[php(defaults(with_body = false))]
+    pub fn shown(&self, with_body: bool) -> PhpResult<String> {
+        let request = held(self.0.as_ref())?;
+        Ok(if with_body {
+            request.with_body().to_string()
+        } else {
+            request.to_string()
+        })
+    }
+
+    /// What a dump shows of it: its method, its URL withheld, the names of
+    /// its headers and its body's length.
+    ///
+    /// # Errors
+    ///
+    /// As `method`, and memory for the array.
+    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        let request = held(self.0.as_ref())?;
+        let mut shown = ZendHashTable::new();
+        shown.insert("method", request.method.as_str())?;
+        shown.insert("url", super::withheld_url(&request.url))?;
+        let names = request.headers.iter().map(|(name, _)| name.clone());
+        shown.insert("headers", names.collect::<Vec<_>>())?;
+        shown.insert("body", number::whole(request.body.len()))?;
+        Ok(shown)
+    }
+}
+
+impl Request {
+    /// The request `change` makes of a copy of this one.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    fn changed(
+        &self,
+        change: impl FnOnce(lunarlight_http::Request) -> lunarlight_http::Request,
+    ) -> PhpResult<Self> {
+        Ok(Self(Some(change(held(self.0.as_ref())?.clone()))))
+    }
+}

@@ -15,12 +15,19 @@
 //! never the text it was read from, in the crate's words. A jar is told
 //! the time by the clock it was given, the extension's own or PSR-20's,
 //! each time it keeps or offers a cookie.
+//!
+//! A request and a response are values too, and nothing here sends one: a
+//! flow an application writes, signed by a session, is sent through the
+//! application's own sender, a callable, as the crate sends one through
+//! its port.
 
 mod authorization;
 mod base;
 mod cookie;
 mod date;
 mod errors;
+mod faults;
+mod flow;
 mod form;
 mod headers;
 mod host;
@@ -30,14 +37,20 @@ mod link;
 mod local;
 mod media;
 mod method;
+mod next;
 mod percent;
+mod poll;
 mod proxy;
 mod range;
 mod reference;
 pub(crate) mod refusal;
+mod request;
+mod response;
+mod session;
 mod structured;
 mod target;
 mod template;
+mod unanswered;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::ModuleBuilder;
@@ -56,6 +69,11 @@ pub(crate) use errors::{
     PercentError, PercentKind, StructuredError, StructuredFault, TargetError, TargetKind,
     TemplateError, TemplateFault,
 };
+pub(crate) use faults::{
+    CallError, CallKind, NextPageError, NextPageFault, PartError, PartKind, SessionError,
+    SessionKind, Untaken,
+};
+pub(crate) use flow::Step;
 pub(crate) use form::{Form, FormLimits};
 pub(crate) use headers::Headers;
 pub(crate) use host::HostName;
@@ -65,13 +83,19 @@ pub(crate) use link::{Link, WrittenLink};
 pub(crate) use local::Listening;
 pub(crate) use media::{MediaReading, MediaType};
 pub(crate) use method::Method;
+pub(crate) use next::NextPage;
 pub(crate) use percent::Percent;
+pub(crate) use poll::{After, Cursor, ReadBack, Stamped, Validators};
 pub(crate) use proxy::{Client, Forwarding, Proxy};
 pub(crate) use range::{ByteRange, ByteRanges, ContentRange, Part, RangeAnswer};
 pub(crate) use reference::Reference;
+pub(crate) use request::Request;
+pub(crate) use response::Response;
+pub(crate) use session::Session;
 pub(crate) use structured::{Bare, InnerList, Item, Structured};
 pub(crate) use target::Target;
 pub(crate) use template::PathTemplate;
+pub(crate) use unanswered::HttpError;
 
 use crate::cases;
 use crate::failure;
@@ -129,10 +153,25 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<SetCookie>()
         .class::<Cookies>()
         .class::<Jar>()
+        .class::<HttpError>()
+        .class::<CallError>()
+        .class::<NextPageError>()
+        .class::<PartError>()
+        .class::<SessionError>()
+        .class::<Request>()
+        .class::<Response>()
+        .class::<NextPage>()
+        .class::<Validators>()
+        .class::<Stamped>()
+        .class::<Cursor>()
+        .class::<ReadBack>()
+        .class::<Step>()
+        .class::<Session>()
 }
 
 /// Registers the component's enums, whose cases are named as every
-/// language names them, `Empty` among them, which `#[php_enum]` refuses.
+/// language names them, `Empty` among them, which `#[php_enum]` refuses,
+/// `UnansweredKind`, whose cases have methods, and the interface `Flow`.
 ///
 /// # Errors
 ///
@@ -162,6 +201,14 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         cases::plain::<Plain>,
         cases::plain::<Method>,
         cases::plain::<Forwarding>,
+        cases::plain::<CallKind>,
+        cases::plain::<NextPageFault>,
+        cases::plain::<PartKind>,
+        cases::plain::<SessionKind>,
+        cases::plain::<Untaken>,
+        cases::plain::<After>,
+        unanswered::startup,
+        flow::startup,
     ];
     steps.iter().try_for_each(|step| step())
 }
@@ -187,6 +234,36 @@ pub(crate) fn unmade(code: &crate::problem::Code) -> crate::problem::Problem {
 /// An `Error` where it holds none.
 pub(crate) fn held<T>(value: Option<&T>) -> PhpResult<&T> {
     value.ok_or_else(crate::thrown::unmade_object)
+}
+
+/// The value an object of the class `C` holds, read from it by `inner`,
+/// where `value` is one: a request or an answer a PHP callable hands back.
+///
+/// # Errors
+///
+/// A `TypeError` that says `wanted` where `value` is no `C`, and as
+/// `held()`.
+pub(crate) fn held_by<C: ext_php_rs::class::PhpClass, T: Clone>(
+    value: &Zval,
+    wanted: &str,
+    inner: impl FnOnce(&C) -> Option<&T>,
+) -> PhpResult<T> {
+    let object = value.extract::<ext_php_rs::types::ClassRef<C>>();
+    let object = object.ok_or_else(|| failure::type_error(wanted))?;
+    held(inner(&object)).cloned()
+}
+
+/// The headers of the request or the answer `value` holds, as `headers`
+/// reads them: one place for each that hands its headers over.
+///
+/// # Errors
+///
+/// As `held()`.
+pub(crate) fn headers_of<T>(
+    value: Option<&T>,
+    headers: impl FnOnce(&T) -> &lunarlight_http::Headers,
+) -> PhpResult<Headers> {
+    Ok(Headers(headers(held(value)?).clone()))
 }
 
 /// What `read` gives of the value `value` holds, as PHP's text: one place
@@ -299,4 +376,50 @@ pub(crate) fn header_value_of(
         || lunarlight_secret::SecretText::secret(lunarlight_secret::Secret::new(text.to_owned())),
         |(_, value)| value.clone(),
     ))
+}
+
+/// `value` as a URL: itself where it is a `SecretText`, a secret where it
+/// is a `Secret`, and plain where it is a text.
+///
+/// # Errors
+///
+/// As `SecretText::of()` refuses it.
+pub(crate) fn url_of(value: &Zval) -> PhpResult<lunarlight_secret::SecretText> {
+    SecretText::of(value).map(|text| text.0)
+}
+
+/// `url` as a dump shows it: each secret redacted, by no name, and what
+/// else reads as a credential withheld, as an `HttpError` shows its URL.
+pub(crate) fn withheld_url(url: &lunarlight_secret::SecretText) -> String {
+    let shown = url.redacted_with(|_| lunarlight_secret::REDACTED);
+    lunarlight_secret::withheld::without_credentials(&shown)
+}
+
+/// The bytes of `body`, a text or a `Secret`, and whether it was a
+/// `Secret`, which a request shows by its length alone.
+///
+/// # Errors
+///
+/// A `TypeError` where it is neither.
+pub(crate) fn body_of(body: &Zval) -> PhpResult<(Vec<u8>, bool)> {
+    if let Some(secret) = body.extract::<ext_php_rs::types::ClassRef<Secret>>() {
+        return Ok((secret.0.expose().clone(), true));
+    }
+    let bytes = crate::php::bytes(body).map(<[u8]>::to_vec);
+    Ok((
+        bytes.ok_or_else(|| failure::type_error("a body is a string or a Secret"))?,
+        false,
+    ))
+}
+
+/// `given` as a status code, which is three digits.
+///
+/// # Errors
+///
+/// A `ValueError` where it is not.
+pub(crate) fn status_of(given: i64) -> PhpResult<u16> {
+    u16::try_from(given)
+        .ok()
+        .filter(|status| (100..=999).contains(status))
+        .ok_or_else(|| failure::value_error("a status is three digits, from 100"))
 }

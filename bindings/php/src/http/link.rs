@@ -151,7 +151,7 @@ impl Link {
 
 impl Link {
     /// `links` as PHP holds them.
-    fn all(links: Vec<lunarlight_http::Link>) -> Vec<Self> {
+    pub(crate) fn all(links: Vec<lunarlight_http::Link>) -> Vec<Self> {
         links.into_iter().map(|link| Self(Some(link))).collect()
     }
 }

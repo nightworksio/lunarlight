@@ -1,0 +1,400 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use DateTimeImmutable;
+use Lunarlight\Http\After;
+use Lunarlight\Http\ByteRange;
+use Lunarlight\Http\CallError;
+use Lunarlight\Http\CallKind;
+use Lunarlight\Http\Cursor;
+use Lunarlight\Http\Headers;
+use Lunarlight\Http\HttpError;
+use Lunarlight\Http\IdempotencyKey;
+use Lunarlight\Http\Jar;
+use Lunarlight\Http\Method;
+use Lunarlight\Http\NextPageError;
+use Lunarlight\Http\NextPageFault;
+use Lunarlight\Http\PartError;
+use Lunarlight\Http\PartKind;
+use Lunarlight\Http\ReadBack;
+use Lunarlight\Http\Request;
+use Lunarlight\Http\Response;
+use Lunarlight\Http\Session;
+use Lunarlight\Http\SessionError;
+use Lunarlight\Http\SessionKind;
+use Lunarlight\Http\Stamped;
+use Lunarlight\Http\Step;
+use Lunarlight\Http\UnansweredKind;
+use Lunarlight\Http\Untaken;
+use Lunarlight\Http\Validators;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Each;
+use Lunarlight\Tests\Support\Sending;
+use PHPUnit\Framework\TestCase;
+use ValueError;
+
+/**
+ * What each of the extension's classes for requests, responses, polls and sessions answers, held
+ * to the value: every part of a request as each change leaves it, what a client reads of a
+ * response, each refusal with what it carries, a poll read and the cursor it leaves, and a session
+ * opened, carried and opened again, each with a value no default holds, so that a method that
+ * answered anything else would be told apart.
+ */
+final class HttpAnswersTest extends TestCase
+{
+    public function testARequestHoldsEachPartItIsGiven(): void
+    {
+        $request = new Request(Method::Put, 'https://api.example/v3/items/417')
+            ->identified('shelf/2.7')
+            ->accepting('text/csv')
+            ->body('id,name')
+            ->atMost(65_537);
+
+        self::assertSame(
+            [Method::Put, 65_537, false, false, 65_537],
+            [$request->method, $request->most, $request->sealed, $request->repeatable, $request->reads()],
+        );
+        self::assertSame('https://api.example/v3/items/417', $request->url()->expose());
+        self::assertSame('id,name', $request->payload()->expose());
+        self::assertSame(
+            [['User-Agent', 'shelf/2.7'], ['Accept', 'text/csv']],
+            array_map(static fn(array $pair): array => [$pair[0], $pair[1]->expose()], $request->headers()->pairs()),
+        );
+        self::assertSame(4096, $request->within(4096)->reads());
+        self::assertSame(65_537, $request->within(70_000)->reads());
+        self::assertSame(Request::MOST, new Request(Method::Get, 'https://api.example/')->reads());
+    }
+
+    public function testARequestIsRepeatableAsItsMethodOrItsKeySays(): void
+    {
+        $post = new Request(Method::Post, 'https://api.example/orders');
+        $keyed = $post->idempotent(IdempotencyKey::of('order-7731'));
+
+        self::assertSame([false, true, true], [$post->repeats(), $post->repeatable()->repeats(), $keyed->repeats()]);
+        self::assertSame('order-7731', $keyed->headers()->get('Idempotency-Key')?->expose());
+        self::assertTrue(new Request(Method::Head, 'https://api.example/')->repeats());
+    }
+
+    public function testASealedBodyIsShownByItsLengthAlone(): void
+    {
+        $request = new Request(Method::Post, 'https://api.example/login')->body(new Secret('pin=48213'));
+        $open = new Request(Method::Post, 'https://api.example/login')->json('{"pin":48213}');
+
+        self::assertTrue($request->sealed);
+        self::assertStringContainsString('9 bytes', $request->shown(true));
+        self::assertStringNotContainsString('48213', $request->shown(true));
+        self::assertStringContainsString('{"pin":48213}', $open->shown(true));
+        self::assertStringNotContainsString('48213', $open->shown());
+        self::assertSame('application/json', $open->headers()->get('Content-Type')?->expose());
+    }
+
+    public function testARequestAsksOnlyForAChangeSinceTheValidatorsItCarries(): void
+    {
+        $request = new Request(Method::Get, 'https://api.example/feed')
+            ->conditional('"rev-58"', 'Tue, 03 Mar 2026 10:15:00 GMT');
+
+        self::assertSame('"rev-58"', $request->headers()->get('If-None-Match')?->expose());
+        self::assertSame('Tue, 03 Mar 2026 10:15:00 GMT', $request->headers()->get('If-Modified-Since')?->expose());
+    }
+
+    public function testARequestWithAHeaderNoClientSendsSaysWhyAsTheErrorItGoesUnansweredWith(): void
+    {
+        $request = new Request(Method::Get, 'https://api.example/feed')->header('X-Tag', "a\nb");
+        $error = $request->unsendable();
+
+        self::assertSame(
+            [UnansweredKind::Unsendable, 'unsendable', 'https://api.example/feed', 1, false],
+            [$error?->unanswered, $error?->kind(), $error?->url, $error?->attempts, $error?->connected],
+        );
+        self::assertNull(new Request(Method::Get, 'https://api.example/')->unsendable());
+    }
+
+    public function testAnErrorSaysHowFarTheRequestGotAndHowOftenItWasTried(): void
+    {
+        $error = HttpError::of(UnansweredKind::Broken, 'https://api.example/v2/sync', 'reset by peer', 4);
+
+        self::assertSame(
+            ['broken', 'https://api.example/v2/sync', 'reset by peer', 4, true],
+            [$error->kind(), $error->url, $error->reason, $error->attempts, $error->connected],
+        );
+        self::assertSame(7, $error->after(7)->attempts);
+        self::assertSame(
+            [[true, true, false], [false, false, true]],
+            [
+                [UnansweredKind::Refused->unsent(), UnansweredKind::Refused->refusedBeforeSending(), false],
+                [
+                    UnansweredKind::TimedOut->unsent(),
+                    UnansweredKind::TimedOut->refusedBeforeSending(),
+                    UnansweredKind::TimedOut->connected(),
+                ],
+            ],
+        );
+    }
+
+    public function testAResponseSaysWhatAClientReadsOfIt(): void
+    {
+        $response = new Response(
+            503,
+            Headers::received([
+                ['Retry-After', '120'],
+                ['Content-Length', '8191'],
+                ['Content-Type', 'application/problem+json; charset=utf-8'],
+                ['Date', 'Tue, 03 Mar 2026 10:15:00 GMT'],
+                ['Set-Cookie', 'lane=blue; Path=/'],
+            ]),
+            '{"title":"busy"}',
+        );
+
+        self::assertSame([503, null, false], [$response->status, $response->most, $response->succeeded()]);
+        self::assertSame(120_000, $response->retryAfter());
+        self::assertSame('8191', $response->announcedLength());
+        self::assertSame('application/problem+json', $response->mediaType()?->essence);
+        self::assertSame('2026-03-03T10:15:00+00:00', $response->date()?->format(DATE_ATOM));
+        self::assertSame(['lane'], array_map(static fn($cookie): string => $cookie->name, $response->cookies()));
+        self::assertSame('{"title":"busy"}', $response->body()?->expose());
+        self::assertSame(
+            30_000,
+            $response->until(new DateTimeImmutable('2026-03-03T10:15:30+00:00')),
+        );
+    }
+
+    public function testAResponseReadWithinFewerBytesThanItsBodyHasNone(): void
+    {
+        $response = new Response(200, null, 'twelve bytes');
+
+        self::assertNull($response->within(11)->body());
+        self::assertSame(11, $response->within(11)->most);
+        self::assertSame('twelve bytes', $response->within(12)->body()?->expose());
+        self::assertNull(new Response(200, null, null, 2048)->body());
+        self::assertSame(2048, new Response(200, null, null, 2048)->most);
+    }
+
+    public function testARateLimitIsReadFromItsFields(): void
+    {
+        $response = new Response(
+            403,
+            Headers::received([['RateLimit-Remaining', '0'], ['RateLimit-Reset', '42']]),
+        );
+
+        self::assertSame([0, 42_000, true, 42_000], [
+            $response->rateLimitRemaining(),
+            $response->rateLimitReset(),
+            $response->rateLimited(),
+            $response->rateLimitWait(),
+        ]);
+    }
+
+    public function testACallSaysWhyItsAnswerIsNotTheJsonItShouldBe(): void
+    {
+        $refused = self::called(new Response(422, null, '{"error":"slug taken"}'));
+        $long = self::called(new Response(200, Headers::received([['Content-Type', 'application/json']]), null, 513));
+        $html = self::called(new Response(200, Headers::received([['Content-Type', 'text/html']]), '<p>'));
+
+        self::assertSame(
+            [CallKind::Status, 'status', 422, '{"error":"slug taken"}', null],
+            [$refused->reason, $refused->kind(), $refused->status, $refused->said, $refused->most],
+        );
+        self::assertSame([CallKind::TooLong, 200, 513], [$long->reason, $long->status, $long->most]);
+        self::assertSame([CallKind::NotJson, null], [$html->reason, $html->said]);
+        self::assertSame('[7,9]', new Response(201, null, '[7,9]')->jsonBody()->expose());
+    }
+
+    public function testTheNextPageIsHeldToTheOriginOfThePageThatNamesIt(): void
+    {
+        $here = new Response(200, Headers::received([['Link', '</v2/items?page=3>; rel="next"']]));
+        $elsewhere = new Response(200, Headers::received([['Link', '<https://cdn.example/p3>; rel=next']]));
+
+        self::assertSame(
+            'https://api.example/v2/items?page=3',
+            $here->nextPage('https://api.example/v2/items?page=2')?->expose(),
+        );
+        self::assertNull(new Response(200)->nextPage('https://api.example/'));
+        try {
+            $elsewhere->nextPage('https://api.example/v2/items');
+            self::fail('a next page elsewhere is followed');
+        } catch (NextPageError $refused) {
+            self::assertSame(
+                [NextPageFault::Elsewhere, 'elsewhere', 'https://cdn.example'],
+                [$refused->reason, $refused->kind(), $refused->origin],
+            );
+        }
+        $untaken = $elsewhere->nextPageAsWritten('https://api.example/v2/items');
+        self::assertSame(
+            [Untaken::Elsewhere, 'https://cdn.example', null, 'https://cdn.example/p3'],
+            [$untaken?->untaken, $untaken?->origin, $untaken?->url(), $untaken?->link()?->targetUnchecked()->expose()],
+        );
+        $taken = $here->nextPageAsWritten('https://api.example/v2/items?page=2');
+        self::assertSame(
+            [null, null, 'https://api.example/v2/items?page=3'],
+            [$taken?->untaken, $taken?->link(), $taken?->url()?->expose()],
+        );
+    }
+
+    public function testThePartThatCameBackIsHeldToTheRangeAskedFor(): void
+    {
+        $part = new Response(206, Headers::received([['Content-Range', 'bytes 512-1023/4096']]))
+            ->received(ByteRange::span(512, 1023));
+
+        self::assertSame(['512', '1023', '4096'], [$part?->part?->first, $part?->part?->last, $part?->complete]);
+        self::assertNull(new Response(200)->received());
+        foreach (
+            [
+                [new Response(200), ByteRange::span(512, 1023), PartKind::Whole],
+                [new Response(416), ByteRange::startingAt(9000), PartKind::Unsatisfiable],
+                [new Response(206, Headers::received([['Content-Range', 'bytes 0-9/4096']])), null, PartKind::Partial],
+            ] as [$response, $asked, $kind]
+        ) {
+            try {
+                $response->received($asked);
+                self::fail("{$kind->value} is not refused");
+            } catch (PartError $refused) {
+                self::assertSame([$kind, $kind->value], [$refused->reason, $refused->kind()]);
+            }
+        }
+    }
+
+    public function testAPollReadsOnUntilItReachesWhatThePollBeforeRead(): void
+    {
+        $before = new Cursor(new Validators('"rev-3"'), '2026-03-03T10:00:00Z', ['item-40']);
+        $read = new ReadBack($before, 5);
+        $asked = $read->asked(new Request(Method::Get, 'https://api.example/items'));
+        $first = new Response(200, Headers::received([['ETag', '"rev-4"']]));
+
+        self::assertSame('"rev-3"', $asked->headers()->get('If-None-Match')?->expose());
+        self::assertTrue($read->page($first, [
+            new Stamped('item-42', '2026-03-03T10:20:00.000000250Z'),
+            new Stamped('item-41', '2026-03-03T10:10:00Z'),
+        ]));
+        self::assertTrue($read->onward(After::Page));
+        self::assertFalse($read->page(new Response(200), [
+            new Stamped('item-40', '2026-03-03T10:00:00Z'),
+            new Stamped('item-39', '2026-03-03T09:50:00Z'),
+        ]));
+        self::assertSame(
+            [2, true, false, '2026-03-03T10:20:00.00000025Z'],
+            [$read->pages, $read->changed, $read->cut, $read->newest],
+        );
+        self::assertSame(
+            [true, true, false],
+            [
+                $read->fresh(new Stamped('item-42', '2026-03-03T10:20:00.000000250Z')),
+                $read->listed('item-39'),
+                $read->listed('item-77'),
+            ],
+        );
+        $after = $read->cursor(2);
+        self::assertSame(
+            ['"rev-4"', '2026-03-03T10:20:00.00000025Z', ['item-42', 'item-41']],
+            [$after->validators->etag, $after->mark, $after->seen()],
+        );
+        self::assertTrue($after->knows(new Stamped('item-41', '2026-03-03T10:10:00Z')));
+        self::assertFalse($after->knows(new Stamped('item-43', '2026-03-03T10:30:00Z')));
+        self::assertSame([true, false], [$after->readsBack(), new Cursor()->readsBack()]);
+    }
+
+    public function testAPollCutShortOrPastItsPagesIsCut(): void
+    {
+        $read = ReadBack::whole(new Cursor(), 3);
+        $read->page(new Response(200), [new Stamped('a-1')]);
+        self::assertFalse($read->onward(After::Unfollowed));
+        self::assertSame([1, true], [$read->pages, $read->cut]);
+
+        $short = new ReadBack(new Cursor(null, '2026-01-01T00:00:00Z'), 3);
+        $short->cutShort();
+        self::assertTrue($short->cut);
+
+        $this->expectException(ValueError::class);
+        new Cursor(null, 'the third of March');
+    }
+
+    public function testAStampedItemKeepsItsTimeToTheNanosecond(): void
+    {
+        $item = new Stamped('order-12', new DateTimeImmutable('2026-03-03T10:15:00.123456+01:00'));
+
+        self::assertSame(['order-12', '2026-03-03T09:15:00.123456Z'], [$item->id(), $item->at]);
+        self::assertNull(new Stamped('order-12', 'not a time')->at);
+        self::assertSame(['"v9"', 'Tue, 03 Mar 2026 10:15:00 GMT'], [
+            Validators::of(new Response(200, Headers::received([
+                ['ETag', '"v9"'],
+                ['Last-Modified', 'Tue, 03 Mar 2026 10:15:00 GMT'],
+            ])))->etag,
+            new Validators(null, 'Tue, 03 Mar 2026 10:15:00 GMT')->lastModified,
+        ]);
+    }
+
+    public function testASessionHandedOverRidesInItsHeaderAndIsOpenedAgainWhereItEnds(): void
+    {
+        $session = Session::handed(new Jar(), 'X-Transmission-Session-Id');
+        $answers = [
+            new Response(409, Headers::received([['X-Transmission-Session-Id', 'tok-3141']])),
+            new Response(207),
+            new Response(409, Headers::received([['X-Transmission-Session-Id', 'tok-2718']])),
+            new Response(208),
+        ];
+        $sent = [];
+        $send = static function (Request $request) use (&$answers, &$sent): Response {
+            $sent[] = $request->headers()->get('X-Transmission-Session-Id')?->expose();
+
+            return array_shift($answers) ?? new Response(500);
+        };
+
+        self::assertFalse($session->isOpen());
+        self::assertSame([207], $session->run(new Each(['https://rpc.example/a']), $send));
+        self::assertTrue($session->isOpen());
+        self::assertSame([208], $session->run(new Each(['https://rpc.example/b']), $send));
+        self::assertSame([null, 'tok-3141', 'tok-3141', 'tok-2718'], $sent);
+        $session->forget();
+        self::assertFalse($session->isOpen());
+    }
+
+    public function testASessionSignedInToIsRefusedWithTheStatusOfItsSignIn(): void
+    {
+        $session = Session::signingIn(new Jar(), new Request(Method::Post, 'https://api.example/login'));
+
+        try {
+            $session->run(
+                new Sending(new Request(Method::Get, 'https://api.example/me')),
+                static fn(): Response => new Response(418),
+            );
+            self::fail('a sign-in refused opens a session');
+        } catch (SessionError $refused) {
+            self::assertSame(
+                [SessionKind::Refused, 'refused', 418],
+                [$refused->reason, $refused->kind(), $refused->status],
+            );
+        }
+    }
+
+    public function testAStepSaysWhetherItIsDone(): void
+    {
+        self::assertSame(
+            [true, false],
+            [
+                Step::done(['found' => 23])->isDone(),
+                Step::send(new Request(Method::Get, 'https://a.example/'))->isDone(),
+            ],
+        );
+    }
+
+    public function testAJarKeepsTheCookiesOfOneSession(): void
+    {
+        $jar = new Jar();
+        Session::handed($jar, 'X-Session');
+
+        $this->expectException(ValueError::class);
+        Session::handed($jar, 'X-Session');
+    }
+
+    private static function called(Response $response): CallError
+    {
+        try {
+            $response->jsonBody();
+        } catch (CallError $refused) {
+            return $refused;
+        }
+        self::fail('the call is answered');
+    }
+}

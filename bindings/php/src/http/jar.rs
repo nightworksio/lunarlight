@@ -7,9 +7,12 @@
 //! It is told the time by the clock it was given, the extension's own or
 //! PSR-20's, each time it keeps, offers or counts its cookies; the crate's
 //! jar reads that moment through a clock of its own, set before each call.
+//! A jar handed to a `Session` is that session's: it keeps the cookies the
+//! session's answers set, and the jar's own calls read the same ones.
 
-use std::cell::Cell;
+use std::cell::{Cell, Ref, RefCell};
 use std::num::NonZeroUsize;
+use std::rc::Rc;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
@@ -83,8 +86,32 @@ impl lunarlight_clock::Clock for Told {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[derive(Default)]
 pub struct Jar {
-    jar: Option<jar::Jar<Told>>,
+    kept: RefCell<Keeping>,
     clock: Option<Zval>,
+}
+
+/// Where a jar's cookies are: in the jar, or in the session it was handed
+/// to, which keeps the crate's jar.
+#[derive(Default)]
+enum Keeping {
+    /// None: PHP made the jar with no constructor, which it never does.
+    #[default]
+    Unmade,
+    /// The jar's own.
+    Own(jar::Jar<Told>),
+    /// The session's.
+    Session(Rc<lunarlight_http::Session<Told>>),
+}
+
+impl Keeping {
+    /// The crate's jar, where there is one.
+    fn jar(&self) -> Option<&jar::Jar<Told>> {
+        match self {
+            Self::Unmade => None,
+            Self::Own(jar) => Some(jar),
+            Self::Session(session) => Some(session.jar()),
+        }
+    }
 }
 
 #[php_impl]
@@ -130,7 +157,7 @@ impl Jar {
             .limits(at_least_one(per_key)?, at_least_one(total)?)
             .public_suffixes(suffixes);
         Ok(Self {
-            jar: Some(jar),
+            kept: RefCell::new(Keeping::Own(jar)),
             clock: clock.map(Zval::shallow_clone),
         })
     }
@@ -143,7 +170,7 @@ impl Jar {
     /// does.
     #[php(getter)]
     pub fn get_kept_by(&self) -> PhpResult<Scope> {
-        Ok(Scope::of_read(held(self.jar.as_ref())?.kept_by()))
+        Ok(Scope::of_read(self.kept()?.kept_by()))
     }
 
     /// Keeps `cookie`, as the answer to a request to `url` set it.
@@ -185,7 +212,7 @@ impl Jar {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     pub fn clear(&self) -> PhpResult<()> {
-        held(self.jar.as_ref())?.clear();
+        self.kept()?.clear();
         Ok(())
     }
 
@@ -196,10 +223,7 @@ impl Jar {
     /// As `clear()`, and memory for the array.
     pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
         let mut shown = ZendHashTable::new();
-        shown.insert(
-            "kept_by",
-            Scope::of_read(held(self.jar.as_ref())?.kept_by()).value(),
-        )?;
+        shown.insert("kept_by", Scope::of_read(self.kept()?.kept_by()).value())?;
         Ok(shown)
     }
 }
@@ -211,12 +235,58 @@ impl Jar {
     ///
     /// What `time::told()` refuses, and an `Error` where PHP made it with
     /// no constructor.
-    pub(crate) fn told(&self) -> PhpResult<&jar::Jar<Told>> {
-        let jar = held(self.jar.as_ref())?;
-        let now = time::told(self.clock.as_ref())?;
-        TOLD.with(|told| told.set(now));
+    pub(crate) fn told(&self) -> PhpResult<Ref<'_, jar::Jar<Told>>> {
+        let jar = self.kept()?;
+        tell(self.clock.as_ref())?;
         Ok(jar)
     }
+
+    /// The crate's jar, wherever it is kept.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where PHP made it with no constructor.
+    fn kept(&self) -> PhpResult<Ref<'_, jar::Jar<Told>>> {
+        Ref::filter_map(self.kept.borrow(), Keeping::jar)
+            .map_err(|_| crate::thrown::unmade_object())
+    }
+
+    /// The session `open` opens over the crate's jar, which is the
+    /// session's from then on, and the clock the jar is told the time by.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where the jar is a session's already, and an `Error`
+    /// where PHP made it with no constructor.
+    pub(crate) fn opened(
+        &self,
+        open: impl FnOnce(jar::Jar<Told>) -> lunarlight_http::Session<Told>,
+    ) -> PhpResult<(Rc<lunarlight_http::Session<Told>>, Option<Zval>)> {
+        let mut kept = self.kept.borrow_mut();
+        let session = match std::mem::take(&mut *kept) {
+            Keeping::Own(jar) => Rc::new(open(jar)),
+            Keeping::Session(session) => {
+                *kept = Keeping::Session(session);
+                return Err(failure::value_error(
+                    "a jar keeps the cookies of one session",
+                ));
+            }
+            Keeping::Unmade => return Err(crate::thrown::unmade_object()),
+        };
+        *kept = Keeping::Session(Rc::clone(&session));
+        Ok((session, self.clock.as_ref().map(Zval::shallow_clone)))
+    }
+}
+
+/// Sets the moment the crate's jar reads to the one `clock` tells now.
+///
+/// # Errors
+///
+/// What `time::told()` refuses.
+pub(crate) fn tell(clock: Option<&Zval>) -> PhpResult<()> {
+    let now = time::told(clock)?;
+    TOLD.with(|told| told.set(now));
+    Ok(())
 }
 
 /// `count`, a bound PHP set, which is at least 1.
