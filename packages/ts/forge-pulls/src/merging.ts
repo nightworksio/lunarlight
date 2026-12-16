@@ -133,6 +133,11 @@ const UNPROCESSABLE = 422;
 /** What GitHub says of an update it refused where the branch conflicts with its base. */
 const CONFLICTING = 'conflict';
 
+/** Whether GitHub said, in `said`, that the branch conflicts with its base. */
+function conflicting(said: string | undefined): boolean {
+    return said !== undefined && lower(said).includes(CONFLICTING);
+}
+
 /**
  * The flow that merges a pull request, and reads what the merge came to.
  *
@@ -235,7 +240,7 @@ export class Updating implements Flow<undefined> {
             (forge === 'forgejo' && status === CONFLICT) ||
             (forge === 'github' &&
                 status === UNPROCESSABLE &&
-                lower(refused(forge, response).said ?? '').includes(CONFLICTING));
+                conflicting(refused(forge, response).said));
         if (conflict) {
             throw reasoned('conflict', forge, response);
         }
