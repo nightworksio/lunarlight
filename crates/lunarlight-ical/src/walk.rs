@@ -558,9 +558,14 @@ impl<'a> Walk<'a> {
 
     /// The day of the week a week starts on, as the days from 1 January
     /// 1970 to the first day of a week before it, so that the `index`-th
-    /// week starts on `7 * index` plus this.
+    /// week starts on `7 * index` plus this. The weekday 1 January 1970
+    /// was is `calendar`'s, so that no week here counts from a day of its
+    /// own.
     fn week_offset(&self) -> i64 {
-        self.filter.week_start.saturating_sub(3).rem_euclid(7)
+        self.filter
+            .week_start
+            .saturating_sub(calendar::weekday(0))
+            .rem_euclid(7)
     }
 
     /// The index of the period that holds the day `day`.
