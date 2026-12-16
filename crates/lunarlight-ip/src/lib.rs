@@ -3,12 +3,13 @@
 //!
 //! An allow list, a ban, a rate limit and a check of where a request may
 //! go all compare addresses, and each that reads them for itself reads a
-//! different set of spellings. Two spellings of one range are two bans of
-//! it, a range written with bits past its prefix matches what its writer
-//! did not mean, and a client counted by its whole IPv6 address is a new
-//! client with every request, since one household has a whole `/64`. It is
-//! written here once, with no other component and nothing but the
-//! addresses `core::net` has:
+//! different set of spellings.
+//!
+//! Two spellings of one range are two bans of it, a range written with bits
+//! past its prefix matches what its writer did not mean, and a client
+//! counted by its whole IPv6 address is a new client with every request,
+//! since one household has a whole `/64`. It is written here once, with no
+//! other component and nothing but the addresses `core::net` has:
 //!
 //! - [`read`]: an address as RFC 4291 writes IPv6 and four decimal numbers
 //!   write IPv4, and nothing else. A zone, as in `fe80::1%eth0`, is refused
