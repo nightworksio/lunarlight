@@ -261,3 +261,33 @@ impl Secret {
         held
     }
 }
+
+/// What PHP handed over where a `Secret` or a text is taken: one reading
+/// of the two for every call that takes either, each of which makes of
+/// them what it holds.
+#[cfg(any(feature = "http", feature = "redact"))]
+pub(crate) enum Handed<'a> {
+    /// A `Secret`, whose value is read where it lies.
+    Secret(ClassRef<'a, Secret>),
+    /// A text, as its bytes.
+    Text(&'a [u8]),
+}
+
+#[cfg(any(feature = "http", feature = "redact"))]
+impl<'a> Handed<'a> {
+    /// `value` as a `Secret` or a text, or nothing where it is neither.
+    pub(crate) fn of(value: &'a Zval) -> Option<Self> {
+        if let Some(secret) = value.extract::<ClassRef<'a, Secret>>() {
+            return Some(Self::Secret(secret));
+        }
+        crate::php::bytes(value).map(Self::Text)
+    }
+
+    /// The bytes it holds: the secret's value, or the text's.
+    pub(crate) fn bytes(&self) -> &[u8] {
+        match self {
+            Self::Secret(secret) => secret.0.expose(),
+            Self::Text(text) => text,
+        }
+    }
+}

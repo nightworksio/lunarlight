@@ -16,7 +16,7 @@ use super::refusal::Refusal as _;
 use super::refusal::kinds;
 use super::{CookieError, held, listed, pairs_of, secret, secret_text, text_of};
 use crate::failure;
-use crate::secret::{Secret, SecretText};
+use crate::secret::{Handed, Secret, SecretText};
 use crate::thrown::made_by_factories;
 use crate::time;
 
@@ -321,8 +321,8 @@ impl Cookies {
 /// A `TypeError` where it is neither, and a `ValueError` where a secret is
 /// not UTF-8.
 fn value_of(value: &Zval) -> PhpResult<lunarlight_secret::Secret<String>> {
-    if let Some(secret) = value.extract::<ClassRef<Secret>>() {
-        return secret.text();
+    match Handed::of(value) {
+        Some(Handed::Secret(secret)) => secret.text(),
+        _ => text_of(value).map(lunarlight_secret::Secret::new),
     }
-    text_of(value).map(lunarlight_secret::Secret::new)
 }

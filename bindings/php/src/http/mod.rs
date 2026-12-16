@@ -99,7 +99,7 @@ pub(crate) use unanswered::HttpError;
 
 use crate::cases;
 use crate::failure;
-use crate::secret::{Secret, SecretText};
+use crate::secret::{Handed, Secret, SecretText};
 
 /// The classes of the component. Its enums are registered when PHP starts
 /// the extension, as `startup` says.
@@ -402,14 +402,9 @@ pub(crate) fn withheld_url(url: &lunarlight_secret::SecretText) -> String {
 ///
 /// A `TypeError` where it is neither.
 pub(crate) fn body_of(body: &Zval) -> PhpResult<(Vec<u8>, bool)> {
-    if let Some(secret) = body.extract::<ext_php_rs::types::ClassRef<Secret>>() {
-        return Ok((secret.0.expose().clone(), true));
-    }
-    let bytes = crate::php::bytes(body).map(<[u8]>::to_vec);
-    Ok((
-        bytes.ok_or_else(|| failure::type_error("a body is a string or a Secret"))?,
-        false,
-    ))
+    let given =
+        Handed::of(body).ok_or_else(|| failure::type_error("a body is a string or a Secret"))?;
+    Ok((given.bytes().to_vec(), matches!(given, Handed::Secret(_))))
 }
 
 /// `given` as a status code, which is three digits.

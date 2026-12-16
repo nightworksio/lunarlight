@@ -16,7 +16,7 @@ use lunarlight_bridge::secret::Secret;
 
 use super::rules::not_text;
 use super::{Checked, Leak, Redactor, invalid};
-use crate::php;
+use crate::secret::Handed;
 
 /// What looks for known secrets. A dump shows how many it was handed, and
 /// none of them.
@@ -47,15 +47,11 @@ impl Gate {
 ///
 /// A `TypeError` where it is neither, or not UTF-8.
 fn held(secret: &Zval) -> PhpResult<Secret> {
-    let text = |bytes: &[u8]| {
-        std::str::from_utf8(bytes)
-            .map(|_| Secret::new(bytes, None))
-            .map_err(|_| not_text("a secret"))
-    };
-    match secret.extract::<ClassRef<crate::secret::Secret>>() {
-        Some(given) => text(given.0.expose()),
-        None => text(php::bytes(secret).ok_or_else(|| not_text("a secret"))?),
-    }
+    let given = Handed::of(secret).ok_or_else(|| not_text("a secret"))?;
+    let bytes = given.bytes();
+    std::str::from_utf8(bytes)
+        .map(|_| Secret::new(bytes, None))
+        .map_err(|_| not_text("a secret"))
 }
 
 #[php_impl]
