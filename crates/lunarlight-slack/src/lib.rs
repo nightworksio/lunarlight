@@ -2,13 +2,14 @@
 //! codes it answers with.
 //!
 //! Slack refuses a call with a code, `{"ok": false, "error": "invalid_auth"}`
-//! from a method of its Web API and the bare word from an incoming webhook,
-//! and what the caller does next depends on which code it is: a refused
-//! token is refused again however often it is sent, a rate limit is waited
-//! out, a channel that is gone stays gone. A component that posts a message
-//! and one that asks for a Socket Mode connection read the same codes, and
-//! the two must stop on the same ones: [`Refusal::of`] reads a code into
-//! what it means, from one list.
+//! from a method of its Web API and the bare word from an incoming webhook.
+//! What the caller does next depends on which code it is: a refused token is
+//! refused again however often it is sent, a rate limit is waited out, a
+//! channel that is gone stays gone.
+//!
+//! A component that posts a message and one that asks for a Socket Mode
+//! connection read the same codes, and the two must stop on the same ones:
+//! [`Refusal::of`] reads a code into what it means, from one list.
 //!
 //! ```
 //! use lunarlight_slack::{Refusal, is_code};
