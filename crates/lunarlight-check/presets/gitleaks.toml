@@ -1,14 +1,20 @@
-# gitleaks for a project that builds on Lunarlight, as Lunarlight's own
-# .gitleaks.toml reads its history: gitleaks' own rules over every commit,
-# and nothing allowed but what a test is handed as it was published, in a
-# fixtures directory. A project extends it from where its package manager
-# put it, and allows what it must beside it, with the reason:
+# gitleaks for a project that builds on Lunarlight: gitleaks' own rules
+# over every commit, and nothing allowed. A project extends it from where
+# its package manager put it.
+#
+# What a project must allow it allows in its own file, beside the
+# extension: each allowlist names what it lets through, as narrowly as
+# its path, its rule and its value allow, and says why that is no secret
+# in its description, so a reader of the history sees the reason.
 #
 #   [extend]
 #   path = "node_modules/@nightworksio/lunarlight-check-presets/gitleaks.toml"
+#
+#   [[allowlists]]
+#   description = "the key a test signs with, made up for the test and never issued"
+#   condition = "AND"
+#   targetRules = ["generic-api-key"]
+#   paths = ['''^tests/signing\.rs$''']
+#   regexes = ['''^test-key-0000$''']
 [extend]
 useDefault = true
-
-[[allowlists]]
-description = "every fixtures directory, which holds what a test is handed as it was published"
-paths = ['''(^|/)fixtures/''']

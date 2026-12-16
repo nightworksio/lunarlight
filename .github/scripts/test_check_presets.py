@@ -15,10 +15,18 @@ FILES = ["gitleaks.toml", "nextest.toml", "renovate.json"]
 
 
 class Presets(unittest.TestCase):
-    def test_gitleaks_extends_its_own_rules_and_allows_the_fixtures_alone(self):
-        config = tomllib.loads((PRESETS / "gitleaks.toml").read_text())
-        self.assertEqual(config["extend"], {"useDefault": True})
-        self.assertEqual([allowed["paths"] for allowed in config["allowlists"]], [["(^|/)fixtures/"]])
+    def test_gitleaks_extends_its_own_rules_and_allows_nothing(self):
+        text = (PRESETS / "gitleaks.toml").read_text()
+        self.assertEqual(tomllib.loads(text), {"extend": {"useDefault": True}})
+        # What a project allows it writes in its own file, as the preset
+        # shows: each allowlist narrow, and with its reason.
+        shown = "\n".join(line.removeprefix("#   ") for line in text.splitlines() if line.startswith("#   "))
+        example = tomllib.loads(shown)
+        self.assertTrue(example["extend"]["path"].endswith("/gitleaks.toml"))
+        for allowed in example["allowlists"]:
+            self.assertGreaterEqual(len(allowed["description"].split()), 5)
+            self.assertEqual(allowed["condition"], "AND")
+            self.assertTrue(allowed["paths"] and allowed["regexes"] and allowed["targetRules"])
 
     def test_nextest_holds_the_profiles_the_kit_asks_for_as_lunarlight_does(self):
         preset = tomllib.loads((PRESETS / "nextest.toml").read_text())["profile"]

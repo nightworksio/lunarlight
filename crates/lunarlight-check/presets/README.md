@@ -8,8 +8,10 @@ own do. The same files are the npm package
 Lunarlight package.
 
 - `gitleaks.toml`: gitleaks' own rules over every commit, and nothing
-  allowed but a fixtures directory. Extend it with `[extend] path =` and
-  the file's place in `node_modules/` or `vendor/`.
+  allowed. Extend it with `[extend] path =` and the file's place in
+  `node_modules/` or `vendor/`. What the project must allow goes in its
+  own file, each `[[allowlists]]` as narrow as its path, rule and value
+  allow, its `description` saying why it is no secret.
 - `nextest.toml`: the `ci` and `mutants` profiles the kit's tiers ask
   for. Copy the ones the project runs into its `.config/nextest.toml`,
   since nextest reads one file.
