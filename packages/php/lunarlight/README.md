@@ -1,10 +1,10 @@
 # nightworksio/lunarlight
 
 The classes of `ext-lunarlight`, the PHP extension that carries Lunarlight's
-engines, declared for an analysis and for an editor. PHP has Lunarlight
-through the extension alone: this package holds no code that runs, and
-requires the extension at its own version, so the classes it declares are
-the ones PHP loads.
+engines, declared for an analysis and for an editor, and the adapters that
+hand them to a framework. PHP has Lunarlight through the extension alone:
+this package holds no engine, and requires the extension at its own
+version, so the classes it declares are the ones PHP loads.
 
 ```sh
 pie install nightworksio/ext-lunarlight
@@ -57,6 +57,24 @@ properties, and each method's parameters, which may be left out and which
 are a `SensitiveParameter`. A class the extension registers and no stub
 declares fails it, and so does a stub that declares a class of another
 component.
+
+## Adapters
+
+A class of the extension cannot implement an interface that only a
+framework declares, so what does is PHP, here, over the extension's
+classes. Each framework is a suggestion of the package, and an adapter is
+loaded only where its class is named.
+
+- `Lunarlight\Redact\Monolog\RedactingProcessor` removes credentials from
+  every record of a Monolog logger, its message, its context and what other
+  processors added, by the `Redactor` it is given.
+- `Lunarlight\Redact\Laravel\RedactServiceProvider` redacts every log
+  channel of a Laravel application, by the `Redactor` the application binds,
+  through `Lunarlight\Redact\Laravel\RedactsLogs`, a channel's `tap`. It is
+  not discovered, so requiring the package changes no log.
+
+The adapters' tests run with the extension loaded and the frameworks the
+package's `composer.lock` names.
 
 ## PHPStan
 

@@ -6,10 +6,14 @@
 # package of this repository is among them, so its tests load nothing but
 # the extension and what they test it with.
 #
-# usage: tools.sh
+# Given a directory, it installs that one's instead: packages/php/lunarlight,
+# whose adapters are tested with the frameworks they adapt to, which the
+# extension's own tests have no use for.
+#
+# usage: tools.sh [<directory>]
 set -euo pipefail
 
-here="$(cd "$(dirname "$0")" && pwd)"
+here="$(cd "${1:-$(dirname "$0")}" && pwd)"
 installed="${here}/vendor/composer/installed.json"
 if [[ ! -f "$installed" || "${here}/composer.lock" -nt "$installed" ]]; then
   composer --working-dir="$here" install --no-interaction --no-progress --quiet >&2

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The tests of the adapters, run by PHP with ext-lunarlight loaded: bindings/php/vectors.sh. -->
+<phpunit bootstrap="vendor/autoload.php" cacheDirectory="build/phpunit"
+         beStrictAboutOutputDuringTests="true" failOnEmptyTestSuite="true" failOnRisky="true"
+         failOnWarning="true" failOnDeprecation="true" failOnNotice="true" failOnSkipped="true">
+  <php>
+    <ini name="error_reporting" value="-1"/>
+    <ini name="zend.assertions" value="1"/>
+  </php>
+  <testsuites>
+    <testsuite name="adapters">
+      <directory>tests</directory>
+    </testsuite>
+  </testsuites>
+</phpunit>

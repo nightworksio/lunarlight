@@ -1,0 +1,15 @@
+# The analysis of the adapters and their tests, which read the extension's classes from the
+# stubs, as an editor does.
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+    - extension.neon
+parameters:
+    level: max
+    phpVersion: 80400
+    tmpDir: build/phpstan
+    paths:
+        - src
+        - tests
+    treatPhpDocTypesAsCertain: false

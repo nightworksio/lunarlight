@@ -1,0 +1,3 @@
+# What Composer installs for the adapters' tests, and what the tests and their tools write.
+/vendor/
+/build/

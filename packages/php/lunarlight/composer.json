@@ -9,9 +9,41 @@
     "ext-lunarlight": "0.0.0",
     "psr/clock": "^1.0"
   },
+  "require-dev": {
+    "illuminate/config": "^13.0",
+    "illuminate/container": "^13.0",
+    "illuminate/log": "^13.0",
+    "monolog/monolog": "^3.9",
+    "phpstan/phpstan": "^2.1",
+    "phpstan/phpstan-phpunit": "^2.1",
+    "phpstan/phpstan-strict-rules": "^2.1",
+    "phpunit/phpunit": "^13.0"
+  },
+  "suggest": {
+    "illuminate/log": "To redact a Laravel log channel",
+    "monolog/monolog": "To redact every record of a logger"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Redact\\Laravel\\": "src/Redact/Laravel/",
+      "Lunarlight\\Redact\\Monolog\\": "src/Redact/Monolog/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Package\\Tests\\": "tests/"
+    }
+  },
   "extra": {
     "phpstan": {
       "includes": ["extension.neon"]
     }
+  },
+  "config": {
+    "platform": {
+      "php": "8.4.1",
+      "ext-lunarlight": "0.0.0"
+    },
+    "sort-packages": true
   }
 }

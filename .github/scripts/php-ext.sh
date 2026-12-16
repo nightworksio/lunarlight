@@ -16,7 +16,9 @@
 # packages/php/lunarlight, with the tools bindings/php/tests/tools.sh
 # installs (Composer): php-cs-fixer by tests/format.php, the width of a
 # line, and PHPStan by tests/phpstan.neon, which reads the classes the tests
-# use from the stubs.
+# use from the stubs. analyse reads the package's adapters and their tests
+# too, by its phpstan.neon, with the frameworks they adapt to, which
+# tools.sh installs from the package's own composer.lock.
 #
 # features is clippy once without the extension's features and once with
 # each alone, by cargo hack, so a component or a part a build takes alone
@@ -68,6 +70,8 @@ step() {
     analyse)
       tools="$(bindings/php/tests/tools.sh)"
       php "${tools}/phpstan" analyse --configuration=bindings/php/tests/phpstan.neon --memory-limit=1G --no-progress
+      adapters="$(bindings/php/tests/tools.sh packages/php/lunarlight)"
+      php "${adapters}/phpstan" analyse --configuration=packages/php/lunarlight/phpstan.neon --memory-limit=1G --no-progress
       ;;
     # The default features, which are every component, and all of them, so a
     # feature the default leaves out is read too.

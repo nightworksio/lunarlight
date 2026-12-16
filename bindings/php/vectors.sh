@@ -11,9 +11,12 @@
 # tests of the group `slow`, which take minutes where the others take a
 # moment, are left out, and with `--slow` they are run alone, so that a run
 # for each mutant can leave them out: what they hold a quick test holds too.
+# Beside the quick tests run those of nightworksio/lunarlight's adapters,
+# with the frameworks they adapt to, which tests/tools.sh installs from the
+# package's composer.lock.
 #
 # It needs what library.sh needs: PHP 8.4 or later with php-config, and
-# libclang.
+# libclang; and Composer.
 #
 # usage: vectors.sh [--slow]
 set -euo pipefail
@@ -79,3 +82,11 @@ cat > "${build}/phpunit.xml" <<XML
 </phpunit>
 XML
 php -d "extension=${library}" "${tools}/phpunit" -c "${build}/phpunit.xml" "${picked[@]}"
+
+# The adapters of nightworksio/lunarlight, with the frameworks they adapt to,
+# over the same library. They are quick, so they run beside the quick tests.
+if [[ "${1:-}" == "" ]]; then
+  package="${PWD}/packages/php/lunarlight"
+  adapters="$(bindings/php/tests/tools.sh "$package")"
+  php -d "extension=${library}" "${adapters}/phpunit" -c "${package}/phpunit.xml.dist"
+fi
