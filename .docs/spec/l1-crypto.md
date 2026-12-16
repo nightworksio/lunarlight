@@ -321,8 +321,8 @@ and its implementations; the other values are in [L1 values](l1.md) and
   validated module. Both build C of their own: AWS-LC's for no wasm32
   target, so it is an adapter and no core crate, and ring's for
   `wasm32-wasip1` and `wasm32-wasip2` too, so `Ring` signs in a WASI
-  component as in a native process. A `Ring` is a `Random` as well, whose
-  every draw is the source it is made with.
+  component as in a native process. `Ring`, `AwsLc` and `RustCrypto` are
+  each a `Random` as well, whose every draw is the source it is made with.
   What neither library carries out, ECDSA over the other curve's hash and
   ML-DSA, it hands to `crypto-rustcrypto`; it checks Ed25519 as strictly as
   that does, refusing a point of small order or not written canonically
