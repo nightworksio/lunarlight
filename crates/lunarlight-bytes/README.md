@@ -5,12 +5,13 @@ big-endian, each read taking what it names or nothing.
 
 An authenticator's data, a TPM's structures, a coded body's header and a
 sealed box are each a run of fields: a fixed number of bytes, a number
-written big-endian, or a field whose length is written before it. Each
-is read from bytes another party chose, so a read that runs past the end
-must be refused, and a length the bytes only claim must not be trusted
-beyond what is left. A `Reader` reads them that way: each read takes
-the bytes it names, or is refused and takes nothing, so a structure cut
-short is refused by the read that runs out, and by nothing else.
+written big-endian, or a field whose length is written before it.
+
+Each is read from bytes another party chose, so a read that runs past the
+end must be refused, and a length the bytes only claim must not be
+trusted beyond what is left. A `Reader` reads them that way: each read
+takes the bytes it names, or is refused and takes nothing, so a structure
+cut short is refused by the read that runs out, and by nothing else.
 
 ```rust
 use lunarlight_bytes::{Error, Reader};
@@ -45,7 +46,7 @@ them.
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../../../../NOTICE.md) says why.
