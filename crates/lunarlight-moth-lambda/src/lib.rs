@@ -88,24 +88,28 @@
 //!
 //! An application declares its jobs with `App::schedule`, and the core
 //! keeps no clock: on Lambda, a job is started by the `EventBridge` rule of
-//! its name, after a prefix where [`Lambda::rules`] gives one. The rule's
-//! schedule is written from the job's when it is deployed, its target is
-//! the function, and its event is the one `EventBridge` sends for a
-//! schedule; [`Lambda::rule_names`] names each rule. The job is fired for
-//! the instant the event says the rule fired at, and a job that fails
-//! fails its invocation, which Lambda tries again as it does any it was
-//! not waited for.
+//! its name, after a prefix where [`Lambda::rules`] gives one.
+//!
+//! The rule's schedule is written from the job's when it is deployed, its
+//! target is the function, and its event is the one `EventBridge` sends for
+//! a schedule; [`Lambda::rule_names`] names each rule.
+//!
+//! The job is fired for the instant the event says the rule fired at, and a
+//! job that fails fails its invocation, which Lambda tries again as it does
+//! any it was not waited for.
 //!
 //! # The runtime
 //!
-//! A host crate is where a runtime lives. Lambda hands a function's process
-//! one invocation at a time, so [`serve`] runs on one thread of a runtime
-//! of tokio's, which drives the requests of `egress-reqwest`'s clients: one
-//! for the runtime API, which allows the internal address it is at and
-//! which no URL of the application's is sent through, and one for the
-//! application, held to the policy it gives. Everything else is the kit's
-//! and runs without one, so each part is tested by stepping the runtime
-//! through answers a test scripted.
+//! A host crate is where a runtime lives.
+//!
+//! Lambda hands a function's process one invocation at a time, so [`serve`]
+//! runs on one thread of a runtime of tokio's, which drives the requests of
+//! `egress-reqwest`'s clients: one for the runtime API, which allows the
+//! internal address it is at and which no URL of the application's is sent
+//! through, and one for the application, held to the policy it gives.
+//!
+//! Everything else is the kit's and runs without one, so each part is
+//! tested by stepping the runtime through answers a test scripted.
 //!
 //! # What is not here
 //!
