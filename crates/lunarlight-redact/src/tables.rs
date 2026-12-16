@@ -3,8 +3,9 @@
 //! under the name of its constant: the words of a key, the shapes that ship,
 //! what a segment of a URL's path is written with, the parts of a private
 //! key's block, the bounds of a line, what a line is made of to slow a
-//! rule down, how long values learned are held and how many are many, and
-//! which names a marker shows.
+//! rule down, how long values learned are held and how many are many,
+//! which names a marker shows, and what a reference's name is and what
+//! goes on a value handed.
 
 use std::str;
 
@@ -25,6 +26,7 @@ use crate::keys::{
 use crate::rules::{LONGEST_SHOWN_NAME, READINGS, SHOWN_NAME_SIGNS};
 use crate::scan::LOOK;
 use crate::shape::{ESCAPED, RANDOM, SEGMENT, SHAPES, SLASH};
+use crate::spared::{GLUED, GLUED_AFTER, LONGEST_REFERENCE, LONGEST_WORD, NAMED_MARKER};
 use crate::stream::LONGEST;
 use crate::testing::PARTS;
 use crate::{Learned, MOST_LAYERS};
@@ -42,6 +44,8 @@ fn the_tables_are_the_constants() {
         "BODY_START": BODY_START,
         "CREDENTIALS": CREDENTIALS,
         "ESCAPED": ESCAPED,
+        "GLUED": GLUED,
+        "GLUED_AFTER": GLUED_AFTER,
         "CREDENTIAL_ENDINGS": CREDENTIAL_ENDINGS,
         "CREDENTIAL_LAST_WORDS": CREDENTIAL_LAST_WORDS,
         "CROWDED": Learned::CROWDED,
@@ -52,6 +56,8 @@ fn the_tables_are_the_constants() {
         "LONGEST": LONGEST,
         "LONGEST_EDGE": LONGEST_EDGE,
         "LONGEST_NAME": LONGEST_NAME,
+        "LONGEST_REFERENCE": LONGEST_REFERENCE,
+        "LONGEST_WORD": LONGEST_WORD,
         "LOOK": LOOK,
         "MARGIN_SECONDS": Learned::MARGIN.as_secs(),
         "MOST_LAYERS": MOST_LAYERS,
@@ -59,6 +65,7 @@ fn the_tables_are_the_constants() {
     let more = json!({
         "LONGEST_SHOWN_NAME": LONGEST_SHOWN_NAME,
         "NAME": NAME,
+        "NAMED_MARKER": NAMED_MARKER,
         "NESTED": NESTED,
         "NEXT": NEXT,
         "ONE_WORD": ONE_WORD,

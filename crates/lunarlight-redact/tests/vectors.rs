@@ -71,8 +71,20 @@ mod runner {
         }
     }
 
+    /// The redactor `rules` make, handing the values they hand.
     fn redactor(rules: &Value) -> Result<Redactor, RuleError> {
-        builder(rules)?.build()
+        let redactor = builder(rules)?.build()?;
+        match rules.get("handed") {
+            Some(handed) => {
+                let handed: Vec<Secret<String>> = described::texts(handed)
+                    .unwrap()
+                    .into_iter()
+                    .map(Secret::new)
+                    .collect();
+                redactor.handing(&handed)
+            }
+            None => Ok(redactor),
+        }
     }
 
     fn builder(rules: &Value) -> Result<Builder, RuleError> {
@@ -85,6 +97,9 @@ mod runner {
                 "keys" => builder.keys(keys(given)),
                 "shapes" => builder.shapes(each().map(shape).collect::<Result<_, _>>()?),
                 "known" => builder.known(each().map(known).collect()),
+                "references" => builder.references(keys(given)),
+                // A redactor is handed them once it is made.
+                "handed" => builder,
                 other => panic!("{other} is no rule"),
             };
         }

@@ -12,7 +12,7 @@ fn found(line: &str) -> Vec<&str> {
     ]);
     Fields::new()
         .unwrap()
-        .found(line.as_bytes(), &keys)
+        .found(line.as_bytes(), &keys, None)
         .0
         .into_iter()
         .map(|(_, range)| &line[range])

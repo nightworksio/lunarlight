@@ -135,6 +135,8 @@
   ],
   "ESCAPED": "\\.+*?()|[]{}^$",
   "FULL": 40,
+  "GLUED": "%+-./:@_~",
+  "GLUED_AFTER": "%+-./:=@_~",
   "HEADER": "(?:^|[ \\t])(?:Proc-Type|DEK-Info|Version|Comment): ",
   "LOGINS": [
     "-u",
@@ -145,11 +147,14 @@
   "LONGEST": 65536,
   "LONGEST_EDGE": 56,
   "LONGEST_NAME": 64,
+  "LONGEST_REFERENCE": 64,
   "LONGEST_SHOWN_NAME": 64,
+  "LONGEST_WORD": 15,
   "LOOK": 128,
   "MARGIN_SECONDS": 600,
   "MOST_LAYERS": 3,
   "NAME": "private_key",
+  "NAMED_MARKER": "\\[REDACTED:([A-Z0-9_]{1,64})\\]",
   "NESTED": "^[\\[{][\\[{ \\t]*(?:\\\\*[\"']|:?[A-Za-z0-9_.-]+[:=])",
   "NEXT": "^[A-Za-z0-9_.-]+=[^= \\t]",
   "ONE_WORD": [

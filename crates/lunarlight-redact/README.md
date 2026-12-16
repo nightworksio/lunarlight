@@ -68,7 +68,10 @@ What it leaves:
   `_`, where it reads as part of an amount or a name;
 - a key with no prefix of its own, as Cloudflare's from before 2026;
 - a secret in a URL's path that no shape knows, where the caller has not
-  named the segment before it with `Shape::segment_after`.
+  named the segment before it with `Shape::segment_after`;
+- under a key the caller names with `Builder::references`, a value
+  written as a name is (`CORRECTHORSE`), and a value handed to
+  `Redactor::handing` where it stands alone, as the caller asked.
 
 What it takes and need not:
 
@@ -83,6 +86,24 @@ What it takes and need not:
 - a number of nine digits on its own that passes the 11-test, as about one
   in eleven do, and a country's two letters, two digits and the length of
   its IBAN in capitals that pass mod 97, as one in 97 do.
+
+## Names, and values shown on purpose
+
+A text that tells a person how to set a secret up names it, and a
+program sometimes hands a person a value it made for them. Keys and
+shapes take both, as they cannot tell a name from a value, or a value
+given away from one that leaked. So the caller says which, and nothing
+is left on a guess:
+
+- **references** (`Builder::references`): a name under a key the
+  caller names (`secret = "NAME"`), and a marker that names a secret
+  (`Authorization: Bearer [REDACTED:NAME]`), are left where the name has
+  a form no random value takes: words of capitals and digits joined by
+  `_`. Every other value under such a key goes as it would, and a known
+  value goes within a name too;
+- **values handed** (`Redactor::handing`): exact values, a token made
+  for a person or a link signed for them, are left where each stands
+  alone, and go where they are glued to more.
 
 ## Beside the redactor
 

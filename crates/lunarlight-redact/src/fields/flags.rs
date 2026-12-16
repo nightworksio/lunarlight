@@ -5,6 +5,7 @@ use std::ops::Range;
 use super::{Fields, Found, SHORTEST_PASSWORD, is_one_of, is_word, position};
 use crate::keys::Keys;
 use crate::scan::{self, is_space};
+use crate::spared;
 
 /// Flags that take a user and a password, `name:password`.
 pub(crate) const LOGINS: &[&str] = &["-u", "-U", "--user", "--proxy-user"];
@@ -41,16 +42,24 @@ pub(super) struct Flags<'l> {
     fields: &'l Fields,
     line: &'l [u8],
     keys: &'l Keys,
+    /// The keys under which a name is a reference, where they are read.
+    references: Option<&'l Keys>,
     /// Once a flag has made them matter.
     commands: Option<Commands>,
 }
 
 impl<'l> Flags<'l> {
-    pub(super) fn new(fields: &'l Fields, line: &'l [u8], keys: &'l Keys) -> Self {
+    pub(super) fn new(
+        fields: &'l Fields,
+        line: &'l [u8],
+        keys: &'l Keys,
+        references: Option<&'l Keys>,
+    ) -> Self {
         Self {
             fields,
             line,
             keys,
+            references,
             commands: None,
         }
     }
@@ -65,8 +74,15 @@ impl<'l> Flags<'l> {
         let end = scan::run(from, |byte| is_word(byte) && !b"=,".contains(&byte));
         let flag = from.get(..end)?;
         // A key is compared without its dashes.
-        if let Some((key, _)) = position(flag, 0, self.keys) {
-            return self.named(at.saturating_add(end)).map(|value| (key, value));
+        if let Some((key, name)) = position(flag, 0, self.keys) {
+            let named = |value: &Range<usize>| {
+                let value = self.line.get(value.clone()).unwrap_or_default();
+                spared::named(self.references, name, value)
+            };
+            return self
+                .named(at.saturating_add(end))
+                .filter(|value| !named(value))
+                .map(|value| (key, value));
         }
         let attached = flag.get(..2)?;
         let value = if is_one_of(LOGINS, flag) {

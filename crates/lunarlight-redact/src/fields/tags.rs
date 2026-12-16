@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::{Fields, Found, is_name, is_word, position};
 use crate::keys::Keys;
-use crate::scan;
+use crate::{scan, spared};
 
 /// The elements of one line that are named for a key and have not ended.
 ///
@@ -28,6 +28,7 @@ impl Tags {
         line: &[u8],
         at: usize,
         keys: &Keys,
+        references: Option<&Keys>,
     ) -> Option<Found> {
         self.last = None;
         let tag = line.get(at.saturating_add(1)..)?;
@@ -40,12 +41,13 @@ impl Tags {
             start = end.saturating_add(1);
             end = start.saturating_add(scan::run(name.get(start..)?, is_name));
         }
-        let (key, _) = position(name.get(start..end)?, 0, keys)?;
+        let (key, named) = position(name.get(start..end)?, 0, keys)?;
         if slash > 0 {
             let start = self.started.remove(&key)?;
             let value = line.get(start..at)?;
             fields.real(value, 0..value.len())?;
-            return (!value.trim_ascii().is_empty()).then_some((key, start..at));
+            let shown = value.trim_ascii().is_empty() || spared::named(references, named, value);
+            return (!shown).then_some((key, start..at));
         }
         let close = end.saturating_add(scan::run(name.get(end..)?, |byte| {
             !matches!(byte, b'<' | b'>')

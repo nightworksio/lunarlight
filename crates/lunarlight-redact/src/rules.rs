@@ -13,6 +13,7 @@ use crate::keys::Keys;
 use crate::report::Report;
 use crate::scan;
 use crate::shape::Shape;
+use crate::spared::{self, Spared};
 use crate::taken::{Mark, Places, Shown};
 
 /// The order of the rule for a line too long to be read whole. Before every
@@ -130,7 +131,9 @@ impl Carried {
 /// everything in it. Few texts need a second.
 pub(crate) const READINGS: usize = 8;
 
-/// The rules: the marker, the known values, the keys and the shapes.
+/// The rules: the marker, the known values, the keys and the shapes, and
+/// what is spared them.
+#[derive(Clone)]
 pub(crate) struct Rules {
     marker: String,
     /// The markers that name a known value, each once, where they are
@@ -148,8 +151,13 @@ pub(crate) struct Rules {
     /// What a report calls each rule, by its order.
     names: Vec<String>,
     /// How many bytes at the end of an unfinished text may belong to a known
-    /// value, or to a marker that keeps one from counting.
+    /// value, or to a marker that keeps one from counting, where a text is
+    /// read by its bytes; and where it is read by its lines, and only a value
+    /// of several lines can lie across the end of one.
     reach: usize,
+    reach_lines: usize,
+    /// The references and the values handed, which no key or shape takes.
+    spared: Spared,
 }
 
 /// The names of the rules and no value: the automaton is made of the values.
@@ -158,6 +166,7 @@ impl fmt::Debug for Rules {
         f.debug_struct("Rules")
             .field("marker", &self.marker)
             .field("rules", &self.names)
+            .field("spared", &self.spared)
             .finish_non_exhaustive()
     }
 }
@@ -165,7 +174,8 @@ impl fmt::Debug for Rules {
 impl Rules {
     /// The rules over `known`, `keys` and `shapes`, writing `marker`, and
     /// for a known value of a name that is shown, where they are known
-    /// `by_name`, the marker that names it.
+    /// `by_name`, the marker that names it. A name under one of `references`
+    /// says where a secret lives, where they are given.
     ///
     /// A blank value is left out, as a credential that was never set: looked
     /// for, it would be found between every two letters.
@@ -175,6 +185,7 @@ impl Rules {
         by_name: bool,
         keys: Keys,
         shapes: Vec<Shape>,
+        references: Option<Keys>,
     ) -> Result<Self, RuleError> {
         if !stands_alone(marker) {
             return Err(RuleError::Marker {
@@ -201,15 +212,18 @@ impl Rules {
             .chain(keys.written().map(|entry| format!("key:{entry}")))
             .chain(shapes.iter().map(|shape| format!("shape:{}", shape.name())))
             .collect();
-        // With shapes or keys, a stream lets go at the end of a line, and only a value
-        // of several lines can lie across one. A named marker is as much a wall
-        // as the marker is.
+        // A stream that reads by lines lets go at the end of one, and only a
+        // value of several lines can lie across one. A named marker is as much
+        // a wall as the marker is.
         let longest = walls.iter().map(String::len).fold(marker.len(), usize::max);
-        let reach = values()
-            .filter(|value| (shapes.is_empty() && keys.is_empty()) || line_end(value).is_some())
-            .map(|value| value.len().saturating_add(longest))
-            .max()
-            .unwrap_or_default();
+        let reach = |lines: bool| {
+            values()
+                .filter(|value| !lines || line_end(value).is_some())
+                .map(|value| value.len().saturating_add(longest))
+                .max()
+                .unwrap_or_default()
+        };
+        let (reach, reach_lines) = (reach(false), reach(true));
         let patterns = std::iter::once(marker.as_bytes())
             .chain(values())
             .chain(walls.iter().map(String::as_bytes));
@@ -224,7 +238,34 @@ impl Rules {
             shapes,
             names,
             reach,
+            reach_lines,
+            spared: Spared::new(references),
         })
+    }
+
+    /// The same rules, leaving `handed` where each stands alone, and no
+    /// other value handed.
+    pub(crate) fn handing(&self, handed: &[Secret<String>]) -> Result<Self, RuleError> {
+        Ok(Self {
+            spared: self.spared.handing(handed)?,
+            ..self.clone()
+        })
+    }
+
+    /// Whether `value`, under `key` in a document, is left whole by the
+    /// key's rule, as it is spared.
+    pub(crate) fn spares(&self, key: &str, value: &str) -> bool {
+        self.spared.spares(key, value)
+    }
+
+    /// How many bytes at the end of an unfinished text may belong to a known
+    /// value, as it is read.
+    fn reach(&self) -> usize {
+        if self.by_line() {
+            self.reach_lines
+        } else {
+            self.reach
+        }
     }
 
     pub(crate) fn marker(&self) -> &str {
@@ -292,7 +333,7 @@ impl Rules {
     /// How much to keep of the end of a line that is too long: what may begin a
     /// known value, or the edge of a private key.
     pub(crate) fn kept(&self) -> usize {
-        self.reach.max(LONGEST_EDGE)
+        self.reach().max(LONGEST_EDGE)
     }
 
     /// Changes what is `carried` for `text`, which is of a line too long to be
@@ -304,9 +345,12 @@ impl Rules {
     }
 
     /// Whether a line is read whole or not at all, which is so when there are
-    /// shapes or keys: a pattern has no length to hold back.
+    /// shapes or keys, as a pattern has no length to hold back, and when
+    /// values are handed, as whether one stands alone is said by the bytes
+    /// on either side of it, and a line's start has none before it however
+    /// the text was cut.
     pub(crate) fn by_line(&self) -> bool {
-        !(self.shapes.is_empty() && self.keys.is_empty())
+        !(self.shapes.is_empty() && self.keys.is_empty()) || self.spared.hands()
     }
 
     /// How much of an unfinished `text` no later text can change the answer
@@ -314,7 +358,7 @@ impl Rules {
     /// at, and its last break is just before `broken`, so that a long last line
     /// is not looked through again for each piece of it.
     pub(crate) fn settled(&self, text: &[u8], ended: usize, broken: usize) -> usize {
-        let seen = text.len().saturating_sub(self.reach);
+        let seen = text.len().saturating_sub(self.reach());
         if self.by_line() {
             if broken <= seen {
                 return if broken > ended { broken } else { 0 };
@@ -374,8 +418,24 @@ impl Rules {
             }
             self.read(text, from..until, carried, unread, &mut spans);
         }
+        self.spare(text, &mut spans);
         spans.extend(markers);
         spans
+    }
+
+    /// Leaves out of `spans` what is within a value handed that stands alone
+    /// in `text`, and what a key or a shape took within a marker that names a
+    /// secret. A known value is a secret beside a name, so only a value
+    /// handed spares one.
+    fn spare(&self, text: &[u8], spans: &mut Vec<Span>) {
+        let handed = spared::Places::new(self.spared.handed_in(text));
+        let named = spared::Places::new(self.spared.names(text));
+        let first_key = self.first_key();
+        spans.retain(|span| {
+            span.order == OVERLONG
+                || !(handed.hold(&span.range)
+                    || (span.order >= first_key && named.hold(&span.range)))
+        });
     }
 
     /// Where a text is cut instead of at `at`, if that is within a marker among
@@ -512,7 +572,9 @@ impl Rules {
         // and a line of nothing but keys would be read once for every key.
         let ended = given.get(line.end).is_none_or(|byte| breaks(*byte));
         let readable = if ended { trimmed(text) } else { text };
-        let (mut found, below) = self.fields.found(readable, &self.keys);
+        let (mut found, below) = self
+            .fields
+            .found(readable, &self.keys, self.spared.references());
         if let Some(value) = carried.below {
             match value.part(readable) {
                 Some(part) if part.is_empty() => {}

@@ -2,7 +2,7 @@ use super::*;
 use crate::testing::{joined, known, pairs};
 
 fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
-    Rules::new("[X]", &known(values), false, Keys::none(), shapes).unwrap()
+    Rules::new("[X]", &known(values), false, Keys::none(), shapes, None).unwrap()
 }
 
 fn redacted(rules: &Rules, text: &str) -> (String, Report) {
@@ -22,7 +22,7 @@ fn shape(name: &str, pattern: &str) -> Shape {
 fn a_marker_must_be_told_from_what_is_around_it() {
     for marker in ["", " ", "***", "a\nb", "a\rb", "xyx", "abcab"] {
         assert_eq!(
-            Rules::new(marker, &[], false, Keys::none(), Vec::new()).unwrap_err(),
+            Rules::new(marker, &[], false, Keys::none(), Vec::new(), None).unwrap_err(),
             RuleError::Marker {
                 marker: marker.to_owned()
             }
@@ -30,7 +30,7 @@ fn a_marker_must_be_told_from_what_is_around_it() {
     }
     for marker in ["[REDACTED]", "(set, not shown)", "*", "aab"] {
         assert_eq!(
-            Rules::new(marker, &[], false, Keys::none(), Vec::new())
+            Rules::new(marker, &[], false, Keys::none(), Vec::new(), None)
                 .unwrap()
                 .marker(),
             marker
@@ -78,12 +78,13 @@ fn a_known_value_is_reported_by_its_name() {
         false,
         Keys::none(),
         Vec::new(),
+        None,
     )
     .unwrap();
     assert_eq!(redacted(&rules, "abc").1.count("known:SMTP"), 1);
     assert_eq!(
         format!("{rules:?}"),
-        r#"Rules { marker: "[X]", rules: ["overlong", "", "known:SMTP"], .. }"#
+        r#"Rules { marker: "[X]", rules: ["overlong", "", "known:SMTP"], spared: Spared { references: None, handed: 0, .. }, .. }"#
     );
 }
 
@@ -119,15 +120,21 @@ fn what_a_marker_uncovers_is_removed_too() {
 fn a_blank_value_is_not_looked_for() {
     let rules = rules(&["", " ", "\n"], Vec::new());
     assert_eq!(redacted(&rules, "a b\n").0, "a b\n");
-    assert_eq!(rules.reach, 0);
+    assert_eq!(rules.reach(), 0);
 }
 
 #[test]
 fn the_reach_is_the_longest_value_that_can_lie_across_a_cut() {
-    assert_eq!(rules(&["abcd", "ab"], Vec::new()).reach, 7);
+    assert_eq!(rules(&["abcd", "ab"], Vec::new()).reach(), 7);
     let shapes = || vec![shape("a", "a")];
-    assert_eq!(rules(&["abcd", "ab"], shapes()).reach, 0);
-    assert_eq!(rules(&["abcdef", "a\nb"], shapes()).reach, 6);
+    assert_eq!(rules(&["abcd", "ab"], shapes()).reach(), 0);
+    assert_eq!(rules(&["abcdef", "a\nb"], shapes()).reach(), 6);
+    // A value handed has a stream read by lines, as a shape has it.
+    let handed = rules(&["abcd", "a\nb"], Vec::new());
+    assert_eq!(handed.reach(), 7);
+    let handed = handed.handing(&known(&["x"])).unwrap();
+    assert_eq!(handed.reach(), 6);
+    assert!(handed.by_line());
 }
 
 #[test]
@@ -257,6 +264,7 @@ fn the_text_with_a_marker_for_each_range_taken_is_the_redacted_text() {
         false,
         Keys::credentials(),
         Shape::standard().unwrap(),
+        None,
     )
     .unwrap();
     for part in pairs() {

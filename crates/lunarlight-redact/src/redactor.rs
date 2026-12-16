@@ -32,6 +32,7 @@ pub struct Builder {
     keys: Keys,
     shapes: Option<Vec<Shape>>,
     known: Vec<Secret<String>>,
+    references: Option<Keys>,
 }
 
 impl Default for Builder {
@@ -80,6 +81,35 @@ impl Builder {
         self
     }
 
+    /// Leaves where a secret lives: a name under one of `keys`, and a marker
+    /// that names a secret, as `[REDACTED:NAME]`, where it stands alone. A
+    /// text that tells a person how to set a secret up names it, as
+    /// `secret = "NAME"`, and one that shows a request the secrets of which
+    /// are withheld writes `Authorization: Bearer [REDACTED:NAME]`.
+    ///
+    /// A name is told from a value by its form alone, which no random value
+    /// takes: words of capitals, each with digits after it or none, or of
+    /// digits, joined by `_` and beginning with a capital, a word at most 15
+    /// long and the name at most 64 (`HERALD_TOKEN`, `S3_KEY`). What else is
+    /// under one of `keys` goes as it would, and so does a marker with
+    /// anything but such a name in it, or glued to what is around it, as
+    /// `[REDACTED:A]x9` is the end of a value. A scheme before a marker,
+    /// `Bearer` and the others that take one word, is left with it.
+    ///
+    /// Name only the keys whose value is a name in what is redacted:
+    /// `secret` where a configuration writes `{ secret = "NAME" }`. Under
+    /// one, a password written in capitals would be left as a name is. A
+    /// known value is removed wherever it is, also as a name, and every
+    /// shape is still looked for.
+    ///
+    /// Leaves none unless this is called. With no keys, markers alone are
+    /// left.
+    #[must_use]
+    pub fn references(mut self, keys: Keys) -> Self {
+        self.references = Some(keys);
+        self
+    }
+
     /// Removes what has one of `shapes`, and no other shape.
     #[must_use]
     pub fn shapes(mut self, shapes: Vec<Shape>) -> Self {
@@ -118,6 +148,7 @@ impl Builder {
                 self.named_known,
                 self.keys.clone(),
                 shapes,
+                self.references.clone(),
             )?),
         })
     }
@@ -142,7 +173,37 @@ impl Redactor {
             keys: Keys::credentials().and(Keys::private_content()),
             shapes: None,
             known: Vec::new(),
+            references: None,
         }
+    }
+
+    /// The same redactor, leaving each of `handed` where it stands alone:
+    /// values the caller shows a person on purpose, a token made for them or
+    /// a link signed for them, which a key, a shape or a known value would
+    /// take. None that this redactor left before is left.
+    ///
+    /// Each is matched as it is written, never by a pattern, and left only
+    /// where it stands alone: with no letter, digit or sign that goes on a
+    /// value (`%+-./:@_~`, and `=` after it) on either side. Where it is
+    /// glued to more, it is part of another value and goes as that goes.
+    /// What a rule takes within it is left, with the scheme of a header
+    /// before it (`Bearer`). What a rule takes that reaches past it goes
+    /// whole.
+    ///
+    /// A blank value is left out, and so is one of several lines. With a
+    /// value handed, a [`Stream`] holds back the line that has not ended, as
+    /// it does with keys or shapes.
+    ///
+    /// Building it shares the rules, and looks for the values handed as the
+    /// known values are looked for, so a redactor for one text costs little.
+    ///
+    /// # Errors
+    ///
+    /// [`RuleError::Known`] where the values are too many to look for.
+    pub fn handing(&self, handed: &[Secret<String>]) -> Result<Self, RuleError> {
+        Ok(Self {
+            rules: Arc::new(self.rules.handing(handed)?),
+        })
     }
 
     /// `text` without what its rules match, borrowed where there is nothing to
@@ -353,8 +414,12 @@ impl Redactor {
             .key(name)
             .map(|rule| (rule, name))
             .or_else(|| self.rules.key(&shown).map(|rule| (rule, shown.as_str())))
-            // A setting's value goes whatever it says, as the withholder takes
-            // it; a key of another set keeps a count or a result.
+            // What is spared stays, and is read as text is. A setting's value
+            // goes whatever it says, as the withholder takes it; a key of
+            // another set keeps a count or a result.
+            .filter(|(_, matched)| {
+                !matches!(&value, Value::String(text) if self.rules.spares(matched, text))
+            })
             .filter(|(_, matched)| {
                 self.rules.is_setting(matched)
                     || match &value {

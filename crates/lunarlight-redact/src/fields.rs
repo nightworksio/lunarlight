@@ -30,6 +30,7 @@ use crate::error::RuleError;
 use crate::keys::{self, Keys};
 use crate::scan::{self, LOOK, is_space};
 use crate::shape::{RANDOM, compiled};
+use crate::spared;
 
 pub(crate) mod flags;
 mod tags;
@@ -149,23 +150,29 @@ impl Fields {
     }
 
     /// Where in `line` there is a value under one of `keys`, and which, and the
-    /// key whose value is below the line.
-    pub(crate) fn found(&self, line: &[u8], keys: &Keys) -> (Vec<Found>, Option<Below>) {
+    /// key whose value is below the line. A name under one of `references`
+    /// is no value.
+    pub(crate) fn found(
+        &self,
+        line: &[u8],
+        keys: &Keys,
+        references: Option<&Keys>,
+    ) -> (Vec<Found>, Option<Below>) {
         let mut found = Vec::new();
         let mut below = None;
         let mut answered = 0;
         let mut tags = tags::Tags::default();
-        let mut flags = flags::Flags::new(self, line, keys);
+        let mut flags = flags::Flags::new(self, line, keys, references);
         for (at, byte) in line.iter().enumerate() {
             if *byte == b'<' {
-                found.extend(tags.read(self, line, at, keys));
+                found.extend(tags.read(self, line, at, keys, references));
             }
             // What is written within a value that goes is gone with it.
             if at < answered {
                 continue;
             }
             let value = match byte {
-                b'=' | b':' => match self.separated(line, at, keys) {
+                b'=' | b':' => match self.separated(line, at, keys, references) {
                     Some(Read::Value(value)) => Some(value),
                     Some(Read::Below(value)) => {
                         below = Some(value);
@@ -187,7 +194,13 @@ impl Fields {
 
     /// What is said by the separator at `at`, where the name of a key is before
     /// it.
-    fn separated(&self, line: &[u8], at: usize, keys: &Keys) -> Option<Read> {
+    fn separated(
+        &self,
+        line: &[u8],
+        at: usize,
+        keys: &Keys,
+        references: Option<&Keys>,
+    ) -> Option<Read> {
         let (before, from) = line.split_at_checked(at)?;
         let arrow = from.starts_with(b"=>");
         let assigned = from.starts_with(b"=") && !arrow;
@@ -237,6 +250,10 @@ impl Fields {
         // Asked of a short value only, because what stays is read again by what
         // starts within it.
         let text = rest.get(value.clone())?;
+        // A name under a key of the references says where a secret lives.
+        if spared::named(references, name, text) {
+            return None;
+        }
         // A setting's value goes whatever it says, as the withholder takes it.
         if text.len() <= LOOK
             && !str::from_utf8(name).is_ok_and(|name| keys.is_setting(name))
