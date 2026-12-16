@@ -30,10 +30,10 @@ lunarlight-problem = { workspace = true, optional = true }
 # The address a feed was fetched from, which may carry a credential, as a
 # private feed's often does.
 lunarlight-secret.workspace = true
+# Relative links made whole against their base, as a browser makes them.
+lunarlight-url.workspace = true
 # The XML of RSS and Atom, with HTML's entity names, which feeds are full of.
 lunarlight-xml = { workspace = true, features = ["html"] }
-# Relative links made whole against their base, as a browser makes them.
-url.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.

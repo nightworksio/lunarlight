@@ -11,7 +11,7 @@
 
 use lunarlight_http::base::without_login;
 use lunarlight_secret::SecretText;
-use url::Url;
+use lunarlight_url::{Position, Url};
 
 /// A link as it is written, and the `xml:base` it is within.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,7 +92,7 @@ impl Resolved {
         };
         joined(base, &written.href)
             .filter(|url| matches!(url.scheme(), "http" | "https"))
-            .map(String::from)
+            .map(|url| url.expose_href().to_owned())
     }
 }
 
@@ -115,15 +115,15 @@ fn joined(base: Option<&Url>, href: &str) -> Option<Url> {
 pub(crate) fn document(address: Option<&SecretText>, own: Option<&str>) -> Option<Url> {
     let read = |text: &str| without_login(text.trim()).and_then(|text| Url::parse(&text).ok());
     let address = address.and_then(|address| read(&address.expose()));
-    let mut base = address.or_else(|| own.and_then(read))?;
+    let base = address.or_else(|| own.and_then(read))?;
     // A base with no host, such as `mailto:`, has nothing relative read
     // against it.
-    if base.cannot_be_a_base() {
+    if base.has_opaque_path() {
         return None;
     }
-    base.set_query(None);
-    base.set_fragment(None);
-    Some(base)
+    // The text up to the path's end, read again, is the base without its
+    // query and its fragment.
+    Url::parse(base.expose_slice(..Position::AfterPath)?).ok()
 }
 
 #[cfg(test)]
@@ -227,16 +227,19 @@ mod tests {
     fn the_document_s_base_is_the_address_and_else_the_feed_s_own_word() {
         let address = SecretText::plain("https://example.org/feed.xml");
         assert_eq!(
-            document(Some(&address), Some("https://own.example/")).map(String::from),
+            document(Some(&address), Some("https://own.example/"))
+                .map(|url| url.expose_href().to_owned()),
             Some("https://example.org/feed.xml".to_owned())
         );
         assert_eq!(
-            document(None, Some(" https://own.example/feed ")).map(String::from),
+            document(None, Some(" https://own.example/feed "))
+                .map(|url| url.expose_href().to_owned()),
             Some("https://own.example/feed".to_owned())
         );
         let unread = SecretText::plain("not a url");
         assert_eq!(
-            document(Some(&unread), Some("https://own.example/")).map(String::from),
+            document(Some(&unread), Some("https://own.example/"))
+                .map(|url| url.expose_href().to_owned()),
             Some("https://own.example/".to_owned())
         );
         assert_eq!(document(Some(&unread), Some("/relative")), None);
@@ -255,7 +258,7 @@ mod tests {
             .and("#top");
         let base = document(Some(&address), None);
         assert_eq!(
-            base.as_ref().map(Url::as_str),
+            base.as_ref().map(Url::expose_href),
             Some("https://example.org/feed")
         );
         let resolved = Bases::default().resolve(base);

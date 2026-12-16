@@ -2334,10 +2334,10 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-url",
  "lunarlight-xml",
  "serde",
  "serde_json",
- "url",
 ]
 
 [[package]]

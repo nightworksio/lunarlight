@@ -34,7 +34,7 @@ use lunarlight_http::{
     UnansweredKind, status,
 };
 use lunarlight_secret::SecretText;
-use url::Url;
+use lunarlight_url::Url;
 
 use crate::error::{Error, Kind};
 use crate::feed::{Entry, Head};
@@ -216,7 +216,7 @@ impl Poll {
         // A login is sent on as a credential of its own, so a page with one
         // is followed to no origin.
         match (origin(next), origin(&self.address.expose())) {
-            (Some(there), Some(here)) if there == here && !has_login(next) => {
+            (Some(there), Some(here)) if there.same_origin(&here) && !has_login(next) => {
                 After::Page(led(next, LED))
             }
             _ => After::Unfollowed,
