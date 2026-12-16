@@ -115,6 +115,12 @@ final class NoTraceShowsTest extends TestCase
                 },
             ],
             'values learned of no shortest' => [static fn(): mixed => new Learned(0, known: [self::SECRET])],
+            'a learned secret kept until no date' => [
+                static function (): void {
+                    // @phpstan-ignore argument.type (a time that is none, on purpose, to be refused)
+                    new Learned(8, known: [self::SECRET])->keepUntil(new Secret(self::SECRET), new stdClass());
+                },
+            ],
             'a spelling there is not' => [static fn(): mixed => Spelling::of('nothing', self::SECRET)],
             'a known value that has no text' => [
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
@@ -474,6 +480,23 @@ final class NoTraceShowsTest extends TestCase
                 static fn(): mixed => self::rules(['https://issuer.example.test'], ['audience'])->screen(self::SECRET),
             ],
             'a host name that is none' => [static fn(): mixed => Http\HostName::of(self::SECRET . ' ')],
+            'a Basic password that is no UTF-8' => [
+                static fn(): mixed => Http\Authorization::basicHeader('token', new Secret(self::SECRET . "\xFF")),
+            ],
+            'received headers that are no pairs' => [
+                static fn(): mixed => Http\Headers::received([['Authorization', self::SECRET, self::SECRET]]),
+            ],
+            'a header whose value is no text' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => new Http\Headers()->with('Authorization', [self::SECRET]),
+            ],
+            'a cookie header whose value holds a semicolon' => [
+                static fn(): mixed => Http\Cookies::header([['session', self::SECRET . ';']]),
+            ],
+            'a request body that is no text' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => new Http\Request(Http\Method::Post, 'https://api.example/')->body([self::SECRET]),
+            ],
             'a credential with a control byte' => [
                 static fn(): mixed => Http\Credential::of(new Secret(self::SECRET . "\x7f")),
             ],
