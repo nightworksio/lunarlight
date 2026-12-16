@@ -358,11 +358,15 @@ fn unlinked(piece: &Piece) -> Option<Piece> {
             }
             // A piece is never cut within a link, so its end closes the
             // link it opened.
-            Event::End(End::Link) => match link.take() {
-                Some((url, text)) if text.is_empty() => events.push(Event::Text(url.to_owned())),
-                Some((url, text)) if text != url => events.push(Event::Text(format!(" {url}"))),
-                _ => {}
-            },
+            // A link of no text is its target alone: the space before it
+            // is at the piece's edge, where a part leaves it out.
+            Event::End(End::Link) => {
+                if let Some((url, text)) = link.take()
+                    && text != url
+                {
+                    events.push(Event::Text(format!(" {url}")));
+                }
+            }
             event => {
                 if let Some((_, text)) = &mut link {
                     text.push_str(shown(event));
