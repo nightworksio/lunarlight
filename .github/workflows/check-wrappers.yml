@@ -1,0 +1,49 @@
+# Runs every job of lunarlight-check's Forgejo and GitLab wrappers over the
+# kit's Rust project in examples/ci, as a branch's first push, in the image
+# both wrappers name, with the command built from this commit standing in
+# for the released one (check-wrappers.py). One job, run only where the
+# command, its wrappers, its pins or the project change, since each run
+# builds the project's tools in every tier of both wrappers.
+name: check-wrappers
+
+on:
+  pull_request:
+    paths: &paths
+      - crates/lunarlight-check/**
+      - .github/workflows/check-wrappers.yml
+      - .github/scripts/check-wrappers.py
+      - .github/tools.json
+      - examples/ci/rust/**
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  wrappers:
+    runs-on: ubuntu-latest
+    # rust:1, the image both wrappers name.
+    container:
+      image: rust:1@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the runner's Python
+        run: apt-get update && apt-get install --yes --no-install-recommends python3 python3-yaml
+      - name: lunarlight-check from this commit
+        env:
+          CARGO_INCREMENTAL: "0"
+        run: |
+          cargo build --locked -p lunarlight-check
+          echo "${GITHUB_WORKSPACE}/target/debug" >> "$GITHUB_PATH"
+      - name: every job of both wrappers
+        run: python3 .github/scripts/check-wrappers.py forgejo gitlab

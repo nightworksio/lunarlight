@@ -217,3 +217,8 @@ The configurations of the tools, for a project to extend, are in
 profiles the tiers ask for, and a Renovate preset that pins every action
 by its commit and raises `LUNARLIGHT_CHECK_VERSION` in a wrapper with
 each `check-v` release.
+
+The `check-wrappers` workflow runs every job of both wrappers over the
+kit's Rust project in `examples/ci`, as a branch's first push, with the
+command built from the commit in place of the release, wherever the
+command, its wrappers, its pins or that project change.

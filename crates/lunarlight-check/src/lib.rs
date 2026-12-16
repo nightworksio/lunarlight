@@ -156,7 +156,11 @@
 //! own: `forgejo.yml` is a workflow a project copies into
 //! `.forgejo/workflows/`, and `gitlab.yml` a file a project's
 //! `.gitlab-ci.yml` includes by the commit of Lunarlight it pins, whose
-//! jobs hand GitLab their Code Quality reports.
+//! jobs hand GitLab their Code Quality reports. A job whose push is a
+//! branch's first, with no commit before it, mutates its change since the
+//! default branch. Lunarlight's `check-wrappers` workflow runs every job of
+//! both over the kit's Rust project in `examples/ci`, in the image they
+//! name, with the command built from the commit in place of the release.
 //!
 //! ## Presets
 //!
