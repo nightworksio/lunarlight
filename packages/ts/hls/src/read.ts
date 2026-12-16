@@ -10,7 +10,7 @@ import {
     validUpTo,
 } from '@nightworksio/lunarlight-bytes';
 import { resolve, split as parts } from '@nightworksio/lunarlight-http';
-import { type Range, split } from '@nightworksio/lunarlight-lines';
+import { type Range, linesIn } from '@nightworksio/lunarlight-lines';
 
 import { type Pair, pairsIn } from './attributes.ts';
 import { type Kind, PlaylistError } from './error.ts';
@@ -97,7 +97,8 @@ export function read(playlist: Uint8Array | string, options: Options = new Optio
         throw new PlaylistError('relative_base', bytes, 0);
     }
     const reader = new Reader(bytes, options, base);
-    for (const line of split(text, 'newline')) {
+    // The lines are walked in the bytes held, so that a text given as a string is encoded once.
+    for (const line of linesIn(bytes, 'newline')) {
         // The empty line after the last line end is no line of the playlist: RFC 8216 ends lines,
         // it does not part them.
         if (line.number > 1 && line.whole[0] === line.whole[1]) {
