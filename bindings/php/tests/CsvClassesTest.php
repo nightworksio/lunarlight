@@ -159,11 +159,12 @@ final class CsvClassesTest extends TestCase
         self::assertSame([false, true], [$head->isBlank(), $blank->isBlank()]);
     }
 
-    public function testAFileIsDecodedWithoutItsMark(): void
+    public function testAFileIsDecodedWithoutItsMarkOrRefused(): void
     {
         self::assertSame("a,b\n", new Reading()->decode("\u{FEFF}a,b\n"));
         self::assertSame("caf\u{E9}", new Reading()->windows1252()->decode("caf\xE9"));
         self::assertTrue(new Reading()->read("\u{FEFF}a\n")->marked);
+        self::assertSame('not_text', self::refused(static fn(): string => new Reading()->decode("a\xFF"))->kind());
     }
 
     public function testAReadingCutsAtTheDelimiterItNames(): void
