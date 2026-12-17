@@ -143,7 +143,7 @@ export class BumpPattern {
  */
 function partsOf(text: string): Part[] {
     const parts: Part[] = [];
-    for (const [token, name] of text.matchAll(/\{([^}]*)\}|./gsu)) {
+    for (const [token, name] of tokensOf(text)) {
         const part = partOf(token, name);
         // Two runs of anything side by side match what one does, and the first takes none.
         if (part !== 'any' || parts.at(-1) !== 'any') {
@@ -151,6 +151,35 @@ function partsOf(text: string): Part[] {
         }
     }
     return parts;
+}
+
+/**
+ * The tokens `text` is read as, each with the name it holds where it is a placeholder: a `{` up to
+ * the first `}` after it, or one character. The text is read once, and a `{` with no `}` after it
+ * is one character, after which no `}` is looked for again.
+ */
+function tokensOf(text: string): [string, string | undefined][] {
+    const tokens: [string, string | undefined][] = [];
+    // Whether a `}` may still come, and where the placeholder being passed over ends.
+    let closes = true;
+    let after = 0;
+    let place = 0;
+    for (const character of text) {
+        const at = place;
+        place += character.length;
+        if (at < after) {
+            continue;
+        }
+        const end = closes && character === '{' ? text.indexOf('}', place) : -1;
+        if (end !== -1) {
+            tokens.push([text.slice(at, end + 1), text.slice(place, end)]);
+            after = end + 1;
+            continue;
+        }
+        closes &&= character !== '{';
+        tokens.push([character, undefined]);
+    }
+    return tokens;
 }
 
 /**
