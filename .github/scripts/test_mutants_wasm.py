@@ -3,6 +3,7 @@ each mutated by one run of mutants.sh, as .cargo/mutants-wasm.toml lists
 them:
 python3 -m unittest discover .github/scripts"""
 import fnmatch
+import io
 import os
 import pathlib
 import re
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+import unittest.mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -293,6 +295,49 @@ case " $* " in *" --list "*) echo "$TAKEN" ;; *" install "*) exit 1 ;; esac""")
                                       TAKEN="crates/a-js/src/x.rs:1:1: replace f with ()")
         self.assertEqual(run.returncode, 2)
         self.assertEqual(len([argv for argv, _ in calls if "--list" not in argv]), 3)
+
+    def test_a_run_whose_baseline_fails_is_named_and_the_ledger_reads_every_other_run(self):
+        # A cargo-mutants that writes each run's outcome where it is told
+        # to, and whose run of b-worker fails its unmutated tree, as
+        # cargo-mutants answers that: 4, and no outcome.
+        self.tool("cargo", """out=mutants.out; package=workspace; before=
+for argument in "$@"; do
+  [ "$before" = --output ] && out="$argument/mutants.out"
+  [ "$before" = --package ] && package="$argument"
+  before="$argument"
+done
+case " $* " in
+  *" --list "*) echo "$package:1:1: replace f with ()" ;;
+  *) [ "$package" = b-worker ] && exit 4
+     mkdir -p "$out"; echo "$package:1:1: replace f with ()" > "$out/caught.txt" ;;
+esac""")
+        run, _ = self.run_mutants("--in-place")
+        self.assertEqual(run.returncode, 4)
+        self.assertIn("the unmutated tree of b-worker, tested by workerd, fails its tests", run.stderr)
+        self.assertIn("mutants.out/b-worker/mutants.out/log/baseline.log", run.stderr)
+        results = self.root / "mutants.out"
+        self.assertEqual((results / "b-worker/mutants.out/baseline-failed.txt").read_text(),
+                         "b-worker:1:1: replace f with ()\n")
+        selection = self.root / "selection"
+        selection.mkdir()
+        (selection / "selected.txt").write_text(
+            "".join(f"{package}:1:1: replace f with ()\n" for package in ["workspace", "a-js", "b-worker"]))
+        ledger = __import__("kit-ledger")
+        with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
+            self.assertEqual(ledger.settle(selection, results, self.root / "backlog.txt"), 1)
+        self.assertIn("2 of 3 mutants taken were proven", said.getvalue())
+        self.assertIn("1 baseline failed, 0 timed out, 0 not reported", said.getvalue())
+
+    def test_the_host_s_run_whose_baseline_fails_writes_what_it_took(self):
+        self.tool("cargo", """case " $* " in
+  *" --list "*) case " $* " in *" --workspace "*) echo "workspace:1:1: replace f with ()" ;; esac ;;
+  *" --workspace "*) exit 4 ;;
+esac""")
+        run, _ = self.run_mutants("--in-place")
+        self.assertEqual(run.returncode, 4)
+        self.assertIn("the unmutated tree of the host's run fails its tests", run.stderr)
+        self.assertEqual((self.root / "mutants.out/baseline-failed.txt").read_text(),
+                         "workspace:1:1: replace f with ()\n")
 
     def test_a_side_or_a_package_takes_its_own_runs_alone(self):
         def packages(*argv: str) -> list[str]:

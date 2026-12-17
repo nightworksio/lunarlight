@@ -40,7 +40,9 @@
 # started in Docker from the image ci.yml's spin job runs, for the run
 # alone. `--host` and `--wasm` take one of the two alone, as whole.yml
 # deals each over shards of its own. Every run is made, and the first that
-# fails is the answer.
+# fails is the answer. A run whose unmutated tree fails its tests is named,
+# and the mutants it took are written beside its outcomes, so the ledger
+# says each was left for its baseline rather than unreported.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -69,6 +71,21 @@ done
 export NEXTEST_PROFILE=mutants
 status=0
 
+# cargo-mutants' answer where the unmutated tree fails its tests, and no
+# mutant is tested.
+BASELINE_FAILED=4
+
+# Says of a run that tested nothing because its unmutated tree failed its
+# tests which run it was and where its baseline's log is, and writes the
+# mutants it took, `taken`, to baseline-failed.txt beside its outcomes in
+# `out`, so kit-ledger.py says each was left for its baseline.
+untested() {
+  local who="$1" out="$2" taken="$3"
+  echo "mutants: the unmutated tree of ${who} fails its tests, so none of its mutants is tested: ${out}/log/baseline.log says why" >&2
+  mkdir -p "$out"
+  printf '%s\n' "$taken" >"${out}/baseline-failed.txt"
+}
+
 if [[ "$side" != wasm ]]; then
   target=(--workspace)
   if [[ -n "$package" ]]; then
@@ -78,7 +95,13 @@ if [[ "$side" != wasm ]]; then
   while IFS= read -r file; do
     wasm+=(--exclude "$file")
   done < <(python3 "${here}/mutants-wasm.py" files)
-  "${here}/kit-mutants.sh" cargo mutants "${target[@]}" ${wasm[@]+"${wasm[@]}"} --no-shuffle "$@" || status=$?
+  host=(cargo mutants "${target[@]}" ${wasm[@]+"${wasm[@]}"} --no-shuffle)
+  code=0
+  "${here}/kit-mutants.sh" "${host[@]}" "$@" || code=$?
+  if [[ "$code" -eq "$BASELINE_FAILED" ]] && ! "$listing"; then
+    untested "the host's run" mutants.out "$("${here}/kit-mutants.sh" "${host[@]}" "$@" --list || true)"
+  fi
+  [[ "$status" -ne 0 ]] || status="$code"
 fi
 
 # Each command named, installed where it is missing, as install-tool.sh pins
@@ -192,7 +215,12 @@ if [[ "$side" != host ]]; then
       *) ;;
     esac
     mkdir -p "mutants.out/${crate}"
-    "${here}/kit-mutants.sh" "${run[@]}" --output "mutants.out/${crate}" "$@" || status=$?
+    code=0
+    "${here}/kit-mutants.sh" "${run[@]}" --output "mutants.out/${crate}" "$@" || code=$?
+    if [[ "$code" -eq "$BASELINE_FAILED" ]]; then
+      untested "${crate}, tested by ${tests}," "mutants.out/${crate}/mutants.out" "$taken"
+    fi
+    [[ "$status" -ne 0 ]] || status="$code"
   done <<<"$crates"
 fi
 

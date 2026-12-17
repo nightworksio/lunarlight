@@ -97,11 +97,14 @@ class Bounded(unittest.TestCase):
         self.assertIn('exec "${here}/bounded.sh" "$@" ',
                       (HERE / "kit-mutants.sh").read_text())
         text = (HERE / "mutants.sh").read_text()
-        self.assertIn('"${here}/kit-mutants.sh" cargo mutants ', text)
+        self.assertIn('"${here}/kit-mutants.sh" "${host[@]}" ', text)
+        self.assertIn('"${here}/kit-mutants.sh" "${run[@]}" ', text)
         for line in text.splitlines():
-            if not line.lstrip().startswith("#") and ("cargo mutants" in line or '"${run[@]}"' in line):
+            if not line.lstrip().startswith("#") and any(
+                    command in line for command in ["cargo mutants", '"${host[@]}"', '"${run[@]}"']):
                 with self.subTest(line=line):
-                    self.assertTrue('"${here}/kit-mutants.sh" ' in line or line.strip().startswith("run=(cargo mutants "))
+                    self.assertTrue('"${here}/kit-mutants.sh" ' in line
+                                    or line.strip().startswith(("host=(cargo mutants ", "run=(cargo mutants ")))
         self.assertIn("mutants) NEXTEST_PROFILE=mutants ../../.github/scripts/bounded.sh cargo mutants ",
                       (HERE / "standalone.sh").read_text())
 

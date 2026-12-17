@@ -254,9 +254,27 @@ class Settle(Scratch):
             self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out), 1)
         self.assertEqual(output.read_text(), "left=missed+timeout+unreported+carried\n")
         self.assertEqual(ledger.names(out), ["a:2:1: y", "a:3:1: z", "a:4:1: w", "a:9:1: later"])
-        self.assertIn("1 missed, 1 timed out, 1 not reported, 1 carried", said.getvalue())
+        self.assertIn("1 missed, 0 baseline failed, 1 timed out, 1 not reported, 1 carried", said.getvalue())
         self.assertIn("::error::mutant carried: a:9:1: later", said.getvalue())
         self.assertIn("| `a:4:1: w` | not reported |", self.summary.read_text())
+
+    def test_a_mutant_of_a_run_whose_baseline_failed_is_said_to_be_left_for_it(self):
+        # mutants.sh writes what such a run took to baseline-failed.txt
+        # beside its outcomes, below the shard's own, and the other runs'
+        # outcomes are read as ever.
+        write(self.root / "selection/selected.txt", ["a:1:1: x", "b:1:1: y", "c:1:1: z"])
+        self.results(0, caught=["a:1:1: x"])
+        write(self.root / "results/rust-mutants-shard-0/b/mutants.out/baseline-failed.txt", ["b:1:1: y"])
+        out = self.root / "ledger/backlog.txt"
+        output = self.root / "output"
+        with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said, \
+                unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+            self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out), 1)
+        self.assertEqual(output.read_text(), "left=baseline+unreported\n")
+        self.assertEqual(ledger.names(out), ["b:1:1: y", "c:1:1: z"])
+        self.assertIn("1 of 3 mutants taken were proven", said.getvalue())
+        self.assertIn("::error::mutant baseline failed: b:1:1: y", said.getvalue())
+        self.assertIn("::error::mutant not reported: c:1:1: z", said.getvalue())
 
     def test_a_coloured_selection_is_proven_by_the_plain_names_a_shard_reports(self):
         write(self.root / "selection/selected.txt", COLOURED)
@@ -265,7 +283,7 @@ class Settle(Scratch):
         with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
             self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out), 1)
         self.assertEqual(ledger.names(out), PLAIN[1:])
-        self.assertIn("1 missed, 0 timed out, 0 not reported", said.getvalue())
+        self.assertIn("1 missed, 0 baseline failed, 0 timed out, 0 not reported", said.getvalue())
 
     def test_a_long_backlog_names_the_first_and_counts_the_rest(self):
         listed = [f"a:{line}:1: x" for line in range(1, ledger.SHOWN + 3)]

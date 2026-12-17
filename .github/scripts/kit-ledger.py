@@ -37,10 +37,13 @@ ledger, such as a pull request's.
 writes <out>, the new backlog: every mutant of <selection>/selected.txt no
 shard proved, and <selection>/carried.txt. A mutant is proven when it was
 caught, or when it does not build (unviable); one that was missed, that
-timed out, or that no shard reported, as in a shard that was cancelled,
-stays. It writes `left=` to GITHUB_OUTPUT, what kinds are left of
-missed, timeout, unreported and carried, joined by `+`. It exits 1 naming the backlog where it is not empty, so a carried
-mutant keeps the tier red until a run proves it. `proven` writes what the
+timed out, that was not tested because the unmutated tree of its run
+failed its tests (a baseline-failed.txt beside the outcomes names it), or
+that no shard reported, as in a shard that was cancelled, stays. It writes
+`left=` to GITHUB_OUTPUT, what kinds are left of missed, baseline,
+timeout, unreported and carried, joined by `+`. It exits 1 naming the
+backlog where it is not empty, so a carried mutant keeps the tier red
+until a run proves it. `proven` writes what the
 mutants.out directories under <results> proved. `regexes` writes the
 `--re` patterns that take exactly the names of <list>, a hundred to a line,
 so no argument is longer than a system takes (kit-mutants.sh). `lines`
@@ -74,8 +77,14 @@ ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 COMMIT = re.compile(r"[0-9a-f]{7,64}")
 # Why a mutant is left unproven, as the log and the summary say it, and as
 # the step's `left` output names it, in the order they are counted.
-TIMED_OUT, NOT_REPORTED, CARRIED = "timed out", "not reported", "carried"
-LEFT = {"missed": "missed", TIMED_OUT: "timeout", NOT_REPORTED: "unreported", CARRIED: "carried"}
+TIMED_OUT, BASELINE, NOT_REPORTED, CARRIED = "timed out", "baseline failed", "not reported", "carried"
+LEFT = {"missed": "missed", BASELINE: "baseline", TIMED_OUT: "timeout", NOT_REPORTED: "unreported",
+        CARRIED: "carried"}
+# The outcomes each mutants.out directory may hold, by the file that names
+# them: cargo-mutants writes the first four, and mutants.sh the last, the
+# mutants a run took whose unmutated tree failed its tests.
+OUTCOMES = {"caught": "caught.txt", "unviable": "unviable.txt", "missed": "missed.txt",
+            "timeout": "timeout.txt", "baseline": "baseline-failed.txt"}
 
 
 class Unreadable(Exception):
@@ -184,9 +193,9 @@ def plan(ledger: pathlib.Path, own: list[str], every: list[str], out: pathlib.Pa
 
 def outcomes(results: pathlib.Path) -> dict[str, set[str]]:
     """Each outcome's names, over every mutants.out directory below `results`."""
-    found: dict[str, set[str]] = {kind: set() for kind in ["caught", "unviable", "missed", "timeout"]}
+    found: dict[str, set[str]] = {kind: set() for kind in OUTCOMES}
     for kind, listed in found.items():
-        for path in sorted(results.rglob(f"{kind}.txt")):
+        for path in sorted(results.rglob(OUTCOMES[kind])):
             listed.update(names(path))
     return found
 
@@ -211,7 +220,7 @@ def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path) ->
     out.write_text("".join(f"{name}\n" for name in left))
 
     def why(name: str) -> str:
-        for kind, said in [("missed", "missed"), ("timeout", TIMED_OUT)]:
+        for kind, said in [("missed", "missed"), ("timeout", TIMED_OUT), ("baseline", BASELINE)]:
             if name in found[kind]:
                 return said
         return CARRIED if name in carried else NOT_REPORTED

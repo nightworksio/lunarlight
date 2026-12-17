@@ -578,9 +578,9 @@ jobs:
   # The shards' one answer, and the ledger the next push plans from: every
   # mutant taken that no shard proved, caught or unviable, and every one
   # carried (kit-ledger.py settle). It fails while one is left, so a missed
-  # mutant, one a cancelled shard never reported, and one the cap carried
-  # all keep the tier red, each named in the summary, until a run proves
-  # it. A push keeps the ledger whatever the answer, even when the run is
+  # mutant, one a run whose unmutated tree failed its tests never tested,
+  # one a cancelled shard never reported, and one the cap carried all keep
+  # the tier red, each named in the summary, until a run proves it. A push keeps the ledger whatever the answer, even when the run is
   # cancelled, with what its shards reported.
   mutants:
     needs: [kit, bases, mutants-shard]
@@ -612,8 +612,8 @@ jobs:
           path: ${{ runner.temp }}/ledger/backlog.txt
           if-no-files-found: error
           retention-days: 30
-      # The verdict says why mutants were left: missed, timeout, unreported
-      # or carried (kit-ledger.py settle).
+      # The verdict says why mutants were left: missed, baseline, timeout,
+      # unreported or carried (kit-ledger.py settle).
       - id: verdict
         env:
           STEPS: ${{ toJSON(steps) }}
