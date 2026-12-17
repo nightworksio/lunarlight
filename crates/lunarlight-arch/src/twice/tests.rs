@@ -805,3 +805,30 @@ fn a_comparison_and_a_bitwise_or_bind_no_name() {
         );
     }
 }
+
+#[test]
+fn a_call_through_another_path_is_no_call_of_the_file_s_method() {
+    let methods = BTreeMap::from([("read", 1)]);
+    let free = BTreeMap::from([("read", 2)]);
+    let (named, values) = (BTreeMap::new(), BTreeMap::new());
+    let marks = Marks {
+        free: &free,
+        methods: &methods,
+        named: &named,
+        values: &values,
+    };
+    let body = |tokens: &[&str]| -> Vec<String> {
+        let body: Vec<String> = tokens.iter().map(|token| (*token).to_owned()).collect();
+        resolved(&body, &marks)
+    };
+    assert_eq!(
+        body(&["other", ":", ":", "read", "(", ")"]),
+        ["other", ":", ":", "read", "(", ")"],
+        "a function of a module the file does not name"
+    );
+    assert_eq!(
+        body(&["Self", ":", ":", "read", "(", ")"])[3],
+        format!("read@{:016x}", 1),
+        "a method of its own, by its type"
+    );
+}
