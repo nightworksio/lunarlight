@@ -11,11 +11,16 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::LazyLock;
 
 use lunarlight_http::idempotency::is_uuid;
 use lunarlight_ident::real_date;
 use lunarlight_json::Pointer;
+use lunarlight_secret::REDACTED;
 use serde_json::{Map, Number, Value};
+
+use crate::error::RuleError;
+use crate::redactor::Redactor;
 
 /// Which values are held to their shape alone.
 ///
@@ -189,7 +194,9 @@ impl Alike {
 /// The first points into the values. Where the difference is inside a text
 /// that holds JSON in both, the next points into that document, and so on.
 /// It says where and never what, so it can be shown wherever the values
-/// cannot.
+/// cannot. A map may be keyed by the very token it is about, so each key the
+/// rules that ship would change, read as a text, is written as the marker
+/// `[REDACTED]` in its pointers, and so in its `Debug` and its words.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Difference {
     pointers: Vec<String>,
@@ -258,7 +265,8 @@ impl Places {
         self.0.len().saturating_sub(1)
     }
 
-    /// The JSON Pointer of the place `at`, as `lunarlight-json` writes one.
+    /// The JSON Pointer of the place `at`, as `lunarlight-json` writes one,
+    /// each key the rules that ship would change written as the marker.
     fn pointer(&self, mut at: usize) -> String {
         let mut tokens = Vec::new();
         while let Some((within, token)) = self.0.get(at) {
@@ -268,9 +276,25 @@ impl Places {
         tokens
             .iter()
             .rev()
-            .fold(Pointer::root(), |pointer, token| pointer.child(*token))
+            .fold(Pointer::root(), |pointer, token| {
+                pointer.child(withheld(token))
+            })
             .to_string()
     }
+}
+
+/// The redactor of the rules that ship, made the first time a difference is
+/// found and once for the whole process.
+static STANDARD: LazyLock<Result<Redactor, RuleError>> =
+    LazyLock::new(|| Redactor::builder().build());
+
+/// `key`, or the marker where the rules that ship change it as a text. A
+/// redactor that could not be made keeps no key.
+fn withheld(key: &str) -> &str {
+    let kept = STANDARD
+        .as_ref()
+        .is_ok_and(|standard| standard.text(key) == key);
+    if kept { key } else { REDACTED }
 }
 
 /// The names of both objects, once each, in the order of their bytes.

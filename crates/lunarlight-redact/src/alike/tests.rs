@@ -269,3 +269,30 @@ fn a_moment_is_a_date_in_the_calendar_and_a_time_on_the_clock() {
         assert!(!moment(text.as_bytes()), "{text}");
     }
 }
+
+#[test]
+fn a_difference_withholds_each_key_the_rules_that_ship_change() {
+    // Built from pieces, so that no scanner takes it for a leak.
+    let token = ["ghp", "_0123456789abcdefghij", "ABCDEFGHIJ012345"].concat();
+    let difference = Alike::exact().difference(
+        &json!({ &token: { "a/b": 1 } }),
+        &json!({ &token: { "a/b": 2 } }),
+    );
+    let shown = difference.as_ref().map(|difference| {
+        (
+            difference.pointer(),
+            difference.to_string(),
+            format!("{difference:?}"),
+        )
+    });
+    let (pointer, words, debug) = shown.unwrap();
+    assert_eq!(pointer, "/[REDACTED]/a~1b");
+    assert_eq!(words, "the values differ at \"/[REDACTED]/a~1b\"");
+    assert!(!debug.contains(&token), "{debug}");
+
+    let within = at(
+        &json!({ "doc": "{\"~x\":{\"https://u:hunter2@h.example/\":[1]}}" }),
+        &json!({ "doc": "{\"~x\":{\"https://u:hunter2@h.example/\":[2]}}" }),
+    );
+    assert_eq!(within, ["/doc", "/~0x/[REDACTED]/0"]);
+}

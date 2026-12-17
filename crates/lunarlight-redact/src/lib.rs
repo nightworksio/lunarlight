@@ -124,7 +124,8 @@
 //!   every secret read through a `Secrets` port.
 //! - **Matching by shape** ([`Alike`]): whether a recorded body holds what
 //!   is taken again, where a service makes some values afresh on every run,
-//!   with the first [`Difference`] as a JSON Pointer.
+//!   with the first [`Difference`] as a JSON Pointer, each key the rules
+//!   that ship would change withheld in it.
 //!
 //! # This, or `lunarlight_secret::withheld`
 //!
