@@ -15,6 +15,11 @@
 //! it. A cap per file says how short, so a decision that
 //! grows in the glue shows as a file past its cap, and moves into the
 //! bridge.
+//!
+//! The extension's glue spells every result `Result<T, PhpException>`, and
+//! never by ext-php-rs's `PhpResult` alias: cargo-mutants knows a result by
+//! its name alone, so behind the alias it makes replacements that never
+//! compile, and none of the `Ok(…)` mutants that test what a call answers.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -362,6 +367,78 @@ fn a_file_past_its_cap_a_file_with_none_and_a_cap_with_no_file_are_named() {
             "bindings/php/src/grown.rs has 101 lines; its cap is 100: move what it decides into bindings/bridge".to_owned(),
             format!("bindings/php/src/new.rs is glue with no cap; give it a row in {}", file!()),
             format!("bindings/php/src/gone.rs has a cap and is gone; take its row out of {}", file!()),
+        ]
+    );
+}
+
+/// The alias the extension's glue does not name.
+const ALIAS: &str = "PhpResult";
+
+/// Every line of `found`, files and their text, that names [`ALIAS`] as a
+/// word of its own, by its file and line.
+fn aliased(found: &[(String, String)]) -> Vec<String> {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut aliased = Vec::new();
+    for (file, text) in found {
+        for (at, line) in (1..).zip(text.lines()) {
+            let named = line.match_indices(ALIAS).any(|(start, _)| {
+                let before = line.get(..start).and_then(|text| text.chars().next_back());
+                let after = line
+                    .get(start + ALIAS.len()..)
+                    .and_then(|text| text.chars().next());
+                !before.is_some_and(word) && !after.is_some_and(word)
+            });
+            if named {
+                aliased.push(format!(
+                    "{file}:{at}: spell {ALIAS}<T> as Result<T, PhpException>, which cargo-mutants reads as a result"
+                ));
+            }
+        }
+    }
+    aliased
+}
+
+/// Every result of the extension's glue is spelt out, so cargo-mutants
+/// makes the `Ok(…)` mutants of each call that may throw.
+#[test]
+fn the_php_glue_spells_every_result_out() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("the workspace's root exists");
+    let mut files = Vec::new();
+    rust_files(&root, &root.join(PHP_GLUE), &mut files);
+    let found: Vec<(String, String)> = files
+        .into_iter()
+        .map(|file| {
+            let text = fs::read_to_string(root.join(&file)).expect("a glue file can be read");
+            (file, text)
+        })
+        .collect();
+    assert!(found.len() > 2, "the PHP extension's glue is found");
+    held("the PHP glue names a result by its alias", &aliased(&found));
+}
+
+#[test]
+fn the_alias_is_named_where_it_is_a_word_of_its_own() {
+    let found = vec![
+        (
+            "bindings/php/src/used.rs".to_owned(),
+            "use ext_php_rs::exception::PhpResult;\nfn f() -> Result<(), PhpException> {}\n"
+                .to_owned(),
+        ),
+        (
+            "bindings/php/src/returned.rs".to_owned(),
+            "struct PhpResults;\nfn g() -> MyPhpResult {}\nfn h() -> PhpResult<u8> {}\n".to_owned(),
+        ),
+    ];
+    let advice =
+        "spell PhpResult<T> as Result<T, PhpException>, which cargo-mutants reads as a result";
+    assert_eq!(
+        aliased(&found),
+        [
+            format!("bindings/php/src/used.rs:1: {advice}"),
+            format!("bindings/php/src/returned.rs:3: {advice}"),
         ]
     );
 }
