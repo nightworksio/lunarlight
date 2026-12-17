@@ -8,11 +8,11 @@
 //! the query as they were sent. The host alone is read as the URL Standard
 //! reads one, by `lunarlight-url`, once: a target whose authority names no
 //! host, such as `https://not a host/`, has no signature base, and the host
-//! is signed as that reading writes it, which is where a client sends the
-//! request.
+//! and the port are signed as that reading writes them, which is where a
+//! client sends the request.
 
 use lunarlight_http::reference;
-use lunarlight_url::{Host, SPECIAL_SCHEMES};
+use lunarlight_url::{Host, SPECIAL_SCHEMES, default_port};
 
 /// A target URI, split.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,10 +69,14 @@ impl<'t> Target<'t> {
     }
 }
 
-/// `authority` with its host as the URL Standard reads and writes it, a
-/// domain in lower case, and without a port that is the scheme's own or
-/// empty; nothing where it holds user information, names no host, or a
-/// port that is not one.
+/// `authority` with its host and its port as the URL Standard reads and
+/// writes them, a domain in lower case and a port as a number, and without
+/// a port that is the scheme's default or empty; nothing where it holds
+/// user information, names no host, or a port that is not one.
+///
+/// A port written `0443` on `https`, or `443` on `wss`, is the scheme's
+/// default to a client, which sends no port for it; a verifier that builds
+/// the base from the request it received has none either.
 ///
 /// The host of a scheme the URL Standard calls special is a domain or an
 /// address, read as a browser reads it; that of any other scheme is
@@ -90,12 +94,15 @@ fn normalised(scheme: &str, authority: &str) -> Option<String> {
         Some((host, port)) if !port.contains(']') => (host, Some(port)),
         _ => (authority.as_str(), None),
     };
-    let port = port.filter(|port| !port.is_empty());
-    if !port.is_none_or(|port| {
-        port.bytes().all(|byte| byte.is_ascii_digit()) && port.parse::<u16>().is_ok()
-    }) {
-        return None;
-    }
+    // A port is digits alone, read as the number they write, so `0443` is
+    // the port 443, as a client reads it.
+    let port = match port.filter(|port| !port.is_empty()) {
+        Some(port) if port.bytes().all(|byte| byte.is_ascii_digit()) => {
+            Some(port.parse::<u16>().ok()?)
+        }
+        Some(_) => return None,
+        None => None,
+    };
     let special = SPECIAL_SCHEMES.iter().any(|(name, _)| *name == scheme);
     let host = if special {
         Host::parse(host)
@@ -106,13 +113,8 @@ fn normalised(scheme: &str, authority: &str) -> Option<String> {
         Ok(Host::Empty) | Err(_) => return None,
         Ok(host) => host.to_string(),
     };
-    let default = match scheme {
-        "http" => Some("80"),
-        "https" => Some("443"),
-        _ => None,
-    };
     Some(match port {
-        Some(port) if Some(port) != default => format!("{host}:{port}"),
+        Some(port) if Some(port) != default_port(scheme) => format!("{host}:{port}"),
         _ => host,
     })
 }

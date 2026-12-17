@@ -85,7 +85,11 @@ fn only_the_scheme_s_own_port_or_an_empty_one_is_left_out() {
         ("http://example.com:443/", "example.com:443"),
         ("https://example.com:80/", "example.com:80"),
         ("https://example.com:/", "example.com"),
-        ("wss://example.com:443/", "example.com:443"),
+        ("wss://example.com:443/", "example.com"),
+        ("ws://example.com:80/", "example.com"),
+        ("ws://example.com:443/", "example.com:443"),
+        ("ftp://example.com:21/", "example.com"),
+        ("foo://example.com:80/", "example.com:80"),
         ("https://[2001:DB8::1]:443/", "[2001:db8::1]"),
         ("https://[2001:db8::1]/", "[2001:db8::1]"),
         ("https://[2001:db8::1]:8443/", "[2001:db8::1]:8443"),
@@ -135,7 +139,7 @@ fn what_is_no_absolute_uri_with_a_host_is_not_read() {
 }
 
 #[test]
-fn the_host_is_signed_as_the_url_standard_reads_and_writes_it() {
+fn the_host_and_the_port_are_signed_as_the_url_standard_reads_and_writes_them() {
     for (uri, authority) in [
         ("https://0x7f.1/", "127.0.0.1"),
         ("http://2130706433:8080/", "127.0.0.1:8080"),
@@ -144,6 +148,11 @@ fn the_host_is_signed_as_the_url_standard_reads_and_writes_it() {
         ("https://[2001:db8:0:0:0:0:0:1]/", "[2001:db8::1]"),
         ("https://example.com./", "example.com."),
         ("https://example.com:65535/", "example.com:65535"),
+        ("https://example.com:0443/", "example.com"),
+        ("http://example.com:080/", "example.com"),
+        ("http://example.com:08080/", "example.com:8080"),
+        ("https://example.com:00000000000000443/", "example.com"),
+        ("foo://example.com:007/", "example.com:7"),
         ("foo://Example.COM:1/", "example.com:1"),
         ("foo://a%2fb/", "a%2fb"),
     ] {
