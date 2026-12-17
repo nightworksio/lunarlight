@@ -41,24 +41,30 @@ def crates(path: pathlib.Path = LIST) -> list[dict]:
         raise Unreadable(f"{path} names no [[crate]]")
     seen: set[str] = set()
     for crate in listed:
-        package, tests, files = crate.get("package"), crate.get("tests"), crate.get("files")
-        if not {"package", "tests", "files"} <= set(crate) <= {"package", "tests", "files", "test-packages"}:
-            raise Unreadable(f"{path}: a crate has package, tests, files and maybe test-packages, "
-                             f"and {sorted(crate)} is not that")
-        others = crate.get("test-packages", [package])
-        if not isinstance(others, list) or not others or any(
-                not isinstance(other, str) or not PACKAGE.fullmatch(other) for other in others):
-            raise Unreadable(f"{path}: {package}'s test-packages are packages")
-        if not isinstance(package, str) or not PACKAGE.fullmatch(package) or package in seen:
-            raise Unreadable(f"{path}: {package!r} is no package, or is named twice")
-        if tests not in TESTS:
-            raise Unreadable(f"{path}: {package}'s tests are {tests!r}, not one of {sorted(TESTS)}")
-        if not isinstance(files, list) or not files or any(
-                not isinstance(file, str) or "/src/" not in file or not file.endswith(".rs") or ".." in file
-                for file in files):
-            raise Unreadable(f"{path}: {package}'s files are each a .rs file under a crate's src/")
-        seen.add(package)
+        checked(path, crate, seen)
+        seen.add(crate["package"])
     return listed
+
+
+def checked(path: pathlib.Path, crate: dict, seen: set[str]) -> None:
+    """Refuses `crate` of the list at `path` where it is not what this
+    script reads, or names a package of `seen` again."""
+    package, tests, files = crate.get("package"), crate.get("tests"), crate.get("files")
+    if not {"package", "tests", "files"} <= set(crate) <= {"package", "tests", "files", "test-packages"}:
+        raise Unreadable(f"{path}: a crate has package, tests, files and maybe test-packages, "
+                         f"and {sorted(crate)} is not that")
+    others = crate.get("test-packages", [package])
+    if not isinstance(others, list) or not others or any(
+            not isinstance(other, str) or not PACKAGE.fullmatch(other) for other in others):
+        raise Unreadable(f"{path}: {package}'s test-packages are packages")
+    if not isinstance(package, str) or not PACKAGE.fullmatch(package) or package in seen:
+        raise Unreadable(f"{path}: {package!r} is no package, or is named twice")
+    if tests not in TESTS:
+        raise Unreadable(f"{path}: {package}'s tests are {tests!r}, not one of {sorted(TESTS)}")
+    if not isinstance(files, list) or not files or any(
+            not isinstance(file, str) or "/src/" not in file or not file.endswith(".rs") or ".." in file
+            for file in files):
+        raise Unreadable(f"{path}: {package}'s files are each a .rs file under a crate's src/")
 
 
 def main(argv: list[str]) -> int:
