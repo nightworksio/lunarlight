@@ -758,19 +758,3 @@ fn values_learned_hand_none() {
     assert_eq!((refused.kind, refused.message.as_str()), ("request", HANDS));
     assert!(Learned::new(r#"{ "references": {} }"#, 1, &[]).is_ok());
 }
-
-#[test]
-fn a_pointer_withholds_each_key_the_rules_that_ship_change() {
-    // Built from pieces, as above, so that no scanner takes it for a leak.
-    let token = ["ghp", "_0123456789abcdefghij", "ABCDEFGHIJ012345"].concat();
-    let pointers = [
-        format!("/{token}/a~1b"),
-        String::new(),
-        "/https:~1~1u:hunter2@h.example~1/0".to_owned(),
-        "/doc/~0x".to_owned(),
-    ];
-    assert_eq!(
-        withheld_pointers(&pointers),
-        ["/[REDACTED]/a~1b", "", "/[REDACTED]/0", "/doc/~0x"]
-    );
-}

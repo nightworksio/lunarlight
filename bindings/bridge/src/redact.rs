@@ -56,8 +56,8 @@
 
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
@@ -662,7 +662,9 @@ impl Alike {
     }
 
     /// The pointers of the first difference of the JSON `taken` from the
-    /// JSON `held`, as a JSON list, or `null` where they are alike.
+    /// JSON `held`, as a JSON list, or `null` where they are alike. Each key
+    /// the rules that ship would change is withheld in them, as the crate's
+    /// `Difference` holds it.
     ///
     /// # Errors
     ///
@@ -678,35 +680,6 @@ impl Alike {
             .map(|difference| difference.pointers().to_vec());
         Ok(written(&pointers))
     }
-}
-
-/// Each of `pointers`, those of a difference, with each reference token
-/// that the rules that ship change, read as the key it names, written as
-/// the marker. A map may be keyed by the very token it is about, and a
-/// host that shows a difference shows it wherever the values cannot be.
-#[must_use]
-pub fn withheld_pointers(pointers: &[String]) -> Vec<String> {
-    static STANDARD: OnceLock<Option<Redactor>> = OnceLock::new();
-    let standard = STANDARD.get_or_init(|| Redactor::new("{}", &[]).ok());
-    let kept = |token: &str| {
-        let key = token.replace("~1", "/").replace("~0", "~");
-        // A redactor that could not be made keeps no key.
-        standard.as_ref().is_some_and(|it| it.0.text(&key) == key)
-    };
-    pointers
-        .iter()
-        .map(|pointer| {
-            let tokens = pointer.split('/');
-            let tokens = tokens.map(|token| {
-                if token.is_empty() || kept(token) {
-                    token
-                } else {
-                    MARKER
-                }
-            });
-            tokens.collect::<Vec<_>>().join("/")
-        })
-        .collect()
 }
 
 /// Values learned while the process runs, removed by the redactor it hands
