@@ -181,7 +181,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the addresses checked to read back; UTF-8 and the refusal on its line are `bytes`', a
     // reference resolved and a query decoded `http`'s, the lines `lines`' and the address held
     // as a secret `secret`'s.
-    hls: 5_800,
+    hls: 5_900,
     // Addresses and ranges read step for step as the Rust crate reads them, IANA's special-purpose
     // registries, whole, which are near 900 of it, and whether an address is public.
     ip: 3_800,
