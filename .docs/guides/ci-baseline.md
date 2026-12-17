@@ -152,6 +152,13 @@ that needs more fails every shard rather than pass a mutant. A runner of
 the host's target set in the environment leaves the tests unbounded, and
 one set in `.cargo/config.toml` gives way to the bound in a shard.
 
+Lunarlight's own `mutants.sh` leaves the glue `.cargo/mutants-wasm.toml`
+lists, which compiles for `wasm32-unknown-unknown` alone, out of the host's
+run, and mutates it in a run of each crate's own: built for that target
+with its `wasm_bindgen_test`s run in Node, or inside workerd. Each file is
+mutated by one run, and its outcomes land below the shard's `mutants.out`,
+where the ledger reads them.
+
 This is the Rust tier. The TypeScript and PHP tiers mutate the change since
 the last commit where their mutants passed.
 
