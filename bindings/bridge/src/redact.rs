@@ -64,7 +64,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_redact::{
-    Builder, Checksum, Keys, Leak, MOST_DEPTH, Report, RuleError, Shape, Spelling, TooMany,
+    Builder, Checksum, Keys, Leak, MOST_DEPTH, Report, RuleError, Shape, TooMany,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -907,48 +907,6 @@ fn seconds(seconds: f64) -> Result<SignedDuration, Failure> {
     })
 }
 
-/// `value` in the spelling named `spelling`.
-///
-/// # Errors
-///
-/// A [`Failure`] of kind `request` for a spelling there is not, which
-/// names the one it most likely meant where one is near it.
-pub fn spelled(spelling: &str, value: &str) -> Result<String, Failure> {
-    Spelling::named(spelling)
-        .map(|named| named.of(value))
-        .ok_or_else(|| match Spelling::nearest(spelling) {
-            Some(meant) => Failure::new(
-                Failure::REQUEST,
-                format_args!(
-                    "there is no spelling {spelling}; did you mean {}?",
-                    meant.name()
-                ),
-            ),
-            None => Failure::new(
-                Failure::REQUEST,
-                format_args!("there is no spelling {spelling}"),
-            ),
-        })
-}
-
-/// `value` in every spelling, each text once, and each also in lower case
-/// and in upper case where `either_case`, as a JSON list. A blank value has
-/// none.
-#[must_use]
-pub fn spellings(value: &str, either_case: bool) -> String {
-    let secret = lunarlight_secret::Secret::new(value.to_owned());
-    let spelled = if either_case {
-        lunarlight_redact::spellings_in_either_case(&secret)
-    } else {
-        lunarlight_redact::spellings(&secret)
-    };
-    let texts: Vec<&String> = spelled
-        .iter()
-        .map(lunarlight_secret::Secret::expose)
-        .collect();
-    written(&texts)
-}
-
 /// What a refusal a host makes itself is about, as JSON describes it:
 /// `{ "marker" }`, or `{ "name", "reason" }` of a shape's pattern.
 #[derive(Deserialize)]
@@ -994,7 +952,10 @@ pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
     })
 }
 
+mod spelling;
 pub mod written;
+
+pub use spelling::{spelled, spellings};
 
 #[cfg(test)]
 mod tests;
