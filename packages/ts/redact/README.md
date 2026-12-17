@@ -121,7 +121,8 @@ new Alike().difference(recorded, taken)?.pointers; // ['/body/id'], or nothing
   good.
 - `Alike` says whether a recorded JSON value holds what is taken again, holding
   a UUID, 32 hexadecimal digits and an RFC 3339 moment to their shapes, also in
-  a string that holds JSON, and names the first `Difference` as JSON Pointers.
+  a string that holds JSON, and names the first `Difference` as JSON Pointers,
+  each key the rules that ship would change written as `[REDACTED]`.
   An object's names are compared in the order of their bytes of UTF-8. A string
   holds a document only where the Rust crate reads one: no more than 127 deep,
   every number finite and no half of a pair of surrogates.

@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { expect, test } from 'vitest';
 
 import { Alike, Difference } from '../src/index.ts';
@@ -14,6 +16,27 @@ test('a difference says where in words, and never what', () => {
     expect(String(difference)).toBe('the values differ at "/a", in the JSON it holds at "/b"');
     expect(new Difference([]).pointer).toBe('');
     expect(String(new Difference([]))).toBe('');
+});
+
+test('a difference withholds each key the rules that ship change, and only those', () => {
+    // Built from pieces, so that no scanner takes it for a leak.
+    const token = ['ghp', '_0123456789abcdefghij', 'ABCDEFGHIJ012345'].join('');
+    const difference = Alike.exact().difference(
+        { [token]: { 'a/b': 1 } },
+        { [token]: { 'a/b': 2 } },
+    );
+    expect(difference?.pointers).toEqual(['/[REDACTED]/a~1b']);
+    expect(String(difference)).toBe('the values differ at "/[REDACTED]/a~1b"');
+    expect(inspect(difference)).not.toContain(token);
+    const url = ['https://u:', 'hunter2', '@h.example/'].join('');
+    expect(
+        pointers(
+            { doc: JSON.stringify({ '~x': { [url]: [1] } }) },
+            { doc: JSON.stringify({ '~x': { [url]: [2] } }) },
+        ),
+    ).toEqual(['/doc', '/~0x/[REDACTED]/0']);
+    expect(pointers({ [token]: 1 }, {})).toEqual(['/[REDACTED]']);
+    expect(pointers({ password: [1] }, { password: [2] })).toEqual(['/password/0']);
 });
 
 test('each shape is held to its shape, and only where asked for', () => {

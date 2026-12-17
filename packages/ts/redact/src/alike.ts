@@ -96,7 +96,9 @@ export class Alike {
  *
  * The first points into the values. Where the difference is inside a text that holds JSON in both,
  * the next points into that document, and so on. It says where and never what, so it can be shown
- * wherever the values cannot.
+ * wherever the values cannot. A map may be keyed by the very token it is about, so each key the
+ * rules that ship would change, read as a text, is written as the marker `[REDACTED]` in the
+ * pointers an {@link Alike} answers.
  */
 export class Difference {
     /**

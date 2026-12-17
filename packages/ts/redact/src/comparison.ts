@@ -4,6 +4,9 @@
 import { byBytes, isList, jsonMembers, jsonTree } from '@nightworksio/lunarlight-bytes';
 import { realDate } from '@nightworksio/lunarlight-ident';
 import { Pointer } from '@nightworksio/lunarlight-json';
+import { REDACTED } from '@nightworksio/lunarlight-secret';
+
+import { Own } from './own.ts';
 
 /** A shape a value a service makes afresh takes. */
 type Shape = 'uuid' | `hex:${number}` | 'moment';
@@ -29,14 +32,14 @@ export class Comparison {
         const unread: Step[] = [{ held, taken, at: Pointer.root() }];
         for (let step = unread.pop(); step !== undefined; step = unread.pop()) {
             if (!('held' in step)) {
-                return [step.at.toString()];
+                return [written(step.at)];
             }
             const { held, taken, at } = step;
             const [heldMembers, takenMembers] = [jsonMembers(held), jsonMembers(taken)];
             if (typeof held === 'string' && typeof taken === 'string') {
                 const within = this.#texts(held, taken);
                 if (within !== undefined) {
-                    return [at.toString(), ...within];
+                    return [written(at), ...within];
                 }
             } else if (Array.isArray(held) && Array.isArray(taken)) {
                 items(unread, held, taken, at);
@@ -44,7 +47,7 @@ export class Comparison {
                 members(unread, heldMembers, takenMembers, at);
             } else if (held !== taken) {
                 // Equal as numbers, so that `-0` is `0`, as every language has it.
-                return [at.toString()];
+                return [written(at)];
             }
         }
         return undefined;
@@ -116,6 +119,25 @@ function members(
                 : { at: place },
         );
     }
+}
+
+/** The package's own redactor of the rules that ship, made the first time a difference is found. */
+let standard: Own | undefined;
+
+/**
+ * `at` as RFC 6901 writes it, each key the rules that ship change as a text written as the marker:
+ * a map may be keyed by the very token it is about, and a difference is shown wherever the values
+ * cannot be.
+ */
+function written(at: Pointer): string {
+    standard ??= new Own({});
+    const own = standard;
+    const withheld = (token: string): string =>
+        own.text(token, new Map()) === token ? token : REDACTED;
+    return at
+        .tokens()
+        .reduce((pointer, token) => pointer.child(withheld(token)), Pointer.root())
+        .toString();
 }
 
 /** The names of both objects, once each, in the order of their bytes of UTF-8. */
