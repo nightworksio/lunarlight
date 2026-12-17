@@ -59,12 +59,12 @@ fn refusal(failure: Failure) -> PhpException {
 }
 
 /// The texts of a JSON list the bridge answered.
-fn texts(answer: &str) -> PhpResult<Vec<String>> {
+fn texts(answer: &str) -> Result<Vec<String>, PhpException> {
     bridged::typed(answer)
 }
 
 /// The position the bridge answered, or nothing.
-fn position(answer: &str) -> PhpResult<Option<usize>> {
+fn position(answer: &str) -> Result<Option<usize>, PhpException> {
     bridged::typed(answer)
 }
 
@@ -79,7 +79,7 @@ impl Tag {
     ///
     /// The `Error` for one it does not is made before it is known to be
     /// needed, as a closure for it would be code no tag runs.
-    fn written(text: &str) -> PhpResult<Self> {
+    fn written(text: &str) -> Result<Self, PhpException> {
         let unread = failure::failed("the bridge's tag cannot be read", text);
         bridge::Tag::parse(text.as_bytes())
             .map(Self)
@@ -105,7 +105,7 @@ impl Tag {
     ///
     /// A `TagError` where `text` is not a language tag.
     #[php(sensitive(text))]
-    pub fn parse(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn parse(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         bridge::Tag::parse(text.into()).map(Self).map_err(refusal)
     }
 
@@ -163,7 +163,7 @@ impl Tag {
     ///
     /// A `TagError` of `Fault::Unregistered`, with the first
     /// subtag that does not exist.
-    pub fn validate(&self) -> PhpResult<()> {
+    pub fn validate(&self) -> Result<(), PhpException> {
         self.0.validate().map_err(refusal)
     }
 
@@ -174,7 +174,7 @@ impl Tag {
     ///
     /// A `TagError` where CLDR knows no likely script or region for the
     /// language.
-    pub fn maximize(&self) -> PhpResult<Self> {
+    pub fn maximize(&self) -> Result<Self, PhpException> {
         self.0.maximize().map(Self).map_err(refusal)
     }
 
@@ -183,7 +183,7 @@ impl Tag {
     /// # Errors
     ///
     /// As `maximize`.
-    pub fn minimize(&self) -> PhpResult<Self> {
+    pub fn minimize(&self) -> Result<Self, PhpException> {
         self.0.minimize().map(Self).map_err(refusal)
     }
 
@@ -212,7 +212,7 @@ impl Tag {
     /// An `Error` that names the direction where no case is, which no
     /// direction of the engine's own is. It is made before it is known to be
     /// needed, as a closure for it would be code no tag runs.
-    pub fn direction(&self) -> PhpResult<Direction> {
+    pub fn direction(&self) -> Result<Direction, PhpException> {
         let written = self.0.direction();
         let unknown = failure::failed("a direction", format_args!("no case is {written:?}"));
         Direction::try_from(written).or(Err(unknown))
@@ -231,7 +231,7 @@ const UNREAD_RANGE: &str = "the bridge's range cannot be read";
 impl Range {
     /// The ranges of a JSON list of texts the bridge answered, which it
     /// reads again as it wrote them.
-    fn written(answer: &str) -> PhpResult<Vec<Self>> {
+    fn written(answer: &str) -> Result<Vec<Self>, PhpException> {
         texts(answer)?
             .iter()
             .map(|text| {
@@ -255,7 +255,7 @@ impl Range {
     ///
     /// A `TagError` where `text` is no range.
     #[php(sensitive(text))]
-    pub fn parse(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn parse(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         bridge::Range::parse(text.into()).map(Self).map_err(refusal)
     }
 
@@ -279,7 +279,7 @@ impl Range {
 /// The tags of `given`, as the JSON list of their texts the bridge reads,
 /// and the values they came as, so that a choice answers with the object
 /// it was handed.
-fn tags(given: &ZendHashTable) -> PhpResult<(String, Vec<Zval>)> {
+fn tags(given: &ZendHashTable) -> Result<(String, Vec<Zval>), PhpException> {
     let mut texts = Vec::with_capacity(given.len());
     let mut values = Vec::with_capacity(given.len());
     for value in given.values() {
@@ -293,7 +293,7 @@ fn tags(given: &ZendHashTable) -> PhpResult<(String, Vec<Zval>)> {
 }
 
 /// The ranges of `given`, as the JSON list of their texts the bridge reads.
-fn ranges(given: &ZendHashTable) -> PhpResult<String> {
+fn ranges(given: &ZendHashTable) -> Result<String, PhpException> {
     let texts = given
         .values()
         .map(|value| {
@@ -302,7 +302,7 @@ fn ranges(given: &ZendHashTable) -> PhpResult<String> {
                 .map(|range| range.0.text())
                 .ok_or_else(|| failure::type_error("a Range was expected"))
         })
-        .collect::<PhpResult<Vec<_>>>()?;
+        .collect::<Result<Vec<_>, PhpException>>()?;
     Ok(serde_json::Value::from(texts).to_string())
 }
 
@@ -335,7 +335,7 @@ impl Languages {
     ///
     /// None in practice: the bridge answers a list of texts.
     #[php(sensitive(text))]
-    pub fn shortened(text: &str) -> PhpResult<Vec<String>> {
+    pub fn shortened(text: &str) -> Result<Vec<String>, PhpException> {
         texts(&bridge::shortened(text))
     }
 
@@ -346,7 +346,10 @@ impl Languages {
     ///
     /// A `TypeError` where a range or a tag is not one.
     #[php(sensitive(ranges, available))]
-    pub fn filter(ranges: &ZendHashTable, available: &ZendHashTable) -> PhpResult<Vec<Zval>> {
+    pub fn filter(
+        ranges: &ZendHashTable,
+        available: &ZendHashTable,
+    ) -> Result<Vec<Zval>, PhpException> {
         let ranges = self::ranges(ranges)?;
         let (available, given) = tags(available)?;
         let chosen = bridge::filter(&ranges, &available).map_err(refusal)?;
@@ -364,7 +367,10 @@ impl Languages {
     ///
     /// A `TypeError` where a range or a tag is not one.
     #[php(sensitive(ranges, available))]
-    pub fn lookup(ranges: &ZendHashTable, available: &ZendHashTable) -> PhpResult<Option<Zval>> {
+    pub fn lookup(
+        ranges: &ZendHashTable,
+        available: &ZendHashTable,
+    ) -> Result<Option<Zval>, PhpException> {
         let ranges = self::ranges(ranges)?;
         let (available, given) = tags(available)?;
         let chosen = position(&bridge::lookup(&ranges, &available).map_err(refusal)?)?;
@@ -377,7 +383,7 @@ impl Languages {
     ///
     /// A `TypeError` where a tag is not one.
     #[php(sensitive(tags))]
-    pub fn fallbacks(tags: &ZendHashTable) -> PhpResult<Vec<Tag>> {
+    pub fn fallbacks(tags: &ZendHashTable) -> Result<Vec<Tag>, PhpException> {
         let (tags, _) = self::tags(tags)?;
         let fallbacks = bridge::fallbacks(&tags).map_err(refusal)?;
         texts(&fallbacks)?
@@ -411,7 +417,7 @@ impl AcceptLanguage {
     /// # Errors
     ///
     /// None in practice: the bridge answers the texts of ranges.
-    pub fn ranges(&self) -> PhpResult<Vec<Range>> {
+    pub fn ranges(&self) -> Result<Vec<Range>, PhpException> {
         Range::written(&self.0.ranges())
     }
 
@@ -420,7 +426,7 @@ impl AcceptLanguage {
     /// # Errors
     ///
     /// None in practice: the bridge answers the texts of ranges.
-    pub fn refused(&self) -> PhpResult<Vec<Range>> {
+    pub fn refused(&self) -> Result<Vec<Range>, PhpException> {
         Range::written(&self.0.refused())
     }
 
@@ -430,7 +436,7 @@ impl AcceptLanguage {
     ///
     /// A `TypeError` where a tag is not one.
     #[php(sensitive(available))]
-    pub fn lookup(&self, available: &ZendHashTable) -> PhpResult<Option<Zval>> {
+    pub fn lookup(&self, available: &ZendHashTable) -> Result<Option<Zval>, PhpException> {
         let (available, given) = tags(available)?;
         let chosen = self.0.lookup(&available).map_err(refusal)?;
         let chosen = position(&chosen)?;

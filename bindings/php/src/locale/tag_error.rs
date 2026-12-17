@@ -64,7 +64,7 @@ impl TagError {
 ///
 /// An `Error` that names the fault where the bridge knows no such refusal,
 /// which no case of `Fault` is.
-fn words(fault: Fault, subtag: Option<&str>) -> PhpResult<String> {
+fn words(fault: Fault, subtag: Option<&str>) -> Result<String, PhpException> {
     let kind: &str = fault.into();
     let about = json!({ "subtag": subtag.unwrap_or_default() });
     failure::words(kind, bridge::refused(kind, &about.to_string()))
