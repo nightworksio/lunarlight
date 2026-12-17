@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-base32-seed-is-one-word-too-long",
+  "input": {
+    "reference": "JBSWY3DPEHPK3PXP"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

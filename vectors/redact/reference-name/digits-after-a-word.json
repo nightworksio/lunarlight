@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/digits-after-a-word",
+  "input": {
+    "reference": "S3_KEY"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}

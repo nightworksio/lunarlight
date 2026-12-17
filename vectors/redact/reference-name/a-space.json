@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-space",
+  "input": {
+    "reference": "SERVER TOKEN"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

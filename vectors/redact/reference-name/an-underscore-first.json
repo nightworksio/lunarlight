@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/an-underscore-first",
+  "input": {
+    "reference": "_KEY"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

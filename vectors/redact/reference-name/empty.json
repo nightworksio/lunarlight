@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/empty",
+  "input": {
+    "reference": ""
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

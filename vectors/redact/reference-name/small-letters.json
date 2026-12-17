@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/small-letters",
+  "input": {
+    "reference": "server_token"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-capital-outside-ascii-first",
+  "input": {
+    "reference": "ÄPFEL"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

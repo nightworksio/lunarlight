@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-word-at-the-most-bytes",
+  "input": {
+    "reference": "ABCDEFGHIJKLMNO_KEY"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}

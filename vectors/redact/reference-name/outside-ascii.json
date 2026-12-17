@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/outside-ascii",
+  "input": {
+    "reference": "SERVER_TÖKEN"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

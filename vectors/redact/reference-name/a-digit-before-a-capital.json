@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-digit-before-a-capital",
+  "input": {
+    "reference": "A1B_KEY"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

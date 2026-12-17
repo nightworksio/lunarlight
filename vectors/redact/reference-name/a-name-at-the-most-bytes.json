@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-name-at-the-most-bytes",
+  "input": {
+    "reference": "ABCDEFGHIJKL_ABCDEFGHIJKL_ABCDEFGHIJKL_ABCDEFGHIJKL_ABCDEFGHIJKL"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}

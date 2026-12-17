@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-digit-first",
+  "input": {
+    "reference": "2FA_KEY"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-word-of-digits",
+  "input": {
+    "reference": "DISCORD_2_WEBHOOK"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}

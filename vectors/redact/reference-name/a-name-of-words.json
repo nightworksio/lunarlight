@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-name-of-words",
+  "input": {
+    "reference": "SERVER_TOKEN"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}

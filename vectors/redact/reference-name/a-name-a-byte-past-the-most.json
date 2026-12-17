@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-name-a-byte-past-the-most",
+  "input": {
+    "reference": "MABCDEFGHIJKL_ABCDEFGHIJKL_ABCDEFGHIJKL_ABCDEFGHIJKL_ABCDEFGHIJKL"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

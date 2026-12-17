@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/two-underscores",
+  "input": {
+    "reference": "SERVER__TOKEN"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

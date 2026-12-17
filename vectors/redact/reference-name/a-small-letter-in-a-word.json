@@ -1,0 +1,12 @@
+{
+  "component": "redact",
+  "case": "reference-name/a-small-letter-in-a-word",
+  "input": {
+    "reference": "SERVER_Token"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}
