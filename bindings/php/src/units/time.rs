@@ -110,7 +110,7 @@ impl Duration {
     ///
     /// A `TimeError` that says why the text is no length of time.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> PhpResult<i64> {
+    pub fn read(text: BinarySlice<u8>) -> Result<i64, PhpException> {
         let length = time::read(&String::from_utf8_lossy(text.into()));
         whole(length.map_err(TimeError::thrown)?.as_millis())
     }
@@ -122,7 +122,7 @@ impl Duration {
     /// # Errors
     ///
     /// A `ValueError` where it is below zero.
-    pub fn write(milliseconds: i64) -> PhpResult<String> {
+    pub fn write(milliseconds: i64) -> Result<String, PhpException> {
         let length = count(milliseconds, "a length of time in milliseconds")?;
         Ok(time::write(core::time::Duration::from_millis(length)))
     }
@@ -167,7 +167,7 @@ impl Rate {
     ///
     /// A `TimeError` that says why the text is no rate.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         time::Rate::read(&String::from_utf8_lossy(text.into()))
             .map(Self)
             .map_err(TimeError::thrown)

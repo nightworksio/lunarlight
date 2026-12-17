@@ -207,7 +207,11 @@ impl Size {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below zero.
-    pub fn write(bytes: i64, system: System, places: Option<&Places>) -> PhpResult<String> {
+    pub fn write(
+        bytes: i64,
+        system: System,
+        places: Option<&Places>,
+    ) -> Result<String, PhpException> {
         let places = places.map_or(units::Places::ONE, |places| places.0);
         Ok(units::write(count(bytes, BYTES)?, system.read(), places))
     }
@@ -222,7 +226,7 @@ impl Size {
     ///
     /// A `UnitsError` that says why the text is no size.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>, bare: Option<Bare>) -> PhpResult<i64> {
+    pub fn read(text: BinarySlice<u8>, bare: Option<Bare>) -> Result<i64, PhpException> {
         let bare = bare.map_or(units::Bare::Refused, Bare::read);
         let bytes = units::read(&String::from_utf8_lossy(text.into()), bare);
         whole(bytes.map_err(UnitsError::thrown)?)
@@ -311,7 +315,7 @@ impl Written {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below zero.
-    pub fn of(bytes: i64, system: System, places: Option<&Places>) -> PhpResult<Self> {
+    pub fn of(bytes: i64, system: System, places: Option<&Places>) -> Result<Self, PhpException> {
         let places = places.map_or(units::Places::ONE, |places| places.0);
         let rounded = units::Written::of(count(bytes, BYTES)?, system.read(), places);
         Ok(Self {

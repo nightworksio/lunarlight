@@ -12,7 +12,7 @@ mod size;
 mod time;
 
 use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
-use ext_php_rs::exception::PhpResult;
+use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::DataType;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ExecuteData;
@@ -64,7 +64,7 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 /// # Errors
 ///
 /// An `Error` past it, which the crate answers none of.
-fn whole(count: impl TryInto<i64>) -> PhpResult<i64> {
+fn whole(count: impl TryInto<i64>) -> Result<i64, PhpException> {
     // Made before it is known to be needed, as no count is past it, and a
     // closure for it would be code no call runs.
     let past = failure::failed(
