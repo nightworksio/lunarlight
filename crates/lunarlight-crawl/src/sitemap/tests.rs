@@ -257,6 +257,25 @@ fn a_sitemap_past_the_protocol_s_entries_is_not_written() {
 }
 
 #[test]
+fn a_sitemap_of_the_protocol_s_bytes_exactly_is_written() {
+    // One entry whose address fills what the rest of the sitemap leaves.
+    let rest = Sitemap::urls(vec![Entry::new("")]).write().unwrap().len()
+        + "  <url><loc></loc></url>\n".len();
+    let sitemap = |address: usize| {
+        Sitemap::urls(vec![Entry::new("x".repeat(address))])
+            .write()
+            .map(|text| text.len())
+    };
+    assert_eq!(sitemap(MOST_SITEMAP_BYTES - rest), Ok(MOST_SITEMAP_BYTES));
+    assert_eq!(
+        sitemap(MOST_SITEMAP_BYTES - rest + 1),
+        Err(WriteError::TooLarge {
+            limit: MOST_SITEMAP_BYTES
+        })
+    );
+}
+
+#[test]
 fn a_sitemap_past_the_protocol_s_bytes_is_not_written() {
     let long = "x".repeat(MOST_SITEMAP_BYTES / 1000);
     let entries: Vec<Entry> = (0..1000)
