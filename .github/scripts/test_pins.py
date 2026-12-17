@@ -108,6 +108,36 @@ class Tools(unittest.TestCase):
                              capture_output=True, text=True, check=False)
         self.assertEqual((run.returncode, run.stderr), (2, "no pin for nothing\n"))
 
+    def installing(self, tool: str, present: list[str]) -> subprocess.CompletedProcess:
+        """install-tool.sh installing `tool` on Linux on x86_64, with jq,
+        dirname and tr on the PATH and of the rest only `present`, each a
+        stand-in that fails, so nothing is fetched."""
+        with tempfile.TemporaryDirectory() as directory:
+            bin_ = pathlib.Path(directory)
+            for real in ("jq", "dirname", "tr"):
+                (bin_ / real).symlink_to(shutil.which(real))
+            (bin_ / "uname").write_text("#!/bin/sh\necho Linux x86_64\n")
+            for name in ["uname", *present]:
+                if name != "uname":
+                    (bin_ / name).write_text("#!/bin/sh\nexit 99\n")
+                (bin_ / name).chmod(0o755)
+            return subprocess.run([shutil.which("bash"), str(pins.ROOT / ".github/scripts/install-tool.sh"), tool],
+                                  capture_output=True, text=True, check=False,
+                                  env={"PATH": directory, "HOME": directory, "RUNNER_TEMP": directory})
+
+    def test_the_install_script_asks_for_what_checks_and_unpacks_the_download_before_it_fetches(self):
+        zipped = [name for name, pin in json.loads((pins.ROOT / ".github/tools.json").read_text())["tools"].items()
+                  if pin["url"].endswith(".zip") and not pin.get("whole")]
+        self.assertTrue(zipped)
+        run = self.installing(zipped[0], ["curl", "tar"])
+        self.assertEqual((run.returncode, run.stderr),
+                         (4, "install-tool: sha256sum is not on the PATH, and installing a tool needs it\n"))
+        run = self.installing(zipped[0], ["curl", "tar", "sha256sum"])
+        self.assertEqual((run.returncode, run.stderr),
+                         (4, "install-tool: unzip is not on the PATH, and installing a tool needs it\n"))
+        # One that is no zip asks for no unzip, and reaches the download.
+        self.assertEqual(self.installing("typos", ["curl", "tar", "sha256sum"]).returncode, 99)
+
     def test_the_install_script_says_which_tool_it_needs_is_not_on_the_path(self):
         """Not that the manifest pins no such tool, which is what jq's
         absence would otherwise read as."""

@@ -20,16 +20,19 @@ fi
 # What the script runs, asked for before any of it is, so a system short of
 # one is told which rather than that the manifest pins no such tool. An
 # image such as rust:1 has no jq.
-needs=(jq)
+needed() {
+  local need
+  for need in "$@"; do
+    command -v "$need" >/dev/null || {
+      echo "install-tool: ${need} is not on the PATH, and installing a tool needs it" >&2
+      exit 4
+    }
+  done
+}
+needed jq
 if [[ -z "$pinned_only" ]]; then
-  needs+=(curl tar)
+  needed curl tar
 fi
-for need in "${needs[@]}"; do
-  command -v "$need" >/dev/null || {
-    echo "install-tool: ${need} is not on the PATH, and installing a tool needs it" >&2
-    exit 4
-  }
-done
 manifest="$(dirname "${BASH_SOURCE[0]}")/../tools.json"
 tool="${1:?usage: install-tool.sh [--version] <tool>, a tool .github/tools.json names}"
 pin="$(jq -ce --arg tool "$tool" '.tools[$tool]' "$manifest")" || {
@@ -74,13 +77,18 @@ if [[ -z "$member" ]]; then
 else
   archive="${RUNNER_TEMP:-/tmp}/${tool}.${url##*.}"
 fi
-curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors -o "$archive" "$url"
+# What checks the download and unpacks it, asked for before it is fetched.
 # macOS's sha256sum has no --strict, and its shasum is the one that does.
+sums=(sha256sum --check --strict)
 if [[ "$os" == darwin ]]; then
-  shasum -a 256 --check --strict <<<"${sha256}  ${archive}"
-else
-  sha256sum --check --strict <<<"${sha256}  ${archive}"
+  sums=(shasum -a 256 --check --strict)
 fi
+needed "${sums[0]}"
+if [[ -z "$whole" && "$archive" == *.zip ]]; then
+  needed unzip
+fi
+curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors -o "$archive" "$url"
+"${sums[@]}" <<<"${sha256}  ${archive}"
 mkdir -p "${HOME}/.cargo/bin"
 if [[ -n "$whole" ]]; then
   mkdir -p "${HOME}/.cargo/${tool}"
