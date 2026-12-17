@@ -18,8 +18,8 @@ export interface Mark {
     readonly taken: boolean;
     shown: Shown;
     /**
-     * The quote in what was read that the marker is written between, where it stands for a number
-     * after a quoted key.
+     * The quote in what was read that the marker is written between, where it stands for a number, or
+     * a list or an object that its bracket closes, after a quoted key.
      */
     quote?: Range;
 }

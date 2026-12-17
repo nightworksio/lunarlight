@@ -50,8 +50,8 @@ export interface Found {
     readonly key: number;
     readonly value: Range;
     /**
-     * The quote that closes the key, with the backslashes that escape it, where the value is a number
-     * after a quoted key.
+     * The quote that closes the key, with the backslashes that escape it, where the value after a
+     * quoted key is a number, or a list or an object that its bracket closes.
      */
     readonly quote?: Range;
 }
