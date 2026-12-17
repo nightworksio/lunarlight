@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_egress::outward::literal;
-use lunarlight_egress::{Outward, Policy, Proxy, misread};
+use lunarlight_egress::{Outward, Policy, Proxy, as_judged};
 use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_native::{BuildError, Carrying, Proxied, Proxies};
 use lunarlight_secret::SecretText;
@@ -29,7 +29,7 @@ use crate::tunnel::Tunnels;
 ///
 /// A URL is read once, as the policy reads it. reqwest is handed that
 /// reading, and a request reqwest reads as leading to another scheme, host
-/// or port is not sent, as `egress`'s [`misread`] says: what it connects
+/// or port is not sent, as `egress`'s [`as_judged`] says: what it connects
 /// to, and the `Host` and the name it shows TLS, are those that were
 /// judged. A proxy it reaches in the clear is the one `native` read, at
 /// the host and the port it read, told who asks in the words it wrote.
@@ -169,9 +169,7 @@ fn cleartext(proxies: &Proxies, via: &Proxied) -> Result<reqwest::Proxy, BuildEr
         format!("http://{host}:{}/", via.port())
     };
     let target = reqwest::Url::parse(&at).map_err(|_| unread("the client cannot read its URL"))?;
-    if misread(&at, target.as_str()).is_some() {
-        return Err(unread("the client reads its URL as leading elsewhere"));
-    }
+    let target = as_judged(&at, target).map_err(unread)?;
     let (read, url) = (proxies.clone(), via.url().clone());
     let proxy = reqwest::Proxy::custom(move |asked| {
         let to = (
@@ -264,10 +262,8 @@ fn read(url: &SecretText) -> Result<(Url, reqwest::Url), &'static str> {
     let judged = Url::parse(&url.expose()).map_err(|_| "its URL cannot be read")?;
     let sent =
         reqwest::Url::parse(judged.expose_href()).map_err(|_| "the client cannot read its URL")?;
-    match misread(judged.expose_href(), sent.as_str()) {
-        Some(why) => Err(why),
-        None => Ok((judged, sent)),
-    }
+    let sent = as_judged(judged.expose_href(), sent)?;
+    Ok((judged, sent))
 }
 
 /// What `request`, to `url`, is answered with: by the client, or through a tunnel
