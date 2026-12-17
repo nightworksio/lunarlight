@@ -147,4 +147,4 @@ pub use schema::{
     DEFAULT_NAME, MOST_ENUM, MOST_NAME, MOST_NESTING, MOST_PROPERTIES, MOST_SCHEMA_DEPTH,
     MOST_STEPS, MOST_TRIALS, MOST_UNIONS, Schema,
 };
-pub use typesafe::{Decide, Decision, Judgement};
+pub use typesafe::{Chosen, Decide, Decision, Judgement};

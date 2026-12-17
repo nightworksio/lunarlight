@@ -290,6 +290,39 @@ impl Judgement {
             Self::Box { .. } => QuestionType::Box,
         }
     }
+
+    /// The answer to a choice, borrowed: the option chosen, how sure the
+    /// model is of it, and the probability of each option. `None` where it
+    /// answers another kind of question, so a caller that asked only
+    /// choices reads them without a branch for every kind it never asked.
+    #[must_use]
+    pub fn choice(&self) -> Option<Chosen<'_>> {
+        match self {
+            Self::Choice {
+                choice,
+                confidence,
+                probabilities,
+            } => Some(Chosen {
+                choice,
+                confidence: *confidence,
+                probabilities,
+            }),
+            Self::Noul { .. } | Self::Score { .. } | Self::Box { .. } => None,
+        }
+    }
+}
+
+/// The answer to a choice, borrowed from its [`Judgement`] by
+/// [`Judgement::choice`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct Chosen<'a> {
+    /// The option chosen, by its name: the one of the highest probability.
+    pub choice: &'a str,
+    /// How sure the model is of it, from 0 to 1.
+    pub confidence: f64,
+    /// The probability of each option, by its name.
+    pub probabilities: &'a BTreeMap<String, f64>,
 }
 
 /// What `TypeSafe` answered: an answer to every question asked, by its id,

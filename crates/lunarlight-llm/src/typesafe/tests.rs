@@ -189,3 +189,39 @@ fn a_level_is_named_by_its_place_in_decimal() {
         assert_eq!(level(name, 2), read, "{name}");
     }
 }
+
+#[test]
+fn a_choice_is_read_from_its_judgement_and_no_other_kind_is_one() {
+    let probabilities: BTreeMap<String, f64> =
+        [("angry".to_owned(), 0.2), ("calm".to_owned(), 0.8)].into();
+    let judged = Judgement::Choice {
+        choice: "calm".to_owned(),
+        confidence: 0.7,
+        probabilities: probabilities.clone(),
+    };
+    assert_eq!(
+        judged.choice(),
+        Some(Chosen {
+            choice: "calm",
+            confidence: 0.7,
+            probabilities: &probabilities,
+        })
+    );
+    for other in [
+        Judgement::Noul { yes: 0.98 },
+        Judgement::Score {
+            score: 0.4,
+            confidence: 0.6,
+            probabilities: [(0, 0.6), (1, 0.4)].into(),
+        },
+        Judgement::Box {
+            top: 0.1,
+            bottom: 0.5,
+            left: 0.2,
+            right: 0.9,
+            confidence: None,
+        },
+    ] {
+        assert_eq!(other.choice(), None, "{other:?}");
+    }
+}
