@@ -66,7 +66,8 @@ pub(crate) struct Span {
     /// marker of its own.
     pub(crate) joins: bool,
     /// The quote its marker is written between, where it stands for exactly
-    /// this span: a number after a quoted key.
+    /// this span: a number, or a list or an object that its bracket closes,
+    /// after a quoted key.
     pub(crate) quote: Option<Range<usize>>,
 }
 

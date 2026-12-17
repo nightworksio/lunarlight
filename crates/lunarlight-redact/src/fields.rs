@@ -138,7 +138,8 @@ pub(crate) struct Found {
     pub(crate) key: usize,
     pub(crate) value: Range<usize>,
     /// The quote that closes the key, with the backslashes that escape it,
-    /// where the value is a number after a quoted key.
+    /// where the value after a quoted key is a number, or a list or an object
+    /// that its bracket closes.
     pub(crate) quote: Option<Range<usize>>,
 }
 

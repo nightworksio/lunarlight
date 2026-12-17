@@ -17,7 +17,8 @@ pub(crate) struct Mark {
     pub(crate) taken: bool,
     pub(crate) shown: Shown,
     /// The quote in what was read that the marker is written between, where
-    /// it stands for a number after a quoted key.
+    /// it stands for a number, or a list or an object that its bracket
+    /// closes, after a quoted key.
     pub(crate) quote: Option<Range<usize>>,
 }
 
