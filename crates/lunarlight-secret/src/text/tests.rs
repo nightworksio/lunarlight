@@ -22,6 +22,20 @@ fn a_text_exposes_its_secrets_only_when_asked() {
 }
 
 #[test]
+fn a_text_is_a_secret_where_it_is_said_to_be_one() {
+    let secret = SecretText::secret_if("hunter2", true);
+    assert_eq!(
+        secret,
+        SecretText::secret(Secret::new("hunter2".to_owned()))
+    );
+    assert_eq!(*secret.expose(), "hunter2");
+    assert!(secret.holds_secret());
+    let plain = SecretText::secret_if("hunter2", false);
+    assert_eq!(plain, SecretText::plain("hunter2"));
+    assert!(!plain.holds_secret());
+}
+
+#[test]
 fn a_secret_alone_is_a_text() {
     let text = SecretText::secret(token());
     assert_eq!(*text.expose(), "hunter2");

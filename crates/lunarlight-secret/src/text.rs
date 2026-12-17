@@ -41,6 +41,19 @@ impl SecretText {
         Self(vec![Segment::Secret(secret)])
     }
 
+    /// `text`, alone: a secret where `secret` says it is one, and plain
+    /// where it does not. A value written from several, a header's lines
+    /// joined or a parameter read out of one, is a secret where any of
+    /// them is.
+    #[must_use]
+    pub fn secret_if(text: impl Into<String>, secret: bool) -> Self {
+        if secret {
+            Self::secret(Secret::new(text))
+        } else {
+            Self::plain(text)
+        }
+    }
+
     /// The text followed by the plain `text`.
     #[must_use]
     pub fn and(mut self, text: impl Into<String>) -> Self {
