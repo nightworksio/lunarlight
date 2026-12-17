@@ -6,7 +6,7 @@ use std::future::{Future, poll_fn};
 use std::rc::Rc;
 
 use js_sys::{Array, ArrayBuffer, JsString, Object, Reflect, Uint8Array};
-use lunarlight_egress::misread;
+use lunarlight_egress::as_judged;
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
@@ -84,9 +84,7 @@ pub(crate) async fn open(handshake: &Handshake, within: i32) -> Result<WorkersSo
     })?;
     // `fetch` reads the URL again, by a reader of the host's: what it
     // reads as leading elsewhere than the policy judged is not opened.
-    if let Some(why) = misread(&web, &asking.url()) {
-        return Err(failed(UnansweredKind::Refused, why));
-    }
+    as_judged(&web, asking.url()).map_err(|why| failed(UnansweredKind::Refused, why))?;
     drop(web);
     let fetched = fetch(&asking).map(JsFuture::from);
     let fetched =
