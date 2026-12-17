@@ -34,7 +34,7 @@ impl PathTemplate {
     ///
     /// A `TemplateError` naming what is wrong with it.
     #[php(sensitive(text))]
-    pub fn __construct(text: &str) -> PhpResult<Self> {
+    pub fn __construct(text: &str) -> Result<Self, PhpException> {
         lunarlight_http::PathTemplate::new(text)
             .map(|read| Self(Some(read)))
             .map_err(TemplateError::thrown)
@@ -61,7 +61,7 @@ impl PathTemplate {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_template(&self) -> PhpResult<String> {
+    pub fn get_template(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::PathTemplate::as_str)
     }
 
@@ -71,7 +71,7 @@ impl PathTemplate {
     ///
     /// As `template`.
     #[php(getter)]
-    pub fn get_parameters(&self) -> PhpResult<Vec<String>> {
+    pub fn get_parameters(&self) -> Result<Vec<String>, PhpException> {
         Ok(held(self.0.as_ref())?
             .parameters()
             .map(str::to_owned)
@@ -85,7 +85,7 @@ impl PathTemplate {
     ///
     /// As `template`, and memory for the array.
     #[php(sensitive(path))]
-    pub fn matches(&self, path: &str) -> PhpResult<Option<ZBox<ZendHashTable>>> {
+    pub fn matches(&self, path: &str) -> Result<Option<ZBox<ZendHashTable>>, PhpException> {
         let Some(values) = held(self.0.as_ref())?.matches(path) else {
             return Ok(None);
         };
@@ -105,7 +105,7 @@ impl PathTemplate {
     /// parameter and never its value, and a `TypeError` where a value is no
     /// text.
     #[php(sensitive(values))]
-    pub fn fill(&self, values: &ZendHashTable) -> PhpResult<String> {
+    pub fn fill(&self, values: &ZendHashTable) -> Result<String, PhpException> {
         held(self.0.as_ref())?
             .fill(given(values)?)
             .map_err(FillError::thrown)
@@ -119,7 +119,7 @@ impl PathTemplate {
     /// As `fill()`, and a `FillError` of `base` where the base holds a
     /// query or a fragment.
     #[php(sensitive(base, values))]
-    pub fn under(&self, base: &str, values: &ZendHashTable) -> PhpResult<String> {
+    pub fn under(&self, base: &str, values: &ZendHashTable) -> Result<String, PhpException> {
         held(self.0.as_ref())?
             .under(base, given(values)?)
             .map_err(FillError::thrown)
@@ -131,7 +131,7 @@ impl PathTemplate {
 /// # Errors
 ///
 /// A `TypeError` where a value is no text.
-fn given(values: &ZendHashTable) -> PhpResult<Vec<(String, String)>> {
+fn given(values: &ZendHashTable) -> Result<Vec<(String, String)>, PhpException> {
     values
         .iter()
         .map(|(name, value)| Ok((name.to_string(), text_of(value)?)))

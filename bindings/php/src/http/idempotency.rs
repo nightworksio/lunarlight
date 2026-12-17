@@ -36,7 +36,7 @@ impl IdempotencyKey {
     /// An `IdempotencyKeyError` of `empty`, `too_long` or `character`, at
     /// the byte of the fault.
     #[php(sensitive(key))]
-    pub fn of(key: &str) -> PhpResult<Self> {
+    pub fn of(key: &str) -> Result<Self, PhpException> {
         lunarlight_http::IdempotencyKey::new(key)
             .map(|key| Self(Some(key)))
             .map_err(IdempotencyKeyError::thrown)
@@ -48,7 +48,7 @@ impl IdempotencyKey {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is not sixteen bytes.
-    pub fn from_random(bytes: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn from_random(bytes: BinarySlice<u8>) -> Result<Self, PhpException> {
         let bytes = <[u8; 16]>::try_from(<&[u8]>::from(bytes))
             .map_err(|_| failure::value_error("a key is made of sixteen bytes"))?;
         Ok(Self(Some(lunarlight_http::IdempotencyKey::from_random(
@@ -69,7 +69,7 @@ impl IdempotencyKey {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_key(&self) -> PhpResult<String> {
+    pub fn get_key(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::IdempotencyKey::as_str)
     }
 }

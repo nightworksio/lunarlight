@@ -43,7 +43,7 @@ impl Link {
     ///
     /// A `LinkError` of `too_long`, `too_many` or `malformed`.
     #[php(sensitive(field))]
-    pub fn parse(field: &str) -> PhpResult<Vec<Self>> {
+    pub fn parse(field: &str) -> Result<Vec<Self>, PhpException> {
         lunarlight_http::Link::parse(field)
             .map(Self::all)
             .map_err(LinkError::thrown)
@@ -55,7 +55,7 @@ impl Link {
     ///
     /// A `LinkError` of `too_long` or `too_many`.
     #[php(sensitive(field))]
-    pub fn parse_lenient(field: &str) -> PhpResult<Vec<Self>> {
+    pub fn parse_lenient(field: &str) -> Result<Vec<Self>, PhpException> {
         lunarlight_http::Link::parse_lenient(field)
             .map(Self::all)
             .map_err(LinkError::thrown)
@@ -68,7 +68,7 @@ impl Link {
     ///
     /// As `parse()`.
     #[php(sensitive(field))]
-    pub fn parse_as_written(field: &str) -> PhpResult<Vec<WrittenLink>> {
+    pub fn parse_as_written(field: &str) -> Result<Vec<WrittenLink>, PhpException> {
         lunarlight_http::Link::parse_as_written(field)
             .map(|links| {
                 links
@@ -86,7 +86,7 @@ impl Link {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_relations(&self) -> PhpResult<Vec<String>> {
+    pub fn get_relations(&self) -> Result<Vec<String>, PhpException> {
         relations(self.0.as_ref())
     }
 
@@ -95,7 +95,7 @@ impl Link {
     /// # Errors
     ///
     /// As `relations`.
-    pub fn target(&self) -> PhpResult<SecretText> {
+    pub fn target(&self) -> Result<SecretText, PhpException> {
         Ok(secret_text(held(self.0.as_ref())?.target().clone()))
     }
 
@@ -104,7 +104,7 @@ impl Link {
     /// # Errors
     ///
     /// As `relations`.
-    pub fn is(&self, relation: &str) -> PhpResult<bool> {
+    pub fn is(&self, relation: &str) -> Result<bool, PhpException> {
         is(self.0.as_ref(), relation)
     }
 
@@ -113,7 +113,7 @@ impl Link {
     /// # Errors
     ///
     /// As `relations`.
-    pub fn parameter(&self, name: &str) -> PhpResult<Option<SecretText>> {
+    pub fn parameter(&self, name: &str) -> Result<Option<SecretText>, PhpException> {
         parameter(self.0.as_ref(), name)
     }
 
@@ -123,7 +123,7 @@ impl Link {
     /// # Errors
     ///
     /// As `relations`, and memory for the list.
-    pub fn parameters(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn parameters(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         parameters(self.0.as_ref())
     }
 
@@ -133,7 +133,7 @@ impl Link {
     /// # Errors
     ///
     /// As `relations`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         shown(self.0.as_ref())
     }
 }
@@ -163,7 +163,7 @@ impl WrittenLink {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_relations(&self) -> PhpResult<Vec<String>> {
+    pub fn get_relations(&self) -> Result<Vec<String>, PhpException> {
         relations(self.0.as_ref())
     }
 
@@ -172,7 +172,7 @@ impl WrittenLink {
     /// # Errors
     ///
     /// As `relations`.
-    pub fn target_unchecked(&self) -> PhpResult<SecretText> {
+    pub fn target_unchecked(&self) -> Result<SecretText, PhpException> {
         Ok(secret_text(
             held(self.0.as_ref())?.target_unchecked().clone(),
         ))
@@ -183,7 +183,7 @@ impl WrittenLink {
     /// # Errors
     ///
     /// As `relations`.
-    pub fn is(&self, relation: &str) -> PhpResult<bool> {
+    pub fn is(&self, relation: &str) -> Result<bool, PhpException> {
         is(self.0.as_ref(), relation)
     }
 
@@ -192,7 +192,7 @@ impl WrittenLink {
     /// # Errors
     ///
     /// As `relations`.
-    pub fn parameter(&self, name: &str) -> PhpResult<Option<SecretText>> {
+    pub fn parameter(&self, name: &str) -> Result<Option<SecretText>, PhpException> {
         parameter(self.0.as_ref(), name)
     }
 
@@ -201,7 +201,7 @@ impl WrittenLink {
     /// # Errors
     ///
     /// As `relations`, and memory for the list.
-    pub fn parameters(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn parameters(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         parameters(self.0.as_ref())
     }
 
@@ -211,7 +211,7 @@ impl WrittenLink {
     /// # Errors
     ///
     /// As `relations`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         shown(self.0.as_ref())
     }
 }
@@ -273,7 +273,7 @@ impl Linked for lunarlight_http::WrittenLink {
 /// # Errors
 ///
 /// As `held()`.
-fn relations(link: Option<&impl Linked>) -> PhpResult<Vec<String>> {
+fn relations(link: Option<&impl Linked>) -> Result<Vec<String>, PhpException> {
     Ok(held(link)?.relations().map(str::to_owned).collect())
 }
 
@@ -282,7 +282,7 @@ fn relations(link: Option<&impl Linked>) -> PhpResult<Vec<String>> {
 /// # Errors
 ///
 /// As `held()`.
-fn is(link: Option<&impl Linked>, relation: &str) -> PhpResult<bool> {
+fn is(link: Option<&impl Linked>, relation: &str) -> Result<bool, PhpException> {
     Ok(held(link)?.is(relation))
 }
 
@@ -291,7 +291,7 @@ fn is(link: Option<&impl Linked>, relation: &str) -> PhpResult<bool> {
 /// # Errors
 ///
 /// As `held()`.
-fn parameter(link: Option<&impl Linked>, name: &str) -> PhpResult<Option<SecretText>> {
+fn parameter(link: Option<&impl Linked>, name: &str) -> Result<Option<SecretText>, PhpException> {
     Ok(held(link)?.parameter(name).cloned().map(secret_text))
 }
 
@@ -300,7 +300,7 @@ fn parameter(link: Option<&impl Linked>, name: &str) -> PhpResult<Option<SecretT
 /// # Errors
 ///
 /// As `held()`, and memory for the list.
-fn parameters(link: Option<&impl Linked>) -> PhpResult<ZBox<ZendHashTable>> {
+fn parameters(link: Option<&impl Linked>) -> Result<ZBox<ZendHashTable>, PhpException> {
     listed(
         held(link)?
             .parameters()
@@ -314,7 +314,7 @@ fn parameters(link: Option<&impl Linked>) -> PhpResult<ZBox<ZendHashTable>> {
 /// # Errors
 ///
 /// As `held()`, and memory for the array.
-fn shown(link: Option<&impl Linked>) -> PhpResult<ZBox<ZendHashTable>> {
+fn shown(link: Option<&impl Linked>) -> Result<ZBox<ZendHashTable>, PhpException> {
     let link = held(link)?;
     let mut shown = ZendHashTable::new();
     shown.insert(

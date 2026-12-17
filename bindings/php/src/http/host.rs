@@ -37,7 +37,7 @@ impl HostName {
     /// A `HostNameError` naming the first fault from the left and the byte
     /// it is at.
     #[php(sensitive(text))]
-    pub fn of(text: &str) -> PhpResult<Self> {
+    pub fn of(text: &str) -> Result<Self, PhpException> {
         lunarlight_http::HostName::new(text)
             .map(|name| Self(Some(name)))
             .map_err(HostNameError::thrown)
@@ -64,7 +64,7 @@ impl HostName {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_name(&self) -> PhpResult<String> {
+    pub fn get_name(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::HostName::as_str)
     }
 
@@ -75,7 +75,7 @@ impl HostName {
     ///
     /// As `name`.
     #[php(getter)]
-    pub fn get_folded(&self) -> PhpResult<String> {
+    pub fn get_folded(&self) -> Result<String, PhpException> {
         Ok(held(self.0.as_ref())?.folded())
     }
 
@@ -85,7 +85,7 @@ impl HostName {
     ///
     /// As `name`.
     #[php(getter)]
-    pub fn get_rooted(&self) -> PhpResult<bool> {
+    pub fn get_rooted(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.is_rooted())
     }
 
@@ -95,7 +95,7 @@ impl HostName {
     ///
     /// As `name`.
     #[php(getter)]
-    pub fn get_labels(&self) -> PhpResult<Vec<String>> {
+    pub fn get_labels(&self) -> Result<Vec<String>, PhpException> {
         Ok(held(self.0.as_ref())?.labels().map(str::to_owned).collect())
     }
 
@@ -105,7 +105,7 @@ impl HostName {
     ///
     /// As `name`.
     #[php(getter)]
-    pub fn get_special_use(&self) -> PhpResult<Option<&'static str>> {
+    pub fn get_special_use(&self) -> Result<Option<&'static str>, PhpException> {
         Ok(held(self.0.as_ref())?.special_use())
     }
 
@@ -115,7 +115,7 @@ impl HostName {
     ///
     /// As `name`.
     #[php(getter)]
-    pub fn get_customary(&self) -> PhpResult<Option<&'static str>> {
+    pub fn get_customary(&self) -> Result<Option<&'static str>, PhpException> {
         Ok(held(self.0.as_ref())?.customary())
     }
 
@@ -125,7 +125,7 @@ impl HostName {
     /// # Errors
     ///
     /// As `name`.
-    pub fn same(&self, other: &HostName) -> PhpResult<bool> {
+    pub fn same(&self, other: &HostName) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())? == held(other.0.as_ref())?)
     }
 }

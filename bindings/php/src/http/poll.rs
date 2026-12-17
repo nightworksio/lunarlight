@@ -57,7 +57,7 @@ impl Validators {
     ///
     /// An `Error` where PHP made `response` with no constructor, which it
     /// never does.
-    pub fn of(response: &Response) -> PhpResult<Self> {
+    pub fn of(response: &Response) -> Result<Self, PhpException> {
         Ok(Self(poll::Validators::of(held(response.0.as_ref())?)))
     }
 
@@ -78,7 +78,7 @@ impl Validators {
     /// # Errors
     ///
     /// As `of()`.
-    pub fn asked(&self, request: &Request) -> PhpResult<Request> {
+    pub fn asked(&self, request: &Request) -> Result<Request, PhpException> {
         let asked = self.0.asked(held(request.0.as_ref())?.clone());
         Ok(Request(Some(asked)))
     }
@@ -103,7 +103,7 @@ impl Stamped {
     /// A `TypeError` where `at` is neither, or a date outside what the
     /// engine reads.
     #[php(sensitive(id))]
-    pub fn __construct(id: &str, at: Option<&Zval>) -> PhpResult<Self> {
+    pub fn __construct(id: &str, at: Option<&Zval>) -> Result<Self, PhpException> {
         Ok(Self(Some(match at.filter(|at| !at.is_null()) {
             Some(at) => match at.str() {
                 Some(written) => poll::Stamped::written(id, written),
@@ -121,7 +121,7 @@ impl Stamped {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_at(&self) -> PhpResult<Option<String>> {
+    pub fn get_at(&self) -> Result<Option<String>, PhpException> {
         Ok(held(self.0.as_ref())?.at().map(written))
     }
 
@@ -130,7 +130,7 @@ impl Stamped {
     /// # Errors
     ///
     /// As `at`.
-    pub fn id(&self) -> PhpResult<String> {
+    pub fn id(&self) -> Result<String, PhpException> {
         super::text_from(self.0.as_ref(), poll::Stamped::id)
     }
 
@@ -139,7 +139,7 @@ impl Stamped {
     /// # Errors
     ///
     /// As `at`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("at", self.get_at()?)?;
         Ok(shown)
@@ -171,7 +171,7 @@ impl Cursor {
         validators: Option<&Validators>,
         mark: Option<&Zval>,
         seen: Option<&ZendHashTable>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let validators = validators.map(|given| given.0.clone()).unwrap_or_default();
         let mark = mark
             .filter(|mark| !mark.is_null())
@@ -184,7 +184,7 @@ impl Cursor {
         Ok(Self(poll::Cursor::new(
             validators,
             mark,
-            seen.collect::<PhpResult<_>>()?,
+            seen.collect::<Result<_, PhpException>>()?,
         )))
     }
 
@@ -213,7 +213,7 @@ impl Cursor {
     ///
     /// An `Error` where PHP made `request` with no constructor, which it
     /// never does.
-    pub fn asked(&self, request: &Request) -> PhpResult<Request> {
+    pub fn asked(&self, request: &Request) -> Result<Request, PhpException> {
         Ok(Request(Some(
             self.0.asked(held(request.0.as_ref())?.clone()),
         )))
@@ -227,7 +227,7 @@ impl Cursor {
     ///
     /// An `Error` where PHP made `item` with no constructor, which it
     /// never does.
-    pub fn knows(&self, item: &Stamped) -> PhpResult<bool> {
+    pub fn knows(&self, item: &Stamped) -> Result<bool, PhpException> {
         Ok(self.0.knows(held(item.0.as_ref())?))
     }
 
@@ -243,7 +243,7 @@ impl Cursor {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("etag", self.0.validators().etag())?;
         shown.insert("last_modified", self.0.validators().last_modified())?;
@@ -273,7 +273,7 @@ impl ReadBack {
     /// # Errors
     ///
     /// A `ValueError` where `most_pages` is below zero.
-    pub fn __construct(before: &Cursor, most_pages: i64) -> PhpResult<Self> {
+    pub fn __construct(before: &Cursor, most_pages: i64) -> Result<Self, PhpException> {
         let most = number::limit(most_pages)?;
         Ok(Self(Some(poll::ReadBack::new(before.0.clone(), most))))
     }
@@ -284,7 +284,7 @@ impl ReadBack {
     /// # Errors
     ///
     /// As the constructor.
-    pub fn whole(before: &Cursor, most_pages: i64) -> PhpResult<Self> {
+    pub fn whole(before: &Cursor, most_pages: i64) -> Result<Self, PhpException> {
         let most = number::limit(most_pages)?;
         Ok(Self(Some(poll::ReadBack::whole(before.0.clone(), most))))
     }
@@ -296,7 +296,7 @@ impl ReadBack {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_pages(&self) -> PhpResult<i64> {
+    pub fn get_pages(&self) -> Result<i64, PhpException> {
         Ok(number::whole(held(self.0.as_ref())?.pages()))
     }
 
@@ -306,7 +306,7 @@ impl ReadBack {
     ///
     /// As `pages`.
     #[php(getter)]
-    pub fn get_changed(&self) -> PhpResult<bool> {
+    pub fn get_changed(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.changed())
     }
 
@@ -316,7 +316,7 @@ impl ReadBack {
     ///
     /// As `pages`.
     #[php(getter)]
-    pub fn get_cut(&self) -> PhpResult<bool> {
+    pub fn get_cut(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.cut())
     }
 
@@ -327,7 +327,7 @@ impl ReadBack {
     ///
     /// As `pages`.
     #[php(getter)]
-    pub fn get_newest(&self) -> PhpResult<Option<String>> {
+    pub fn get_newest(&self) -> Result<Option<String>, PhpException> {
         Ok(held(self.0.as_ref())?.newest().map(written))
     }
 
@@ -337,7 +337,7 @@ impl ReadBack {
     /// # Errors
     ///
     /// As `pages`.
-    pub fn asked(&self, request: &Request) -> PhpResult<Request> {
+    pub fn asked(&self, request: &Request) -> Result<Request, PhpException> {
         let request = held(request.0.as_ref())?.clone();
         Ok(Request(Some(held(self.0.as_ref())?.asked(request))))
     }
@@ -348,7 +348,11 @@ impl ReadBack {
     /// # Errors
     ///
     /// As `pages`, and a `TypeError` where an item is no `Stamped`.
-    pub fn page(&mut self, response: &Response, items: &ZendHashTable) -> PhpResult<bool> {
+    pub fn page(
+        &mut self,
+        response: &Response,
+        items: &ZendHashTable,
+    ) -> Result<bool, PhpException> {
         let items = items
             .values()
             .map(|item| {
@@ -356,7 +360,7 @@ impl ReadBack {
                 let item = item.ok_or_else(|| failure::type_error("each item is a Stamped"))?;
                 held(item.0.as_ref()).cloned()
             })
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         let response = held(response.0.as_ref())?;
         Ok(self.read()?.page(response, &items))
     }
@@ -368,7 +372,7 @@ impl ReadBack {
     /// # Errors
     ///
     /// As `pages`.
-    pub fn fresh(&mut self, item: &Stamped) -> PhpResult<bool> {
+    pub fn fresh(&mut self, item: &Stamped) -> Result<bool, PhpException> {
         let item = held(item.0.as_ref())?;
         Ok(self.read()?.fresh(item))
     }
@@ -379,7 +383,7 @@ impl ReadBack {
     ///
     /// As `pages`.
     #[php(sensitive(id))]
-    pub fn listed(&self, id: &str) -> PhpResult<bool> {
+    pub fn listed(&self, id: &str) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.listed(id))
     }
 
@@ -389,7 +393,7 @@ impl ReadBack {
     /// # Errors
     ///
     /// As `pages`.
-    pub fn cut_short(&mut self) -> PhpResult<()> {
+    pub fn cut_short(&mut self) -> Result<(), PhpException> {
         self.read()?.cut_short();
         Ok(())
     }
@@ -402,7 +406,7 @@ impl ReadBack {
     /// # Errors
     ///
     /// As `pages`.
-    pub fn onward(&mut self, after: After) -> PhpResult<bool> {
+    pub fn onward(&mut self, after: After) -> Result<bool, PhpException> {
         let after = match after {
             After::Page => poll::After::Page(()),
             After::Unfollowed => poll::After::Unfollowed,
@@ -417,7 +421,7 @@ impl ReadBack {
     /// # Errors
     ///
     /// As `pages`, and a `ValueError` where `remembered` is below zero.
-    pub fn cursor(&self, remembered: i64) -> PhpResult<Cursor> {
+    pub fn cursor(&self, remembered: i64) -> Result<Cursor, PhpException> {
         let remembered = number::limit(remembered)?;
         Ok(Cursor(held(self.0.as_ref())?.cursor(remembered)))
     }
@@ -427,7 +431,7 @@ impl ReadBack {
     /// # Errors
     ///
     /// As `pages`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("pages", self.get_pages()?)?;
         shown.insert("changed", self.get_changed()?)?;
@@ -443,7 +447,7 @@ impl ReadBack {
     /// # Errors
     ///
     /// As `pages`.
-    fn read(&mut self) -> PhpResult<&mut poll::ReadBack> {
+    fn read(&mut self) -> Result<&mut poll::ReadBack, PhpException> {
         self.0.as_mut().ok_or_else(crate::thrown::unmade_object)
     }
 }
@@ -460,7 +464,7 @@ fn written(at: Timestamp) -> String {
 /// # Errors
 ///
 /// A `ValueError` where a text names no time, and as `time::given()`.
-fn moment(mark: &Zval) -> PhpResult<Timestamp> {
+fn moment(mark: &Zval) -> Result<Timestamp, PhpException> {
     match mark.str() {
         Some(text) => text
             .parse()

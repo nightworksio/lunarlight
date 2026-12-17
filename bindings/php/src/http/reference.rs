@@ -30,7 +30,7 @@ impl Reference {
     ///
     /// Memory for the array.
     #[php(sensitive(text))]
-    pub fn split(text: &str) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn split(text: &str) -> Result<ZBox<ZendHashTable>, PhpException> {
         let parts = reference::split(text);
         let mut split = ZendHashTable::new();
         split.insert("scheme", parts.scheme)?;

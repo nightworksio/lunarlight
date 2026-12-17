@@ -55,7 +55,7 @@ impl Authorization {
     ///
     /// A `ValueError` where the password is not UTF-8.
     #[php(sensitive(user, password))]
-    pub fn basic_header(user: &str, password: &Secret) -> PhpResult<Option<SecretText>> {
+    pub fn basic_header(user: &str, password: &Secret) -> Result<Option<SecretText>, PhpException> {
         Ok(lunarlight_http::Authorization::basic_header(user, &password.text()?).map(secret_text))
     }
 
@@ -66,7 +66,7 @@ impl Authorization {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_scheme(&self) -> PhpResult<String> {
+    pub fn get_scheme(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::Authorization::scheme)
     }
 
@@ -75,7 +75,7 @@ impl Authorization {
     /// # Errors
     ///
     /// As `scheme`.
-    pub fn is(&self, scheme: &str) -> PhpResult<bool> {
+    pub fn is(&self, scheme: &str) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.is(scheme))
     }
 
@@ -84,7 +84,7 @@ impl Authorization {
     /// # Errors
     ///
     /// As `scheme`.
-    pub fn token68(&self) -> PhpResult<Option<Zval>> {
+    pub fn token68(&self) -> Result<Option<Zval>, PhpException> {
         Ok(held(self.0.as_ref())?.token68().map(secret))
     }
 
@@ -93,7 +93,7 @@ impl Authorization {
     /// # Errors
     ///
     /// As `scheme`.
-    pub fn parameter(&self, name: &str) -> PhpResult<Option<Zval>> {
+    pub fn parameter(&self, name: &str) -> Result<Option<Zval>, PhpException> {
         Ok(held(self.0.as_ref())?.parameter(name).map(secret))
     }
 
@@ -102,7 +102,7 @@ impl Authorization {
     /// # Errors
     ///
     /// As `scheme`, and memory for the list.
-    pub fn parameters(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn parameters(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         listed(
             held(self.0.as_ref())?
                 .parameters()
@@ -115,7 +115,7 @@ impl Authorization {
     /// # Errors
     ///
     /// As `scheme`.
-    pub fn bearer(&self) -> PhpResult<Option<Zval>> {
+    pub fn bearer(&self) -> Result<Option<Zval>, PhpException> {
         Ok(held(self.0.as_ref())?.bearer().map(secret))
     }
 
@@ -125,7 +125,7 @@ impl Authorization {
     /// # Errors
     ///
     /// As `scheme`.
-    pub fn basic(&self) -> PhpResult<Option<Vec<Zval>>> {
+    pub fn basic(&self) -> Result<Option<Vec<Zval>>, PhpException> {
         Ok(held(self.0.as_ref())?
             .basic()
             .map(|(user, password)| vec![secret(&user), secret(&password)]))
@@ -137,7 +137,7 @@ impl Authorization {
     /// # Errors
     ///
     /// As `scheme`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let read = held(self.0.as_ref())?;
         let mut shown = ZendHashTable::new();
         shown.insert("scheme", read.scheme())?;
@@ -166,7 +166,7 @@ impl HeaderCredential {
     /// A `CredentialError` naming the fault and its byte, and a
     /// `ValueError` where the secret is not UTF-8.
     #[php(sensitive(credential))]
-    pub fn of(credential: &Secret) -> PhpResult<Self> {
+    pub fn of(credential: &Secret) -> Result<Self, PhpException> {
         lunarlight_http::Credential::new(credential.text()?)
             .map(|held| Self(Some(held)))
             .map_err(CredentialError::thrown)
@@ -179,7 +179,7 @@ impl HeaderCredential {
     ///
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
-    pub fn value(&self) -> PhpResult<SecretText> {
+    pub fn value(&self) -> Result<SecretText, PhpException> {
         Ok(secret_text(held(self.0.as_ref())?.value()))
     }
 
@@ -190,7 +190,7 @@ impl HeaderCredential {
     ///
     /// As `value()`, and a `ValueError` where `scheme` is no token of RFC
     /// 9110, which no header reads as a scheme.
-    pub fn under(&self, scheme: &str) -> PhpResult<SecretText> {
+    pub fn under(&self, scheme: &str) -> Result<SecretText, PhpException> {
         let credential = held(self.0.as_ref())?;
         if !lunarlight_http::is_token(scheme) {
             return Err(failure::value_error("a scheme is a token of RFC 9110"));
@@ -207,7 +207,7 @@ impl HeaderCredential {
     /// # Errors
     ///
     /// As `value()`.
-    pub fn secret(&self) -> PhpResult<Zval> {
+    pub fn secret(&self) -> Result<Zval, PhpException> {
         Ok(secret(held(self.0.as_ref())?.secret()))
     }
 
@@ -216,7 +216,7 @@ impl HeaderCredential {
     /// # Errors
     ///
     /// As `value()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("credential", held(self.0.as_ref())?.value().redacted())?;
         Ok(shown)

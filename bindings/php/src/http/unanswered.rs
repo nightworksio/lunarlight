@@ -67,7 +67,7 @@ impl HttpError {
         url: &Zval,
         reason: &str,
         attempts: i64,
-    ) -> PhpResult<Zval> {
+    ) -> Result<Zval, PhpException> {
         let made = lunarlight_http::HttpError::new(unanswered.read(), &url_of(url)?, reason);
         Self::object(made.after(crate::number::count(attempts, "attempts")?))
     }
@@ -79,7 +79,7 @@ impl HttpError {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_unanswered(&self) -> PhpResult<UnansweredKind> {
+    pub fn get_unanswered(&self) -> Result<UnansweredKind, PhpException> {
         let kind = held(self.0.as_ref())?.kind();
         Ok(UnansweredKind::of(kind).unwrap_or_default())
     }
@@ -90,7 +90,7 @@ impl HttpError {
     ///
     /// As `unanswered`.
     #[php(getter)]
-    pub fn get_url(&self) -> PhpResult<String> {
+    pub fn get_url(&self) -> Result<String, PhpException> {
         super::text_from(self.0.as_ref(), lunarlight_http::HttpError::url)
     }
 
@@ -100,7 +100,7 @@ impl HttpError {
     ///
     /// As `unanswered`.
     #[php(getter)]
-    pub fn get_reason(&self) -> PhpResult<String> {
+    pub fn get_reason(&self) -> Result<String, PhpException> {
         super::text_from(self.0.as_ref(), lunarlight_http::HttpError::reason)
     }
 
@@ -110,7 +110,7 @@ impl HttpError {
     ///
     /// As `unanswered`.
     #[php(getter)]
-    pub fn get_attempts(&self) -> PhpResult<i64> {
+    pub fn get_attempts(&self) -> Result<i64, PhpException> {
         Ok(i64::from(held(self.0.as_ref())?.attempts()))
     }
 
@@ -120,7 +120,7 @@ impl HttpError {
     ///
     /// As `unanswered`.
     #[php(getter)]
-    pub fn get_connected(&self) -> PhpResult<bool> {
+    pub fn get_connected(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.connected())
     }
 
@@ -130,7 +130,7 @@ impl HttpError {
     /// # Errors
     ///
     /// As `unanswered`.
-    pub fn kind(&self) -> PhpResult<&'static str> {
+    pub fn kind(&self) -> Result<&'static str, PhpException> {
         Ok(held(self.0.as_ref())?.kind())
     }
 
@@ -140,7 +140,7 @@ impl HttpError {
     /// # Errors
     ///
     /// As `unanswered`, and a `ValueError` where `attempts` is below zero.
-    pub fn after(&self, attempts: i64) -> PhpResult<Zval> {
+    pub fn after(&self, attempts: i64) -> Result<Zval, PhpException> {
         let again = held(self.0.as_ref())?.clone();
         Self::object(again.after(crate::number::count(attempts, "attempts")?))
     }
@@ -152,7 +152,7 @@ impl HttpError {
     /// # Errors
     ///
     /// Memory for the object.
-    pub(crate) fn object(error: lunarlight_http::HttpError) -> PhpResult<Zval> {
+    pub(crate) fn object(error: lunarlight_http::HttpError) -> Result<Zval, PhpException> {
         let message = error.to_string();
         Ok(Made::new(Self(Some(error)), message)
             .object()?
@@ -171,7 +171,10 @@ impl HttpError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for HttpError {
-    fn explain(&self, code: &crate::problem::Code) -> PhpResult<crate::problem::Problem> {
+    fn explain(
+        &self,
+        code: &crate::problem::Code,
+    ) -> Result<crate::problem::Problem, PhpException> {
         Ok(crate::problem::explained(held(self.0.as_ref())?, code))
     }
 }

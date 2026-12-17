@@ -22,7 +22,7 @@ use crate::thrown::made_by_factories;
 /// # Errors
 ///
 /// A `ValueError` where it is neither.
-fn position(given: &Zval) -> PhpResult<u64> {
+fn position(given: &Zval) -> Result<u64, PhpException> {
     let refused = || failure::value_error("a position is a whole number from 0, up to 2^64 - 1");
     if let Some(number) = given.long() {
         return u64::try_from(number).map_err(|_| refused());
@@ -56,7 +56,7 @@ impl ByteRange {
     /// # Errors
     ///
     /// A `ValueError` where `first` is no position.
-    pub fn starting_at(first: &Zval) -> PhpResult<Self> {
+    pub fn starting_at(first: &Zval) -> Result<Self, PhpException> {
         Ok(Self(Some(range::ByteRange::starting_at(position(first)?))))
     }
 
@@ -66,7 +66,7 @@ impl ByteRange {
     /// # Errors
     ///
     /// A `ValueError` where either is no position.
-    pub fn span(first: &Zval, last: &Zval) -> PhpResult<Option<Self>> {
+    pub fn span(first: &Zval, last: &Zval) -> Result<Option<Self>, PhpException> {
         Ok(range::ByteRange::span(position(first)?, position(last)?).map(|span| Self(Some(span))))
     }
 
@@ -75,7 +75,7 @@ impl ByteRange {
     /// # Errors
     ///
     /// A `ValueError` where `length` is no position.
-    pub fn suffix(length: &Zval) -> PhpResult<Option<Self>> {
+    pub fn suffix(length: &Zval) -> Result<Option<Self>, PhpException> {
         Ok(range::ByteRange::suffix(position(length)?).map(|suffix| Self(Some(suffix))))
     }
 
@@ -86,7 +86,7 @@ impl ByteRange {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_first(&self) -> PhpResult<Option<String>> {
+    pub fn get_first(&self) -> Result<Option<String>, PhpException> {
         Ok(held(self.0.as_ref())?.first().map(digits))
     }
 
@@ -96,7 +96,7 @@ impl ByteRange {
     ///
     /// As `first`.
     #[php(getter)]
-    pub fn get_last(&self) -> PhpResult<Option<String>> {
+    pub fn get_last(&self) -> Result<Option<String>, PhpException> {
         Ok(held(self.0.as_ref())?.last().map(digits))
     }
 
@@ -106,7 +106,7 @@ impl ByteRange {
     ///
     /// As `first`.
     #[php(getter)]
-    pub fn get_suffix(&self) -> PhpResult<Option<String>> {
+    pub fn get_suffix(&self) -> Result<Option<String>, PhpException> {
         Ok(held(self.0.as_ref())?.suffix_length().map(digits))
     }
 
@@ -116,7 +116,7 @@ impl ByteRange {
     ///
     /// As `first`.
     #[php(getter)]
-    pub fn get_written(&self) -> PhpResult<String> {
+    pub fn get_written(&self) -> Result<String, PhpException> {
         Ok(held(self.0.as_ref())?.to_string())
     }
 
@@ -126,7 +126,7 @@ impl ByteRange {
     /// # Errors
     ///
     /// As `first`, and a `ValueError` where `length` is no position.
-    pub fn within(&self, length: &Zval) -> PhpResult<Option<Part>> {
+    pub fn within(&self, length: &Zval) -> Result<Option<Part>, PhpException> {
         Ok(held(self.0.as_ref())?
             .within(position(length)?)
             .map(|part| Part(Some(part))))
@@ -154,7 +154,7 @@ impl ByteRanges {
     /// A `ByteRangeError` of `unit`, `malformed`, `number`, `backwards` or
     /// `too_many`, at the byte of the field the fault is at.
     #[php(sensitive(field))]
-    pub fn read(field: &str) -> PhpResult<Self> {
+    pub fn read(field: &str) -> Result<Self, PhpException> {
         range::ByteRanges::read(field)
             .map(|ranges| Self(Some(ranges)))
             .map_err(ByteRangeError::thrown)
@@ -167,7 +167,7 @@ impl ByteRanges {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_ranges(&self) -> PhpResult<Vec<ByteRange>> {
+    pub fn get_ranges(&self) -> Result<Vec<ByteRange>, PhpException> {
         Ok(held(self.0.as_ref())?
             .ranges()
             .iter()
@@ -181,7 +181,7 @@ impl ByteRanges {
     ///
     /// As `ranges`.
     #[php(getter)]
-    pub fn get_written(&self) -> PhpResult<String> {
+    pub fn get_written(&self) -> Result<String, PhpException> {
         Ok(held(self.0.as_ref())?.to_string())
     }
 
@@ -190,7 +190,7 @@ impl ByteRanges {
     /// # Errors
     ///
     /// As `ranges`, and a `ValueError` where `length` is no position.
-    pub fn answer(&self, length: &Zval) -> PhpResult<RangeAnswer> {
+    pub fn answer(&self, length: &Zval) -> Result<RangeAnswer, PhpException> {
         Ok(RangeAnswer(Some(
             held(self.0.as_ref())?.answer(position(length)?),
         )))
@@ -204,7 +204,11 @@ impl ByteRanges {
     /// # Errors
     ///
     /// A `ValueError` where `length` is no position.
-    pub fn answering(method: Method, headers: &Headers, length: &Zval) -> PhpResult<RangeAnswer> {
+    pub fn answering(
+        method: Method,
+        headers: &Headers,
+        length: &Zval,
+    ) -> Result<RangeAnswer, PhpException> {
         Ok(RangeAnswer(Some(range::answer(
             method.read(),
             &headers.0,
@@ -230,7 +234,7 @@ impl Part {
     /// # Errors
     ///
     /// A `ValueError` where either is no position.
-    pub fn of(first: &Zval, last: &Zval) -> PhpResult<Option<Self>> {
+    pub fn of(first: &Zval, last: &Zval) -> Result<Option<Self>, PhpException> {
         Ok(range::Part::new(position(first)?, position(last)?).map(|part| Self(Some(part))))
     }
 
@@ -241,7 +245,7 @@ impl Part {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_first(&self) -> PhpResult<String> {
+    pub fn get_first(&self) -> Result<String, PhpException> {
         Ok(digits(held(self.0.as_ref())?.first()))
     }
 
@@ -251,7 +255,7 @@ impl Part {
     ///
     /// As `first`.
     #[php(getter)]
-    pub fn get_last(&self) -> PhpResult<String> {
+    pub fn get_last(&self) -> Result<String, PhpException> {
         Ok(digits(held(self.0.as_ref())?.last()))
     }
 
@@ -261,7 +265,7 @@ impl Part {
     ///
     /// As `first`.
     #[php(getter)]
-    pub fn get_length(&self) -> PhpResult<String> {
+    pub fn get_length(&self) -> Result<String, PhpException> {
         Ok(digits(held(self.0.as_ref())?.length()))
     }
 }
@@ -284,7 +288,7 @@ impl ContentRange {
     /// A `ByteRangeError` as `ByteRanges::read()` has it, or of `beyond`
     /// where the whole ends before the part.
     #[php(sensitive(field))]
-    pub fn read(field: &str) -> PhpResult<Self> {
+    pub fn read(field: &str) -> Result<Self, PhpException> {
         range::ContentRange::read(field)
             .map(|read| Self(Some(read)))
             .map_err(ByteRangeError::thrown)
@@ -297,7 +301,7 @@ impl ContentRange {
     /// # Errors
     ///
     /// A `ValueError` where `complete` is no position.
-    pub fn of(part: &Part, complete: &Zval) -> PhpResult<Option<Self>> {
+    pub fn of(part: &Part, complete: &Zval) -> Result<Option<Self>, PhpException> {
         let complete = if complete.is_null() {
             None
         } else {
@@ -314,7 +318,7 @@ impl ContentRange {
     /// # Errors
     ///
     /// A `ValueError` where `complete` is no position.
-    pub fn unsatisfied(complete: &Zval) -> PhpResult<Self> {
+    pub fn unsatisfied(complete: &Zval) -> Result<Self, PhpException> {
         Ok(Self(Some(range::ContentRange::unsatisfied(position(
             complete,
         )?))))
@@ -327,7 +331,7 @@ impl ContentRange {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_part(&self) -> PhpResult<Option<Part>> {
+    pub fn get_part(&self) -> Result<Option<Part>, PhpException> {
         Ok(held(self.0.as_ref())?.part().map(|part| Part(Some(part))))
     }
 
@@ -337,7 +341,7 @@ impl ContentRange {
     ///
     /// As `part`.
     #[php(getter)]
-    pub fn get_complete(&self) -> PhpResult<Option<String>> {
+    pub fn get_complete(&self) -> Result<Option<String>, PhpException> {
         Ok(held(self.0.as_ref())?.complete().map(digits))
     }
 
@@ -347,7 +351,7 @@ impl ContentRange {
     ///
     /// As `part`.
     #[php(getter)]
-    pub fn get_written(&self) -> PhpResult<String> {
+    pub fn get_written(&self) -> Result<String, PhpException> {
         Ok(held(self.0.as_ref())?.to_string())
     }
 }
@@ -372,7 +376,7 @@ impl RangeAnswer {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_status(&self) -> PhpResult<i64> {
+    pub fn get_status(&self) -> Result<i64, PhpException> {
         Ok(i64::from(held(self.0.as_ref())?.status()))
     }
 
@@ -382,7 +386,7 @@ impl RangeAnswer {
     ///
     /// As `status`.
     #[php(getter)]
-    pub fn get_content_range(&self) -> PhpResult<Option<ContentRange>> {
+    pub fn get_content_range(&self) -> Result<Option<ContentRange>, PhpException> {
         Ok(held(self.0.as_ref())?
             .content_range()
             .map(|range| ContentRange(Some(range))))

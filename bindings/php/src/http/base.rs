@@ -53,7 +53,7 @@ impl Base {
     ///
     /// A `BaseError` naming its fault, and never the text.
     #[php(sensitive(text), defaults(plain = Plain::Refused))]
-    pub fn new(text: &str, plain: Plain) -> PhpResult<Self> {
+    pub fn new(text: &str, plain: Plain) -> Result<Self, PhpException> {
         lunarlight_http::Base::new(text, plain.read())
             .map(|read| Self(Some(read)))
             .map_err(BaseError::thrown)
@@ -65,7 +65,7 @@ impl Base {
     ///
     /// As `new()`.
     #[php(sensitive(text), defaults(plain = Plain::Refused))]
-    pub fn endpoint(text: &str, plain: Plain) -> PhpResult<Self> {
+    pub fn endpoint(text: &str, plain: Plain) -> Result<Self, PhpException> {
         lunarlight_http::Base::endpoint(text, plain.read())
             .map(|read| Self(Some(read)))
             .map_err(BaseError::thrown)
@@ -108,7 +108,7 @@ impl Base {
     /// of an address are not closed, and of `port` where what follows the
     /// host is no `:` and a port, and memory for the pair.
     #[php(sensitive(authority))]
-    pub fn host_and_port(authority: &str) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn host_and_port(authority: &str) -> Result<ZBox<ZendHashTable>, PhpException> {
         let (host, port) = base::host_and_port(authority).map_err(AuthorityError::thrown)?;
         let mut read = ZendHashTable::new();
         read.push(host)?;
@@ -131,7 +131,7 @@ impl Base {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_url(&self) -> PhpResult<String> {
+    pub fn get_url(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::Base::as_str)
     }
 
@@ -141,7 +141,7 @@ impl Base {
     ///
     /// As `url`.
     #[php(getter)]
-    pub fn get_path(&self) -> PhpResult<String> {
+    pub fn get_path(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::Base::path)
     }
 
@@ -151,7 +151,7 @@ impl Base {
     ///
     /// As `url`.
     #[php(getter)]
-    pub fn get_query(&self) -> PhpResult<Option<String>> {
+    pub fn get_query(&self) -> Result<Option<String>, PhpException> {
         maybe_text_from(self.0.as_ref(), lunarlight_http::Base::query)
     }
 
@@ -161,7 +161,7 @@ impl Base {
     ///
     /// As `url`.
     #[php(getter)]
-    pub fn get_origin(&self) -> PhpResult<String> {
+    pub fn get_origin(&self) -> Result<String, PhpException> {
         Ok(held(self.0.as_ref())?.origin())
     }
 
@@ -170,7 +170,7 @@ impl Base {
     /// # Errors
     ///
     /// As `url`.
-    pub fn is_plain(&self) -> PhpResult<bool> {
+    pub fn is_plain(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.is_plain())
     }
 
@@ -179,7 +179,7 @@ impl Base {
     /// # Errors
     ///
     /// As `url`.
-    pub fn is_origin(&self) -> PhpResult<bool> {
+    pub fn is_origin(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.is_origin())
     }
 
@@ -192,7 +192,7 @@ impl Base {
     ///
     /// As `url`.
     #[php(sensitive(url))]
-    pub fn holds(&self, url: &str) -> PhpResult<bool> {
+    pub fn holds(&self, url: &str) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.holds(url))
     }
 }

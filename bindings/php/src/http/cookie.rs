@@ -59,7 +59,7 @@ impl SetCookie {
     /// where the value holds a byte a cookie does not, and a `ValueError`
     /// where it is not UTF-8.
     #[php(sensitive(value))]
-    pub fn __construct(name: &str, value: &Secret) -> PhpResult<Self> {
+    pub fn __construct(name: &str, value: &Secret) -> Result<Self, PhpException> {
         cookie::SetCookie::new(name, value.text()?)
             .map(|made| Self(Some(made)))
             .map_err(CookieError::thrown)
@@ -78,7 +78,7 @@ impl SetCookie {
     ///
     /// A `TypeError` where `at` is no date, and an `Error` where PHP made
     /// it with no constructor, which it never does.
-    pub fn expires(&self, at: &Zval) -> PhpResult<Self> {
+    pub fn expires(&self, at: &Zval) -> Result<Self, PhpException> {
         let at = time::given(at)?;
         Ok(Self(Some(self.cookie()?.clone().expires(at))))
     }
@@ -88,7 +88,7 @@ impl SetCookie {
     /// # Errors
     ///
     /// A `ValueError` where `seconds` is below zero, and as `expires()`.
-    pub fn max_age(&self, seconds: i64) -> PhpResult<Self> {
+    pub fn max_age(&self, seconds: i64) -> Result<Self, PhpException> {
         let seconds = u32::try_from(seconds)
             .map_err(|_| failure::value_error("a cookie lives from 0 seconds, at most 400 days"))?;
         Ok(Self(Some(self.cookie()?.clone().max_age(seconds))))
@@ -100,7 +100,7 @@ impl SetCookie {
     ///
     /// A `CookieError` of `attribute` where it would not read back, and as
     /// `expires()`.
-    pub fn domain(&self, domain: &str) -> PhpResult<Self> {
+    pub fn domain(&self, domain: &str) -> Result<Self, PhpException> {
         self.cookie()?
             .clone()
             .domain(domain)
@@ -113,7 +113,7 @@ impl SetCookie {
     /// # Errors
     ///
     /// As `domain()`.
-    pub fn path(&self, path: &str) -> PhpResult<Self> {
+    pub fn path(&self, path: &str) -> Result<Self, PhpException> {
         self.cookie()?
             .clone()
             .path(path)
@@ -126,7 +126,7 @@ impl SetCookie {
     /// # Errors
     ///
     /// As `expires()`.
-    pub fn secure(&self) -> PhpResult<Self> {
+    pub fn secure(&self) -> Result<Self, PhpException> {
         Ok(Self(Some(self.cookie()?.clone().secure())))
     }
 
@@ -135,7 +135,7 @@ impl SetCookie {
     /// # Errors
     ///
     /// As `expires()`.
-    pub fn http_only(&self) -> PhpResult<Self> {
+    pub fn http_only(&self) -> Result<Self, PhpException> {
         Ok(Self(Some(self.cookie()?.clone().http_only())))
     }
 
@@ -144,7 +144,7 @@ impl SetCookie {
     /// # Errors
     ///
     /// As `expires()`.
-    pub fn same_site(&self, same_site: SameSite) -> PhpResult<Self> {
+    pub fn same_site(&self, same_site: SameSite) -> Result<Self, PhpException> {
         Ok(Self(Some(
             self.cookie()?.clone().same_site(same_site.read()),
         )))
@@ -156,7 +156,7 @@ impl SetCookie {
     ///
     /// As `expires()`.
     #[php(getter)]
-    pub fn get_name(&self) -> PhpResult<String> {
+    pub fn get_name(&self) -> Result<String, PhpException> {
         Ok(self.cookie()?.name().to_owned())
     }
 
@@ -166,7 +166,7 @@ impl SetCookie {
     ///
     /// As `expires()`.
     #[php(getter)]
-    pub fn get_expires_at(&self) -> PhpResult<Option<Zval>> {
+    pub fn get_expires_at(&self) -> Result<Option<Zval>, PhpException> {
         self.cookie()?.expires_at().map(time::date).transpose()
     }
 
@@ -176,7 +176,7 @@ impl SetCookie {
     ///
     /// As `expires()`.
     #[php(getter)]
-    pub fn get_max_age_seconds(&self) -> PhpResult<Option<i64>> {
+    pub fn get_max_age_seconds(&self) -> Result<Option<i64>, PhpException> {
         Ok(self.cookie()?.max_age_seconds().map(i64::from))
     }
 
@@ -186,7 +186,7 @@ impl SetCookie {
     ///
     /// As `expires()`.
     #[php(getter)]
-    pub fn get_domain_named(&self) -> PhpResult<Option<String>> {
+    pub fn get_domain_named(&self) -> Result<Option<String>, PhpException> {
         Ok(self.cookie()?.domain_named().map(str::to_owned))
     }
 
@@ -196,7 +196,7 @@ impl SetCookie {
     ///
     /// As `expires()`.
     #[php(getter)]
-    pub fn get_path_named(&self) -> PhpResult<Option<String>> {
+    pub fn get_path_named(&self) -> Result<Option<String>, PhpException> {
         Ok(self.cookie()?.path_named().map(str::to_owned))
     }
 
@@ -206,7 +206,7 @@ impl SetCookie {
     ///
     /// As `expires()`.
     #[php(getter)]
-    pub fn get_same_site_named(&self) -> PhpResult<Option<SameSite>> {
+    pub fn get_same_site_named(&self) -> Result<Option<SameSite>, PhpException> {
         Ok(self.cookie()?.same_site_named().map(SameSite::of_read))
     }
 
@@ -215,7 +215,7 @@ impl SetCookie {
     /// # Errors
     ///
     /// As `expires()`.
-    pub fn is_secure(&self) -> PhpResult<bool> {
+    pub fn is_secure(&self) -> Result<bool, PhpException> {
         Ok(self.cookie()?.is_secure())
     }
 
@@ -224,7 +224,7 @@ impl SetCookie {
     /// # Errors
     ///
     /// As `expires()`.
-    pub fn is_http_only(&self) -> PhpResult<bool> {
+    pub fn is_http_only(&self) -> Result<bool, PhpException> {
         Ok(self.cookie()?.is_http_only())
     }
 
@@ -233,7 +233,7 @@ impl SetCookie {
     /// # Errors
     ///
     /// As `expires()`.
-    pub fn value(&self) -> PhpResult<Zval> {
+    pub fn value(&self) -> Result<Zval, PhpException> {
         Ok(secret(self.cookie()?.value()))
     }
 
@@ -242,7 +242,7 @@ impl SetCookie {
     /// # Errors
     ///
     /// As `expires()`.
-    pub fn header(&self) -> PhpResult<SecretText> {
+    pub fn header(&self) -> Result<SecretText, PhpException> {
         Ok(secret_text(self.cookie()?.header()))
     }
 
@@ -251,7 +251,7 @@ impl SetCookie {
     /// # Errors
     ///
     /// As `expires()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("cookie", self.cookie()?.header().redacted())?;
         Ok(shown)
@@ -260,7 +260,7 @@ impl SetCookie {
 
 impl SetCookie {
     /// The cookie it holds.
-    fn cookie(&self) -> PhpResult<&cookie::SetCookie> {
+    fn cookie(&self) -> Result<&cookie::SetCookie, PhpException> {
         held(self.0.as_ref())
     }
 }
@@ -286,7 +286,7 @@ impl Cookies {
     ///
     /// Memory for the list.
     #[php(sensitive(header))]
-    pub fn read(header: &str) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn read(header: &str) -> Result<ZBox<ZendHashTable>, PhpException> {
         listed(
             cookie::cookies(header)
                 .into_iter()
@@ -303,11 +303,11 @@ impl Cookies {
     /// value holds a byte a cookie does not, and a `TypeError` where a
     /// member is no such pair.
     #[php(sensitive(pairs))]
-    pub fn header(pairs: &ZendHashTable) -> PhpResult<SecretText> {
+    pub fn header(pairs: &ZendHashTable) -> Result<SecretText, PhpException> {
         let given = pairs_of(pairs)?
             .into_iter()
             .map(|(name, value)| Ok((text_of(name)?, value_of(value)?)))
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         cookie::cookie_header(given.iter().map(|(name, value)| (name.as_str(), value)))
             .map(secret_text)
             .map_err(CookieError::thrown)
@@ -320,7 +320,7 @@ impl Cookies {
 ///
 /// A `TypeError` where it is neither, and a `ValueError` where a secret is
 /// not UTF-8.
-fn value_of(value: &Zval) -> PhpResult<lunarlight_secret::Secret<String>> {
+fn value_of(value: &Zval) -> Result<lunarlight_secret::Secret<String>, PhpException> {
     match Handed::of(value) {
         Some(Handed::Secret(secret)) => secret.text(),
         _ => text_of(value).map(lunarlight_secret::Secret::new),

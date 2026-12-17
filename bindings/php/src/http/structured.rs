@@ -38,7 +38,7 @@ impl Structured {
     ///
     /// A `StructuredError` with the byte where reading stopped.
     #[php(sensitive(field))]
-    pub fn dictionary(field: &str) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn dictionary(field: &str) -> Result<ZBox<ZendHashTable>, PhpException> {
         let read = structured::parse_dictionary(field).map_err(StructuredError::thrown)?;
         let mut members = ZendHashTable::new();
         for (key, member) in read {
@@ -54,7 +54,7 @@ impl Structured {
     ///
     /// As `dictionary()`.
     #[php(sensitive(field))]
-    pub fn list(field: &str) -> PhpResult<Vec<Zval>> {
+    pub fn list(field: &str) -> Result<Vec<Zval>, PhpException> {
         let read = structured::parse_list(field).map_err(StructuredError::thrown)?;
         read.into_iter().map(member_of).collect()
     }
@@ -65,7 +65,7 @@ impl Structured {
     ///
     /// As `dictionary()`.
     #[php(sensitive(field))]
-    pub fn item(field: &str) -> PhpResult<Item> {
+    pub fn item(field: &str) -> Result<Item, PhpException> {
         structured::parse_item(field)
             .map(|item| Item(Some(item)))
             .map_err(StructuredError::thrown)
@@ -73,7 +73,7 @@ impl Structured {
 }
 
 /// `member` as PHP holds it: an `Item` or an `InnerList`.
-fn member_of(member: Member) -> PhpResult<Zval> {
+fn member_of(member: Member) -> Result<Zval, PhpException> {
     use ext_php_rs::convert::IntoZval;
     Ok(match member {
         Member::Item(item) => Item(Some(item)).into_zval(false)?,
@@ -82,7 +82,7 @@ fn member_of(member: Member) -> PhpResult<Zval> {
 }
 
 /// `parameters` as PHP holds them: each bare item by its key, in order.
-fn parameters_of(parameters: &structured::Parameters) -> PhpResult<ZBox<ZendHashTable>> {
+fn parameters_of(parameters: &structured::Parameters) -> Result<ZBox<ZendHashTable>, PhpException> {
     let mut held = ZendHashTable::new();
     for (key, bare) in parameters {
         held.insert(key.as_str(), Bare(Some(bare.clone())))?;
@@ -107,7 +107,7 @@ impl Item {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_bare(&self) -> PhpResult<Bare> {
+    pub fn get_bare(&self) -> Result<Bare, PhpException> {
         Ok(Bare(Some(super::held(self.0.as_ref())?.bare.clone())))
     }
 
@@ -117,7 +117,7 @@ impl Item {
     ///
     /// As `bare`, and memory for the array.
     #[php(getter)]
-    pub fn get_parameters(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn get_parameters(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         parameters_of(&super::held(self.0.as_ref())?.parameters)
     }
 }
@@ -140,7 +140,7 @@ impl InnerList {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_items(&self) -> PhpResult<Vec<Item>> {
+    pub fn get_items(&self) -> Result<Vec<Item>, PhpException> {
         Ok(super::held(self.0.as_ref())?
             .items
             .iter()
@@ -154,7 +154,7 @@ impl InnerList {
     ///
     /// As `items`, and memory for the array.
     #[php(getter)]
-    pub fn get_parameters(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn get_parameters(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         parameters_of(&super::held(self.0.as_ref())?.parameters)
     }
 }
@@ -179,7 +179,7 @@ impl Bare {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_kind(&self) -> PhpResult<&'static str> {
+    pub fn get_kind(&self) -> Result<&'static str, PhpException> {
         Ok(match super::held(self.0.as_ref())? {
             structured::Bare::Integer(_) => "integer",
             structured::Bare::Decimal(_) => "decimal",
@@ -199,7 +199,7 @@ impl Bare {
     /// # Errors
     ///
     /// As `kind`.
-    pub fn value(&self) -> PhpResult<Zval> {
+    pub fn value(&self) -> Result<Zval, PhpException> {
         use ext_php_rs::convert::IntoZval;
         Ok(match super::held(self.0.as_ref())? {
             structured::Bare::Integer(value) | structured::Bare::Date(value) => {
@@ -229,7 +229,7 @@ impl Bare {
     /// # Errors
     ///
     /// As `kind`.
-    pub fn thousandths(&self) -> PhpResult<Option<i64>> {
+    pub fn thousandths(&self) -> Result<Option<i64>, PhpException> {
         Ok(match super::held(self.0.as_ref())? {
             structured::Bare::Decimal(value) => Some(value.thousandths()),
             _ => None,
@@ -241,7 +241,7 @@ impl Bare {
     /// # Errors
     ///
     /// As `kind`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("kind", self.get_kind()?)?;
         Ok(shown)

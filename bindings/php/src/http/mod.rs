@@ -54,7 +54,7 @@ mod unanswered;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::ModuleBuilder;
-use ext_php_rs::exception::PhpResult;
+use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ZendHashTable, Zval};
 
 pub(crate) use authorization::{Authorization, HeaderCredential};
@@ -219,7 +219,7 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 /// # Errors
 ///
 /// An `Error` where it holds none.
-pub(crate) fn held<T>(value: Option<&T>) -> PhpResult<&T> {
+pub(crate) fn held<T>(value: Option<&T>) -> Result<&T, PhpException> {
     value.ok_or_else(crate::thrown::unmade_object)
 }
 
@@ -234,7 +234,7 @@ pub(crate) fn held_by<C: ext_php_rs::class::PhpClass, T: Clone>(
     value: &Zval,
     wanted: &str,
     inner: impl FnOnce(&C) -> Option<&T>,
-) -> PhpResult<T> {
+) -> Result<T, PhpException> {
     let object = value.extract::<ext_php_rs::types::ClassRef<C>>();
     let object = object.ok_or_else(|| failure::type_error(wanted))?;
     held(inner(&object)).cloned()
@@ -249,7 +249,7 @@ pub(crate) fn held_by<C: ext_php_rs::class::PhpClass, T: Clone>(
 pub(crate) fn headers_of<T>(
     value: Option<&T>,
     headers: impl FnOnce(&T) -> &lunarlight_http::Headers,
-) -> PhpResult<Headers> {
+) -> Result<Headers, PhpException> {
     Ok(Headers(headers(held(value)?).clone()))
 }
 
@@ -259,7 +259,10 @@ pub(crate) fn headers_of<T>(
 /// # Errors
 ///
 /// As `held()`.
-pub(crate) fn text_from<T>(value: Option<&T>, read: impl FnOnce(&T) -> &str) -> PhpResult<String> {
+pub(crate) fn text_from<T>(
+    value: Option<&T>,
+    read: impl FnOnce(&T) -> &str,
+) -> Result<String, PhpException> {
     held(value).map(|value| read(value).to_owned())
 }
 
@@ -271,7 +274,7 @@ pub(crate) fn text_from<T>(value: Option<&T>, read: impl FnOnce(&T) -> &str) -> 
 pub(crate) fn maybe_text_from<T>(
     value: Option<&T>,
     read: impl FnOnce(&T) -> Option<&str>,
-) -> PhpResult<Option<String>> {
+) -> Result<Option<String>, PhpException> {
     held(value).map(|value| read(value).map(str::to_owned))
 }
 
@@ -284,7 +287,7 @@ pub(crate) fn maybe_text_from<T>(
 /// Memory for the arrays.
 pub(crate) fn listed<V: ext_php_rs::convert::IntoZval>(
     pairs: impl IntoIterator<Item = (String, V)>,
-) -> PhpResult<ZBox<ZendHashTable>> {
+) -> Result<ZBox<ZendHashTable>, PhpException> {
     let mut listed = ZendHashTable::new();
     for (name, value) in pairs {
         let mut pair = ZendHashTable::new();
@@ -311,7 +314,7 @@ pub(crate) const fn secret_text(text: lunarlight_secret::SecretText) -> SecretTe
 /// # Errors
 ///
 /// A `TypeError` where a member is not a list of two.
-pub(crate) fn pairs_of(given: &ZendHashTable) -> PhpResult<Vec<(&Zval, &Zval)>> {
+pub(crate) fn pairs_of(given: &ZendHashTable) -> Result<Vec<(&Zval, &Zval)>, PhpException> {
     given
         .values()
         .map(|pair| {
@@ -334,7 +337,7 @@ pub(crate) fn pairs_of(given: &ZendHashTable) -> PhpResult<Vec<(&Zval, &Zval)>> 
 ///
 /// A `TypeError` where it is not a string of UTF-8, which says nothing of
 /// it.
-pub(crate) fn text_of(value: &Zval) -> PhpResult<String> {
+pub(crate) fn text_of(value: &Zval) -> Result<String, PhpException> {
     value
         .str()
         .map(str::to_owned)
@@ -354,7 +357,7 @@ pub(crate) fn text_of(value: &Zval) -> PhpResult<String> {
 pub(crate) fn header_value_of(
     name: &str,
     value: &Zval,
-) -> PhpResult<lunarlight_secret::SecretText> {
+) -> Result<lunarlight_secret::SecretText, PhpException> {
     use lunarlight_secret::{Secret as Kept, SecretText as Text};
     let Some(text) = value.str() else {
         return SecretText::of(value).map(|text| text.0);
@@ -377,7 +380,7 @@ pub(crate) fn header_value_of(
 /// # Errors
 ///
 /// As `SecretText::of()` refuses it.
-pub(crate) fn url_of(value: &Zval) -> PhpResult<lunarlight_secret::SecretText> {
+pub(crate) fn url_of(value: &Zval) -> Result<lunarlight_secret::SecretText, PhpException> {
     SecretText::of(value).map(|text| text.0)
 }
 
@@ -394,7 +397,7 @@ pub(crate) fn withheld_url(url: &lunarlight_secret::SecretText) -> String {
 /// # Errors
 ///
 /// A `TypeError` where it is neither.
-pub(crate) fn body_of(body: &Zval) -> PhpResult<(Vec<u8>, bool)> {
+pub(crate) fn body_of(body: &Zval) -> Result<(Vec<u8>, bool), PhpException> {
     let given =
         Handed::of(body).ok_or_else(|| failure::type_error("a body is a string or a Secret"))?;
     Ok((given.bytes().to_vec(), matches!(given, Handed::Secret(_))))
@@ -405,7 +408,7 @@ pub(crate) fn body_of(body: &Zval) -> PhpResult<(Vec<u8>, bool)> {
 /// # Errors
 ///
 /// A `ValueError` where it is not.
-pub(crate) fn status_of(given: i64) -> PhpResult<u16> {
+pub(crate) fn status_of(given: i64) -> Result<u16, PhpException> {
     u16::try_from(given)
         .ok()
         .filter(|status| (100..=999).contains(status))

@@ -33,7 +33,10 @@ impl FormLimits {
     /// # Errors
     ///
     /// A `ValueError` where either is below zero.
-    pub fn __construct(most_bytes: Option<i64>, most_fields: Option<i64>) -> PhpResult<Self> {
+    pub fn __construct(
+        most_bytes: Option<i64>,
+        most_fields: Option<i64>,
+    ) -> Result<Self, PhpException> {
         let mut limits = form::Limits::new();
         if let Some(bytes) = most_bytes {
             limits = limits.bytes(number::limit(bytes)?);
@@ -76,7 +79,10 @@ impl Form {
     ///
     /// A `FormError` of `too_long` or `too_many`.
     #[php(sensitive(written))]
-    pub fn read(written: BinarySlice<u8>, limits: Option<&FormLimits>) -> PhpResult<Self> {
+    pub fn read(
+        written: BinarySlice<u8>,
+        limits: Option<&FormLimits>,
+    ) -> Result<Self, PhpException> {
         let limits = limits.map_or_else(form::Limits::new, |limits| limits.0);
         form::Form::read(written.into(), limits)
             .map(|read| Self(Some(read)))
@@ -92,7 +98,7 @@ impl Form {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_repeated(&self) -> PhpResult<Option<String>> {
+    pub fn get_repeated(&self) -> Result<Option<String>, PhpException> {
         maybe_text_from(self.0.as_ref(), form::Form::repeated)
     }
 
@@ -101,7 +107,7 @@ impl Form {
     /// # Errors
     ///
     /// As `repeated`, and memory for the list.
-    pub fn fields(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn fields(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         listed(
             held(self.0.as_ref())?
                 .fields()
@@ -114,7 +120,7 @@ impl Form {
     /// # Errors
     ///
     /// As `repeated`.
-    pub fn all(&self, name: &str) -> PhpResult<Vec<Zval>> {
+    pub fn all(&self, name: &str) -> Result<Vec<Zval>, PhpException> {
         Ok(held(self.0.as_ref())?.all(name).map(secret).collect())
     }
 
@@ -124,7 +130,7 @@ impl Form {
     ///
     /// A `FormError` of `repeated` where more than one field is named
     /// `name`: which is meant cannot be told.
-    pub fn get(&self, name: &str) -> PhpResult<Option<Zval>> {
+    pub fn get(&self, name: &str) -> Result<Option<Zval>, PhpException> {
         held(self.0.as_ref())?
             .get(name)
             .map(|value| value.map(secret))
@@ -136,7 +142,7 @@ impl Form {
     /// # Errors
     ///
     /// As `repeated`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let names: Vec<String> = held(self.0.as_ref())?
             .fields()
             .map(|(name, _)| name.to_owned())

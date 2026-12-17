@@ -44,7 +44,7 @@ impl Target {
     /// and the first byte that breaks it, and a `ValueError` where `most`
     /// is below zero.
     #[php(sensitive(raw), defaults(most = 8000))]
-    pub fn read(raw: &str, most: i64) -> PhpResult<Self> {
+    pub fn read(raw: &str, most: i64) -> Result<Self, PhpException> {
         lunarlight_http::Target::read_within(raw, number::count(most, "the most bytes")?)
             .map(|target| Self(Some(target)))
             .map_err(TargetError::thrown)
@@ -58,7 +58,7 @@ impl Target {
     ///
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
-    pub fn target(&self) -> PhpResult<SecretText> {
+    pub fn target(&self) -> Result<SecretText, PhpException> {
         Ok(secret_text(written(held(self.0.as_ref())?)))
     }
 
@@ -68,7 +68,7 @@ impl Target {
     ///
     /// As `target()`.
     #[php(getter)]
-    pub fn get_path(&self) -> PhpResult<String> {
+    pub fn get_path(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::Target::path)
     }
 
@@ -78,7 +78,7 @@ impl Target {
     /// # Errors
     ///
     /// As `target()`.
-    pub fn query(&self) -> PhpResult<Option<Secret>> {
+    pub fn query(&self) -> Result<Option<Secret>, PhpException> {
         let query = held(self.0.as_ref())?.query();
         Ok(query.map(|query| Secret::made(query.as_bytes(), None)))
     }
@@ -90,7 +90,7 @@ impl Target {
     ///
     /// As `target()`.
     #[php(getter)]
-    pub fn get_segments(&self) -> PhpResult<Vec<String>> {
+    pub fn get_segments(&self) -> Result<Vec<String>, PhpException> {
         Ok(held(self.0.as_ref())?.segments())
     }
 
@@ -100,7 +100,7 @@ impl Target {
     /// # Errors
     ///
     /// As `target()`, and memory for the list.
-    pub fn pairs(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn pairs(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         listed(
             held(self.0.as_ref())?
                 .pairs()
@@ -117,7 +117,7 @@ impl Target {
     /// # Errors
     ///
     /// As `target()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let target = held(self.0.as_ref())?;
         let mut shown = ZendHashTable::new();
         shown.insert("path", target.path())?;

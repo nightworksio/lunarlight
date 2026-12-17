@@ -61,7 +61,7 @@ impl Percent {
     /// `text` where the bytes it decodes to are no UTF-8, at the byte of
     /// the text; it never names the text.
     #[php(sensitive(text))]
-    pub fn decode_text(text: &str) -> PhpResult<String> {
+    pub fn decode_text(text: &str) -> Result<String, PhpException> {
         percent::decode_text(text).map_err(PercentError::thrown)
     }
 }

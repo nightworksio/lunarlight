@@ -72,7 +72,7 @@ impl MediaType {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_essence(&self) -> PhpResult<String> {
+    pub fn get_essence(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::MediaType::essence)
     }
 
@@ -82,7 +82,7 @@ impl MediaType {
     ///
     /// As `essence`.
     #[php(getter)]
-    pub fn get_type(&self) -> PhpResult<String> {
+    pub fn get_type(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::MediaType::kind)
     }
 
@@ -92,7 +92,7 @@ impl MediaType {
     ///
     /// As `essence`.
     #[php(getter)]
-    pub fn get_subtype(&self) -> PhpResult<String> {
+    pub fn get_subtype(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::MediaType::subtype)
     }
 
@@ -102,7 +102,7 @@ impl MediaType {
     ///
     /// As `essence`.
     #[php(getter)]
-    pub fn get_suffix(&self) -> PhpResult<Option<String>> {
+    pub fn get_suffix(&self) -> Result<Option<String>, PhpException> {
         maybe_text_from(self.0.as_ref(), lunarlight_http::MediaType::suffix)
     }
 
@@ -113,7 +113,7 @@ impl MediaType {
     ///
     /// As `essence`, and memory for the list.
     #[php(getter)]
-    pub fn get_parameters(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn get_parameters(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         listed(held(self.0.as_ref())?.parameters().cloned())
     }
 
@@ -123,7 +123,7 @@ impl MediaType {
     ///
     /// As `essence`.
     #[php(getter)]
-    pub fn get_written(&self) -> PhpResult<String> {
+    pub fn get_written(&self) -> Result<String, PhpException> {
         Ok(held(self.0.as_ref())?.to_string())
     }
 
@@ -132,7 +132,7 @@ impl MediaType {
     /// # Errors
     ///
     /// As `essence`.
-    pub fn is_json(&self) -> PhpResult<bool> {
+    pub fn is_json(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.is_json())
     }
 
@@ -141,7 +141,7 @@ impl MediaType {
     /// # Errors
     ///
     /// As `essence`.
-    pub fn is_xml(&self) -> PhpResult<bool> {
+    pub fn is_xml(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.is_xml())
     }
 
@@ -150,7 +150,7 @@ impl MediaType {
     /// # Errors
     ///
     /// As `essence`.
-    pub fn parameter(&self, name: &str) -> PhpResult<Option<String>> {
+    pub fn parameter(&self, name: &str) -> Result<Option<String>, PhpException> {
         Ok(held(self.0.as_ref())?.parameter(name).map(str::to_owned))
     }
 }

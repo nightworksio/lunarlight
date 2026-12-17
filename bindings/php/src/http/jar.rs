@@ -120,7 +120,7 @@ impl Jar {
         per_key: i64,
         total: i64,
         public_suffixes: Option<&ZendHashTable>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let clock = clock.filter(|clock| !clock.is_null());
         if clock.is_some() {
             // A clock that is none is refused when the jar is made, not
@@ -131,7 +131,7 @@ impl Jar {
             .into_iter()
             .flat_map(ZendHashTable::values)
             .map(text_of)
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         let jar = jar::Jar::new(Told)
             .scope(scope.read())
             .limits(at_least_one(per_key)?, at_least_one(total)?)
@@ -149,7 +149,7 @@ impl Jar {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_kept_by(&self) -> PhpResult<Scope> {
+    pub fn get_kept_by(&self) -> Result<Scope, PhpException> {
         Ok(Scope::of_read(self.kept()?.kept_by()))
     }
 
@@ -159,7 +159,7 @@ impl Jar {
     ///
     /// A `JarError` naming why it is not kept, and what the clock throws.
     #[php(sensitive(url))]
-    pub fn set(&self, url: &str, cookie: &SetCookie) -> PhpResult<()> {
+    pub fn set(&self, url: &str, cookie: &SetCookie) -> Result<(), PhpException> {
         let jar = self.told()?;
         jar.set(url, held(cookie.0.as_ref())?)
             .map_err(JarError::thrown)
@@ -172,7 +172,7 @@ impl Jar {
     ///
     /// What the clock throws.
     #[php(sensitive(url))]
-    pub fn header(&self, url: &str) -> PhpResult<Option<SecretText>> {
+    pub fn header(&self, url: &str) -> Result<Option<SecretText>, PhpException> {
         Ok(self.told()?.header(url).map(secret_text))
     }
 
@@ -181,7 +181,7 @@ impl Jar {
     /// # Errors
     ///
     /// What the clock throws.
-    pub fn count(&self) -> PhpResult<i64> {
+    pub fn count(&self) -> Result<i64, PhpException> {
         Ok(number::whole(self.told()?.len()))
     }
 
@@ -191,7 +191,7 @@ impl Jar {
     ///
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
-    pub fn clear(&self) -> PhpResult<()> {
+    pub fn clear(&self) -> Result<(), PhpException> {
         self.kept()?.clear();
         Ok(())
     }
@@ -201,7 +201,7 @@ impl Jar {
     /// # Errors
     ///
     /// As `clear()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("kept_by", Scope::of_read(self.kept()?.kept_by()).value())?;
         Ok(shown)
@@ -215,7 +215,7 @@ impl Jar {
     ///
     /// What `time::told()` refuses, and an `Error` where PHP made it with
     /// no constructor.
-    pub(crate) fn told(&self) -> PhpResult<Ref<'_, jar::Jar<Told>>> {
+    pub(crate) fn told(&self) -> Result<Ref<'_, jar::Jar<Told>>, PhpException> {
         // The clock is PHP's, and may call back into the jar, so it is asked
         // before the jar is borrowed.
         tell(self.clock.as_ref())?;
@@ -227,7 +227,7 @@ impl Jar {
     /// # Errors
     ///
     /// An `Error` where PHP made it with no constructor.
-    fn kept(&self) -> PhpResult<Ref<'_, jar::Jar<Told>>> {
+    fn kept(&self) -> Result<Ref<'_, jar::Jar<Told>>, PhpException> {
         Ref::filter_map(self.kept.borrow(), |kept| kept.as_ref().map(Keeping::jar))
             .map_err(|_| crate::thrown::unmade_object())
     }
@@ -243,7 +243,7 @@ impl Jar {
     pub(crate) fn opened(
         &self,
         open: impl FnOnce(jar::Jar<Told>) -> lunarlight_http::Session<Told>,
-    ) -> PhpResult<(Rc<lunarlight_http::Session<Told>>, Option<Zval>)> {
+    ) -> Result<(Rc<lunarlight_http::Session<Told>>, Option<Zval>), PhpException> {
         let mut kept = self
             .kept
             .try_borrow_mut()
@@ -267,7 +267,7 @@ impl Jar {
 /// # Errors
 ///
 /// What `time::told()` refuses.
-pub(crate) fn tell(clock: Option<&Zval>) -> PhpResult<()> {
+pub(crate) fn tell(clock: Option<&Zval>) -> Result<(), PhpException> {
     let now = time::told(clock)?;
     TOLD.with(|told| told.set(now));
     Ok(())
@@ -278,7 +278,7 @@ pub(crate) fn tell(clock: Option<&Zval>) -> PhpResult<()> {
 /// # Errors
 ///
 /// A `ValueError` where it is below 1.
-fn at_least_one(count: i64) -> PhpResult<NonZeroUsize> {
+fn at_least_one(count: i64) -> Result<NonZeroUsize, PhpException> {
     usize::try_from(count)
         .ok()
         .and_then(NonZeroUsize::new)

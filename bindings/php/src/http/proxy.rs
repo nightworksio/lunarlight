@@ -52,7 +52,7 @@ impl Proxy {
         headers: &Headers,
         forwarding: Forwarding,
         trusted: &ZendHashTable,
-    ) -> PhpResult<Client> {
+    ) -> Result<Client, PhpException> {
         let trusted = trusted
             .values()
             .map(|range| {
@@ -63,7 +63,7 @@ impl Proxy {
                         failure::type_error("each trusted proxy is a Lunarlight\\Ip\\Range")
                     })
             })
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         Ok(Client(Some(proxy::client(
             peer.0,
             &headers.0,
@@ -98,7 +98,7 @@ impl Client {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_address(&self) -> PhpResult<Address> {
+    pub fn get_address(&self) -> Result<Address, PhpException> {
         Ok(Address(held(self.0.as_ref())?.address()))
     }
 
@@ -109,7 +109,7 @@ impl Client {
     ///
     /// As `address`.
     #[php(getter)]
-    pub fn get_proto(&self) -> PhpResult<Option<String>> {
+    pub fn get_proto(&self) -> Result<Option<String>, PhpException> {
         maybe_text_from(self.0.as_ref(), proxy::Client::proto)
     }
 
@@ -120,7 +120,7 @@ impl Client {
     ///
     /// As `address`.
     #[php(getter)]
-    pub fn get_host(&self) -> PhpResult<Option<String>> {
+    pub fn get_host(&self) -> Result<Option<String>, PhpException> {
         maybe_text_from(self.0.as_ref(), proxy::Client::host)
     }
 }

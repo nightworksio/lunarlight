@@ -34,7 +34,7 @@ impl NextPage {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_untaken(&self) -> PhpResult<Option<Untaken>> {
+    pub fn get_untaken(&self) -> Result<Option<Untaken>, PhpException> {
         Ok(self.why()?.and_then(|why| Untaken::of(why.kind())))
     }
 
@@ -45,7 +45,7 @@ impl NextPage {
     ///
     /// As `untaken`.
     #[php(getter)]
-    pub fn get_origin(&self) -> PhpResult<Option<String>> {
+    pub fn get_origin(&self) -> Result<Option<String>, PhpException> {
         Ok(match self.why()? {
             Some(Why::Elsewhere(origin)) => origin.clone(),
             _ => None,
@@ -57,7 +57,7 @@ impl NextPage {
     /// # Errors
     ///
     /// As `untaken`.
-    pub fn url(&self) -> PhpResult<Option<SecretText>> {
+    pub fn url(&self) -> Result<Option<SecretText>, PhpException> {
         Ok(match held(self.0.as_ref())? {
             lunarlight_http::NextPage::At(url) => Some(secret_text(url.clone())),
             lunarlight_http::NextPage::Untaken { .. } => None,
@@ -69,7 +69,7 @@ impl NextPage {
     /// # Errors
     ///
     /// As `untaken`.
-    pub fn link(&self) -> PhpResult<Option<WrittenLink>> {
+    pub fn link(&self) -> Result<Option<WrittenLink>, PhpException> {
         Ok(match held(self.0.as_ref())? {
             lunarlight_http::NextPage::At(_) => None,
             lunarlight_http::NextPage::Untaken { link, .. } => {
@@ -84,7 +84,7 @@ impl NextPage {
     /// # Errors
     ///
     /// As `untaken`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("untaken", self.why()?.map(Why::kind))?;
         shown.insert("origin", self.get_origin()?)?;
@@ -98,7 +98,7 @@ impl NextPage {
     /// # Errors
     ///
     /// As `untaken`.
-    fn why(&self) -> PhpResult<Option<&Why>> {
+    fn why(&self) -> Result<Option<&Why>, PhpException> {
         Ok(match held(self.0.as_ref())? {
             lunarlight_http::NextPage::At(_) => None,
             lunarlight_http::NextPage::Untaken { why, .. } => Some(why),

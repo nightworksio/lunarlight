@@ -68,7 +68,7 @@ impl Session {
         sign_in: &Request,
         carried_in: Option<&str>,
         refused_with: Option<i64>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let sign_in = held(sign_in.0.as_ref())?.clone();
         let refused = refused_with.map(status_of).transpose()?;
         let refused = refused.unwrap_or(lunarlight_http::session::SIGNED_OUT);
@@ -96,7 +96,11 @@ impl Session {
     /// # Errors
     ///
     /// As `signingIn()`.
-    pub fn handed(jar: &Jar, header: &str, refused_with: Option<i64>) -> PhpResult<Self> {
+    pub fn handed(
+        jar: &Jar,
+        header: &str,
+        refused_with: Option<i64>,
+    ) -> Result<Self, PhpException> {
         let refused = refused_with.map(status_of).transpose()?;
         let refused = refused.unwrap_or(lunarlight_http::session::HANDED);
         let (session, clock) = jar.opened(|jar: Kept<Told>| {
@@ -118,7 +122,7 @@ impl Session {
     ///
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
-    pub fn is_open(&self) -> PhpResult<bool> {
+    pub fn is_open(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.session.is_open())
     }
 
@@ -128,7 +132,7 @@ impl Session {
     /// # Errors
     ///
     /// As `isOpen()`, and what the jar's clock throws.
-    pub fn forget(&self) -> PhpResult<()> {
+    pub fn forget(&self) -> Result<(), PhpException> {
         let opened = held(self.0.as_ref())?;
         tell(opened.clock.as_ref())?;
         opened.session.forget();
@@ -148,7 +152,7 @@ impl Session {
     /// `Response`, or `flow` answers no `Request` or `Step`; an `HttpError`
     /// of `unsendable` where a request is one no client sends, which is not
     /// sent; and a `SessionError` where the session is not opened.
-    pub fn run(&self, flow: Flow<'_>, send: &Zval) -> PhpResult<Zval> {
+    pub fn run(&self, flow: Flow<'_>, send: &Zval) -> Result<Zval, PhpException> {
         let opened = held(self.0.as_ref())?;
         let failed = RefCell::new(None);
         let signed = opened.session.signed(Asked::of(flow, &failed));
@@ -161,7 +165,7 @@ impl Session {
     /// # Errors
     ///
     /// As `isOpen()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let opened = held(self.0.as_ref())?;
         let mut shown = ZendHashTable::new();
         shown.insert("opening", opened.opening)?;

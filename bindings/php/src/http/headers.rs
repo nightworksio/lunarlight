@@ -33,7 +33,7 @@ impl Headers {
     ///
     /// A `TypeError` where a member is not such a pair.
     #[php(sensitive(headers))]
-    pub fn __construct(headers: Option<&ZendHashTable>) -> PhpResult<Self> {
+    pub fn __construct(headers: Option<&ZendHashTable>) -> Result<Self, PhpException> {
         let mut held = lunarlight_http::Headers::new();
         for (name, value) in headers.map(pairs_of).transpose()?.unwrap_or_default() {
             let name = text_of(name)?;
@@ -52,11 +52,11 @@ impl Headers {
     ///
     /// A `TypeError` where a member is not a pair of texts of UTF-8.
     #[php(sensitive(headers))]
-    pub fn received(headers: &ZendHashTable) -> PhpResult<Self> {
+    pub fn received(headers: &ZendHashTable) -> Result<Self, PhpException> {
         let pairs = pairs_of(headers)?
             .into_iter()
             .map(|(name, value)| Ok((text_of(name)?, text_of(value)?)))
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         Ok(Self(lunarlight_http::Headers::received(pairs)))
     }
 
@@ -68,11 +68,11 @@ impl Headers {
     ///
     /// A `TypeError` where a member is not a pair of a text and a string.
     #[php(sensitive(headers))]
-    pub fn received_bytes(headers: &ZendHashTable) -> PhpResult<Self> {
+    pub fn received_bytes(headers: &ZendHashTable) -> Result<Self, PhpException> {
         let pairs = pairs_of(headers)?
             .into_iter()
             .map(|(name, value)| Ok((text_of(name)?, crate::php::text(value)?)))
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         Ok(Self(lunarlight_http::Headers::received_bytes(pairs)))
     }
 
@@ -87,7 +87,7 @@ impl Headers {
     /// A `TypeError` where `value` is neither a text, a `Secret` nor a
     /// `SecretText`.
     #[php(sensitive(value))]
-    pub fn with(&self, name: &str, value: &Zval) -> PhpResult<Self> {
+    pub fn with(&self, name: &str, value: &Zval) -> Result<Self, PhpException> {
         let mut held = self.0.clone();
         held.add(name, header_value_of(name, value)?);
         Ok(Self(held))
@@ -100,7 +100,7 @@ impl Headers {
     ///
     /// As `with()`.
     #[php(sensitive(value))]
-    pub fn replacing(&self, name: &str, value: &Zval) -> PhpResult<Self> {
+    pub fn replacing(&self, name: &str, value: &Zval) -> Result<Self, PhpException> {
         let mut held = self.0.clone();
         held.set(name, header_value_of(name, value)?);
         Ok(Self(held))
@@ -122,7 +122,7 @@ impl Headers {
     /// # Errors
     ///
     /// Memory for the list.
-    pub fn pairs(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn pairs(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         listed(
             self.0
                 .iter()
@@ -143,7 +143,7 @@ impl Headers {
     /// # Errors
     ///
     /// An `Error` where the crate names a kind PHP has no case for.
-    pub fn unsendable(&self) -> PhpResult<Zval> {
+    pub fn unsendable(&self) -> Result<Zval, PhpException> {
         refusal::object::<HeaderError>(self.0.unsendable())
     }
 
@@ -157,7 +157,7 @@ impl Headers {
     ///
     /// As `unsendable()`.
     #[php(sensitive(name, value))]
-    pub fn unwritable(name: &str, value: &str) -> PhpResult<Zval> {
+    pub fn unwritable(name: &str, value: &str) -> Result<Zval, PhpException> {
         refusal::object::<HeaderError>(lunarlight_http::Headers::unwritable(name, value))
     }
 
@@ -169,7 +169,7 @@ impl Headers {
     ///
     /// As `unsendable()`.
     #[php(sensitive(name, value))]
-    pub fn malformed(name: &str, value: &str) -> PhpResult<Zval> {
+    pub fn malformed(name: &str, value: &str) -> Result<Zval, PhpException> {
         refusal::object::<HeaderError>(lunarlight_http::Headers::malformed(name, value))
     }
 
@@ -185,7 +185,7 @@ impl Headers {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let headers = self.0.iter();
         let headers = headers.map(|(name, value)| (name.clone(), value.redacted()));
         let mut shown = ZendHashTable::new();

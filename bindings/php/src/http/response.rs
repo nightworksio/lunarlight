@@ -50,7 +50,7 @@ impl Response {
         headers: Option<&Headers>,
         body: Option<&Zval>,
         most: Option<i64>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let status = status_of(status)?;
         let headers = headers.map(|headers| headers.0.clone()).unwrap_or_default();
         let most = most.map(number::limit).transpose()?;
@@ -81,7 +81,7 @@ impl Response {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_status(&self) -> PhpResult<i64> {
+    pub fn get_status(&self) -> Result<i64, PhpException> {
         Ok(i64::from(held(self.0.as_ref())?.status))
     }
 
@@ -92,7 +92,7 @@ impl Response {
     ///
     /// As `status`.
     #[php(getter)]
-    pub fn get_most(&self) -> PhpResult<Option<i64>> {
+    pub fn get_most(&self) -> Result<Option<i64>, PhpException> {
         let most = held(self.0.as_ref())?.most;
         Ok((most != usize::MAX).then(|| number::whole(most)))
     }
@@ -102,7 +102,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`.
-    pub fn headers(&self) -> PhpResult<Headers> {
+    pub fn headers(&self) -> Result<Headers, PhpException> {
         headers_of(self.0.as_ref(), |response| &response.headers)
     }
 
@@ -112,7 +112,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`.
-    pub fn body(&self) -> PhpResult<Option<Secret>> {
+    pub fn body(&self) -> Result<Option<Secret>, PhpException> {
         let body = held(self.0.as_ref())?.body.as_deref();
         Ok(body.map(|body| Secret::made(body, None)))
     }
@@ -123,7 +123,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`, and a `ValueError` where `most` is below zero.
-    pub fn within(&self, most: i64) -> PhpResult<Self> {
+    pub fn within(&self, most: i64) -> Result<Self, PhpException> {
         let most = number::limit(most)?;
         Ok(Self(Some(held(self.0.as_ref())?.clone().within(most))))
     }
@@ -133,7 +133,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`.
-    pub fn succeeded(&self) -> PhpResult<bool> {
+    pub fn succeeded(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.succeeded())
     }
 
@@ -144,7 +144,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`.
-    pub fn announced_length(&self) -> PhpResult<Option<String>> {
+    pub fn announced_length(&self) -> Result<Option<String>, PhpException> {
         let length = held(self.0.as_ref())?.announced_length();
         Ok(length.map(|length| length.to_string()))
     }
@@ -154,7 +154,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`.
-    pub fn cookies(&self) -> PhpResult<Vec<SetCookie>> {
+    pub fn cookies(&self) -> Result<Vec<SetCookie>, PhpException> {
         let cookies = held(self.0.as_ref())?.cookies().into_iter();
         Ok(cookies.map(|cookie| SetCookie(Some(cookie))).collect())
     }
@@ -166,7 +166,7 @@ impl Response {
     ///
     /// As `status`.
     #[php(defaults(reading = MediaReading::Strict))]
-    pub fn media_type(&self, reading: MediaReading) -> PhpResult<Option<MediaType>> {
+    pub fn media_type(&self, reading: MediaReading) -> Result<Option<MediaType>, PhpException> {
         let media = held(self.0.as_ref())?.media_type(reading.read());
         Ok(media.map(|media| MediaType(Some(media))))
     }
@@ -176,7 +176,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`, and what PHP throws for the date.
-    pub fn date(&self) -> PhpResult<Option<Zval>> {
+    pub fn date(&self) -> Result<Option<Zval>, PhpException> {
         held(self.0.as_ref())?.date().map(time::date).transpose()
     }
 
@@ -186,7 +186,7 @@ impl Response {
     /// # Errors
     ///
     /// As `date()`.
-    pub fn sunset(&self) -> PhpResult<Option<Zval>> {
+    pub fn sunset(&self) -> Result<Option<Zval>, PhpException> {
         held(self.0.as_ref())?.sunset().map(time::date).transpose()
     }
 
@@ -196,7 +196,7 @@ impl Response {
     /// # Errors
     ///
     /// As `date()`.
-    pub fn deprecation(&self) -> PhpResult<Option<Zval>> {
+    pub fn deprecation(&self) -> Result<Option<Zval>, PhpException> {
         held(self.0.as_ref())?
             .deprecation()
             .map(time::date)
@@ -209,7 +209,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`.
-    pub fn retry_after(&self) -> PhpResult<Option<i64>> {
+    pub fn retry_after(&self) -> Result<Option<i64>, PhpException> {
         Ok(held(self.0.as_ref())?.retry_after().map(milliseconds))
     }
 
@@ -219,7 +219,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`.
-    pub fn rate_limit_reset(&self) -> PhpResult<Option<i64>> {
+    pub fn rate_limit_reset(&self) -> Result<Option<i64>, PhpException> {
         Ok(held(self.0.as_ref())?.rate_limit_reset().map(milliseconds))
     }
 
@@ -229,7 +229,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`.
-    pub fn rate_limit_remaining(&self) -> PhpResult<Option<i64>> {
+    pub fn rate_limit_remaining(&self) -> Result<Option<i64>, PhpException> {
         Ok(held(self.0.as_ref())?
             .rate_limit_remaining()
             .map(number::whole))
@@ -241,7 +241,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`.
-    pub fn rate_limited(&self) -> PhpResult<bool> {
+    pub fn rate_limited(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.rate_limited())
     }
 
@@ -252,7 +252,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`.
-    pub fn rate_limit_wait(&self) -> PhpResult<Option<i64>> {
+    pub fn rate_limit_wait(&self) -> Result<Option<i64>, PhpException> {
         Ok(held(self.0.as_ref())?.rate_limit_wait().map(milliseconds))
     }
 
@@ -262,7 +262,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`, and a `TypeError` where `at` is no date.
-    pub fn until(&self, at: &Zval) -> PhpResult<Option<i64>> {
+    pub fn until(&self, at: &Zval) -> Result<Option<i64>, PhpException> {
         let at = time::given(at)?;
         Ok(held(self.0.as_ref())?.until(at).map(milliseconds))
     }
@@ -272,7 +272,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`, and a `LinkError` where the fields are refused.
-    pub fn links(&self) -> PhpResult<Vec<Link>> {
+    pub fn links(&self) -> Result<Vec<Link>, PhpException> {
         let links = held(self.0.as_ref())?.links().map_err(LinkError::thrown)?;
         Ok(Link::all(links))
     }
@@ -282,7 +282,7 @@ impl Response {
     /// # Errors
     ///
     /// As `links()`, but never `malformed`.
-    pub fn links_lenient(&self) -> PhpResult<Vec<Link>> {
+    pub fn links_lenient(&self) -> Result<Vec<Link>, PhpException> {
         let links = held(self.0.as_ref())?
             .links_lenient()
             .map_err(LinkError::thrown)?;
@@ -295,7 +295,7 @@ impl Response {
     /// # Errors
     ///
     /// As `links()`.
-    pub fn links_as_written(&self) -> PhpResult<Vec<super::WrittenLink>> {
+    pub fn links_as_written(&self) -> Result<Vec<super::WrittenLink>, PhpException> {
         let links = held(self.0.as_ref())?
             .links_as_written()
             .map_err(LinkError::thrown)?;
@@ -315,7 +315,7 @@ impl Response {
     /// As `status`, and a `NextPageError` where the links cannot be read
     /// or the next page is at another origin, or at none.
     #[php(sensitive(page))]
-    pub fn next_page(&self, page: &str) -> PhpResult<Option<SecretText>> {
+    pub fn next_page(&self, page: &str) -> Result<Option<SecretText>, PhpException> {
         let next = held(self.0.as_ref())?.next_page(page);
         Ok(next.map_err(NextPageError::thrown)?.map(secret_text))
     }
@@ -330,7 +330,7 @@ impl Response {
     /// As `status`, and a `LinkError` where the fields are longer or hold
     /// more links than are read.
     #[php(sensitive(page))]
-    pub fn next_page_as_written(&self, page: &str) -> PhpResult<Option<NextPage>> {
+    pub fn next_page_as_written(&self, page: &str) -> Result<Option<NextPage>, PhpException> {
         let next = held(self.0.as_ref())?.next_page_as_written(page);
         Ok(next
             .map_err(LinkError::thrown)?
@@ -348,7 +348,7 @@ impl Response {
     /// `not_json` where its `Content-Type`, read as `reading` says, is not
     /// JSON.
     #[php(defaults(reading = MediaReading::Strict))]
-    pub fn json_body(&self, reading: MediaReading) -> PhpResult<Secret> {
+    pub fn json_body(&self, reading: MediaReading) -> Result<Secret, PhpException> {
         let response = held(self.0.as_ref())?;
         let body = response
             .json_body(reading.read())
@@ -364,7 +364,10 @@ impl Response {
     ///
     /// As `status`, and a `PartError` where what came back is not what was
     /// asked for.
-    pub fn received(&self, asked: Option<&ByteRange>) -> PhpResult<Option<ContentRange>> {
+    pub fn received(
+        &self,
+        asked: Option<&ByteRange>,
+    ) -> Result<Option<ContentRange>, PhpException> {
         let asked = asked
             .map(|asked| held(asked.0.as_ref()).copied())
             .transpose()?;
@@ -381,7 +384,7 @@ impl Response {
     /// # Errors
     ///
     /// As `status`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let response = held(self.0.as_ref())?;
         let mut shown = ZendHashTable::new();
         shown.insert("status", i64::from(response.status))?;

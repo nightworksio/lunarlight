@@ -155,7 +155,7 @@ pub(crate) trait Refusal: Sized + ext_php_rs::class::RegisteredClass {
 /// build of the extension's own crate does.
 pub(crate) fn object<R: Refusal>(
     error: Option<R::Error>,
-) -> ext_php_rs::exception::PhpResult<ext_php_rs::types::Zval> {
+) -> Result<ext_php_rs::types::Zval, ext_php_rs::exception::PhpException> {
     use ext_php_rs::convert::IntoZval;
     let Some(error) = error else {
         return Ok(ext_php_rs::types::Zval::new());
@@ -265,7 +265,7 @@ macro_rules! refusal {
             fn explain(
                 &self,
                 code: &$crate::problem::Code,
-            ) -> ::ext_php_rs::exception::PhpResult<$crate::problem::Problem> {
+            ) -> Result<$crate::problem::Problem, ::ext_php_rs::exception::PhpException> {
                 let refusal = $crate::http::held(self.refusal.as_ref())?;
                 Ok($crate::problem::explained(refusal, code))
             }

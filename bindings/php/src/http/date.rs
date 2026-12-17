@@ -28,7 +28,7 @@ impl HttpDate {
     /// # Errors
     ///
     /// Whatever PHP throws for the date, which it does not.
-    pub fn read(text: &str) -> PhpResult<Option<Zval>> {
+    pub fn read(text: &str) -> Result<Option<Zval>, PhpException> {
         lunarlight_http::http_date(text).map(time::date).transpose()
     }
 
@@ -38,7 +38,7 @@ impl HttpDate {
     /// # Errors
     ///
     /// As `read()`.
-    pub fn mail(text: &str) -> PhpResult<Option<Zval>> {
+    pub fn mail(text: &str) -> Result<Option<Zval>, PhpException> {
         lunarlight_http::mail_date(text).map(time::date).transpose()
     }
 }

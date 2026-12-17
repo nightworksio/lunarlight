@@ -28,7 +28,7 @@ impl Listening {
     /// # Errors
     ///
     /// A `ValueError` where `port` is no port.
-    pub fn here(port: i64) -> PhpResult<Self> {
+    pub fn here(port: i64) -> Result<Self, PhpException> {
         Ok(Self(Some(lunarlight_http::Listening::here(number::count(
             port, "a port",
         )?))))
@@ -41,7 +41,7 @@ impl Listening {
     ///
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
-    pub fn encrypted(&self) -> PhpResult<Self> {
+    pub fn encrypted(&self) -> Result<Self, PhpException> {
         Ok(Self(Some(held(self.0.as_ref())?.clone().encrypted())))
     }
 
@@ -51,7 +51,7 @@ impl Listening {
     /// # Errors
     ///
     /// As `encrypted()`.
-    pub fn beyond(&self) -> PhpResult<Self> {
+    pub fn beyond(&self) -> Result<Self, PhpException> {
         Ok(Self(Some(held(self.0.as_ref())?.clone().beyond())))
     }
 
@@ -61,7 +61,7 @@ impl Listening {
     /// # Errors
     ///
     /// As `encrypted()`.
-    pub fn named(&self, name: &HostName) -> PhpResult<Self> {
+    pub fn named(&self, name: &HostName) -> Result<Self, PhpException> {
         let name = held(name.0.as_ref())?.clone();
         Ok(Self(Some(held(self.0.as_ref())?.clone().named(name))))
     }
@@ -72,7 +72,7 @@ impl Listening {
     ///
     /// As `encrypted()`.
     #[php(getter)]
-    pub fn get_port(&self) -> PhpResult<i64> {
+    pub fn get_port(&self) -> Result<i64, PhpException> {
         Ok(i64::from(held(self.0.as_ref())?.port()))
     }
 
@@ -85,7 +85,7 @@ impl Listening {
     ///
     /// A `NotHere` of `host` or `origin` where it did not, and as
     /// `encrypted()`.
-    pub fn admits(&self, headers: &Headers) -> PhpResult<()> {
+    pub fn admits(&self, headers: &Headers) -> Result<(), PhpException> {
         held(self.0.as_ref())?
             .admits(&headers.0)
             .map_err(NotHere::thrown)

@@ -92,7 +92,7 @@ impl Step {
     ///
     /// An `Error` where PHP made `request` with no constructor, which it
     /// never does.
-    pub fn send(request: &Request) -> PhpResult<Self> {
+    pub fn send(request: &Request) -> Result<Self, PhpException> {
         Ok(Self(Some(Asks::Send(held(request.0.as_ref())?.clone()))))
     }
 
@@ -110,7 +110,7 @@ impl Step {
     ///
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
-    pub fn is_done(&self) -> PhpResult<bool> {
+    pub fn is_done(&self) -> Result<bool, PhpException> {
         Ok(matches!(held(self.0.as_ref())?, Asks::Done(_)))
     }
 
@@ -120,7 +120,7 @@ impl Step {
     /// # Errors
     ///
     /// As `isDone()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("done", self.is_done()?)?;
         Ok(shown)
@@ -178,7 +178,7 @@ impl<'a> Asked<'a> {
     ///
     /// What `start()` threw, and a `TypeError` where it answered no
     /// `Request`.
-    fn started(&self) -> PhpResult<lunarlight_http::Request> {
+    fn started(&self) -> Result<lunarlight_http::Request, PhpException> {
         let started = self.flow.0.try_call_method("start", vec![]);
         let started = started.map_err(|_| failure::thrown())?;
         held_by(
@@ -233,8 +233,8 @@ pub(crate) fn run<F>(
     mut flow: F,
     failed: &RefCell<Option<PhpException>>,
     send: &Zval,
-    told: impl Fn() -> PhpResult<()>,
-) -> PhpResult<Zval>
+    told: impl Fn() -> Result<(), PhpException>,
+) -> Result<Zval, PhpException>
 where
     F: lunarlight_http::Flow<Output = Zval, Error = Fault>,
 {

@@ -44,7 +44,7 @@ impl Request {
     ///
     /// A `TypeError` where `url` is none of those.
     #[php(sensitive(url))]
-    pub fn __construct(method: Method, url: &Zval) -> PhpResult<Self> {
+    pub fn __construct(method: Method, url: &Zval) -> Result<Self, PhpException> {
         Ok(Self(Some(lunarlight_http::Request::new(
             method.read(),
             url_of(url)?,
@@ -58,7 +58,7 @@ impl Request {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_method(&self) -> PhpResult<Method> {
+    pub fn get_method(&self) -> Result<Method, PhpException> {
         Ok(Method::of_read(held(self.0.as_ref())?.method))
     }
 
@@ -69,7 +69,7 @@ impl Request {
     ///
     /// As `method`.
     #[php(getter)]
-    pub fn get_most(&self) -> PhpResult<Option<i64>> {
+    pub fn get_most(&self) -> Result<Option<i64>, PhpException> {
         Ok(held(self.0.as_ref())?.most.map(number::whole))
     }
 
@@ -80,7 +80,7 @@ impl Request {
     ///
     /// As `method`.
     #[php(getter)]
-    pub fn get_sealed(&self) -> PhpResult<bool> {
+    pub fn get_sealed(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.sealed)
     }
 
@@ -91,7 +91,7 @@ impl Request {
     ///
     /// As `method`.
     #[php(getter)]
-    pub fn get_repeatable(&self) -> PhpResult<bool> {
+    pub fn get_repeatable(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.repeatable)
     }
 
@@ -100,7 +100,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn url(&self) -> PhpResult<SecretText> {
+    pub fn url(&self) -> Result<SecretText, PhpException> {
         Ok(secret_text(held(self.0.as_ref())?.url.clone()))
     }
 
@@ -109,7 +109,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn headers(&self) -> PhpResult<Headers> {
+    pub fn headers(&self) -> Result<Headers, PhpException> {
         headers_of(self.0.as_ref(), |request| &request.headers)
     }
 
@@ -119,7 +119,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn payload(&self) -> PhpResult<Secret> {
+    pub fn payload(&self) -> Result<Secret, PhpException> {
         Ok(Secret::made(&held(self.0.as_ref())?.body, None))
     }
 
@@ -131,7 +131,7 @@ impl Request {
     /// As `method`, and a `TypeError` where `value` is neither a text, a
     /// `Secret` nor a `SecretText`.
     #[php(sensitive(value))]
-    pub fn header(&self, name: &str, value: &Zval) -> PhpResult<Self> {
+    pub fn header(&self, name: &str, value: &Zval) -> Result<Self, PhpException> {
         let value = header_value_of(name, value)?;
         self.changed(|request| request.header(name, value))
     }
@@ -143,7 +143,7 @@ impl Request {
     ///
     /// As `header()`.
     #[php(sensitive(value))]
-    pub fn replacing(&self, name: &str, value: &Zval) -> PhpResult<Self> {
+    pub fn replacing(&self, name: &str, value: &Zval) -> Result<Self, PhpException> {
         let value = header_value_of(name, value)?;
         self.changed(|request| request.replacing(name, value))
     }
@@ -153,7 +153,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn bearer(&self, token: &HeaderCredential) -> PhpResult<Self> {
+    pub fn bearer(&self, token: &HeaderCredential) -> Result<Self, PhpException> {
         let token = held(token.0.as_ref())?;
         self.changed(|request| request.bearer(token))
     }
@@ -163,7 +163,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn accepting(&self, kind: &str) -> PhpResult<Self> {
+    pub fn accepting(&self, kind: &str) -> Result<Self, PhpException> {
         self.changed(|request| request.accepting(kind))
     }
 
@@ -172,7 +172,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn identified(&self, agent: &str) -> PhpResult<Self> {
+    pub fn identified(&self, agent: &str) -> Result<Self, PhpException> {
         self.changed(|request| request.identified(agent))
     }
 
@@ -183,7 +183,11 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn conditional(&self, etag: Option<&str>, last_modified: Option<&str>) -> PhpResult<Self> {
+    pub fn conditional(
+        &self,
+        etag: Option<&str>,
+        last_modified: Option<&str>,
+    ) -> Result<Self, PhpException> {
         self.changed(|request| request.conditional(etag, last_modified))
     }
 
@@ -194,7 +198,7 @@ impl Request {
     ///
     /// As `method`, and a `TypeError` where `body` is neither.
     #[php(sensitive(body))]
-    pub fn body(&self, body: &Zval) -> PhpResult<Self> {
+    pub fn body(&self, body: &Zval) -> Result<Self, PhpException> {
         let (body, sealed) = body_of(body)?;
         self.changed(|request| {
             if sealed {
@@ -212,7 +216,7 @@ impl Request {
     ///
     /// As `method`.
     #[php(sensitive(body))]
-    pub fn json(&self, body: &str) -> PhpResult<Self> {
+    pub fn json(&self, body: &str) -> Result<Self, PhpException> {
         self.changed(|request| request.json(body))
     }
 
@@ -221,7 +225,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`, and a `ValueError` where `bytes` is below zero.
-    pub fn at_most(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn at_most(&self, bytes: i64) -> Result<Self, PhpException> {
         let bytes = number::limit(bytes)?;
         self.changed(|request| request.at_most(bytes))
     }
@@ -233,7 +237,7 @@ impl Request {
     /// # Errors
     ///
     /// As `atMost()`.
-    pub fn within(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn within(&self, bytes: i64) -> Result<Self, PhpException> {
         let bytes = number::limit(bytes)?;
         self.changed(|request| request.within(bytes))
     }
@@ -244,7 +248,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn reads(&self) -> PhpResult<i64> {
+    pub fn reads(&self) -> Result<i64, PhpException> {
         Ok(number::whole(held(self.0.as_ref())?.reads()))
     }
 
@@ -253,7 +257,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn repeatable(&self) -> PhpResult<Self> {
+    pub fn repeatable(&self) -> Result<Self, PhpException> {
         self.changed(lunarlight_http::Request::repeatable)
     }
 
@@ -263,7 +267,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn idempotent(&self, key: &IdempotencyKey) -> PhpResult<Self> {
+    pub fn idempotent(&self, key: &IdempotencyKey) -> Result<Self, PhpException> {
         let key = held(key.0.as_ref())?;
         self.changed(|request| request.idempotent(key))
     }
@@ -274,7 +278,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn repeats(&self) -> PhpResult<bool> {
+    pub fn repeats(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.repeats())
     }
 
@@ -284,7 +288,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`.
-    pub fn unsendable(&self) -> PhpResult<Option<Zval>> {
+    pub fn unsendable(&self) -> Result<Option<Zval>, PhpException> {
         held(self.0.as_ref())?
             .unsendable()
             .map(HttpError::object)
@@ -299,7 +303,7 @@ impl Request {
     ///
     /// As `method`.
     #[php(defaults(with_body = false))]
-    pub fn shown(&self, with_body: bool) -> PhpResult<String> {
+    pub fn shown(&self, with_body: bool) -> Result<String, PhpException> {
         let request = held(self.0.as_ref())?;
         Ok(if with_body {
             request.with_body().to_string()
@@ -314,7 +318,7 @@ impl Request {
     /// # Errors
     ///
     /// As `method`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let request = held(self.0.as_ref())?;
         let mut shown = ZendHashTable::new();
         shown.insert("method", request.method.as_str())?;
@@ -335,7 +339,7 @@ impl Request {
     fn changed(
         &self,
         change: impl FnOnce(lunarlight_http::Request) -> lunarlight_http::Request,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         Ok(Self(Some(change(held(self.0.as_ref())?.clone()))))
     }
 }
