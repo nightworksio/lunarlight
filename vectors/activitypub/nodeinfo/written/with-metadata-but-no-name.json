@@ -1,0 +1,24 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/written/with-metadata-but-no-name",
+  "input": {
+    "body": "{\"version\": \"2.0\", \"software\": {\"name\": \"relay\"}}",
+    "metadata": [
+      [
+        "nodeName",
+        "left out though the document names none"
+      ],
+      [
+        "feeds",
+        []
+      ],
+      [
+        "empty",
+        {}
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "{\"version\":\"2.1\",\"software\":{\"name\":\"relay\"},\"protocols\":[],\"services\":{\"inbound\":[],\"outbound\":[]},\"openRegistrations\":false,\"usage\":{\"users\":{}},\"metadata\":{\"feeds\":[],\"empty\":{}}}"
+  }
+}
