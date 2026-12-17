@@ -54,8 +54,9 @@ A case's kind is told by its first directory:
   `https://chat.example/v1` and Bedrock at
   `https://bedrock-runtime.us-east-1.amazonaws.com`. A chat server's base
   may be plain `http` to this machine; `http`, `true`, allows plain `http`
-  to any host. A model a host runs has no base, and is `unsupported` with
-  one.
+  to any host, a chat server's and Bedrock's from the API's making and
+  another provider's once it is moved there. A model a host runs has no
+  base, and is `unsupported` with one.
 - `key`: the key, where the requests carry one; `key_header`: the header it
   goes in alone, in place of the provider's own way. A model a host runs
   is `unsupported` with a key.

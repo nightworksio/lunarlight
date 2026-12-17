@@ -107,6 +107,49 @@ fn a_chat_server_may_be_plain_http_on_this_machine_alone() {
 }
 
 #[test]
+fn plain_http_to_any_host_is_asked_for_by_name() {
+    let chat = Api::chat_allowing_http("http://gpu.lan:8000/v1/").unwrap();
+    assert_eq!(chat.provider(), Provider::Chat);
+    assert_eq!(chat.base(), "http://gpu.lan:8000/v1");
+    assert_eq!(
+        chat.at("http://other.lan/v1").unwrap().base(),
+        "http://other.lan/v1"
+    );
+    let bedrock = Api::bedrock_allowing_http("http://bedrock.lan:4566").unwrap();
+    assert_eq!(bedrock.provider(), Provider::Bedrock);
+    assert_eq!(bedrock.base(), "http://bedrock.lan:4566");
+    assert!(bedrock.signed_by_caller());
+    assert_eq!(
+        bedrock.at("http://other.lan").unwrap().base(),
+        "http://other.lan"
+    );
+    for base in [
+        "https://x.example",
+        "https://bedrock-runtime.eu-west-1.amazonaws.com",
+    ] {
+        assert_eq!(Api::chat_allowing_http(base).unwrap().base(), base);
+        assert_eq!(Api::bedrock_allowing_http(base).unwrap().base(), base);
+    }
+    for base in [
+        "http://user:pw@x.example",
+        "ftp://x.example",
+        "http://x.example/?q=1",
+    ] {
+        let refused = |api: Result<Api, Error>| api.unwrap_err().reason();
+        assert_eq!(
+            refused(Api::chat_allowing_http(base)),
+            Kind::BadUrl,
+            "{base}"
+        );
+        assert_eq!(
+            refused(Api::bedrock_allowing_http(base)),
+            Kind::BadUrl,
+            "{base}"
+        );
+    }
+}
+
+#[test]
 fn bedrock_is_signed_by_its_caller_unless_it_has_a_key() {
     let bedrock = Api::bedrock("https://bedrock-runtime.eu-west-1.amazonaws.com").unwrap();
     assert!(bedrock.signed_by_caller());

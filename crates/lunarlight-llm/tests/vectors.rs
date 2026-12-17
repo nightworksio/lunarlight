@@ -316,28 +316,29 @@ mod runner {
             Provider::TypeSafe => Api::typesafe(),
             Provider::WorkersAi => Api::workers_ai(),
             Provider::Spin => Api::spin(),
-            Provider::Chat if input.http => Api::chat("https://chat.example/v1")?,
             Provider::Chat => {
-                Api::chat(input.base.as_deref().unwrap_or("https://chat.example/v1"))?
+                let base = input.base.as_deref().unwrap_or("https://chat.example/v1");
+                if input.http {
+                    Api::chat_allowing_http(base)?
+                } else {
+                    Api::chat(base)?
+                }
             }
-            _ => Api::bedrock(
-                input
+            _ => {
+                let base = input
                     .base
                     .as_deref()
-                    .unwrap_or("https://bedrock-runtime.us-east-1.amazonaws.com"),
-            )?,
+                    .unwrap_or("https://bedrock-runtime.us-east-1.amazonaws.com");
+                if input.http {
+                    Api::bedrock_allowing_http(base)?
+                } else {
+                    Api::bedrock(base)?
+                }
+            }
         };
-        let moved = matches!(
-            provider,
-            Provider::Anthropic
-                | Provider::OpenAi
-                | Provider::Gemini
-                | Provider::TypeSafe
-                | Provider::WorkersAi
-                | Provider::Spin
-        );
+        let moved = !matches!(provider, Provider::Chat | Provider::Bedrock);
         api = match &input.base {
-            Some(base) if input.http => api.at_allowing_http(base)?,
+            Some(base) if moved && input.http => api.at_allowing_http(base)?,
             Some(base) if moved => api.at(base)?,
             _ => api,
         };

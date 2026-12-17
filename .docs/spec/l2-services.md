@@ -702,7 +702,10 @@ whose work is another service's requests and answers; the others are in
   `Schema`, the most tokens and a temperature. `Api::call` writes the
   provider's request with the key as a `Secret`, and `Call::read` reads
   the answer. A `Call` is a `Flow`, so it runs over any `Http` (`run`)
-  and against a recording.
+  and against a recording. A base is `https`, or plain `http` to this
+  machine for a chat server, and plain `http` to any host only where the
+  caller asks for it by name (`Api::chat_allowing_http`,
+  `Api::bedrock_allowing_http`, `Api::at_allowing_http`).
 - A model a host runs beside its caller is reached through the host's
   binding, with no URL, header or status: Workers AI's `env.AI.run`, its
   inputs a chat server's body but the model and its schema held by

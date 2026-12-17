@@ -427,6 +427,19 @@ impl Api {
         Self::new(Provider::Chat, base, Plain::Loopback)
     }
 
+    /// A chat-completions server at `base`, which may be plain `http` to any
+    /// host, for a server on a network the caller trusts that serves no
+    /// TLS. Whoever is on the way reads its key and every prompt, so the
+    /// caller asks for it by name; [`chat`](Self::chat) takes plain `http`
+    /// to this machine alone.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is no URL of a host.
+    pub fn chat_allowing_http(base: &str) -> Result<Self, Error> {
+        Self::new(Provider::Chat, base, Plain::Allowed)
+    }
+
     /// Bedrock's runtime at `base`, such as
     /// `https://bedrock-runtime.eu-west-1.amazonaws.com`, which
     /// `lunarlight_aws::Endpoint::regional(BEDROCK_ENDPOINT, region)` writes
@@ -443,6 +456,19 @@ impl Api {
     /// [`Kind::BadUrl`] where `base` is not an `https` URL.
     pub fn bedrock(base: &str) -> Result<Self, Error> {
         Self::new(Provider::Bedrock, base, Plain::Refused)
+    }
+
+    /// Bedrock's runtime at `base`, as [`bedrock`](Self::bedrock) says,
+    /// which may be plain `http` to any host: a stand-in for Bedrock on a
+    /// network the caller trusts, or a proxy there that serves no TLS.
+    /// Whoever is on the way reads every prompt and answer, and a key or a
+    /// signature with them, which may be sent again until it expires.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is no URL of a host.
+    pub fn bedrock_allowing_http(base: &str) -> Result<Self, Error> {
+        Self::new(Provider::Bedrock, base, Plain::Allowed)
     }
 
     /// The same provider at `base`, such as Anthropic's models on Microsoft
