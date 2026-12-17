@@ -6,12 +6,14 @@ the models Cloudflare Workers AI runs, through a Worker's binding.
 `WorkersAi` is an `Infer` over the binding a Worker has to Workers AI,
 `env.AI`. It hands `env.AI.run` the model and the inputs an `Inference`
 holds, and reads what the binding resolves to with `Inference::read` and
-what it throws with `Inference::failed`, so the answer is bounded, held
+what it throws with `Inference::failed`. So the answer is bounded, held
 to the schema and told apart by its kind in `lunarlight-llm`, as a
-provider's is over HTTP. It exists on `wasm32-unknown-unknown`, beside
-the JavaScript host that has the binding: anywhere else this crate is
-empty. A program that reaches Workers AI from elsewhere asks its REST
-API, a chat-completions server, through `lunarlight-llm`'s `Api::chat`.
+provider's is over HTTP.
+
+It exists on `wasm32-unknown-unknown`, beside the JavaScript host that
+has the binding: anywhere else this crate is empty. A program that
+reaches Workers AI from elsewhere asks its REST API, a chat-completions
+server, through `lunarlight-llm`'s `Api::chat`.
 
 ## Lunarlight
 
