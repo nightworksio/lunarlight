@@ -53,7 +53,7 @@ impl Dialling {
     /// An `Error` where the crate reads no plan of it, which it reads of
     /// every one the extension made: it is made before it is known to be
     /// needed, as a closure for it would be code no plan runs.
-    fn plan(&self) -> PhpResult<lunarlight_ident::Dialling> {
+    fn plan(&self) -> Result<lunarlight_ident::Dialling, PhpException> {
         let unread = failure::failed("the crate reads no plan of it", self.code);
         lunarlight_ident::Dialling::new(self.code)
             .and_then(|plan| plan.trunk(&self.trunk))
@@ -91,7 +91,7 @@ impl Dialling {
     /// # Errors
     ///
     /// As `Phone::readIn()`, where the crate reads no plan of it.
-    pub fn with_trunk(&self, prefix: &str) -> PhpResult<Option<Self>> {
+    pub fn with_trunk(&self, prefix: &str) -> Result<Option<Self>, PhpException> {
         Ok(self.plan()?.trunk(prefix).as_ref().map(Self::held))
     }
 
@@ -101,7 +101,7 @@ impl Dialling {
     /// # Errors
     ///
     /// As `Phone::readIn()`, where the crate reads no plan of it.
-    pub fn with_exit(&self, prefix: &str) -> PhpResult<Option<Self>> {
+    pub fn with_exit(&self, prefix: &str) -> Result<Option<Self>, PhpException> {
         Ok(self.plan()?.exit(prefix).as_ref().map(Self::held))
     }
 
@@ -170,7 +170,7 @@ impl Phone {
     /// international form, starts its digits with a zero, or has fewer or
     /// more digits than a number has.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         let phone = lunarlight_ident::Phone::read(&self::text(text)).map_err(IdentError::thrown)?;
         Ok(Self::of(&phone))
     }
@@ -186,7 +186,7 @@ impl Phone {
     /// where the crate reads no plan of `plan`, which it reads of every one
     /// the extension made.
     #[php(sensitive(text))]
-    pub fn read_in(text: BinarySlice<u8>, plan: &Dialling) -> PhpResult<Self> {
+    pub fn read_in(text: BinarySlice<u8>, plan: &Dialling) -> Result<Self, PhpException> {
         let phone = lunarlight_ident::Phone::read_in(&self::text(text), &plan.plan()?)
             .map_err(IdentError::thrown)?;
         Ok(Self::of(&phone))
@@ -222,7 +222,7 @@ impl Phone {
     /// An `IdentError` where it is read again as no number, and an `Error`
     /// where the crate reads no plan of `plan`, neither of which the
     /// extension makes.
-    pub fn dialled_from(&self, plan: &Dialling) -> PhpResult<String> {
+    pub fn dialled_from(&self, plan: &Dialling) -> Result<String, PhpException> {
         let phone = lunarlight_ident::Phone::read(&self.text).map_err(IdentError::thrown)?;
         Ok(phone.dialled_from(&plan.plan()?))
     }

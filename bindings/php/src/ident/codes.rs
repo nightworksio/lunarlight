@@ -55,7 +55,7 @@ impl Gtin {
     /// An `IdentError` where it holds anything but digits and those, has
     /// none, is none of `lengths()` long, or its check digit does not hold.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         let gtin = lunarlight_ident::Gtin::read(&self::text(text)).map_err(IdentError::thrown)?;
         let restricted = match gtin.restricted() {
             None => None,
@@ -126,7 +126,7 @@ impl Iban {
     /// those, has none, names a country without IBANs, is not that
     /// country's length, or its check does not hold.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         let iban = lunarlight_ident::Iban::read(&self::text(text)).map_err(IdentError::thrown)?;
         Ok(Self {
             text: iban.as_str().to_owned(),
@@ -142,7 +142,7 @@ impl Iban {
     /// # Errors
     ///
     /// None in practice: memory for the array.
-    pub fn lengths() -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn lengths() -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut lengths = ZendHashTable::new();
         for (code, length) in lunarlight_ident::IBAN_LENGTHS {
             lengths.insert(code, length)?;
@@ -202,7 +202,7 @@ impl Kvk {
     /// An `IdentError` where it holds anything but digits and those, holds
     /// none, or is not eight digits.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         let kvk = lunarlight_ident::Kvk::read(&self::text(text)).map_err(IdentError::thrown)?;
         Ok(Self {
             text: kvk.as_str().to_owned(),
@@ -244,7 +244,7 @@ impl Postcode {
     /// An `IdentError` where it is not four digits and two letters, starts
     /// with a zero, or ends in letters never given out.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         let postcode =
             lunarlight_ident::Postcode::read(&self::text(text)).map_err(IdentError::thrown)?;
         Ok(Self {
