@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/json-object-holding-a-bracket-in-a-string",
+  "input": {
+    "text": "{\"token\": {\"a\": \"]\", \"b\": [\"}\", \"\\\"]\"]}, \"x\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"token\": \"[REDACTED]\", \"x\": 1}",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

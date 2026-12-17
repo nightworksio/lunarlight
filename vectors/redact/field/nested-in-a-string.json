@@ -6,7 +6,7 @@
   },
   "expect": {
     "ok": {
-      "text": "{\"body\":\"{\\\"secret\\\":[REDACTED],\\\"x\\\":1}\"}",
+      "text": "{\"body\":\"{\\\"secret\\\":\\\"[REDACTED]\\\",\\\"x\\\":1}\"}",
       "report": {
         "key:secret": 1
       }

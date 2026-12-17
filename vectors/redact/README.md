@@ -77,13 +77,17 @@ or shapes.
 What follows a quoted key, `"key":` or `'key' =>`, is read as JSON
 writes it. `true`, `false` and `null` there hold no credential and are
 left, which `tables.json` holds as `LITERALS`. A number as JSON writes one,
-held as `NUMBER`, goes as the marker between the quote that closes the key,
-with the backslashes before that quote: `"pin":1234` is
+held as `NUMBER`, and a list or an object whose bracket closes on its line
+go as the marker between the quote that closes the key, with the
+backslashes before that quote: `"pin":1234` is
 `"pin":"[REDACTED]"`, and `{\"pin\":1}` within a string is
 `{\"pin\":\"[REDACTED]\"}`. After a key that no quote closes, as
 `[pin] =>`, and after one that is not quoted, as `password: 1234` in a log
-line, the marker is written as it is. It is quoted only where it stands
-for the number alone, and in `taken` it stands for the number.
+line, the marker is written as it is, and so is the marker of a list or
+an object that does not close on its line. It is quoted only where it
+stands for the value alone, and in `taken` it stands for the whole value. A
+stream holds a line until it ends, up to `longest_line`, so a cut within a
+list changes nothing; a longer line is one marker, as any is.
 
 A `report` is an object of the rules that fired and how often. Its rules are
 in the order of their names, by their bytes of UTF-8, and a vector writes them

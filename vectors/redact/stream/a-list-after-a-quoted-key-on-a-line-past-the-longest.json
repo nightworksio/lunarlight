@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "stream/a-list-after-a-quoted-key-on-a-line-past-the-longest",
+  "input": {
+    "pieces": [
+      "{\"secret\":[\"abcdefgh",
+      "ijklmnop\"]}\nnext\n"
+    ],
+    "longest_line": 16
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]\nnext\n",
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}

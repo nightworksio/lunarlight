@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/json-list-in-escaped-json",
+  "input": {
+    "text": "{\"body\":\"{\\\"secret\\\":[\\\"a]\\\",1],\\\"x\\\":1}\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"body\":\"{\\\"secret\\\":\\\"[REDACTED]\\\",\\\"x\\\":1}\"}",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

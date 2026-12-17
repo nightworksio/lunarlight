@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "stream/a-list-after-a-quoted-key-cut-within-it",
+  "input": {
+    "pieces": [
+      "{\"secret\":[\"a",
+      "\",\"b\"",
+      "]}",
+      ",\"x\":1}\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"secret\":\"[REDACTED]\"},\"x\":1}\n",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

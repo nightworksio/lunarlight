@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/json-list-that-does-not-close-is-the-marker",
+  "input": {
+    "text": "{\"secret\":[1,[2]\nnext"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"secret\":[REDACTED]\nnext",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

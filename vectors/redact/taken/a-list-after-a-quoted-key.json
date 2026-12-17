@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "taken/a-list-after-a-quoted-key",
+  "input": {
+    "taken": "{\"secret\":[\"a\",{\"b\":1}],\"x\":1}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"secret\":\"[REDACTED]\",\"x\":1}",
+      "taken": [
+        "[\"a\",{\"b\":1}]"
+      ]
+    }
+  }
+}
