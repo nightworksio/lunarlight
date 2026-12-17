@@ -111,7 +111,7 @@ impl X509Error {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for X509Error {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.refusal, code))
     }
 }
@@ -226,7 +226,7 @@ impl ChainError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for ChainError {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.refusal, code))
     }
 }
@@ -336,7 +336,7 @@ impl MadeError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for MadeError {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.refusal, code))
     }
 }

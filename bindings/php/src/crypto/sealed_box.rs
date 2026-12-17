@@ -45,7 +45,7 @@ impl BoxPublicKey {
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 32 bytes.
     #[php(sensitive(bytes))]
-    pub fn __construct(bytes: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn __construct(bytes: BinarySlice<u8>) -> Result<Self, PhpException> {
         lunarlight_crypto::BoxPublicKey::new(bytes.into())
             .map(Self)
             .map_err(KeyError::thrown)
@@ -69,7 +69,11 @@ impl BoxPublicKey {
     /// randomizer gives no bytes; and a `TypeError` for a randomizer of
     /// another type.
     #[php(sensitive(plain))]
-    pub fn seal(&self, plain: BinarySlice<u8>, random: Option<&Zval>) -> PhpResult<Binary<u8>> {
+    pub fn seal(
+        &self,
+        plain: BinarySlice<u8>,
+        random: Option<&Zval>,
+    ) -> Result<Binary<u8>, PhpException> {
         let plain = <&[u8]>::from(plain);
         drawing(random, |drawn| {
             RustCrypto::new(drawn).sealed_box(&self.0, plain)
@@ -101,7 +105,7 @@ impl BoxPrivateKey {
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 32 bytes.
     #[php(sensitive(key))]
-    pub fn __construct(key: BinarySlice<u8>, name: Option<&str>) -> PhpResult<Self> {
+    pub fn __construct(key: BinarySlice<u8>, name: Option<&str>) -> Result<Self, PhpException> {
         Self::made(&lunarlight_secret::Secret::named_if(
             name,
             <&[u8]>::from(key).to_vec(),
@@ -114,7 +118,7 @@ impl BoxPrivateKey {
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 32 bytes.
     #[php(sensitive(secret))]
-    pub fn of(secret: &Secret) -> PhpResult<Self> {
+    pub fn of(secret: &Secret) -> Result<Self, PhpException> {
         Self::made(&secret.0)
     }
 
@@ -152,7 +156,7 @@ impl BoxPrivateKey {
     /// A `CryptoError` of `Failure::Unsealed` where it was sealed for
     /// another key, is shorter than a box, or was changed since.
     #[php(sensitive(sealed))]
-    pub fn open(&self, sealed: BinarySlice<u8>) -> PhpResult<Secret> {
+    pub fn open(&self, sealed: BinarySlice<u8>) -> Result<Secret, PhpException> {
         RustCrypto::verifying()
             .opened_box(&self.0, sealed.into())
             .map(Secret)
@@ -164,7 +168,7 @@ impl BoxPrivateKey {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         dumped(self.0.secret())
     }
 }
@@ -175,7 +179,7 @@ impl BoxPrivateKey {
     /// # Errors
     ///
     /// A `KeyError` where it is not 32 bytes.
-    fn made(secret: &lunarlight_secret::Secret<Vec<u8>>) -> PhpResult<Self> {
+    fn made(secret: &lunarlight_secret::Secret<Vec<u8>>) -> Result<Self, PhpException> {
         lunarlight_crypto::BoxPrivateKey::new(secret)
             .map(Self)
             .map_err(KeyError::thrown)

@@ -26,7 +26,7 @@ impl CoseKey {
     ///
     /// An `Error` where the key was not made by the extension, which PHP
     /// never makes of a final class of it.
-    pub fn key(&self) -> PhpResult<PublicKey> {
+    pub fn key(&self) -> Result<PublicKey, PhpException> {
         Ok(PublicKey::of(self.read()?.key().clone()))
     }
 
@@ -36,7 +36,7 @@ impl CoseKey {
     ///
     /// As `key()`, and an `Error` that names an algorithm PHP has no case
     /// for, which no build of the extension's own crate makes.
-    pub fn algorithm(&self) -> PhpResult<Algorithm> {
+    pub fn algorithm(&self) -> Result<Algorithm, PhpException> {
         Algorithm::of_crate(self.read()?.algorithm())
     }
 
@@ -46,7 +46,7 @@ impl CoseKey {
     /// # Errors
     ///
     /// As `key()`.
-    pub fn length(&self) -> PhpResult<i64> {
+    pub fn length(&self) -> Result<i64, PhpException> {
         Ok(whole(self.read()?.length()))
     }
 }
@@ -63,7 +63,7 @@ impl CoseKey {
     ///
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does.
-    fn read(&self) -> PhpResult<&lunarlight_crypto::CoseKey> {
+    fn read(&self) -> Result<&lunarlight_crypto::CoseKey, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }

@@ -55,7 +55,7 @@ impl Named {
     /// # Errors
     ///
     /// A `MadeError` of `MadeReason::Name` where it is not one.
-    pub fn dns(name: &str) -> PhpResult<Self> {
+    pub fn dns(name: &str) -> Result<Self, PhpException> {
         x509::Named::dns(name)
             .map(|named| Self(Some(named)))
             .map_err(|error| MadeError::thrown(error, None))
@@ -67,7 +67,7 @@ impl Named {
     /// # Errors
     ///
     /// A `ValueError` where they are neither.
-    pub fn address(octets: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn address(octets: BinarySlice<u8>) -> Result<Self, PhpException> {
         let octets = <&[u8]>::from(octets);
         let address = if let Ok(four) = <[u8; 4]>::try_from(octets) {
             IpAddr::V4(Ipv4Addr::from(four))
@@ -110,7 +110,7 @@ impl SelfSigned {
     ///
     /// A `MadeError` of `MadeReason::NoName` where the list is empty, and
     /// a `TypeError` where one of them is no `Named`.
-    pub fn of(names: &ZendHashTable) -> PhpResult<Self> {
+    pub fn of(names: &ZendHashTable) -> Result<Self, PhpException> {
         let names = names
             .values()
             .map(|given| {
@@ -119,7 +119,7 @@ impl SelfSigned {
                     .ok_or_else(|| failure::type_error("a name is a Lunarlight\\Crypto\\Named"));
                 found?.0.clone().ok_or(unmade_object())
             })
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         Self::made(x509::SelfSigned::new(names))
     }
 
@@ -129,7 +129,7 @@ impl SelfSigned {
     ///
     /// A `MadeError` of `MadeReason::CommonName` where it is empty, longer
     /// than `MOST_COMMON_NAME` characters, or holds a control character.
-    pub fn with_common_name(&self, name: &str) -> PhpResult<Self> {
+    pub fn with_common_name(&self, name: &str) -> Result<Self, PhpException> {
         Self::made(self.asked()?.with_common_name(name))
     }
 
@@ -141,7 +141,7 @@ impl SelfSigned {
     ///
     /// A `MadeError` of `MadeReason::Dates` where either is outside
     /// `FIRST_SECOND` to `LAST_SECOND`, or the first is after the last.
-    pub fn holding(&self, not_before: i64, not_after: i64) -> PhpResult<Self> {
+    pub fn holding(&self, not_before: i64, not_after: i64) -> Result<Self, PhpException> {
         Self::made(self.asked()?.holding(not_before, not_after))
     }
 
@@ -151,7 +151,7 @@ impl SelfSigned {
     /// # Errors
     ///
     /// A `TypeError` where one of them is no `Purpose`.
-    pub fn for_purposes(&self, purposes: &ZendHashTable) -> PhpResult<Self> {
+    pub fn for_purposes(&self, purposes: &ZendHashTable) -> Result<Self, PhpException> {
         let purposes = purposes
             .values()
             .map(|purpose| match purpose.extract::<Purpose>() {
@@ -161,7 +161,7 @@ impl SelfSigned {
                     "a purpose is a Lunarlight\\Crypto\\Purpose",
                 )),
             })
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         Ok(Self(Some(self.asked()?.for_purposes(&purposes))))
     }
 
@@ -172,7 +172,7 @@ impl SelfSigned {
     ///
     /// As `withCommonName()`, where the certificate was not made by the
     /// extension.
-    pub fn signed_under(&self, algorithm: Algorithm) -> PhpResult<Self> {
+    pub fn signed_under(&self, algorithm: Algorithm) -> Result<Self, PhpException> {
         Ok(Self(Some(self.asked()?.signed_under(algorithm.read()))))
     }
 
@@ -188,7 +188,7 @@ impl SelfSigned {
     /// `X509Reason::TooLarge` where the certificate would be larger than
     /// one is read.
     #[php(sensitive(key))]
-    pub fn sign(&self, key: &PrivateKey) -> PhpResult<Certificate> {
+    pub fn sign(&self, key: &PrivateKey) -> Result<Certificate, PhpException> {
         let (asked, key) = (self.asked()?, key.key()?);
         drawing_or(
             None,
@@ -211,7 +211,7 @@ impl SelfSigned {
     /// # Errors
     ///
     /// The `MadeError` it answers.
-    fn made(asked: Result<x509::SelfSigned, x509::MadeError>) -> PhpResult<Self> {
+    fn made(asked: Result<x509::SelfSigned, x509::MadeError>) -> Result<Self, PhpException> {
         asked
             .map(|asked| Self(Some(asked)))
             .map_err(|error| MadeError::thrown(error, None))
@@ -222,7 +222,7 @@ impl SelfSigned {
     /// # Errors
     ///
     /// An `Error` where it was not made by the extension.
-    fn asked(&self) -> PhpResult<x509::SelfSigned> {
+    fn asked(&self) -> Result<x509::SelfSigned, PhpException> {
         self.0.clone().ok_or(unmade_object())
     }
 }

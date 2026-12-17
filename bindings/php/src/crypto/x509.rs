@@ -69,7 +69,7 @@ impl Certificate {
     /// An `X509Error` of its `X509Reason` where it is not one certificate
     /// read here.
     #[php(sensitive(der))]
-    pub fn read(der: BinarySlice<u8>, reading: Option<Reading>) -> PhpResult<Self> {
+    pub fn read(der: BinarySlice<u8>, reading: Option<Reading>) -> Result<Self, PhpException> {
         let reading = match reading {
             Some(Reading::Strict) => x509::Reading::Strict,
             _ => x509::Reading::Lenient,
@@ -85,7 +85,7 @@ impl Certificate {
     ///
     /// An `Error` where the certificate was not made by the extension,
     /// which PHP never makes of a final class of it.
-    pub fn der(&self) -> PhpResult<Binary<u8>> {
+    pub fn der(&self) -> Result<Binary<u8>, PhpException> {
         Ok(Binary::from(self.held()?.der().to_vec()))
     }
 
@@ -94,7 +94,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn version(&self) -> PhpResult<u8> {
+    pub fn version(&self) -> Result<u8, PhpException> {
         Ok(self.held()?.version())
     }
 
@@ -103,7 +103,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn serial(&self) -> PhpResult<Binary<u8>> {
+    pub fn serial(&self) -> Result<Binary<u8>, PhpException> {
         Ok(Binary::from(self.held()?.serial().to_vec()))
     }
 
@@ -113,7 +113,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn negative_serial(&self) -> PhpResult<bool> {
+    pub fn negative_serial(&self) -> Result<bool, PhpException> {
         Ok(self.held()?.negative_serial())
     }
 
@@ -122,7 +122,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn issuer(&self) -> PhpResult<Name> {
+    pub fn issuer(&self) -> Result<Name, PhpException> {
         Ok(Name(Some(self.held()?.issuer().clone())))
     }
 
@@ -131,7 +131,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn subject(&self) -> PhpResult<Name> {
+    pub fn subject(&self) -> Result<Name, PhpException> {
         Ok(Name(Some(self.held()?.subject().clone())))
     }
 
@@ -140,7 +140,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn not_before(&self) -> PhpResult<i64> {
+    pub fn not_before(&self) -> Result<i64, PhpException> {
         Ok(self.held()?.not_before())
     }
 
@@ -149,7 +149,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn not_after(&self) -> PhpResult<i64> {
+    pub fn not_after(&self) -> Result<i64, PhpException> {
         Ok(self.held()?.not_after())
     }
 
@@ -159,7 +159,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`, and a `TypeError` where `now` is no date.
-    pub fn holds_at(&self, now: Option<&Zval>) -> PhpResult<bool> {
+    pub fn holds_at(&self, now: Option<&Zval>) -> Result<bool, PhpException> {
         Ok(self.held()?.holds_at(instant(now)?))
     }
 
@@ -168,7 +168,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn key(&self) -> PhpResult<PublicKey> {
+    pub fn key(&self) -> Result<PublicKey, PhpException> {
         Ok(PublicKey::of(self.held()?.key().clone()))
     }
 
@@ -177,7 +177,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn extensions(&self) -> PhpResult<Vec<Extension>> {
+    pub fn extensions(&self) -> Result<Vec<Extension>, PhpException> {
         let extensions = self.held()?.extensions().iter().cloned();
         Ok(extensions
             .map(|extension| Extension(Some(extension)))
@@ -189,7 +189,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn extension(&self, oid: &str) -> PhpResult<Option<Extension>> {
+    pub fn extension(&self, oid: &str) -> Result<Option<Extension>, PhpException> {
         let found = self.held()?.extension(oid).cloned();
         Ok(found.map(|extension| Extension(Some(extension))))
     }
@@ -199,7 +199,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn basic_constraints(&self) -> PhpResult<Option<BasicConstraints>> {
+    pub fn basic_constraints(&self) -> Result<Option<BasicConstraints>, PhpException> {
         Ok(self.held()?.basic_constraints().map(BasicConstraints::of))
     }
 
@@ -209,7 +209,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn may_sign_certificates(&self) -> PhpResult<bool> {
+    pub fn may_sign_certificates(&self) -> Result<bool, PhpException> {
         Ok(self.held()?.may_sign_certificates())
     }
 
@@ -219,7 +219,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn purposes(&self) -> PhpResult<Option<Vec<String>>> {
+    pub fn purposes(&self) -> Result<Option<Vec<String>>, PhpException> {
         Ok(self.held()?.purposes().map(<[String]>::to_vec))
     }
 
@@ -230,7 +230,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn signed_with(&self, key: &PublicKey) -> PhpResult<Option<Algorithm>> {
+    pub fn signed_with(&self, key: &PublicKey) -> Result<Option<Algorithm>, PhpException> {
         let algorithm = self.held()?.signed_with(key.key()?);
         algorithm.map(Algorithm::of_crate).transpose()
     }
@@ -240,7 +240,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn understood(&self) -> PhpResult<bool> {
+    pub fn understood(&self) -> Result<bool, PhpException> {
         Ok(self.held()?.understood())
     }
 
@@ -250,7 +250,7 @@ impl Certificate {
     /// # Errors
     ///
     /// As `der()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let held = self.held()?;
         let mut shown = ZendHashTable::new();
         shown.insert("subject", attributes(held.subject())?)?;
@@ -273,7 +273,7 @@ impl Certificate {
     ///
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does.
-    pub(crate) fn held(&self) -> PhpResult<&x509::Certificate> {
+    pub(crate) fn held(&self) -> Result<&x509::Certificate, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }
@@ -283,7 +283,7 @@ impl Certificate {
 /// # Errors
 ///
 /// Memory for the array.
-fn attributes(name: &x509::Name) -> PhpResult<ZBox<ZendHashTable>> {
+fn attributes(name: &x509::Name) -> Result<ZBox<ZendHashTable>, PhpException> {
     let mut shown = ZendHashTable::new();
     for attribute in name.attributes() {
         let mut pair = ZendHashTable::new();
@@ -310,7 +310,7 @@ impl Name {
     /// # Errors
     ///
     /// An `Error` where the name was not made by the extension.
-    pub fn der(&self) -> PhpResult<Binary<u8>> {
+    pub fn der(&self) -> Result<Binary<u8>, PhpException> {
         Ok(Binary::from(self.held()?.der().to_vec()))
     }
 
@@ -319,7 +319,7 @@ impl Name {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn attributes(&self) -> PhpResult<Vec<Attribute>> {
+    pub fn attributes(&self) -> Result<Vec<Attribute>, PhpException> {
         let attributes = self.held()?.attributes().iter().cloned();
         Ok(attributes
             .map(|attribute| Attribute(Some(attribute)))
@@ -332,7 +332,7 @@ impl Name {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn text(&self, oid: &str) -> PhpResult<Option<String>> {
+    pub fn text(&self, oid: &str) -> Result<Option<String>, PhpException> {
         Ok(self.held()?.text(oid).map(str::to_owned))
     }
 
@@ -341,7 +341,7 @@ impl Name {
     /// # Errors
     ///
     /// As `der()`.
-    pub fn is_empty(&self) -> PhpResult<bool> {
+    pub fn is_empty(&self) -> Result<bool, PhpException> {
         Ok(self.held()?.is_empty())
     }
 
@@ -350,7 +350,7 @@ impl Name {
     /// # Errors
     ///
     /// As `der()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("attributes", attributes(self.held()?)?)?;
         Ok(shown)
@@ -359,7 +359,7 @@ impl Name {
 
 impl Name {
     /// The name it holds.
-    fn held(&self) -> PhpResult<&x509::Name> {
+    fn held(&self) -> Result<&x509::Name, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }
@@ -379,7 +379,7 @@ impl Attribute {
     /// # Errors
     ///
     /// An `Error` where the attribute was not made by the extension.
-    pub fn oid(&self) -> PhpResult<String> {
+    pub fn oid(&self) -> Result<String, PhpException> {
         Ok(self.held()?.oid().to_owned())
     }
 
@@ -388,7 +388,7 @@ impl Attribute {
     /// # Errors
     ///
     /// As `oid()`.
-    pub fn tag(&self) -> PhpResult<Tag> {
+    pub fn tag(&self) -> Result<Tag, PhpException> {
         Ok(Tag(self.held()?.tag()))
     }
 
@@ -397,7 +397,7 @@ impl Attribute {
     /// # Errors
     ///
     /// As `oid()`.
-    pub fn value(&self) -> PhpResult<Binary<u8>> {
+    pub fn value(&self) -> Result<Binary<u8>, PhpException> {
         Ok(Binary::from(self.held()?.value().to_vec()))
     }
 
@@ -407,14 +407,14 @@ impl Attribute {
     /// # Errors
     ///
     /// As `oid()`.
-    pub fn text(&self) -> PhpResult<Option<String>> {
+    pub fn text(&self) -> Result<Option<String>, PhpException> {
         Ok(self.held()?.text().map(str::to_owned))
     }
 }
 
 impl Attribute {
     /// The attribute it holds.
-    fn held(&self) -> PhpResult<&x509::Attribute> {
+    fn held(&self) -> Result<&x509::Attribute, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }
@@ -435,7 +435,7 @@ impl Extension {
     /// # Errors
     ///
     /// An `Error` where the extension was not made by the extension.
-    pub fn oid(&self) -> PhpResult<String> {
+    pub fn oid(&self) -> Result<String, PhpException> {
         Ok(self.held()?.oid().to_owned())
     }
 
@@ -444,7 +444,7 @@ impl Extension {
     /// # Errors
     ///
     /// As `oid()`.
-    pub fn critical(&self) -> PhpResult<bool> {
+    pub fn critical(&self) -> Result<bool, PhpException> {
         Ok(self.held()?.critical())
     }
 
@@ -453,14 +453,14 @@ impl Extension {
     /// # Errors
     ///
     /// As `oid()`.
-    pub fn value(&self) -> PhpResult<Binary<u8>> {
+    pub fn value(&self) -> Result<Binary<u8>, PhpException> {
         Ok(Binary::from(self.held()?.value().to_vec()))
     }
 }
 
 impl Extension {
     /// The extension it holds.
-    fn held(&self) -> PhpResult<&x509::Extension> {
+    fn held(&self) -> Result<&x509::Extension, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }
@@ -523,7 +523,7 @@ impl Check {
     /// # Errors
     ///
     /// A `TypeError` where a root is no `Certificate` or `now` is no date.
-    pub fn __construct(roots: &ZendHashTable, now: Option<&Zval>) -> PhpResult<Self> {
+    pub fn __construct(roots: &ZendHashTable, now: Option<&Zval>) -> Result<Self, PhpException> {
         Ok(Self {
             roots: certificates(roots)?,
             now: instant(now)?,
@@ -539,7 +539,7 @@ impl Check {
     ///
     /// An `Error` that names an algorithm PHP has no case for, which no
     /// build of the extension's own crate makes.
-    pub fn accepted() -> PhpResult<Vec<Algorithm>> {
+    pub fn accepted() -> Result<Vec<Algorithm>, PhpException> {
         x509::ACCEPTED
             .into_iter()
             .map(Algorithm::of_crate)
@@ -552,7 +552,7 @@ impl Check {
     /// # Errors
     ///
     /// A `TypeError` where one of them is no `Algorithm`.
-    pub fn accepting(&self, accepted: &ZendHashTable) -> PhpResult<Self> {
+    pub fn accepting(&self, accepted: &ZendHashTable) -> Result<Self, PhpException> {
         Ok(Self {
             accepted: Some(Algorithm::list(accepted)?),
             ..self.clone()
@@ -575,7 +575,7 @@ impl Check {
     ///
     /// A `ChainError` of the first rule it breaks, and a `TypeError` where
     /// one of them is no `Certificate`.
-    pub fn verify(&self, chain: &ZendHashTable) -> PhpResult<()> {
+    pub fn verify(&self, chain: &ZendHashTable) -> Result<(), PhpException> {
         let chain = certificates(chain)?;
         let verifier = AwsLc::verifying();
         let check = self.read();
@@ -603,7 +603,7 @@ impl Check {
 /// # Errors
 ///
 /// A `TypeError` where one of them is no `Certificate`.
-fn certificates(list: &ZendHashTable) -> PhpResult<Vec<x509::Certificate>> {
+fn certificates(list: &ZendHashTable) -> Result<Vec<x509::Certificate>, PhpException> {
     list.values()
         .map(|certificate| {
             let certificate = certificate.extract::<ClassRef<Certificate>>();

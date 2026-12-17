@@ -70,7 +70,7 @@ impl Hashing {
         memory: Option<i64>,
         passes: Option<i64>,
         lanes: Option<i64>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let own = password::Hashing::ARGON2ID;
         Ok(Self::of(password::Hashing::Argon2id {
             memory: given(memory, memory_of(own), "memory")?,
@@ -84,7 +84,7 @@ impl Hashing {
     /// # Errors
     ///
     /// A `ValueError` where it is below zero or past 32 bits.
-    pub fn bcrypt(cost: Option<i64>) -> PhpResult<Self> {
+    pub fn bcrypt(cost: Option<i64>) -> Result<Self, PhpException> {
         let own = password::Hashing::BCRYPT;
         Ok(Self::of(password::Hashing::Bcrypt {
             cost: given(cost, cost_of(own), "cost")?,
@@ -98,7 +98,7 @@ impl Hashing {
     ///
     /// A `ValueError` where it is below zero or past 32 bits.
     #[php(name = "qtPbkdf2Sha512")]
-    pub fn qt_pbkdf2_sha512(iterations: Option<i64>) -> PhpResult<Self> {
+    pub fn qt_pbkdf2_sha512(iterations: Option<i64>) -> Result<Self, PhpException> {
         let own = password::Hashing::QT_PBKDF2_SHA512;
         Ok(Self::of(password::Hashing::QtPbkdf2Sha512 {
             iterations: given(iterations, iterations_of(own), "iterations")?,
@@ -163,7 +163,7 @@ impl Hashing {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = described(self.0.hashing())?;
         shown.insert("floored", self.0.floored())?;
         Ok(shown)
@@ -185,7 +185,7 @@ impl Hashing {
 /// # Errors
 ///
 /// A `ValueError` where it is below zero or past 32 bits.
-fn given(given: Option<i64>, own: Option<u32>, what: &str) -> PhpResult<u32> {
+fn given(given: Option<i64>, own: Option<u32>, what: &str) -> Result<u32, PhpException> {
     given.map_or(Ok(own.unwrap_or_default()), |given| count(given, what))
 }
 
@@ -234,7 +234,7 @@ const fn iterations_of(hashing: password::Hashing) -> Option<u32> {
 /// # Errors
 ///
 /// Memory for the array.
-fn described(hashing: password::Hashing) -> PhpResult<ZBox<ZendHashTable>> {
+fn described(hashing: password::Hashing) -> Result<ZBox<ZendHashTable>, PhpException> {
     let mut shown = ZendHashTable::new();
     shown.insert("name", hashing.name())?;
     let parameters = [
@@ -274,7 +274,7 @@ impl PasswordLimits {
     /// # Errors
     ///
     /// A `ValueError` where it is below zero or past 32 bits.
-    pub fn memory(&self, memory: i64) -> PhpResult<Self> {
+    pub fn memory(&self, memory: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.memory(count(memory, "memory")?)))
     }
 
@@ -283,7 +283,7 @@ impl PasswordLimits {
     /// # Errors
     ///
     /// As `memory()`.
-    pub fn passes(&self, passes: i64) -> PhpResult<Self> {
+    pub fn passes(&self, passes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.passes(count(passes, "passes")?)))
     }
 
@@ -292,7 +292,7 @@ impl PasswordLimits {
     /// # Errors
     ///
     /// As `memory()`.
-    pub fn lanes(&self, lanes: i64) -> PhpResult<Self> {
+    pub fn lanes(&self, lanes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.lanes(count(lanes, "lanes")?)))
     }
 
@@ -301,7 +301,7 @@ impl PasswordLimits {
     /// # Errors
     ///
     /// As `memory()`.
-    pub fn cost(&self, cost: i64) -> PhpResult<Self> {
+    pub fn cost(&self, cost: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.cost(count(cost, "cost")?)))
     }
 
@@ -365,7 +365,7 @@ impl PasswordHash {
         text: &str,
         limits: Option<&PasswordLimits>,
         qt_iterations: Option<i64>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let iterations = given(
             qt_iterations,
             Some(password::QT_ITERATIONS),
@@ -387,7 +387,11 @@ impl PasswordHash {
     /// gives no bytes, with what it threw before it, and otherwise as
     /// `salted()`; a `TypeError` for a randomizer of another type.
     #[php(sensitive(password))]
-    pub fn make(hashing: &Hashing, password: &Secret, random: Option<&Zval>) -> PhpResult<Self> {
+    pub fn make(
+        hashing: &Hashing,
+        password: &Secret,
+        random: Option<&Zval>,
+    ) -> Result<Self, PhpException> {
         let password = password.text()?;
         let made = drawing_or(
             random,
@@ -408,7 +412,11 @@ impl PasswordHash {
     /// `hashing` holds it there, asked in that order; a `ValueError` where
     /// the password is not UTF-8.
     #[php(sensitive(password, salt))]
-    pub fn salted(hashing: &Hashing, password: &Secret, salt: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn salted(
+        hashing: &Hashing,
+        password: &Secret,
+        salt: BinarySlice<u8>,
+    ) -> Result<Self, PhpException> {
         let made = password::PasswordHash::salted(hashing.0, &password.text()?, salt.into());
         made.map(|made| Self(Some(made)))
             .map_err(|error| PasswordError::thrown(error, None))
@@ -423,7 +431,7 @@ impl PasswordHash {
     /// An `Error` where the hash was not made by the extension, and a
     /// `ValueError` where the password is not UTF-8.
     #[php(sensitive(password))]
-    pub fn verifies(&self, password: &Secret) -> PhpResult<bool> {
+    pub fn verifies(&self, password: &Secret) -> Result<bool, PhpException> {
         Ok(self.held()?.verifies(&password.text()?))
     }
 
@@ -433,7 +441,7 @@ impl PasswordHash {
     /// # Errors
     ///
     /// An `Error` where the hash was not made by the extension.
-    pub fn hashing(&self) -> PhpResult<Hashing> {
+    pub fn hashing(&self) -> Result<Hashing, PhpException> {
         Ok(Hashing::of(self.held()?.hashing()))
     }
 
@@ -443,7 +451,7 @@ impl PasswordHash {
     /// # Errors
     ///
     /// As `hashing()`.
-    pub fn written(&self) -> PhpResult<Secret> {
+    pub fn written(&self) -> Result<Secret, PhpException> {
         let written = self.held()?.written();
         Ok(Secret::made(written.expose().as_bytes(), written.name()))
     }
@@ -455,7 +463,7 @@ impl PasswordHash {
     ///
     /// As `hashing()`.
     #[php(sensitive(other))]
-    pub fn same_as(&self, other: &PasswordHash) -> PhpResult<bool> {
+    pub fn same_as(&self, other: &PasswordHash) -> Result<bool, PhpException> {
         Ok(self.held()? == other.held()?)
     }
 
@@ -465,14 +473,14 @@ impl PasswordHash {
     /// # Errors
     ///
     /// As `hashing()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         described(self.held()?.hashing())
     }
 }
 
 impl PasswordHash {
     /// The hash it holds.
-    fn held(&self) -> PhpResult<&password::PasswordHash> {
+    fn held(&self) -> Result<&password::PasswordHash, PhpException> {
         self.0.as_ref().ok_or(crate::thrown::unmade_object())
     }
 }
@@ -582,7 +590,7 @@ impl PasswordError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for PasswordError {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.refusal, code))
     }
 }

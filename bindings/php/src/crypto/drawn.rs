@@ -16,7 +16,7 @@ use std::cell::RefCell;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::convert::IntoZval;
-use ext_php_rs::exception::{PhpException, PhpResult};
+use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ZendObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_rand::{Random, RandomError};
@@ -83,7 +83,7 @@ impl Random for Drawn {
 pub(crate) fn drawing<T>(
     random: Option<&Zval>,
     work: impl FnOnce(&Drawn) -> Result<T, lunarlight_crypto::CryptoError>,
-) -> PhpResult<T> {
+) -> Result<T, PhpException> {
     drawing_or(random, work, CryptoError::thrown)
 }
 
@@ -99,7 +99,7 @@ pub(crate) fn drawing_or<T, E>(
     random: Option<&Zval>,
     work: impl FnOnce(&Drawn) -> Result<T, E>,
     thrown: impl FnOnce(E, Option<Zval>) -> PhpException,
-) -> PhpResult<T> {
+) -> Result<T, PhpException> {
     let random = random.filter(|random| !random.is_null());
     if let Some(random) = random {
         failure::randomizer(random)?;

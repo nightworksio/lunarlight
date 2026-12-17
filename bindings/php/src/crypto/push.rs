@@ -45,7 +45,7 @@ impl AgreementPublicKey {
     /// of `Reason::Unsupported` where they do not start with `0x04`: a
     /// compressed point, which Web Push never hands out.
     #[php(sensitive(bytes))]
-    pub fn __construct(bytes: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn __construct(bytes: BinarySlice<u8>) -> Result<Self, PhpException> {
         lunarlight_crypto::AgreementPublicKey::new(bytes.into())
             .map(Self)
             .map_err(KeyError::thrown)
@@ -59,7 +59,7 @@ impl AgreementPublicKey {
     /// A `KeyError` of `Reason::Encoding` where it is not so written, and
     /// those of the constructor.
     #[php(name = "fromBase64url", sensitive(text))]
-    pub fn from_base64url(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn from_base64url(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         // Bytes that are no text are written in no base64url.
         let text = String::from_utf8_lossy(text.into());
         lunarlight_crypto::AgreementPublicKey::from_base64url(&text)
@@ -102,7 +102,7 @@ impl AgreementPrivateKey {
     ///
     /// A `KeyError` of `Reason::Invalid` where it is not 32 bytes.
     #[php(sensitive(key))]
-    pub fn __construct(key: BinarySlice<u8>, name: Option<&str>) -> PhpResult<Self> {
+    pub fn __construct(key: BinarySlice<u8>, name: Option<&str>) -> Result<Self, PhpException> {
         let secret = lunarlight_secret::Secret::named_if(name, <&[u8]>::from(key).to_vec());
         lunarlight_crypto::AgreementPrivateKey::new(&secret)
             .map(Self)
@@ -115,7 +115,7 @@ impl AgreementPrivateKey {
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 32 bytes.
     #[php(sensitive(secret))]
-    pub fn of(secret: &Secret) -> PhpResult<Self> {
+    pub fn of(secret: &Secret) -> Result<Self, PhpException> {
         lunarlight_crypto::AgreementPrivateKey::new(&secret.0)
             .map(Self)
             .map_err(KeyError::thrown)
@@ -130,7 +130,7 @@ impl AgreementPrivateKey {
     /// of `Reason::Invalid` where it is not 32 bytes, each naming the
     /// secret.
     #[php(name = "fromBase64url", sensitive(secret))]
-    pub fn from_base64url(secret: &Secret) -> PhpResult<Self> {
+    pub fn from_base64url(secret: &Secret) -> Result<Self, PhpException> {
         lunarlight_crypto::AgreementPrivateKey::from_base64url(&text(secret))
             .map(Self)
             .map_err(KeyError::thrown)
@@ -163,7 +163,7 @@ impl AgreementPrivateKey {
     ///
     /// A `CryptoError` of `Failure::Refused` where the scalar is zero or
     /// not below the curve's order.
-    pub fn public(&self) -> PhpResult<AgreementPublicKey> {
+    pub fn public(&self) -> Result<AgreementPublicKey, PhpException> {
         RustCrypto::verifying()
             .agreement_public_half(&self.0)
             .map(AgreementPublicKey)
@@ -178,7 +178,7 @@ impl AgreementPrivateKey {
     ///
     /// A `CryptoError` of `Failure::Refused` where `with` is not a point on
     /// the curve, or the scalar is zero or not below the curve's order.
-    pub fn agree(&self, with: &AgreementPublicKey) -> PhpResult<Secret> {
+    pub fn agree(&self, with: &AgreementPublicKey) -> Result<Secret, PhpException> {
         let agreed = RustCrypto::verifying()
             .agreed(&self.0, &with.0)
             .map_err(|error| CryptoError::thrown(error, None))?;
@@ -195,7 +195,11 @@ impl AgreementPrivateKey {
     /// another browser, changed since, or is not a coded body, and of
     /// `Failure::Refused` where the scalar is not one of the curve's.
     #[php(sensitive(sealed))]
-    pub fn open_push(&self, auth: &AuthSecret, sealed: BinarySlice<u8>) -> PhpResult<Secret> {
+    pub fn open_push(
+        &self,
+        auth: &AuthSecret,
+        sealed: BinarySlice<u8>,
+    ) -> Result<Secret, PhpException> {
         RustCrypto::verifying()
             .opened_push(&self.0, &auth.0, sealed.into())
             .map(Secret)
@@ -207,7 +211,7 @@ impl AgreementPrivateKey {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         dumped(self.0.secret())
     }
 }
@@ -236,7 +240,7 @@ impl AuthSecret {
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 16 bytes.
     #[php(sensitive(secret))]
-    pub fn __construct(secret: BinarySlice<u8>, name: Option<&str>) -> PhpResult<Self> {
+    pub fn __construct(secret: BinarySlice<u8>, name: Option<&str>) -> Result<Self, PhpException> {
         let secret = lunarlight_secret::Secret::named_if(name, <&[u8]>::from(secret).to_vec());
         lunarlight_crypto::AuthSecret::new(&secret)
             .map(Self)
@@ -249,7 +253,7 @@ impl AuthSecret {
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 16 bytes.
     #[php(sensitive(secret))]
-    pub fn of(secret: &Secret) -> PhpResult<Self> {
+    pub fn of(secret: &Secret) -> Result<Self, PhpException> {
         lunarlight_crypto::AuthSecret::new(&secret.0)
             .map(Self)
             .map_err(KeyError::thrown)
@@ -264,7 +268,7 @@ impl AuthSecret {
     /// of `Reason::Invalid` where it is not 16 bytes, each naming the
     /// secret.
     #[php(name = "fromBase64url", sensitive(secret))]
-    pub fn from_base64url(secret: &Secret) -> PhpResult<Self> {
+    pub fn from_base64url(secret: &Secret) -> Result<Self, PhpException> {
         lunarlight_crypto::AuthSecret::from_base64url(&text(secret))
             .map(Self)
             .map_err(KeyError::thrown)
@@ -295,7 +299,7 @@ impl AuthSecret {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         dumped(self.0.secret())
     }
 }
@@ -328,7 +332,7 @@ impl Subscription {
     ///
     /// A `KeyError` as either refuses: the key first.
     #[php(name = "fromBase64url", sensitive(p256dh, auth))]
-    pub fn from_base64url(p256dh: BinarySlice<u8>, auth: &Secret) -> PhpResult<Self> {
+    pub fn from_base64url(p256dh: BinarySlice<u8>, auth: &Secret) -> Result<Self, PhpException> {
         let public = AgreementPublicKey::from_base64url(p256dh)?;
         let auth = AuthSecret::from_base64url(auth)?;
         Ok(Self(lunarlight_crypto::Subscription::new(public.0, auth.0)))
@@ -366,7 +370,7 @@ impl Subscription {
         plain: BinarySlice<u8>,
         padding: i64,
         random: Option<&Zval>,
-    ) -> PhpResult<Binary<u8>> {
+    ) -> Result<Binary<u8>, PhpException> {
         let plain = <&[u8]>::from(plain);
         drawing(random, |drawn| {
             // A padding below zero pads with no count of bytes there is, so
@@ -386,7 +390,7 @@ impl Subscription {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("public", self.0.public().to_base64url())?;
         shown.insert("auth", self.0.auth().secret().redacted())?;

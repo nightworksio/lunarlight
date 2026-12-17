@@ -14,7 +14,7 @@ use ext_php_rs::builders::FunctionBuilder;
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::enum_::RegisteredEnum;
-use ext_php_rs::exception::PhpResult;
+use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::DataType;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
@@ -150,7 +150,7 @@ impl Algorithm {
     /// An `Error` that names an algorithm PHP has no case for, which no
     /// build of the extension's own crate makes: it is made before it is
     /// known to be needed, as a closure for it would be code nothing runs.
-    pub(crate) fn of_crate(algorithm: lunarlight_crypto::Algorithm) -> PhpResult<Self> {
+    pub(crate) fn of_crate(algorithm: lunarlight_crypto::Algorithm) -> Result<Self, PhpException> {
         let uncased = failure::uncased(format!("{algorithm:?}"));
         Self::of(algorithm).ok_or(uncased)
     }
@@ -162,7 +162,7 @@ impl Algorithm {
     /// A `TypeError` where one of them is no `Algorithm`.
     pub(crate) fn list(
         list: &ext_php_rs::types::ZendHashTable,
-    ) -> PhpResult<Vec<lunarlight_crypto::Algorithm>> {
+    ) -> Result<Vec<lunarlight_crypto::Algorithm>, PhpException> {
         list.values()
             .map(|algorithm| {
                 let algorithm = algorithm.extract::<Self>();
@@ -229,7 +229,7 @@ impl KeyKind {
     ///
     /// An `Error` that names a kind PHP has no case for, which no build of
     /// the extension's own crate makes.
-    pub(crate) fn of(kind: lunarlight_crypto::KeyKind) -> PhpResult<Self> {
+    pub(crate) fn of(kind: lunarlight_crypto::KeyKind) -> Result<Self, PhpException> {
         Self::try_from(kind.name()).map_err(|_| failure::uncased(kind.name()))
     }
 }
@@ -313,7 +313,7 @@ pub(super) fn startup() -> ext_php_rs::error::Result<()> {
 fn of_case<T: RegisteredEnum, A: IntoZval>(
     call: &mut ExecuteData,
     answered: &mut Zval,
-    method: impl FnOnce(T) -> PhpResult<A>,
+    method: impl FnOnce(T) -> Result<A, PhpException>,
 ) {
     crate::fault::caught(|| {
         if call.parser().parse().is_err() {
@@ -377,7 +377,7 @@ fn found<'a>(
     call: &'a mut ExecuteData,
     answered: &mut Zval,
     mut argument: Arg<'a>,
-    find: impl FnOnce(&mut Arg<'_>) -> PhpResult<Option<lunarlight_crypto::Algorithm>>,
+    find: impl FnOnce(&mut Arg<'_>) -> Result<Option<lunarlight_crypto::Algorithm>, PhpException>,
 ) {
     crate::fault::caught(|| {
         if call.parser().arg(&mut argument).parse().is_err() {

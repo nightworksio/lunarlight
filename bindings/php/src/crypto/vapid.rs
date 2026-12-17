@@ -53,7 +53,7 @@ impl VapidKey {
     /// A `VapidError` of `VapidReason::Curve` where it is not on P-256,
     /// and of `VapidReason::Unpaired` where it carries no public point.
     #[php(sensitive(key))]
-    pub fn of(key: &PrivateKey) -> PhpResult<Self> {
+    pub fn of(key: &PrivateKey) -> Result<Self, PhpException> {
         let made = vapid::VapidKey::new(key.key()?.clone());
         made.map(|key| Self(Some(key))).map_err(VapidError::thrown)
     }
@@ -68,7 +68,7 @@ impl VapidKey {
     /// A `KeyError` where either is not base64url, the scalar is not of 32
     /// bytes, or the two are no key on P-256.
     #[php(name = "fromBase64url", sensitive(scalar))]
-    pub fn from_base64url(point: &str, scalar: &Secret) -> PhpResult<Self> {
+    pub fn from_base64url(point: &str, scalar: &Secret) -> Result<Self, PhpException> {
         let made = vapid::VapidKey::from_base64url(point, &super::key::text(scalar));
         made.map(|key| Self(Some(key))).map_err(KeyError::thrown)
     }
@@ -79,7 +79,7 @@ impl VapidKey {
     ///
     /// An `Error` where the key was not made by the extension, which PHP
     /// never makes of a final class of it.
-    pub fn private(&self) -> PhpResult<PrivateKey> {
+    pub fn private(&self) -> Result<PrivateKey, PhpException> {
         Ok(PrivateKey::of(self.held()?.private().clone()))
     }
 
@@ -88,7 +88,7 @@ impl VapidKey {
     /// # Errors
     ///
     /// As `private()`.
-    pub fn public(&self) -> PhpResult<PublicKey> {
+    pub fn public(&self) -> Result<PublicKey, PhpException> {
         Ok(PublicKey::of(self.held()?.public().clone()))
     }
 
@@ -98,7 +98,7 @@ impl VapidKey {
     /// # Errors
     ///
     /// As `private()`.
-    pub fn application_server_key(&self) -> PhpResult<String> {
+    pub fn application_server_key(&self) -> Result<String, PhpException> {
         Ok(self.held()?.application_server_key().to_owned())
     }
 
@@ -108,7 +108,7 @@ impl VapidKey {
     /// # Errors
     ///
     /// As `private()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let held = self.held()?;
         let mut shown = ZendHashTable::new();
         shown.insert("public", held.application_server_key())?;
@@ -119,7 +119,7 @@ impl VapidKey {
 
 impl VapidKey {
     /// The key it holds.
-    fn held(&self) -> PhpResult<&vapid::VapidKey> {
+    fn held(&self) -> Result<&vapid::VapidKey, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }
@@ -142,7 +142,7 @@ impl Subject {
     /// A `VapidError` of `VapidReason::Subject` where it is not a `mailto:`
     /// address with a mailbox or an `https:` address with a host, of at
     /// most `Vapid::MOST_SUBJECT_BYTES` characters a URI holds unencoded.
-    pub fn of(text: &str) -> PhpResult<Self> {
+    pub fn of(text: &str) -> Result<Self, PhpException> {
         let made = vapid::Subject::new(text);
         made.map(|subject| Self(Some(subject)))
             .map_err(VapidError::thrown)
@@ -153,14 +153,14 @@ impl Subject {
     /// # Errors
     ///
     /// An `Error` where it was not made by the extension.
-    pub fn text(&self) -> PhpResult<String> {
+    pub fn text(&self) -> Result<String, PhpException> {
         Ok(self.held()?.as_str().to_owned())
     }
 }
 
 impl Subject {
     /// The contact it holds.
-    fn held(&self) -> PhpResult<&vapid::Subject> {
+    fn held(&self) -> Result<&vapid::Subject, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }
@@ -193,7 +193,7 @@ impl VapidClaims {
         subject: &Subject,
         now: Option<&Zval>,
         lifetime: Option<i64>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let lifetime = lifetime.map_or(Ok(vapid::LIFETIME.as_secs()), |given| {
             count(given, "lifetime").map_err(|_| VapidError::thrown(vapid::VapidError::Lifetime))
         })?;
@@ -213,7 +213,7 @@ impl VapidClaims {
     /// # Errors
     ///
     /// An `Error` where the claims were not made by the extension.
-    pub fn audience(&self) -> PhpResult<String> {
+    pub fn audience(&self) -> Result<String, PhpException> {
         Ok(self.held()?.audience().to_owned())
     }
 
@@ -222,7 +222,7 @@ impl VapidClaims {
     /// # Errors
     ///
     /// As `audience()`.
-    pub fn expires(&self) -> PhpResult<i64> {
+    pub fn expires(&self) -> Result<i64, PhpException> {
         Ok(self.held()?.expires())
     }
 
@@ -231,14 +231,14 @@ impl VapidClaims {
     /// # Errors
     ///
     /// As `audience()`.
-    pub fn subject(&self) -> PhpResult<Subject> {
+    pub fn subject(&self) -> Result<Subject, PhpException> {
         Ok(Subject(Some(self.held()?.subject().clone())))
     }
 }
 
 impl VapidClaims {
     /// The claims it holds.
-    fn held(&self) -> PhpResult<&vapid::Claims> {
+    fn held(&self) -> Result<&vapid::Claims, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }
@@ -279,7 +279,7 @@ impl Vapid {
     /// A `CryptoError` of `Failure::Refused` where the key's public half is
     /// not its own.
     #[php(sensitive(key))]
-    pub fn token(key: &VapidKey, claims: &VapidClaims) -> PhpResult<Secret> {
+    pub fn token(key: &VapidKey, claims: &VapidClaims) -> Result<Secret, PhpException> {
         let (key, claims) = (key.held()?, claims.held()?);
         let token = drawing(None, |drawn| {
             let refused = lunarlight_crypto::CryptoError::Refused { name: None };
@@ -297,7 +297,7 @@ impl Vapid {
     /// An `Error` where the key was not made by the extension, and a
     /// `ValueError` where the token is not UTF-8.
     #[php(sensitive(token, key))]
-    pub fn authorization(token: &Secret, key: &VapidKey) -> PhpResult<SecretText> {
+    pub fn authorization(token: &Secret, key: &VapidKey) -> Result<SecretText, PhpException> {
         Ok(SecretText(vapid::authorization(
             &token.text()?,
             key.held()?,
@@ -400,7 +400,7 @@ impl VapidError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for VapidError {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.refusal, code))
     }
 }

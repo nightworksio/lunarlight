@@ -179,7 +179,7 @@ impl Parts {
     pub fn part<'a>(
         self_: &'a ZendClassObject<Parts>,
         part: BinarySlice<u8>,
-    ) -> PhpResult<&'a ZendClassObject<Parts>> {
+    ) -> Result<&'a ZendClassObject<Parts>, PhpException> {
         self_.try_borrow_mut()?.parts.push(<&[u8]>::from(part));
         Ok(self_)
     }
@@ -227,7 +227,7 @@ impl Digest {
     /// # Errors
     ///
     /// A `ValueError` where they are not 32 bytes.
-    pub fn from_bytes(bytes: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn from_bytes(bytes: BinarySlice<u8>) -> Result<Self, PhpException> {
         let bytes = <&[u8]>::from(bytes);
         let length = bytes.len();
         let held = <[u8; DIGEST_LENGTH]>::try_from(bytes).map_err(|_| {
@@ -260,7 +260,7 @@ impl Digest {
     /// # Errors
     ///
     /// A `ValueError` where `count` is not from 1 to 4,294,967,295.
-    pub fn bucket(&self, count: i64) -> PhpResult<i64> {
+    pub fn bucket(&self, count: i64) -> Result<i64, PhpException> {
         Ok(i64::from(self.0.bucket(buckets(count)?)))
     }
 
@@ -293,7 +293,7 @@ impl Bucket {
     ///
     /// A `ValueError` where `count` is not from 1 to 4,294,967,295.
     #[php(sensitive(subject))]
-    pub fn of(experiment: &str, subject: &str, count: i64) -> PhpResult<i64> {
+    pub fn of(experiment: &str, subject: &str, count: i64) -> Result<i64, PhpException> {
         Ok(i64::from(lunarlight_crypto::bucket(
             experiment,
             subject,
@@ -309,7 +309,7 @@ impl Bucket {
     ///
     /// A `ValueError` where `percent` is below zero.
     #[php(sensitive(subject))]
-    pub fn rollout(name: &str, subject: &str, percent: i64) -> PhpResult<bool> {
+    pub fn rollout(name: &str, subject: &str, percent: i64) -> Result<bool, PhpException> {
         if percent < 0 {
             return Err(failure::value_error(format!(
                 "a share is a whole percent from 0, not {percent}"
@@ -327,7 +327,7 @@ impl Bucket {
 /// # Errors
 ///
 /// A `ValueError` where it is not from 1 to 4,294,967,295.
-fn buckets(count: i64) -> PhpResult<NonZeroU32> {
+fn buckets(count: i64) -> Result<NonZeroU32, PhpException> {
     u32::try_from(count)
         .ok()
         .and_then(NonZeroU32::new)

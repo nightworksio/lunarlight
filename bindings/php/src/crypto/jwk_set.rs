@@ -48,7 +48,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below 0.
-    pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
@@ -58,7 +58,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `keys` is below 0.
-    pub fn keys(&self, keys: i64) -> PhpResult<Self> {
+    pub fn keys(&self, keys: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.keys(limit(keys)?)))
     }
 
@@ -96,7 +96,7 @@ impl JwkSet {
     /// A `KeyError` where `json` passes a limit, of `Reason::TooLarge`, or
     /// is not a JSON object with a list of `keys`, of `Reason::Json`.
     #[php(sensitive(json))]
-    pub fn read(json: BinarySlice<u8>, limits: Option<&Limits>) -> PhpResult<Self> {
+    pub fn read(json: BinarySlice<u8>, limits: Option<&Limits>) -> Result<Self, PhpException> {
         let limits = limits.map_or_else(lunarlight_crypto::Limits::new, |limits| limits.0);
         lunarlight_crypto::JwkSet::read_within(json.into(), limits)
             .map(Self)
@@ -110,7 +110,7 @@ impl JwkSet {
     /// A `TypeError` where one of them is no `Jwk`, and an `Error` where
     /// one was not made by the extension.
     #[php(sensitive(keys))]
-    pub fn of(keys: &ZendHashTable) -> PhpResult<Self> {
+    pub fn of(keys: &ZendHashTable) -> Result<Self, PhpException> {
         let keys = keys
             .values()
             .map(|key| {
@@ -119,7 +119,7 @@ impl JwkSet {
                     key.ok_or_else(|| failure::type_error("a key is a Lunarlight\\Crypto\\Jwk"));
                 key?.jwk().cloned()
             })
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         Ok(Self(lunarlight_crypto::JwkSet::of(keys)))
     }
 
@@ -129,7 +129,7 @@ impl JwkSet {
     ///
     /// An `Error` where the key was not made by the extension.
     #[php(sensitive(key))]
-    pub fn with(&self, key: &Jwk) -> PhpResult<Self> {
+    pub fn with(&self, key: &Jwk) -> Result<Self, PhpException> {
         Ok(Self(self.0.clone().with(key.jwk()?.clone())))
     }
 
@@ -174,7 +174,7 @@ impl JwkSet {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("keys", whole(self.0.len()))?;
         shown.insert("skipped", whole(self.0.skipped()))?;

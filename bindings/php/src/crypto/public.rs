@@ -62,7 +62,7 @@ impl PublicKey {
     /// A `KeyError` where it is not one, or holds a key of another
     /// algorithm or curve.
     #[php(sensitive(der))]
-    pub fn from_spki(der: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn from_spki(der: BinarySlice<u8>) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PublicKey::from_spki(der.into()))
     }
 
@@ -72,7 +72,7 @@ impl PublicKey {
     ///
     /// A `KeyError` where it is not one.
     #[php(sensitive(der))]
-    pub fn from_pkcs1(der: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn from_pkcs1(der: BinarySlice<u8>) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PublicKey::from_pkcs1(der.into()))
     }
 
@@ -84,7 +84,7 @@ impl PublicKey {
     /// A `KeyError` where it is not one such block, or what it holds cannot
     /// be read.
     #[php(sensitive(text))]
-    pub fn from_pem(text: &str) -> PhpResult<Self> {
+    pub fn from_pem(text: &str) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PublicKey::from_pem(text))
     }
 
@@ -97,7 +97,7 @@ impl PublicKey {
     /// A `KeyError` past the reader's bounds, where the bytes are no key
     /// read here, or where its algorithm does not fit it.
     #[php(sensitive(bytes))]
-    pub fn from_cose(bytes: BinarySlice<u8>) -> PhpResult<CoseKey> {
+    pub fn from_cose(bytes: BinarySlice<u8>) -> Result<CoseKey, PhpException> {
         let read = lunarlight_crypto::PublicKey::from_cose(bytes.into());
         read.map(CoseKey::of).map_err(KeyError::thrown)
     }
@@ -111,7 +111,7 @@ impl PublicKey {
     /// A `KeyError` where they are not a key of the kind, and of
     /// `Reason::Unsupported` for a shared secret, which is no public key.
     #[php(sensitive(raw))]
-    pub fn raw(kind: KeyKind, raw: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn raw(kind: KeyKind, raw: BinarySlice<u8>) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PublicKey::raw(kind.read(), raw.into()))
     }
 
@@ -120,7 +120,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 32 bytes.
-    pub fn ed25519(key: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn ed25519(key: BinarySlice<u8>) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PublicKey::ed25519(key.into()))
     }
 
@@ -130,7 +130,7 @@ impl PublicKey {
     ///
     /// A `KeyError` where the modulus is zero or longer than
     /// `PublicKey::MOST_RSA_BYTES`, or the exponent zero.
-    pub fn rsa(modulus: BinarySlice<u8>, exponent: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn rsa(modulus: BinarySlice<u8>, exponent: BinarySlice<u8>) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PublicKey::rsa(
             modulus.into(),
             exponent.into(),
@@ -144,7 +144,7 @@ impl PublicKey {
     ///
     /// A `KeyError` where it is not a point of the curve's length, written
     /// uncompressed.
-    pub fn ec(curve: Curve, point: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn ec(curve: Curve, point: BinarySlice<u8>) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PublicKey::ec(curve.read(), point.into()))
     }
 
@@ -155,7 +155,7 @@ impl PublicKey {
     /// A `KeyError` of `Reason::Unsupported` where `kind` is not one of
     /// ML-DSA's, and of `Reason::Invalid` where `key` is not as long as a
     /// key of it.
-    pub fn ml_dsa(kind: KeyKind, key: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn ml_dsa(kind: KeyKind, key: BinarySlice<u8>) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PublicKey::ml_dsa(
             kind.read(),
             key.into(),
@@ -168,7 +168,7 @@ impl PublicKey {
     ///
     /// An `Error` where the key was not made by the extension, which PHP
     /// never makes of a final class of it.
-    pub fn kind(&self) -> PhpResult<KeyKind> {
+    pub fn kind(&self) -> Result<KeyKind, PhpException> {
         KeyKind::of(self.key()?.kind())
     }
 
@@ -178,7 +178,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// As `kind()`.
-    pub fn bits(&self) -> PhpResult<i64> {
+    pub fn bits(&self) -> Result<i64, PhpException> {
         Ok(whole(self.key()?.bits()))
     }
 
@@ -190,7 +190,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// As `kind()`.
-    pub fn takes(&self) -> PhpResult<bool> {
+    pub fn takes(&self) -> Result<bool, PhpException> {
         Ok(self.key()?.takes())
     }
 
@@ -202,7 +202,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// As `kind()`.
-    pub fn takes_from(&self, fewest_bits: i64) -> PhpResult<bool> {
+    pub fn takes_from(&self, fewest_bits: i64) -> Result<bool, PhpException> {
         let fewest = usize::try_from(fewest_bits).unwrap_or(0);
         Ok(self.key()?.takes_from(fewest))
     }
@@ -212,7 +212,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// As `kind()`.
-    pub fn equals(&self, other: &PublicKey) -> PhpResult<bool> {
+    pub fn equals(&self, other: &PublicKey) -> Result<bool, PhpException> {
         Ok(self.key()? == other.key()?)
     }
 
@@ -221,7 +221,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// As `kind()`.
-    pub fn to_spki(&self) -> PhpResult<Binary<u8>> {
+    pub fn to_spki(&self) -> Result<Binary<u8>, PhpException> {
         Ok(Binary::from(self.key()?.to_spki()))
     }
 
@@ -231,7 +231,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// As `kind()`.
-    pub fn to_pkcs1(&self) -> PhpResult<Option<Binary<u8>>> {
+    pub fn to_pkcs1(&self) -> Result<Option<Binary<u8>>, PhpException> {
         Ok(self.key()?.to_pkcs1().map(Binary::from))
     }
 
@@ -240,7 +240,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// As `kind()`.
-    pub fn to_pem(&self) -> PhpResult<String> {
+    pub fn to_pem(&self) -> Result<String, PhpException> {
         Ok(self.key()?.to_pem())
     }
 
@@ -252,7 +252,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// As `kind()`.
-    pub fn to_jwk(&self) -> PhpResult<Option<String>> {
+    pub fn to_jwk(&self) -> Result<Option<String>, PhpException> {
         Ok(self.key()?.to_jwk())
     }
 
@@ -261,7 +261,7 @@ impl PublicKey {
     /// # Errors
     ///
     /// As `kind()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("kind", self.key()?.kind().name())?;
         shown.insert("bits", whole(self.key()?.bits()))?;
@@ -277,7 +277,7 @@ impl PublicKey {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
-    pub(crate) fn key(&self) -> PhpResult<&lunarlight_crypto::PublicKey> {
+    pub(crate) fn key(&self) -> Result<&lunarlight_crypto::PublicKey, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 
@@ -294,6 +294,6 @@ impl PublicKey {
 /// The `KeyError` it answers.
 fn read(
     read: Result<lunarlight_crypto::PublicKey, lunarlight_crypto::KeyError>,
-) -> PhpResult<PublicKey> {
+) -> Result<PublicKey, PhpException> {
     read.map(PublicKey::of).map_err(KeyError::thrown)
 }

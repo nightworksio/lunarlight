@@ -54,7 +54,7 @@ impl PrivateKey {
     /// A `KeyError` where it is not one such block, or what it holds cannot
     /// be read, naming the secret.
     #[php(sensitive(pem))]
-    pub fn from_pem(pem: &Secret) -> PhpResult<Self> {
+    pub fn from_pem(pem: &Secret) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PrivateKey::from_pem(&text(pem)))
     }
 
@@ -66,7 +66,7 @@ impl PrivateKey {
     /// A `KeyError` where it is not one, or holds a key of another
     /// algorithm or curve.
     #[php(sensitive(der))]
-    pub fn from_pkcs8(der: &Secret) -> PhpResult<Self> {
+    pub fn from_pkcs8(der: &Secret) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PrivateKey::from_pkcs8(der.0.clone()))
     }
 
@@ -77,7 +77,7 @@ impl PrivateKey {
     ///
     /// A `KeyError` where it is not one with two primes.
     #[php(sensitive(der))]
-    pub fn from_pkcs1(der: &Secret) -> PhpResult<Self> {
+    pub fn from_pkcs1(der: &Secret) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PrivateKey::from_pkcs1(&der.0))
     }
 
@@ -89,7 +89,7 @@ impl PrivateKey {
     /// A `KeyError` where it is not one, names no curve, or another than
     /// P-256 and P-384.
     #[php(sensitive(der))]
-    pub fn from_sec1(der: &Secret) -> PhpResult<Self> {
+    pub fn from_sec1(der: &Secret) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PrivateKey::from_sec1(&der.0))
     }
 
@@ -104,7 +104,11 @@ impl PrivateKey {
     /// of `Reason::Invalid` where `private` is not as long as the curve's
     /// private values.
     #[php(sensitive(private, point))]
-    pub fn ec(curve: Curve, private: &Secret, point: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn ec(
+        curve: Curve,
+        private: &Secret,
+        point: BinarySlice<u8>,
+    ) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PrivateKey::from_ec(
             curve.read(),
             &private.0,
@@ -119,7 +123,7 @@ impl PrivateKey {
     ///
     /// A `KeyError` of `Reason::Invalid` where they are not 32 bytes.
     #[php(sensitive(seed))]
-    pub fn ed25519(seed: &Secret) -> PhpResult<Self> {
+    pub fn ed25519(seed: &Secret) -> Result<Self, PhpException> {
         read(lunarlight_crypto::PrivateKey::from_ed25519(&seed.0))
     }
 
@@ -138,7 +142,7 @@ impl PrivateKey {
     /// where the randomizer gives no bytes, with what it threw before it,
     /// and of `DrawReason::OutOfRange` where no draw is a scalar of the
     /// curve; and a `TypeError` for a randomizer of another type.
-    pub fn drawn(kind: KeyKind, random: Option<&Zval>) -> PhpResult<Self> {
+    pub fn drawn(kind: KeyKind, random: Option<&Zval>) -> Result<Self, PhpException> {
         drawing_or(
             random,
             |drawn| AwsLc::new(drawn).drawn(kind.read()),
@@ -155,7 +159,7 @@ impl PrivateKey {
     ///
     /// A `DrawError` of `DrawReason::UnsupportedBits` for any other size,
     /// asked before anything is drawn.
-    pub fn drawn_rsa(bits: i64) -> PhpResult<Self> {
+    pub fn drawn_rsa(bits: i64) -> Result<Self, PhpException> {
         // A size below zero is no size that is drawn, as none is.
         let bits = usize::try_from(bits).unwrap_or(0);
         AwsLc::verifying()
@@ -172,7 +176,7 @@ impl PrivateKey {
     /// An `Error` where the key was not made by the extension, which PHP
     /// never makes of a final class of it.
     #[php(getter)]
-    pub fn get_name(&self) -> PhpResult<Option<String>> {
+    pub fn get_name(&self) -> Result<Option<String>, PhpException> {
         Ok(self.key()?.name().map(str::to_owned))
     }
 
@@ -181,7 +185,7 @@ impl PrivateKey {
     /// # Errors
     ///
     /// As the name.
-    pub fn kind(&self) -> PhpResult<KeyKind> {
+    pub fn kind(&self) -> Result<KeyKind, PhpException> {
         KeyKind::of(self.key()?.kind())
     }
 
@@ -191,7 +195,7 @@ impl PrivateKey {
     /// # Errors
     ///
     /// As the name.
-    pub fn redacted(&self) -> PhpResult<String> {
+    pub fn redacted(&self) -> Result<String, PhpException> {
         Ok(self.key()?.pkcs8_der().redacted())
     }
 
@@ -202,7 +206,7 @@ impl PrivateKey {
     /// # Errors
     ///
     /// As the name.
-    pub fn expose_pkcs8(&self) -> PhpResult<Binary<u8>> {
+    pub fn expose_pkcs8(&self) -> Result<Binary<u8>, PhpException> {
         Ok(Binary::from(self.key()?.pkcs8_der().expose().clone()))
     }
 
@@ -213,7 +217,7 @@ impl PrivateKey {
     /// # Errors
     ///
     /// As the name.
-    pub fn expose_pem(&self) -> PhpResult<String> {
+    pub fn expose_pem(&self) -> Result<String, PhpException> {
         Ok(self.key()?.to_pem().expose().clone())
     }
 
@@ -223,7 +227,7 @@ impl PrivateKey {
     ///
     /// A `CryptoError` of `Failure::Refused` where the library does not read
     /// the key, or its public point is not its own.
-    pub fn public(&self) -> PhpResult<PublicKey> {
+    pub fn public(&self) -> Result<PublicKey, PhpException> {
         let key = self.key()?;
         drawing(None, |drawn| AwsLc::new(drawn).public_half(key)).map(PublicKey::of)
     }
@@ -235,7 +239,7 @@ impl PrivateKey {
     /// # Errors
     ///
     /// As the name.
-    pub fn carried(&self) -> PhpResult<Option<PublicKey>> {
+    pub fn carried(&self) -> Result<Option<PublicKey>, PhpException> {
         Ok(self.key()?.carried().map(PublicKey::of))
     }
 
@@ -244,7 +248,7 @@ impl PrivateKey {
     /// # Errors
     ///
     /// As the name, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let key = self.key()?;
         let mut shown = ZendHashTable::new();
         shown.insert("kind", key.kind().name())?;
@@ -262,7 +266,7 @@ impl PrivateKey {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
-    pub(crate) fn key(&self) -> PhpResult<&lunarlight_crypto::PrivateKey> {
+    pub(crate) fn key(&self) -> Result<&lunarlight_crypto::PrivateKey, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 
@@ -279,7 +283,7 @@ impl PrivateKey {
 /// The `KeyError` it answers.
 fn read(
     read: Result<lunarlight_crypto::PrivateKey, lunarlight_crypto::KeyError>,
-) -> PhpResult<PrivateKey> {
+) -> Result<PrivateKey, PhpException> {
     read.map(PrivateKey::of).map_err(KeyError::thrown)
 }
 
@@ -305,7 +309,7 @@ impl Key {
     /// A `KeyError` as `SharedKey` or `PrivateKey::fromPem()` refuses the
     /// text, naming the secret.
     #[php(sensitive(text))]
-    pub fn read(algorithm: Algorithm, text: &Secret) -> PhpResult<Zval> {
+    pub fn read(algorithm: Algorithm, text: &Secret) -> Result<Zval, PhpException> {
         let read = lunarlight_crypto::Key::read(algorithm.read(), &super::key::text(text))
             .map_err(KeyError::thrown)?;
         let key = match read {
@@ -328,8 +332,8 @@ impl Key {
 pub(super) fn signing<T>(
     algorithm: Algorithm,
     key: &Zval,
-    work: impl FnOnce(lunarlight_crypto::SigningKey<'_>) -> PhpResult<T>,
-) -> PhpResult<T> {
+    work: impl FnOnce(lunarlight_crypto::SigningKey<'_>) -> Result<T, PhpException>,
+) -> Result<T, PhpException> {
     if let Some(shared) = key.extract::<ClassRef<SharedKey>>() {
         return work(lunarlight_crypto::SigningKey::Shared(&shared.0));
     }

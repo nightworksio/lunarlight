@@ -52,7 +52,7 @@ impl Signer {
         algorithm: Algorithm,
         key: &Zval,
         message: BinarySlice<u8>,
-    ) -> PhpResult<Binary<u8>> {
+    ) -> Result<Binary<u8>, PhpException> {
         let message = <&[u8]>::from(message);
         signing(algorithm, key, |key| {
             drawing(None, |drawn| {
@@ -88,7 +88,7 @@ impl Verifier {
         key: &Zval,
         message: BinarySlice<u8>,
         signature: BinarySlice<u8>,
-    ) -> PhpResult<bool> {
+    ) -> Result<bool, PhpException> {
         let verified = |key: VerifyingKey<'_>| {
             AwsLc::verifying()
                 .verified(algorithm.read(), key, message.into(), signature.into())

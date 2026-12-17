@@ -42,7 +42,7 @@ impl Pem {
     /// A `PemError` of `label` where the label is not one RFC 7468 allows,
     /// and of `private` where it names a private key.
     #[php(sensitive(der))]
-    pub fn armour(label: &str, der: BinarySlice<u8>) -> PhpResult<String> {
+    pub fn armour(label: &str, der: BinarySlice<u8>) -> Result<String, PhpException> {
         pem::armour(label, <&[u8]>::from(der)).map_err(PemError::thrown)
     }
 
@@ -56,7 +56,7 @@ impl Pem {
     /// is not base64, of `label` where the label is not one RFC 7468
     /// allows, and of `private` where it names a private key.
     #[php(sensitive(text))]
-    pub fn unarmour(text: &str) -> PhpResult<Self> {
+    pub fn unarmour(text: &str) -> Result<Self, PhpException> {
         let read = pem::unarmour(text).map_err(PemError::thrown)?;
         Ok(Self {
             label: read.label().to_owned(),
@@ -174,7 +174,7 @@ impl PemError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for PemError {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.refusal, code))
     }
 }

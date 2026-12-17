@@ -74,7 +74,7 @@ impl Jws {
         key: &Zval,
         header: BinarySlice<u8>,
         payload: BinarySlice<u8>,
-    ) -> PhpResult<Secret> {
+    ) -> Result<Secret, PhpException> {
         let input = jws::signing_input(header.into(), payload.into());
         let signature = signing(algorithm, key, |key| {
             drawing(None, |drawn| {
@@ -117,7 +117,7 @@ impl Compact {
     /// is not a JSON object or whose `kid` is there and not text; a
     /// `ValueError` where `most` is below 0.
     #[php(sensitive(token))]
-    pub fn read(token: &str, most: Option<i64>) -> PhpResult<Self> {
+    pub fn read(token: &str, most: Option<i64>) -> Result<Self, PhpException> {
         let most = most.map_or(Ok(jws::MOST_COMPACT_BYTES), |most| count(most, "most"))?;
         jws::Compact::read_within(token, most).map_err(JwsError::thrown)?;
         Ok(Self(Some(lunarlight_secret::Secret::new(token.to_owned()))))
@@ -129,7 +129,7 @@ impl Compact {
     /// # Errors
     ///
     /// An `Error` where the token was not made by the extension.
-    pub fn signing_input(&self) -> PhpResult<String> {
+    pub fn signing_input(&self) -> Result<String, PhpException> {
         Ok(self.token()?.signing_input().to_owned())
     }
 
@@ -138,7 +138,7 @@ impl Compact {
     /// # Errors
     ///
     /// As `signingInput()`.
-    pub fn member(&self, name: &str) -> PhpResult<Option<String>> {
+    pub fn member(&self, name: &str) -> Result<Option<String>, PhpException> {
         Ok(self.token()?.member(name).map(str::to_owned))
     }
 
@@ -147,7 +147,7 @@ impl Compact {
     /// # Errors
     ///
     /// As `signingInput()`.
-    pub fn key_id(&self) -> PhpResult<Option<String>> {
+    pub fn key_id(&self) -> Result<Option<String>, PhpException> {
         Ok(self.token()?.key_id().map(str::to_owned))
     }
 
@@ -156,7 +156,7 @@ impl Compact {
     /// # Errors
     ///
     /// As `signingInput()`.
-    pub fn payload(&self) -> PhpResult<Binary<u8>> {
+    pub fn payload(&self) -> Result<Binary<u8>, PhpException> {
         Ok(Binary::from(self.token()?.payload().to_vec()))
     }
 
@@ -165,7 +165,7 @@ impl Compact {
     /// # Errors
     ///
     /// As `signingInput()`.
-    pub fn signature(&self) -> PhpResult<Binary<u8>> {
+    pub fn signature(&self) -> Result<Binary<u8>, PhpException> {
         Ok(Binary::from(self.token()?.signature().to_vec()))
     }
 
@@ -179,7 +179,7 @@ impl Compact {
     ///
     /// A `JwsError` of `JwsReason::Malformed` where the signature is empty
     /// or the payload is not a JSON object.
-    pub fn unverified_claims(&self) -> PhpResult<Zval> {
+    pub fn unverified_claims(&self) -> Result<Zval, PhpException> {
         let claims = self
             .token()?
             .unverified_claims()
@@ -197,7 +197,7 @@ impl Compact {
     /// `crit`, and of `JwsReason::Algorithm` where it names no algorithm
     /// or one that is not accepted; a `TypeError` where one of `accepted`
     /// is no `Algorithm`.
-    pub fn algorithm(&self, accepted: &ZendHashTable) -> PhpResult<Algorithm> {
+    pub fn algorithm(&self, accepted: &ZendHashTable) -> Result<Algorithm, PhpException> {
         let accepted = Algorithm::list(accepted)?;
         let named = self
             .token()?
@@ -216,7 +216,7 @@ impl Compact {
     /// `JwsReason::UnusableKey` where the id names a member the set passed
     /// over; and of `JwsReason::UnfitKey` where the key does not fit.
     #[php(sensitive(keys))]
-    pub fn key(&self, keys: &JwkSet, algorithm: Algorithm) -> PhpResult<Jwk> {
+    pub fn key(&self, keys: &JwkSet, algorithm: Algorithm) -> Result<Jwk, PhpException> {
         let found = self.token()?.key(&keys.0, algorithm.read());
         found.cloned().map(Jwk::of).map_err(JwsError::thrown)
     }
@@ -231,7 +231,7 @@ impl Compact {
     /// where the key or the algorithm is refused, and of
     /// `JwsReason::WrongSignature` where the signature does not hold.
     #[php(sensitive(key))]
-    pub fn verify(&self, algorithm: Algorithm, key: &Jwk) -> PhpResult<()> {
+    pub fn verify(&self, algorithm: Algorithm, key: &Jwk) -> Result<(), PhpException> {
         let verifier = AwsLc::verifying();
         let token = self.token()?;
         let checked = token.verify(&verifier, algorithm.read(), key.jwk()?);
@@ -246,7 +246,7 @@ impl Compact {
     /// none, and of `JwsReason::Malformed` where `x5c` is not a list of one
     /// to `Certificate::MOST_CHAIN` certificates, each in base64 with its
     /// padding.
-    pub fn certificates(&self) -> PhpResult<Vec<Certificate>> {
+    pub fn certificates(&self) -> Result<Vec<Certificate>, PhpException> {
         let read = self.token()?.certificates().map_err(JwsError::thrown)?;
         Ok(read.into_iter().map(Certificate::of).collect())
     }
@@ -263,7 +263,11 @@ impl Compact {
     /// chain does not vouch for its key, whose `chain()` says why; and
     /// those of `verify()`, where the key does not fit the algorithm or
     /// does not hold.
-    pub fn verify_chained(&self, algorithm: Algorithm, check: &Check) -> PhpResult<Certificate> {
+    pub fn verify_chained(
+        &self,
+        algorithm: Algorithm,
+        check: &Check,
+    ) -> Result<Certificate, PhpException> {
         let verifier = AwsLc::verifying();
         let (token, check) = (self.token()?, check.read());
         let checked = token.verify_chained(&verifier, algorithm.read(), &check);
@@ -278,7 +282,7 @@ impl Compact {
     /// # Errors
     ///
     /// As `signingInput()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let token = self.token()?;
         let mut shown = ZendHashTable::new();
         shown.insert("alg", token.member("alg"))?;
@@ -295,7 +299,7 @@ impl Compact {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
-    fn token(&self) -> PhpResult<jws::Compact<'_>> {
+    fn token(&self) -> Result<jws::Compact<'_>, PhpException> {
         let token = self.0.as_ref().ok_or(unmade_object())?;
         jws::Compact::read_within(token.expose(), usize::MAX).map_err(JwsError::thrown)
     }

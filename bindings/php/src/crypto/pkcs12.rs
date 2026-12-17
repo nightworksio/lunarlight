@@ -57,7 +57,7 @@ impl Bundling {
     ///
     /// A `ValueError` where the password is not UTF-8.
     #[php(sensitive(password))]
-    pub fn of(password: &Secret) -> PhpResult<Self> {
+    pub fn of(password: &Secret) -> Result<Self, PhpException> {
         Ok(Self(Some(Held {
             password: password.text()?,
             name: None,
@@ -73,7 +73,7 @@ impl Bundling {
     /// # Errors
     ///
     /// An `Error` where the bundling was not made by the extension.
-    pub fn named(&self, name: &str) -> PhpResult<Self> {
+    pub fn named(&self, name: &str) -> Result<Self, PhpException> {
         let mut held = self.held()?.clone();
         held.name = Some(name.to_owned());
         Ok(Self(Some(held)))
@@ -87,7 +87,7 @@ impl Bundling {
     ///
     /// A `ValueError` where it is below zero or past 32 bits, and as
     /// `named()`.
-    pub fn iterated(&self, iterations: i64) -> PhpResult<Self> {
+    pub fn iterated(&self, iterations: i64) -> Result<Self, PhpException> {
         let mut held = self.held()?.clone();
         held.iterations = count(iterations, "iterations")?;
         Ok(Self(Some(held)))
@@ -101,7 +101,7 @@ impl Bundling {
     /// # Errors
     ///
     /// As `named()`.
-    pub fn below_floor(&self) -> PhpResult<Self> {
+    pub fn below_floor(&self) -> Result<Self, PhpException> {
         let mut held = self.held()?.clone();
         held.floored = false;
         Ok(Self(Some(held)))
@@ -113,7 +113,7 @@ impl Bundling {
     /// # Errors
     ///
     /// As `named()`.
-    pub fn name(&self) -> PhpResult<Option<String>> {
+    pub fn name(&self) -> Result<Option<String>, PhpException> {
         Ok(self.held()?.name.clone())
     }
 
@@ -122,7 +122,7 @@ impl Bundling {
     /// # Errors
     ///
     /// As `named()`.
-    pub fn iterations(&self) -> PhpResult<u32> {
+    pub fn iterations(&self) -> Result<u32, PhpException> {
         Ok(self.held()?.iterations)
     }
 
@@ -131,7 +131,7 @@ impl Bundling {
     /// # Errors
     ///
     /// As `named()`.
-    pub fn floored(&self) -> PhpResult<bool> {
+    pub fn floored(&self) -> Result<bool, PhpException> {
         Ok(self.held()?.floored)
     }
 
@@ -141,7 +141,7 @@ impl Bundling {
     /// # Errors
     ///
     /// As `named()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let held = self.held()?;
         let mut shown = ZendHashTable::new();
         shown.insert("password", held.password.redacted())?;
@@ -154,7 +154,7 @@ impl Bundling {
 
 impl Bundling {
     /// What it holds.
-    fn held(&self) -> PhpResult<&Held> {
+    fn held(&self) -> Result<&Held, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }
@@ -204,7 +204,7 @@ impl Pkcs12 {
         key: &PrivateKey,
         bundling: &Bundling,
         random: Option<&Zval>,
-    ) -> PhpResult<Secret> {
+    ) -> Result<Secret, PhpException> {
         let (certificate, key, held) = (certificate.held()?, key.key()?, bundling.held()?);
         let mut asked = rustcrypto::Bundling::new(&held.password).iterated(held.iterations);
         if let Some(name) = &held.name {

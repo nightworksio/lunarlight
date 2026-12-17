@@ -86,7 +86,11 @@ impl Tag {
     ///
     /// A `ValueError` where `number` is below zero or past
     /// `MOST_TAG_NUMBER`, which no reader reads.
-    pub fn __construct(class: TagClass, constructed: bool, number: i64) -> PhpResult<Self> {
+    pub fn __construct(
+        class: TagClass,
+        constructed: bool,
+        number: i64,
+    ) -> Result<Self, PhpException> {
         Ok(Self(der::Tag::new(
             class.read(),
             constructed,
@@ -113,7 +117,7 @@ impl Tag {
     ///
     /// A `ValueError` where `number` is below zero or past
     /// `MOST_TAG_NUMBER`.
-    pub fn explicit(number: i64) -> PhpResult<Self> {
+    pub fn explicit(number: i64) -> Result<Self, PhpException> {
         Ok(Self(der::Tag::explicit(numbered(number)?)))
     }
 
@@ -124,7 +128,7 @@ impl Tag {
     ///
     /// A `ValueError` where `number` is below zero or past
     /// `MOST_TAG_NUMBER`.
-    pub fn implicit(number: i64) -> PhpResult<Self> {
+    pub fn implicit(number: i64) -> Result<Self, PhpException> {
         Ok(Self(der::Tag::implicit(numbered(number)?)))
     }
 
@@ -152,7 +156,7 @@ impl Tag {
     }
 
     /// The tag's class, form and number, as a dump shows them.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("class", self.0.class().name())?;
         shown.insert("constructed", self.0.constructed())?;
@@ -162,7 +166,7 @@ impl Tag {
 }
 
 /// A tag number PHP handed over, as the crate takes it.
-fn numbered(number: i64) -> PhpResult<u32> {
+fn numbered(number: i64) -> Result<u32, PhpException> {
     u32::try_from(number)
         .ok()
         .filter(|number| *number <= MOST_TAG_NUMBER)
@@ -221,7 +225,7 @@ impl DerElement {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("tag", Tag(self.tag))?;
         shown.insert("length", whole(self.content.len()))?;
@@ -363,7 +367,7 @@ impl Der {
     /// # Errors
     ///
     /// A `ValueError` where `length` is below zero.
-    pub fn header(tag: &Tag, length: i64) -> PhpResult<Binary<u8>> {
+    pub fn header(tag: &Tag, length: i64) -> Result<Binary<u8>, PhpException> {
         let length =
             usize::try_from(length).map_err(|_| failure::value_error("a length is 0 or more"))?;
         Ok(Binary::from(der::header(tag.0, length)))

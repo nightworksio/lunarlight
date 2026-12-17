@@ -47,7 +47,7 @@ impl Jwk {
     /// P-384, `OKP` on Ed25519, or `oct`, with the members its type
     /// requires.
     #[php(sensitive(json))]
-    pub fn read(json: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn read(json: BinarySlice<u8>) -> Result<Self, PhpException> {
         lunarlight_crypto::Jwk::read(json.into())
             .map(Self::of)
             .map_err(KeyError::thrown)
@@ -59,7 +59,7 @@ impl Jwk {
     ///
     /// A `KeyError` as `read()` refuses it, naming the secret.
     #[php(sensitive(json))]
-    pub fn read_secret(json: &Secret) -> PhpResult<Self> {
+    pub fn read_secret(json: &Secret) -> Result<Self, PhpException> {
         lunarlight_crypto::Jwk::read_secret(&super::key::text(json))
             .map(Self::of)
             .map_err(KeyError::thrown)
@@ -72,7 +72,7 @@ impl Jwk {
     /// # Errors
     ///
     /// An `Error` where the key was not made by the extension.
-    pub fn public_of(key: &PublicKey) -> PhpResult<Option<Self>> {
+    pub fn public_of(key: &PublicKey) -> Result<Option<Self>, PhpException> {
         let key = key.key()?.clone();
         Ok(lunarlight_crypto::Jwk::public_of(key).map(Self::of))
     }
@@ -82,7 +82,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn with_id(&self, id: &str) -> PhpResult<Self> {
+    pub fn with_id(&self, id: &str) -> Result<Self, PhpException> {
         Ok(Self::of(self.jwk()?.clone().with_id(id)))
     }
 
@@ -93,7 +93,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn with_algorithm(&self, algorithm: Algorithm) -> PhpResult<Self> {
+    pub fn with_algorithm(&self, algorithm: Algorithm) -> Result<Self, PhpException> {
         let jwk = self.jwk()?.clone();
         Ok(Self::of(jwk.with_algorithm(algorithm.read())))
     }
@@ -104,7 +104,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn with_usage(&self, usage: &str) -> PhpResult<Self> {
+    pub fn with_usage(&self, usage: &str) -> Result<Self, PhpException> {
         Ok(Self::of(self.jwk()?.clone().with_usage(usage)))
     }
 
@@ -118,7 +118,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn to_public_json(&self) -> PhpResult<Option<String>> {
+    pub fn to_public_json(&self) -> Result<Option<String>, PhpException> {
         Ok(self.jwk()?.to_public_json())
     }
 
@@ -128,7 +128,7 @@ impl Jwk {
     ///
     /// An `Error` where the key was not made by the extension, which PHP
     /// never makes of a final class of it.
-    pub fn id(&self) -> PhpResult<Option<String>> {
+    pub fn id(&self) -> Result<Option<String>, PhpException> {
         Ok(self.jwk()?.id().map(str::to_owned))
     }
 
@@ -137,7 +137,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn algorithm(&self) -> PhpResult<Option<String>> {
+    pub fn algorithm(&self) -> Result<Option<String>, PhpException> {
         Ok(self.jwk()?.algorithm().map(str::to_owned))
     }
 
@@ -146,7 +146,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn usage(&self) -> PhpResult<Option<String>> {
+    pub fn usage(&self) -> Result<Option<String>, PhpException> {
         Ok(self.jwk()?.usage().map(str::to_owned))
     }
 
@@ -155,7 +155,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn kind(&self) -> PhpResult<KeyKind> {
+    pub fn kind(&self) -> Result<KeyKind, PhpException> {
         KeyKind::of(self.jwk()?.kind())
     }
 
@@ -164,7 +164,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn public(&self) -> PhpResult<Option<PublicKey>> {
+    pub fn public(&self) -> Result<Option<PublicKey>, PhpException> {
         Ok(self.jwk()?.public().cloned().map(PublicKey::of))
     }
 
@@ -173,7 +173,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn private(&self) -> PhpResult<Option<PrivateKey>> {
+    pub fn private(&self) -> Result<Option<PrivateKey>, PhpException> {
         Ok(self.jwk()?.private().cloned().map(PrivateKey::of))
     }
 
@@ -183,7 +183,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn shared(&self) -> PhpResult<Option<SharedKey>> {
+    pub fn shared(&self) -> Result<Option<SharedKey>, PhpException> {
         Ok(self.jwk()?.shared().cloned().map(SharedKey))
     }
 
@@ -193,7 +193,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn signing(&self) -> PhpResult<Zval> {
+    pub fn signing(&self) -> Result<Zval, PhpException> {
         let jwk = self.jwk()?;
         let key = match (jwk.shared(), jwk.private()) {
             (Some(shared), _) => SharedKey(shared.clone()).into_zval(false),
@@ -209,7 +209,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn verifying(&self) -> PhpResult<Zval> {
+    pub fn verifying(&self) -> Result<Zval, PhpException> {
         let jwk = self.jwk()?;
         let key = match (jwk.shared(), jwk.public()) {
             (Some(shared), _) => SharedKey(shared.clone()).into_zval(false),
@@ -225,7 +225,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`.
-    pub fn fits(&self, algorithm: Algorithm) -> PhpResult<bool> {
+    pub fn fits(&self, algorithm: Algorithm) -> Result<bool, PhpException> {
         Ok(self.jwk()?.fits(algorithm.read()))
     }
 
@@ -235,7 +235,7 @@ impl Jwk {
     /// # Errors
     ///
     /// As `id()`, and memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let jwk = self.jwk()?;
         let redacted = match (jwk.shared(), jwk.private()) {
             (Some(shared), _) => Some(shared.secret().redacted()),
@@ -262,7 +262,7 @@ impl Jwk {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
-    pub(crate) fn jwk(&self) -> PhpResult<&lunarlight_crypto::Jwk> {
+    pub(crate) fn jwk(&self) -> Result<&lunarlight_crypto::Jwk, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }

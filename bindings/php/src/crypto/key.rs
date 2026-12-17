@@ -35,7 +35,7 @@ impl SharedKey {
     /// A `KeyError` of `Reason::Invalid` where `key` is empty: an HMAC under
     /// no key is one anybody can make.
     #[php(sensitive(key))]
-    pub fn __construct(key: BinarySlice<u8>, name: Option<&str>) -> PhpResult<Self> {
+    pub fn __construct(key: BinarySlice<u8>, name: Option<&str>) -> Result<Self, PhpException> {
         Self::made(lunarlight_secret::Secret::named_if(
             name,
             <&[u8]>::from(key),
@@ -48,7 +48,7 @@ impl SharedKey {
     ///
     /// A `KeyError` of `Reason::Invalid` where the secret is empty.
     #[php(sensitive(secret))]
-    pub fn of(secret: &Secret) -> PhpResult<Self> {
+    pub fn of(secret: &Secret) -> Result<Self, PhpException> {
         Self::made(secret.0.clone())
     }
 
@@ -110,7 +110,7 @@ impl SharedKey {
         sealing: &Sealing,
         plain: BinarySlice<u8>,
         random: Option<&Zval>,
-    ) -> PhpResult<Binary<u8>> {
+    ) -> Result<Binary<u8>, PhpException> {
         let plain = <&[u8]>::from(plain);
         drawing(random, |drawn| {
             AwsLc::new(drawn).sealed(&self.0, sealing.read(), plain)
@@ -127,7 +127,7 @@ impl SharedKey {
     /// another key, for another purpose, bound to other data, with another
     /// cipher, or changed since.
     #[php(sensitive(sealed))]
-    pub fn open(&self, sealing: &Sealing, sealed: BinarySlice<u8>) -> PhpResult<Secret> {
+    pub fn open(&self, sealing: &Sealing, sealed: BinarySlice<u8>) -> Result<Secret, PhpException> {
         AwsLc::verifying()
             .opened(&self.0, sealing.read(), sealed.into())
             .map(Secret)
@@ -151,7 +151,7 @@ impl SharedKey {
         coding: &Coding,
         plain: BinarySlice<u8>,
         random: Option<&Zval>,
-    ) -> PhpResult<Binary<u8>> {
+    ) -> Result<Binary<u8>, PhpException> {
         let plain = <&[u8]>::from(plain);
         drawing(random, |drawn| {
             let coding = coding
@@ -171,7 +171,7 @@ impl SharedKey {
     /// other keying material, changed since, cut short, or is not a coded
     /// body.
     #[php(sensitive(sealed))]
-    pub fn open_coded(&self, sealed: BinarySlice<u8>) -> PhpResult<Secret> {
+    pub fn open_coded(&self, sealed: BinarySlice<u8>) -> Result<Secret, PhpException> {
         RustCrypto::verifying()
             .opened_coded(&self.0, sealed.into())
             .map(Secret)
@@ -183,7 +183,7 @@ impl SharedKey {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         dumped(self.0.secret())
     }
 }
@@ -196,7 +196,7 @@ impl SharedKey {
 /// Memory for the array.
 pub(super) fn dumped<T: Zeroize>(
     secret: &lunarlight_secret::Secret<T>,
-) -> PhpResult<ZBox<ZendHashTable>> {
+) -> Result<ZBox<ZendHashTable>, PhpException> {
     let mut shown = ZendHashTable::new();
     shown.insert("name", secret.name())?;
     shown.insert("key", secret.redacted())?;
@@ -223,7 +223,7 @@ impl SharedKey {
     /// # Errors
     ///
     /// A `KeyError` where it is empty.
-    fn made(secret: lunarlight_secret::Secret<Vec<u8>>) -> PhpResult<Self> {
+    fn made(secret: lunarlight_secret::Secret<Vec<u8>>) -> Result<Self, PhpException> {
         lunarlight_crypto::SharedKey::new(secret)
             .map(Self)
             .map_err(KeyError::thrown)
