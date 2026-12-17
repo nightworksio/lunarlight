@@ -17,6 +17,7 @@
 #   vectors-touched.sh <base commit>
 #   vectors-touched.sh --waivers < messages   # the components messages waive
 #   vectors-touched.sh --answering < paths    # the paths that can change an answer
+#   vectors-touched.sh --cases < paths        # the components whose cases they change
 set -euo pipefail
 
 # The components the commit messages on stdin waive, one to a line; each
@@ -39,6 +40,17 @@ waivers() {
 answering() {
   grep -E '^crates/[^/]+/src/' | grep -vE '/tests\.rs$|/tests/' || true
 }
+# The components whose cases the paths on stdin change, one to a line: a
+# case is a JSON file below vectors/<component>/. A README or a note beside
+# the cases is prose about them, and changes no answer they hold, so it does
+# not stand in for a vector.
+cases() {
+  sed -n 's|^vectors/\([^/]*\)/.*\.json$|\1|p' | sort -u
+}
+if [[ "${1:-}" == --cases ]]; then
+  cases
+  exit
+fi
 if [[ "${1:-}" == --waivers ]]; then
   waivers
   exit
@@ -73,12 +85,13 @@ done
 changed="$(git diff --name-only "$base" --; git ls-files --others --exclude-standard)"
 waived="$(git log --format=%B "${base}..HEAD" | waivers)"
 answers="$(answering <<<"$changed")"
+touched="$(cases <<<"$changed")"
 
 missing=0
 while IFS= read -r crate; do
   component="${crate#lunarlight-}"
   grep -q "^crates/${crate}/src/" <<<"$answers" || continue
-  grep -q "^vectors/${component}/" <<<"$changed" && continue
+  grep -qxF "$component" <<<"$touched" && continue
   if grep -qx "$component" <<<"$waived"; then
     echo "vectors-touched: ${crate} changed without its vectors, which a commit says leaves them unchanged"
     continue

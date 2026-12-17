@@ -83,5 +83,23 @@ class Answering(unittest.TestCase):
         self.assertEqual(answering([]), [])
 
 
+def cases(paths: list[str]) -> list[str]:
+    """The components whose cases `paths` change, as the script reads them."""
+    run = subprocess.run(["bash", str(SCRIPT), "--cases"], input="".join(f"{path}\n" for path in paths),
+                         capture_output=True, text=True, check=True)
+    return run.stdout.split()
+
+
+class Cases(unittest.TestCase):
+    def test_a_json_case_touches_its_component_s_vectors(self):
+        self.assertEqual(cases(["vectors/aws/sign/get.json", "vectors/oauth/vendors/github/token.json"]),
+                         ["aws", "oauth"])
+
+    def test_a_readme_or_a_note_beside_the_cases_touches_nothing(self):
+        self.assertEqual(cases(["vectors/aws/README.md", "vectors/oauth/vendors/README.md",
+                                "vectors/mail/conversation/CRATE-ONLY.md", "vectors/README.md",
+                                "crates/lunarlight-aws/src/lib.rs"]), [])
+
+
 if __name__ == "__main__":
     unittest.main()
