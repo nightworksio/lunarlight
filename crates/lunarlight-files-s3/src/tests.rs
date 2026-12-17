@@ -92,6 +92,10 @@ fn a_request_unanswered_is_a_refusal_that_names_no_credential() {
     assert_eq!(refused.reason(), FilesErrorKind::Refused);
     let shown = format!("{refused} {refused:?} {:?}", files.objects());
     assert!(!shown.contains("wJalrXUtnFEMI"), "{shown}");
+    assert_eq!(
+        format!("{:?}", files.objects()),
+        r#"S3Objects { bucket: "notes", region: "eu-west-1", .. }"#
+    );
     assert_eq!(files.objects().name(), "notes");
     http.finish().unwrap();
 }
