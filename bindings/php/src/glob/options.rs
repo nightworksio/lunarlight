@@ -46,7 +46,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below 0.
-    pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
@@ -56,7 +56,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `product` is below 0.
-    pub fn product(&self, product: i64) -> PhpResult<Self> {
+    pub fn product(&self, product: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.product(limit(product)?)))
     }
 
@@ -66,7 +66,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below 0.
-    pub fn slot(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn slot(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.slot(limit(bytes)?)))
     }
 

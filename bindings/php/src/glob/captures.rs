@@ -181,8 +181,8 @@ impl Captures {
     /// known to be needed, as a closure for it would be code no call runs.
     pub(super) fn again<T>(
         &self,
-        then: impl FnOnce(&lunarlight_glob::Captures<'_>) -> PhpResult<T>,
-    ) -> PhpResult<T> {
+        then: impl FnOnce(&lunarlight_glob::Captures<'_>) -> Result<T, PhpException>,
+    ) -> Result<T, PhpException> {
         let unmade = failure::failed("the captures are of no glob", "only a glob makes them");
         let mut answers = self.answers.iter().copied();
         let found = self

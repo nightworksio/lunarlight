@@ -33,7 +33,7 @@ impl Glob {
     /// A `GlobError` where `text` is longer than the options' limits take,
     /// leaves its root where it is confined, or, read strictly, holds a
     /// class or a slot written wrongly.
-    pub fn __construct(text: &str, options: Option<&Options>) -> PhpResult<Self> {
+    pub fn __construct(text: &str, options: Option<&Options>) -> Result<Self, PhpException> {
         let options = options.map_or_else(lunarlight_glob::Options::new, |options| options.0);
         lunarlight_glob::Glob::with(text, options)
             .map(|glob| Self(Arc::new(glob)))
@@ -57,7 +57,11 @@ impl Glob {
     ///
     /// A `TypeError` where `accepts` is not callable or answers other than
     /// a bool, and whatever `accepts` throws.
-    pub fn captures(&self, path: &str, accepts: Option<&Zval>) -> PhpResult<Option<Captures>> {
+    pub fn captures(
+        &self,
+        path: &str,
+        accepts: Option<&Zval>,
+    ) -> Result<Option<Captures>, PhpException> {
         let accepts = accepts.filter(|accepts| !accepts.is_null());
         let asked = accepts
             .map(|accepts| Asked::of(accepts, "a glob's predicate is a callable"))
@@ -100,7 +104,11 @@ impl Glob {
     /// `Reason::Untaken` for any other text a wildcard does not take, and,
     /// where the glob is confined, why the path written leaves its root.
     /// A `TypeError` where a value is not a string.
-    pub fn fill(&self, captures: &Captures, values: Option<&ZendHashTable>) -> PhpResult<String> {
+    pub fn fill(
+        &self,
+        captures: &Captures,
+        values: Option<&ZendHashTable>,
+    ) -> Result<String, PhpException> {
         let mut given = Vec::new();
         for (name, value) in values.into_iter().flat_map(ZendHashTable::iter) {
             let unwritten = failure::type_error("the value of a slot is a string");
@@ -152,7 +160,7 @@ impl Glob {
     ///
     /// A `GlobError` of `Reason::Absolute`, `Reason::Backslash` or
     /// `Reason::Parent` where it does not.
-    pub fn stays_below(path: &str) -> PhpResult<()> {
+    pub fn stays_below(path: &str) -> Result<(), PhpException> {
         lunarlight_glob::stays_below(path).map_err(GlobError::thrown)
     }
 
