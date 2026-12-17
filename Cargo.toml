@@ -256,7 +256,7 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws
 # A signal a test raises to its own process, so that
 # `lunarlight-moth-tokio`'s stop on `SIGTERM` is proved as an orchestrator
 # sends it. A dev-dependency only, on the registry tokio's signals are on.
-signal-hook = { version = "0.3", default-features = false }
+signal-hook = { version = "0.4", default-features = false }
 # Reading XML as a stream of events, beneath `lunarlight-xml` (SPEC 6).
 # Without default features it has no encoding tables and no serde: the
 # component refuses a document type's declarations and resolves no entity a
