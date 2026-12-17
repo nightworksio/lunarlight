@@ -43,7 +43,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below 0.
-    pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
@@ -53,7 +53,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `depth` is below 0.
-    pub fn depth(&self, depth: i64) -> PhpResult<Self> {
+    pub fn depth(&self, depth: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.depth(limit(depth)?)))
     }
 
@@ -150,7 +150,10 @@ impl Layout {
     ///
     /// A `ValueError` for a number below 0 or a text other than `'tab'`,
     /// and a `TypeError` for a value that is neither.
-    pub fn __construct(indent: Option<&Zval>, line_end: Option<LineEnd>) -> PhpResult<Self> {
+    pub fn __construct(
+        indent: Option<&Zval>,
+        line_end: Option<LineEnd>,
+    ) -> Result<Self, PhpException> {
         Ok(Self {
             indent: indented(indent)?,
             line_end: line_end.unwrap_or_default(),
@@ -159,7 +162,7 @@ impl Layout {
 
     /// What each level is indented by: a number of spaces, or `'tab'`.
     #[php(getter)]
-    pub fn get_indent(&self) -> PhpResult<Zval> {
+    pub fn get_indent(&self) -> Result<Zval, PhpException> {
         let mut indent = Zval::new();
         match self.indent {
             Indent::Spaces(spaces) => indent.set_long(whole(spaces)),
@@ -185,7 +188,7 @@ const TAB: &str = "tab";
 ///
 /// A `ValueError` for a number below 0 or a text other than `'tab'`, and a
 /// `TypeError` for a value that is neither.
-pub(super) fn indented(given: Option<&Zval>) -> PhpResult<Indent> {
+pub(super) fn indented(given: Option<&Zval>) -> Result<Indent, PhpException> {
     let Some(given) = given.filter(|given| !given.is_null()) else {
         return Ok(Indent::default());
     };

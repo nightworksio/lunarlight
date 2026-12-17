@@ -67,7 +67,7 @@ impl RpcRequest {
     /// # Errors
     ///
     /// None in practice: memory for the id.
-    pub fn id(&self) -> PhpResult<Zval> {
+    pub fn id(&self) -> Result<Zval, PhpException> {
         HeldId::php(self.id.as_ref())
     }
 
@@ -158,7 +158,7 @@ impl RpcAnswer {
     /// # Errors
     ///
     /// None in practice: memory for the id.
-    pub fn id(&self) -> PhpResult<Zval> {
+    pub fn id(&self) -> Result<Zval, PhpException> {
         HeldId::php(self.id.as_ref())
     }
 
@@ -230,7 +230,7 @@ impl RpcInvalid {
     /// # Errors
     ///
     /// None in practice: memory for the id.
-    pub fn id(&self) -> PhpResult<Zval> {
+    pub fn id(&self) -> Result<Zval, PhpException> {
         HeldId::php(self.id.as_ref())
     }
 
@@ -253,7 +253,7 @@ impl RpcInvalid {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for RpcInvalid {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         let invalid = rpc::Invalid::new(self.reason.read(), self.at, self.version.read(), None);
         Ok(explained(&invalid, code))
     }
@@ -293,7 +293,7 @@ impl RpcBatched {
     /// # Errors
     ///
     /// None in practice: memory for the list.
-    pub fn items(&self) -> PhpResult<Zval> {
+    pub fn items(&self) -> Result<Zval, PhpException> {
         let mut items = ZendHashTable::new();
         for item in &self.items {
             let item = match item.clone() {
@@ -326,7 +326,7 @@ impl Rpc {
     /// # Errors
     ///
     /// None in practice: an `Error` where the text is not read again.
-    pub fn requests(document: &Document) -> PhpResult<RpcBatched> {
+    pub fn requests(document: &Document) -> Result<RpcBatched, PhpException> {
         let tree = document.tree();
         let read = tree.read()?;
         batched(rpc::requests(&read), |request| {
@@ -351,7 +351,7 @@ impl Rpc {
     /// # Errors
     ///
     /// None in practice: an `Error` where the text is not read again.
-    pub fn answers(document: &Document) -> PhpResult<RpcBatched> {
+    pub fn answers(document: &Document) -> Result<RpcBatched, PhpException> {
         let tree = document.tree();
         let read = tree.read()?;
         batched(rpc::answers(&read), |answer| {
@@ -389,8 +389,8 @@ impl Rpc {
 /// extension's own crate reads, and what `item` throws.
 fn batched<'d, T>(
     read: Batched<Result<T, rpc::Invalid<'d>>>,
-    item: impl Fn(&T) -> PhpResult<Item>,
-) -> PhpResult<RpcBatched> {
+    item: impl Fn(&T) -> Result<Item, PhpException>,
+) -> Result<RpcBatched, PhpException> {
     let one = |read: &Result<T, rpc::Invalid<'d>>| match read {
         Ok(read) => item(read),
         Err(invalid) => {
@@ -414,7 +414,7 @@ fn batched<'d, T>(
         },
         Batched::Batch(read) => RpcBatched {
             batch: true,
-            items: read.iter().map(one).collect::<PhpResult<_>>()?,
+            items: read.iter().map(one).collect::<Result<_, PhpException>>()?,
         },
     })
 }
@@ -426,7 +426,7 @@ fn batched<'d, T>(
 /// An `Error` where it is not there, which the text read again never
 /// lacks: it is made before it is known to be needed, as a closure for it
 /// would be code no value runs.
-fn place(tree: &Tree, node: &lunarlight_json::Node<'_>) -> PhpResult<usize> {
+fn place(tree: &Tree, node: &lunarlight_json::Node<'_>) -> Result<usize, PhpException> {
     let missing = failure::failed("a value of a text read again", "it is not there");
     tree.place_of(node).ok_or(missing)
 }

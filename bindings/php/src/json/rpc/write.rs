@@ -51,7 +51,7 @@ impl RpcCall {
     ///
     /// A `TypeError` where an item is not a `NewValue`.
     #[php(sensitive(params))]
-    pub fn with_positional(&self, params: &ZendHashTable) -> PhpResult<Self> {
+    pub fn with_positional(&self, params: &ZendHashTable) -> Result<Self, PhpException> {
         Ok(Self {
             params: Some(HeldParams::Positional(items(params)?)),
             ..self.clone()
@@ -65,7 +65,7 @@ impl RpcCall {
     ///
     /// A `TypeError` where a member is not a name and a `NewValue`.
     #[php(sensitive(params))]
-    pub fn with_named(&self, params: &ZendHashTable) -> PhpResult<Self> {
+    pub fn with_named(&self, params: &ZendHashTable) -> Result<Self, PhpException> {
         Ok(Self {
             params: Some(HeldParams::Named(members(params)?)),
             ..self.clone()
@@ -77,7 +77,7 @@ impl RpcCall {
     /// # Errors
     ///
     /// A `TypeError` for any other value.
-    pub fn with_id(&self, id: &Zval) -> PhpResult<Self> {
+    pub fn with_id(&self, id: &Zval) -> Result<Self, PhpException> {
         Ok(Self {
             id: Some(HeldId::given(id)?),
             ..self.clone()
@@ -252,7 +252,7 @@ impl RpcReply {
     ///
     /// A `TypeError` for an id of any other value.
     #[php(sensitive(result))]
-    pub fn result(version: RpcVersion, id: &Zval, result: &NewValue) -> PhpResult<Self> {
+    pub fn result(version: RpcVersion, id: &Zval, result: &NewValue) -> Result<Self, PhpException> {
         Ok(Self {
             version,
             id: HeldId::given(id)?,
@@ -265,7 +265,11 @@ impl RpcReply {
     /// # Errors
     ///
     /// A `TypeError` for an id of any other value.
-    pub fn error(version: RpcVersion, id: &Zval, failure: &RpcFailure) -> PhpResult<Self> {
+    pub fn error(
+        version: RpcVersion,
+        id: &Zval,
+        failure: &RpcFailure,
+    ) -> Result<Self, PhpException> {
         Ok(Self {
             version,
             id: HeldId::given(id)?,

@@ -154,7 +154,7 @@ impl HeldId {
     /// # Errors
     ///
     /// A `TypeError` for any other value.
-    pub(super) fn given(id: &Zval) -> PhpResult<Self> {
+    pub(super) fn given(id: &Zval) -> Result<Self, PhpException> {
         if id.is_null() {
             return Ok(Self::Null);
         }
@@ -185,7 +185,7 @@ impl HeldId {
     }
 
     /// The id as PHP's value, or `null` where there is none.
-    pub(super) fn php(id: Option<&Self>) -> PhpResult<Zval> {
+    pub(super) fn php(id: Option<&Self>) -> Result<Zval, PhpException> {
         let mut php = Zval::new();
         match id {
             Some(Self::Number(number)) => {

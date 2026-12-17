@@ -146,7 +146,7 @@ impl Tree {
     /// # Errors
     ///
     /// An `Error` where it is not read, which a text read once always is.
-    pub(super) fn read(&self) -> PhpResult<Read<'_>> {
+    pub(super) fn read(&self) -> Result<Read<'_>, PhpException> {
         let unread = failure::failed("a text read once is read again", "the crate refused it");
         lunarlight_json::parse(&self.text, &self.options).or(Err(unread))
     }
@@ -223,7 +223,7 @@ impl Tree {
     /// # Errors
     ///
     /// None in practice: memory for the text.
-    pub(super) fn said(&self, at: usize) -> PhpResult<Zval> {
+    pub(super) fn said(&self, at: usize) -> Result<Zval, PhpException> {
         let mut said = Zval::new();
         match self.values.get(at).map(|value| &value.said) {
             Some(Saying::String(words)) => said.set_string(self.words(words), false)?,
@@ -332,7 +332,7 @@ impl Node {
     /// # Errors
     ///
     /// None in practice: memory for the list.
-    pub fn path(&self) -> PhpResult<Zval> {
+    pub fn path(&self) -> Result<Zval, PhpException> {
         let mut path = ZendHashTable::new();
         for step in self.tree.path(self.at) {
             let mut written = Zval::new();
@@ -366,7 +366,7 @@ impl Node {
     /// # Errors
     ///
     /// None in practice: memory for the text.
-    pub fn said(&self) -> PhpResult<Zval> {
+    pub fn said(&self) -> Result<Zval, PhpException> {
         self.tree.said(self.at)
     }
 
@@ -386,7 +386,7 @@ impl Node {
     /// # Errors
     ///
     /// None in practice: memory for the values.
-    pub fn value(&self) -> PhpResult<Zval> {
+    pub fn value(&self) -> Result<Zval, PhpException> {
         value::of(&self.tree, self.at)
     }
 
@@ -425,7 +425,7 @@ impl Node {
     /// `Reason::Overflow` for a number past the largest double, and
     /// `Reason::Inexact` for an integer no double holds, unless `integers`
     /// is `Integers::Rounded`.
-    pub fn canonical(&self, integers: Option<Integers>) -> PhpResult<String> {
+    pub fn canonical(&self, integers: Option<Integers>) -> Result<String, PhpException> {
         let document = self.tree.read()?;
         let start = self.tree.span(self.at).start;
         // Made before it is known to be needed, as the text read again has
@@ -454,7 +454,7 @@ impl Node {
 /// # Errors
 ///
 /// None in practice: memory for the array.
-pub(super) fn listed(list: ZBox<ZendHashTable>) -> PhpResult<Zval> {
+pub(super) fn listed(list: ZBox<ZendHashTable>) -> Result<Zval, PhpException> {
     list.into_zval(false).map_err(PhpException::from)
 }
 

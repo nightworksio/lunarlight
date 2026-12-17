@@ -46,7 +46,7 @@ impl Json {
         text: BinarySlice<u8>,
         limits: Option<&Limits>,
         layout: Option<&Layout>,
-    ) -> PhpResult<Document> {
+    ) -> Result<Document, PhpException> {
         Document::read(text.into(), limits, layout, false)
     }
 
@@ -64,7 +64,7 @@ impl Json {
         text: BinarySlice<u8>,
         limits: Option<&Limits>,
         layout: Option<&Layout>,
-    ) -> PhpResult<Document> {
+    ) -> Result<Document, PhpException> {
         Document::read(text.into(), limits, layout, true)
     }
 
@@ -81,7 +81,7 @@ impl Json {
         bytes: BinarySlice<u8>,
         limits: Option<&Limits>,
         layout: Option<&Layout>,
-    ) -> PhpResult<Document> {
+    ) -> Result<Document, PhpException> {
         Document::object(bytes.into(), limits, layout)
     }
 
@@ -91,7 +91,7 @@ impl Json {
     ///
     /// As `parseUnique()`.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>, limits: Option<&Limits>) -> PhpResult<Zval> {
+    pub fn read(text: BinarySlice<u8>, limits: Option<&Limits>) -> Result<Zval, PhpException> {
         Document::read(text.into(), limits, None, true)?.value()
     }
 
@@ -159,7 +159,7 @@ impl Document {
     /// A `JsonError` of `Reason::Repeated` at the later key of the first
     /// key an object has twice: some readers take the first and others the
     /// last, so the text says two things.
-    pub fn value(&self) -> PhpResult<Zval> {
+    pub fn value(&self) -> Result<Zval, PhpException> {
         if !self.tree.duplicates().is_empty() {
             let document = self.tree.read()?;
             // Made before it is known to be needed, as the crate refuses
@@ -179,7 +179,7 @@ impl Document {
     /// # Errors
     ///
     /// None in practice: an `Error` where the text is not read again.
-    pub fn pointed(&self, pointer: &Pointer) -> PhpResult<Option<Node>> {
+    pub fn pointed(&self, pointer: &Pointer) -> Result<Option<Node>, PhpException> {
         let document = self.tree.read()?;
         let node = document.pointed(&pointer.0);
         let at = node.and_then(|node| self.tree.place_of(&node));
@@ -196,7 +196,7 @@ impl Document {
     /// `Reason::Overflow` for a number past the largest double, and
     /// `Reason::Inexact` for an integer no double holds, unless `integers`
     /// is `Integers::Rounded`.
-    pub fn canonical(&self, integers: Option<Integers>) -> PhpResult<String> {
+    pub fn canonical(&self, integers: Option<Integers>) -> Result<String, PhpException> {
         let document = self.tree.read()?;
         document
             .canonical(Integers::or_exact(integers))
@@ -215,7 +215,7 @@ impl Document {
     /// `Reason::TooLarge` or `Reason::TooDeep` where the text would pass
     /// the document's limits.
     #[php(sensitive(value))]
-    pub fn set(&self, path: &ZendHashTable, value: &NewValue) -> PhpResult<Edits> {
+    pub fn set(&self, path: &ZendHashTable, value: &NewValue) -> Result<Edits, PhpException> {
         let path = self::path(path)?;
         let document = self.tree.read()?;
         let planned = document.set(&steps(&path), &new(&value.0));
@@ -230,7 +230,7 @@ impl Document {
     /// As `set()`; an index that is missing is `Reason::NoPath`: no element
     /// is added to an array.
     #[php(sensitive(value))]
-    pub fn put(&self, path: &ZendHashTable, value: &NewValue) -> PhpResult<Edits> {
+    pub fn put(&self, path: &ZendHashTable, value: &NewValue) -> Result<Edits, PhpException> {
         let path = self::path(path)?;
         let document = self.tree.read()?;
         let planned = document.put(&steps(&path), &new(&value.0));
@@ -247,7 +247,12 @@ impl Document {
     /// path leads to no object, `Reason::KeyExists` where the object has
     /// the key, and as `set()` for the value.
     #[php(sensitive(key, value))]
-    pub fn insert(&self, path: &ZendHashTable, key: &str, value: &NewValue) -> PhpResult<Edits> {
+    pub fn insert(
+        &self,
+        path: &ZendHashTable,
+        key: &str,
+        value: &NewValue,
+    ) -> Result<Edits, PhpException> {
         let path = self::path(path)?;
         let document = self.tree.read()?;
         let planned = document.insert(&steps(&path), key, &new(&value.0));
@@ -268,7 +273,7 @@ impl Document {
         index: i64,
         key: &str,
         value: &NewValue,
-    ) -> PhpResult<Edits> {
+    ) -> Result<Edits, PhpException> {
         let path = self::path(path)?;
         let index = index_of(index)?;
         let document = self.tree.read()?;
@@ -284,7 +289,7 @@ impl Document {
     ///
     /// A `JsonError` of `Reason::NoPath` or `Reason::Mismatch` where the
     /// path leads nowhere, and `Reason::NoPath` for the empty path.
-    pub fn remove(&self, path: &ZendHashTable) -> PhpResult<Edits> {
+    pub fn remove(&self, path: &ZendHashTable) -> Result<Edits, PhpException> {
         let path = self::path(path)?;
         let document = self.tree.read()?;
         let planned = document.remove(&steps(&path));
@@ -301,7 +306,7 @@ impl Document {
     /// the object has `key`, and `Reason::DuplicateKey` where another has
     /// the key it has.
     #[php(sensitive(key))]
-    pub fn rename(&self, path: &ZendHashTable, key: &str) -> PhpResult<Edits> {
+    pub fn rename(&self, path: &ZendHashTable, key: &str) -> Result<Edits, PhpException> {
         let path = self::path(path)?;
         let document = self.tree.read()?;
         let planned = document.rename(&steps(&path), key);
@@ -317,7 +322,7 @@ impl Document {
         limits: Option<&Limits>,
         layout: Option<&Layout>,
         unique: bool,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let options = options(limits, layout);
         let text = text(bytes, &Limits::or_own(limits)).map_err(JsonError::thrown)?;
         let read = if unique {
@@ -337,7 +342,7 @@ impl Document {
         bytes: &[u8],
         limits: Option<&Limits>,
         layout: Option<&Layout>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let options = options(limits, layout);
         let read = lunarlight_json::parse_object(bytes, &options);
         let document = read.map_err(JsonError::thrown)?;

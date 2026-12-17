@@ -84,7 +84,7 @@ impl NewValue {
     ///
     /// A `TypeError` where an item is not a `NewValue`.
     #[php(sensitive(items))]
-    pub fn array(items: &ZendHashTable) -> PhpResult<Self> {
+    pub fn array(items: &ZendHashTable) -> Result<Self, PhpException> {
         Ok(Self(Arc::new(Held::Array(self::items(items)?))))
     }
 
@@ -106,7 +106,7 @@ impl NewValue {
     ///
     /// A `TypeError` where a member is not a key and a `NewValue`.
     #[php(sensitive(members))]
-    pub fn object(members: &ZendHashTable) -> PhpResult<Self> {
+    pub fn object(members: &ZendHashTable) -> Result<Self, PhpException> {
         Ok(Self(Arc::new(Held::Object(self::members(members)?))))
     }
 
@@ -136,7 +136,11 @@ impl NewValue {
     ///
     /// A `ValueError` for an indent below 0 or a text other than `'tab'`,
     /// and a `TypeError` for one that is neither.
-    pub fn indented(&self, indent: Option<&Zval>, line_end: Option<LineEnd>) -> PhpResult<String> {
+    pub fn indented(
+        &self,
+        indent: Option<&Zval>,
+        line_end: Option<LineEnd>,
+    ) -> Result<String, PhpException> {
         let line_end = line_end.unwrap_or_default().read();
         Ok(new(&self.0).indented(indented(indent)?, line_end))
     }
@@ -147,7 +151,7 @@ impl NewValue {
 /// # Errors
 ///
 /// A `TypeError` where an item is not a `NewValue`.
-pub(super) fn items(items: &ZendHashTable) -> PhpResult<Vec<Arc<Held>>> {
+pub(super) fn items(items: &ZendHashTable) -> Result<Vec<Arc<Held>>, PhpException> {
     items.values().map(held).collect()
 }
 
@@ -157,12 +161,12 @@ pub(super) fn items(items: &ZendHashTable) -> PhpResult<Vec<Arc<Held>>> {
 /// # Errors
 ///
 /// A `TypeError` where a member is not a key and a `NewValue`.
-pub(super) fn members(members: &ZendHashTable) -> PhpResult<Vec<(String, Arc<Held>)>> {
+pub(super) fn members(members: &ZendHashTable) -> Result<Vec<(String, Arc<Held>)>, PhpException> {
     members.values().map(member).collect()
 }
 
 /// The value PHP holds in `value`, which is a `NewValue`.
-fn held(value: &Zval) -> PhpResult<Arc<Held>> {
+fn held(value: &Zval) -> Result<Arc<Held>, PhpException> {
     value
         .extract::<ClassRef<NewValue>>()
         .map(|value| Arc::clone(&value.0))
@@ -170,7 +174,7 @@ fn held(value: &Zval) -> PhpResult<Arc<Held>> {
 }
 
 /// The member PHP holds in `value`, which is `[key, NewValue]`.
-fn member(value: &Zval) -> PhpResult<(String, Arc<Held>)> {
+fn member(value: &Zval) -> Result<(String, Arc<Held>), PhpException> {
     let pair = value.array().map(|pair| {
         let mut parts = pair.values();
         (parts.next(), parts.next(), parts.next())
@@ -235,7 +239,7 @@ pub(super) enum Given {
 ///
 /// A `ValueError` for an index below 0, and a `TypeError` for a step that
 /// is neither.
-pub(super) fn path(given: &ZendHashTable) -> PhpResult<Vec<Given>> {
+pub(super) fn path(given: &ZendHashTable) -> Result<Vec<Given>, PhpException> {
     given
         .values()
         .map(|step| {
@@ -254,7 +258,7 @@ pub(super) fn path(given: &ZendHashTable) -> PhpResult<Vec<Given>> {
 /// # Errors
 ///
 /// A `ValueError` where it is below 0.
-pub(super) fn index_of(given: i64) -> PhpResult<usize> {
+pub(super) fn index_of(given: i64) -> Result<usize, PhpException> {
     count(given, "an index")
 }
 
@@ -305,7 +309,7 @@ impl Edits {
     /// overlaps one before it, which changes planned on a document never do
     /// on the text it was read from.
     #[php(sensitive(text))]
-    pub fn apply(&self, text: &str) -> PhpResult<String> {
+    pub fn apply(&self, text: &str) -> Result<String, PhpException> {
         self.0.apply(text).map_err(JsonError::thrown)
     }
 }
@@ -360,7 +364,7 @@ impl Session {
         text: BinarySlice<u8>,
         limits: Option<&Limits>,
         layout: Option<&Layout>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let options = options(limits, layout);
         let read = super::options::text(text.into(), &Limits::or_own(limits))
             .and_then(|text| lunarlight_json::Session::new(text, &options));
@@ -390,7 +394,7 @@ impl Session {
     ///
     /// As `Document::set()`, on the text as it is now.
     #[php(sensitive(value))]
-    pub fn set(&mut self, path: &ZendHashTable, value: &NewValue) -> PhpResult<()> {
+    pub fn set(&mut self, path: &ZendHashTable, value: &NewValue) -> Result<(), PhpException> {
         let path = self::path(path)?;
         let made = self.0.set(&steps(&path), &new(&value.0));
         made.map_err(JsonError::thrown)
@@ -403,7 +407,7 @@ impl Session {
     ///
     /// As `Document::put()`, on the text as it is now.
     #[php(sensitive(value))]
-    pub fn put(&mut self, path: &ZendHashTable, value: &NewValue) -> PhpResult<()> {
+    pub fn put(&mut self, path: &ZendHashTable, value: &NewValue) -> Result<(), PhpException> {
         let path = self::path(path)?;
         let made = self.0.put(&steps(&path), &new(&value.0));
         made.map_err(JsonError::thrown)
@@ -416,7 +420,12 @@ impl Session {
     ///
     /// As `Document::insert()`, on the text as it is now.
     #[php(sensitive(key, value))]
-    pub fn insert(&mut self, path: &ZendHashTable, key: &str, value: &NewValue) -> PhpResult<()> {
+    pub fn insert(
+        &mut self,
+        path: &ZendHashTable,
+        key: &str,
+        value: &NewValue,
+    ) -> Result<(), PhpException> {
         let path = self::path(path)?;
         let made = self.0.insert(&steps(&path), key, &new(&value.0));
         made.map_err(JsonError::thrown)
@@ -435,7 +444,7 @@ impl Session {
         index: i64,
         key: &str,
         value: &NewValue,
-    ) -> PhpResult<()> {
+    ) -> Result<(), PhpException> {
         let path = self::path(path)?;
         let index = index_of(index)?;
         let made = self.0.insert_at(&steps(&path), index, key, &new(&value.0));
@@ -448,7 +457,7 @@ impl Session {
     /// # Errors
     ///
     /// As `Document::remove()`, on the text as it is now.
-    pub fn remove(&mut self, path: &ZendHashTable) -> PhpResult<()> {
+    pub fn remove(&mut self, path: &ZendHashTable) -> Result<(), PhpException> {
         let path = self::path(path)?;
         self.0.remove(&steps(&path)).map_err(JsonError::thrown)
     }
@@ -460,7 +469,7 @@ impl Session {
     ///
     /// As `Document::rename()`, on the text as it is now.
     #[php(sensitive(key))]
-    pub fn rename(&mut self, path: &ZendHashTable, key: &str) -> PhpResult<()> {
+    pub fn rename(&mut self, path: &ZendHashTable, key: &str) -> Result<(), PhpException> {
         let path = self::path(path)?;
         self.0.rename(&steps(&path), key).map_err(JsonError::thrown)
     }

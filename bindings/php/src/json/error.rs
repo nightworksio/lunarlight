@@ -170,7 +170,7 @@ impl JsonError {
     /// which no build of the extension's own crate makes: it is made before
     /// it is known to be needed, as a closure for it would be code no
     /// refusal runs.
-    pub(crate) fn read(error: &Error) -> PhpResult<Self> {
+    pub(crate) fn read(error: &Error) -> Result<Self, PhpException> {
         let unknown = failure::uncased(error.kind());
         let reason = Reason::try_from(error.kind()).or(Err(unknown))?;
         Ok(Self {
@@ -193,7 +193,7 @@ impl JsonError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for JsonError {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.refusal, code))
     }
 }
@@ -291,7 +291,7 @@ impl PointerError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for PointerError {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.refusal, code))
     }
 }

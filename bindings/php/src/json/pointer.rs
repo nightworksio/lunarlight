@@ -42,7 +42,7 @@ impl Pointer {
     /// does not start with `/`, or holds a `~` followed by neither `0` nor
     /// `1`.
     #[php(sensitive(text))]
-    pub fn parse(text: &str, limits: Option<&Limits>) -> PhpResult<Self> {
+    pub fn parse(text: &str, limits: Option<&Limits>) -> Result<Self, PhpException> {
         lunarlight_json::Pointer::parse_within(text, &Limits::or_own(limits))
             .map(Self)
             .map_err(PointerError::thrown)

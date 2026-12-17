@@ -64,7 +64,7 @@ impl JsonObject {
     ///
     /// None in practice: memory for the values.
     #[php(sensitive(name))]
-    pub fn member(&self, name: &str) -> PhpResult<Zval> {
+    pub fn member(&self, name: &str) -> Result<Zval, PhpException> {
         let last = self
             .tree
             .children(self.at)
@@ -87,7 +87,7 @@ impl JsonObject {
     /// # Errors
     ///
     /// None in practice: memory for the values.
-    pub fn members(&self) -> PhpResult<Zval> {
+    pub fn members(&self) -> Result<Zval, PhpException> {
         // Each name with the member written last under it, in the order the
         // names are first written, and where in that order each name is.
         let mut last: Vec<(&str, usize)> = Vec::new();
@@ -129,7 +129,7 @@ impl JsonObject {
 /// # Errors
 ///
 /// None in practice: memory for the values.
-pub(super) fn of(tree: &Arc<Tree>, at: usize) -> PhpResult<Zval> {
+pub(super) fn of(tree: &Arc<Tree>, at: usize) -> Result<Zval, PhpException> {
     if tree.kind(at) != "array" {
         return scalar(tree, at);
     }
@@ -164,7 +164,7 @@ fn children(tree: &Tree, at: usize) -> IntoIter<usize> {
 }
 
 /// What the value at `at` says, where it is no array.
-fn scalar(tree: &Arc<Tree>, at: usize) -> PhpResult<Zval> {
+fn scalar(tree: &Arc<Tree>, at: usize) -> Result<Zval, PhpException> {
     match tree.kind(at) {
         "number" => {
             let written = tree.number(at).unwrap_or_default().to_owned();
