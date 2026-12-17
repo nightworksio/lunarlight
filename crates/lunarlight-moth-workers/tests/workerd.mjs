@@ -119,10 +119,10 @@ try {
     // answered, through waitUntil: the second request reads what the
     // first one's work wrote.
     answer = await ask("/counted");
-    check("a counter is counted before anything was written", (await answer.text()) === "written 0 refused 0 failed 0");
+    check("a counter is counted before anything was written", (await answer.text()) === "Analytics { written: Written { written: 0, refused: 0, failed: 0 }, .. }");
     await sleep(200);
     answer = await ask("/counted");
-    check("a counter's point is written to Analytics Engine", (await answer.text()) === "written 1 refused 0 failed 0");
+    check("a counter's point is written to Analytics Engine", (await answer.text()) === "Analytics { written: Written { written: 1, refused: 0, failed: 0 }, .. }");
 
     // Liveness and readiness, as a health check answers, which no cache
     // keeps; doctor's report to a bearer token of the operator's alone,

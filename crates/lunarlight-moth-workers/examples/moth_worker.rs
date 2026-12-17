@@ -183,14 +183,11 @@ mod worker {
     }
 
     /// Counts the request, and answers what came of the points written to
-    /// Analytics Engine once each request before it was answered.
+    /// Analytics Engine once each request before it was answered, as the
+    /// writer shows itself: its counts, and nothing of the dataset.
     async fn count(notes: Arc<Notes>) -> String {
         notes.counted.add(1, [("route", "/counted")]);
-        let written = notes.analytics.written();
-        format!(
-            "written {} refused {} failed {}",
-            written.written, written.refused, written.failed
-        )
+        format!("{:?}", notes.analytics)
     }
 
     async fn hello() -> &'static str {
