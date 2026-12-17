@@ -66,6 +66,8 @@ fn the_tables_a_toml_reader_takes_and_refuses_are_this_readers_too() {
         ("a = 1 #\r\n", true),
         ("a = [\r\n 1, # one\r\n 2\r\n]\r\n", true),
         ("t = {\r\n a = 1\r\n}\r\n", true),
+        ("a = [\r 1]\n", false),
+        ("a = [1,\r 2]\n", false),
         ("a = \"\"\"x\\\n\r y\"\"\"\n", false),
         ("a = \"\"\"x\\\n\r\n y\"\"\"\n", true),
         ("a = \"\"\"x\\ \r y\"\"\"\n", false),
