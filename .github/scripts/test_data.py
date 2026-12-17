@@ -43,8 +43,8 @@ class OneSet(unittest.TestCase):
         self.assertIn("    vectors/*/* | */fixtures/* | examples/ci/*) continue ;;", read(".github/scripts/line-cap.sh"))
 
     def test_the_paragraph_cap_leaves_out_the_set(self):
-        self.assertIn('LEFT_OUT = re.compile(r"^(vectors/[^/]+/|examples/ci/|', read(".github/scripts/paragraphs.py"))
-        self.assertIn('|(^|/)fixtures/")', read(".github/scripts/paragraphs.py"))
+        self.assertIn('LEFT_OUT = re.compile(r"^(?:vectors/[^/]+/|examples/ci/|', read(".github/scripts/paragraphs.py"))
+        self.assertIn('|(?:.*/)?fixtures/)")', read(".github/scripts/paragraphs.py"))
 
     def test_codeql_leaves_out_the_set(self):
         ignored = re.findall(r'^  - "([^"]+)"$', read(".github/codeql/codeql-config.yml"), re.M)

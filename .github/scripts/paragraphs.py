@@ -30,7 +30,7 @@ WIDTH = 80
 
 # The paths left out: the set every tool leaves out, the to-do lists, and
 # the licence and the code of conduct, which are other bodies' texts.
-LEFT_OUT = re.compile(r"^(vectors/[^/]+/|examples/ci/|\.docs/todo/|LICENSE\.md$|CODE_OF_CONDUCT\.md$)|(^|/)fixtures/")
+LEFT_OUT = re.compile(r"^(?:vectors/[^/]+/|examples/ci/|\.docs/todo/|LICENSE\.md$|CODE_OF_CONDUCT\.md$|(?:.*/)?fixtures/)")
 
 # A fence opens on three or more of one character, and a backtick fence's
 # info string holds no backtick, or the line is inline code. It closes on
@@ -92,83 +92,119 @@ def opened_until(line: str, ends: re.Pattern | None) -> tuple[re.Pattern | None,
     return ends, False
 
 
-def paragraphs(text: str) -> list[tuple[int, int]]:
-    """Each paragraph of prose in `text`, as the number of its first line
-    and the lines of WIDTH columns it fills."""
-    found: list[tuple[int, int]] = []
-    lines = text.splitlines()
-    # The open fence's character and length, and whether a quote holds it.
-    fence: tuple[str, int, bool] | None = None
-    # What ends the open block of HTML, where a line of its own does.
-    until = None
-    start, filled = 0, 0
-    # Whether the block the current line belongs to is no prose.
-    other = False
-    number = 0
+class Reader:
+    """The paragraphs of a text, read a line at a time: each kind of line
+    is a method of its own, and the state they share is what block the
+    line before left open."""
 
-    def close() -> None:
-        nonlocal start, filled
-        if filled:
-            found.append((start, filled))
-        start, filled = 0, 0
+    def __init__(self) -> None:
+        self.found: list[tuple[int, int]] = []
+        # The open fence's character and length, and whether a quote holds it.
+        self.fence: tuple[str, int, bool] | None = None
+        # What ends the open block of HTML, where a line of its own does.
+        self.until: re.Pattern | None = None
+        self.start, self.filled = 0, 0
+        # Whether the block the current line belongs to is no prose.
+        self.other = False
 
-    if lines and lines[0].strip() == "---":
-        ends = [at for at, line in enumerate(lines[1:], 1) if line.strip() == "---"]
-        if ends:
-            number = ends[0] + 1
-    for number, line in enumerate(lines[number:], number + 1):
-        inside = QUOTE.match(line)
-        quoted = line[inside.end():] if inside else line
-        if fence:
-            mark, length, held = fence
-            if held and not inside:
-                # The quote ends, and the fence it holds with it.
-                fence = None
-            else:
-                shut = CLOSE.match(quoted)
-                if shut and shut.group(1)[0] == mark and len(shut.group(1)) >= length:
-                    fence = None
-                continue
-        if until:
-            if until.search(quoted):
-                # The block ends on this line, and the next starts afresh.
-                until, other = None, False
-            continue
+    def close(self) -> None:
+        """Ends the paragraph being read, if one is."""
+        if self.filled:
+            self.found.append((self.start, self.filled))
+        self.start, self.filled = 0, 0
+
+    def fenced(self, quoted: str, inside: bool) -> bool:
+        """Whether the line belongs to an open fence, which it may close."""
+        if not self.fence:
+            return False
+        mark, length, held = self.fence
+        if held and not inside:
+            # The quote ends, and the fence it holds with it.
+            self.fence = None
+            return False
+        shut = CLOSE.match(quoted)
+        if shut and shut.group(1)[0] == mark and len(shut.group(1)) >= length:
+            self.fence = None
+        return True
+
+    def in_html(self, quoted: str) -> bool:
+        """Whether the line belongs to an open block of HTML."""
+        if not self.until:
+            return False
+        if self.until.search(quoted):
+            # The block ends on this line, and the next starts afresh.
+            self.until, self.other = None, False
+        return True
+
+    def between(self, quoted: str, inside: bool) -> bool:
+        """Whether the line opens a fence or is blank, either of which
+        ends the paragraph before it."""
         opened = FENCE.match(quoted)
         if opened:
-            close()
-            fence, other = (opened.group(1)[0], len(opened.group(1)), bool(inside)), False
-            continue
+            self.close()
+            self.fence, self.other = (opened.group(1)[0], len(opened.group(1)), inside), False
+            return True
         if not quoted.strip():
-            close()
-            other = False
-            continue
-        if filled == 0 and not other:
-            block, ends = html(quoted, True)
-            if block:
-                until, other = opened_until(quoted, ends)
-                continue
-            other = bool(LIST.match(quoted) or quoted.startswith(("    ", "\t", "|", "#"))
-                         or DEFINITION.match(quoted) or quoted.lstrip().startswith("|"))
-            if other:
-                continue
-            start = number
-        if other:
-            continue
+            self.close()
+            self.other = False
+            return True
+        return False
+
+    def starts(self, quoted: str, number: int) -> bool:
+        """Whether the first line of a block opens one that is no prose;
+        one that is prose starts a paragraph at `number`."""
+        if self.filled or self.other:
+            return False
+        block, ends = html(quoted, True)
+        if block:
+            self.until, self.other = opened_until(quoted, ends)
+            return True
+        self.other = bool(LIST.match(quoted) or quoted.startswith(("    ", "\t", "|", "#"))
+                          or DEFINITION.match(quoted) or quoted.lstrip().startswith("|"))
+        if not self.other:
+            self.start = number
+        return self.other
+
+    def continues(self, quoted: str) -> None:
+        """A line under a paragraph's first: more of it, or a block that
+        interrupts it."""
         block, ends = html(quoted, False)
         if block:
             # A block of HTML that starts right under a paragraph ends it.
-            close()
-            until, other = opened_until(quoted, ends)
-            continue
-        if LIST.match(quoted) or quoted.lstrip().startswith("|") or quoted.startswith("#"):
+            self.close()
+            self.until, self.other = opened_until(quoted, ends)
+        elif LIST.match(quoted) or quoted.lstrip().startswith("|") or quoted.startswith("#"):
             # A list or a table that starts right under a paragraph ends it.
-            close()
-            other = True
-            continue
-        filled += width(quoted)
-    close()
-    return found
+            self.close()
+            self.other = True
+        else:
+            self.filled += width(quoted)
+
+    def read(self, number: int, line: str) -> None:
+        """Reads the line numbered `number`."""
+        inside = QUOTE.match(line)
+        quoted = line[inside.end():] if inside else line
+        if (self.fenced(quoted, bool(inside)) or self.in_html(quoted) or self.between(quoted, bool(inside))
+                or self.starts(quoted, number) or self.other):
+            return
+        self.continues(quoted)
+
+
+def paragraphs(text: str) -> list[tuple[int, int]]:
+    """Each paragraph of prose in `text`, as the number of its first line
+    and the lines of WIDTH columns it fills."""
+    lines = text.splitlines()
+    # The front matter, between a first line of `---` and the next.
+    skipped = 0
+    if lines and lines[0].strip() == "---":
+        ends = [at for at, line in enumerate(lines[1:], 1) if line.strip() == "---"]
+        if ends:
+            skipped = ends[0] + 1
+    reader = Reader()
+    for number, line in enumerate(lines[skipped:], skipped + 1):
+        reader.read(number, line)
+    reader.close()
+    return reader.found
 
 
 def tracked() -> list[str]:
