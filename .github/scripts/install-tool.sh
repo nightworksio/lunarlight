@@ -50,6 +50,8 @@ os="$(tr '[:upper:]' '[:lower:]' <<<"$os")"
 case "$arch" in
   arm64) arch=aarch64 ;;
   amd64) arch=x86_64 ;;
+  # Any other machine is named as Linux names it already.
+  *) ;;
 esac
 platform="${os}-${arch}"
 if [[ "$platform" != linux-x86_64 ]]; then
