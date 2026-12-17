@@ -320,7 +320,8 @@ fn a_table_is_reached_in_its_region_s_partition_or_at_its_endpoint() {
         let refused = opened(table(Some(endpoint)));
         assert_eq!(refused, Err(StoreError::refused(unreachable)), "{endpoint}");
     }
-    let unnamed = "a region or a service is not named with ASCII letters, digits and `-` alone";
+    // The sentence is `aws`'s, which says how AWS names a region.
+    let unnamed = lunarlight_aws::Error::Name;
     for endpoint in [None, Some("http://localhost:8000")] {
         let elsewhere = Table {
             region: "x@evil.example/".to_owned(),
