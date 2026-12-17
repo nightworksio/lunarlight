@@ -41,53 +41,70 @@ Beside `rules` there is one of these, which says what is redacted:
 | `pieces` | A text in the pieces a stream receives. `longest_line` may stand beside it, in bytes. | `text`, all that the stream answers put together, and the `report`. |
 | `lines` | Ordinary lines, each a text of its own. | The lines that came out different: none. |
 
-A name is shown where it is 1 to 64 bytes of ASCII letters, digits, `-`,
-`.` and `_`, which `tables.json` holds as `LONGEST_SHOWN_NAME` and
+A name is shown where it is 1 to 64 bytes of ASCII letters, digits, `-`, `.`
+and `_`, which `tables.json` holds as `LONGEST_SHOWN_NAME` and
 `SHOWN_NAME_SIGNS`. A known value of any other name, or of none, is written
-as the marker. Where matches overlap, their one marker names them only where
-every known value among them has the one name that is shown; what a key or a
-shape takes with them does not change that. A line left after the last
-reading is the marker. A named marker already in the text is a wall, as the
-marker is, and where a marker of one's own shares text with one, the two are
-one wall.
+as the marker.
+
+Where matches overlap, their one marker names them only where every known
+value among them has the one name that is shown; what a key or a shape takes
+with them does not change that. A line left after the last reading is the
+marker. A named marker already in the text is a wall, as the marker is, and
+where a marker of one's own shares text with one, the two are one wall.
 
 A reference is left where `references` is given. It is a name under one
 of its keys, in each way a key is read in text (`secret = "NAME"`,
 `secret: NAME`, `<secret>NAME</secret>`, `--secret NAME`) and in a
-`value`, or a marker `[REDACTED:NAME]` with such a name. A name is words
-joined by `_`, beginning with a capital, at most 64 bytes, which
-`tables.json` holds as `LONGEST_REFERENCE`: each word is capitals with
+`value`, or a marker `[REDACTED:NAME]` with such a name.
+
+A name is words joined by `_`, beginning with a capital, at most 64 bytes,
+which `tables.json` holds as `MOST_BYTES`. Each word is capitals with
 digits after them or none, or digits alone, and at most 15 bytes long,
-held as `LONGEST_WORD`. Only what a key or a shape takes is left: a known
-value is removed within a reference too. A marker is left only where it
-stands alone (below), and with it a scheme of `ONE_WORD` before it, in any
-case, with spaces or tabs between: what a key or a shape takes is left
-where it lies within those. In a `value`, a text under a key is left whole
-where it is a name under one of `references`, a value handed, or a marker
-that names a secret, with a scheme before it or none.
+held as `MOST_WORD_BYTES`. A `reference` vector (below) asks whether a text
+is such a name.
+
+Only what a key or a shape takes is left: a known value is removed within a
+reference too. A marker is left only where it stands alone (below), and with
+it a scheme of `ONE_WORD` before it, in any case, with spaces or tabs
+between: what a key or a shape takes is left where it lies within those.
+
+In a `value`, a text under a key is left whole where it is a name under one
+of `references`, a value handed, or a marker that names a secret, with a
+scheme before it or none.
 
 A value handed is found as it is written, and stands alone where the byte
 before it is none of the ASCII letters and digits and `GLUED`, and the one
-after it none of those and `GLUED_AFTER`. Whatever a known value, a key or
-a shape takes that lies within it, or within it and a scheme before it, is
-left. A blank value and one that holds `\n` or `\r` is left out. With a
-value handed, a stream holds back the line that has not ended, as with keys
-or shapes.
+after it none of those and `GLUED_AFTER`. Whatever a known value, a key or a
+shape takes that lies within it, or within it and a scheme before it, is
+left. A blank value and one that holds `\n` or `\r` is left out.
+
+With a value handed, a stream holds back the line that has not ended, as
+with keys or shapes.
 
 What follows a quoted key, `"key":` or `'key' =>`, is read as JSON
 writes it. `true`, `false` and `null` there hold no credential and are
-left, which `tables.json` holds as `LITERALS`. A number as JSON writes one,
-held as `NUMBER`, and a list or an object whose bracket closes on its line
-go as the marker between the quote that closes the key, with the
-backslashes before that quote: `"pin":1234` is
-`"pin":"[REDACTED]"`, and `{\"pin\":1}` within a string is
-`{\"pin\":\"[REDACTED]\"}`. After a key that no quote closes, as
-`[pin] =>`, and after one that is not quoted, as `password: 1234` in a log
-line, the marker is written as it is, and so is the marker of a list or
-an object that does not close on its line. It is quoted only where it
-stands for the value alone, and in `taken` it stands for the whole value. A
-stream holds a line until it ends, up to `longest_line`, so a cut within a
-list changes nothing; a longer line is one marker, as any is.
+left, which `tables.json` holds as `LITERALS`.
+
+A number as JSON writes one, held as `NUMBER`, and a list or an object
+whose bracket closes on its line go as the marker between the quote that
+closes the key: `"pin":1234` is `"pin":"[REDACTED]"`. That quote is the
+last one before the separator, so `{"'pin'":1}` is `{"'pin'":"[REDACTED]"}`.
+
+The quote keeps the backslashes that escape it, 1 within one string, 3
+within two, 7 within three: `{\"pin\":1}` is `{\"pin\":\"[REDACTED]\"}`.
+Backslashes beyond those belong to the name, so `{"pin\\":1}` is
+`{"pin\\":"[REDACTED]"}`. A list that does not close ends before the quote
+that ends the string the JSON is written in, as that key quote says.
+
+After a key that no quote closes, as `[pin] =>`, and after one that is
+not quoted, as `password: 1234` in a log line, the marker is written as it
+is. So is the marker of a list or an object that does not close on its
+line.
+
+The marker is quoted only where it stands for the value alone, and in
+`taken` it stands for the whole value. A stream holds a line until it ends,
+up to `longest_line`, so a cut within a list changes nothing; a longer line
+is one marker, as any is.
 
 A `report` is an object of the rules that fired and how often. Its rules are
 in the order of their names, by their bytes of UTF-8, and a vector writes them
@@ -95,13 +112,14 @@ in that order.
 
 A `nested` is `{ "levels", "within", "value" }`, and for some `under`. It
 stands for `value` with `levels` containers around it: where `within` is
-`list` each is a list of one item, `[…]`, and where it is `object` each is an
-object of the one field `a`, `{"a": …}`. Where `under` names a key, all of
-that is the one field of an object, under that key. The answer is described
-the same way: after the object of `under`, `levels` counts the containers of
-that kind that hold one another, and `value` is what the innermost holds.
-It is described because a JSON reader bounds how deep it reads, mostly
-below the depth these vectors are about.
+`list` each is a list of one item, `[…]`, and where it is `object` each is
+an object of the one field `a`, `{"a": …}`. Where `under` names a key, all
+of that is the one field of an object, under that key.
+
+The answer is described the same way: after the object of `under`, `levels`
+counts the containers of that kind that hold one another, and `value` is
+what the innermost holds. It is described because a JSON reader bounds how
+deep it reads, mostly below the depth these vectors are about.
 
 A value is read 256 lists and objects deep. A list or an object with 256
 around it is replaced by the marker whole, without being read, and counts
@@ -112,39 +130,44 @@ looked at. The vectors in `depth/` hold the bound and one past it.
 A `repeated` is `{ "times", "value" }`. It stands for a list of `times`
 items, each of them `value`. Where a language can hold one list or object in
 many places, a runner makes the items one and the same `value`, which is how
-a value comes to be read more often than it is held. The answer is described
-the same way: `times` is how many items the list has, which are all equal,
-and `value` is one of them. It is described because written out it is
-megabytes of JSON.
+a value comes to be read more often than it is held.
+
+The answer is described the same way: `times` is how many items the list
+has, which are all equal, and `value` is one of them. It is described
+because written out it is megabytes of JSON.
 
 No more than 1 000 000 values of one value are read, and one that holds more
 is refused as `too_many`. A value counts each time it is read: the value
 itself, every item of a list that is read and what is under every field of
 an object that is read, a text, a number, a boolean and a null as much as a
 list or an object. One list or object held in many places counts in each.
+
 What a key removes is not read and does not count, and neither does what is
 in a list or an object 256 deep. The vectors in `size/` hold the bound and
 one past it.
 
 A shape with a `checksum` fires only where what its pattern finds starts
-with a value that holds to it, and what is removed is that value. `iban` is
-an IBAN in capitals, written electronically or in groups of four with a
-space between them, as long as `ident`'s table `IBAN_LENGTHS` says for its
-country, with two digits for its check digits and 1 left over modulo 97, and
-followed by a space or by nothing. Check digits of `00`, `01` and `99`,
-which no bank gives out and `ident` refuses, are removed where the sum
-holds, as `97`, `98` and `02` are. `bsn` is nine digits, not all of them
-zero, that pass the 11-test.
+with a value that holds to it, and what is removed is that value.
+
+`iban` is an IBAN in capitals, written electronically or in groups of four
+with a space between them, as long as `ident`'s table `IBAN_LENGTHS` says
+for its country, with two digits for its check digits and 1 left over modulo
+97, and followed by a space or by nothing.
+
+Check digits of `00`, `01` and `99`, which no bank gives out and `ident`
+refuses, are removed where the sum holds, as `97`, `98` and `02` are. `bsn`
+is nine digits, not all of them zero, that pass the 11-test.
 
 A shape of `after` removes the segment that begins right after the prefix:
 the run of ASCII letters and digits, `-`, `.`, `_`, `~`, `!`, `$`, `*`, `+`,
 `=`, `:`, `@`, and `%` with two hexadecimal digits other than `%2F` and
-`%2f`, that follows it. A `/` of the prefix also matches `\/`,
-as JSON may write one, and `%2F` and `%2f`, as a URL in a query writes one.
+`%2f`, that follows it. A `/` of the prefix also matches `\/`, as JSON may
+write one, and `%2F` and `%2f`, as a URL in a query writes one.
+
 The rest of the prefix matches as it is written, case and all. A prefix that
-is empty, holds a space, a control or a character past ASCII, or is too
-long to read as a pattern, is refused as `pattern`. The shapes that ship
-find the `/` of a URL's path the same three ways.
+is empty, holds a space, a control or a character past ASCII, or is too long
+to read as a pattern, is refused as `pattern`. The shapes that ship find the
+`/` of a URL's path the same three ways.
 
 The errors are the kinds a redactor is refused with, `marker` and `pattern`,
 and the kind a value is refused with, `too_many`.
@@ -157,7 +180,7 @@ handed one: a PHP string may hold any bytes, and a JavaScript string half of a
 pair of surrogates. No vector holds one, because a vector is JSON, which is
 read as UTF-8, and the Rust marker is a `&str`, which cannot be anything else.
 
-## Spellings, the gate, matching by shape and learned values
+## Spellings, references, the gate, matching by shape and learned values
 
 A vector may instead hold one of these, beside `rules` where it says so.
 
@@ -182,6 +205,12 @@ Each lists a text once, the first time it comes, in this order: as written,
   U+007F and not a letter past ASCII.
 - The case is changed for `A` to `Z` and `a` to `z` alone.
 
+### `reference`
+
+A text. `expect.ok` is `is`, whether the text is the name of a secret that
+is left as a reference, as `is_reference` answers it in every language. A
+text is read as its UTF-8, so a letter past ASCII is never one.
+
 ### `gate`
 
 A list of secrets, and one of:
@@ -193,14 +222,18 @@ A list of secrets, and one of:
 | `redacted` | A text, redacted by `rules` first. | `ok`: `text`, as redacted, or the error `leak`. |
 
 A blank secret is left out. The gate reads the text as it is, and in each of
-these readings, and each reading again, three deep: JSON's escapes
-(`\u` and four digits, `\n`, `\r`, `\t`, and any other sign after `\` as
-itself); `%` and two digits; XML's `&amp;`, `&lt;`, `&gt;`, `&quot;`,
-`&apos;` and a numbered character; `+` as a space; the runs of Base64 in
-either alphabet, line breaks left out, of at least the shortest secret's
-length, from each of their first four characters; and the runs of
-hexadecimal digits of at least that length, from each of their first two. A reading
-that is the text again is not read.
+these readings, and each reading again, three deep. A reading that is the
+text again is not read.
+
+- JSON's escapes: `\u` and four digits, `\n`, `\r`, `\t`, and any other
+  sign after `\` as itself.
+- `%` and two digits.
+- XML's `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and a numbered character.
+- `+` as a space.
+- The runs of Base64 in either alphabet, line breaks left out, of at least
+  the shortest secret's length, from each of their first four characters.
+- The runs of hexadecimal digits of at least that length, from each of their
+  first two.
 
 ### `alike`
 
@@ -214,13 +247,16 @@ may be keyed by the very token it is about.
 `fresh` says which texts are held to their shape alone: `uuids`, `moments`
 (each `true` where left out) and `hex`, a list of the lengths of runs of
 hexadecimal digits (`[32]` where left out). Without `fresh` all three are.
+
 A UUID is 8, 4, 4, 4 and 12 hexadecimal digits with `-` between; a moment is
-RFC 3339's `date-time`, `T` and `Z` in either case, a day in the calendar and
-a second up to 60. Two texts are alike where they are equal, of one shape, or
-both hold a JSON list or object, whose documents are alike. Numbers are alike
-where they are the same number (`1` and `1.0`). An object's names are
-compared in the order of their bytes of UTF-8, both objects' names together,
-and a list's items in their order, then the first one the shorter lacks.
+RFC 3339's `date-time`, `T` and `Z` in either case, a day in the calendar
+and a second up to 60. Two texts are alike where they are equal, of one
+shape, or both hold a JSON list or object, whose documents are alike.
+Numbers are alike where they are the same number (`1` and `1.0`).
+
+An object's names are compared in the order of their bytes of UTF-8, both
+objects' names together, and a list's items in their order, then the first
+one the shorter lacks.
 
 ### `learned`
 
