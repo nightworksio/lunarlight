@@ -1,6 +1,6 @@
 use super::*;
 use crate::Redactor;
-use crate::testing::{joined, known, pairs};
+use crate::testing::{joined, known, pairs, taken};
 
 fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
     Rules::new("[X]", &known(values), false, Keys::none(), shapes, None).unwrap()
@@ -308,11 +308,6 @@ fn answered(redactor: &Redactor, text: &str) -> String {
         assert_eq!(String::from_utf8(out).unwrap(), once, "{text} cut at {cut}");
     }
     once
-}
-
-fn taken(redactor: &Redactor, text: &str) -> Vec<String> {
-    let taken = redactor.taken(text).into_iter();
-    taken.map(|secret| secret.expose().clone()).collect()
 }
 
 #[test]

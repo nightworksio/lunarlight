@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::rules::READINGS;
-use crate::testing::{joined, known, looks, pairs};
+use crate::testing::{joined, known, looks, pairs, taken};
 
 fn standard() -> Redactor {
     Redactor::builder().build().unwrap()
@@ -596,11 +596,6 @@ fn the_marker_a_refusal_leaves_is_read_as_any_text() {
     assert_eq!(redactor.value(&mut value), Err(TooMany));
     assert_eq!(redactor.value(&mut value), Ok(()));
     assert_eq!(value, json!("[REDACTED]"));
-}
-
-fn taken(redactor: &Redactor, text: &str) -> Vec<String> {
-    let taken = redactor.taken(text).into_iter();
-    taken.map(|secret| secret.expose().clone()).collect()
 }
 
 #[test]

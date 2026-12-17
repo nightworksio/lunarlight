@@ -4,6 +4,8 @@ use std::cell::Cell;
 
 use lunarlight_secret::Secret;
 
+use crate::Redactor;
+
 /// `text` without its seams.
 ///
 /// A test needs text with the shape of a credential, and a scanner that never
@@ -11,6 +13,12 @@ use lunarlight_secret::Secret;
 /// the vectors, and put together here.
 pub(crate) fn joined(text: &str) -> String {
     text.replace("<>", "")
+}
+
+/// What each marker `redactor` writes in `text` stands for, as texts.
+pub(crate) fn taken(redactor: &Redactor, text: &str) -> Vec<String> {
+    let taken = redactor.taken(text).into_iter();
+    taken.map(|secret| secret.expose().clone()).collect()
 }
 
 /// Known values without names.
