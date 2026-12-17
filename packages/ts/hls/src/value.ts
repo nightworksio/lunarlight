@@ -138,7 +138,7 @@ export function quotable(text: string): boolean {
 
 /** `text` as a decimal integer of RFC 8216 §4.2. */
 export function integer(text: string | undefined): bigint | undefined {
-    if (text === undefined || text.length > MOST_DIGITS || !/^[0-9]+$/u.test(text)) {
+    if (text === undefined || text.length > MOST_DIGITS || !/^\d+$/u.test(text)) {
         return undefined;
     }
     const read = BigInt(text);
@@ -147,7 +147,5 @@ export function integer(text: string | undefined): bigint | undefined {
 
 /** `text` as a decimal floating-point number of RFC 8216 §4.2. */
 export function float(text: string | undefined): number | undefined {
-    return text !== undefined && /^(?:[0-9]+\.?[0-9]*|\.[0-9]+)$/u.test(text)
-        ? Number(text)
-        : undefined;
+    return text !== undefined && /^(?:\d+(?:\.\d*)?|\.\d+)$/u.test(text) ? Number(text) : undefined;
 }
