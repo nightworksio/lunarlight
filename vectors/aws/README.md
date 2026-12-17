@@ -4,9 +4,8 @@ What the `input` and the `expect` of a vector in this directory hold. The
 format around them is in [`vectors/README.md`](../README.md).
 
 `input` has one key that says what is asked. The cases of `sign/`,
-`presign/`, `preview/`, `endpoint/` and `configured/` ask what the
-directory is named;
-`secrets/request/` asks `secret_request`, `secrets/answer/`
+`presign/`, `preview/`, `endpoint/` and `configured/` ask what the directory
+is named; `secrets/request/` asks `secret_request`, `secrets/answer/`
 `secret_answer`, `secrets/values/` `secret_values`, `lambda/request/`
 `lambda_request`, `lambda/response/` `lambda_response`, `s3/request/`
 `s3_request` and `s3/answer/` `s3_answer`.
@@ -67,13 +66,14 @@ Every key of `sign` but `credentials`, and three more:
 | `expires`, `hash` | As in `presign`, where the URL is presigned; both or neither. |
 
 The request's headers are its own, each plain. `expect.ok` holds `method`,
-`url` and `headers`: the request as `sign` or `presign` writes it, with
-the key's id, the session token and the signature each empty. In `sign`'s
+`url` and `headers`: the request as `sign` or `presign` writes it, with the
+key's id, the session token and the signature each empty. In `sign`'s
 `Authorization` that is `Credential=/<scope>` and `Signature=` with nothing
 after it; in a presigned URL, `X-Amz-Credential=%2F<scope>`,
-`X-Amz-Security-Token=` and `X-Amz-Signature=`. Everything else is as
-`sign` and `presign` write it, so each case is one of theirs with its
-credentials taken out.
+`X-Amz-Security-Token=` and `X-Amz-Signature=`.
+
+Everything else is as `sign` and `presign` write it, so each case is one of
+theirs with its credentials taken out.
 
 The kinds are those of `sign`, and of `presign` where the URL is
 presigned.
@@ -81,14 +81,15 @@ presigned.
 ## `endpoint`: where a service is reached
 
 `prefix`, the first label of the service's host; `region`; and `given`, a
-base URL, where one is. `expect.ok` is the base URL: `given` without a `/` at
-its end, or `https://<prefix>.<region>.<suffix>` with the DNS suffix of the
-region's partition. The kinds are `bad_name` and `bad_url`. A given URL is
-read as the `http` vectors read a base with plain HTTP allowed, byte by
-byte and kept as written: it is `bad_url` where it is not `https://` or
-`http://` in lower case followed by a host, holds a byte that is not
-printable ASCII, or has a login, even an empty one, a port that is not
-digits or is past 65535, a query or a fragment. The host is not read
+base URL, where one is. `expect.ok` is the base URL: `given` without a `/`
+at its end, or `https://<prefix>.<region>.<suffix>` with the DNS suffix of
+the region's partition. The kinds are `bad_name` and `bad_url`.
+
+A given URL is read as the `http` vectors read a base with plain HTTP
+allowed, byte by byte and kept as written: it is `bad_url` where it is not
+`https://` or `http://` in lower case followed by a host, holds a byte that
+is not printable ASCII, or has a login, even an empty one, a port that is
+not digits or is past 65535, a query or a fragment. The host is not read
 further.
 
 ## `configured`: the endpoint the variables name
@@ -124,21 +125,27 @@ stage empty or longer than 256, which is checked first, and those of
 
 `status` and `body`, the body as text, or `null` where it was longer than
 was read, beside `most_bytes`, the most bytes of it that were read.
-`expect.ok` holds `arn`, `name`,
-`version_id`, `version_stages` (a list, empty where there is none), `text`,
-the `SecretString`, and `binary_base64`, the `SecretBinary` written again in
-base64 with padding, each `null` where the answer has none. A member that is
-`null` is one the answer does not have.
+`expect.ok` holds `arn`, `name`, `version_id`, `version_stages` (a list,
+empty where there is none), `text`, the `SecretString`, and `binary_base64`,
+the `SecretBinary` written again in base64 with padding, each `null` where
+the answer has none.
 
-The kinds are `refused`, for a status that is no success, whatever the
-body; `malformed`, for a body that is no JSON object, names a member twice at
+A member that is `null` is one the answer does not have.
+
+The kinds are `refused`, `malformed` and `too_long`. `refused` is for a
+status that is no success, whatever the body.
+
+`malformed` is for a body that is no JSON object, names a member twice at
 any depth, holds `ARN`, `Name`, `VersionId`, `SecretString` or
-`SecretBinary` as anything but a string or `VersionStages` as anything but
-a list of strings, a `SecretBinary` that is not base64, or neither value;
-every other member, such as `CreatedDate`, is passed over;
-and `too_long`, for a body longer than was read or than 512 KiB, with
-`most_bytes` beside it: the least of the two, the limit that held. No case
-holds a body longer than 512 KiB, as it would be a file of that size.
+`SecretBinary` as anything but a string or `VersionStages` as anything but a
+list of strings, a `SecretBinary` that is not base64, or neither value.
+Every other member, such as `CreatedDate`, is passed over.
+
+`too_long` is for a body longer than was read or than 512 KiB, with
+`most_bytes` beside it: the least of the two, the limit that held.
+
+No case holds a body longer than 512 KiB, as it would be a file of that
+size.
 
 ## `secret_values`: the named values a secret holds
 
@@ -174,11 +181,13 @@ again gives the same answer.
 
 The kinds are `too_large`, for an event longer than the limits' bytes;
 `unreadable`, for one that is not UTF-8 or not JSON; `too_deep`; `repeated`,
-for a member named twice at any depth; `not_http`, for one that is no object
-with `version` `2.0` and a `requestContext.http.method` that is a string;
-and `malformed`, for a member of another type than Lambda writes, a method
-that is not capital ASCII letters, a source that is no IP address, or a body
-said to be base64 that is not.
+for a member named twice at any depth; and `not_http`, for one that is no
+object with `version` `2.0` and a `requestContext.http.method` that is a
+string.
+
+The last is `malformed`, for a member of another type than Lambda writes, a
+method that is not capital ASCII letters, a source that is no IP address, or
+a body said to be base64 that is not.
 
 ## `lambda_response`: a response written as payload 2.0
 
@@ -202,15 +211,17 @@ The kind is `bad_status`, for a status below 100 or past 599.
 | `body` | For `put`, what the object is to hold, as text. |
 
 The request is not signed: it is signed as any other, under S3's rules.
+
 `expect.ok` holds `method`; `url`, the endpoint, `/`, the bucket, `/`, and
-the key with each byte that is not unreserved written as `%` and two
-capital hexadecimal digits, each `/` kept; `headers`, `Content-Type:
-application/octet-stream` for `put` and none otherwise; `body`, the body
-as text, empty but for `put`; `sealed`, whether the body is shown by its
-length alone, as `put`'s is; `most`, the most bytes of the answer read,
-8192 or `get`'s `most` where that is more; and `repeatable`, whether it
-is said to be sent again where it went unanswered, as `put` and `delete`
-are.
+the key with each byte that is not unreserved written as `%` and two capital
+hexadecimal digits, each `/` kept; `headers`,
+`Content-Type: application/octet-stream` for `put` and none otherwise; and
+`body`, the body as text, empty but for `put`.
+
+Beside them are `sealed`, whether the body is shown by its length alone, as
+`put`'s is; `most`, the most bytes of the answer read, 8192 or `get`'s
+`most` where that is more; and `repeatable`, whether it is said to be sent
+again where it went unanswered, as `put` and `delete` are.
 
 The kinds are those of `endpoint`, which is read first; then
 `bad_bucket`, for a bucket's name that is not 3 to 63 bytes of lower-case
@@ -248,14 +259,17 @@ limit of its own, so its case's `most` is the one that held.
 
 `sign/suite/` is the Signature Version 4 test suite AWS publishes, from
 [awslabs/aws-c-auth](https://github.com/awslabs/aws-c-auth/tree/3281f8692e6fd10562c4585a4dded5c16b322698/tests/aws-signing-test-suite/v4),
-under the Apache License 2.0, whose text and notice are beside it. Each case
-is its `request.txt` and `context.json` as an input, with the URL made of its
-`Host` header and request line, and its header-signed results as the answer.
-The suite escapes a path once, so its cases do. Every case of the suite is
-taken, the two that sign a session token, `get-vanilla-with-session-token`
-and `post-sts-header-before`, among them. Whole, each token reads as a
-credential to a scanner of secrets, and gitleaks (`.gitleaks.toml`) leaves
-these cases out as it leaves out every vector.
+under the Apache License 2.0, whose text and notice are beside it.
+
+Each case is its `request.txt` and `context.json` as an input, with the URL
+made of its `Host` header and request line, and its header-signed results as
+the answer. The suite escapes a path once, so its cases do. Every case of
+the suite is taken, the two that sign a session token,
+`get-vanilla-with-session-token` and `post-sts-header-before`, among them.
+
+Whole, each token reads as a credential to a scanner of secrets, and
+gitleaks (`.gitleaks.toml`) leaves these cases out as it leaves out every
+vector.
 
 `presign/suite/` is the same suite's presigned, query-string results for the
 same cases, under the same licence, written by `convert.py` beside them from
@@ -277,12 +291,14 @@ the reference of `GetSecretValue`, in the *AWS Secrets Manager API
 Reference*; `secrets/values/rds-postgres`, `documentdb` and
 `active-directory-keytab` are the forms *JSON structure of AWS Secrets
 Manager secrets*, in its user guide, gives a secret.
+
 The error documents of `s3/answer/` are written as the *Error responses*
 page of the *Amazon S3 API Reference* writes one.
+
 `lambda/request/function-url-documented` is the request payload of *Invoking
-Lambda function URLs*, in the *AWS Lambda Developer Guide*, as it is
-written there, and `lambda/request/http-api-documented` that of payload 2.0
-in *Create AWS Lambda proxy integrations for HTTP APIs*, in the *Amazon API
+Lambda function URLs*, in the *AWS Lambda Developer Guide*, as it is written
+there, and `lambda/request/http-api-documented` that of payload 2.0 in
+*Create AWS Lambda proxy integrations for HTTP APIs*, in the *Amazon API
 Gateway Developer Guide*; `lambda/response/documented-cookies` is the
 response with cookies of the first.
 
