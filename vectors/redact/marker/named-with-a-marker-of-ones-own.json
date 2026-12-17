@@ -1,0 +1,35 @@
+{
+  "component": "redact",
+  "case": "marker/named-with-a-marker-of-ones-own",
+  "input": {
+    "rules": {
+      "marker": "<gone>",
+      "named_known": true,
+      "keys": {
+        "named": [
+          "pin"
+        ]
+      },
+      "known": [
+        {
+          "name": "VAULT",
+          "value": "swordfish"
+        },
+        {
+          "value": "marlin"
+        }
+      ]
+    },
+    "text": "swordfish marlin pin=4"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED:VAULT] <gone> pin=<gone>",
+      "report": {
+        "key:pin": 1,
+        "known": 1,
+        "known:VAULT": 1
+      }
+    }
+  }
+}
