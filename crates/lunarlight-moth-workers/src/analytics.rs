@@ -31,7 +31,7 @@
 
 use std::fmt;
 
-use lunarlight_trace::{Attribute, Data, Metric, Number, Temporality, Value};
+use lunarlight_trace::{Attribute, Metric, Temporality};
 
 /// The most bytes of a data point's index.
 pub const MOST_INDEX: usize = 96;
@@ -116,12 +116,6 @@ pub enum Unwritable {
         /// The metric's name.
         metric: String,
     },
-    /// The metric, or an attribute's value, is of a kind this crate does
-    /// not know how to write.
-    Shape {
-        /// The metric's name.
-        metric: String,
-    },
 }
 
 impl Unwritable {
@@ -135,7 +129,6 @@ impl Unwritable {
             Self::BlobsTooLong { .. } => "blobs_too_long",
             Self::TooManyDoubles { .. } => "too_many_doubles",
             Self::Key { .. } => "key",
-            Self::Shape { .. } => "shape",
         }
     }
 
@@ -148,8 +141,7 @@ impl Unwritable {
             | Self::TooManyBlobs { metric }
             | Self::BlobsTooLong { metric }
             | Self::TooManyDoubles { metric }
-            | Self::Key { metric }
-            | Self::Shape { metric } => metric,
+            | Self::Key { metric } => metric,
         }
     }
 }
@@ -167,7 +159,6 @@ impl fmt::Display for Unwritable {
                 "a point is more than 20 doubles, as a histogram of more than 17 bounds is"
             }
             Self::Key { .. } => "an attribute's key holds `=`",
-            Self::Shape { .. } => "it is of a kind no data point is written of",
         };
         write!(
             f,
@@ -218,39 +209,36 @@ pub fn data_points(metric: &Metric) -> Result<Vec<DataPoint>, Unwritable> {
             doubles,
         })
     };
-    match metric.data() {
-        Data::Sum {
-            temporality: Temporality::Delta,
-            points,
-            ..
-        } => points
-            .iter()
-            .map(|counted| {
-                let value = match counted.value() {
-                    Number::Int(value) => double(&value),
-                    Number::Double(value) => value,
-                    _ => return Err(refused(|metric| Unwritable::Shape { metric })),
-                };
-                point(counted.attributes(), vec![value])
-            })
-            .collect(),
-        Data::Histogram {
-            temporality: Temporality::Delta,
-            points,
-        } => points
-            .iter()
-            .map(|counted| {
-                let held = counted.counted();
-                let doubles = [double(&held.count), held.sum]
-                    .into_iter()
-                    .chain(held.buckets.iter().map(double))
-                    .collect();
-                point(counted.attributes(), doubles)
-            })
-            .collect(),
-        Data::Sum { .. } | Data::Histogram { .. } => Err(cumulative()),
-        _ => Err(refused(|metric| Unwritable::Shape { metric })),
-    }
+    let delta = |temporality: Temporality| {
+        if temporality == Temporality::Delta {
+            Ok(())
+        } else {
+            Err(cumulative())
+        }
+    };
+    metric.data().read(
+        |temporality, _, points| {
+            delta(temporality)?;
+            points
+                .iter()
+                .map(|counted| point(counted.attributes(), vec![counted.value().as_f64()]))
+                .collect()
+        },
+        |temporality, points| {
+            delta(temporality)?;
+            points
+                .iter()
+                .map(|counted| {
+                    let held = counted.counted();
+                    let doubles = [double(&held.count), held.sum]
+                        .into_iter()
+                        .chain(held.buckets.iter().map(double))
+                        .collect();
+                    point(counted.attributes(), doubles)
+                })
+                .collect()
+        },
+    )
 }
 
 /// What one invocation writes of a meter's metrics, and what it refuses.
@@ -330,9 +318,7 @@ fn blobs(name: &str, attributes: &[Attribute]) -> Result<Vec<String>, Unwritable
         if attribute.key().contains('=') {
             return Err(refused(|metric| Unwritable::Key { metric }));
         }
-        let value = text(attribute.value())
-            .ok_or_else(|| refused(|metric| Unwritable::Shape { metric }))?;
-        let blob = format!("{}={value}", attribute.key());
+        let blob = format!("{}={}", attribute.key(), attribute.value().text());
         bytes = bytes.saturating_add(blob.len());
         if bytes > MOST_BLOB_BYTES {
             return Err(refused(|metric| Unwritable::BlobsTooLong { metric }));
@@ -340,25 +326,6 @@ fn blobs(name: &str, attributes: &[Attribute]) -> Result<Vec<String>, Unwritable
         written.push(blob);
     }
     Ok(written)
-}
-
-/// `value` as a blob writes it, or `None` for a kind it does not know.
-fn text(value: &Value) -> Option<String> {
-    Some(match value {
-        Value::Text(text) => text.clone(),
-        Value::Bool(value) => value.to_string(),
-        Value::Int(value) => value.to_string(),
-        Value::Double(value) => lunarlight_json::number(*value).unwrap_or_else(|| {
-            if value.is_nan() {
-                "NaN".to_owned()
-            } else if value.is_sign_negative() {
-                "-Infinity".to_owned()
-            } else {
-                "Infinity".to_owned()
-            }
-        }),
-        _ => return None,
-    })
 }
 
 #[cfg(test)]

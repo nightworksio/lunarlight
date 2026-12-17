@@ -1,7 +1,8 @@
 use lunarlight_redact::Redactor;
 use lunarlight_testkit::FakeClock;
 use lunarlight_trace::{
-    Counted, HistogramPoint, Limits, Metering, NumberPoint, SECONDS_BOUNDS, Temporality,
+    Counted, Data, HistogramPoint, Limits, Metering, Number, NumberPoint, SECONDS_BOUNDS,
+    Temporality, Value,
 };
 
 use super::*;
@@ -240,14 +241,13 @@ fn attributes_past_the_bytes_a_data_point_holds_are_refused() {
 
 #[test]
 fn each_refusal_names_its_metric_and_its_kind() {
-    let made: [fn(String) -> Unwritable; 7] = [
+    let made: [fn(String) -> Unwritable; 6] = [
         |metric| Unwritable::Cumulative { metric },
         |metric| Unwritable::IndexTooLong { metric },
         |metric| Unwritable::TooManyBlobs { metric },
         |metric| Unwritable::BlobsTooLong { metric },
         |metric| Unwritable::TooManyDoubles { metric },
         |metric| Unwritable::Key { metric },
-        |metric| Unwritable::Shape { metric },
     ];
     let kinds: Vec<&str> = made
         .iter()
@@ -270,8 +270,7 @@ fn each_refusal_names_its_metric_and_its_kind() {
             "too_many_blobs",
             "blobs_too_long",
             "too_many_doubles",
-            "key",
-            "shape"
+            "key"
         ]
     );
 }
