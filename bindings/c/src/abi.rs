@@ -154,15 +154,21 @@ fn inside() -> bool {
 /// of the process to the hook that was there before it, so code beside the
 /// library is told of its panics as it would be without it.
 fn hooked() {
-    HOOKED.call_once(|| {
-        let before = panic::take_hook();
-        panic::set_hook(Box::new(move |info| {
-            if !inside() {
-                before(info);
-            }
-        }));
-    });
+    HOOKED.call_once(|| panic::set_hook(quiet(panic::take_hook())));
 }
+
+/// A hook that hands `before` every panic but one inside a call of the
+/// library on the thread it panicked on.
+fn quiet(before: Hook) -> Hook {
+    Box::new(move |info| {
+        if !inside() {
+            before(info);
+        }
+    })
+}
+
+/// A panic hook, as the standard library takes and hands one.
+type Hook = Box<dyn Fn(&panic::PanicHookInfo<'_>) + Send + Sync + 'static>;
 
 /// This thread inside a call, for as long as it is held.
 struct Inside;
