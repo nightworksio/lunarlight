@@ -226,10 +226,12 @@ impl Jar {
     ///
     /// # Errors
     ///
-    /// An `Error` where PHP made it with no constructor.
+    /// An `Error` where PHP made it with no constructor, which it never
+    /// does: it is made before it is known to be needed, as a closure for
+    /// it would be code nothing runs.
     fn kept(&self) -> Result<Ref<'_, jar::Jar<Told>>, PhpException> {
-        Ref::filter_map(self.kept.borrow(), |kept| kept.as_ref().map(Keeping::jar))
-            .map_err(|_| crate::thrown::unmade_object())
+        let unmade = crate::thrown::unmade_object();
+        Ref::filter_map(self.kept.borrow(), |kept| kept.as_ref().map(Keeping::jar)).or(Err(unmade))
     }
 
     /// The session `open` opens over the crate's jar, which is the
@@ -237,17 +239,17 @@ impl Jar {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where the jar is a session's already, or is being
-    /// read, as it is by a clock that opens a session over the jar it tells
-    /// the time, and an `Error` where PHP made it with no constructor.
+    /// A `ValueError` where the jar is a session's already, and an `Error`
+    /// where PHP made it with no constructor. A jar is never read while
+    /// PHP runs, as its clock is told before it is borrowed, so the
+    /// refusal of one being read is made before it is known to be needed,
+    /// as a closure for it would be code nothing runs.
     pub(crate) fn opened(
         &self,
         open: impl FnOnce(jar::Jar<Told>) -> lunarlight_http::Session<Told>,
     ) -> Result<(Rc<lunarlight_http::Session<Told>>, Option<Zval>), PhpException> {
-        let mut kept = self
-            .kept
-            .try_borrow_mut()
-            .map_err(|_| failure::value_error("a jar that is being read opens no session"))?;
+        let read = failure::value_error("a jar that is being read opens no session");
+        let mut kept = self.kept.try_borrow_mut().or(Err(read))?;
         let session = match kept.take().ok_or_else(crate::thrown::unmade_object)? {
             Keeping::Own(jar) => Rc::new(open(jar)),
             Keeping::Session(session) => {

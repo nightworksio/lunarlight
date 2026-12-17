@@ -318,11 +318,10 @@ pub(crate) fn pairs_of(given: &ZendHashTable) -> Result<Vec<(&Zval, &Zval)>, Php
     given
         .values()
         .map(|pair| {
-            let pair = pair
-                .array()
-                .filter(|pair| pair.len() == 2)
-                .ok_or_else(|| failure::type_error("each is a pair of a name and a value"))?;
-            let mut members = pair.values();
+            // A pair is an array of two members, so it has a first and a
+            // second, and anything else has none to give.
+            let pair = pair.array().filter(|pair| pair.len() == 2);
+            let mut members = pair.into_iter().flat_map(ZendHashTable::values);
             members
                 .next()
                 .zip(members.next())

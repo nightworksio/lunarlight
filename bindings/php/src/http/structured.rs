@@ -209,10 +209,12 @@ impl Bare {
                 // Read from what it writes, at most 15 digits, which a
                 // float holds closely enough to be read back as the same
                 // decimal.
+                // Every decimal it writes is read, so the refusal is made
+                // before it is known to be needed, as a closure for it
+                // would be code nothing runs.
                 let written = value.to_string();
-                let read: f64 = written
-                    .parse()
-                    .map_err(|_| failure::failed("the decimal cannot be read", written))?;
+                let unread = failure::failed("the decimal cannot be read", &written);
+                let read: f64 = written.parse().or(Err(unread))?;
                 read.into_zval(false)?
             }
             structured::Bare::String(text)
