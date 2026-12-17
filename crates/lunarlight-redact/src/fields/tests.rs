@@ -189,6 +189,7 @@ fn a_number_after_a_quoted_key_is_written_between_its_quote() {
         (r#"{"pin":-}"#, vec![""]),
         ("pin: 7", vec![""]),
         ("pin=7", vec![""]),
+        (r#""pin" = 7"#, vec![""]),
     ] {
         assert_eq!(quotes(line), quote, "{line}");
     }

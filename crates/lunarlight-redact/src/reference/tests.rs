@@ -14,6 +14,7 @@ fn a_name_is_words_of_capitals_or_of_digits_joined_by_underscores() {
         "ABCDEFGHIJKLMNO",
         "ABCDEFGHIJKLMN5",
         "V_1234567890",
+        "ZONE_Z9",
     ] {
         assert!(is_reference(name.as_bytes()), "{name}");
     }
@@ -35,6 +36,9 @@ fn a_name_is_words_of_capitals_or_of_digits_joined_by_underscores() {
         "ABCDEFGHIJKLMNO5",
         "A_1234567890123456",
         "SERVER TOKEN",
+        "S3/",
+        "S3:",
+        "S[",
     ] {
         assert!(!is_reference(value.as_bytes()), "{value}");
     }
