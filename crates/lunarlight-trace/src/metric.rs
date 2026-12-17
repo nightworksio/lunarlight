@@ -105,10 +105,18 @@ impl Number {
     #[must_use]
     pub fn as_f64(self) -> f64 {
         match self {
-            Self::Int(value) => value.to_string().parse().unwrap_or(f64::MAX),
+            Self::Int(value) => nearest(&value),
             Self::Double(value) => value,
         }
     }
+}
+
+/// The double nearest the whole number `value`, exact up to 2^53. It is
+/// read from its digits, which rounds it to the nearest as a cast does,
+/// with no cast to lose it. A whole number is read as a double here alone,
+/// so every backend that keeps numbers as doubles rounds them alike.
+fn nearest(value: &impl ToString) -> f64 {
+    value.to_string().parse().unwrap_or(f64::MAX)
 }
 
 /// A point of a sum: its attributes, through a redactor, the time it counts
@@ -194,6 +202,20 @@ pub struct Counted {
 }
 
 impl Counted {
+    /// How many values it counted, as the double nearest it, as
+    /// [`Number::as_f64`] reads a whole number, for a backend that keeps
+    /// every number as a double.
+    #[must_use]
+    pub fn count_as_f64(&self) -> f64 {
+        nearest(&self.count)
+    }
+
+    /// How many fell in each bucket, each as the double nearest it, as
+    /// [`Counted::count_as_f64`] reads the count.
+    pub fn buckets_as_f64(&self) -> impl Iterator<Item = f64> + '_ {
+        self.buckets.iter().map(nearest)
+    }
+
     /// Nothing counted, in a bucket for each of `bounds` and one past them.
     fn none(bounds: &[f64]) -> Self {
         Self {

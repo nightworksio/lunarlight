@@ -503,6 +503,22 @@ fn a_number_is_the_double_nearest_it() {
 }
 
 #[test]
+fn a_histogram_s_counts_are_the_doubles_nearest_them() {
+    let counted = Counted {
+        count: 9_007_199_254_740_993,
+        sum: 0.0,
+        min: None,
+        max: None,
+        buckets: vec![3, u64::MAX],
+    };
+    assert_eq!(counted.count_as_f64(), 9_007_199_254_740_992.0);
+    assert_eq!(
+        counted.buckets_as_f64().collect::<Vec<_>>(),
+        [3.0, 18_446_744_073_709_551_616.0]
+    );
+}
+
+#[test]
 fn data_of_each_kind_is_read_by_its_own_reader() {
     let read = |data: &Data| {
         data.read(
