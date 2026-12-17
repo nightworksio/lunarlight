@@ -52,6 +52,9 @@ try {
     ],
     d1Databases: ["DB"],
     compatibilityDate: "2026-07-01",
+    // No request's `cf` is fetched from the network, nor cached in .wrangler/
+    // in the crate, as the suite reads none of it.
+    cf: false,
     // What the Worker writes to its console goes to the standard error, so that the
     // standard output holds what this script says alone.
     handleRuntimeStdio(stdout, stderr) {
