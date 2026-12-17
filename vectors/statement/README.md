@@ -107,19 +107,22 @@ it has one, and otherwise its `amount`.
 `{ "ok": "<message>" }`, the message the options are refused with before
 anything is read, or `{ "ok": null }` where they are taken. A year a reader
 does not read in, any but a whole number from -32768 to 32767, is refused as
-`the year is outside what a reader reads`. A limit's value that is no
-whole number of zero or more, or is past the 64-bit signed numbers, is
-refused as `a limit is a whole number of zero or more`. A limit there
-is not is refused as `there is no limit "<name>"`, and a format there is
-not as `there is no format "<name>"`, the name quoted as Rust's `{:?}`
-writes a string. Where the name is a slip of a format's, the nearest
-within `named`'s standard budget, compared without ASCII's case, the
-refusal goes on `; did you mean "<format>"?`. A `"` is written `\"` and a `\` is `\\`; a tab, a line
-feed, a carriage return and U+0000 are `\t`, `\n`, `\r` and `\0`; every
-other character that is a control, a format character, private,
-unassigned, a space other than U+0020, a separator of lines or paragraphs,
-or one that extends the grapheme before it is `\u{…}`, in small
-hexadecimal digits; and the rest is written as it is.
+`the year is outside what a reader reads`. A limit's value that is no whole
+number of zero or more, or is past the 64-bit signed numbers, is refused as
+`a limit is a whole number of zero or more`.
+
+A limit there is not is refused as `there is no limit "<name>"`, and a
+format there is not as `there is no format "<name>"`, the name quoted as
+Rust's `{:?}` writes a string. Where the name is a slip of a format's, the
+nearest within `named`'s standard budget, compared without ASCII's case, the
+refusal goes on `; did you mean "<format>"?`.
+
+A `"` is written `\"` and a `\` is `\\`; a tab, a line feed, a carriage
+return and U+0000 are `\t`, `\n`, `\r` and `\0`; every other character that
+is a control, a format character, private, unassigned, a space other than
+U+0020, a separator of lines or paragraphs, or one that extends the grapheme
+before it is `\u{…}`, in small hexadecimal digits; and the rest is written
+as it is.
 
 A reader looks at the year first, then at the limits, the value of each
 before its name, and at the format last, and refuses the first thing that is
