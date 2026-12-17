@@ -26,10 +26,12 @@ SHARDS = 128
 # As the extension grows by a component, so does this, by sevens, so a
 # shard stays well within the six hours.
 EXTENSION_SHARDS = 7
-# About four hundred mutants of the glue built for wasm32-unknown-unknown
-# alone, each the crate built for that target again and its tests run in
-# Node, some seconds each, or inside workerd, a minute or two each: a few
-# hours, so a shard a night ends well within the six hours.
+# About six hundred mutants of the glue built for a wasm target alone, each
+# the crate built for its target again and tested in its host: some seconds
+# each in Node, a minute or two inside workerd, Deno, wasmtime or Spin, and
+# some eight minutes for the engines' module, built once per engine and run
+# through its vectors. About a day in all, so a shard a night ends in about
+# three and a half hours, within the six.
 WASM_SHARDS = 7
 
 

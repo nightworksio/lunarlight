@@ -1,14 +1,16 @@
+#!/usr/bin/env python3
 """The files .cargo/mutants-wasm.toml lists, which compile for
-wasm32-unknown-unknown alone and are mutated there, as mutants.sh reads
-them:
+wasm32-unknown-unknown or wasm32-wasip2 alone and are mutated there, as
+mutants.sh reads them:
 
     python3 .github/scripts/mutants-wasm.py files [<package>]
     python3 .github/scripts/mutants-wasm.py crates
 
 `files` writes every file the list names, one to a line, which the host's
 run leaves out, or the files of one crate, which that crate's run takes.
-`crates` writes each crate and what its mutants are tested by, `node` or
-`workerd`, a crate to a line.
+`crates` writes each crate, what its mutants are tested by and the crates
+whose tests are run in place of its own, joined by commas, a crate to a
+line.
 
 It exits 2 when the list is not what it reads."""
 import pathlib
@@ -19,7 +21,7 @@ import tomllib
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIST = ROOT / ".cargo/mutants-wasm.toml"
 # What a crate's mutants are tested by, as mutants.sh runs each.
-TESTS = {"node", "workerd"}
+TESTS = {"node", "workerd", "deno", "wasmtime", "spin", "vectors"}
 PACKAGE = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
@@ -28,8 +30,9 @@ class Unreadable(Exception):
 
 
 def crates(path: pathlib.Path = LIST) -> list[dict]:
-    """Each crate the list names, with its package, its tests and its
-    files, each file under the crate's own `src/`."""
+    """Each crate the list names, with its package, its tests, its files,
+    each a source of a crate's `src/`, and the crates whose tests are run in
+    place of its own, where it names them."""
     try:
         listed = tomllib.loads(path.read_text()).get("crate")
     except (OSError, tomllib.TOMLDecodeError) as error:
@@ -39,16 +42,21 @@ def crates(path: pathlib.Path = LIST) -> list[dict]:
     seen: set[str] = set()
     for crate in listed:
         package, tests, files = crate.get("package"), crate.get("tests"), crate.get("files")
-        if set(crate) != {"package", "tests", "files"}:
-            raise Unreadable(f"{path}: a crate has package, tests and files, and {sorted(crate)} is not that")
+        if not {"package", "tests", "files"} <= set(crate) <= {"package", "tests", "files", "test-packages"}:
+            raise Unreadable(f"{path}: a crate has package, tests, files and maybe test-packages, "
+                             f"and {sorted(crate)} is not that")
+        others = crate.get("test-packages", [package])
+        if not isinstance(others, list) or not others or any(
+                not isinstance(other, str) or not PACKAGE.fullmatch(other) for other in others):
+            raise Unreadable(f"{path}: {package}'s test-packages are packages")
         if not isinstance(package, str) or not PACKAGE.fullmatch(package) or package in seen:
             raise Unreadable(f"{path}: {package!r} is no package, or is named twice")
         if tests not in TESTS:
             raise Unreadable(f"{path}: {package}'s tests are {tests!r}, not one of {sorted(TESTS)}")
         if not isinstance(files, list) or not files or any(
-                not isinstance(file, str) or not file.startswith(f"crates/{package}/src/") or not file.endswith(".rs")
+                not isinstance(file, str) or "/src/" not in file or not file.endswith(".rs") or ".." in file
                 for file in files):
-            raise Unreadable(f"{path}: {package}'s files are each a .rs file under crates/{package}/src/")
+            raise Unreadable(f"{path}: {package}'s files are each a .rs file under a crate's src/")
         seen.add(package)
     return listed
 
@@ -63,7 +71,8 @@ def main(argv: list[str]) -> int:
                 print("".join(f"{file}\n" for crate in listed if crate["package"] == package
                               for file in crate["files"]), end="")
             case ["crates"]:
-                print("".join(f"{crate['package']} {crate['tests']}\n" for crate in listed), end="")
+                print("".join(f"{crate['package']} {crate['tests']} {','.join(crate.get('test-packages', []))}\n"
+                              for crate in listed), end="")
             case _:
                 print(__doc__.split("\n\n")[1], file=sys.stderr)
                 return 2

@@ -267,8 +267,8 @@ flags:
 # nothing to mutate passes. `just mutants lunarlight-redact` takes one
 # crate, and what follows goes to cargo-mutants: `just mutants --list`.
 # `just mutants --wasm` takes the glue .cargo/mutants-wasm.toml lists alone,
-# built for wasm32-unknown-unknown and tested in Node or inside workerd, and
-# `just mutants --host` the rest.
+# built for its wasm target and tested in its host, and `just mutants
+# --host` the rest.
 
 # Every mutant of the workspace, or of one crate, noticed by a test.
 mutants PACKAGE='' *ARGS:

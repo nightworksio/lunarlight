@@ -3,9 +3,10 @@
 //! Python extension's and of the C ABI's, turn a host's values into what
 //! `lunarlight-bridge` takes and back, and the bridge holds every branch,
 //! under the workspace's suite, coverage floor and mutants. The wasm glue
-//! compiles for wasm32 alone, so the host's suite never runs it and
-//! `.cargo/mutants.toml` leaves it out by name; what holds it is that each
-//! of its files stays too short to hide a branch of its own. The
+//! compiles for wasm32 alone, so the host's suite never runs it, and its
+//! mutants are tested by its vectors through every engine's module
+//! (`.cargo/mutants-wasm.toml`); what holds it besides is that each of its
+//! files stays too short to hide a branch of its own. The
 //! extension's glue is a workspace of its own, whose suite, floor and
 //! mutants (`.github/scripts/php-ext.sh`) hold it besides, and the Python
 //! extension's is held by the tests of the packages over it
@@ -366,26 +367,27 @@ fn a_file_past_its_cap_a_file_with_none_and_a_cap_with_no_file_are_named() {
 }
 
 /// cargo-mutants builds a mutant for the host, where the wasm glue is not
-/// compiled, so a mutant of it would pass unnoticed: `js.rs` and its
-/// modules are left out by name, with their reason, rather than counted as
-/// caught.
+/// compiled, so a mutant of it would pass unnoticed: `js.rs` and every
+/// module under `js/` are named in the list of glue mutated for its target,
+/// whose mutants the vectors through every engine's module test.
 #[test]
-fn the_mutants_leave_the_wasm_glue_out_by_name() {
-    let mutants =
-        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.cargo/mutants.toml"))
-            .expect("the mutants' configuration can be read");
-    let globs = mutants
-        .split_once("exclude_globs = [")
-        .and_then(|(_, rest)| rest.split_once(']'))
-        .map(|(globs, _)| globs)
-        .expect("the mutants leave files out by name");
-    assert!(globs.contains(&format!("\"{WASM_GLUE}\",")), "{globs}");
+fn the_wasm_glue_is_mutated_for_its_target() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("the workspace's root exists");
+    let listed = fs::read_to_string(root.join(".cargo/mutants-wasm.toml"))
+        .expect("the list of glue mutated for its target can be read");
+    let mut files = vec![WASM_GLUE.to_owned()];
+    rust_files(&root, &root.join(WASM_MODULES), &mut files);
+    for file in files {
+        assert!(
+            listed.contains(&format!("\"{file}\",")),
+            "{file} is not in {listed}"
+        );
+    }
     assert!(
-        globs.contains(&format!("\"{WASM_MODULES}/*.rs\",")),
-        "{globs}"
-    );
-    assert!(
-        mutants.contains("`lunarlight-wasm`'s files are the wasm-bindgen glue"),
-        "the reason is written beside the glob"
+        listed.contains("package = \"lunarlight-wasm\"\ntests = \"vectors\"\n"),
+        "the glue's mutants are tested by its vectors"
     );
 }

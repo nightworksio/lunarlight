@@ -1,23 +1,35 @@
-# The files that compile for wasm32-unknown-unknown alone, each the glue
-# to its JavaScript host, and how their mutants are tested. On the host such
-# a file is not compiled, so a mutant of it would build and pass unnoticed.
+# The files that compile for wasm32-unknown-unknown or wasm32-wasip2 alone,
+# each the glue to its host, and how their mutants are tested. On the host
+# such a file is not compiled, so a mutant of it would build and pass
+# unnoticed.
 #
 # mutants.sh reads this list twice: its host run leaves every file here out
 # by `--exclude`, and its wasm run mutates each file here and nothing else,
 # so each file is mutated by one run. test_mutants_wasm.py holds every file
-# the workspace builds for that target alone to one of this list and
-# mutants.toml's `exclude_globs`, and never both.
+# the workspace builds for either target alone to this list, and
+# mutants.toml leaves none of them out.
 #
-# A crate's `tests` say what each of its mutants is tested by:
+# A crate's `tests` say what each of its mutants is tested by. All but
+# `node` are the crate's tests that are ignored unless asked for, each of
+# which builds the mutated crate for its target and runs it in its host, so
+# a mutant that does not build there fails them, and is caught rather than
+# unviable:
 #
 # - `node`: the crate built for wasm32-unknown-unknown, and its
 #   `wasm_bindgen_test`s run in Node by the wasm-bindgen-test-runner of the
 #   version in Cargo.lock.
-# - `workerd`: the crate's tests that are ignored unless asked for, each of
-#   which builds the mutated crate into a Worker for wasm32-unknown-unknown
-#   and runs it inside workerd, under Miniflare (workerd.sh). A mutant that
-#   does not build for that target fails them, so it is caught rather than
-#   unviable.
+# - `workerd`: a Worker run inside workerd, under Miniflare (workerd.sh).
+# - `deno`: a module run in Deno.
+# - `wasmtime`: a component for wasm32-wasip2 served by wasmtime
+#   (wasmtime.sh).
+# - `spin`: a component for wasm32-wasip2 served by Spin, with its cron
+#   trigger, over a Postgres server: LUNARLIGHT_TEST_POSTGRES's, or one
+#   mutants.sh starts in Docker.
+# - `vectors`: every engine's module built, held to its budget and run
+#   through its vectors in Node (bindings/wasm/vectors.sh).
+#
+# `test-packages`, where it is given, names the crates whose tests are run
+# in place of the crate's own: a crate of glue that others build on.
 
 # Its calls into the host's WebCrypto. Node's `crypto.subtle` is one, so its
 # tests in Node run every suite of the ports and crypto's vectors of them,
@@ -34,13 +46,49 @@ files = [
     "crates/lunarlight-crypto-webcrypto/src/webcrypto.rs",
 ]
 
-# The files port in an R2 bucket, through its binding, which exists inside
-# workerd alone.
+# Egress through `fetch`.
+[[crate]]
+package = "lunarlight-egress-fetch"
+tests = "workerd"
+files = [
+    "crates/lunarlight-egress-fetch/src/fetch.rs",
+]
+
+# Egress through a component host's `wasi:http`.
+[[crate]]
+package = "lunarlight-egress-spin"
+tests = "wasmtime"
+files = [
+    "crates/lunarlight-egress-spin/src/http.rs",
+]
+
+# Egress through `fetch` and `cloudflare:sockets`, against servers on
+# loopback.
+[[crate]]
+package = "lunarlight-egress-workers"
+tests = "workerd"
+files = [
+    "crates/lunarlight-egress-workers/src/js.rs",
+    "crates/lunarlight-egress-workers/src/socket.rs",
+    "crates/lunarlight-egress-workers/src/stream.rs",
+    "crates/lunarlight-egress-workers/src/workers.rs",
+]
+
+# The files port in an R2 bucket, through its binding.
 [[crate]]
 package = "lunarlight-files-r2"
 tests = "workerd"
 files = [
     "crates/lunarlight-files-r2/src/binding.rs",
+]
+
+# Moth served by a Spin component, and the host it reaches through Spin.
+[[crate]]
+package = "lunarlight-moth-spin"
+tests = "spin"
+files = [
+    "crates/lunarlight-moth-spin/src/component.rs",
+    "crates/lunarlight-moth-spin/src/host.rs",
 ]
 
 # Its glue to a Worker's runtime: the entry points, the bindings, the
@@ -60,4 +108,64 @@ files = [
     "crates/lunarlight-moth-workers/src/sender.rs",
     "crates/lunarlight-moth-workers/src/timer.rs",
     "crates/lunarlight-moth-workers/src/workflows.rs",
+]
+
+# SQL in D1, through its binding.
+[[crate]]
+package = "lunarlight-store-d1"
+tests = "workerd"
+files = [
+    "crates/lunarlight-store-d1/src/binding.rs",
+]
+
+# The key-value store of Deno.
+[[crate]]
+package = "lunarlight-store-deno-kv"
+tests = "deno"
+files = [
+    "crates/lunarlight-store-deno-kv/src/binding.rs",
+]
+
+# A Durable Object's storage and the crossing into it.
+[[crate]]
+package = "lunarlight-store-durable-object"
+tests = "workerd"
+files = [
+    "crates/lunarlight-store-durable-object/src/crossing.rs",
+    "crates/lunarlight-store-durable-object/src/reached.rs",
+    "crates/lunarlight-store-durable-object/src/storage.rs",
+]
+
+# A member of a JavaScript value and what the runtime threw, which the
+# stores of D1 and of a Durable Object read through, so their suites inside
+# workerd test it.
+[[crate]]
+package = "lunarlight-store-js"
+tests = "workerd"
+test-packages = ["lunarlight-store-d1", "lunarlight-store-durable-object"]
+files = [
+    "crates/lunarlight-store-js/src/value.rs",
+]
+
+# Spin's key-value store, its SQLite and its Postgres.
+[[crate]]
+package = "lunarlight-store-spin"
+tests = "spin"
+files = [
+    "crates/lunarlight-store-spin/src/postgres_host.rs",
+    "crates/lunarlight-store-spin/src/spin.rs",
+    "crates/lunarlight-store-spin/src/sqlite.rs",
+]
+
+# The wasm-bindgen glue of the engines' module, whose branches are in
+# `lunarlight-bridge`; the arch suite holds each file to a cap of lines
+# (`crates/lunarlight-arch/tests/arch/glue.rs`).
+[[crate]]
+package = "lunarlight-wasm"
+tests = "vectors"
+files = [
+    "bindings/wasm/src/js.rs",
+    "bindings/wasm/src/js/redact.rs",
+    "bindings/wasm/src/js/statement.rs",
+    "bindings/wasm/src/js/webhook.rs",
 ]

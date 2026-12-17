@@ -25,17 +25,22 @@
 # allocate without end fails, and the mutant is caught.
 #
 # The files .cargo/mutants-wasm.toml lists compile for wasm32-unknown-unknown
-# alone. The host's run leaves them out, and a run of each crate's own
-# mutates them and nothing else, its mutants tested as the list says: built
-# for that target with the crate's `wasm_bindgen_test`s run in Node, or by
-# its tests that build it into a Worker and run it inside workerd. Such a
+# or wasm32-wasip2 alone. The host's run leaves them out, and a run of each
+# crate's own mutates them and nothing else, its mutants tested as the list
+# says: built for wasm32-unknown-unknown with the crate's
+# `wasm_bindgen_test`s run in Node, or by its tests that are ignored unless
+# asked for, which build it for its target and run it in its host. Such a
 # run writes its outcomes into mutants.out/<package>/mutants.out, below the
 # host's, where the kit's ledger reads every outcome a shard keeps. A crate
-# with no mutant taken sets nothing up; one with mutants builds the
-# wasm-bindgen of the version in Cargo.lock where the one on the PATH is
-# another (wasm-bindgen.sh), and needs node. `--host` and `--wasm` take one
-# of the two alone, as whole.yml deals each over shards of its own. Every
-# run is made, and the first that fails is the answer.
+# with no mutant taken sets nothing up. One with mutants installs what its
+# host needs where it is missing: the pinned build of each tool
+# (install-tool.sh), the wasm-bindgen of the version in Cargo.lock
+# (wasm-bindgen.sh) and the TypeScript packages' dependencies. Spin's are
+# tested over the Postgres server LUNARLIGHT_TEST_POSTGRES names, or one
+# started in Docker from the image ci.yml's spin job runs, for the run
+# alone. `--host` and `--wasm` take one of the two alone, as whole.yml
+# deals each over shards of its own. Every run is made, and the first that
+# fails is the answer.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -71,9 +76,53 @@ if [[ "$side" != wasm ]]; then
   "${here}/kit-mutants.sh" cargo mutants "${target[@]}" ${wasm[@]+"${wasm[@]}"} --no-shuffle "$@" || status=$?
 fi
 
+# Each command named, installed where it is missing, as install-tool.sh pins
+# it.
+needs() {
+  local tool
+  for tool in "$@"; do
+    command -v "$tool" >/dev/null || "${here}/install-tool.sh" "$tool" >&2
+  done
+}
+
+# Spin's cron trigger, a plugin of Spin's own, installed where Spin is.
+cron() {
+  spin plugins list --installed 2>/dev/null | grep -q '^trigger-cron ' && return
+  "${here}/install-tool.sh" spin-trigger-cron >&2
+  spin plugins install --file "${HOME}/.cargo/bin/spin-trigger-cron" --yes >&2
+}
+
+# The image of ci.yml's spin job, which test_mutants_wasm.py holds this to.
+POSTGRES=postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+server=""
+trap 'if [[ -n "$server" ]]; then docker stop "$server" >/dev/null || true; fi' EXIT
+
+# A Postgres server that trusts every login on loopback, for this run
+# alone, where LUNARLIGHT_TEST_POSTGRES names none.
+postgres() {
+  [[ -n "${LUNARLIGHT_TEST_POSTGRES:-}" || -n "$server" ]] && return
+  command -v docker >/dev/null || {
+    echo "mutants: ${crate}'s mutants are tested over a Postgres server: set LUNARLIGHT_TEST_POSTGRES, or have docker" >&2
+    exit 1
+  }
+  server="$(docker run --detach --rm --env POSTGRES_HOST_AUTH_METHOD=trust --publish 127.0.0.1::5432 "$POSTGRES")"
+  local tries=0
+  until docker exec "$server" pg_isready --username postgres --host 127.0.0.1 >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    if [[ "$tries" -gt 60 ]]; then
+      echo "mutants: the Postgres server did not start" >&2
+      exit 1
+    fi
+    sleep 1
+  done
+  local port
+  port="$(docker port "$server" 5432/tcp | head -n 1)"
+  export LUNARLIGHT_TEST_POSTGRES="postgres://postgres@localhost:${port##*:}/postgres?sslmode=disable"
+}
+
 if [[ "$side" != host ]]; then
   crates="$(python3 "${here}/mutants-wasm.py" crates)"
-  while read -r crate tests; do
+  while read -r crate tests others; do
     if [[ -n "$package" && "$package" != "$crate" ]]; then
       continue
     fi
@@ -81,11 +130,17 @@ if [[ "$side" != host ]]; then
     while IFS= read -r file; do
       run+=(--file "$file")
     done < <(python3 "${here}/mutants-wasm.py" files "$crate")
+    if [[ -n "$others" ]]; then
+      IFS=, read -r -a tested <<<"$others"
+      for other in "${tested[@]}"; do
+        run+=(--test-package "$other")
+      done
+    fi
     case "$tests" in
       # cargo runs each test binary of the target through its runner, which
       # nextest does not for this one.
       node) run+=(--test-tool cargo --cargo-arg=--target=wasm32-unknown-unknown) ;;
-      workerd) run+=(--cargo-test-arg=--run-ignored --cargo-test-arg=only) ;;
+      *) run+=(--cargo-test-arg=--run-ignored --cargo-test-arg=only) ;;
     esac
     if "$listing"; then
       "${here}/kit-mutants.sh" "${run[@]}" "$@" || status=$?
@@ -99,11 +154,35 @@ if [[ "$side" != host ]]; then
       echo "mutants: no mutant of ${crate} is taken" >&2
       continue
     fi
-    command -v node >/dev/null || { echo "mutants: ${crate}'s mutants are tested in node, which is missing" >&2; exit 1; }
-    "${here}/wasm-bindgen.sh" --install
     case "$tests" in
-      node) export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER="${CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER:-wasm-bindgen-test-runner}" ;;
-      workerd) LUNARLIGHT_MINIFLARE="$("${here}/miniflare.sh")"; export LUNARLIGHT_MINIFLARE ;;
+      deno) ;;
+      *) command -v node >/dev/null || { echo "mutants: ${crate}'s mutants are tested by node, which is missing" >&2; exit 1; } ;;
+    esac
+    case "$tests" in
+      node)
+        "${here}/wasm-bindgen.sh" --install
+        export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER="${CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER:-wasm-bindgen-test-runner}"
+        ;;
+      workerd)
+        "${here}/wasm-bindgen.sh" --install
+        LUNARLIGHT_MINIFLARE="${LUNARLIGHT_MINIFLARE:-$("${here}/miniflare.sh")}"
+        export LUNARLIGHT_MINIFLARE
+        ;;
+      deno)
+        "${here}/wasm-bindgen.sh" --install
+        needs deno
+        ;;
+      wasmtime) needs wasmtime ;;
+      spin)
+        needs spin
+        cron
+        postgres
+        ;;
+      vectors)
+        "${here}/wasm-bindgen.sh" --install
+        needs pnpm wasm-opt
+        [[ -d packages/ts/node_modules ]] || pnpm --dir packages/ts install --frozen-lockfile >&2
+        ;;
     esac
     mkdir -p "mutants.out/${crate}"
     "${here}/kit-mutants.sh" "${run[@]}" --output "mutants.out/${crate}" "$@" || status=$?

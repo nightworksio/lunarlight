@@ -253,9 +253,9 @@ jobs:
       # next push (kit-ledger.py). The bases job deals the names over the
       # shards, and each shard takes its own (shards.py). `just
       # mutants-count` says before a push how many it brings. The glue
-      # .cargo/mutants-wasm.toml lists is mutated for wasm32-unknown-unknown
-      # by a run of its crate's own, its tests in Node or inside workerd, so
-      # a shard has node.
+      # .cargo/mutants-wasm.toml lists is mutated for its wasm target by a
+      # run of its crate's own, tested in its host, so a shard has node, and
+      # mutants.sh installs the other hosts' tools where a mutant is taken.
       mutants-setup: node
       mutants-tools: cargo-nextest cargo-mutants
       mutants-list: .github/scripts/mutants.sh --list

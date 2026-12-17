@@ -96,10 +96,12 @@ jobs:
           minutes: 340
 
   # Every mutant of the glue .cargo/mutants-wasm.toml lists, which compiles
-  # for wasm32-unknown-unknown alone: each crate built for that target with
-  # its tests run in Node, or built into a Worker and run inside workerd
-  # (mutants.sh). They are dealt over seven shards, one a night (whole.py),
-  # and any missed mutant fails it.
+  # for wasm32-unknown-unknown or wasm32-wasip2 alone: each crate built for
+  # its target and tested in its host, Node, workerd, Deno, wasmtime or
+  # Spin over a Postgres server in Docker, or the engines' module run
+  # through its vectors (mutants.sh, which installs each host's tools). They
+  # are dealt over seven shards, one a night (whole.py), and any missed
+  # mutant fails it.
   wasm-whole:
     name: wasm whole ${{ matrix.shard }}
     needs: plan
