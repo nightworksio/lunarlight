@@ -279,9 +279,17 @@ impl Fields {
         } else {
             None
         };
+        // The quote that closes a quoted key says how many strings its JSON is
+        // written in, and so where the string ends that all of it is in.
+        let key_quote = matches!(written, Written::Quoted)
+            .then(|| quoted_by(before.get(end..closed).unwrap_or_default()))
+            .flatten();
+        let level = key_quote
+            .as_ref()
+            .map(|quote| quote.len().saturating_sub(1));
         let (value, whole) = value
             .map(|value| (value, false))
-            .or_else(|| self.value(rest, written))?;
+            .or_else(|| self.value(rest, written, level))?;
         // Asked of a short value only, because what stays is read again by what
         // starts within it.
         let text = rest.get(value.clone())?;
@@ -294,9 +302,8 @@ impl Fields {
             if LITERALS.iter().any(|literal| text == literal.as_bytes()) {
                 return None;
             }
-            let closing = before.get(end..closed).unwrap_or_default();
             (whole || self.number.is_match(text))
-                .then(|| quoted_by(closing))
+                .then_some(key_quote)
                 .flatten()
                 .map(|quote| end.saturating_add(quote.start)..end.saturating_add(quote.end))
         } else {
@@ -322,15 +329,21 @@ impl Fields {
     }
 
     /// Where the value is in `rest`, which follows a key and its separator,
-    /// and whether it is a list or an object that its bracket closes.
-    fn value(&self, rest: &[u8], written: Written) -> Option<(Range<usize>, bool)> {
+    /// and whether it is a list or an object that its bracket closes. `level`
+    /// is the escapes of the quote that closes the key, where one does.
+    fn value(
+        &self,
+        rest: &[u8],
+        written: Written,
+        level: Option<usize>,
+    ) -> Option<(Range<usize>, bool)> {
         if let Some(quoted) = scan::quoted(rest) {
             return Some((quoted, false));
         }
         if rest.first().is_some_and(|byte| b"[{".contains(byte))
             && (matches!(written, Written::Quoted) || self.nested.is_match(scan::window(rest)))
         {
-            let (end, closed) = scan::balanced(rest);
+            let (end, closed) = scan::balanced(rest, level);
             return Some((0..end, closed));
         }
         // `token::new()`, `token == other`.

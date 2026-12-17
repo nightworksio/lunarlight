@@ -49,7 +49,21 @@ fn a_bracket_counts_outside_a_string_only() {
         ("{a", (2, false)),
         ("[[1]", (4, false)),
     ] {
-        assert_eq!(balanced(text.as_bytes()), end, "{text}");
+        assert_eq!(balanced(text.as_bytes(), None), end, "{text}");
+    }
+}
+
+#[test]
+fn the_level_of_a_key_ends_a_list_at_the_string_around_it() {
+    for (text, level, end) in [
+        // The list does not close before the string it is written in does.
+        (r#"[1,2"}"#, Some(1), (4, false)),
+        (r#"[1,2\"}"}"#, Some(3), (4, false)),
+        (r#"[1,2"}"#, None, (6, false)),
+        (r#"["a",1]"#, Some(0), (7, true)),
+        (r#"[\"a\",1]"#, Some(1), (9, true)),
+    ] {
+        assert_eq!(balanced(text.as_bytes(), level), end, "{text}");
     }
 }
 

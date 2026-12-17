@@ -104,10 +104,14 @@ fn closes(escapes: usize, level: usize) -> bool {
 ///
 /// One look at each byte and two numbers to remember, so how deep it goes costs
 /// nothing. A bracket in a string does not count.
-pub(crate) fn balanced(text: &[u8]) -> (usize, bool) {
+///
+/// `level` is how many escapes the quotes of the strings in it have, as the
+/// quote of its key says. Where nothing says, the first quote does, but a
+/// list that does not close before the string around it does has none, and
+/// the quote that ends that string would be taken for one.
+pub(crate) fn balanced(text: &[u8], mut level: Option<usize>) -> (usize, bool) {
     let mut depth = 0_usize;
     let mut escapes = 0_usize;
-    let mut level = None;
     let mut within = None;
     let mut end = text.len();
     let mut closed = false;

@@ -58,6 +58,12 @@ fn a_value_is_found_however_it_is_written() {
             r#"{"body":"{\"token\":{\"a\":[1","x":"y"}"#,
             vec![r#"{\"a\":[1"#],
         ),
+        // A list that does not close ends where the string around it does.
+        (r#"{"msg":"{\"token\":[1,2"}"#, vec!["[1,2"]),
+        (
+            r#"{"body":"{\"msg\":\"{\\\"token\\\":[1,2\"}"}"#,
+            vec!["[1,2"],
+        ),
         ("token={'a': ['b c']} x", vec!["{'a': ['b c']}"]),
         ("password: {a: b, c: d} x", vec!["{a: b, c: d}"]),
         // A header, whatever its scheme.
