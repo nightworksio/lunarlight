@@ -17,7 +17,7 @@ use crate::{failure, time};
 /// # Errors
 ///
 /// A `ValueError` where it is not from 0 to 6.
-fn weekday(day: i64) -> PhpResult<Weekday> {
+fn weekday(day: i64) -> Result<Weekday, PhpException> {
     let none = failure::value_error(format!("{day} is no day of the week"));
     i8::try_from(day)
         .ok()
@@ -65,7 +65,7 @@ impl Days {
     /// A `ScheduleError` of `Reason::Days` where it is not names of days,
     /// alone or as ranges, joined by `,`.
     #[php(sensitive(text))]
-    pub fn parse(text: &str) -> PhpResult<Self> {
+    pub fn parse(text: &str) -> Result<Self, PhpException> {
         let days = lunarlight_schedule::Days::parse(text);
         days.map(Self).map_err(ScheduleError::thrown)
     }
@@ -76,10 +76,10 @@ impl Days {
     /// # Errors
     ///
     /// A `ValueError` for a number that is no day of the week.
-    pub fn of(days: Vec<i64>) -> PhpResult<Self> {
+    pub fn of(days: Vec<i64>) -> Result<Self, PhpException> {
         let days = days.into_iter().map(weekday);
         Ok(Self(lunarlight_schedule::Days::of(
-            days.collect::<PhpResult<Vec<_>>>()?,
+            days.collect::<Result<Vec<_>, PhpException>>()?,
         )))
     }
 
@@ -88,7 +88,7 @@ impl Days {
     /// # Errors
     ///
     /// A `ValueError` for a number that is no day of the week.
-    pub fn holds(&self, day: i64) -> PhpResult<bool> {
+    pub fn holds(&self, day: i64) -> Result<bool, PhpException> {
         Ok(self.0.holds(weekday(day)?))
     }
 
@@ -120,7 +120,7 @@ impl Part {
     ///
     /// Always an `Error`.
     #[php(vis = "private")]
-    pub fn __construct() -> PhpResult<Self> {
+    pub fn __construct() -> Result<Self, PhpException> {
         unmade()
     }
 
@@ -132,7 +132,7 @@ impl Part {
     ///
     /// A `ScheduleError` that says why it is no part.
     #[php(sensitive(text))]
-    pub fn parse(text: &str) -> PhpResult<Self> {
+    pub fn parse(text: &str) -> Result<Self, PhpException> {
         let part = lunarlight_schedule::Part::parse(text);
         part.map(Self).map_err(ScheduleError::thrown)
     }
@@ -142,7 +142,7 @@ impl Part {
     /// # Errors
     ///
     /// A `ScheduleError` of `Reason::Days` where there are none.
-    pub fn whole(days: &Days) -> PhpResult<Self> {
+    pub fn whole(days: &Days) -> Result<Self, PhpException> {
         let part = lunarlight_schedule::Part::whole(days.0);
         part.map(Self).map_err(ScheduleError::thrown)
     }
@@ -155,7 +155,7 @@ impl Part {
     /// A `ScheduleError`: `Reason::Days` where there are no days,
     /// `Reason::Time` where a time is no minute of a day, and
     /// `Reason::NoWidth` where the two are the same.
-    pub fn between(days: &Days, from: i64, to: i64) -> PhpResult<Self> {
+    pub fn between(days: &Days, from: i64, to: i64) -> Result<Self, PhpException> {
         // A number past every minute of a day is refused as one past 23:59.
         let minute = |time: i64| u16::try_from(time).unwrap_or(u16::MAX);
         let part = lunarlight_schedule::Part::between(days.0, minute(from), minute(to));
@@ -202,7 +202,7 @@ impl Weekly {
     ///
     /// Always an `Error`.
     #[php(vis = "private")]
-    pub fn __construct() -> PhpResult<Self> {
+    pub fn __construct() -> Result<Self, PhpException> {
         unmade()
     }
 
@@ -214,7 +214,7 @@ impl Weekly {
     /// A `ScheduleError` of `Reason::Always` where the parts hold every
     /// minute of the week, a `TypeError` where a part is no `Part`, and a
     /// `ValueError` where the time zone database names no such zone.
-    pub fn of(parts: &ZendHashTable, zone: &str) -> PhpResult<Self> {
+    pub fn of(parts: &ZendHashTable, zone: &str) -> Result<Self, PhpException> {
         let parts = parts
             .values()
             .map(|part| {
@@ -222,7 +222,7 @@ impl Weekly {
                 part.map(|part| part.0)
                     .ok_or_else(|| failure::type_error("a part is a Lunarlight\\Schedule\\Part"))
             })
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         let weekly = lunarlight_schedule::Weekly::new(parts, zoned(zone)?);
         Ok(Self {
             weekly: weekly.map_err(ScheduleError::thrown)?,
@@ -240,7 +240,7 @@ impl Weekly {
     /// `Cron::MOST_BYTES`; a `ValueError` where the time zone database
     /// names no such zone.
     #[php(sensitive(text))]
-    pub fn parse(text: &str, zone: &str) -> PhpResult<Self> {
+    pub fn parse(text: &str, zone: &str) -> Result<Self, PhpException> {
         let weekly = lunarlight_schedule::Weekly::parse(text, zoned(zone)?);
         Ok(Self {
             weekly: weekly.map_err(ScheduleError::thrown)?,
@@ -270,7 +270,7 @@ impl Weekly {
     ///
     /// A `TypeError` where `after` is no date, or is outside the years the
     /// engine reads.
-    pub fn stretch(&self, after: &Zval) -> PhpResult<Option<Stretch>> {
+    pub fn stretch(&self, after: &Zval) -> Result<Option<Stretch>, PhpException> {
         let after = time::given(after)?;
         Ok(self.weekly.stretch(after).map(Stretch::of))
     }
@@ -280,7 +280,7 @@ impl Weekly {
     /// # Errors
     ///
     /// As `stretch()`.
-    pub fn holds(&self, moment: &Zval) -> PhpResult<bool> {
+    pub fn holds(&self, moment: &Zval) -> Result<bool, PhpException> {
         Ok(self.weekly.holds(time::given(moment)?))
     }
 
@@ -291,7 +291,7 @@ impl Weekly {
     ///
     /// A `TypeError` where `clock` is neither or its `now()` answers no
     /// date, and what its `now()` throws, as it is.
-    pub fn holds_now(&self, clock: Option<&Zval>) -> PhpResult<bool> {
+    pub fn holds_now(&self, clock: Option<&Zval>) -> Result<bool, PhpException> {
         Ok(self.weekly.holds(time::told(clock)?))
     }
 
@@ -300,7 +300,7 @@ impl Weekly {
     /// # Errors
     ///
     /// As `stretch()`.
-    pub fn ends(&self, moment: &Zval) -> PhpResult<Option<Zval>> {
+    pub fn ends(&self, moment: &Zval) -> Result<Option<Zval>, PhpException> {
         let ends = self.weekly.ends(time::given(moment)?);
         ends.map(time::date).transpose()
     }

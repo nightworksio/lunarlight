@@ -28,7 +28,7 @@ impl Stretch {
     ///
     /// A `TypeError` where either is no date, or is outside the years the
     /// engine reads.
-    pub fn __construct(start: &Zval, end: &Zval) -> PhpResult<Self> {
+    pub fn __construct(start: &Zval, end: &Zval) -> Result<Self, PhpException> {
         Ok(Self {
             start: time::given(start)?,
             end: time::given(end)?,
@@ -41,7 +41,7 @@ impl Stretch {
     ///
     /// Whatever PHP throws while it makes the date.
     #[php(getter)]
-    pub fn get_start(&self) -> PhpResult<Zval> {
+    pub fn get_start(&self) -> Result<Zval, PhpException> {
         time::date(self.start)
     }
 
@@ -51,7 +51,7 @@ impl Stretch {
     ///
     /// Whatever PHP throws while it makes the date.
     #[php(getter)]
-    pub fn get_end(&self) -> PhpResult<Zval> {
+    pub fn get_end(&self) -> Result<Zval, PhpException> {
         time::date(self.end)
     }
 
@@ -61,7 +61,7 @@ impl Stretch {
     ///
     /// A `TypeError` where `moment` is no date, or is outside the years the
     /// engine reads.
-    pub fn holds(&self, moment: &Zval) -> PhpResult<bool> {
+    pub fn holds(&self, moment: &Zval) -> Result<bool, PhpException> {
         let moment = time::given(moment)?;
         Ok(self.start <= moment && moment < self.end)
     }
@@ -99,7 +99,7 @@ impl Quiet {
     ///
     /// Always an `Error`.
     #[php(vis = "private")]
-    pub fn __construct() -> PhpResult<Self> {
+    pub fn __construct() -> Result<Self, PhpException> {
         unmade()
     }
 
@@ -112,7 +112,7 @@ impl Quiet {
     /// A `ScheduleError` that says why it is no window, and a `ValueError`
     /// where the time zone database names no such zone.
     #[php(sensitive(text))]
-    pub fn parse(text: &str, zone: &str) -> PhpResult<Self> {
+    pub fn parse(text: &str, zone: &str) -> Result<Self, PhpException> {
         let read = lunarlight_schedule::Quiet::parse(text, zoned(zone)?);
         let quiet = read.map_err(ScheduleError::thrown)?;
         Ok(Self {
@@ -148,7 +148,7 @@ impl Quiet {
     ///
     /// A `TypeError` where `after` is no date, or is outside the years the
     /// engine reads.
-    pub fn stretch(&self, after: &Zval) -> PhpResult<Option<Stretch>> {
+    pub fn stretch(&self, after: &Zval) -> Result<Option<Stretch>, PhpException> {
         let after = time::given(after)?;
         Ok(self.quiet.stretch(after).map(Stretch::of))
     }
@@ -158,7 +158,7 @@ impl Quiet {
     /// # Errors
     ///
     /// As `stretch()`.
-    pub fn holds(&self, moment: &Zval) -> PhpResult<bool> {
+    pub fn holds(&self, moment: &Zval) -> Result<bool, PhpException> {
         Ok(self.quiet.holds(time::given(moment)?))
     }
 
@@ -169,7 +169,7 @@ impl Quiet {
     ///
     /// A `TypeError` where `clock` is neither or its `now()` answers no
     /// date, and what its `now()` throws, as it is.
-    pub fn holds_now(&self, clock: Option<&Zval>) -> PhpResult<bool> {
+    pub fn holds_now(&self, clock: Option<&Zval>) -> Result<bool, PhpException> {
         Ok(self.quiet.holds(time::told(clock)?))
     }
 
@@ -179,7 +179,7 @@ impl Quiet {
     /// # Errors
     ///
     /// As `stretch()`.
-    pub fn ends(&self, moment: &Zval) -> PhpResult<Option<Zval>> {
+    pub fn ends(&self, moment: &Zval) -> Result<Option<Zval>, PhpException> {
         let ends = self.quiet.ends(time::given(moment)?);
         ends.map(time::date).transpose()
     }

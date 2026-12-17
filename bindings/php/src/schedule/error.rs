@@ -239,7 +239,7 @@ impl ScheduleError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for ScheduleError {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.refusal, code))
     }
 }

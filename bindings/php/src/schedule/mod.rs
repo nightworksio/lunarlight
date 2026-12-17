@@ -24,7 +24,7 @@ mod quiet;
 mod weekly;
 
 use ext_php_rs::builders::ModuleBuilder;
-use ext_php_rs::exception::PhpResult;
+use ext_php_rs::exception::PhpException;
 use ext_php_rs::prelude::*;
 use jiff::tz::TimeZone;
 
@@ -68,7 +68,7 @@ impl Gap {
 ///
 /// A `ValueError` where it names none. It quotes no name, as it quotes
 /// nothing PHP handed over.
-fn zoned(name: &str) -> PhpResult<TimeZone> {
+fn zoned(name: &str) -> Result<TimeZone, PhpException> {
     let none = failure::value_error("the time zone database names no such zone");
     TimeZone::get(name).or(Err(none))
 }
@@ -80,7 +80,7 @@ fn zoned(name: &str) -> PhpResult<TimeZone> {
 /// # Errors
 ///
 /// Always.
-fn unmade<T>() -> PhpResult<T> {
+fn unmade<T>() -> Result<T, PhpException> {
     Err(thrown::unmade_object())
 }
 

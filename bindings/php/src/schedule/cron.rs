@@ -34,7 +34,7 @@ impl Cron {
     ///
     /// Always an `Error`.
     #[php(vis = "private")]
-    pub fn __construct() -> PhpResult<Self> {
+    pub fn __construct() -> Result<Self, PhpException> {
         unmade()
     }
 
@@ -45,7 +45,7 @@ impl Cron {
     ///
     /// A `ScheduleError` that says why it is no schedule.
     #[php(sensitive(text))]
-    pub fn parse(text: &str) -> PhpResult<Self> {
+    pub fn parse(text: &str) -> Result<Self, PhpException> {
         lunarlight_schedule::Cron::parse(text)
             .map(Self)
             .map_err(ScheduleError::thrown)
@@ -104,7 +104,7 @@ impl Wall {
         hour: i64,
         minute: i64,
         second: i64,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let none = failure::value_error(format!(
             "{year} {month} {day} {hour} {minute} {second} is no time on a wall clock"
         ));
