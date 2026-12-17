@@ -2,7 +2,8 @@
 //!
 //! `Keys`, `Shape`, `Rules`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike`,
 //! `Difference`, `Learned` and `Spelling` take and give what the crate's
-//! types of the same names do.
+//! types of the same names do, and `Reference` what its `reference` module
+//! does.
 //! A rule that cannot be made is an `InvalidRule`, of the same kind in every
 //! language, a value of more values than are read a `TooMany`, and a text
 //! the gate finds a secret in a `Leak`; one it finds none in is `Checked`.
@@ -19,6 +20,7 @@ mod checksum;
 mod gate;
 mod learned;
 mod redactor;
+mod reference;
 mod refused;
 mod rules;
 mod spelling;
@@ -47,6 +49,7 @@ pub(crate) use checksum::Checksum;
 pub(crate) use gate::Gate;
 pub(crate) use learned::Learned;
 pub(crate) use redactor::{Redactor, Stream};
+pub(crate) use reference::Reference;
 pub(crate) use refused::{InvalidRule, Leak, TooMany};
 pub(crate) use rules::Rules;
 pub(crate) use spelling::Spelling;
@@ -70,6 +73,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Difference>()
         .class::<Learned>()
         .class::<Spelling>()
+        .class::<Reference>()
 }
 
 /// The `InvalidRule` for a rule that cannot be made, in the engine's

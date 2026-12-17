@@ -11,6 +11,7 @@ use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Reference;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
@@ -131,6 +132,19 @@ final class RedactAnswersTest extends TestCase
     {
         self::assertSame('c2VzYW1l', Spelling::of('base64', 'sesame'));
         self::assertContains('SESAME', Spelling::spellings('sesame', true));
+    }
+
+    public function testANameOfASecretIsWordsOfCapitalsAndDigitsWithinTheCratesBounds(): void
+    {
+        $tables = Tables::of('redact');
+
+        self::assertSame(
+            [$tables['MOST_BYTES'] ?? null, $tables['MOST_WORD_BYTES'] ?? null],
+            [Reference::MOST_BYTES, Reference::MOST_WORD_BYTES],
+        );
+        self::assertTrue(Reference::is('SERVER_TOKEN'));
+        self::assertFalse(Reference::is('server_token'));
+        self::assertFalse(Reference::is("SERVER_TOKEN\xFF"));
     }
 
     public function testValuesThatDifferOnlyInWhatIsDrawnAreAlike(): void

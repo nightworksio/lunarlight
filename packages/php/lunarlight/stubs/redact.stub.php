@@ -252,6 +252,23 @@ namespace Lunarlight\Redact {
         public function __toString(): string {}
     }
 
+    /**
+     * The form of a name a configuration gives a secret by, `SERVER_TOKEN`, which a redactor leaves
+     * as a reference: words of capitals, each with digits after it or none, or of digits alone,
+     * joined by `_`, beginning with a capital.
+     */
+    final class Reference
+    {
+        /** The longest name, in bytes: the longest a marker shows, as `[REDACTED:NAME]`. */
+        public const int MOST_BYTES = 64;
+
+        /** The longest word of a name, in bytes: a Base32 secret of 80 bits is one longer. */
+        public const int MOST_WORD_BYTES = 15;
+
+        /** Whether `$name` is plainly the name of a secret and no secret. Bytes not UTF-8 are none. */
+        public static function is(string $name): bool {}
+    }
+
     final class Spelling
     {
         public static function of(string $spelling, #[SensitiveParameter] string $value): string {}

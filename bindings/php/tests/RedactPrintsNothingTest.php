@@ -11,6 +11,7 @@ use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Reference;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
@@ -98,6 +99,7 @@ final class RedactPrintsNothingTest extends TestCase
             ],
             Learned::class => [static fn(): object => self::learned(), self::SHOWN],
             Spelling::class => [null, self::SHOWN],
+            Reference::class => [null, self::SHOWN],
         ];
     }
 

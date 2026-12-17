@@ -11,6 +11,7 @@ use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Reference;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
@@ -75,6 +76,7 @@ final class RedactVectorsTest extends VectorsTestCase
         try {
             return match (true) {
                 $input->has('spell') => ['ok' => self::spelled($input->text('spell'))],
+                $input->has('reference') => ['ok' => ['is' => Reference::is($input->text('reference'))]],
                 $input->has('gate') => self::gated($input),
                 $input->has('alike') => ['ok' => self::compared($input->object('alike'))],
                 $input->has('learned') => ['ok' => self::learning($input)],
