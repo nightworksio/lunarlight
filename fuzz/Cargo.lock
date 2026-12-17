@@ -1259,6 +1259,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-named",
  "lunarlight-secret",
+ "lunarlight-url",
 ]
 
 [[package]]

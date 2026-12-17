@@ -101,8 +101,8 @@ pub enum BaseError {
         /// The part's name.
         component: String,
     },
-    /// The request's target is not an absolute URI with a host, or it holds
-    /// user information.
+    /// The request's target is not an absolute URI with a host the URL
+    /// Standard reads, its port is not one, or it holds user information.
     Target,
     /// A field asked for by key is not a dictionary.
     NotADictionary {

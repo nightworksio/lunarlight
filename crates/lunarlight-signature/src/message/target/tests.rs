@@ -116,8 +116,41 @@ fn what_is_no_absolute_uri_with_a_host_is_not_read() {
         "://example.com/",
         "a/b://example.com/",
         "a?b://example.com/",
+        "https://not a host/",
+        "https://exa mple.com/",
+        "https://example.com%20/",
+        "https://exa<mple.com/",
+        "https://[::1/",
+        "https://[not:an:address]/",
+        "https://example.com:65536/",
+        "https://example.com:+80/",
+        "https://256.0.0.1/",
+        "https://ex%00ample.com/",
+        "foo://not a host/",
+        "foo://a<b/",
     ] {
         assert_eq!(read(uri), None, "{uri}");
     }
     assert!(read("a+b-c.d://example.com/").is_some());
+}
+
+#[test]
+fn the_host_is_signed_as_the_url_standard_reads_and_writes_it() {
+    for (uri, authority) in [
+        ("https://0x7f.1/", "127.0.0.1"),
+        ("http://2130706433:8080/", "127.0.0.1:8080"),
+        ("https://B%C3%BCcher.example/", "xn--bcher-kva.example"),
+        ("https://B\u{fc}cher.example/", "xn--bcher-kva.example"),
+        ("https://[2001:db8:0:0:0:0:0:1]/", "[2001:db8::1]"),
+        ("https://example.com./", "example.com."),
+        ("https://example.com:65535/", "example.com:65535"),
+        ("foo://Example.COM:1/", "example.com:1"),
+        ("foo://a%2fb/", "a%2fb"),
+    ] {
+        assert_eq!(
+            read(uri).map(|parts| parts.1),
+            Some(authority.to_owned()),
+            "{uri}"
+        );
+    }
 }
