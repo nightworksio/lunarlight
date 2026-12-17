@@ -228,9 +228,11 @@ impl KeyKind {
     /// # Errors
     ///
     /// An `Error` that names a kind PHP has no case for, which no build of
-    /// the extension's own crate makes.
+    /// the extension's own crate makes: it is made before it is known to
+    /// be needed, as a closure for it would be code nothing runs.
     pub(crate) fn of(kind: lunarlight_crypto::KeyKind) -> Result<Self, PhpException> {
-        Self::try_from(kind.name()).map_err(|_| failure::uncased(kind.name()))
+        let uncased = failure::uncased(kind.name());
+        Self::try_from(kind.name()).or(Err(uncased))
     }
 }
 
