@@ -168,9 +168,11 @@ jobs:
   # suite run with it (tests/suite.rs), on the oldest PHP. A push's mutants
   # converge as the workspace's do, through the ledger
   # `extension-mutants-ledger`, and whole.yml mutates every one over a week
-  # and keeps what it proved for the next push. A mutant takes about half a
-  # minute, five times one of the workspace's, so a shard takes 40 of them,
-  # its baseline a whole build, and ends in about half its minutes. The
+  # and keeps what it proved for the next push. A mutant takes about 45
+  # seconds, the library built again and the suite run, and a shard's
+  # baseline, a whole build, about four minutes, so a shard takes 50 of
+  # them and ends in about 42 of its 75 minutes, with room for those that
+  # run to their timeout. Sixteen shards, the most, take 800 a push. The
   # skips are in bindings/php/.cargo/mutants.toml. Its jobs build the
   # extension with what kit-setup's `php-ext` installs, and keep no cache,
   # since the kit's caches are those of the main workspace's lockfile.
@@ -189,4 +191,4 @@ jobs:
       coverage-setup: php-ext
       coverage: ../../.github/scripts/php-ext.sh coverage
       mutants-setup: php-ext
-      mutants-per-shard: 40
+      mutants-per-shard: 50
