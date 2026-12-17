@@ -233,8 +233,9 @@ function separated(
     // After a quoted key the text is JSON, or written as JSON is, and a marker in place of a number,
     // a list or an object would leave it neither. A value that starts past `from` is between quotes,
     // and a text. A list or an object whose bracket does not close goes on past the line, and its
-    // marker is written as it is.
-    if (written.as !== 'quoted' || value.range[0] !== from) {
+    // marker is written as it is. After a key that is not quoted there is no quote, and `true`,
+    // `false` and `null` there are left before this, as words that mean otherwise or as no value.
+    if (value.range[0] !== from) {
         return found;
     }
     const text = line.subarray(...value.range);

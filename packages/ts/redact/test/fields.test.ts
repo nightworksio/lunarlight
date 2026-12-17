@@ -51,6 +51,8 @@ test('a value is found however it is written', () => {
             [String.raw`{\"a\":\"it's\\\"}\"}`],
         ],
         [String.raw`{"body":"{\"token\":{\"a\":[1","x":"y"}`, [String.raw`{\"a\":[1`]],
+        // Only the quote of a quoted key says how many strings its JSON is in.
+        [String.raw`\"token\" = ["a]", 1]`, ['["a]", 1]']],
         // A list that does not close ends where the string around it does.
         [String.raw`{"msg":"{\"token\":[1,2"}`, ['[1,2']],
         [String.raw`{"body":"{\"msg\":\"{\\\"token\\\":[1,2\"}"}`, ['[1,2']],
