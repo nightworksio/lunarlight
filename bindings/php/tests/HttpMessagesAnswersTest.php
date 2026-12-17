@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use ArgumentCountError;
+use Closure;
 use DateTimeImmutable;
 use Lunarlight\Http\Base;
 use Lunarlight\Http\ByteRange;
@@ -14,6 +15,7 @@ use Lunarlight\Http\Cursor;
 use Lunarlight\Http\Flow;
 use Lunarlight\Http\Forwarding;
 use Lunarlight\Http\Headers;
+use Lunarlight\Http\IdempotencyKey;
 use Lunarlight\Http\Jar;
 use Lunarlight\Http\Listening;
 use Lunarlight\Http\Method;
@@ -21,6 +23,7 @@ use Lunarlight\Http\Part;
 use Lunarlight\Http\Proxy;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
+use Lunarlight\Http\Scope;
 use Lunarlight\Http\Session;
 use Lunarlight\Http\SetCookie;
 use Lunarlight\Http\Step;
@@ -235,4 +238,48 @@ final class HttpMessagesAnswersTest extends TestCase
         Session::handed(new Jar(), 'X-Session')->run($flow, static fn(): Response => new Response(204));
     }
 
+    /** @return iterable<string, array{Closure(): mixed, string}> */
+    public static function outOfRange(): iterable
+    {
+        yield 'a cookie living below zero seconds' => [
+            static fn(): mixed => new SetCookie('id', new Secret('x'))->maxAge(-1),
+            'a cookie lives from 0 seconds, at most 400 days',
+        ];
+        yield 'a key of fifteen drawn bytes' => [
+            static fn(): mixed => IdempotencyKey::fromRandom(str_repeat("\x01", 15)),
+            'a key is made of sixteen bytes',
+        ];
+        yield 'a jar that holds no cookie' => [
+            static fn(): mixed => new Jar(null, Scope::Origin, 50, 0),
+            'a jar holds at least 1 cookie',
+        ];
+    }
+
+    /** @param Closure(): mixed $call */
+    #[\PHPUnit\Framework\Attributes\DataProvider('outOfRange')]
+    public function testAValueOutsideWhatItTakesIsAValueErrorThatSaysWhatItTakes(Closure $call, string $message): void
+    {
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage($message);
+        $call();
+    }
+
+    public function testASenderThatAnswersNoResponseIsATypeError(): void
+    {
+        $flow = new class implements Flow {
+            public function start(): Request
+            {
+                return new Request(Method::Get, 'https://rpc.example/a');
+            }
+
+            public function answer(Response $response): Step
+            {
+                return Step::done();
+            }
+        };
+
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage('the sender answered no Response');
+        Session::handed(new Jar(), 'X-Session')->run($flow, static fn(): string => 'no response');
+    }
 }

@@ -118,6 +118,13 @@ final class RedactAnswersTest extends TestCase
         ));
     }
 
+    public function testALearnedValueRetainedForNoLengthOfTimeIsAValueError(): void
+    {
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('the seconds are no duration');
+        new Learned(4)->retained(NAN);
+    }
+
     public function testAnUnmadeRuleSaysWhichKind(): void
     {
         try {
