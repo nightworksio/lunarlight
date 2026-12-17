@@ -57,7 +57,7 @@ impl Alike {
         let refused = unread();
         let pointers = self.0.difference(&held, &taken).or(Err(refused))?;
         let pointers: Option<Vec<String>> = bridged::typed(pointers)?;
-        Ok(pointers.map(|pointers| Difference(bridge::withheld_pointers(&pointers))))
+        Ok(pointers.map(Difference))
     }
 }
 
