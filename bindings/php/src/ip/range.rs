@@ -54,7 +54,7 @@ impl Range {
     /// is none, its prefix is none of its address, or a bit past the prefix
     /// is set.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         lunarlight_ip::Range::read(&String::from_utf8_lossy(text.into()))
             .map(Self)
             .map_err(IpError::thrown)
@@ -70,7 +70,7 @@ impl Range {
     ///
     /// An `IpError` of `Reason::Prefix` where `prefix` is below 0, longer
     /// than the address, or shorter than 96 for an IPv4-mapped one.
-    pub fn around(address: &Address, prefix: i64) -> PhpResult<Self> {
+    pub fn around(address: &Address, prefix: i64) -> Result<Self, PhpException> {
         u8::try_from(prefix)
             .or(Err(lunarlight_ip::Error::Prefix))
             .and_then(|prefix| lunarlight_ip::Range::around(address.0, prefix))

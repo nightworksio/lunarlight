@@ -83,7 +83,7 @@ impl Address {
     /// An `IpError` where it is empty, longer than `MOST_BYTES` (refused
     /// before it is read), an IPv6 address with a zone, or no address.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
         lunarlight_ip::read(&String::from_utf8_lossy(text.into()))
             .map(Self)
             .map_err(IpError::thrown)
@@ -96,7 +96,7 @@ impl Address {
     ///
     /// An `IpError` of `Reason::Address` where they are neither 4 nor 16.
     #[php(sensitive(bytes))]
-    pub fn of_bytes(bytes: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn of_bytes(bytes: BinarySlice<u8>) -> Result<Self, PhpException> {
         let bytes: &[u8] = bytes.into();
         if let Ok(four) = <[u8; 4]>::try_from(bytes) {
             return Ok(Self(IpAddr::V4(Ipv4Addr::from(four))));
@@ -132,7 +132,7 @@ impl Address {
     ///
     /// An `Error` where the crate names a form PHP has no case for, which
     /// no build of the extension's own crate does.
-    pub fn carried(&self) -> PhpResult<Option<Carried>> {
+    pub fn carried(&self) -> Result<Option<Carried>, PhpException> {
         let IpAddr::V6(six) = self.0 else {
             return Ok(None);
         };
@@ -218,7 +218,7 @@ impl Carried {
     /// # Errors
     ///
     /// As `Address::carried()`.
-    fn of(carried: lunarlight_ip::Carried) -> PhpResult<Self> {
+    fn of(carried: lunarlight_ip::Carried) -> Result<Self, PhpException> {
         let unknown = failure::failed("the crate named a form PHP has no case for", carried.name());
         let form = Form::try_from(carried.name()).or(Err(unknown))?;
         Ok(Self {
