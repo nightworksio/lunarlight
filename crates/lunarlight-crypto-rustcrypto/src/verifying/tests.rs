@@ -339,6 +339,11 @@ mod ml_dsa {
                 Ok(false),
                 "{algorithm}"
             );
+            let unmade = |message: &[u8]| {
+                RustCrypto::verifying().verified_unmade(algorithm, &key, message, &signature)
+            };
+            assert_eq!(unmade(&message), Ok(true), "{algorithm}");
+            assert_eq!(unmade(b"another"), Ok(false), "{algorithm}");
             let other = if algorithm == Algorithm::MlDsa44 {
                 Algorithm::MlDsa65
             } else {
@@ -350,6 +355,23 @@ mod ml_dsa {
             ));
         }
     }
+}
+
+#[test]
+fn an_algorithm_that_is_made_is_not_checked_as_one_never_made() {
+    let key = lunarlight_crypto::PublicKey::ed25519(&[9; 32]).unwrap();
+    let unmade =
+        |algorithm| RustCrypto::verifying().verified_unmade(algorithm, &key, b"m", &[0; 64]);
+    assert_eq!(
+        unmade(Algorithm::Ed25519),
+        Err(CryptoError::Unsupported {
+            algorithm: Algorithm::Ed25519
+        })
+    );
+    assert!(matches!(
+        unmade(Algorithm::MlDsa44),
+        Err(CryptoError::WrongKey { .. })
+    ));
 }
 
 /// A build without ML-DSA checks none of its signatures.

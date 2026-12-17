@@ -95,6 +95,9 @@ fn sealed_with<C: AeadInOut + KeyInit>(
     Some(std::mem::take(&mut *out))
 }
 
+/// [`sealed_with`] of one cipher.
+type SealedWith = fn(&SharedKey, Sealing<'_>, &[u8; NONCE_LENGTH], &[u8]) -> Option<Vec<u8>>;
+
 impl<R: Random> RustCrypto<R> {
     /// `plain` sealed under `key` as `sealing` says, with a fresh nonce,
     /// with the cipher it names: nothing with AES-256-GCM in a build
@@ -105,21 +108,18 @@ impl<R: Random> RustCrypto<R> {
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> Option<Vec<u8>> {
-        #[cfg(not(feature = "seal"))]
-        if sealing.cipher == Cipher::Aes256Gcm {
-            return None;
-        }
+        // The cipher is chosen before the nonce is drawn, so that no nonce
+        // is drawn for one the build leaves out.
+        let seal: SealedWith = match sealing.cipher {
+            #[cfg(feature = "seal")]
+            Cipher::Aes256Gcm => sealed_with::<Aes256Gcm>,
+            #[cfg(not(feature = "seal"))]
+            Cipher::Aes256Gcm => return None,
+            Cipher::ChaCha20Poly1305 => sealed_with::<ChaCha20Poly1305>,
+        };
         let mut nonce = [0; NONCE_LENGTH];
         self.random.fill(&mut nonce).ok()?;
-        match sealing.cipher {
-            #[cfg(feature = "seal")]
-            Cipher::Aes256Gcm => sealed_with::<Aes256Gcm>(key, sealing, &nonce, plain),
-            #[cfg(not(feature = "seal"))]
-            Cipher::Aes256Gcm => None,
-            Cipher::ChaCha20Poly1305 => {
-                sealed_with::<ChaCha20Poly1305>(key, sealing, &nonce, plain)
-            }
-        }
+        seal(key, sealing, &nonce, plain)
     }
 
     /// `plain` sealed under `key` as `sealing` says, as [`Sealer::seal`](lunarlight_crypto::Sealer::seal)

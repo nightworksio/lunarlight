@@ -2,9 +2,7 @@
 
 use std::future::{Future, ready};
 
-#[cfg(feature = "rsa")]
-use lunarlight_crypto::PublicKey;
-use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
+use lunarlight_crypto::{Algorithm, CryptoError, PublicKey, Verifier, VerifyingKey};
 
 use crate::RustCrypto;
 use crate::scheme;
@@ -69,27 +67,49 @@ impl<R> RustCrypto<R> {
                 // of a family this build leaves out. With every family in
                 // the build, every algorithm of a public key is one or the
                 // other of those it carries out.
-                #[cfg(any(feature = "ml-dsa", feature = "sha1"))]
-                let checked = scheme::check(algorithm).map(|check| match check {
-                    #[cfg(feature = "sha1")]
-                    Check::RsaSha1 => Ok(crate::keys::holds_sha1(
-                        &self.rsa_key(public)?,
-                        message,
-                        signature,
-                    )),
-                    #[cfg(feature = "ml-dsa")]
-                    Check::MlDsa => Ok(scheme::ml_dsa(public).is_some_and(|(kind, key)| {
-                        crate::ml_dsa::holds(kind, key, message, signature)
-                    })),
-                });
-                #[cfg(not(any(feature = "ml-dsa", feature = "sha1")))]
-                let checked = {
-                    let _ = (public, message, signature);
-                    None
-                };
-                checked.unwrap_or(Err(unsupported))
+                self.verified_unmade(algorithm, public, message, signature)
             }
         }
+    }
+
+    /// Whether `signature` is `key`'s signature of `message` under
+    /// `algorithm`, where the algorithm is one that is checked and never
+    /// made, ML-DSA or RSA over SHA-1, as [`RustCrypto::verified`] answers
+    /// it. An implementation that makes and checks the other algorithms
+    /// with a library of its own hands these on to it.
+    ///
+    /// # Errors
+    ///
+    /// [`CryptoError::Unsupported`] for an algorithm that is made, or one
+    /// of a family this build leaves out, and as [`Verifier::verify`]: a
+    /// key of another kind than the algorithm's, and an RSA key a
+    /// [`PublicKey`] does not take, is refused.
+    pub fn verified_unmade(
+        &self,
+        algorithm: Algorithm,
+        key: &PublicKey,
+        message: &[u8],
+        signature: &[u8],
+    ) -> Result<bool, CryptoError> {
+        VerifyingKey::Public(key).fitting(algorithm)?;
+        #[cfg(any(feature = "ml-dsa", feature = "sha1"))]
+        let checked = scheme::check(algorithm).map(|check| match check {
+            #[cfg(feature = "sha1")]
+            Check::RsaSha1 => Ok(crate::keys::holds_sha1(
+                &self.rsa_key(key)?,
+                message,
+                signature,
+            )),
+            #[cfg(feature = "ml-dsa")]
+            Check::MlDsa => Ok(scheme::ml_dsa(key)
+                .is_some_and(|(kind, key)| crate::ml_dsa::holds(kind, key, message, signature))),
+        });
+        #[cfg(not(any(feature = "ml-dsa", feature = "sha1")))]
+        let checked = {
+            let _ = (key, message, signature);
+            None
+        };
+        checked.unwrap_or(Err(CryptoError::Unsupported { algorithm }))
     }
 
     /// The RSA key `key` is, where the library takes it, and its refusal
