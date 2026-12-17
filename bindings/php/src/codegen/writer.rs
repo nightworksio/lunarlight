@@ -34,7 +34,7 @@ impl Indent {
     /// # Errors
     ///
     /// A `ValueError` where `spaces` is not from 0 to 255.
-    pub fn spaces(spaces: i64) -> PhpResult<Self> {
+    pub fn spaces(spaces: i64) -> Result<Self, PhpException> {
         let refused = failure::value_error(format!("an indent is 0 to 255 spaces, not {spaces}"));
         let spaces = u8::try_from(spaces).or(Err(refused))?;
         Ok(Self(lunarlight_codegen::Indent::Spaces(spaces)))
@@ -93,7 +93,7 @@ impl Writer {
     pub fn line<'a>(
         self_: &'a ZendClassObject<Writer>,
         code: &str,
-    ) -> PhpResult<&'a ZendClassObject<Writer>> {
+    ) -> Result<&'a ZendClassObject<Writer>, PhpException> {
         self_.try_borrow_mut()?.0.line(code);
         Ok(self_)
     }
@@ -103,7 +103,9 @@ impl Writer {
     /// # Errors
     ///
     /// As `line()`.
-    pub fn blank(self_: &ZendClassObject<Writer>) -> PhpResult<&ZendClassObject<Writer>> {
+    pub fn blank(
+        self_: &ZendClassObject<Writer>,
+    ) -> Result<&ZendClassObject<Writer>, PhpException> {
         self_.try_borrow_mut()?.0.blank();
         Ok(self_)
     }
@@ -118,7 +120,7 @@ impl Writer {
     pub fn open<'a>(
         self_: &'a ZendClassObject<Writer>,
         code: &str,
-    ) -> PhpResult<&'a ZendClassObject<Writer>> {
+    ) -> Result<&'a ZendClassObject<Writer>, PhpException> {
         self_.try_borrow_mut()?.0.open(code);
         Ok(self_)
     }
@@ -132,7 +134,7 @@ impl Writer {
     pub fn close<'a>(
         self_: &'a ZendClassObject<Writer>,
         code: &str,
-    ) -> PhpResult<&'a ZendClassObject<Writer>> {
+    ) -> Result<&'a ZendClassObject<Writer>, PhpException> {
         self_.try_borrow_mut()?.0.close(code);
         Ok(self_)
     }
@@ -142,7 +144,9 @@ impl Writer {
     /// # Errors
     ///
     /// As `line()`.
-    pub fn indent(self_: &ZendClassObject<Writer>) -> PhpResult<&ZendClassObject<Writer>> {
+    pub fn indent(
+        self_: &ZendClassObject<Writer>,
+    ) -> Result<&ZendClassObject<Writer>, PhpException> {
         self_.try_borrow_mut()?.0.indent();
         Ok(self_)
     }
@@ -152,7 +156,9 @@ impl Writer {
     /// # Errors
     ///
     /// As `line()`.
-    pub fn dedent(self_: &ZendClassObject<Writer>) -> PhpResult<&ZendClassObject<Writer>> {
+    pub fn dedent(
+        self_: &ZendClassObject<Writer>,
+    ) -> Result<&ZendClassObject<Writer>, PhpException> {
         self_.try_borrow_mut()?.0.dedent();
         Ok(self_)
     }
@@ -167,7 +173,7 @@ impl Writer {
     pub fn doc<'a>(
         self_: &'a ZendClassObject<Writer>,
         text: &str,
-    ) -> PhpResult<&'a ZendClassObject<Writer>> {
+    ) -> Result<&'a ZendClassObject<Writer>, PhpException> {
         self_.try_borrow_mut()?.0.doc(text);
         Ok(self_)
     }
@@ -182,7 +188,7 @@ impl Writer {
     pub fn module_doc<'a>(
         self_: &'a ZendClassObject<Writer>,
         text: &str,
-    ) -> PhpResult<&'a ZendClassObject<Writer>> {
+    ) -> Result<&'a ZendClassObject<Writer>, PhpException> {
         self_.try_borrow_mut()?.0.module_doc(text);
         Ok(self_)
     }
@@ -196,7 +202,7 @@ impl Writer {
     pub fn comment<'a>(
         self_: &'a ZendClassObject<Writer>,
         text: &str,
-    ) -> PhpResult<&'a ZendClassObject<Writer>> {
+    ) -> Result<&'a ZendClassObject<Writer>, PhpException> {
         self_.try_borrow_mut()?.0.comment(text);
         Ok(self_)
     }

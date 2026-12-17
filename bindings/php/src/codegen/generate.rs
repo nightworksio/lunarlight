@@ -76,7 +76,11 @@ impl Generator {
     /// and where as the schema crate does, and a `TypeError` where a
     /// document's text is no string.
     #[php(sensitive(documents))]
-    pub fn files(&self, documents: &ZendHashTable, entry: Option<&str>) -> PhpResult<Vec<File>> {
+    pub fn files(
+        &self,
+        documents: &ZendHashTable,
+        entry: Option<&str>,
+    ) -> Result<Vec<File>, PhpException> {
         let model = model(documents, entry)?;
         Ok(self.generator.files(&model).iter().map(File::of).collect())
     }
@@ -97,7 +101,7 @@ impl Generator {
         documents: &ZendHashTable,
         grammar: &Zval,
         entry: Option<&str>,
-    ) -> PhpResult<Vec<File>> {
+    ) -> Result<Vec<File>, PhpException> {
         let asked = Asked::of(grammar, "a grammar is a callable that is handed a File")?;
         let model = model(documents, entry)?;
         let kept = self.generator.kept(&model, |file| {
@@ -141,7 +145,7 @@ fn said(answer: &Zval) -> Option<Said> {
 ///
 /// A `TypeError` where a document's text is no string, and a `ValueError`
 /// where it is not UTF-8 or the documents are not a schema.
-fn model(documents: &ZendHashTable, entry: Option<&str>) -> PhpResult<Model> {
+fn model(documents: &ZendHashTable, entry: Option<&str>) -> Result<Model, PhpException> {
     let mut texts = Vec::with_capacity(documents.len());
     for (name, text) in documents {
         let read = match text.str() {
@@ -253,7 +257,7 @@ impl Unread {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for Unread {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.0, code))
     }
 }
