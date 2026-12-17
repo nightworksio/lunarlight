@@ -4,6 +4,7 @@
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
+import { NewValue } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { floatSeconds } from '@nightworksio/lunarlight-units';
 
@@ -238,9 +239,13 @@ function node(sort: string, input: Fields): unknown {
         const { href } = fields(input, ['href']);
         return nodeinfo.links(text(href));
     }
-    const { body } = fields(input, ['body', 'resource', 'rules']);
+    const { body, metadata } = fields(input, ['body', 'resource', 'rules', 'metadata']);
     if (sort === 'written') {
-        return nodeinfo.NodeInfo.read(text(body)).toJson();
+        const own = list(metadata).map((entry): [string, NewValue] => {
+            const [name, value] = list(entry);
+            return [text(name), NewValue.raw(JSON.stringify(value))];
+        });
+        return nodeinfo.NodeInfo.read(text(body)).toJson(own);
     }
     if (sort === 'located') {
         const located = nodeinfo.Located.read(text(body));

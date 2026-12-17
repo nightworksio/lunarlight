@@ -1,4 +1,5 @@
 import { headerIn } from '@nightworksio/lunarlight-http';
+import { NewValue } from '@nightworksio/lunarlight-json';
 import { expect, test } from 'vitest';
 
 import { kindOf } from '../../tools/thrown.ts';
@@ -209,6 +210,35 @@ test('NodeInfo is discovered, read and written', () => {
         ).toBe('shape');
     }
     expect(nodeinfo.VERSIONS).toEqual(['2.2', '2.1', '2.0', '1.1', '1.0']);
+});
+
+test("a server's own metadata follows its name in the order given", () => {
+    const named = nodeinfo.NodeInfo.read(
+        '{"version":"2.1","software":{"name":"relay"},"openRegistrations":false,"metadata":{"nodeName":"Relay"}}',
+    );
+    const metadata: [string, NewValue][] = [
+        ['discovery', NewValue.string('https://relay.example/.well-known/x')],
+        ['feeds', NewValue.strings(['https://relay.example/a', 'https://relay.example/b'])],
+        ['nodeName', NewValue.string('Another')],
+        ['discovery', NewValue.string('https://elsewhere.example/')],
+        [
+            '2',
+            NewValue.object([
+                ['a', NewValue.number('1')],
+                ['b', NewValue.raw('[true,null]')],
+            ]),
+        ],
+    ];
+    const own =
+        '"discovery":"https://relay.example/.well-known/x","feeds":["https://relay.example/a","https://relay.example/b"],"2":{"a":1,"b":[true,null]}';
+    const written = named.toJson(metadata);
+    expect(written).toBe(
+        `{"version":"2.1","software":{"name":"relay"},"protocols":[],"services":{"inbound":[],"outbound":[]},"openRegistrations":false,"usage":{"users":{}},"metadata":{"nodeName":"Relay",${own}}}`,
+    );
+    expect(nodeinfo.NodeInfo.read(written)).toEqual(named);
+    const unnamed = nodeinfo.NodeInfo.read('{"version":"2.1","software":{"name":"relay"}}');
+    expect(unnamed.toJson(metadata).endsWith(`"metadata":{${own}}}`)).toBe(true);
+    expect(unnamed.toJson([])).toBe(unnamed.toJson());
 });
 
 test('a document is read as JSON within its limits, as the Rust crate reads it', () => {

@@ -7,7 +7,7 @@
 
 import { refused } from './error.ts';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
-import { type Json } from '@nightworksio/lunarlight-json';
+import { type Json, NewValue } from '@nightworksio/lunarlight-json';
 import {
     type Body,
     isObject,
@@ -20,6 +20,9 @@ import {
     text,
 } from './read.ts';
 import { identified } from './request.ts';
+
+/** The member of the metadata that names the server. */
+const NODE_NAME = 'nodeName';
 
 /** Where a server lists its NodeInfo documents. */
 export const WELL_KNOWN = '/.well-known/nodeinfo';
@@ -186,7 +189,7 @@ export class NodeInfo {
             localPosts: count(usage, 'localPosts'),
         };
         const metadata = member(root, 'metadata');
-        const nodeName = isObject(metadata) ? text(metadata, 'nodeName') : undefined;
+        const nodeName = isObject(metadata) ? text(metadata, NODE_NAME) : undefined;
         return new NodeInfo({
             version: required(root, 'version'),
             software,
@@ -200,10 +203,24 @@ export class NodeInfo {
     /**
      * The document as JSON text, written in schema 2.1, to be served at the `href` of
      * {@link links}: its members in the order the schema lists them, as the Rust crate writes it.
+     *
+     * The server's own `metadata` follows its `nodeName`, each entry a name and its value, in the
+     * order given, as the crate's `to_json_with` writes it. An entry named `nodeName`, or named as
+     * an entry before it, is left out: readers differ on which of a key written twice they keep.
      */
-    toJson(): string {
+    toJson(metadata: readonly (readonly [string, NewValue])[] = []): string {
         const { software, usage } = this;
-        return JSON.stringify({
+        const own: (readonly [string, NewValue])[] =
+            this.nodeName === undefined ? [] : [[NODE_NAME, NewValue.string(this.nodeName)]];
+        for (const entry of metadata) {
+            const [name] = entry;
+            if (name !== NODE_NAME && own.every(([held]) => held !== name)) {
+                own.push(entry);
+            }
+        }
+        // The metadata is the last member, and is written as the crate writes it, in the order
+        // given: an object built of it would put a key that reads as an index before the others.
+        const head = JSON.stringify({
             version: '2.1',
             software: {
                 name: software.name,
@@ -222,8 +239,8 @@ export class NodeInfo {
                 },
                 localPosts: usage.localPosts,
             },
-            metadata: { nodeName: this.nodeName },
         });
+        return `${head.slice(0, -1)},"metadata":${NewValue.object(own).compact()}}`;
     }
 }
 
