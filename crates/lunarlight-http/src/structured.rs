@@ -214,6 +214,16 @@ impl StructuredError {
             Self::Unwritable => "unwritable",
         }
     }
+
+    /// The byte where reading stopped, or `None` for a value that is not
+    /// written, which no byte of a field is the fault of.
+    #[must_use]
+    pub const fn at(self) -> Option<usize> {
+        match self {
+            Self::Malformed { at } => Some(at),
+            Self::Unwritable => None,
+        }
+    }
 }
 
 /// The reason and where, never the field: a field may carry a credential.

@@ -524,6 +524,18 @@ fn an_error_says_why_and_where_and_never_what_the_field_holds() {
     );
 }
 
+#[test]
+fn an_error_names_the_byte_where_reading_stopped_and_none_for_a_value_unwritten() {
+    assert_eq!(
+        [
+            malformed(4).at(),
+            malformed(0).at(),
+            StructuredError::Unwritable.at()
+        ],
+        [Some(4), Some(0), None]
+    );
+}
+
 /// A bare item of any type, drawn from `draw`, which is the same on every
 /// run, so a case that fails fails again.
 fn drawn_bare(draw: &mut Seeded) -> Bare {
