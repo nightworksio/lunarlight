@@ -186,15 +186,10 @@ impl Headers {
     ///
     /// Memory for the array.
     pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        let headers = self.0.iter();
+        let headers = headers.map(|(name, value)| (name.clone(), value.redacted()));
         let mut shown = ZendHashTable::new();
-        shown.insert(
-            "headers",
-            listed(
-                self.0
-                    .iter()
-                    .map(|(name, value)| (name.clone(), value.redacted())),
-            )?,
-        )?;
+        shown.insert("headers", listed(headers)?)?;
         Ok(shown)
     }
 }

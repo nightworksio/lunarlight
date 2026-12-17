@@ -22,6 +22,7 @@ use Lunarlight\Http\Proxy;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Session;
+use Lunarlight\Http\SetCookie;
 use Lunarlight\Http\Step;
 use Lunarlight\Http\UnansweredKind;
 use Lunarlight\Http\Validators;
@@ -37,9 +38,9 @@ use ValueError;
 /**
  * What the extension's requests, responses, ranges, polls and flows answer, held to the value: a
  * header replaced and a bearer token carried, a request's dump with its URL withheld, a response's
- * headers and the dates it names, a range within a whole and the range a server answers, a poll's
- * first request, a proxy and a port refused, and a flow that fails as it starts or as it reads an
- * answer. Each holds a value no default holds, so that a method that answered anything else would
+ * headers and the dates it names, a jar cleared, a range within a whole and the range a server
+ * answers, a poll's first request, a proxy and a port refused, and a flow that fails as it starts
+ * or as it reads an answer. Each holds a value no default holds, so that a method that answered anything else would
  * be told apart.
  */
 final class HttpMessagesAnswersTest extends TestCase
@@ -92,6 +93,19 @@ final class HttpMessagesAnswersTest extends TestCase
         self::assertEquals(new DateTimeImmutable('2050-12-31T23:59:59Z'), $response->sunset());
         self::assertEquals(new DateTimeImmutable('@1688169599'), $response->deprecation());
         self::assertSame([null, null], [new Response(200)->sunset(), new Response(200)->deprecation()]);
+    }
+
+    public function testAJarClearedKeepsNoCookieItWasSet(): void
+    {
+        $jar = new Jar();
+        $jar->set('https://shop.example/cart', SetCookie::parse('cart=7; Path=/') ?? self::fail('no cookie'));
+        $jar->set('https://shop.example/', SetCookie::parse('seen=yes') ?? self::fail('no cookie'));
+        self::assertSame(2, $jar->count());
+
+        $jar->clear();
+
+        self::assertSame(0, $jar->count());
+        self::assertNull($jar->header('https://shop.example/cart'));
     }
 
     public function testARangeNamesThePartOfAWholeItIsWithin(): void

@@ -67,16 +67,15 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `shortest` is below 1, and an `InvalidRule`
-    /// where a rule cannot be made. A marker no redactor can have is
-    /// refused when a redactor is asked for, as the engine refuses it.
+    /// A `ValueError` where `shortest` is below 1, or where `rules` hand a
+    /// value, which is a redactor's alone. A shape is checked when it is
+    /// made, so no other rule is refused here; a marker no redactor can
+    /// have is refused when a redactor is asked for, as the engine refuses
+    /// it.
     pub fn __construct(shortest: i64, rules: Option<&Rules>) -> PhpResult<Self> {
         Rules::given(rules, |rules| {
             let engine = bridge::Learned::new(rules.rules(), count(shortest), &rules.secrets())
-                .map_err(|failure| match failure.kind {
-                    Failure::REQUEST => refused(&failure),
-                    _ => invalid(failure),
-                })?;
+                .map_err(|failure| refused(&failure))?;
             Ok(Self {
                 engine,
                 marker: rules.marker().to_owned(),

@@ -321,11 +321,7 @@ fn shown(link: Option<&impl Linked>) -> PhpResult<ZBox<ZendHashTable>> {
         "relations",
         link.relations().map(str::to_owned).collect::<Vec<_>>(),
     )?;
-    shown.insert(
-        "parameters",
-        link.parameters()
-            .map(|(name, _)| name.clone())
-            .collect::<Vec<_>>(),
-    )?;
+    let parameters = link.parameters().map(|(name, _)| name.clone());
+    shown.insert("parameters", parameters.collect::<Vec<_>>())?;
     Ok(shown)
 }

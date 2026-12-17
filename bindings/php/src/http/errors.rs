@@ -370,15 +370,7 @@ refusal!(
         /// query or a fragment.
         #[php(getter)]
         pub fn get_parameter(&self) -> Option<String> {
-            use lunarlight_http::FillError;
-            match self.refusal.as_ref()? {
-                FillError::Missing { name }
-                | FillError::Unknown { name }
-                | FillError::Repeated { name }
-                | FillError::Empty { name }
-                | FillError::Dot { name } => Some(name.clone()),
-                _ => None,
-            }
+            self.refusal.as_ref()?.parameter().map(str::to_owned)
         }
     }
 );

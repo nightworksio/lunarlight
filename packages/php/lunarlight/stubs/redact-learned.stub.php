@@ -47,8 +47,8 @@ namespace Lunarlight\Redact {
          * shorter than `shortest` characters: a short value stands for every place its characters
          * are. It lets go of no value until it is given a clock.
          *
-         * @throws ValueError where `shortest` is below 1
-         * @throws InvalidRule where a rule cannot be made
+         * @throws ValueError where `shortest` is below 1, or where `rules` hand a value, which is a
+         *                    redactor's alone
          */
         public function __construct(int $shortest, ?Rules $rules = null) {}
 

@@ -12,6 +12,7 @@ use Lunarlight\Http\Credential;
 use Lunarlight\Http\FillError;
 use Lunarlight\Http\FillFault;
 use Lunarlight\Http\Form;
+use Lunarlight\Http\FormLimits;
 use Lunarlight\Http\Headers;
 use Lunarlight\Http\HttpError;
 use Lunarlight\Http\Link;
@@ -34,9 +35,9 @@ use ValueError;
  * What the extension's readers of fields and URLs answer, held to the value: the credentials of an
  * `Authorization`, a credential under a scheme, a base and where it leads, cookies handed over as
  * secrets, headers received as bytes, links and their parameters, a media type's parameter, a
- * form's repeated field, a reference split, a segment escaped, a structured decimal and a template
- * that is not filled. Each holds a value no default holds, so that a method that answered anything
- * else would be told apart.
+ * form's repeated field and its limits, a reference split, a segment escaped, a structured
+ * decimal and a template that is not filled, for each reason a parameter is named. Each holds a
+ * value no default holds, so that a method that answered anything else would be told apart.
  */
 final class HttpFieldsAnswersTest extends TestCase
 {
@@ -237,10 +238,23 @@ final class HttpFieldsAnswersTest extends TestCase
         $template = new PathTemplate('/notes/{id}');
 
         $missing = self::unfilled(static fn(): string => $template->fill([]));
+        $unknown = self::unfilled(static fn(): string => $template->fill(['id' => '7', 'shelf' => '2']));
+        $empty = self::unfilled(static fn(): string => $template->fill(['id' => '']));
         $base = self::unfilled(static fn(): string => $template->under('https://api.example/v1?x=1', ['id' => '7']));
 
         self::assertSame([FillFault::Missing, 'id'], [$missing->reason, $missing->parameter]);
+        self::assertSame([FillFault::Unknown, 'shelf'], [$unknown->reason, $unknown->parameter]);
+        self::assertSame([FillFault::Empty, 'id'], [$empty->reason, $empty->parameter]);
         self::assertSame([FillFault::Base, null], [$base->reason, $base->parameter]);
+    }
+
+    public function testAFormsLimitsAreThoseGivenOrTheReadersOwn(): void
+    {
+        $given = new FormLimits(7, 3);
+        $own = new FormLimits();
+
+        self::assertSame([7, 3], [$given->mostBytes, $given->mostFields]);
+        self::assertSame([1_048_576, 1000], [$own->mostBytes, $own->mostFields]);
     }
 
     /**
