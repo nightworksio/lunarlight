@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "field/json-strings-stay-quoted",
+  "input": {
+    "text": "{\"password\": \"1234\", \"token\": \"true\", \"secret\": \"null\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"password\": \"[REDACTED]\", \"token\": \"[REDACTED]\", \"secret\": \"[REDACTED]\"}",
+      "report": {
+        "key:password": 1,
+        "key:secret": 1,
+        "key:token": 1
+      }
+    }
+  }
+}

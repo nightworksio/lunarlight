@@ -1,0 +1,29 @@
+{
+  "component": "redact",
+  "case": "field/json-number-of-a-known-value-is-named",
+  "input": {
+    "rules": {
+      "keys": {
+        "named": [
+          "pin"
+        ]
+      },
+      "known": [
+        {
+          "value": "4321",
+          "name": "PIN"
+        }
+      ],
+      "named_known": true
+    },
+    "text": "{\"pin\": 4321}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"pin\": \"[REDACTED:PIN]\"}",
+      "report": {
+        "known:PIN": 1
+      }
+    }
+  }
+}

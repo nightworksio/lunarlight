@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "taken/a-number-after-a-quoted-key",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "taken": "{\"pin\": 1234, \"token\": \"abc\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"pin\": \"[REDACTED]\", \"token\": \"[REDACTED]\"}",
+      "taken": [
+        "1234",
+        "abc"
+      ]
+    }
+  }
+}

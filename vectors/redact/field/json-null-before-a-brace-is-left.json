@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "field/json-null-before-a-brace-is-left",
+  "input": {
+    "text": "{\"password\":null}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"password\":null}",
+      "report": {}
+    }
+  }
+}

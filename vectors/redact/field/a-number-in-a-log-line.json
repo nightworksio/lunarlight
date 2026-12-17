@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/a-number-in-a-log-line",
+  "input": {
+    "text": "login failed, password: 1234"
+  },
+  "expect": {
+    "ok": {
+      "text": "login failed, password: [REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

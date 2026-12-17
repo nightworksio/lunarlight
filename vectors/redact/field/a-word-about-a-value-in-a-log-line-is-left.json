@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "field/a-word-about-a-value-in-a-log-line-is-left",
+  "input": {
+    "text": "password: null, token: true"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: null, token: true",
+      "report": {}
+    }
+  }
+}

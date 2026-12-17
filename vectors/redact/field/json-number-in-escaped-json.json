@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "field/json-number-in-escaped-json",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "{\\\"pin\\\":12,\\\"x\\\":1}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\\\"pin\\\":\\\"[REDACTED]\\\",\\\"x\\\":1}",
+      "report": {
+        "key:pin": 1
+      }
+    }
+  }
+}

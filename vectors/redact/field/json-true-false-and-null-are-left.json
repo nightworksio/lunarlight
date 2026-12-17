@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "field/json-true-false-and-null-are-left",
+  "input": {
+    "text": "{\"id_token\": true, \"password\": false, \"client_secret\": null}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"id_token\": true, \"password\": false, \"client_secret\": null}",
+      "report": {}
+    }
+  }
+}

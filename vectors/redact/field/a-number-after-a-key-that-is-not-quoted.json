@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "field/a-number-after-a-key-that-is-not-quoted",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "password: 1234\npin=1234\n[pin] => 1234"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED]\npin=[REDACTED]\n[pin] => [REDACTED]",
+      "report": {
+        "key:password": 1,
+        "key:pin": 2
+      }
+    }
+  }
+}

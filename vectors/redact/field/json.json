@@ -6,7 +6,7 @@
   },
   "expect": {
     "ok": {
-      "text": "{\"api_key\":\"[REDACTED]\",\"n\":1,\"token\":[REDACTED],\"secret\":[REDACTED],\"kek\":[REDACTED],\"x\":\"y\"}",
+      "text": "{\"api_key\":\"[REDACTED]\",\"n\":1,\"token\":\"[REDACTED]\",\"secret\":[REDACTED],\"kek\":[REDACTED],\"x\":\"y\"}",
       "report": {
         "key:api_key": 1,
         "key:token": 1,

@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "field/json-number-with-spaces-a-sign-and-an-exponent",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "{ \"pin\" :\t-1.5e+3 , \"x\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{ \"pin\" :\t\"[REDACTED]\" , \"x\": 1}",
+      "report": {
+        "key:pin": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "field/json-what-json-writes-as-no-number-is-the-marker",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "{\"pin\": 012, \"token\": 1., \"secret\": True}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"pin\": [REDACTED], \"token\": [REDACTED], \"secret\": [REDACTED]}",
+      "report": {
+        "key:pin": 1,
+        "key:secret": 1,
+        "key:token": 1
+      }
+    }
+  }
+}
