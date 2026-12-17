@@ -7,11 +7,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_egress::outward::literal;
-use lunarlight_egress::{Outward, Policy, Proxy};
+use lunarlight_egress::{Outward, Policy, Proxy, misread};
 use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_native::{BuildError, Carrying, Proxied, Proxies};
+use lunarlight_secret::SecretText;
 use lunarlight_url::Url;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
+use reqwest::header::HeaderValue;
 use rustls::ClientConfig;
 
 use crate::error::{Failure, failure, unmade};
@@ -24,6 +26,13 @@ use crate::tunnel::Tunnels;
 /// before it came here, by [`Egress`](lunarlight_egress::Egress). It keeps
 /// what the request says of itself, and refuses one that was not checked
 /// where the policy has requests checked.
+///
+/// A URL is read once, as the policy reads it. reqwest is handed that
+/// reading, and a request reqwest reads as leading to another scheme, host
+/// or port is not sent, as `egress`'s [`misread`] says: what it connects
+/// to, and the `Host` and the name it shows TLS, are those that were
+/// judged. A proxy it reaches in the clear is the one `native` read, at
+/// the host and the port it read, told who asks in the words it wrote.
 ///
 /// A request held to addresses gets a client of its own. What a name stands
 /// for is a setting of a client, and so is the pool of open connections, in
@@ -75,18 +84,12 @@ impl ReqwestHttp {
         let tls = tls::accepting(&policy)?;
         let tunnels = Tunnels::of(&policy, &tls)?;
         let builder = builder(&policy, &tls);
-        let builder = if proxies.is_empty() {
-            builder.no_proxy()
-        } else {
-            // A proxy reached over TLS is never reqwest's to reach; a
-            // request it carries goes through a tunnel.
-            let read = proxies.clone();
-            builder.proxy(reqwest::Proxy::custom(move |url| {
-                let to = (url.scheme(), url.host_str(), url.port_or_known_default());
-                let via = proxied(&read, to).filter(|via| !via.secured())?;
-                reqwest::Url::parse(&via.url().expose()).ok()
-            }))
-        };
+        // A proxy reached over TLS is never reqwest's to reach; a request
+        // it carries goes through a tunnel.
+        let mut builder = builder.no_proxy();
+        for via in proxies.each().filter(|via| !via.secured()) {
+            builder = builder.proxy(cleartext(&proxies, via)?);
+        }
         Ok(Self {
             unheld: builder.build().map_err(unmade)?,
             policy,
@@ -96,8 +99,13 @@ impl ReqwestHttp {
         })
     }
 
-    /// The client `request` is sent with, or why it is not sent.
-    fn client(&self, request: &Request) -> Result<reqwest::Result<reqwest::Client>, &'static str> {
+    /// The client `request`, whose URL reads as `url`, is sent with, or why
+    /// it is not sent.
+    fn client(
+        &self,
+        request: &Request,
+        url: &Url,
+    ) -> Result<reqwest::Result<reqwest::Client>, &'static str> {
         let Some(addresses) = &request.addresses else {
             return match self.policy.outward {
                 Outward::InternalAllowed => Ok(Ok(self.unheld.clone())),
@@ -106,13 +114,12 @@ impl ReqwestHttp {
         };
         // A host written as an address is connected to as written, and no
         // resolver is asked.
-        let url = Url::parse(&request.url.expose()).ok();
-        let written = url.as_ref().and_then(|url| literal(url.host_str()?));
+        let written = url.host_str().and_then(literal);
         // A request held to no address was refused before it came here.
         if written.is_some_and(|written| !addresses.contains(&written)) {
             return Err("its host stands for no address it may connect to");
         }
-        if url.is_some_and(|url| proxied(&self.proxies, parts(&url)).is_some()) {
+        if proxied(&self.proxies, parts(url)).is_some() {
             return Err("it is held to addresses, and a proxy looks names up itself");
         }
         Ok(builder(&self.policy, &self.tls)
@@ -133,8 +140,8 @@ fn parts(url: &Url) -> To<'_> {
 
 /// The proxy a request to `to` goes through, or none where it reaches its
 /// host directly. It is asked by the URL this crate reads and by the one
-/// reqwest reads, which name the same scheme, host and port: both read a
-/// URL as the URL Standard does.
+/// reqwest reads, which name the same scheme, host and port: a request
+/// reqwest reads otherwise is not sent.
 fn proxied<'p>(proxies: &'p Proxies, (scheme, host, port): To<'_>) -> Option<&'p Proxied> {
     let carrying = match scheme {
         "http" => Carrying::Http,
@@ -142,6 +149,46 @@ fn proxied<'p>(proxies: &'p Proxies, (scheme, host, port): To<'_>) -> Option<&'p
         _ => return None,
     };
     proxies.through(carrying, host?, port?)
+}
+
+/// reqwest's proxy for the requests `via`, a proxy reached in the clear,
+/// carries, of all `proxies`.
+///
+/// reqwest is not handed the proxy's URL, which it would read again, and
+/// read a user from by its own rules. It is handed the host and the port
+/// `native` read, and the `Proxy-Authorization` `native` wrote of the user,
+/// where the policy sends one in the clear.
+fn cleartext(proxies: &Proxies, via: &Proxied) -> Result<reqwest::Proxy, BuildError> {
+    let unread = |reason: &str| BuildError::Proxy {
+        reason: reason.to_owned(),
+    };
+    let host = via.host();
+    let at = if host.contains(':') {
+        format!("http://[{host}]:{}/", via.port())
+    } else {
+        format!("http://{host}:{}/", via.port())
+    };
+    let target = reqwest::Url::parse(&at).map_err(|_| unread("the client cannot read its URL"))?;
+    if misread(&at, target.as_str()).is_some() {
+        return Err(unread("the client reads its URL as leading elsewhere"));
+    }
+    let (read, url) = (proxies.clone(), via.url().clone());
+    let proxy = reqwest::Proxy::custom(move |asked| {
+        let to = (
+            asked.scheme(),
+            asked.host_str(),
+            asked.port_or_known_default(),
+        );
+        let carried = proxied(&read, to).is_some_and(|carrying| *carrying.url() == url);
+        carried.then(|| target.clone())
+    });
+    let Some(told) = via.authorization() else {
+        return Ok(proxy);
+    };
+    let mut told = HeaderValue::from_str(&told.expose())
+        .map_err(|_| unread("who asks cannot be written as a header"))?;
+    told.set_sensitive(true);
+    Ok(proxy.custom_http_auth(told))
 }
 
 /// What every client of `policy` is built from. A redirect is the answer:
@@ -182,21 +229,18 @@ impl Http for ReqwestHttp {
             return Err(refused);
         }
         let url = request.url.clone();
-        let client = self
-            .client(&request)
-            .map_err(|why| HttpError::new(UnansweredKind::Refused, &url, why))?;
-        let at = Url::parse(&url.expose()).ok();
-        let tunnelled = at
-            .and_then(|at| proxied(&self.proxies, parts(&at)))
-            .filter(|via| via.secured());
+        let refused = |why: &str| HttpError::new(UnansweredKind::Refused, &url, why);
+        let (judged, sent) = read(&url).map_err(refused)?;
+        let client = self.client(&request, &judged).map_err(refused)?;
+        let tunnelled = proxied(&self.proxies, parts(&judged)).filter(|via| via.secured());
         let answered = match tunnelled {
-            None => exchange(client, request, None, self.policy.idle.get()).await,
+            None => exchange(client, request, sent, None, self.policy.idle.get()).await,
             // reqwest's own clock is not on a tunnel's request, so this one
             // is, over the whole of it, its body read included, where the
             // policy has a total.
             Some(via) => {
                 let tunnel = Some((&self.tunnels, via));
-                let sent = exchange(client, request, tunnel, self.policy.idle.get());
+                let sent = exchange(client, request, sent, tunnel, self.policy.idle.get());
                 match self.policy.total {
                     None => sent.await,
                     Some(total) => {
@@ -213,12 +257,26 @@ impl Http for ReqwestHttp {
     }
 }
 
-/// What `request` is answered with: by the client, or through a tunnel
+/// `url` as this crate reads it, and as reqwest reads that reading, or why
+/// it is not sent: it cannot be read, or reqwest reads it as leading
+/// elsewhere.
+fn read(url: &SecretText) -> Result<(Url, reqwest::Url), &'static str> {
+    let judged = Url::parse(&url.expose()).map_err(|_| "its URL cannot be read")?;
+    let sent =
+        reqwest::Url::parse(judged.expose_href()).map_err(|_| "the client cannot read its URL")?;
+    match misread(judged.expose_href(), sent.as_str()) {
+        Some(why) => Err(why),
+        None => Ok((judged, sent)),
+    }
+}
+
+/// What `request`, to `url`, is answered with: by the client, or through a tunnel
 /// where `tunnelled` says so, the client building it alone. No part of the
 /// answer's body is waited for longer than `idle`.
 async fn exchange(
     client: reqwest::Result<reqwest::Client>,
     request: Request,
+    url: reqwest::Url,
     tunnelled: Option<(&Tunnels, &Proxied)>,
     idle: Duration,
 ) -> Result<Response, Failure> {
@@ -232,7 +290,7 @@ async fn exchange(
         lunarlight_http::Method::Delete => reqwest::Method::DELETE,
     };
     let most = request.reads();
-    let mut builder = client.request(method, request.url.expose().as_str());
+    let mut builder = client.request(method, url);
     for (name, value) in &request.headers {
         builder = builder.header(name, value.expose().as_str());
     }

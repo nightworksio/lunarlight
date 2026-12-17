@@ -196,6 +196,42 @@ async fn what_is_no_request_is_not_sent() {
     assert_eq!(unsendable, refused.reason());
 }
 
+/// The URL reqwest is handed is the one the policy read, so the host, the
+/// port and the path it sends are those that were judged, however the
+/// request spelled them.
+#[tokio::test]
+async fn a_request_is_sent_to_its_url_as_the_policy_reads_it() {
+    let (port, server) = serve(vec![answer("200 OK", "", "read")]).await;
+    let url = format!("http://0x7f.1:{port}/a\\b/../c");
+    assert_eq!(body_of(&internal(), get(&url)).await, "read");
+    let asked = server.await.unwrap().remove(0);
+    assert!(asked.starts_with("GET /a/c HTTP/1.1\r\n"), "{asked}");
+    let host = format!("host: 127.0.0.1:{port}\r\n");
+    assert!(asked.contains(&host), "{asked}");
+}
+
+/// The policy reads `xn--a` as the URL Standard does, as a name, and
+/// reqwest's reader refuses it: what reqwest cannot read as it was judged
+/// is not sent, as a URL nobody can read is not.
+#[tokio::test]
+async fn a_url_the_client_reads_otherwise_is_not_sent() {
+    for (url, why) in [
+        ("http://xn--a/", "the client cannot read its URL"),
+        ("http://xn--a.example:9/", "the client cannot read its URL"),
+        ("not a url", "its URL cannot be read"),
+    ] {
+        assert_eq!(unsent(&internal(), get(url)).await, why, "{url}");
+    }
+}
+
+#[test]
+fn a_url_is_read_once_and_handed_on_as_read() {
+    let url = SecretText::plain("HTTPS://API.example:443/a\\b?q");
+    let (judged, sent) = read(&url).unwrap();
+    assert_eq!(judged.expose_href(), "https://api.example/a/b?q");
+    assert_eq!(sent.as_str(), judged.expose_href());
+}
+
 #[tokio::test]
 async fn a_redirect_is_answered_and_not_followed() {
     let moved = answer("302 Found", "Location: http://127.0.0.1:9/\r\n", "");
@@ -601,4 +637,25 @@ fn a_client_is_shown_by_its_policy() {
         format!("{:?}", http(policy.clone())),
         format!("ReqwestHttp {{ policy: {policy:?}, .. }}")
     );
+}
+
+/// reqwest reaches a proxy in the clear at the host and the port `native`
+/// read, however its URL spells them, and tells it who asks in the words
+/// `native` wrote of its user.
+#[tokio::test]
+async fn a_proxy_in_the_clear_is_reached_where_native_read_it() {
+    let (port, server) = serve(vec![answer("200 OK", "", "proxied")]).await;
+    let url = SecretText::plain("HTTP://ana:")
+        .and_secret(token(["s3c", "ret"]))
+        .and(format!("@0x7f.1:{port}"));
+    let environment = through(Proxy::Environment).proxy_credentials_in_the_clear();
+    let http = made(environment, &[("http_proxy", &url.expose())]).unwrap();
+    let asked = "http://service.invalid/x";
+    assert_eq!(body_of(&http, get(asked)).await, "proxied");
+    let asked = server.await.unwrap().remove(0);
+    let told = ["proxy-authorization: Basic YW5hOnMz", "Y3JldA==\r\n"].concat();
+    assert!(asked.contains(&told), "{asked}");
+    // An address of IPv6 is handed on in its brackets.
+    let six = [("http_proxy", "http://[0:0::1]:3128")];
+    assert!(made(through(Proxy::Environment), &six).is_ok());
 }
