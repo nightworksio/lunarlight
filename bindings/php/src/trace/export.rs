@@ -376,11 +376,13 @@ pub(super) trait Queued: Settles {
 /// As [`sent`].
 pub(super) fn flush(held: &impl Queued, batch: usize, send: &Zval) -> Result<usize, PhpException> {
     let rounds = held.waiting().div_ceil(batch.max(1));
-    sent(held, rounds, || held.taken(), send)
+    sent(held, rounds, &mut || held.taken(), send)
 }
 
 /// Sends what `take` takes through `send`, at most `rounds` times, settling
-/// each answer, and answers how many records the collector took.
+/// each answer, and answers how many records the collector took. It is one
+/// function for a tracer, a logger and a meter alike, taking each as a
+/// trait object, so that each way a send ends is run once for all three.
 ///
 /// # Errors
 ///
@@ -388,9 +390,9 @@ pub(super) fn flush(held: &impl Queued, batch: usize, send: &Zval) -> Result<usi
 /// answers no `Answer`, and what `send` throws, as it is, once what it was
 /// handed is counted as failed.
 pub(super) fn sent(
-    held: &impl Settles,
+    held: &dyn Settles,
     rounds: usize,
-    mut take: impl FnMut() -> Result<Option<Export>, PhpException>,
+    take: &mut dyn FnMut() -> Result<Option<Export>, PhpException>,
     send: &Zval,
 ) -> Result<usize, PhpException> {
     let send = ext_php_rs::types::ZendCallable::new(send)

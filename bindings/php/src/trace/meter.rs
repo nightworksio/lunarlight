@@ -176,7 +176,7 @@ impl Meter {
         send: &Zval,
         clock: Option<&Zval>,
     ) -> Result<usize, PhpException> {
-        sent(self, 1, || self.take(endpoint, clock), send)
+        sent(self, 1, &mut || self.take(endpoint, clock), send)
     }
 
     /// What came of every point so far.

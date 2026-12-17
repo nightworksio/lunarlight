@@ -20,6 +20,7 @@ use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Stopped;
 use PHPUnit\Framework\TestCase;
 use Random\Randomizer;
+use TypeError;
 
 /**
  * What each of the extension's trace classes answers, held to the value: every getter, every
@@ -152,6 +153,17 @@ final class TraceAnswersTest extends TestCase
         self::assertNotNull($carried);
         self::assertSame([self::PARENT, true], [$carried->traceparent(), $carried->remote]);
         self::assertNull($continuing->carriedOn([]));
+    }
+
+    public function testASenderThatIsNoCallableIsATypeError(): void
+    {
+        $tracer = self::tracer(new Limits());
+        $tracer->begin('work')?->end();
+
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage('a callable that sends an Export was expected');
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $tracer->flush('no such sender');
     }
 
     public function testAnEndpointAndAnExportShowTheirHostAndSendTheirHeaders(): void
