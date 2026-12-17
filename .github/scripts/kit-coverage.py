@@ -56,7 +56,10 @@ def named(file: str, here: pathlib.Path) -> str:
     otherwise. The name is read as written, `..` and all, and nothing on
     the disk is asked of it: a report names files as the tool that wrote it
     found them, from the working directory's own path, and a name the
-    report holds is no path to look up."""
+    report holds is no path to look up. A file named by a path through a
+    symlink is therefore not merged with its real path; cargo llvm-cov
+    names every file by the real path cargo builds it from, so none of its
+    reports names one twice."""
     try:
         return pathlib.PurePath(os.path.normpath(here / file)).relative_to(here).as_posix()
     except ValueError:
