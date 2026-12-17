@@ -56,6 +56,8 @@ variables:
     - cp /tmp/lunarlight-check/lunarlight-check /usr/local/bin/
     - export PATH="${HOME}/.cargo/bin:${PATH}"
     - if [ -n "$BEFORE" ]; then sh -c "$BEFORE"; fi
+    # The install reads the pins with jq, which rust:1 has not.
+    - 'if [ -n "$TOOLS" ] && ! command -v jq >/dev/null; then apt-get update && apt-get install --yes jq; fi'
     - if [ -n "$TOOLS" ]; then lunarlight-check install -- $TOOLS; fi
   script:
     - lunarlight-check "$TIER" --code-quality gl-code-quality.json $ARGS

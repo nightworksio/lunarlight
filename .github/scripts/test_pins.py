@@ -3,6 +3,7 @@ outside the scripts: python3 -m unittest discover .github/scripts"""
 import json
 import pathlib
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -106,6 +107,15 @@ class Tools(unittest.TestCase):
         run = subprocess.run(["bash", str(pins.ROOT / ".github/scripts/install-tool.sh"), "--version", "nothing"],
                              capture_output=True, text=True, check=False)
         self.assertEqual((run.returncode, run.stderr), (2, "no pin for nothing\n"))
+
+    def test_the_install_script_says_which_tool_it_needs_is_not_on_the_path(self):
+        """Not that the manifest pins no such tool, which is what jq's
+        absence would otherwise read as."""
+        with tempfile.TemporaryDirectory() as empty:
+            run = subprocess.run([shutil.which("bash"), str(pins.ROOT / ".github/scripts/install-tool.sh"), "typos"],
+                                 capture_output=True, text=True, check=False, env={"PATH": empty})
+        self.assertEqual((run.returncode, run.stderr),
+                         (4, "install-tool: jq is not on the PATH, and installing a tool needs it\n"))
 
 
 class Downloads(unittest.TestCase):

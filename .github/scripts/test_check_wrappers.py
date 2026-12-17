@@ -33,6 +33,17 @@ class Wrappers(unittest.TestCase):
                     self.assertNotIn("releases/download", text)
                     self.assertIn("lunarlight-check install", text)
 
+    def test_each_job_installs_jq_before_the_tools_the_install_reads_the_pins_with(self):
+        """The image both wrappers run in, rust:1, has no jq, and
+        install-tool.sh reads the manifest with it."""
+        for reader in (check_wrappers.gitlab, check_wrappers.forgejo):
+            for tier, _, _, steps in reader():
+                with self.subTest(wrapper=reader.__name__, tier=tier):
+                    text = scripts(steps)
+                    installs = re.search(r"apt-get install --yes jq\b", text)
+                    self.assertIsNotNone(installs)
+                    self.assertLess(installs.start(), text.index("lunarlight-check install"))
+
     def test_each_job_runs_as_a_branch_s_first_push(self):
         _, _, variables, _ = check_wrappers.gitlab()[TIERS.index("mutants")]
         self.assertEqual((variables["CI_COMMIT_BEFORE_SHA"], variables["DEFAULT_BRANCH"]), (check_wrappers.ZEROS, "main"))

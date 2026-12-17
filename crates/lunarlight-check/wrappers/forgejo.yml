@@ -76,6 +76,8 @@ jobs:
           set -eu
           echo "${HOME}/.cargo/bin" >> "$GITHUB_PATH"
           if [ -n "$BEFORE" ]; then sh -c "$BEFORE"; fi
+          # The install reads the pins with jq, which rust:1 has not.
+          if [ -n "$TOOLS" ] && ! command -v jq >/dev/null; then apt-get update && apt-get install --yes jq; fi
           # shellcheck disable=SC2086 # one word for each tool
           if [ -n "$TOOLS" ]; then lunarlight-check install -- $TOOLS; fi
       - name: lunarlight-check ${{ matrix.tier }}

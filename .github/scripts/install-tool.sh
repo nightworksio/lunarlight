@@ -17,6 +17,19 @@ if [[ "${1:-}" == --version ]]; then
   pinned_only=yes
   shift
 fi
+# What the script runs, asked for before any of it is, so a system short of
+# one is told which rather than that the manifest pins no such tool. An
+# image such as rust:1 has no jq.
+needs=(jq)
+if [[ -z "$pinned_only" ]]; then
+  needs+=(curl tar)
+fi
+for need in "${needs[@]}"; do
+  command -v "$need" >/dev/null || {
+    echo "install-tool: ${need} is not on the PATH, and installing a tool needs it" >&2
+    exit 4
+  }
+done
 manifest="$(dirname "${BASH_SOURCE[0]}")/../tools.json"
 tool="${1:?usage: install-tool.sh [--version] <tool>, a tool .github/tools.json names}"
 pin="$(jq -ce --arg tool "$tool" '.tools[$tool]' "$manifest")" || {

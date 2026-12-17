@@ -38,9 +38,11 @@ pub fn install(tools: &Tools, kit: &Kit, home: Option<&str>, install: &Install) 
             Some(ran) => failed(
                 Finding::fail(
                     format!("{tool} cannot be installed at its pin"),
-                    "the manifest names no such tool, the download failed, or what was \
-                     downloaded is not what the pin's SHA-256 says",
-                    "name a tool the manifest pins, or pin the release asset it names",
+                    "jq, curl or tar is not on the PATH, the manifest names no such tool, \
+                     the download failed, or what was downloaded is not what the pin's \
+                     SHA-256 says",
+                    "put on the PATH what the output names, name a tool the manifest pins, \
+                     or pin the release asset it names",
                 ),
                 &ran,
             ),
