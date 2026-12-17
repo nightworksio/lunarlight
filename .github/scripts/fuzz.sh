@@ -123,7 +123,8 @@ plan() {
 # Whether `text` is a whole number of seconds, written as bash reads one in
 # base ten: no leading 0, which it would read as octal.
 whole() {
-  [[ "$1" =~ ^(0|[1-9][0-9]*)$ ]]
+  local text="$1"
+  [[ "$text" =~ ^(0|[1-9][0-9]*)$ ]]
 }
 
 # What a run of a target came to, from its exit status, how many inputs it

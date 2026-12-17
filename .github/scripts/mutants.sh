@@ -50,6 +50,8 @@ side=both
 case "${1:-}" in
   --host) side=host; shift ;;
   --wasm) side=wasm; shift ;;
+  # Anything else is the package or cargo-mutants' own, read below.
+  *) ;;
 esac
 package=""
 if [[ "$#" -gt 0 && "$1" != -* ]]; then
@@ -58,7 +60,10 @@ if [[ "$#" -gt 0 && "$1" != -* ]]; then
 fi
 listing=false
 for argument in "$@"; do
-  case "$argument" in --list | --list-files) listing=true ;; esac
+  case "$argument" in
+    --list | --list-files) listing=true ;;
+    *) ;;
+  esac
 done
 
 export NEXTEST_PROFILE=mutants
@@ -183,6 +188,8 @@ if [[ "$side" != host ]]; then
         needs pnpm wasm-opt
         [[ -d packages/ts/node_modules ]] || pnpm --dir packages/ts install --frozen-lockfile >&2
         ;;
+      # mutants-wasm.py refuses a list that names tests of any other kind.
+      *) ;;
     esac
     mkdir -p "mutants.out/${crate}"
     "${here}/kit-mutants.sh" "${run[@]}" --output "mutants.out/${crate}" "$@" || status=$?
