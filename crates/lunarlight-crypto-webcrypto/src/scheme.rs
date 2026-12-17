@@ -31,7 +31,9 @@ impl Scheme {
             Algorithm::RsaPkcs1Sha256 => Self::Pkcs1(Hash::Sha256),
             Algorithm::RsaPkcs1Sha384 => Self::Pkcs1(Hash::Sha384),
             Algorithm::RsaPkcs1Sha512 => Self::Pkcs1(Hash::Sha512),
-            Algorithm::RsaPkcs1Sha1 if cfg!(feature = "sha1") => Self::Pkcs1(Hash::Sha1),
+            // A build without `sha1` has no arm for it, so it falls to `None`.
+            #[cfg(feature = "sha1")]
+            Algorithm::RsaPkcs1Sha1 => Self::Pkcs1(Hash::Sha1),
             Algorithm::RsaPssSha256 => Self::Pss(Hash::Sha256),
             Algorithm::RsaPssSha384 => Self::Pss(Hash::Sha384),
             Algorithm::RsaPssSha512 => Self::Pss(Hash::Sha512),
