@@ -192,7 +192,9 @@ that is the text again is not read.
 `held` and `taken`, two values, and for some `fresh`. `expect.ok` is
 `difference`: null where they are alike, and otherwise the JSON Pointers of
 the first difference, the first into the values and each next into the JSON
-document the text at the one before holds.
+document the text at the one before holds. A key that the rules that ship
+change, read as a text, is written as the marker `[REDACTED]` in them: a map
+may be keyed by the very token it is about.
 
 `fresh` says which texts are held to their shape alone: `uuids`, `moments`
 (each `true` where left out) and `hex`, a list of the lengths of runs of

@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "alike/a-key-that-would-be-redacted-in-a-string-of-json-is-withheld",
+  "input": {
+    "alike": {
+      "held": {
+        "doc": "{\"~x\":{\"https://u:hun<>ter2@h.example/\":[1]}}"
+      },
+      "taken": {
+        "doc": "{\"~x\":{\"https://u:hun<>ter2@h.example/\":[2]}}"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/doc",
+        "/~0x/[REDACTED]/0"
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "alike/a-key-that-would-be-redacted-is-withheld",
+  "input": {
+    "alike": {
+      "held": {
+        "gh<>p_0123456789abcdefghij<>ABCDEFGHIJ012345": {
+          "a/b": 1
+        }
+      },
+      "taken": {
+        "gh<>p_0123456789abcdefghij<>ABCDEFGHIJ012345": {
+          "a/b": 2
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/[REDACTED]/a~1b"
+      ]
+    }
+  }
+}
