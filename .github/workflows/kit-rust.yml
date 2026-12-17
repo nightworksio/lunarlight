@@ -580,8 +580,9 @@ jobs:
   # carried (kit-ledger.py settle). It fails while one is left, so a missed
   # mutant, one a run whose unmutated tree failed its tests never tested,
   # one a cancelled shard never reported, and one the cap carried all keep
-  # the tier red, each named in the summary, until a run proves it. A push keeps the ledger whatever the answer, even when the run is
-  # cancelled, with what its shards reported.
+  # the tier red, each named in the summary, until a run proves it. A push
+  # keeps the ledger whatever the answer, even when the run is cancelled,
+  # with what its shards reported.
   mutants:
     needs: [kit, bases, mutants-shard]
     if: ${{ always() && contains(format(' {0} ', inputs.tiers), ' mutants ') }}
