@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/host-refused-where-the-authority-names-none",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "https://not a host/",
+      "headers": []
+    },
+    "input": "(\"@authority\")"
+  },
+  "expect": {
+    "error": "target"
+  }
+}

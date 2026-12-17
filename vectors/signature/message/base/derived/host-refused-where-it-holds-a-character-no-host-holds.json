@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/host-refused-where-it-holds-a-character-no-host-holds",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "https://exa<mple.com/a",
+      "headers": []
+    },
+    "input": "(\"@authority\")"
+  },
+  "expect": {
+    "error": "target"
+  }
+}

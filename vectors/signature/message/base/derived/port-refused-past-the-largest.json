@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/port-refused-past-the-largest",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "https://example.com:65536/",
+      "headers": []
+    },
+    "input": "(\"@authority\")"
+  },
+  "expect": {
+    "error": "target"
+  }
+}

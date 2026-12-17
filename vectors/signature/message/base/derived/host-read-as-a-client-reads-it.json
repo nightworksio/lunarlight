@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/host-read-as-a-client-reads-it",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "https://0x7F.1:443/a?b",
+      "headers": []
+    },
+    "input": "(\"@target-uri\" \"@authority\")"
+  },
+  "expect": {
+    "ok": "\"@target-uri\": https://127.0.0.1/a?b\n\"@authority\": 127.0.0.1\n\"@signature-params\": (\"@target-uri\" \"@authority\")"
+  }
+}

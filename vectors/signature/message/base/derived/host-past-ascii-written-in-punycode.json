@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/host-past-ascii-written-in-punycode",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "https://B%C3%BCcher.Example:8443/",
+      "headers": []
+    },
+    "input": "(\"@target-uri\" \"@authority\")"
+  },
+  "expect": {
+    "ok": "\"@target-uri\": https://xn--bcher-kva.example:8443/\n\"@authority\": xn--bcher-kva.example:8443\n\"@signature-params\": (\"@target-uri\" \"@authority\")"
+  }
+}
