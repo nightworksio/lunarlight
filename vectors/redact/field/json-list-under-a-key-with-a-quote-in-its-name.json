@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "field/json-list-under-a-key-with-a-quote-in-its-name",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "{\"'pin'\":[1,2],\"x\":1}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"'pin'\":\"[REDACTED]\",\"x\":1}",
+      "report": {
+        "key:pin": 1
+      }
+    }
+  }
+}

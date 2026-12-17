@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "field/json-list-that-does-not-close-in-json-escaped-twice",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "{\"body\":\"{\\\"msg\\\":\\\"{\\\\\\\"pin\\\\\\\":[1,2\\\"}\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"body\":\"{\\\"msg\\\":\\\"{\\\\\\\"pin\\\\\\\":[REDACTED]\\\"}\"}",
+      "report": {
+        "key:pin": 1
+      }
+    }
+  }
+}

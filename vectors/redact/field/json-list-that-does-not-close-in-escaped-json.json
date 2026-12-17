@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "field/json-list-that-does-not-close-in-escaped-json",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "{\"msg\":\"{\\\"pin\\\":[1,2\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"msg\":\"{\\\"pin\\\":[REDACTED]\"}",
+      "report": {
+        "key:pin": 1
+      }
+    }
+  }
+}

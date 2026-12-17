@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "field/json-number-in-escaped-json-under-a-key-that-ends-in-a-backslash",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "{\\\"pin\\\\\\\\\\\":1}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\\\"pin\\\\\\\\\\\":\\\"[REDACTED]\\\"}",
+      "report": {
+        "key:pin": 1
+      }
+    }
+  }
+}
