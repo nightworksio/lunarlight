@@ -370,20 +370,20 @@ fn unlinked(piece: &Piece) -> Option<Piece> {
             // link it opened.
             // The target follows a space, but none where what comes before
             // it already parts it from the word before: text that ends in a
-            // space or a line break, a hard break, or the start of an
-            // element, whose mark a space would part from what it marks. A
-            // link of no text after `a ` is `a url`, and in bold `**url**`.
-            // A space at the piece's edge is one a part leaves out.
+            // space or a line break, a hard break, or the piece's start. A
+            // link of no text after `a ` is `a url`. A space at the piece's
+            // edge is one a part leaves out. The piece is bare, its marks,
+            // code and rules gone, and neither end of a link is kept here,
+            // so what comes before is text, a break or nothing.
             Event::End(End::Link) => {
                 if let Some((url, text)) = link.take()
                     && text != url
                 {
-                    let spaced = match events.last() {
-                        Some(Event::Text(before)) => before.ends_with([' ', '\n']),
-                        None | Some(Event::Break | Event::Start(_)) => true,
-                        Some(Event::End(_) | Event::Code(_) | Event::Rule) => false,
-                    };
-                    let space = if spaced { "" } else { " " };
+                    let joined = matches!(
+                        events.last(),
+                        Some(Event::Text(before)) if !before.ends_with([' ', '\n'])
+                    );
+                    let space = if joined { " " } else { "" };
                     events.push(Event::Text(format!("{space}{url}")));
                 }
             }
