@@ -10,6 +10,7 @@ mod runner {
     use std::num::NonZeroUsize;
 
     use jiff::{SignedDuration, Timestamp};
+    use lunarlight_redact::reference::is_reference;
     use lunarlight_redact::{
         Alike, Builder, Checksum, Gate, Keys, Learned, Redactor, Report, RuleError, Shape, Stream,
         TooMany, spellings, spellings_in_either_case,
@@ -309,6 +310,8 @@ mod runner {
     fn answer(input: &Value) -> Result<Value, &'static str> {
         if let Some(value) = input["spell"].as_str() {
             return Ok(spelled(value));
+        } else if let Some(name) = input["reference"].as_str() {
+            return Ok(json!({ "is": is_reference(name) }));
         } else if input.get("gate").is_some() {
             return gated(input);
         } else if let Some(given) = input.get("alike") {
