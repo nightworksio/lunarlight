@@ -59,10 +59,13 @@ impl Gtin {
         let gtin = lunarlight_ident::Gtin::read(&self::text(text)).map_err(IdentError::thrown)?;
         let restricted = match gtin.restricted() {
             None => None,
-            Some(restricted) => Some(
-                Restricted::try_from(restricted.name())
-                    .map_err(|_| failure::uncased(restricted.name()))?,
-            ),
+            // The refusal is made before it is known to be needed, as a
+            // closure for it would be code no read runs: the crate's
+            // numbers are each a case.
+            Some(restricted) => {
+                let uncased = failure::uncased(restricted.name());
+                Some(Restricted::try_from(restricted.name()).or(Err(uncased))?)
+            }
         };
         Ok(Self {
             text: gtin.as_str().to_owned(),

@@ -122,9 +122,11 @@ impl Country {
     /// # Errors
     ///
     /// An `Error` where PHP has no case for it yet: the crate's countries
-    /// may grow.
+    /// may grow. It is made before it is known to be needed, as a closure
+    /// for it would be code no read runs.
     fn of(country: lunarlight_ident::Country) -> Result<Self, PhpException> {
-        Self::try_from(country.prefix()).map_err(|_| failure::uncased(country.prefix()))
+        let uncased = failure::uncased(country.prefix());
+        Self::try_from(country.prefix()).or(Err(uncased))
     }
 }
 
