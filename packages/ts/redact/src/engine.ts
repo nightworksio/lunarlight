@@ -12,7 +12,9 @@ import type { Shape } from './shape.ts';
 export interface Options {
     /**
      * What is written in place of what is removed, `[REDACTED]` unless it is given. One spelling,
-     * because a reader searches a log for it to check that the log was scrubbed.
+     * because a reader searches a log for it to check that the log was scrubbed. A known value
+     * written by its name, with {@link namedKnown}, is `[REDACTED:NAME]` whatever this is: the form a
+     * secret is shown in and a reference is read in.
      */
     readonly marker?: string | undefined;
     /**
