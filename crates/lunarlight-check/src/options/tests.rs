@@ -138,6 +138,38 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
     }
 }
 
+/// Each tier offers its own options where one is misspelt, and `vectors`
+/// and `install` are refused without the words they need.
+#[test]
+fn a_tier_offers_its_own_options_and_is_refused_without_its_words() {
+    for (arguments, why) in [
+        (
+            &["mutants", "--bas"][..],
+            "`--bas` is no option of `mutants`; did you mean `--base`?",
+        ),
+        (
+            &["fuzz", "--second"],
+            "`--second` is no option of `fuzz`; did you mean `--seconds`?",
+        ),
+        (
+            &["secrets", "--log-opt"],
+            "`--log-opt` is no option of `secrets`; did you mean `--log-opts`?",
+        ),
+        (
+            &["vectors", "--runer"],
+            "`--runer` is no option of `vectors`; did you mean `--runner`?",
+        ),
+        (&["vectors", "--", "add"], "`vectors` is handed no --runner"),
+        (
+            &["vectors", "--runner", "./run"],
+            "`vectors` is handed no component after `--`",
+        ),
+        (&["install"], "`install` is handed no tool after `--`"),
+    ] {
+        assert_eq!(options(arguments), Err(format!("{why}\n{USAGE}")));
+    }
+}
+
 #[test]
 fn the_test_tier_runs_the_kit_s_suite_or_the_project_s_commands() {
     assert_eq!(

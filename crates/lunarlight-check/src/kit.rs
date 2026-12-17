@@ -166,17 +166,18 @@ fn random() -> u64 {
 
 /// `directory` made, and readable by its owner alone where the system
 /// keeps owners, or `AlreadyExists` where anything, a link among them, is
-/// at its name: what is there is never taken for the kit's.
-#[cfg(unix)]
+/// at its name: what is there is never taken for the kit's. Elsewhere it
+/// is made with what the system gives a new directory. The one function
+/// serves both, so the build the tests run reads all of it.
 fn private(directory: &Path) -> std::io::Result<()> {
-    use std::os::unix::fs::DirBuilderExt;
-    DirBuilder::new().mode(0o700).create(directory)
-}
-
-/// Elsewhere it is made with what the system gives a new directory.
-#[cfg(not(unix))]
-fn private(directory: &Path) -> std::io::Result<()> {
-    DirBuilder::new().create(directory)
+    let builder = DirBuilder::new();
+    #[cfg(unix)]
+    let builder = {
+        let mut builder = builder;
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        builder
+    };
+    builder.create(directory)
 }
 
 /// `file` made a program its owner may run, as a script that starts

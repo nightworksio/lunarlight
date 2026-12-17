@@ -140,6 +140,22 @@ fn a_cargo_mutants_on_no_directory_of_the_path_is_named() {
         answer.out
     );
 
+    // cargo-mutants is on the PATH, and the cargo it is asked its version
+    // through is not.
+    let project = Project::new("mutants-no-cargo");
+    project.tool("cargo-mutants", "exit 0");
+    let answer = project.run_on(
+        &project.root.join(".bin").display().to_string(),
+        &["mutants"],
+        &[],
+    );
+    assert_eq!(answer.code, 1, "{}", answer.out);
+    assert!(
+        answer.out.contains("cargo is on no directory of the PATH"),
+        "{}",
+        answer.out
+    );
+
     let project = mutated("mutants-no-bash", "exit 0");
     let answer = project.run_on(
         &project.root.join(".bin").display().to_string(),

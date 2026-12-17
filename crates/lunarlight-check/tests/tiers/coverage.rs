@@ -145,6 +145,28 @@ fn a_cargo_llvm_cov_off_its_pin_is_not_run() {
 }
 
 #[test]
+fn an_unpinned_cargo_llvm_cov_with_no_cargo_to_run_it_is_named() {
+    let project = Project::new("coverage-no-cargo");
+    project.write("tools.json", r#"{"tools": {}}"#);
+    project.tool("cargo-llvm-cov", "exit 0");
+    let path = project.root.join(".bin").display().to_string();
+    let answer = project.run_on(&path, &["coverage", "--manifest", "tools.json"], &[]);
+    assert_eq!(answer.code, 1, "{}", answer.out);
+    assert!(
+        answer.out.contains("cargo is on no directory of the PATH"),
+        "{}",
+        answer.out
+    );
+    assert!(
+        answer
+            .out
+            .contains("the suite failed, so its coverage is not read"),
+        "{}",
+        answer.out
+    );
+}
+
+#[test]
 fn a_report_with_no_python_to_read_it_fails_its_check() {
     let project = Project::new("coverage-no-python");
     project.link("sh");
