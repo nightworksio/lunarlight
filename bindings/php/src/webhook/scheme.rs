@@ -103,7 +103,7 @@ impl Number {
     /// # Errors
     ///
     /// A `TypeError`, saying `refused`, where it is neither.
-    fn of(given: &Zval, refused: &str) -> PhpResult<Self> {
+    fn of(given: &Zval, refused: &str) -> Result<Self, PhpException> {
         if let Some(whole) = given.long() {
             return Ok(Self::Whole(whole));
         }
@@ -137,7 +137,7 @@ const STAMP_LABEL: &str = "v1";
 
 /// The scheme of the vendor `vendor` names, a case of `Vendor` or the
 /// case's value.
-fn vendor_of(vendor: &Zval) -> PhpResult<Made> {
+fn vendor_of(vendor: &Zval) -> Result<Made, PhpException> {
     let name = php::backed(vendor, Vendor::CLASS_NAME)?;
     let vendors: Vec<String> = bridged::typed(bridge::vendors())?;
     if vendors.contains(&name) {
@@ -152,13 +152,13 @@ fn vendor_of(vendor: &Zval) -> PhpResult<Made> {
 /// The scheme `vendor` names: a `Scheme`, or a vendor as `vendor_of` reads
 /// one.
 #[cfg(feature = "webhook-sign")]
-pub(super) fn scheme_of(vendor: &Zval) -> PhpResult<Made> {
+pub(super) fn scheme_of(vendor: &Zval) -> Result<Made, PhpException> {
     bounded_of(vendor).map(|(scheme, _)| scheme)
 }
 
 /// The scheme `vendor` names, as `scheme_of` reads it, with the bounds a
 /// `Scheme` was given, and none for a vendor.
-pub(super) fn bounded_of(vendor: &Zval) -> PhpResult<(Made, Bounds)> {
+pub(super) fn bounded_of(vendor: &Zval) -> Result<(Made, Bounds), PhpException> {
     match vendor.extract::<ClassRef<Scheme>>() {
         Some(scheme) => Ok((scheme.0.clone(), scheme.1)),
         None => vendor_of(vendor).map(|scheme| (scheme, Bounds::default())),
@@ -181,7 +181,7 @@ impl Scheme {
     /// # Errors
     ///
     /// A `ValueError` where no vendor has that name.
-    pub fn vendor(vendor: &Zval) -> PhpResult<Self> {
+    pub fn vendor(vendor: &Zval) -> Result<Self, PhpException> {
         vendor_of(vendor).map(|scheme| Self(scheme, Bounds::default()))
     }
 
@@ -194,7 +194,7 @@ impl Scheme {
     /// # Errors
     ///
     /// A `TypeError` where `seconds` is no `int` and no finite `float`.
-    pub fn with_tolerance(&self, seconds: &Zval) -> PhpResult<Self> {
+    pub fn with_tolerance(&self, seconds: &Zval) -> Result<Self, PhpException> {
         let seconds = Number::of(
             seconds,
             "a tolerance is a number of seconds, and this is none",
@@ -216,7 +216,7 @@ impl Scheme {
     /// # Errors
     ///
     /// A `TypeError` where `most` is no `int` and no finite `float`.
-    pub fn with_most_signatures(&self, most: &Zval) -> PhpResult<Self> {
+    pub fn with_most_signatures(&self, most: &Zval) -> Result<Self, PhpException> {
         let most = Number::of(most, "the most signatures is a number, and this is none")?;
         let bounds = Bounds {
             most_signatures: Some(most),
@@ -239,7 +239,7 @@ impl Scheme {
         prefix: String,
         hash: Option<&Zval>,
         encoding: Option<&Zval>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         // PHP hands a null it is given, or one a call leaves out by naming a
         // later argument, as a value, which is no case.
         let hash = match hash

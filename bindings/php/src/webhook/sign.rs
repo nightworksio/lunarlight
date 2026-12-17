@@ -51,7 +51,7 @@ impl PrivateKey {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         dumped(&[("id", self.id.as_deref())], &["pem"])
     }
 }
@@ -92,7 +92,7 @@ impl Signer {
     /// A `TypeError` where the key is none of them, and what
     /// `Scheme::vendor` throws.
     #[php(sensitive(key))]
-    pub fn __construct(vendor: &Zval, key: &Zval) -> PhpResult<Self> {
+    pub fn __construct(vendor: &Zval, key: &Zval) -> Result<Self, PhpException> {
         let scheme = scheme_of(vendor)?;
         let key = if let Some(key) = key.extract::<ClassRef<Key>>() {
             Held::Shared(key.copy())
@@ -125,7 +125,7 @@ impl Signer {
         at: Option<&Zval>,
         id: Option<&str>,
         sent: Option<&Sent>,
-    ) -> PhpResult<ZBox<ZendHashTable>> {
+    ) -> Result<ZBox<ZendHashTable>, PhpException> {
         let at = time::instant(at)?;
         let mut lent = Lent::default();
         let mut request = Map::new();
@@ -155,7 +155,7 @@ impl Signer {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         dumped(&[("scheme", Some(self.scheme.name()))], &["key"])
     }
 }

@@ -84,7 +84,10 @@ const REDACTED: &str = lunarlight_secret::REDACTED;
 /// # Errors
 ///
 /// Memory for the array.
-fn dumped(shown: &[(&str, Option<&str>)], held: &[&str]) -> PhpResult<ZBox<ZendHashTable>> {
+fn dumped(
+    shown: &[(&str, Option<&str>)],
+    held: &[&str],
+) -> Result<ZBox<ZendHashTable>, PhpException> {
     let mut dump = ZendHashTable::new();
     for (name, value) in shown {
         dump.insert(*name, *value)?;
@@ -192,7 +195,7 @@ impl Key {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         dumped(&[("id", self.id.as_deref())], &["secret"])
     }
 }
@@ -258,7 +261,7 @@ impl Sent {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         dumped(&[("method", Some(&self.method))], &["url"])
     }
 }
@@ -292,7 +295,7 @@ impl Verifier {
     /// A `TypeError` where a key is neither, and what `Scheme::vendor`
     /// throws.
     #[php(sensitive(keys))]
-    pub fn __construct(vendor: &Zval, keys: &[&Zval]) -> PhpResult<Self> {
+    pub fn __construct(vendor: &Zval, keys: &[&Zval]) -> Result<Self, PhpException> {
         let (scheme, bounds) = bounded_of(vendor)?;
         let mut held = Vec::new();
         for key in keys {
@@ -329,7 +332,7 @@ impl Verifier {
         body: BinarySlice<u8>,
         sent: Option<&Sent>,
         clock: Option<&Zval>,
-    ) -> PhpResult<Verified> {
+    ) -> Result<Verified, PhpException> {
         let mut lent = Lent::default();
         let headers = received(headers, &mut lent)?;
         let now = time::told(clock)?;
@@ -355,7 +358,7 @@ impl Verifier {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         dumped(&[("scheme", Some(self.scheme.name()))], &["keys"])
     }
 }
@@ -366,12 +369,12 @@ impl Verifier {
 /// them, `[name, value]` each. The value of an `Authorization` header is a
 /// credential, so it is handed to `lent` as a secret, and written as the
 /// one piece that names its place.
-fn received(headers: &ZendHashTable, lent: &mut Lent<'_>) -> PhpResult<Vec<Value>> {
+fn received(headers: &ZendHashTable, lent: &mut Lent<'_>) -> Result<Vec<Value>, PhpException> {
     let mut all = Vec::new();
     for (name, values) in headers {
         let name = name.to_string();
         let credential = name.eq_ignore_ascii_case(AUTHORIZATION);
-        let mut add = |value: &Zval| -> PhpResult<()> {
+        let mut add = |value: &Zval| -> Result<(), PhpException> {
             // A string is read where it is, so a credential is copied only
             // into the secret that holds it.
             let value: Cow<'_, [u8]> = if value.is_null() {
@@ -452,7 +455,7 @@ impl OpenId {
         headers: &ZendHashTable,
         keys: &Jwks,
         clock: Option<&Zval>,
-    ) -> PhpResult<Verified> {
+    ) -> Result<Verified, PhpException> {
         let mut lent = Lent::default();
         let headers = received(headers, &mut lent)?;
         let now = time::told(clock)?;
@@ -477,7 +480,7 @@ impl OpenId {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         dumped(&[("audience", Some(&self.audience))], &["email"])
     }
 }
@@ -497,7 +500,7 @@ impl Jwks {
     ///
     /// A `Refused` where it is not a JSON object with a list of `keys`.
     #[php(sensitive(json))]
-    pub fn read(json: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn read(json: BinarySlice<u8>) -> Result<Self, PhpException> {
         let json: &[u8] = json.into();
         bridge::check_jwks(json).map_err(|failure| refusal(&failure))?;
         bridged::typed(json).map(|keys| Self(keys, json.to_vec()))
@@ -516,7 +519,7 @@ impl Jwks {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let keys = self.0.get("keys").and_then(Value::as_array);
         let ids: Vec<String> = keys
             .into_iter()

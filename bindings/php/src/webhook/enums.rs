@@ -334,7 +334,11 @@ extern "C" fn message(call: &mut ExecuteData, answered: &mut Zval) {
 ///
 /// An `Error` that names the reason where the bridge knows no such
 /// refusal, which no case of the enum is.
-pub(crate) fn words(reason: Reason, what: &str, timing: Option<Timing>) -> PhpResult<String> {
+pub(crate) fn words(
+    reason: Reason,
+    what: &str,
+    timing: Option<Timing>,
+) -> Result<String, PhpException> {
     let kind: &str = reason.into();
     let about = json!({ "what": what, "timing": timing.map(<&str>::from) });
     failure::words(kind, bridge::refused(kind, &about.to_string()))
@@ -360,7 +364,7 @@ extern "C" fn unsigned_message(call: &mut ExecuteData, answered: &mut Zval) {
 ///
 /// An `Error` that names the reason where the bridge knows no such
 /// refusal, which no case of the enum is.
-pub(crate) fn unsigned_words(reason: UnsignedReason) -> PhpResult<String> {
+pub(crate) fn unsigned_words(reason: UnsignedReason) -> Result<String, PhpException> {
     let kind: &str = reason.into();
     failure::words(kind, bridge::refused_to_sign(kind))
 }

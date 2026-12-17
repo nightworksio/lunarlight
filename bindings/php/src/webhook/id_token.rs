@@ -61,7 +61,7 @@ impl IdTokenRules {
         algorithms: Vec<String>,
         within: &ZendHashTable,
         claims: &ZendHashTable,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         if issuers.is_empty() || audiences.is_empty() {
             return Err(failure::value_error(
                 "an ID token is held to one issuer and one audience at least",
@@ -167,7 +167,7 @@ impl IdTokenRules {
         token: BinarySlice<u8>,
         keys: &Jwks,
         clock: Option<&Zval>,
-    ) -> PhpResult<IdToken> {
+    ) -> Result<IdToken, PhpException> {
         let now = time::told(clock)?;
         let mut lent = Lent::default();
         let mut request = self.request(token, now, &mut lent)?;
@@ -194,7 +194,11 @@ impl IdTokenRules {
     /// A `Refused`, of why the token is refused, in the order
     /// `check` asks the same, and what `check` throws of `clock`.
     #[php(sensitive(token))]
-    pub fn screen(&self, token: BinarySlice<u8>, clock: Option<&Zval>) -> PhpResult<Screened> {
+    pub fn screen(
+        &self,
+        token: BinarySlice<u8>,
+        clock: Option<&Zval>,
+    ) -> Result<Screened, PhpException> {
         let now = time::told(clock)?;
         let mut lent = Lent::default();
         let request = Value::Object(self.request(token, now, &mut lent)?).to_string();
@@ -220,7 +224,7 @@ impl IdTokenRules {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let issued = [
             ("nonce", &self.nonce),
             ("accessToken", &self.access_token),
@@ -254,7 +258,7 @@ impl IdTokenRules {
         token: BinarySlice<u8>,
         now: jiff::Timestamp,
         lent: &mut Lent<'a>,
-    ) -> PhpResult<Map<String, Value>> {
+    ) -> Result<Map<String, Value>, PhpException> {
         // A token is base64url and two dots, so one that is not UTF-8 is not
         // a token, and is refused as the engine refuses any other that is
         // not.
@@ -320,7 +324,7 @@ const BITS: [&str; 2] = [
 
 /// The whole number `name` of `within`, from zero, where it holds one,
 /// refused with what `said` says.
-fn whole(within: &ZendHashTable, name: &str, said: [&str; 2]) -> PhpResult<Option<u64>> {
+fn whole(within: &ZendHashTable, name: &str, said: [&str; 2]) -> Result<Option<u64>, PhpException> {
     let [no_whole, below_zero] = said;
     let Some(count) = within.get(name).filter(|count| !count.is_null()) else {
         return Ok(None);
@@ -339,7 +343,7 @@ pub struct IdToken(pub(super) bridge::IdToken);
 
 impl IdToken {
     /// What the token says by `name`, `issuer` or `subject`.
-    fn said(&self, name: &str) -> PhpResult<String> {
+    fn said(&self, name: &str) -> Result<String, PhpException> {
         let said = bridged::read(&self.0.said())?;
         Ok(said
             .get(name)
@@ -357,7 +361,7 @@ impl IdToken {
     ///
     /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(getter)]
-    pub fn get_issuer(&self) -> PhpResult<String> {
+    pub fn get_issuer(&self) -> Result<String, PhpException> {
         self.said("issuer")
     }
 
@@ -372,7 +376,7 @@ impl IdToken {
     /// # Errors
     ///
     /// None in practice: the bridge answers JSON of the shape it writes.
-    pub fn subject(&self) -> PhpResult<String> {
+    pub fn subject(&self) -> Result<String, PhpException> {
         self.said("subject")
     }
 
@@ -388,7 +392,7 @@ impl IdToken {
     /// # Errors
     ///
     /// None in practice: the bridge answers JSON of the shape it writes.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let issuer = self.said("issuer")?;
         dumped(&[("issuer", Some(&issuer))], &["subject", "claims"])
     }

@@ -64,7 +64,7 @@ impl Refused {
     /// A `TypeError` where `failed` is no `Throwable`, and whatever its
     /// `getMessage()` throws.
     #[php(sensitive(failed))]
-    pub fn unkept(failed: &ZendObject) -> PhpResult<ZBox<ZendClassObject<Refused>>> {
+    pub fn unkept(failed: &ZendObject) -> Result<ZBox<ZendClassObject<Refused>>, PhpException> {
         unkept(failed)?.object()
     }
 }
@@ -98,7 +98,7 @@ impl Refused {
 /// final and throws nothing, so the `Error` for a call of it that fails is
 /// made before it is known to be needed, as a closure for it would be code
 /// no refusal runs.
-pub(crate) fn unkept(failed: &ZendObject) -> PhpResult<Made<Refused>> {
+pub(crate) fn unkept(failed: &ZendObject) -> Result<Made<Refused>, PhpException> {
     if !failed.instance_of(ce::throwable()) {
         return Err(failure::type_error("what failed is a Throwable"));
     }

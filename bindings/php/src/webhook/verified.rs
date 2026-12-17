@@ -27,7 +27,7 @@ impl Verified {
 
     /// What the bridge says was proven: `scheme`, `proof`, `id` and
     /// `until`.
-    fn proven(&self, name: &str) -> PhpResult<Option<String>> {
+    fn proven(&self, name: &str) -> Result<Option<String>, PhpException> {
         let proven = bridged::read(&self.0.proven())?;
         Ok(proven.get(name).and_then(Value::as_str).map(str::to_owned))
     }
@@ -47,7 +47,7 @@ impl Verified {
     ///
     /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(getter)]
-    pub fn get_scheme(&self) -> PhpResult<String> {
+    pub fn get_scheme(&self) -> Result<String, PhpException> {
         Ok(self.proven("scheme")?.unwrap_or_default())
     }
 
@@ -59,7 +59,7 @@ impl Verified {
     /// never does, so it is made before it is known to be needed, as a
     /// closure for it would be code no proof runs.
     #[php(getter)]
-    pub fn get_proof(&self) -> PhpResult<Proof> {
+    pub fn get_proof(&self) -> Result<Proof, PhpException> {
         let proof = self.proven("proof")?.unwrap_or_default();
         let unread = failure::failed("the bridge's proof cannot be read", &proof);
         Proof::try_from(proof.as_str()).or(Err(unread))
@@ -72,7 +72,7 @@ impl Verified {
     ///
     /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(getter)]
-    pub fn get_id(&self) -> PhpResult<Option<String>> {
+    pub fn get_id(&self) -> Result<Option<String>, PhpException> {
         self.proven("id")
     }
 
@@ -86,7 +86,7 @@ impl Verified {
     /// before it is known to be needed, as a closure for it would be code no
     /// time runs.
     #[php(getter)]
-    pub fn get_until(&self) -> PhpResult<Option<Zval>> {
+    pub fn get_until(&self) -> Result<Option<Zval>, PhpException> {
         self.proven("until")?
             .map(|until| {
                 let unread = failure::failed("the bridge's time cannot be read", &until);
@@ -112,7 +112,7 @@ impl Verified {
         self_: &'a ZendClassObject<Verified>,
         seen: Seen<'_>,
         until: &Zval,
-    ) -> PhpResult<&'a ZendClassObject<Verified>> {
+    ) -> Result<&'a ZendClassObject<Verified>, PhpException> {
         let verified = self_.try_borrow()?.0.clone();
         let asked = time::instant(Some(until))?;
         let given = failure::call("DateTimeImmutable::createFromInterface", vec![until])?;
@@ -133,7 +133,7 @@ impl Verified {
     ///
     /// A `Refused` of the reason `unkept` where the store does not answer:
     /// the delivery may still be remembered.
-    pub fn release(&self, seen: Seen<'_>) -> PhpResult<()> {
+    pub fn release(&self, seen: Seen<'_>) -> Result<(), PhpException> {
         let store = Store {
             seen: seen.0,
             asked: None,
@@ -159,7 +159,7 @@ impl Store<'_> {
     ///
     /// The `Refused` of the failure the step is done with, and of a store
     /// that threw.
-    fn through<T>(&self, mut step: Step<T>) -> PhpResult<T> {
+    fn through<T>(&self, mut step: Step<T>) -> Result<T, PhpException> {
         loop {
             match step {
                 Step::Done(done) => return done.map_err(|failure| refusal(&failure)),
@@ -181,7 +181,7 @@ impl Store<'_> {
     ///
     /// A `Refused` of a store that threw, which says what of it to keep: an
     /// exception of a store may quote the address it connects with.
-    fn answer(&self, question: &str) -> PhpResult<String> {
+    fn answer(&self, question: &str) -> Result<String, PhpException> {
         let question = bridged::read(question)?;
         let id = question
             .get("id")

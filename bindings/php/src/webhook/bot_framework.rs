@@ -30,7 +30,7 @@ impl BotFramework {
     /// # Errors
     ///
     /// A `ValueError` where `cloud` names neither, in the engine's words.
-    pub fn __construct(app_id: String, cloud: Option<String>) -> PhpResult<Self> {
+    pub fn __construct(app_id: String, cloud: Option<String>) -> Result<Self, PhpException> {
         let cloud = cloud.unwrap_or_else(|| "public".to_owned());
         bridge::bot_framework_cloud(&cloud).map_err(|failure| failure::refused(&failure))?;
         Ok(Self { app_id, cloud })
@@ -64,7 +64,7 @@ impl BotFramework {
         keys: &Jwks,
         channel: &str,
         clock: Option<&Zval>,
-    ) -> PhpResult<IdToken> {
+    ) -> Result<IdToken, PhpException> {
         // The bearer token of its `Authorization` header is lent to the
         // bridge as a secret, beside the request.
         let mut lent = Lent::default();
@@ -93,7 +93,7 @@ impl BotFramework {
     ///
     /// A `Refused` of the reason `unusable_key` where the set is not one,
     /// as `verify` refuses it.
-    pub fn endorsement(keys: &Jwks, channel: &str) -> PhpResult<Endorsement> {
+    pub fn endorsement(keys: &Jwks, channel: &str) -> Result<Endorsement, PhpException> {
         let named = bridge::bot_framework_endorsement(&keys.1, channel)
             .map_err(|failure| refusal(&failure))?;
         bridged::typed::<Named>(named.as_bytes()).map(Endorsement::from)
