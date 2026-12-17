@@ -184,16 +184,9 @@ final class HttpAnswersTest extends TestCase
             Headers::received([['Link', '</p/2>; rel=next'], ['Link', '</p/9>; rel=last, <bad target>; rel=prev']]),
         );
         $strict = new Response(200, Headers::received([['Link', '</p/2>; rel=next, </p/9>; rel=last']]));
-        $targets = static fn(array $links): array => array_map(
-            static fn(Link|WrittenLink $link): string => $link instanceof Link
-                ? $link->target()->expose()
-                : $link->targetUnchecked()->expose(),
-            $links,
-        );
-
-        self::assertSame(['/p/2', '/p/9'], $targets($strict->links()));
-        self::assertSame(['/p/2', '/p/9'], $targets($response->linksLenient()));
-        self::assertSame(['/p/2', '/p/9', 'bad target'], $targets($response->linksAsWritten()));
+        self::assertSame(['/p/2', '/p/9'], self::targets($strict->links()));
+        self::assertSame(['/p/2', '/p/9'], self::targets($response->linksLenient()));
+        self::assertSame(['/p/2', '/p/9', 'bad target'], self::targets($response->linksAsWritten()));
     }
 
     public function testARateLimitIsReadFromItsFields(): void
@@ -461,6 +454,23 @@ final class HttpAnswersTest extends TestCase
         self::assertSame([], $bare->pairs());
         self::assertSame('/cb', $bare->target()->redacted());
         self::assertSame(['path' => '/cb', 'query' => null], $bare->__debugInfo());
+    }
+
+    /**
+     * The target of each of `links`, as it was written where it is no checked one.
+     *
+     * @param list<Link|WrittenLink> $links
+     *
+     * @return list<string>
+     */
+    private static function targets(array $links): array
+    {
+        return array_map(
+            static fn(Link|WrittenLink $link): string => $link instanceof Link
+                ? $link->target()->expose()
+                : $link->targetUnchecked()->expose(),
+            $links,
+        );
     }
 
     private static function called(Response $response): CallError
