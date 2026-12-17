@@ -46,7 +46,7 @@ What is here:
 - `webfinger` (RFC 7033): an account asked about, and the answer read
   and written.
 - `nodeinfo`: what software a server runs, found and read, and
-  written.
+  written, with metadata of the server's own.
 - `media`: the media types documents are served as.
 
 An inbox checks a delivery in two steps, so that a delivery that fails

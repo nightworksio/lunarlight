@@ -23,6 +23,9 @@ pub const VERSIONS: [&str; 5] = ["2.2", "2.1", "2.0", "1.1", "1.0"];
 /// What a schema's relation starts with, before its version.
 const SCHEMA: &str = "http://nodeinfo.diaspora.software/ns/schema/";
 
+/// The member of the metadata that names the server.
+const NODE_NAME: &str = "nodeName";
+
 /// The version of a schema `rel` names, where it names one that is read.
 /// The relation is written over HTTP; some servers write it over HTTPS,
 /// which is read as the same.
@@ -222,7 +225,7 @@ impl NodeInfo {
         };
         let node_name = match member(root, "metadata") {
             Some(metadata) if matches!(metadata.value(), Value::Object(_)) => {
-                owned(text(metadata, "nodeName")?)
+                owned(text(metadata, NODE_NAME)?)
             }
             _ => None,
         };
@@ -241,6 +244,38 @@ impl NodeInfo {
     /// bytes in every build.
     #[must_use]
     pub fn to_json(&self) -> String {
+        self.to_json_with(&[])
+    }
+
+    /// The document as [`to_json`](Self::to_json) writes it, with the
+    /// server's own `metadata` after its `nodeName`, each entry a name and
+    /// its value, in the order given: where a server says where it lists
+    /// what else it serves, for one.
+    ///
+    /// An entry named `nodeName`, which is [`node_name`](Self::node_name)'s,
+    /// or named as an entry before it, is left out: readers differ on which
+    /// of a key written twice they keep.
+    ///
+    /// ```
+    /// use lunarlight_activitypub::nodeinfo::{NodeInfo, Software};
+    /// use lunarlight_json::New;
+    ///
+    /// let info = NodeInfo {
+    ///     version: "2.1".to_owned(),
+    ///     software: Software { name: "relay".to_owned(), ..Software::default() },
+    ///     node_name: Some("Relay".to_owned()),
+    ///     ..NodeInfo::default()
+    /// };
+    /// let written = info.to_json_with(&[
+    ///     ("feeds", New::strings(&["https://relay.example/feed"])),
+    ///     ("nodeName", New::String("Another")),
+    /// ]);
+    /// assert!(written.ends_with(
+    ///     r#""metadata":{"nodeName":"Relay","feeds":["https://relay.example/feed"]}}"#
+    /// ));
+    /// ```
+    #[must_use]
+    pub fn to_json_with(&self, metadata: &[(&str, New<'_>)]) -> String {
         let software = &self.software;
         let usage = &self.usage;
         let counts = [
@@ -294,15 +329,26 @@ impl NodeInfo {
                     ("localPosts", posts),
                 ])),
             ),
-            (
-                "metadata",
-                Some(write::object([(
-                    "nodeName",
-                    self.node_name.as_deref().map(New::String),
-                )])),
-            ),
+            ("metadata", Some(New::Object(self.metadata(metadata)))),
         ])
         .compact()
+    }
+
+    /// Its `nodeName`, where it has one, and then each of `metadata` whose
+    /// name is not one of those before it.
+    fn metadata<'v>(&'v self, metadata: &[(&'v str, New<'v>)]) -> Vec<(&'v str, New<'v>)> {
+        let mut written: Vec<(&str, New<'_>)> = self
+            .node_name
+            .as_deref()
+            .map(|name| (NODE_NAME, New::String(name)))
+            .into_iter()
+            .collect();
+        for (name, value) in metadata {
+            if *name != NODE_NAME && written.iter().all(|(held, _)| held != name) {
+                written.push((name, value.clone()));
+            }
+        }
+        written
     }
 }
 

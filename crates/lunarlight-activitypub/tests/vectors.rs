@@ -57,8 +57,9 @@
 //!   "homepage" }, "protocols", "open_registrations", "usage": { "users",
 //!   "active_half_year", "active_month", "local_posts" }, "node_name" } }`.
 //! - `nodeinfo/written/…`: `input` is `{ "body" }`, a document read and
-//!   written back in schema 2.1. `expect` is `{ "ok": <the JSON text
-//!   written> }`.
+//!   written back in schema 2.1, and may have `metadata`, a list of
+//!   `[name, value]` the server's own metadata is written with, each value
+//!   any JSON. `expect` is `{ "ok": <the JSON text written> }`.
 //! - `nodeinfo/links/…`: `input` is `{ "href" }`. `expect` is `{ "ok":
 //!   <the discovery document written> }`.
 //! - `outbox/deliver/…`: `body` delivered to `inbox` by `agent`, signed
@@ -98,6 +99,7 @@ mod runner {
     use lunarlight_crypto::Jwk;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::{Headers, MediaReading, Method, Request, Response};
+    use lunarlight_json::New;
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -180,6 +182,8 @@ mod runner {
         resource: Option<String>,
         #[serde(default)]
         rules: Ruled,
+        #[serde(default)]
+        metadata: Vec<(String, Json)>,
     }
 
     #[derive(Deserialize)]
@@ -436,9 +440,19 @@ mod runner {
         }
         let input: Bodied = serde_json::from_value(input).unwrap();
         match case.split('/').nth(1) {
-            Some("written") => Ok(json!(
-                NodeInfo::read(input.body.as_bytes(), Limits::default())?.to_json()
-            )),
+            Some("written") => {
+                let written: Vec<(&str, String)> = input
+                    .metadata
+                    .iter()
+                    .map(|(name, value)| (name.as_str(), value.to_string()))
+                    .collect();
+                let metadata: Vec<(&str, New<'_>)> = written
+                    .iter()
+                    .map(|(name, value)| (*name, New::Raw(value)))
+                    .collect();
+                let info = NodeInfo::read(input.body.as_bytes(), Limits::default())?;
+                Ok(json!(info.to_json_with(&metadata)))
+            }
             Some("located") => {
                 let located = Located::read(input.body.as_bytes(), Limits::default())?;
                 Ok(json!({ "version": located.version(), "href": located.href() }))

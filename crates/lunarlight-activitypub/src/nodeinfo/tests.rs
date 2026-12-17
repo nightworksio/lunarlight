@@ -174,3 +174,56 @@ fn a_document_is_written_in_schema_2_1_and_reads_back_as_itself() {
         ("2.1", "https://relay.example/nodeinfo/2.1")
     );
 }
+
+#[test]
+fn a_server_s_own_metadata_follows_its_name_in_the_order_given() {
+    let feeds = ["https://relay.example/a", "https://relay.example/b"];
+    let named = NodeInfo {
+        version: "2.1".to_owned(),
+        software: Software {
+            name: "relay".to_owned(),
+            ..Software::default()
+        },
+        open_registrations: Some(false),
+        node_name: Some("Relay".to_owned()),
+        ..NodeInfo::default()
+    };
+    let metadata = [
+        (
+            "discovery",
+            New::String("https://relay.example/.well-known/x"),
+        ),
+        ("feeds", New::strings(&feeds)),
+        ("nodeName", New::String("Another")),
+        ("discovery", New::String("https://elsewhere.example/")),
+        (
+            "nested",
+            New::Object(vec![
+                ("a", New::Number("1")),
+                ("b", New::Raw("[true,null]")),
+            ]),
+        ),
+    ];
+    let written = named.to_json_with(&metadata);
+    assert!(
+        written.ends_with(
+            r#""metadata":{"nodeName":"Relay","discovery":"https://relay.example/.well-known/x","feeds":["https://relay.example/a","https://relay.example/b"],"nested":{"a":1,"b":[true,null]}}}"#
+        ),
+        "{written}"
+    );
+    // What it says beside the name is read past, and the rest reads back.
+    assert_eq!(
+        NodeInfo::read(written.as_bytes(), Limits::default()),
+        Ok(named.clone())
+    );
+    let unnamed = NodeInfo {
+        node_name: None,
+        ..named
+    };
+    assert!(
+        unnamed
+            .to_json_with(&metadata)
+            .ends_with(r#""metadata":{"discovery":"https://relay.example/.well-known/x","feeds":["https://relay.example/a","https://relay.example/b"],"nested":{"a":1,"b":[true,null]}}}"#)
+    );
+    assert_eq!(unnamed.to_json_with(&[]), unnamed.to_json());
+}
