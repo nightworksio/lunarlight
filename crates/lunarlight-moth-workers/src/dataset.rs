@@ -13,7 +13,7 @@ use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use worker::web_sys::console;
 
-use crate::analytics::{Cumulative, DataPoint, MOST_POINTS, data_points};
+use crate::analytics::{Cumulative, DataPoint, batch};
 
 #[wasm_bindgen]
 extern "C" {
@@ -49,8 +49,9 @@ pub struct Written {
 /// whose points are delta, and each point is written as a data point, as
 /// [`analytics`](crate::analytics) says. A metric no data point holds is
 /// refused whole, with a line of the console that names it, and at most
-/// [`MOST_POINTS`] are written in one invocation, as the runtime takes no
-/// more: the rest are refused, and counted, rather than dropped unseen.
+/// [`MOST_POINTS`](crate::analytics::MOST_POINTS) are written in one
+/// invocation, as the runtime takes no more: the rest are refused, and
+/// counted, rather than dropped unseen.
 /// What came of each is counted in [`Analytics::written`].
 ///
 /// It is used on the thread it was made on, which in a Worker is the only
@@ -132,38 +133,20 @@ impl After for Analytics {
     }
 }
 
-/// Writes each point of `metrics` to `dataset`, at most [`MOST_POINTS`],
-/// counting in `written` what came of each.
+/// Writes to `dataset` what one invocation writes of `metrics`, as
+/// [`batch`] says, counting in `written` what came of each point.
 fn write(dataset: &Dataset, metrics: &[Metric], written: &Counted) {
-    let mut left = MOST_POINTS;
-    for metric in metrics {
-        let points = match data_points(metric) {
-            Ok(points) => points,
-            Err(unwritable) => {
-                console::warn_1(&JsValue::from_str(&format!(
-                    "lunarlight-moth-workers: {unwritable}"
-                )));
-                Counted::add(&written.refused, metric.points());
-                continue;
-            }
+    let batch = batch(metrics);
+    for refused in &batch.refused {
+        console::warn_1(&JsValue::from_str(&refused.line));
+        Counted::add(&written.refused, refused.points);
+    }
+    for point in &batch.points {
+        let count = match dataset.write_data_point(&object(point)) {
+            Ok(()) => &written.written,
+            Err(_) => &written.failed,
         };
-        let (now, past) = points.split_at(points.len().min(left));
-        left = left.saturating_sub(now.len());
-        if !past.is_empty() {
-            console::warn_1(&JsValue::from_str(&format!(
-                "lunarlight-moth-workers: {} points of the metric `{}` are not written to Analytics Engine: an invocation writes {MOST_POINTS} at most",
-                past.len(),
-                metric.name()
-            )));
-            Counted::add(&written.refused, past.len());
-        }
-        for point in now {
-            let count = match dataset.write_data_point(&object(point)) {
-                Ok(()) => &written.written,
-                Err(_) => &written.failed,
-            };
-            Counted::add(count, 1);
-        }
+        Counted::add(count, 1);
     }
 }
 

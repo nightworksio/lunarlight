@@ -253,6 +253,60 @@ pub fn data_points(metric: &Metric) -> Result<Vec<DataPoint>, Unwritable> {
     }
 }
 
+/// What one invocation writes of a meter's metrics, and what it refuses.
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Batch {
+    /// The data points written, in the order of their metrics.
+    pub(crate) points: Vec<DataPoint>,
+    /// What is refused, in the same order.
+    pub(crate) refused: Vec<Refused>,
+}
+
+/// Points refused, with the line of the console that says why.
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Refused {
+    /// How many points.
+    pub(crate) points: usize,
+    /// Why, as the console is told.
+    pub(crate) line: String,
+}
+
+/// The data points of `metrics` that one invocation writes, at most
+/// [`MOST_POINTS`], as the runtime takes no more: a metric no data point
+/// holds is refused whole, and the points past the most are refused, each
+/// with a line that says why, rather than dropped unseen.
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+pub(crate) fn batch(metrics: &[Metric]) -> Batch {
+    let mut batch = Batch::default();
+    for metric in metrics {
+        let points = match data_points(metric) {
+            Ok(points) => points,
+            Err(unwritable) => {
+                batch.refused.push(Refused {
+                    points: metric.points(),
+                    line: format!("lunarlight-moth-workers: {unwritable}"),
+                });
+                continue;
+            }
+        };
+        let left = MOST_POINTS.saturating_sub(batch.points.len());
+        let past = points.len().saturating_sub(left);
+        if past > 0 {
+            batch.refused.push(Refused {
+                points: past,
+                line: format!(
+                    "lunarlight-moth-workers: {past} points of the metric `{}` are not written to Analytics Engine: an invocation writes {MOST_POINTS} at most",
+                    metric.name()
+                ),
+            });
+        }
+        batch.points.extend(points.into_iter().take(left));
+    }
+    batch
+}
+
 /// The whole number `value` as the double nearest it, as Analytics Engine
 /// keeps every number: exact up to 2^53, past any count a Worker reaches
 /// between two reads of its meter. It is read from its digits, which

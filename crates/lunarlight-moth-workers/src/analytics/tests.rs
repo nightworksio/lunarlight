@@ -166,6 +166,53 @@ fn a_metric_no_data_point_holds_is_refused_whole() {
 }
 
 #[test]
+fn an_invocation_writes_the_most_points_in_order_and_refuses_the_rest_with_why() {
+    // A delta sum of `count` points of 1.
+    let counted = |count: usize| {
+        let redactor = Redactor::builder().build().unwrap();
+        let points = (0..count)
+            .map(|_| NumberPoint::of(&redactor, Limits::default(), [], 0, 1, Number::Int(1)))
+            .collect();
+        Data::Sum {
+            temporality: Temporality::Delta,
+            monotonic: true,
+            points,
+        }
+    };
+    assert_eq!(MOST_POINTS, 250);
+    let unwritable = metric(&"n".repeat(97), counted(2));
+    let why = data_points(&unwritable).unwrap_err();
+    let metrics = [
+        metric("first", counted(200)),
+        unwritable,
+        metric("second", counted(80)),
+        metric("third", counted(1)),
+    ];
+    let written = batch(&metrics);
+    assert_eq!(written.points.len(), MOST_POINTS);
+    assert_eq!(written.points[199].index(), "first");
+    assert_eq!(written.points[200].index(), "second");
+    let past = |points: usize, name: &str| Refused {
+        points,
+        line: format!(
+            "lunarlight-moth-workers: {points} points of the metric `{name}` are not written to Analytics Engine: an invocation writes 250 at most"
+        ),
+    };
+    assert_eq!(
+        written.refused,
+        [
+            Refused {
+                points: 2,
+                line: format!("lunarlight-moth-workers: {why}"),
+            },
+            past(30, "second"),
+            past(1, "third"),
+        ]
+    );
+    assert_eq!(batch(&metrics[..1]).refused, []);
+}
+
+#[test]
 fn attributes_past_the_bytes_a_data_point_holds_are_refused() {
     let meter = {
         let redactor = Redactor::builder().build().unwrap();
