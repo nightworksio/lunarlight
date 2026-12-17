@@ -135,9 +135,10 @@ impl Asked {
         // again, and a reader that differs on a name may refuse one this
         // one took: such a request is refused here, rather than handed to a
         // library that ends the program where it cannot read a URL. The
-        // backend connects to the host and the port this reading holds, but
-        // the request line and the `Host` are written from the library's,
-        // so one it reads as leading elsewhere is not sent either.
+        // backend connects to, and names in the `Host`, the host and the
+        // port this reading holds, but the request line is written from
+        // the library's, so one it reads as leading elsewhere is not sent
+        // either.
         let sent = read
             .expose_slice(..Position::AfterQuery)
             .unwrap_or_default();
