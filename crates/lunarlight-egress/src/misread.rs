@@ -27,6 +27,25 @@ pub fn misread(judged: &str, read: &str) -> Option<&'static str> {
     (!alike).then_some("its client reads its URL as leading elsewhere than where it was judged to")
 }
 
+/// `read`, a client's reading of the URL `judged`, where it leads where
+/// `judged` does; or why it is not sent, as [`misread`] says.
+///
+/// An adapter hands this what its client made of the URL and sends what
+/// it hands back, so no adapter holds a branch of its own for a reading
+/// that leads elsewhere, which no client it runs with makes of a URL its
+/// tests know.
+///
+/// # Errors
+///
+/// [`misread`]'s reason, where `read` leads elsewhere than `judged` or
+/// either cannot be read.
+pub fn as_judged<R: AsRef<str>>(judged: &str, read: R) -> Result<R, &'static str> {
+    match misread(judged, read.as_ref()) {
+        Some(why) => Err(why),
+        None => Ok(read),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -69,6 +88,20 @@ mod tests {
         ] {
             assert_eq!(misread(judged, read), MISREAD, "{judged} {read}");
         }
+    }
+
+    #[test]
+    fn a_reading_is_handed_back_where_it_leads_as_judged_and_refused_where_not() {
+        let read = String::from("https://api.example:443/b");
+        assert_eq!(as_judged("https://api.example/a", read.clone()), Ok(read));
+        assert_eq!(
+            as_judged("https://api.example/", "https://evil.example/"),
+            Err(MISREAD.unwrap_or_default())
+        );
+        assert_eq!(
+            as_judged("https://api.example/", "not a url"),
+            Err(MISREAD.unwrap_or_default())
+        );
     }
 
     #[test]
