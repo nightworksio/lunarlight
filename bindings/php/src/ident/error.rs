@@ -205,7 +205,10 @@ impl IdentError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for IdentError {
-    fn explain(&self, code: &Code) -> Problem {
-        explained(&Error::new(self.scheme.read(), self.reason.read()), code)
+    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+        Ok(explained(
+            &Error::new(self.scheme.read(), self.reason.read()),
+            code,
+        ))
     }
 }

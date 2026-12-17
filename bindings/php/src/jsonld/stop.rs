@@ -84,7 +84,7 @@ impl Stop {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for Stop {
-    fn explain(&self, code: &Code) -> Problem {
-        explained(&self.stop, code)
+    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+        Ok(explained(&self.stop, code))
     }
 }

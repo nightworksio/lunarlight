@@ -171,11 +171,8 @@ impl HttpError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for HttpError {
-    fn explain(&self, code: &crate::problem::Code) -> crate::problem::Problem {
-        self.0.as_ref().map_or_else(
-            || super::unmade(code),
-            |error| crate::problem::explained(error, code),
-        )
+    fn explain(&self, code: &crate::problem::Code) -> PhpResult<crate::problem::Problem> {
+        Ok(crate::problem::explained(held(self.0.as_ref())?, code))
     }
 }
 

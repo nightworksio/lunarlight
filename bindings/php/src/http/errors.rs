@@ -169,12 +169,9 @@ refusal!(
         /// not written.
         #[php(getter)]
         pub fn get_at(&self) -> Option<i64> {
-            match self.refusal {
-                Some(lunarlight_http::structured::StructuredError::Malformed { at }) => {
-                    Some(crate::number::whole(at))
-                }
-                _ => None,
-            }
+            self.refusal
+                .and_then(lunarlight_http::structured::StructuredError::at)
+                .map(crate::number::whole)
         }
     }
 );

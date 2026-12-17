@@ -193,8 +193,8 @@ impl JsonError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for JsonError {
-    fn explain(&self, code: &Code) -> Problem {
-        explained(&self.refusal, code)
+    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+        Ok(explained(&self.refusal, code))
     }
 }
 
@@ -291,7 +291,7 @@ impl PointerError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for PointerError {
-    fn explain(&self, code: &Code) -> Problem {
-        explained(&self.refusal, code)
+    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+        Ok(explained(&self.refusal, code))
     }
 }

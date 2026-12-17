@@ -140,8 +140,8 @@ impl SitemapError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for SitemapError {
-    fn explain(&self, code: &Code) -> Problem {
-        explained(&self.refusal, code)
+    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+        Ok(explained(&self.refusal, code))
     }
 }
 
@@ -253,7 +253,7 @@ impl WriteError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for WriteError {
-    fn explain(&self, code: &Code) -> Problem {
-        explained(&self.refusal, code)
+    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+        Ok(explained(&self.refusal, code))
     }
 }

@@ -253,7 +253,7 @@ impl Unread {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for Unread {
-    fn explain(&self, code: &Code) -> Problem {
-        explained(&self.0, code)
+    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+        Ok(explained(&self.0, code))
     }
 }

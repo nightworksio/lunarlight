@@ -253,9 +253,9 @@ impl RpcInvalid {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for RpcInvalid {
-    fn explain(&self, code: &Code) -> Problem {
+    fn explain(&self, code: &Code) -> PhpResult<Problem> {
         let invalid = rpc::Invalid::new(self.reason.read(), self.at, self.version.read(), None);
-        explained(&invalid, code)
+        Ok(explained(&invalid, code))
     }
 }
 

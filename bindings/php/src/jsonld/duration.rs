@@ -95,8 +95,8 @@ impl DurationError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for DurationError {
-    fn explain(&self, code: &Code) -> Problem {
-        explained(&self.refusal, code)
+    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+        Ok(explained(&self.refusal, code))
     }
 }
 

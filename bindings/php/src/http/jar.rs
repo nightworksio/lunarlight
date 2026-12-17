@@ -69,17 +69,15 @@ impl lunarlight_clock::Clock for Told {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[derive(Default)]
 pub struct Jar {
-    kept: RefCell<Keeping>,
+    /// None where PHP made the jar with no constructor, which it never
+    /// does, and for the moment a session is opened over it.
+    kept: RefCell<Option<Keeping>>,
     clock: Option<Zval>,
 }
 
 /// Where a jar's cookies are: in the jar, or in the session it was handed
 /// to, which keeps the crate's jar.
-#[derive(Default)]
 enum Keeping {
-    /// None: PHP made the jar with no constructor, which it never does.
-    #[default]
-    Unmade,
     /// The jar's own.
     Own(jar::Jar<Told>),
     /// The session's.
@@ -87,12 +85,11 @@ enum Keeping {
 }
 
 impl Keeping {
-    /// The crate's jar, where there is one.
-    fn jar(&self) -> Option<&jar::Jar<Told>> {
+    /// The crate's jar.
+    fn jar(&self) -> &jar::Jar<Told> {
         match self {
-            Self::Unmade => None,
-            Self::Own(jar) => Some(jar),
-            Self::Session(session) => Some(session.jar()),
+            Self::Own(jar) => jar,
+            Self::Session(session) => session.jar(),
         }
     }
 }
@@ -140,7 +137,7 @@ impl Jar {
             .limits(at_least_one(per_key)?, at_least_one(total)?)
             .public_suffixes(suffixes);
         Ok(Self {
-            kept: RefCell::new(Keeping::Own(jar)),
+            kept: RefCell::new(Some(Keeping::Own(jar))),
             clock: clock.map(Zval::shallow_clone),
         })
     }
@@ -231,7 +228,7 @@ impl Jar {
     ///
     /// An `Error` where PHP made it with no constructor.
     fn kept(&self) -> PhpResult<Ref<'_, jar::Jar<Told>>> {
-        Ref::filter_map(self.kept.borrow(), Keeping::jar)
+        Ref::filter_map(self.kept.borrow(), |kept| kept.as_ref().map(Keeping::jar))
             .map_err(|_| crate::thrown::unmade_object())
     }
 
@@ -251,17 +248,16 @@ impl Jar {
             .kept
             .try_borrow_mut()
             .map_err(|_| failure::value_error("a jar that is being read opens no session"))?;
-        let session = match std::mem::take(&mut *kept) {
+        let session = match kept.take().ok_or_else(crate::thrown::unmade_object)? {
             Keeping::Own(jar) => Rc::new(open(jar)),
             Keeping::Session(session) => {
-                *kept = Keeping::Session(session);
+                *kept = Some(Keeping::Session(session));
                 return Err(failure::value_error(
                     "a jar keeps the cookies of one session",
                 ));
             }
-            Keeping::Unmade => return Err(crate::thrown::unmade_object()),
         };
-        *kept = Keeping::Session(Rc::clone(&session));
+        *kept = Some(Keeping::Session(Rc::clone(&session)));
         Ok((session, self.clock.as_ref().map(Zval::shallow_clone)))
     }
 }

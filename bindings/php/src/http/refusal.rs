@@ -77,10 +77,9 @@ macro_rules! kinds {
 
         impl $crate::http::refusal::Kind for $enum {
             fn of(kind: &str) -> Option<Self> {
-                match kind {
-                    $($value => Some(Self::$variant),)+
-                    _ => None,
-                }
+                [$(($value, Self::$variant)),+]
+                    .into_iter()
+                    .find_map(|(value, case)| (value == kind).then_some(case))
             }
 
             fn value(self) -> &'static str {
@@ -263,11 +262,12 @@ macro_rules! refusal {
         #[cfg(feature = "problem")]
         #[::ext_php_rs::prelude::php_impl_interface]
         impl Explain for $class {
-            fn explain(&self, code: &$crate::problem::Code) -> $crate::problem::Problem {
-                self.refusal.as_ref().map_or_else(
-                    || $crate::http::unmade(code),
-                    |refusal| $crate::problem::explained(refusal, code),
-                )
+            fn explain(
+                &self,
+                code: &$crate::problem::Code,
+            ) -> ::ext_php_rs::exception::PhpResult<$crate::problem::Problem> {
+                let refusal = $crate::http::held(self.refusal.as_ref())?;
+                Ok($crate::problem::explained(refusal, code))
             }
         }
     };

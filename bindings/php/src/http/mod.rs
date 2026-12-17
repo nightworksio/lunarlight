@@ -213,19 +213,6 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
     steps.iter().try_for_each(|step| step())
 }
 
-#[cfg(feature = "problem")]
-/// What an error PHP made with no constructor explains itself as, which
-/// PHP never makes of a final class of an extension: that it was not made
-/// by the extension, so nothing it says can be told.
-pub(crate) fn unmade(code: &crate::problem::Code) -> crate::problem::Problem {
-    crate::problem::Problem::of(lunarlight_problem::Problem::new(
-        code.held(),
-        "The error was not made by the extension.",
-        "It says nothing of what went wrong.",
-        "Catch the error the extension throws, and explain that one.",
-    ))
-}
-
 /// The value an object PHP made with no constructor would hold, which
 /// PHP never makes of a final class of an extension.
 ///
@@ -371,11 +358,12 @@ pub(crate) fn header_value_of(
     let Some(text) = value.str() else {
         return SecretText::of(value).map(|text| text.0);
     };
-    let held = lunarlight_http::Headers::received([(name, text)]);
-    Ok(held.into_iter().next().map_or_else(
-        || lunarlight_secret::SecretText::secret(lunarlight_secret::Secret::new(text.to_owned())),
-        |(_, value)| value.clone(),
-    ))
+    // The crate holds one value for each it is handed, so the fold answers
+    // that one, held as the crate holds a received header.
+    let received = lunarlight_http::Headers::received([(name, text)]);
+    let secret =
+        lunarlight_secret::SecretText::secret(lunarlight_secret::Secret::new(text.to_owned()));
+    Ok(received.iter().fold(secret, |_, (_, value)| value.clone()))
 }
 
 /// `value` as a URL: itself where it is a `SecretText`, a secret where it
