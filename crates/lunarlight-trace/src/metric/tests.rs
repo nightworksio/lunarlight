@@ -347,6 +347,33 @@ fn an_instrument_asked_for_by_the_name_of_another_kind_counts_into_neither() {
     assert_eq!(points[0].counted().count, 1);
 }
 
+/// A handle is made of an instrument its meter holds, so one of a name the
+/// meter holds none of is made here alone: it changes nothing.
+#[test]
+fn a_handle_of_a_name_its_meter_holds_no_instrument_of_counts_nothing() {
+    let (meter, clock) = meter(Temporality::Cumulative);
+    let requests = meter.counter("requests", "", "");
+    let stray = || Handle {
+        meter: Arc::clone(&meter.0),
+        name: "nowhere".to_owned(),
+    };
+    Counter(stray()).add(2, [("k", "v")]);
+    Histogram(stray()).record(0.5, [("k", "v")]);
+    requests.add(1, [("k", "v")]);
+    clock.set(at(1));
+    let metrics = meter.collect();
+    assert_eq!(metrics.len(), 1);
+    assert_eq!(
+        sums(&metrics[0]),
+        [(
+            vec![("k".to_owned(), Value::from("v"))],
+            nanos_at(0),
+            nanos_at(1),
+            Number::Int(1)
+        )]
+    );
+}
+
 /// The collector a meter's points are sent to, answering `answer`.
 fn collector(answer: lunarlight_http::Response) -> lunarlight_testkit::ScriptedHttp {
     lunarlight_testkit::ScriptedHttp::default().answering(
