@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::future::ready;
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,7 +11,7 @@ use lunarlight_egress::{Outward, Policy, Proxy, as_judged};
 use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_native::{BuildError, Carrying, Proxied, Proxies};
 use lunarlight_secret::SecretText;
-use lunarlight_url::Url;
+use lunarlight_url::{Host, Url};
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::header::HeaderValue;
 use rustls::ClientConfig;
@@ -162,12 +162,13 @@ fn cleartext(proxies: &Proxies, via: &Proxied) -> Result<reqwest::Proxy, BuildEr
     let unread = |reason: &str| BuildError::Proxy {
         reason: reason.to_owned(),
     };
-    let host = via.host();
-    let at = if host.contains(':') {
-        format!("http://[{host}]:{}/", via.port())
-    } else {
-        format!("http://{host}:{}/", via.port())
-    };
+    // `native` hands over an IPv6 address without its brackets, which the
+    // URL Standard's writer of a host puts back.
+    let host = via
+        .host()
+        .parse::<Ipv6Addr>()
+        .map_or_else(|_| Host::Domain(via.host()), Host::Ipv6);
+    let at = format!("http://{host}:{}/", via.port());
     let target = reqwest::Url::parse(&at).map_err(|_| unread("the client cannot read its URL"))?;
     let target = as_judged(&at, target).map_err(unread)?;
     let (read, url) = (proxies.clone(), via.url().clone());
