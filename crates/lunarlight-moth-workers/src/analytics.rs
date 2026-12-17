@@ -230,9 +230,12 @@ pub fn data_points(metric: &Metric) -> Result<Vec<DataPoint>, Unwritable> {
                 .iter()
                 .map(|counted| {
                     let held = counted.counted();
-                    let doubles = [double(&held.count), held.sum]
+                    // Analytics Engine keeps every number as a double,
+                    // exact up to 2^53: past any count a Worker reaches
+                    // between two reads of its meter.
+                    let doubles = [held.count_as_f64(), held.sum]
                         .into_iter()
-                        .chain(held.buckets.iter().map(double))
+                        .chain(held.buckets_as_f64())
                         .collect();
                     point(counted.attributes(), doubles)
                 })
@@ -293,14 +296,6 @@ pub(crate) fn batch(metrics: &[Metric]) -> Batch {
         batch.points.extend(points.into_iter().take(left));
     }
     batch
-}
-
-/// The whole number `value` as the double nearest it, as Analytics Engine
-/// keeps every number: exact up to 2^53, past any count a Worker reaches
-/// between two reads of its meter. It is read from its digits, which
-/// rounds it to the nearest as a cast does, with no cast to lose it.
-fn double(value: &impl ToString) -> f64 {
-    value.to_string().parse().unwrap_or(f64::MAX)
 }
 
 /// The blobs of a point of the metric `name` told by `attributes`: each
