@@ -221,58 +221,77 @@ def run(script, directory, env):
                           cwd=directory, env=env).returncode == 0
 
 
-def main(arguments):
+def printed(wrapper, name, variables, steps):
+    """Writes a job's variables and scripts, as --print does."""
+    print(f"# {wrapper}: {name}")
+    print("".join(f"# {key}={value}\n" for key, value in variables.items()), end="")
+    for env, script in steps:
+        print("".join(f"# {key}={value}\n" for key, value in env.items()) + script + "\n")
+
+
+def ran(directory, variables, steps, target):
+    """Runs a job's steps in a fresh copy of the project below `directory`,
+    each with the PATH the steps before it added; whether every one passed."""
+    directory.mkdir(parents=True)
+    checked = project(directory)
+    parent = git(checked, "rev-parse", DEFAULT_BRANCH)
+    variables = {key: value.replace(PARENT, parent) for key, value in variables.items()}
+    steps = [({key: value.replace(PARENT, parent) for key, value in env.items()}, script.replace(PARENT, parent))
+             for env, script in steps]
+    path_file = directory / "path"
+    path_file.touch()
+    for env, script in steps:
+        added = [line for line in path_file.read_text().splitlines() if line]
+        environment = {**os.environ, **variables, **env, "GITHUB_PATH": str(path_file),
+                       "CARGO_TARGET_DIR": str(target)}
+        environment["PATH"] = os.pathsep.join([*reversed(added), environment["PATH"]])
+        if not run(script, checked, environment):
+            return False
+    return True
+
+
+def asked(arguments):
+    """Whether --print is asked, the tiers --tier names, and the wrappers."""
     printing = "--print" in arguments
     arguments = [argument for argument in arguments if argument != "--print"]
     tiers = [arguments[index + 1] for index, argument in enumerate(arguments) if argument == "--tier"]
     wrappers = [argument for index, argument in enumerate(arguments)
                 if argument != "--tier" and (index == 0 or arguments[index - 1] != "--tier")]
+    return printing, tiers, wrappers
+
+
+def checked(job, printing, scratch):
+    """Writes or runs one job of a wrapper in its case; the job's name
+    where it ran and failed, and None otherwise."""
+    wrapper, case, tier, name, variables, steps = job
+    if wrapper == "gitlab":
+        steps = [({}, "\n".join(steps))]
+    name = f"{name}, as {case}"
+    if printing:
+        printed(wrapper, name, variables, steps)
+        return None
+    if case != FIRST_PUSH and tier not in EVENTFUL:
+        return None
+    print(f"::group::{wrapper}: {name}", flush=True)
+    directory = scratch / wrapper / case.replace(" ", "-").replace("'", "") / tier
+    passed = ran(directory, variables, steps, scratch / "target")
+    print("::endgroup::", flush=True)
+    if passed:
+        return None
+    print(f"::error::check-wrappers: the {wrapper} job {name} failed")
+    return f"{wrapper}: {name}"
+
+
+def main(arguments):
+    printing, tiers, wrappers = asked(arguments)
     readers = {"forgejo": (forgejo, FORGEJO_CASES), "gitlab": (gitlab, GITLAB_CASES)}
     if not wrappers or any(wrapper not in readers for wrapper in wrappers):
         raise SystemExit(__doc__.split("\n\n")[1])
-    failed = []
+    jobs = [(wrapper, case, *job) for wrapper in wrappers for case in readers[wrapper][1]
+            for job in readers[wrapper][0](case)]
     with tempfile.TemporaryDirectory(prefix="check-wrappers-") as scratch:
-        scratch = pathlib.Path(scratch)
-        target = scratch / "target"
-        for wrapper, case, tier, name, variables, steps in (
-                (wrapper, case, *job) for wrapper in wrappers for case in readers[wrapper][1]
-                for job in readers[wrapper][0](case)):
-                if tiers and tier not in tiers:
-                    continue
-                if wrapper == "gitlab":
-                    steps = [({}, "\n".join(steps))]
-                name = f"{name}, as {case}"
-                if printing:
-                    print(f"# {wrapper}: {name}")
-                    print("".join(f"# {key}={value}\n" for key, value in variables.items()), end="")
-                    for env, script in steps:
-                        print("".join(f"# {key}={value}\n" for key, value in env.items()) + script + "\n")
-                    continue
-                if case != FIRST_PUSH and tier not in EVENTFUL:
-                    continue
-                print(f"::group::{wrapper}: {name}", flush=True)
-                directory = scratch / wrapper / case.replace(" ", "-").replace("'", "") / tier
-                directory.mkdir(parents=True)
-                checked = project(directory)
-                parent = git(checked, "rev-parse", DEFAULT_BRANCH)
-                variables = {key: value.replace(PARENT, parent) for key, value in variables.items()}
-                steps = [({key: value.replace(PARENT, parent) for key, value in env.items()}, script.replace(PARENT, parent))
-                         for env, script in steps]
-                path_file = directory / "path"
-                path_file.touch()
-                passed = True
-                for env, script in steps:
-                    added = [line for line in path_file.read_text().splitlines() if line]
-                    environment = {**os.environ, **variables, **env, "GITHUB_PATH": str(path_file),
-                                   "CARGO_TARGET_DIR": str(target)}
-                    environment["PATH"] = os.pathsep.join([*reversed(added), environment["PATH"]])
-                    if not run(script, checked, environment):
-                        passed = False
-                        break
-                print("::endgroup::", flush=True)
-                if not passed:
-                    print(f"::error::check-wrappers: the {wrapper} job {name} failed")
-                    failed.append(f"{wrapper}: {name}")
+        answers = [checked(job, printing, pathlib.Path(scratch)) for job in jobs if not tiers or job[2] in tiers]
+    failed = [answer for answer in answers if answer]
     if failed:
         print("check-wrappers: these jobs failed:\n" + "".join(f"  {job}\n" for job in failed), file=sys.stderr)
         return 1
