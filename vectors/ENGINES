@@ -18,6 +18,7 @@ lunarlight-gateway
 lunarlight-forge
 lunarlight-config
 lunarlight-llm
+lunarlight-llm-workers
 lunarlight-token
 lunarlight-webpush
 lunarlight-ical

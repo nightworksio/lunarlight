@@ -1746,6 +1746,7 @@ dependencies = [
  "lunarlight-jsonld",
  "lunarlight-lines",
  "lunarlight-llm",
+ "lunarlight-llm-workers",
  "lunarlight-locale",
  "lunarlight-mail",
  "lunarlight-markdown",
@@ -2581,6 +2582,19 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-llm-workers"
+version = "0.0.0"
+dependencies = [
+ "js-sys",
+ "lunarlight-llm",
+ "lunarlight-testkit",
+ "send_wrapper",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
 ]
 
 [[package]]

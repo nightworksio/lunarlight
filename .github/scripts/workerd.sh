@@ -18,6 +18,7 @@ crates=(
   lunarlight-egress-fetch
   lunarlight-egress-workers
   lunarlight-files-r2
+  lunarlight-llm-workers
   lunarlight-moth-workers
   lunarlight-store-d1
   lunarlight-store-durable-object

@@ -312,6 +312,9 @@ pub(super) const ROWS: &[Component] = &[
     // their answers read, over `http`'s request and response, `json`'s
     // bounded reader and `secret`'s keys.
     core("lunarlight-llm", Layer::Engines),
+    // `llm`'s port over the models Workers AI runs, through a Worker's
+    // binding.
+    adapter("lunarlight-llm-workers", Layer::Engines, "lunarlight-llm"),
     // Short signed tokens for a purpose, with an expiry, signed and checked
     // through `crypto`'s ports, with a nonce from `rand`, a time from
     // `clock`, and the token held as `secret`'s secret.

@@ -277,6 +277,9 @@ pub use lunarlight_crypto_webcrypto as crypto_webcrypto;
 #[cfg(feature = "aws-lambda")]
 pub use lunarlight_aws_lambda as aws_lambda;
 
+#[cfg(feature = "llm-workers")]
+pub use lunarlight_llm_workers as llm_workers;
+
 #[cfg(all(feature = "egress-reqwest", not(target_family = "wasm")))]
 pub use lunarlight_egress_reqwest as egress_reqwest;
 

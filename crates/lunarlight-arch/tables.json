@@ -13,6 +13,7 @@
     "files-r2": "files",
     "files-s3": "files",
     "files-std": "files",
+    "llm-workers": "llm",
     "store-d1": "store",
     "store-deno-kv": "store",
     "store-durable-object": "store",

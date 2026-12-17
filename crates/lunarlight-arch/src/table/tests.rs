@@ -55,6 +55,7 @@ fn the_engines_are_the_crates_of_layer_two() {
             "lunarlight-forge",
             "lunarlight-config",
             "lunarlight-llm",
+            "lunarlight-llm-workers",
             "lunarlight-token",
             "lunarlight-webpush",
             "lunarlight-ical",
@@ -76,6 +77,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
     assert_eq!(
         own,
         [
+            "lunarlight-llm-workers",
             "lunarlight-egress-reqwest",
             "lunarlight-egress-tokio",
             "lunarlight-egress-fetch",

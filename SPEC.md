@@ -231,7 +231,7 @@ L1 values    http · socket · problem · locale · xml · json · yaml · sse
              schema · trace · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
-             mail · gateway · forge · config · llm · token · webpush
+             mail · gateway · forge · config · llm (+ llm-workers) · token · webpush
              ical · webauthn · registry · crawl · jsonld
 L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers, egress-fastly)
              native · trace-grpc · pace
@@ -255,8 +255,8 @@ or a higher one, with eleven exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `crypto-native`, `crypto-webcrypto`, `aws-lambda`, `egress-reqwest`, `egress-tokio`,
    `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `egress-fastly` and `store-fastly-kv` each in a
-   workspace of its own, `files-std`, `files-s3`, `files-r2`) uses the component it adapts, `crypto`,
-   `aws`, `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
+   workspace of its own, `files-std`, `files-s3`, `files-r2`, `llm-workers`) uses the component it adapts, `crypto`,
+   `aws`, `llm`, `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share, and
    `egress-reqwest`, `egress-tokio`, `store-postgres` and `trace-grpc`,
    the native client `trace` sends gRPC through, use `native`, what the
@@ -369,7 +369,7 @@ Each layer's components are described in a file of their own:
   write](.docs/spec/l2-text.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
-  `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry`,
+  `config`, `llm`, `llm-workers`, `token`, `webpush`, `ical`, `webauthn`, `registry`,
   `crawl` and `jsonld`.
 - [L3 edges](.docs/spec/l3.md), and [those that keep
   data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
