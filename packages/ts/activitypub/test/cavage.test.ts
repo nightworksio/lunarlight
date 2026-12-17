@@ -77,6 +77,9 @@ test('the request target is the path of an absolute URI with a host and no user'
     expect(line('https://[::1]/p')).toBe('(request-target): get /p');
     expect(line('https://[::1]:8443/p')).toBe('(request-target): get /p');
     expect(line('a+b.c-d://h/p')).toBe('(request-target): get /p');
+    expect(line('https://0x7f.1:65535/p')).toBe('(request-target): get /p');
+    expect(line('https://B%C3%BCcher.example/p')).toBe('(request-target): get /p');
+    expect(line('file://localhost/p')).toBe('(request-target): get /p');
     for (const wrong of [
         'https://a.example:x/p',
         'https://a.example:1x/p',
@@ -87,6 +90,15 @@ test('the request target is the path of an absolute URI with a host and no user'
         '/p',
         '1https://a.example/p',
         'h_s://a.example/p',
+        'https://not a host/p',
+        'https://a.exa<mple/p',
+        'https://a%00.example/p',
+        'https://a\\b.example/p',
+        'https://a\tb.example/p',
+        'https://[::1/p',
+        'https://256.0.0.1/p',
+        'https://a.example:65536/p',
+        'foo://not a host/p',
     ]) {
         expect(
             kindOf(() => line(wrong)),

@@ -280,6 +280,9 @@ importers:
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
+      '@nightworksio/lunarlight-url':
+        specifier: workspace:^
+        version: link:../url
 
   backoff:
     dependencies:

@@ -15,6 +15,7 @@ import {
     trimmedWhite,
 } from '@nightworksio/lunarlight-bytes';
 import { type Headers, headerValues, split } from '@nightworksio/lunarlight-http';
+import { Url } from '@nightworksio/lunarlight-url';
 
 import { rfc2822 } from './date.ts';
 import { ActivityPubError } from './error.ts';
@@ -351,12 +352,39 @@ function requestTarget(request: Target): string {
         colon > authority.lastIndexOf(']')
             ? [authority.slice(0, colon), authority.slice(colon + 1)]
             : [authority, ''];
-    if (host === '' || !/^\d*$/.test(port)) {
+    if (
+        host === '' ||
+        !/^\d*$/.test(port) ||
+        Number(port) > LARGEST_PORT ||
+        !isHost(scheme, host)
+    ) {
         throw refusal('target');
     }
     const path = parts.path === '' ? '/' : parts.path;
     const query = parts.query === undefined ? '' : `?${parts.query}`;
     return `${lower(request.method)} ${path}${query}`;
+}
+
+/** The largest number a port is. */
+const LARGEST_PORT = 65_535;
+
+/**
+ * Whether `host`, a target's host without its port, is one the URL Standard reads where the scheme
+ * is `scheme`, as the crate reads it by `lunarlight-url`: a domain or an address where the scheme is
+ * special, and an opaque host where it is not. `https://not a host/` names none.
+ */
+function isHost(scheme: string, host: string): boolean {
+    // The platform drops a tab or a line break anywhere in a URL, where the host parser refuses one.
+    if (/[\t\n\r]/.test(host)) {
+        return false;
+    }
+    try {
+        // A `\` ends a special URL's host as a `/` does, so a host that holds one leaves a path behind.
+        return Url.parse(`${scheme}://${host}/`).path() === '/';
+    } catch {
+        // `Url.parse` throws a `UrlError` alone, for what is no URL.
+        return false;
+    }
 }
 
 /** Every value of the header `name`, each trimmed and with its folded lines made one, joined by `, `. */
