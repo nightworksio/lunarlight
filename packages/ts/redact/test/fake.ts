@@ -8,6 +8,7 @@ import { Comparison } from '../src/comparison.ts';
 import type { Options, Spelling } from '../src/index.ts';
 import { Layers } from '../src/layers.ts';
 import { Own } from '../src/own.ts';
+import { isReferenceName } from '../src/referenced.ts';
 import type { Report } from '../src/report.ts';
 import { texts, written } from '../src/spelled.ts';
 import { VERSION } from '../src/wasm.ts';
@@ -127,6 +128,7 @@ interface Fake {
     Alike: typeof Alike;
     spelled: typeof spelled;
     spellings: typeof spellings;
+    isReference: typeof isReferenceName;
 }
 
 /** The module, carrying redact at `version`. */
@@ -138,6 +140,7 @@ export function fake(version: string = VERSION): Fake {
         Alike,
         spelled,
         spellings,
+        isReference: isReferenceName,
     };
 }
 

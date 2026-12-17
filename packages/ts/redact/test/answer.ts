@@ -16,6 +16,7 @@ import {
     Learned,
     Redactor,
     segmentAfter,
+    reference,
     spellings,
     spellingsInEitherCase,
 } from '../src/index.ts';
@@ -34,6 +35,9 @@ export function answer(input: Fields): unknown {
             spellings: exposed(spellings(secret)),
             either_case: exposed(spellingsInEitherCase(secret)),
         };
+    }
+    if ('reference' in input) {
+        return { is: reference.isReference(text(fields(input, ['reference'])['reference'])) };
     }
     if ('gate' in input) {
         return gated(input);

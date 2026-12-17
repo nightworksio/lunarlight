@@ -28,6 +28,7 @@ interface Module {
     readonly Alike: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Compares;
     readonly spelled: (spelling: string, value: string) => string;
     readonly spellings: (value: string, eitherCase: boolean) => string;
+    readonly isReference: (name: Uint8Array) => boolean;
 }
 
 /** The name of each value handed beside the rules, at its place, where it has one. */
@@ -66,12 +67,13 @@ const taken = handoff<Module>('redact', VERSION, [
     'Alike',
     'spelled',
     'spellings',
+    'isReference',
 ]);
 
 /**
- * Makes every {@link Redactor}, gate and {@link Alike} made from now on, and every spelling asked
- * for, use the wasm module, where it carries redact at this package's version, and answers whether
- * it does.
+ * Makes every {@link Redactor}, gate and {@link Alike} made from now on, and every spelling and
+ * reference asked for, use the wasm module, where it carries redact at this package's version, and
+ * answers whether it does.
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without
@@ -130,6 +132,11 @@ export function spellingsBy(value: string, eitherCase: boolean): string[] | unde
     return module === undefined
         ? undefined
         : (JSON.parse(module.spellings(value, eitherCase)) as string[]);
+}
+
+/** Whether the module holds `name`, a text's UTF-8, to be the name of a secret, where one is in use. */
+export function isReferenceBy(name: Uint8Array): boolean | undefined {
+    return taken.module()?.isReference(name);
 }
 
 /** A redactor of the module. */

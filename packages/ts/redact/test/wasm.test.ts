@@ -21,6 +21,7 @@ import {
     RuleError,
     type Spelling,
     TooMany,
+    reference,
     spelled,
     spellings,
     spellingsInEitherCase,
@@ -333,7 +334,7 @@ test('a report a module added to is in the order of its names, with what it held
     }
 });
 
-test('a gate, a comparison and the spellings are handed to a module', async () => {
+test('a gate, a comparison, the spellings and the references are handed to a module', async () => {
     const count = counted(fake());
     expect(await useWasm(count.module)).toBe(true);
     const calls = (work: () => unknown): [unknown, number] => {
@@ -356,6 +357,8 @@ test('a gate, a comparison and the spellings are handed to a module', async () =
     expect(calls(() => alike.difference([1], [1.0]))).toEqual([undefined, 1]);
     // A blank value is handed over too, and the module answers it has no spelling.
     expect(calls(() => spellings(new Secret(' ')))).toEqual([[], 1]);
+    expect(calls(() => reference.isReference('SERVER_TOKEN'))).toEqual([true, 1]);
+    expect(calls(() => reference.isReference(new Uint8Array([0x61])))).toEqual([false, 1]);
 });
 
 test("a value that is no JSON the module reads is compared by the package's own code", async () => {
@@ -465,7 +468,7 @@ test('what a module refuses of a gate is refused as the package refuses it', asy
 });
 
 test('a module without a part of redact is refused', async () => {
-    for (const part of ['Gate', 'Alike', 'spelled', 'spellings']) {
+    for (const part of ['Gate', 'Alike', 'spelled', 'spellings', 'isReference']) {
         const module = Object.fromEntries(Object.entries(fake()).filter(([name]) => name !== part));
         expect(await useWasm(module)).toBe(false);
         expect(whyNot()).toBe(

@@ -17,6 +17,7 @@ import {
     type Report,
     Redactor,
     RuleError,
+    reference,
     spelled,
     spellings,
     spellingsInEitherCase,
@@ -191,6 +192,13 @@ test('a text with half of a pair of surrogates is spelled as the package spells 
             spellings(new Secret(value)).map((one) => one.expose()),
             spellingsInEitherCase(new Secret(value)).map((one) => one.expose()),
         ]);
+        expect(theirs).toEqual(own);
+    }
+});
+
+test('a name with half of a pair of surrogates is read as the package reads it', async () => {
+    for (const name of ['A\ud800', '\udc00', 'SERVER_TOKEN', new Uint8Array([0x41, 0xff])]) {
+        const [own, theirs] = await twice(() => reference.isReference(name));
         expect(theirs).toEqual(own);
     }
 });

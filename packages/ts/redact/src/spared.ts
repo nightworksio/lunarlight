@@ -16,7 +16,7 @@ import { anyOf, has, isBlank, members } from './bytes.ts';
 import { Exact } from './exact.ts';
 import { ONE_WORD } from './fields.ts';
 import { type Entry, position } from './keys.ts';
-import { isReference } from './reference.ts';
+import { isReferenceName } from './referenced.ts';
 import type { Range } from './scan.ts';
 
 /**
@@ -78,7 +78,7 @@ export function isNamed(
     key: string,
     value: Uint8Array,
 ): boolean {
-    return references !== undefined && position(references, key) >= 0 && isReference(value);
+    return references !== undefined && position(references, key) >= 0 && isReferenceName(value);
 }
 
 /** What a redactor leaves: the references, where it reads them, and the values handed. */
@@ -154,7 +154,7 @@ export class Spared {
             const marker: Range = [at, end + 1];
             if (
                 has(text, ']', end) &&
-                isReference(text.subarray(from, end)) &&
+                isReferenceName(text.subarray(from, end)) &&
                 alone(text, marker)
             ) {
                 names.push([withScheme(text, marker), marker[1]]);

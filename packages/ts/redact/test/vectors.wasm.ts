@@ -1,6 +1,6 @@
 // Every vector, answered through the wasm module, and each of them reaching it. The package's own
 // code is replaced by code that throws, so no case can be answered by it: the redactor, the gate,
-// the spellings and the comparison by shape alike.
+// the spellings, the references and the comparison by shape alike.
 import { expect, test, vi } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
@@ -27,6 +27,10 @@ vi.mock('../src/spelled.ts', async (original) => ({
     ...(await original<object>()),
     written: refused,
     texts: refused,
+}));
+vi.mock('../src/referenced.ts', async (original) => ({
+    ...(await original<object>()),
+    isReferenceName: refused,
 }));
 
 test('every vector is answered through the module, and each reaches it', async () => {

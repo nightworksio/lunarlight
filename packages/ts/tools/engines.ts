@@ -63,6 +63,7 @@ export interface Engines {
     readonly Gate?: new (values: string[]) => { finds(text: Uint8Array): boolean };
     readonly Alike?: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Alike;
     readonly spellings?: (value: string, eitherCase: boolean) => string;
+    readonly isReference?: (name: Uint8Array) => boolean;
     readonly detect?: (bytes: Uint8Array) => string | undefined;
     readonly readStatements?: (bytes: Uint8Array, options: string) => string;
     readonly verify?: (request: string, body: Uint8Array, secrets: string[]) => Verified;
@@ -125,6 +126,10 @@ function redact(engines: Engines, input: Fields): unknown {
         const value = text(fields(input, ['spell'])['spell']);
         const spelled = present(engines.spellings);
         return { spellings: json(spelled(value, false)), either_case: json(spelled(value, true)) };
+    }
+    if ('reference' in input) {
+        const name = text(fields(input, ['reference'])['reference']);
+        return { is: present(engines.isReference)(new TextEncoder().encode(name)) };
     }
     if ('alike' in input) {
         return compared(present(engines.Alike), fields(input, ['alike'])['alike']);

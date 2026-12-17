@@ -17,7 +17,7 @@ test('a module of another version is refused, and every vector is answered witho
 });
 
 test('a module without a part of redact, or none at all, is refused', async () => {
-    for (const part of ['Redactor', 'Gate', 'Alike', 'spelled', 'spellings']) {
+    for (const part of ['Redactor', 'Gate', 'Alike', 'spelled', 'spellings', 'isReference']) {
         expect(await useWasm(without(module, part))).toBe(false);
     }
     expect(await useWasm(without(module, 'versions'))).toBe(false);
