@@ -55,6 +55,11 @@
         },
         {
           "required": [
+            "reference"
+          ]
+        },
+        {
+          "required": [
             "gate"
           ]
         },
