@@ -50,11 +50,7 @@ use ext_php_rs::{convert::FromZendObject, zend::ExecuteData};
     feature = "units",
     feature = "webhook"
 ))]
-use ext_php_rs::{
-    convert::IntoZval,
-    exception::{PhpException, PhpResult},
-    types::Zval,
-};
+use ext_php_rs::{convert::IntoZval, exception::PhpException, types::Zval};
 
 #[cfg(any(
     feature = "cbor",
@@ -143,7 +139,7 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
 ///
 /// An `Error` where `$this` is no case of `T`, which PHP never calls a
 /// method of a case with.
-pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> PhpResult<T> {
+pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> Result<T, PhpException> {
     // Made before it is known to be needed, as PHP calls a method of a case
     // on a case, and a closure for it would be code no call runs.
     let none = crate::failure::failed("a method of a case", "it was called on none");
@@ -180,7 +176,10 @@ pub(crate) fn text() -> Arg<'static> {
 /// # Errors
 ///
 /// The `TypeError` ext-php-rs throws for a value of another type.
-pub(crate) fn given<'a, T: FromZval<'a>>(argument: &'a mut Arg<'_>, name: &str) -> PhpResult<T> {
+pub(crate) fn given<'a, T: FromZval<'a>>(
+    argument: &'a mut Arg<'_>,
+    name: &str,
+) -> Result<T, PhpException> {
     argument
         .zval()
         .and_then(|value| T::from_zval(value.dereference()))
@@ -197,7 +196,7 @@ pub(crate) fn given<'a, T: FromZval<'a>>(argument: &'a mut Arg<'_>, name: &str) 
 pub(crate) fn maybe<'a, T: FromZval<'a>>(
     argument: &'a mut Arg<'_>,
     name: &str,
-) -> PhpResult<Option<T>> {
+) -> Result<Option<T>, PhpException> {
     match argument.zval() {
         Some(value) if !value.dereference().is_null() => T::from_zval(value.dereference())
             .map(Some)
@@ -234,7 +233,7 @@ pub(crate) fn invalid(name: &str) -> PhpException {
     feature = "webhook"
 ))]
 /// Hands PHP what a method answered: its value, or the exception it threw.
-pub(crate) fn answer<T: IntoZval>(answered: &mut Zval, answer: PhpResult<T>) {
+pub(crate) fn answer<T: IntoZval>(answered: &mut Zval, answer: Result<T, PhpException>) {
     let set = answer.and_then(|value| value.set_zval(answered, false).map_err(PhpException::from));
     if let Err(thrown) = set {
         thrown.throw();

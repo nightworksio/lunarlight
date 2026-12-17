@@ -25,8 +25,6 @@ use ext_php_rs::convert::IntoZval;
 ))]
 use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::exception::PhpException;
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
-use ext_php_rs::exception::PhpResult;
 #[cfg(feature = "trace")]
 use ext_php_rs::flags::{ClassFlags, PropertyFlags};
 #[cfg(any(
@@ -337,7 +335,10 @@ impl Said for String {
 /// no case or class of the extension's own asks it of. It is made before it
 /// is known to be needed, as a closure for it would be code no refusal
 /// runs.
-pub(crate) fn words(kind: &str, answered: Result<impl Said, Failure>) -> PhpResult<String> {
+pub(crate) fn words(
+    kind: &str,
+    answered: Result<impl Said, Failure>,
+) -> Result<String, PhpException> {
     let unanswered = failed("the engine did not answer", kind);
     answered.map(Said::said).or(Err(unanswered))
 }
@@ -354,7 +355,7 @@ pub(crate) fn words(kind: &str, answered: Result<impl Said, Failure>) -> PhpResu
 /// could not read or a question no host was asked, which no caller can have
 /// caused. It is made before it is known to be needed, as a refusal is rare
 /// and a closure for it would be code no refusal runs.
-pub(crate) fn case<C>(failure: &Failure, why: &str, case: Option<C>) -> PhpResult<C> {
+pub(crate) fn case<C>(failure: &Failure, why: &str, case: Option<C>) -> Result<C, PhpException> {
     let unknown = failed(why, failure);
     case.ok_or(unknown)
 }

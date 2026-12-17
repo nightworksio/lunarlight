@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 
 use ext_php_rs::convert::IntoZvalDyn;
-use ext_php_rs::exception::{PhpException, PhpResult};
+use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ZendCallable, Zval};
 
 use crate::failure;
@@ -28,7 +28,7 @@ impl<'a> Asked<'a> {
     /// # Errors
     ///
     /// A `TypeError` that says `refused` where it is no callable.
-    pub(crate) fn of(callable: &'a Zval, refused: &str) -> PhpResult<Self> {
+    pub(crate) fn of(callable: &'a Zval, refused: &str) -> Result<Self, PhpException> {
         let callable = ZendCallable::new(callable).map_err(|_| failure::type_error(refused))?;
         Ok(Self {
             callable,
@@ -68,7 +68,7 @@ impl<'a> Asked<'a> {
     /// # Errors
     ///
     /// That.
-    pub(crate) fn answered<T>(self, answer: T) -> PhpResult<T> {
+    pub(crate) fn answered<T>(self, answer: T) -> Result<T, PhpException> {
         self.failed.into_inner().map_or(Ok(answer), Err)
     }
 }

@@ -42,7 +42,7 @@ use std::ptr;
 use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::IntoZval;
-use ext_php_rs::exception::{PhpException, PhpResult};
+use ext_php_rs::exception::PhpException;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
@@ -118,7 +118,7 @@ impl<T: RegisteredClass> Made<T> {
     /// None in practice: memory for the message.
     pub(crate) fn object(
         self,
-    ) -> PhpResult<ext_php_rs::boxed::ZBox<ext_php_rs::types::ZendClassObject<T>>> {
+    ) -> Result<ext_php_rs::boxed::ZBox<ext_php_rs::types::ZendClassObject<T>>, PhpException> {
         let mut object = ext_php_rs::types::ZendClassObject::new(self.fields);
         said(object.get_mut_zend_obj(), &self.message, self.previous)?;
         Ok(object)
@@ -143,7 +143,10 @@ impl<T: RegisteredClass> Made<T> {
 ))]
 /// Makes the object the constructor `call` was called on into what `made`
 /// holds, or throws why it is not one.
-pub(crate) fn construct<T: RegisteredClass>(call: &mut ExecuteData, made: PhpResult<Made<T>>) {
+pub(crate) fn construct<T: RegisteredClass>(
+    call: &mut ExecuteData,
+    made: Result<Made<T>, PhpException>,
+) {
     let constructed = made.and_then(|made| {
         let this = call.get_object::<T>().ok_or(no_object())?;
         this.initialize(made.fields).map_err(PhpException::from)?;
@@ -176,7 +179,7 @@ fn no_object() -> PhpException {
 /// # Errors
 ///
 /// A `TypeError` where it holds something else.
-pub(crate) fn throwable(value: &Zval, name: &str) -> PhpResult<Zval> {
+pub(crate) fn throwable(value: &Zval, name: &str) -> Result<Zval, PhpException> {
     value
         .object()
         .filter(|object| object.instance_of(ce::throwable()))
@@ -186,7 +189,11 @@ pub(crate) fn throwable(value: &Zval, name: &str) -> PhpResult<Zval> {
 
 /// Writes `message` and `previous` into `exception`, as
 /// `Exception::__construct` writes them.
-fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> PhpResult<()> {
+fn said(
+    exception: &mut ZendObject,
+    message: &str,
+    previous: Option<Zval>,
+) -> Result<(), PhpException> {
     // `Exception` declares both, `previous` as its own private property.
     let scope = ptr::from_ref(ce::exception()).cast_mut();
     let mut message = message.into_zval(false)?;

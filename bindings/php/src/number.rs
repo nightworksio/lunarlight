@@ -70,7 +70,7 @@ pub(crate) fn whole(count: impl TryInto<i64>) -> i64 {
 pub(crate) fn count<T: TryFrom<i64>>(
     given: i64,
     what: &str,
-) -> ext_php_rs::exception::PhpResult<T> {
+) -> Result<T, ext_php_rs::exception::PhpException> {
     let below = failure::value_error(format!("{what} is a count from 0, not {given}"));
     T::try_from(given).or(Err(below))
 }
@@ -93,6 +93,6 @@ pub(crate) fn count<T: TryFrom<i64>>(
 /// # Errors
 ///
 /// A `ValueError` where it is below zero.
-pub(crate) fn limit<T: TryFrom<i64>>(given: i64) -> ext_php_rs::exception::PhpResult<T> {
+pub(crate) fn limit<T: TryFrom<i64>>(given: i64) -> Result<T, ext_php_rs::exception::PhpException> {
     count(given, "a limit")
 }
