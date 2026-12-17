@@ -147,7 +147,8 @@ fn sorted(mut members: Vec<Node<'_>>) -> Result<Vec<Node<'_>>, Error> {
     Ok(members)
 }
 
-fn utf16_order(left: &str, right: &str) -> Ordering {
+/// How RFC 8785 orders two keys: by their UTF-16 code units.
+pub(crate) fn utf16_order(left: &str, right: &str) -> Ordering {
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
@@ -203,7 +204,7 @@ pub fn number(value: f64) -> Option<String> {
 }
 
 /// `text` as a JSON string, escaped as `JSON.stringify` escapes it.
-fn quote(out: &mut String, text: &str) {
+pub(crate) fn quote(out: &mut String, text: &str) {
     out.push('"');
     for character in text.chars() {
         match character {
@@ -226,16 +227,21 @@ fn quote(out: &mut String, text: &str) {
 /// The number `raw`, written at `node`, as ECMAScript writes the double it
 /// reads as.
 fn canonical_number(node: &Node<'_>, raw: &str, integers: Integers) -> Result<String, Error> {
-    let refuse = |kind| Error::new(kind, node.document_text(), node.span().start);
-    // The parser took `raw` as a number JSON writes, which Rust reads every
-    // one of: one too large to hold reads as infinite.
+    written(raw, integers).map_err(|kind| Error::new(kind, node.document_text(), node.span().start))
+}
+
+/// The number `raw`, as JSON writes one, as ECMAScript writes the double
+/// it reads as; the kind of refusal where it has no canonical form.
+pub(crate) fn written(raw: &str, integers: Integers) -> Result<String, Kind> {
+    // `raw` is a number JSON writes, which Rust reads every one of: one too
+    // large to hold reads as infinite.
     let value: f64 = raw.parse().unwrap_or(f64::INFINITY);
     if !value.is_finite() {
-        return Err(refuse(Kind::Overflow));
+        return Err(Kind::Overflow);
     }
     let double = Double::of(value);
     if integers == Integers::Exact && !raw.contains(['.', 'e', 'E']) && !double.names(raw) {
-        return Err(refuse(Kind::Inexact));
+        return Err(Kind::Inexact);
     }
     Ok(double.text())
 }

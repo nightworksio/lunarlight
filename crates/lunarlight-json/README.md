@@ -76,6 +76,11 @@ no copy of it left behind here.
   struct, at any depth, from an object alone: serde would read one from
   an array as well, item by item, where every other language's reader
   asks for an object.
+- With the same feature, `canonical()` writes a `serde_json::Value` as
+  RFC 8785 writes it, as `Document::canonical` writes the value read
+  from text, and `Node::to_serde` hands a value read here over as a
+  `serde_json::Value`: a caller that holds its values so neither writes
+  them as text nor reads them again.
 
 An `Error` says what is wrong, where, and on which line, and never
 quotes the document. With the `problem` feature, which is off by

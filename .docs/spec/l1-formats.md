@@ -150,6 +150,11 @@ others are in [L1 values](l1.md).
 - With the `serde` feature, `strict` reads JSON through serde into a
   caller's types as `serde_json` does, a struct, at any depth, from an
   object alone, so a reader in Rust refuses the array its twins refuse.
+  With it, `canonical` writes a `serde_json::Value` as
+  `Document::canonical` writes the same value read from text, and
+  `Node::to_serde` hands a value read here over as one, so a caller that
+  holds its values in serde neither writes them as text nor reads them
+  again.
 - A TypeScript package reads as the crate reads, with each value's
   bytes, a key written twice noticed and the same refusals by the same
   kinds, writes `quoted`, `compact` and `indented` as `quoted`,
