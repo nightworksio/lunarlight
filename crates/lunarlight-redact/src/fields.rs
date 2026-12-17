@@ -298,7 +298,7 @@ impl Fields {
             (whole || self.number.is_match(text))
                 .then(|| quoted_by(closing))
                 .flatten()
-                .map(|length| end..end.saturating_add(length))
+                .map(|quote| end.saturating_add(quote.start)..end.saturating_add(quote.end))
         } else {
             None
         };
@@ -469,14 +469,27 @@ fn position<'t>(text: &'t [u8], start: usize, keys: &Keys) -> Option<(usize, &'t
         .find_map(|name| Some((keys.position(str::from_utf8(name).ok()?)?, name)))
 }
 
-/// How long the quote is that `closing`, what closes a key, begins with: the
-/// backslashes that escape it and the quote, as JSON within a string writes
-/// `\"`. Nothing where no quote closes the key, as in `[key] =>`.
-fn quoted_by(closing: &[u8]) -> Option<usize> {
-    closing
+/// Where the quote is in `closing`, what closes a key: the backslashes that
+/// escape it and the quote, as JSON within a string writes `\"`. Nothing where
+/// no quote closes the key, as in `[key] =>`.
+///
+/// The quote is the last one, as in `"'pin'":` the `'` is part of the name.
+/// Of the backslashes before it, only those escape it that the strings around
+/// the JSON write: one string writes `\"`, a string around that `\\\"`, and
+/// so on, 1, 3, 7. The rest are backslashes of the name, written in pairs as
+/// each string writes one, so in `"pin\\":` none escapes the quote.
+fn quoted_by(closing: &[u8]) -> Option<Range<usize>> {
+    let quote = closing
         .iter()
-        .position(|byte| matches!(byte, b'"' | b'\''))
-        .map(|at| at.saturating_add(1))
+        .rposition(|byte| matches!(byte, b'"' | b'\''))?;
+    let before = closing.get(..quote).unwrap_or_default();
+    let backslashes = before
+        .len()
+        .saturating_sub(scan::back(before, |byte| byte == b'\\'));
+    let next = backslashes.saturating_add(1);
+    // The lowest bit of `next` is one more than the escapes.
+    let escapes = next.isolate_lowest_one().saturating_sub(1);
+    Some(quote.saturating_sub(escapes)..quote.saturating_add(1))
 }
 
 /// How far from the margin a key is that has only `before` before it, or
