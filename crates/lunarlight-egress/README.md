@@ -56,6 +56,10 @@ What is here:
   says alike: `held_to_addresses`, the request or the connection it
   cannot make, `counted`, a limit in the unit the host counts in, and
   `timer_millis`, a timeout as a JavaScript timer takes it.
+- `misread`, whether a client read the URL it was handed as leading
+  where the policy judged it to: every adapter hands its client the URL
+  as it was judged, reads back what the client made of it, and sends
+  nothing a reader of its own took elsewhere.
 - `Tunnels`, what a proxy reads a request for a tunnel with, HTTP's
   `CONNECT`: the bytes received read as a `Tunnel`, a host and a port
   that `Egress::tunnelling` judges as it judges a dial, and answered
