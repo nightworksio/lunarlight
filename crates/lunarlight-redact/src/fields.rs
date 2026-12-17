@@ -7,7 +7,10 @@
 //!
 //! - a quoted value, `password: "…"`, is a value, quotes and escapes of any
 //!   depth included;
-//! - a quoted key, `"pin":1234`, is JSON, and whatever is under it goes;
+//! - a quoted key, `"pin":1234`, is JSON, and whatever is under it goes, but
+//!   for `true`, `false` and `null`, which hold no credential. A number, as
+//!   a PIN or an account number is, goes as the marker between the key's own
+//!   quotes, `"pin":"[REDACTED]"`, so that the JSON is still JSON;
 //! - `token=…` with no spaces is a setting, a query or a form wherever it is;
 //! - `password: …` may be a sentence. It is a value where it is one word, or
 //!   where the word reads as a random one, or where the key is spelled as
@@ -45,6 +48,14 @@ pub(crate) const PLACE: &str =
 
 /// The setting after one that has no value.
 pub(crate) const NEXT: &str = r"^[A-Za-z0-9_.-]+=[^= \t]";
+
+/// A number as JSON writes one, which goes as a quoted marker after a quoted
+/// key.
+pub(crate) const NUMBER: &str = r"^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$";
+
+/// The values JSON writes that are no text and no number, and so hold no
+/// credential: left as they are after a quoted key.
+pub(crate) const LITERALS: &[&str] = &["true", "false", "null"];
 
 /// What says that the value is the lines below: the sign that opens a block in
 /// YAML.
@@ -103,6 +114,7 @@ static PATTERNS: LazyLock<Result<Fields, RuleError>> = LazyLock::new(|| {
         next: pattern(NEXT)?,
         below: pattern(BELOW)?,
         random: pattern(RANDOM)?,
+        number: pattern(NUMBER)?,
     })
 });
 
@@ -115,10 +127,30 @@ pub(crate) struct Fields {
     next: Regex,
     below: Regex,
     random: Regex,
+    number: Regex,
 }
 
-/// A value, and which of the keys it is under.
-pub(crate) type Found = (usize, Range<usize>);
+/// A value, which of the keys it is under, and where the quote is that its
+/// marker is written between, where it is written between one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Found {
+    pub(crate) key: usize,
+    pub(crate) value: Range<usize>,
+    /// The quote that closes the key, with the backslashes that escape it,
+    /// where the value is a number after a quoted key.
+    pub(crate) quote: Option<Range<usize>>,
+}
+
+impl Found {
+    /// A value under the key of `key`, whose marker is written as it is.
+    pub(crate) fn new(key: usize, value: Range<usize>) -> Self {
+        Self {
+            key,
+            value,
+            quote: None,
+        }
+    }
+}
 
 /// A value that is the lines below its key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -183,9 +215,9 @@ impl Fields {
                 b'-' => flags.read(at),
                 _ => None,
             };
-            if let Some((key, value)) = value {
-                answered = value.end;
-                found.push((key, value));
+            if let Some(value) = value {
+                answered = value.value.end;
+                found.push(value);
             }
         }
         found.extend(tags.unfinished(self, line));
@@ -250,6 +282,22 @@ impl Fields {
         // Asked of a short value only, because what stays is read again by what
         // starts within it.
         let text = rest.get(value.clone())?;
+        // After a quoted key the text is JSON, or written as JSON is, and a
+        // marker in place of a number would leave it neither. A value that
+        // starts past `rest`'s first byte is between quotes, and a text.
+        let quote = if matches!(written, Written::Quoted) && value.start == 0 {
+            if LITERALS.iter().any(|literal| text == literal.as_bytes()) {
+                return None;
+            }
+            let closing = before.get(end..closed).unwrap_or_default();
+            self.number
+                .is_match(text)
+                .then(|| quoted_by(closing))
+                .flatten()
+                .map(|length| end..end.saturating_add(length))
+        } else {
+            None
+        };
         // A name under a key of the references says where a secret lives.
         if spared::named(references, name, text) {
             return None;
@@ -262,10 +310,11 @@ impl Fields {
             return None;
         }
         let start = at.saturating_add(separator).saturating_add(after);
-        Some(Read::Value((
+        Some(Read::Value(Found {
             key,
-            start.saturating_add(value.start)..start.saturating_add(value.end),
-        )))
+            value: start.saturating_add(value.start)..start.saturating_add(value.end),
+            quote,
+        }))
     }
 
     /// Where the value is in `rest`, which follows a key and its separator.
@@ -411,6 +460,16 @@ fn position<'t>(text: &'t [u8], start: usize, keys: &Keys) -> Option<(usize, &'t
     [name.get(escape..)?, name]
         .into_iter()
         .find_map(|name| Some((keys.position(str::from_utf8(name).ok()?)?, name)))
+}
+
+/// How long the quote is that `closing`, what closes a key, begins with: the
+/// backslashes that escape it and the quote, as JSON within a string writes
+/// `\"`. Nothing where no quote closes the key, as in `[key] =>`.
+fn quoted_by(closing: &[u8]) -> Option<usize> {
+    closing
+        .iter()
+        .position(|byte| matches!(byte, b'"' | b'\''))
+        .map(|at| at.saturating_add(1))
 }
 
 /// How far from the margin a key is that has only `before` before it, or

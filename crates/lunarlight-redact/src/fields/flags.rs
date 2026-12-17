@@ -82,7 +82,7 @@ impl<'l> Flags<'l> {
             return self
                 .named(at.saturating_add(end))
                 .filter(|value| !named(value))
-                .map(|value| (key, value));
+                .map(|value| Found::new(key, value));
         }
         let attached = flag.get(..2)?;
         let value = if is_one_of(LOGINS, flag) {
@@ -95,7 +95,7 @@ impl<'l> Flags<'l> {
             None
         }?;
         let (key, _) = position(b"password", 0, self.keys)?;
-        Some((key, value))
+        Some(Found::new(key, value))
     }
 
     /// The value after a flag that is named for a key and ends at `end`.

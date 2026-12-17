@@ -15,7 +15,7 @@ fn found(line: &str) -> Vec<&str> {
         .found(line.as_bytes(), &keys, None)
         .0
         .into_iter()
-        .map(|(_, range)| &line[range])
+        .map(|found| &line[found.value])
         .collect()
 }
 
@@ -37,7 +37,8 @@ fn a_value_is_found_however_it_is_written() {
         (r#"{\\\"token\\\":\\\"a\\\",\\\"x\\\":1}"#, vec!["a"]),
         // Under a quoted key.
         (r#"{"token":12,"x":1}"#, vec!["12"]),
-        (r#"{"token":null}"#, vec!["null"]),
+        (r#"{"token":null,"password":"null"}"#, vec!["null"]),
+        (r#"{"token":nullx}"#, vec!["nullx"]),
         (r#"{"token":["a",["b"]],"x":1}"#, vec![r#"["a",["b"]]"#]),
         (r#"{"token":{"a":{"b":1}},"x":1}"#, vec![r#"{"a":{"b":1}}"#]),
         ("[password] => hunter2", vec!["hunter2"]),
@@ -159,8 +160,37 @@ fn what_is_no_value_is_left() {
         "password :abc def",
         "mysql --password\"abc\" x",
         "<password/>Xk3pQ9vL2mZ7wR4t",
+        r#"{"token":true,"password":false,"api_key":null}"#,
     ] {
         assert_eq!(found(line), Vec::<&str>::new(), "{line}");
+    }
+}
+
+#[test]
+fn a_number_after_a_quoted_key_is_written_between_its_quote() {
+    let keys = Keys::none().named(&["pin"]);
+    let quotes = |line: &str| -> Vec<String> {
+        let fields = Fields::new().unwrap();
+        let found = fields.found(line.as_bytes(), &keys, None).0;
+        found
+            .into_iter()
+            .map(|found| found.quote.map_or("", |quote| &line[quote]).to_owned())
+            .collect()
+    };
+    for (line, quote) in [
+        (r#"{"pin":1}"#, vec!["\""]),
+        (r#"{\"pin\": -0.5E-2}"#, vec![r#"\""#]),
+        (r#"{\\\"pin\\\":1e3}"#, vec![r#"\\\""#]),
+        ("['pin'] => 7", vec!["'"]),
+        ("[pin] => 7", vec![""]),
+        (r#"{"pin":"7"}"#, vec![""]),
+        (r#"{"pin":07}"#, vec![""]),
+        (r#"{"pin":1.}"#, vec![""]),
+        (r#"{"pin":-}"#, vec![""]),
+        ("pin: 7", vec![""]),
+        ("pin=7", vec![""]),
+    ] {
+        assert_eq!(quotes(line), quote, "{line}");
     }
 }
 

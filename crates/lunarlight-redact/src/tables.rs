@@ -4,8 +4,9 @@
 //! what a segment of a URL's path is written with, the parts of a private
 //! key's block, the bounds of a line, what a line is made of to slow a
 //! rule down, how long values learned are held and how many are many,
-//! which names a marker shows, and what a reference's name is and what
-//! goes on a value handed.
+//! which names a marker shows, what a reference's name is and what goes on
+//! a value handed, and which JSON scalars after a quoted key are left or
+//! written between quotes.
 
 use std::str;
 
@@ -16,8 +17,8 @@ use crate::block::{BODY, BODY_START, FULL, HEADER, LONGEST_EDGE, NAME, PATTERN, 
 use crate::checksum::Checksum;
 use crate::fields::flags::{BETWEEN, DATABASES, LOGINS};
 use crate::fields::{
-    ABOUT, BELOW, LONGEST_NAME, NESTED, NEXT, ONE_WORD, PLACE, SHORTEST_KEY, SHORTEST_PASSWORD,
-    SOURCE, SOURCE_ENDS, WORDS,
+    ABOUT, BELOW, LITERALS, LONGEST_NAME, NESTED, NEXT, NUMBER, ONE_WORD, PLACE, SHORTEST_KEY,
+    SHORTEST_PASSWORD, SOURCE, SOURCE_ENDS, WORDS,
 };
 use crate::keys::{
     ACCOUNTS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIALS, PRIVATE_CONTENT, RESULTS,
@@ -53,6 +54,7 @@ fn the_tables_are_the_constants() {
         "DATABASES": DATABASES,
         "FULL": FULL,
         "HEADER": HEADER,
+        "LITERALS": LITERALS,
         "LOGINS": LOGINS,
         "LONGEST": LONGEST,
         "LONGEST_EDGE": LONGEST_EDGE,
@@ -69,6 +71,7 @@ fn the_tables_are_the_constants() {
         "NAMED_MARKER": NAMED_MARKER,
         "NESTED": NESTED,
         "NEXT": NEXT,
+        "NUMBER": NUMBER,
         "ONE_WORD": ONE_WORD,
         "PARTS": PARTS.as_slice(),
         "PATTERN": PATTERN,

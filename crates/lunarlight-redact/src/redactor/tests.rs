@@ -988,3 +988,68 @@ fn a_private_key_goes_whole_whatever_is_handed() {
     let handing = standard().handing(&known(&[&end])).unwrap();
     assert_eq!(handing.text(&key), "read:\n[REDACTED]\nnext");
 }
+
+#[test]
+fn a_scalar_after_a_quoted_key_keeps_the_json_json() {
+    let redactor = Redactor::builder()
+        .keys(Keys::credentials().named(&["pin"]))
+        .known(vec![Secret::named("PIN", "4321")])
+        .named_known(true)
+        .build()
+        .unwrap();
+    for (text, expected) in [
+        (
+            r#"{"pin": 1234, "x": 1}"#,
+            r#"{"pin": "[REDACTED]", "x": 1}"#,
+        ),
+        (r#"{"pin":1234}"#, r#"{"pin":"[REDACTED]"}"#),
+        (r#"{ "pin" :	-1.5e+3 }"#, r#"{ "pin" :	"[REDACTED]" }"#),
+        (r#""pin": 0"#, r#""pin": "[REDACTED]""#),
+        (r#"{\"pin\":12}"#, r#"{\"pin\":\"[REDACTED]\"}"#),
+        ("{'pin': 12}", "{'pin': '[REDACTED]'}"),
+        (r#"{"pin": 4321}"#, r#"{"pin": "[REDACTED:PIN]"}"#),
+        (r#"{"pin": 012}"#, r#"{"pin": [REDACTED]}"#),
+        ("[pin] => 12", "[pin] => [REDACTED]"),
+        (
+            r#"{"id_token": true, "password": null}"#,
+            r#"{"id_token": true, "password": null}"#,
+        ),
+        (r#"{"password": false}"#, r#"{"password": false}"#),
+        (r#"{"password": "1234"}"#, r#"{"password": "[REDACTED]"}"#),
+        ("password: 1234", "password: [REDACTED]"),
+        ("password=1234", "password=[REDACTED]"),
+    ] {
+        assert_eq!(named_text(&redactor, text).0, expected, "{text}");
+    }
+    for (value, text, expected) in [
+        (":1234", r#"{"pin":1234}"#, r#"{"pin"[REDACTED]}"#),
+        ("1234}", r#"{"pin":1234}"#, r#"{"pin":[REDACTED]"#),
+        (
+            "x",
+            r#"{"pin":1,"pin":22}"#,
+            r#"{"pin":"[REDACTED]","pin":"[REDACTED]"}"#,
+        ),
+    ] {
+        let redactor = Redactor::builder()
+            .keys(Keys::none().named(&["pin"]))
+            .known(known(&[value]))
+            .build()
+            .unwrap();
+        assert_eq!(named_text(&redactor, text).0, expected, "{text}");
+    }
+    // Read again, the marker within its quotes is a wall that cuts it.
+    let again = Redactor::builder()
+        .keys(Keys::none().named(&["pin"]))
+        .shapes(vec![Shape::new("end", "x$").unwrap()])
+        .build()
+        .unwrap();
+    assert_eq!(
+        again.text(r#"{"pin":12} axx"#),
+        r#"{"pin":"[REDACTED]"} a[REDACTED][REDACTED]"#
+    );
+    assert_eq!(taken(&again, r#"{"pin":12} axx"#), ["12", "x", "x"]);
+    assert_eq!(
+        taken(&redactor, r#"{"pin": 1234, "token": "abc"}"#),
+        ["1234", "abc"]
+    );
+}

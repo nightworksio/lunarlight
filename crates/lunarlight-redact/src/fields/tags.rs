@@ -47,7 +47,7 @@ impl Tags {
             let value = line.get(start..at)?;
             fields.real(value, 0..value.len())?;
             let shown = value.trim_ascii().is_empty() || spared::named(references, named, value);
-            return (!shown).then_some((key, start..at));
+            return (!shown).then(|| Found::new(key, start..at));
         }
         let close = end.saturating_add(scan::run(name.get(end..)?, |byte| {
             !matches!(byte, b'<' | b'>')
@@ -70,6 +70,6 @@ impl Tags {
         // Nothing is random that is not there.
         fields
             .is_random(text.get(..end)?)
-            .then_some((key, start..start.saturating_add(end)))
+            .then(|| Found::new(key, start..start.saturating_add(end)))
     }
 }

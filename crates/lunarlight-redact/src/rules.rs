@@ -8,7 +8,7 @@ use lunarlight_secret::Secret;
 
 use crate::block::{FULL, LONGEST_EDGE, Line, Lines, Open, RUN, count};
 use crate::error::RuleError;
-use crate::fields::{Below, Fields};
+use crate::fields::{Below, Fields, Found};
 use crate::keys::Keys;
 use crate::report::Report;
 use crate::scan;
@@ -65,6 +65,9 @@ pub(crate) struct Span {
     /// Whether it goes on from a span that ends where it starts, and needs no
     /// marker of its own.
     pub(crate) joins: bool,
+    /// The quote its marker is written between, where it stands for exactly
+    /// this span: a number after a quoted key.
+    pub(crate) quote: Option<Range<usize>>,
 }
 
 impl Span {
@@ -73,6 +76,7 @@ impl Span {
             range,
             order,
             joins: false,
+            quote: None,
         }
     }
 }
@@ -459,6 +463,7 @@ impl Rules {
                         range: line.end..whole.end,
                         order: OVERLONG,
                         joins: true,
+                        quote: None,
                     });
                 }
                 continue;
@@ -563,7 +568,7 @@ impl Rules {
         if let Some(value) = carried.below {
             match value.part(readable) {
                 Some(part) if part.is_empty() => {}
-                Some(part) => found.push((value.key, part)),
+                Some(part) => found.push(Found::new(value.key, part)),
                 None => carried.below = None,
             }
         }
@@ -573,10 +578,14 @@ impl Rules {
                 .get(line.start.saturating_sub(1))
                 .is_some_and(|byte| breaks(*byte));
         carried.below = carried.below.or(below.filter(|_| starts && !carried.again));
-        spans.extend(found.into_iter().map(|(key, found)| {
-            Span::new(
-                line.start.saturating_add(found.start)..line.start.saturating_add(found.end),
-                self.first_key().saturating_add(key),
+        let placed = |range: Range<usize>| {
+            line.start.saturating_add(range.start)..line.start.saturating_add(range.end)
+        };
+        spans.extend(found.into_iter().map(|found| Span {
+            quote: found.quote.map(placed),
+            ..Span::new(
+                placed(found.value),
+                self.first_key().saturating_add(found.key),
             )
         }));
     }
@@ -641,6 +650,7 @@ impl Rules {
             range: whole.start..end,
             order: OVERLONG,
             joins: true,
+            quote: None,
         });
         true
     }
@@ -678,7 +688,14 @@ impl Rules {
         for mark in &marked.marks {
             out.extend(text.get(written..mark.range.start).unwrap_or_default());
             if mark.taken {
+                let quote = mark
+                    .quote
+                    .clone()
+                    .and_then(|quote| text.get(quote))
+                    .unwrap_or_default();
+                out.extend(quote);
                 out.extend(self.written(mark.shown).as_bytes());
+                out.extend(quote);
                 self.count(mark.order, report);
             } else {
                 out.extend(text.get(mark.range.clone()).unwrap_or_default());
@@ -757,7 +774,12 @@ impl Rules {
         let (out, marks) =
             self.reading_marked(text, before, &mut Carried::reading(before), report)?;
         if let Some(places) = places {
-            places.read(&marks, text.len(), |mark| self.written(mark.shown).len());
+            places.read(&marks, text.len(), |mark| {
+                let quote = mark.quote.as_ref().map_or(0, ExactSizeIterator::len);
+                self.written(mark.shown)
+                    .len()
+                    .saturating_add(quote.saturating_mul(2))
+            });
         }
         Some(out)
     }

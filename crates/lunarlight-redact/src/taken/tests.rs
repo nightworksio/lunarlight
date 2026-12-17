@@ -12,7 +12,19 @@ fn mark(range: Range<usize>, taken: bool) -> Mark {
         order: 2,
         taken,
         shown: Shown::Open,
+        quote: None,
     }
+}
+
+#[test]
+fn a_quoted_marker_read_again_is_one_place() {
+    // `ab1cd` read as `ab"[REDACTED]"cd`, then read again where a rule
+    // takes the `a` and the marker within the quotes is a wall.
+    let mut places = Places::new(5);
+    places.read(&[mark(2..3, true)], 5, |_| 12);
+    assert_eq!(taken(&places), [(2, 3)]);
+    places.read(&[mark(0..1, true), mark(3..13, false)], 16, |_| 3);
+    assert_eq!(taken(&places), [(0, 1), (2, 3)]);
 }
 
 #[test]

@@ -1,6 +1,8 @@
 //! How the spans a text loses are written: the markers that stand for
 //! them, and the names a known value is shown by in its marker.
 
+use std::ops::Range;
+
 use lunarlight_secret::{Secret, redaction};
 
 use super::{MARKER, Span, line_end, start};
@@ -40,6 +42,11 @@ impl Marked {
     /// The markers `spans` are written as, in a part that starts at `from`.
     /// Spans that overlap, or that join the one before, are one marker,
     /// shown as each span of it is by `shown`, the order of its rule.
+    ///
+    /// A marker is written between the quote of a span that asks for one
+    /// where it stands for exactly that span. Where it stands for more, what
+    /// is around the span is gone with it, and so is what the quotes were
+    /// for.
     pub(super) fn new(mut spans: Vec<Span>, from: usize, shown: impl Fn(usize) -> Shown) -> Self {
         spans.sort_by_key(|span| (span.range.start, span.order));
         let mut marked = Self {
@@ -47,10 +54,14 @@ impl Marked {
             marks: Vec::new(),
             covered: from,
         };
+        // The quote that a span asks the last mark to be written between, and
+        // where that span ends.
+        let mut quoted: Option<(usize, Range<usize>)> = None;
         for Span {
             range,
             order,
             joins,
+            quote,
         } in spans
         {
             let taken = order != MARKER;
@@ -61,23 +72,44 @@ impl Marked {
             marked.covered = marked.covered.max(range.end);
             match marked.marks.last_mut() {
                 Some(last) if !starts => {
+                    if range.start == last.range.start
+                        && let Some(quote) = quote
+                    {
+                        quoted = Some((range.end, quote));
+                    }
                     last.range.end = marked.covered;
                     last.taken |= taken;
                     last.shown = last.shown.and(shown(order));
                 }
-                _ if starts => marked.marks.push(Mark {
-                    range: range.start..marked.covered,
-                    order,
-                    taken,
-                    shown: shown(order),
-                }),
+                _ if starts => {
+                    marked.quote_last(quoted.take());
+                    quoted = quote.map(|quote| (range.end, quote));
+                    marked.marks.push(Mark {
+                        range: range.start..marked.covered,
+                        order,
+                        taken,
+                        shown: shown(order),
+                        quote: None,
+                    });
+                }
                 _ => {}
             }
         }
+        marked.quote_last(quoted);
         if marked.marks.is_empty() {
             marked.from = marked.covered;
         }
         marked
+    }
+
+    /// Writes the last mark between `quoted`'s quote, where it stands for
+    /// exactly what ends where `quoted` says.
+    fn quote_last(&mut self, quoted: Option<(usize, Range<usize>)>) {
+        if let (Some(last), Some((end, quote))) = (self.marks.last_mut(), quoted)
+            && last.range.end == end
+        {
+            last.quote = Some(quote);
+        }
     }
 }
 

@@ -16,6 +16,9 @@ pub(crate) struct Mark {
     pub(crate) order: usize,
     pub(crate) taken: bool,
     pub(crate) shown: Shown,
+    /// The quote in what was read that the marker is written between, where
+    /// it stands for a number after a quoted key.
+    pub(crate) quote: Option<Range<usize>>,
 }
 
 /// Which marker a mark is written as, by the known values it stands for,
@@ -101,9 +104,22 @@ impl Places {
 
     /// The ranges of the text as it was given that a marker in the text as
     /// it reads now stands for, in order.
+    ///
+    /// A marker written between quotes is read again as a marker, a wall
+    /// within them, which cuts it in three pieces. Pieces that follow one
+    /// another and stand for the same text are the one marker they were
+    /// cut from.
     pub(crate) fn taken(self) -> Vec<Range<usize>> {
-        let taken = self.0.into_iter().filter(|piece| piece.taken);
-        taken.map(|piece| piece.given).collect()
+        let mut taken: Vec<Piece> = Vec::new();
+        for piece in self.0.into_iter().filter(|piece| piece.taken) {
+            match taken.last_mut() {
+                Some(last) if last.now.end == piece.now.start && last.given == piece.given => {
+                    last.now.end = piece.now.end;
+                }
+                _ => taken.push(piece),
+            }
+        }
+        taken.into_iter().map(|piece| piece.given).collect()
     }
 
     /// Adds the pieces that `range` of the text as it reads now is copied
