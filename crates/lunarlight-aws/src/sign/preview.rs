@@ -9,7 +9,7 @@ use lunarlight_secret::{Secret, SecretText};
 
 use super::{Keys, Presign, Rules, Signer};
 use crate::credentials::Credentials;
-use crate::error::{Error, named};
+use crate::error::{self, Error, named};
 
 /// What signs nothing: a [`Signer`] with no keys, which writes a request as
 /// a signer for the same service, region and rules writes it, with every
@@ -59,7 +59,7 @@ impl Unkeyed {
     /// [`Error::Name`] when the region or the service is not named as AWS
     /// names one, as [`Signer::new`] refuses it.
     pub fn new(region: &str, service: &str) -> Result<Self, Error> {
-        let region = named(region)?.to_owned();
+        let region = error::region(region)?.to_owned();
         Ok(keyless(region, named(service)?.to_owned()))
     }
 

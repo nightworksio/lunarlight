@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/region-ending-in-a-dash",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

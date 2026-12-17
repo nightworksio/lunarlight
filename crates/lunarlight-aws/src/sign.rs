@@ -10,7 +10,7 @@ use zeroize::Zeroizing;
 
 use crate::canonical::{self, encoded, target};
 use crate::credentials::Credentials;
-use crate::error::{Error, named};
+use crate::error::{self, Error, named};
 
 /// The signature's algorithm, as AWS names it.
 const ALGORITHM: &str = "AWS4-HMAC-SHA256";
@@ -252,7 +252,7 @@ impl Signer {
         Ok(Self {
             keys: credentials,
             token,
-            region: named(region)?.to_owned(),
+            region: error::region(region)?.to_owned(),
             service: named(service)?.to_owned(),
             rules: Rules::STANDARD,
         })

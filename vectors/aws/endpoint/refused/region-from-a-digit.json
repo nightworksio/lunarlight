@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/region-from-a-digit",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "1-west"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

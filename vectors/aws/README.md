@@ -30,8 +30,10 @@ order: the request's own, less those the signer writes, then `X-Amz-Date`,
 there is a token, and `Authorization`.
 
 The kinds are `bad_url`, for a URL that is not one of a host over HTTP or
-HTTPS, and `bad_name`, for a region or a service that is not written with
-ASCII letters, digits and `-` alone.
+HTTPS, and `bad_name`, for a service that is not written with ASCII letters,
+digits and `-` alone, or a region that is not written as AWS writes one: a
+label of a host name in lower case, from a letter, of letters, digits and
+`-`, ending in a letter or a digit, and at most 63 bytes.
 
 ## `presign`: a URL, presigned
 

@@ -12,10 +12,12 @@ use lunarlight_http::Credential;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Error {
-    /// A region or a service is not named the way AWS names one: it is
-    /// empty, or holds something other than ASCII letters, digits and `-`.
-    /// Both stand in a host name and in a signature's scope, where anything
-    /// else would change what they say.
+    /// A region or a service is not named the way AWS names one. A region
+    /// is a label of a host name, as [`is_region`] reads one, in lower case
+    /// as AWS writes it: its scope is compared as written, so `EU-WEST-1`
+    /// would be signed for a region there is none of. A service is ASCII
+    /// letters, digits and `-`. Both stand in a host name and in a
+    /// signature's scope, where anything else would change what they say.
     Name,
     /// A URL is not the address of a host over HTTP or HTTPS, or a base URL
     /// has a query or a fragment, after which no path can be added.
@@ -47,7 +49,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Name => {
-                "a region or a service is not named with ASCII letters, digits and `-` alone"
+                "a region is not named in lower case from a letter, with letters, digits and `-` alone, or a service with ASCII letters, digits and `-` alone"
             }
             Self::Url => {
                 "the URL is not the address of a host over HTTP or HTTPS, or a base URL has a query or a fragment"
@@ -62,11 +64,50 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Whether `name` can be a region's or a service's: what AWS names either
-/// with, and nothing that would change a host name or a scope.
+/// The most bytes of a region's name: a label of a host name, which is at
+/// most 63 (RFC 1035, section 2.3.4).
+pub const MOST_REGION: usize = 63;
+
+/// Whether `name` can be a service's: what AWS names one with, and nothing
+/// that would change a host name or a scope.
 pub(crate) fn named(name: &str) -> Result<&str, Error> {
     let part = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
     if !name.is_empty() && name.bytes().all(part) {
+        Ok(name)
+    } else {
+        Err(Error::Name)
+    }
+}
+
+/// Whether `name` is written as AWS writes a region's: from a lower-case
+/// letter, of lower-case letters, digits and `-`, ending in a letter or a
+/// digit, and at most [`MOST_REGION`] bytes, as `eu-west-1`,
+/// `us-gov-west-1` and `cn-north-1` are, and `auto`, the region a service
+/// that speaks S3's API may sign for.
+///
+/// A region is a label of the host a service is reached at, and is
+/// compared as written in a signature's scope, where AWS writes it in lower
+/// case: so a setting is checked here when it is read, rather than at the
+/// first request, which AWS would refuse with no word of why. Which regions
+/// there are is AWS's to say, and changes: a name written so is taken.
+#[must_use]
+pub fn is_region(name: &str) -> bool {
+    let inner = |byte: &u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-';
+    match name.as_bytes() {
+        [first, .., last] => {
+            name.len() <= MOST_REGION
+                && first.is_ascii_lowercase()
+                && (last.is_ascii_lowercase() || last.is_ascii_digit())
+                && name.as_bytes().iter().all(inner)
+        }
+        [only] => only.is_ascii_lowercase(),
+        [] => false,
+    }
+}
+
+/// `name`, where it is a region's as [`is_region`] reads one.
+pub(crate) fn region(name: &str) -> Result<&str, Error> {
+    if is_region(name) {
         Ok(name)
     } else {
         Err(Error::Name)
@@ -90,7 +131,7 @@ mod tests {
         );
         assert_eq!(
             Error::Name.to_string(),
-            "a region or a service is not named with ASCII letters, digits and `-` alone"
+            "a region is not named in lower case from a letter, with letters, digits and `-` alone, or a service with ASCII letters, digits and `-` alone"
         );
         assert_eq!(
             Error::Url.to_string(),
@@ -105,6 +146,49 @@ mod tests {
         }
         for name in ["", "eu west", "x@evil.example/", "eu_west", "ü", "a.b"] {
             assert_eq!(named(name), Err(Error::Name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_region_is_a_host_s_label_in_lower_case() {
+        let longest = format!("a{}", "1".repeat(MOST_REGION - 1));
+        for name in [
+            "eu-west-1",
+            "us-gov-west-1",
+            "cn-north-1",
+            "eusc-de-east-1",
+            "us-isob-east-1",
+            "auto",
+            "a",
+            "a--1",
+            longest.as_str(),
+        ] {
+            assert!(is_region(name), "{name}");
+            assert_eq!(region(name), Ok(name));
+        }
+        let long = format!("{longest}1");
+        for name in [
+            "",
+            "EU-west-1",
+            "eu-west-1A",
+            "Eu",
+            "1-west",
+            "-eu",
+            "eu-",
+            "e-",
+            "1",
+            "-",
+            "eu/west",
+            "eu_west",
+            "eu west",
+            "eu-west-1.",
+            "x@evil.example/",
+            "ü",
+            "eü",
+            long.as_str(),
+        ] {
+            assert!(!is_region(name), "{name}");
+            assert_eq!(region(name), Err(Error::Name), "{name}");
         }
     }
 }

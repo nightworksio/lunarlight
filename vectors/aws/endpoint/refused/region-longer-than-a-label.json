@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/region-longer-than-a-label",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "a111111111111111111111111111111111111111111111111111111111111111"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

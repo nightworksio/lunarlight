@@ -32,6 +32,11 @@ whose work is another service's requests and answers; the others are in
   id.
 - `Credentials`, every part a `Secret`, read by the names the AWS SDKs read
   them by.
+- A region is written as AWS writes one, a label of a host name in lower
+  case from a letter (`is_region`), since it stands in a host and is
+  compared as written in a signature's scope; a signer, a preview and a
+  region's endpoint refuse another name (`bad_name`), and a caller checks
+  a setting with it when it reads one.
 - `Endpoint`: a service's URL in its region's partition, or at a URL the
   caller names. `configured` reads the variables the SDKs read for one.
 - `secrets`: Secrets Manager's `GetSecretValue` as a request value, a

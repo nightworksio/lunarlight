@@ -4,7 +4,7 @@
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{Base, Plain};
 
-use crate::error::{Error, named};
+use crate::error::{self, Error, named};
 
 /// The variable naming the region, as Lambda and the AWS SDKs read it.
 pub const REGION: &str = "AWS_REGION";
@@ -102,7 +102,7 @@ impl Endpoint {
     /// [`Error::Name`] when the prefix or the region is not named as AWS
     /// names one.
     pub fn regional(prefix: &str, region: &str) -> Result<Self, Error> {
-        let (prefix, region) = (named(prefix)?, named(region)?);
+        let (prefix, region) = (named(prefix)?, error::region(region)?);
         let url = format!("https://{prefix}.{region}.{}", dns_suffix(region));
         Ok(Self { url })
     }

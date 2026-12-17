@@ -25,6 +25,8 @@ What is here:
 - `Endpoint`, a service's URL in its region's partition or at a URL
   the caller names, and `configured`, which reads the variables the
   SDKs read for one.
+- `is_region`, whether a setting names a region as AWS writes one,
+  which a signer and a region's endpoint take alone.
 - `Error`, why a request cannot be signed or a service reached.
 - `secrets`: a secret asked for from Secrets Manager with
   `GetSecretValue`, and the answer read into
