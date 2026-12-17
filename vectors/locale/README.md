@@ -36,11 +36,12 @@ each text is the base64 of the bytes asked of, and the answer is under that
 base64 text: an implementation reads them with its reader of bytes (in Rust
 `Tag::from_bytes`, `AcceptLanguage::read_bytes`, `Spelling::read_bytes` and
 `Spelling::read_any_bytes`).
+
 A reader of bytes checks the length first, so more than 128 bytes is
-`too_long` whatever they hold, and then that they are UTF-8. A header is
-not refused for its bytes: an entry that is not UTF-8 is passed over, and
-counts towards the first 32.
-`spelling` stands beside `read` and `write`, and names the system:
+`too_long` whatever they hold, and then that they are UTF-8. A header is not
+refused for its bytes: an entry that is not UTF-8 is passed over, and counts
+towards the first 32. `spelling` stands beside `read` and `write`, and names
+the system:
 
 | `spelling` | The system |
 |------------|------------|
@@ -51,15 +52,17 @@ counts towards the first 32.
 
 What each reads and refuses is in the documentation of `Spelling`, in
 `crates/lunarlight-locale/src/spelling.rs`, and so is how `spelled` tells
-the system from the marks only it makes: a `@` or a `.`, and `C` and
-`POSIX`, are `posix`'s; a `b+` that opens the text, or an `r` before a
-letter in upper case and one more character as its second subtag, is
-`android`'s; a `_` is `posix`'s where `posix` reads the text, and
-`underscored`'s otherwise, whose refusal is the answer where neither reads
-it; anything else is `bcp47`'s. A text is read by the system told alone.
-`written` differs from the text read where the case differs, where a POSIX
-name has a UTF-8 codeset, and where an Android qualifier in the `b+` form
-has a shorter form.
+the system from the marks only it makes.
+
+A `@` or a `.`, and `C` and `POSIX`, are `posix`'s; a `b+` that opens the
+text, or an `r` before a letter in upper case and one more character as its
+second subtag, is `android`'s; a `_` is `posix`'s where `posix` reads the
+text, and `underscored`'s otherwise, whose refusal is the answer where
+neither reads it; anything else is `bcp47`'s.
+
+A text is read by the system told alone. `written` differs from the text
+read where the case differs, where a POSIX name has a UTF-8 codeset, and
+where an Android qualifier in the `b+` form has a shorter form.
 
 The kinds are `too_long` (over 128 bytes), `not_utf8` (bytes that are not
 UTF-8, which only a reader of bytes gives), `malformed`, `repeated`,
@@ -81,15 +84,16 @@ and so is everything after its first 32 entries, the empty ones counted.
 
 `names` and `named` read `names.txt`. A tag is made canonical first, as
 `canonical` makes it, so `iw` is named as `he` is, and it is named by the
-first of its language with its script and region, with its region, with
-its script, and alone, that has a name of that kind: `nl-SR` is `Dutch`,
-and `pt-BR`, which CLDR names in English and not in Portuguese, is
-`Brazilian Portuguese` and `português`. A tag without a language has no
-name. `named` folds the text and each name as the data README says, and
-answers the key of the one name that folds the same. The text must be the
-name and nothing more: spaces around it are not taken away. `names/cldr`
-and `named/cldr` are every key and every name, which
-`regenerate-cldr.py` writes from CLDR.
+first of its language with its script and region, with its region, with its
+script, and alone, that has a name of that kind: `nl-SR` is `Dutch`, and
+`pt-BR`, which CLDR names in English and not in Portuguese, is
+`Brazilian Portuguese` and `português`.
+
+A tag without a language has no name. `named` folds the text and each name
+as the data README says, and answers the key of the one name that folds the
+same. The text must be the name and nothing more: spaces around it are not
+taken away. `names/cldr` and `named/cldr` are every key and every name,
+which `regenerate-cldr.py` writes from CLDR.
 
 `direction` is `rtl` where the script of the tag, or else the one
 `likely` adds, is one of the `rtl` line of `likely.txt`, and `ltr`
