@@ -427,3 +427,14 @@ same_length_and_capacity = "allow"
 
 [profile.dev]
 debug = "line-tables-only"
+
+# The regular expressions are built optimised in every build, tests and
+# mutants' included. Unoptimised, matching is much of what the redact
+# vectors cost, as each text is streamed cut at every byte, and each of
+# their runners, the engine's, the bridge's and the C ABI's, would come
+# near nextest's five minutes a test in the mutants' unmutated run.
+[profile.dev.package.regex]
+opt-level = 3
+
+[profile.dev.package.regex-automata]
+opt-level = 3
