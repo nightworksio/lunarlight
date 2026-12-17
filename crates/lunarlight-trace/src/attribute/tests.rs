@@ -105,3 +105,20 @@ fn attributes_past_the_most_are_counted_and_a_key_set_again_keeps_its_last_value
     assert_eq!(kept, [("a", &Value::Int(3)), ("b", &Value::Int(2))]);
     assert_eq!(dropped, 2);
 }
+
+#[test]
+fn a_value_is_text_as_json_writes_it_and_proto3_names_a_double_that_is_no_number() {
+    let texts = [
+        (Value::from("a b"), "a b"),
+        (Value::from(true), "true"),
+        (Value::from(false), "false"),
+        (Value::from(-7_i64), "-7"),
+        (Value::from(1.5), "1.5"),
+        (Value::from(f64::NAN), "NaN"),
+        (Value::from(f64::INFINITY), "Infinity"),
+        (Value::from(f64::NEG_INFINITY), "-Infinity"),
+    ];
+    for (value, text) in texts {
+        assert_eq!(value.text(), text, "{value:?}");
+    }
+}

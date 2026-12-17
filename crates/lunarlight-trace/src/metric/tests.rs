@@ -487,3 +487,46 @@ fn a_flush_of_a_meter_that_read_nothing_sends_nothing() {
     );
     http.finish().unwrap();
 }
+
+#[test]
+fn a_number_is_the_double_nearest_it() {
+    assert_eq!(Number::Int(3).as_f64().to_bits(), 3.0_f64.to_bits());
+    assert_eq!(Number::Int(-3).as_f64().to_bits(), (-3.0_f64).to_bits());
+    // 2^53 + 1 lies halfway between two doubles, and rounds to the even.
+    assert_eq!(
+        Number::Int(9_007_199_254_740_993).as_f64(),
+        9_007_199_254_740_992.0
+    );
+    assert_eq!(Number::Int(i64::MAX).as_f64(), 9_223_372_036_854_775_808.0);
+    assert_eq!(Number::Double(0.5).as_f64().to_bits(), 0.5_f64.to_bits());
+    assert!(Number::Double(f64::NAN).as_f64().is_nan());
+}
+
+#[test]
+fn data_of_each_kind_is_read_by_its_own_reader() {
+    let read = |data: &Data| {
+        data.read(
+            |temporality, monotonic, points| {
+                format!("sum {temporality:?} {monotonic} {}", points.len())
+            },
+            |temporality, points| format!("histogram {temporality:?} {}", points.len()),
+        )
+    };
+    let sum = Data::Sum {
+        temporality: Temporality::Delta,
+        monotonic: true,
+        points: Vec::new(),
+    };
+    assert_eq!(read(&sum), "sum Delta true 0");
+    let sum = Data::Sum {
+        temporality: Temporality::Cumulative,
+        monotonic: false,
+        points: Vec::new(),
+    };
+    assert_eq!(read(&sum), "sum Cumulative false 0");
+    let histogram = Data::Histogram {
+        temporality: Temporality::Cumulative,
+        points: Vec::new(),
+    };
+    assert_eq!(read(&histogram), "histogram Cumulative 0");
+}

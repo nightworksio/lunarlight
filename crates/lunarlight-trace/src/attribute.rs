@@ -72,6 +72,23 @@ pub enum Value {
 }
 
 impl Value {
+    /// The value as text: a text as it is, `true` or `false`, a whole
+    /// number's digits, and a double as JSON writes it, or `NaN`,
+    /// `Infinity` or `-Infinity`, as proto3's JSON names one that is no
+    /// number. A crate outside this one writes every value through it,
+    /// where a match would need an arm for a kind it cannot know.
+    #[must_use]
+    pub fn text(&self) -> String {
+        match self {
+            Self::Text(text) => text.clone(),
+            Self::Bool(value) => value.to_string(),
+            Self::Int(value) => value.to_string(),
+            Self::Double(value) => {
+                lunarlight_json::number(*value).unwrap_or_else(|| unfinite(*value).to_owned())
+            }
+        }
+    }
+
     /// The value as the redactor reads it: a double that is no number of
     /// JSON's as its name, which no rule takes for a credential, and which
     /// goes whole under a credential's key as any value does.

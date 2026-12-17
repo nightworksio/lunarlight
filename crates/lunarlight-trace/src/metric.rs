@@ -96,6 +96,21 @@ pub enum Number {
     Double(f64),
 }
 
+impl Number {
+    /// The double nearest it: a double as it is, and a whole number as the
+    /// double nearest it, exact up to 2^53. A crate outside this one reads
+    /// every number through it, where a match would need an arm for a kind
+    /// it cannot know. The whole number is read from its digits, which
+    /// rounds it to the nearest as a cast does, with no cast to lose it.
+    #[must_use]
+    pub fn as_f64(self) -> f64 {
+        match self {
+            Self::Int(value) => value.to_string().parse().unwrap_or(f64::MAX),
+            Self::Double(value) => value,
+        }
+    }
+}
+
 /// A point of a sum: its attributes, through a redactor, the time it counts
 /// from and the time it was read, and its value.
 #[derive(Debug, Clone, PartialEq)]
@@ -300,6 +315,32 @@ pub enum Data {
         /// Its points, one for each set of attributes.
         points: Vec<HistogramPoint>,
     },
+}
+
+impl Data {
+    /// What `sum` makes of a sum, its temporality, whether it is
+    /// monotonic and its points, or `histogram` of a histogram, its
+    /// temporality and its points. A crate outside this one reads data of
+    /// every kind through it, where a match would need an arm for a kind it
+    /// cannot know: a kind added comes with a reader of its own, which each
+    /// exporter is then made to write.
+    pub fn read<T>(
+        &self,
+        sum: impl FnOnce(Temporality, bool, &[NumberPoint]) -> T,
+        histogram: impl FnOnce(Temporality, &[HistogramPoint]) -> T,
+    ) -> T {
+        match self {
+            Self::Sum {
+                temporality,
+                monotonic,
+                points,
+            } => sum(*temporality, *monotonic, points),
+            Self::Histogram {
+                temporality,
+                points,
+            } => histogram(*temporality, points),
+        }
+    }
 }
 
 /// A metric as it is read: its name, what it is and the unit it counts in,
