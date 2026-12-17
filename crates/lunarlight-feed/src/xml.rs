@@ -30,13 +30,9 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
         .doctype(Doctype::Named)
         .entities(Entities::Html);
     let mut reader = Reader::new(text, xml);
-    let root = loop {
-        match reader.read() {
-            Ok(Event::Start(root)) => break root,
-            Ok(event) if event != Event::Eof => {}
-            refused => return Err(unrooted(refused.err(), text)),
-        }
-    };
+    let root = reader
+        .read_to_root(|_| {})
+        .map_err(|error| unrooted(error, text))?;
     let format = match root.local() {
         "rss" => Format::Rss,
         "RDF" => Format::Rdf,
@@ -88,13 +84,13 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
 }
 
 /// Why a text that starts as XML has no root element: an error of the XML
-/// reader, or the text ending before an element, which it says is no
-/// element there. A text with no element is no feed.
-fn unrooted(error: Option<lunarlight_xml::Error>, text: &str) -> Error {
-    match error {
-        Some(error) if error.reason() != lunarlight_xml::Kind::NoRoot => from_xml(error, text),
-        _ => Error::new(Kind::NotAFeed, text, text.len()),
+/// reader, or the text ending before an element. A text with no element is
+/// no feed.
+fn unrooted(error: lunarlight_xml::Error, text: &str) -> Error {
+    if error.reason() == lunarlight_xml::Kind::NoRoot {
+        return Error::new(Kind::NotAFeed, text, error.at());
     }
+    from_xml(error, text)
 }
 
 /// A part of a feed that is open.
