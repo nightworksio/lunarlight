@@ -31,7 +31,12 @@ impl Problem {
     ///
     /// A `ValueError` where `code` is retired: it stays in the index, and
     /// nothing raises it, as the crate makes no constant of one.
-    pub fn __construct(code: &Code, what: &str, means: &str, todo: &str) -> PhpResult<Self> {
+    pub fn __construct(
+        code: &Code,
+        what: &str,
+        means: &str,
+        todo: &str,
+    ) -> Result<Self, PhpException> {
         if let Some(when) = code.0.declaration().retired {
             return Err(failure::value_error(format!(
                 "{} was retired in {when}, and nothing raises it; give the problem a code of its own",
@@ -59,7 +64,7 @@ impl Problem {
     /// # Errors
     ///
     /// A `ValueError` where it is below 0.
-    pub fn with_retry_after(&self, milliseconds: i64) -> PhpResult<Self> {
+    pub fn with_retry_after(&self, milliseconds: i64) -> Result<Self, PhpException> {
         let wait =
             core::time::Duration::from_millis(count(milliseconds, "a wait in milliseconds")?);
         Ok(Self(self.0.clone().with_retry_after(wait)))
@@ -198,7 +203,7 @@ impl Repeated {
     /// # Errors
     ///
     /// A `TypeError` where one of them is no `Problem`.
-    pub fn folded(problems: &ZendHashTable) -> PhpResult<Vec<Repeated>> {
+    pub fn folded(problems: &ZendHashTable) -> Result<Vec<Repeated>, PhpException> {
         let problems = problems
             .values()
             .map(|value| {
@@ -206,7 +211,7 @@ impl Repeated {
                 let problem = problem.map(|problem| problem.0.clone());
                 problem.ok_or_else(|| failure::type_error("a Problem was expected"))
             })
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         let folded = lunarlight_problem::folded(problems)
             .into_iter()
             .map(|one| Self {

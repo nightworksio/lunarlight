@@ -24,7 +24,7 @@ impl Retry {
     ///
     /// A `ValueError` where `attempts` is below 0 or past what 32 bits hold.
     #[php(defaults(attempts = 3))]
-    pub fn __construct(attempts: i64, backoff: Option<&Backoff>) -> PhpResult<Self> {
+    pub fn __construct(attempts: i64, backoff: Option<&Backoff>) -> Result<Self, PhpException> {
         let default = lunarlight_problem::Retry::DEFAULT;
         Ok(Self(lunarlight_problem::Retry {
             attempts: count(attempts, "the attempts")?,
@@ -52,7 +52,7 @@ impl Retry {
     ///
     /// A `ValueError` where `attempt` is below 0 or past what 32 bits hold,
     /// or `draw` is not from 0 to 65,535.
-    pub fn again(&self, attempt: i64, draw: Option<i64>) -> PhpResult<Option<i64>> {
+    pub fn again(&self, attempt: i64, draw: Option<i64>) -> Result<Option<i64>, PhpException> {
         let attempt = count(attempt, "the attempts made")?;
         Ok(self.0.again(attempt, drawn(draw)?).map(ms))
     }
@@ -62,7 +62,7 @@ impl Retry {
     /// # Errors
     ///
     /// A `ValueError` where `attempts` is below 0 or past what 32 bits hold.
-    pub fn said(&self, attempts: i64) -> PhpResult<Option<String>> {
+    pub fn said(&self, attempts: i64) -> Result<Option<String>, PhpException> {
         Ok(self.0.said(count(attempts, "the attempts made")?))
     }
 
@@ -72,7 +72,7 @@ impl Retry {
     /// # Errors
     ///
     /// A `ValueError` where `attempts` is below 0 or past what 32 bits hold.
-    pub fn still_failing(attempts: i64) -> PhpResult<Option<String>> {
+    pub fn still_failing(attempts: i64) -> Result<Option<String>, PhpException> {
         let attempts = count(attempts, "the attempts made")?;
         Ok(lunarlight_problem::still_failing(attempts))
     }

@@ -34,14 +34,15 @@ pub trait Explain {
     /// An `Error` where the error holds nothing to explain, as an error
     /// PHP made with no constructor would, which PHP never makes of a
     /// final class of an extension.
-    fn explain(&self, code: &Code) -> PhpResult<Problem>;
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException>;
 }
 
 /// How the extension asks an error to explain itself. A build that carries
 /// no other component whose crate explains its errors still declares the
 /// interface, for an application's own, and this is where the trait is
 /// named in every build.
-const _: fn(&(dyn Explain + 'static), &Code) -> PhpResult<Problem> = <dyn Explain>::explain;
+const _: fn(&(dyn Explain + 'static), &Code) -> Result<Problem, PhpException> =
+    <dyn Explain>::explain;
 
 #[cfg(any(
     feature = "codegen",

@@ -68,7 +68,7 @@ impl Code {
         index: &str,
         severity: Option<Severity>,
         exit: i64,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let refused = failure::value_error(format!(
             "{code:?} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
         ));
@@ -104,7 +104,7 @@ impl Code {
     /// # Errors
     ///
     /// A `ValueError` where `when` is blank, which says nothing of when.
-    pub fn retired_in(&self, when: &str) -> PhpResult<Self> {
+    pub fn retired_in(&self, when: &str) -> Result<Self, PhpException> {
         if when.trim_ascii().is_empty() {
             return Err(failure::value_error(
                 "a code is retired in a version or a date, and a blank says neither",
