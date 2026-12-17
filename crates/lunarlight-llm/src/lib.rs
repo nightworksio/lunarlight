@@ -40,9 +40,11 @@
 //! binding and Spin's through its `llm` interface, is reached with no URL:
 //! [`Api::infer`] writes an [`Inference`], what the binding is handed, and
 //! the caller hands what it gave back to [`read`](Inference::read), and
-//! what it threw to [`failed`](Inference::failed). [`Infer`] is the port a
-//! host is asked through, which an adapter of its binding carries out, so
-//! the code that asks is written once for every host.
+//! what it threw to [`failed`](Inference::failed).
+//!
+//! [`Infer`] is the port a host is asked through, which an adapter of its
+//! binding carries out, so the code that asks is written once for every
+//! host.
 //!
 //! What is here:
 //!
