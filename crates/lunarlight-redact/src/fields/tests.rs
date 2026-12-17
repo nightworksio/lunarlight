@@ -179,6 +179,10 @@ fn a_number_after_a_quoted_key_is_written_between_its_quote() {
     };
     for (line, quote) in [
         (r#"{"pin":1}"#, vec!["\""]),
+        (r#"{"pin":["a]",{"b":1}],"x":1}"#, vec!["\""]),
+        (r#"{"pin":{"a":"}"}}"#, vec!["\""]),
+        (r#"{"pin":[[1]"#, vec![""]),
+        (r#"{"body":"{\"pin\":[1"}"#, vec![""]),
         (r#"{\"pin\": -0.5E-2}"#, vec![r#"\""#]),
         (r#"{\\\"pin\\\":1e3}"#, vec![r#"\\\""#]),
         ("['pin'] => 7", vec!["'"]),

@@ -9,8 +9,9 @@
 //!   depth included;
 //! - a quoted key, `"pin":1234`, is JSON, and whatever is under it goes, but
 //!   for `true`, `false` and `null`, which hold no credential. A number, as
-//!   a PIN or an account number is, goes as the marker between the key's own
-//!   quotes, `"pin":"[REDACTED]"`, so that the JSON is still JSON;
+//!   a PIN or an account number is, and a list or an object that closes on
+//!   its line, go as the marker between the key's own quotes,
+//!   `"pin":"[REDACTED]"`, so that the JSON is still JSON;
 //! - `token=…` with no spaces is a setting, a query or a form wherever it is;
 //! - `password: …` may be a sentence. It is a value where it is one word, or
 //!   where the word reads as a random one, or where the key is spelled as
@@ -278,20 +279,23 @@ impl Fields {
         } else {
             None
         };
-        let value = value.or_else(|| self.value(rest, written))?;
+        let (value, whole) = value
+            .map(|value| (value, false))
+            .or_else(|| self.value(rest, written))?;
         // Asked of a short value only, because what stays is read again by what
         // starts within it.
         let text = rest.get(value.clone())?;
         // After a quoted key the text is JSON, or written as JSON is, and a
-        // marker in place of a number would leave it neither. A value that
-        // starts past `rest`'s first byte is between quotes, and a text.
+        // marker in place of a number, a list or an object would leave it
+        // neither. A value that starts past `rest`'s first byte is between
+        // quotes, and a text. A list or an object whose bracket does not
+        // close goes on past the line, and its marker is written as it is.
         let quote = if matches!(written, Written::Quoted) && value.start == 0 {
             if LITERALS.iter().any(|literal| text == literal.as_bytes()) {
                 return None;
             }
             let closing = before.get(end..closed).unwrap_or_default();
-            self.number
-                .is_match(text)
+            (whole || self.number.is_match(text))
                 .then(|| quoted_by(closing))
                 .flatten()
                 .map(|length| end..end.saturating_add(length))
@@ -317,21 +321,23 @@ impl Fields {
         }))
     }
 
-    /// Where the value is in `rest`, which follows a key and its separator.
-    fn value(&self, rest: &[u8], written: Written) -> Option<Range<usize>> {
+    /// Where the value is in `rest`, which follows a key and its separator,
+    /// and whether it is a list or an object that its bracket closes.
+    fn value(&self, rest: &[u8], written: Written) -> Option<(Range<usize>, bool)> {
         if let Some(quoted) = scan::quoted(rest) {
-            return Some(quoted);
+            return Some((quoted, false));
         }
         if rest.first().is_some_and(|byte| b"[{".contains(byte))
             && (matches!(written, Written::Quoted) || self.nested.is_match(scan::window(rest)))
         {
-            return Some(0..scan::balanced(rest));
+            let (end, closed) = scan::balanced(rest);
+            return Some((0..end, closed));
         }
         // `token::new()`, `token == other`.
         if rest.first().is_some_and(|byte| b":=>".contains(byte)) {
             return None;
         }
-        match written {
+        let value = match written {
             Written::Quoted => {
                 let end = scan::run(rest, |byte| !b" \t,}]\"'\\".contains(&byte));
                 (end > 0).then_some(0..end)
@@ -339,7 +345,8 @@ impl Fields {
             Written::Joined => self.real(rest, 0..joined(rest)),
             Written::Colon { sure } => pairs(rest).or_else(|| self.word(rest, sure, b"", b"")),
             Written::Assigned => self.word(rest, false, SOURCE_ENDS, SOURCE),
-        }
+        };
+        value.map(|value| (value, false))
     }
 
     /// The scheme and the credentials `rest` begins with, as they are in an

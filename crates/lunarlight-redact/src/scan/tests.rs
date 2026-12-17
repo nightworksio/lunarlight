@@ -41,12 +41,13 @@ fn a_value_ends_where_its_quote_or_the_string_around_it_does() {
 #[test]
 fn a_bracket_counts_outside_a_string_only() {
     for (text, end) in [
-        (r#"{"a":"it's]"}x"#, 13),
-        (r#"{"a":"{"},"x":1"#, 9),
-        (r#"[{"a":[1]},2]x"#, 13),
+        (r#"{"a":"it's]"}x"#, (13, true)),
+        (r#"{"a":"{"},"x":1"#, (9, true)),
+        (r#"[{"a":[1]},2]x"#, (13, true)),
         // The string the object is written in ends before the object does.
-        (r#"{\\\"a\\\":1\",x}"#, 12),
-        ("{a", 2),
+        (r#"{\\\"a\\\":1\",x}"#, (12, false)),
+        ("{a", (2, false)),
+        ("[[1]", (4, false)),
     ] {
         assert_eq!(balanced(text.as_bytes()), end, "{text}");
     }

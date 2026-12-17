@@ -99,16 +99,18 @@ fn closes(escapes: usize, level: usize) -> bool {
 }
 
 /// Where the list or the object `text` begins with ends, or all of `text` where
-/// it does not.
+/// it does not, and whether its bracket closes it there. Where the string it
+/// is written in ends first, or `text` does, it does not.
 ///
 /// One look at each byte and two numbers to remember, so how deep it goes costs
 /// nothing. A bracket in a string does not count.
-pub(crate) fn balanced(text: &[u8]) -> usize {
+pub(crate) fn balanced(text: &[u8]) -> (usize, bool) {
     let mut depth = 0_usize;
     let mut escapes = 0_usize;
     let mut level = None;
     let mut within = None;
     let mut end = text.len();
+    let mut closed = false;
     for (at, byte) in text.iter().enumerate() {
         match byte {
             b'\\' => {
@@ -131,6 +133,7 @@ pub(crate) fn balanced(text: &[u8]) -> usize {
                 depth = depth.saturating_sub(1);
                 if depth == 0 {
                     end = at.saturating_add(1);
+                    closed = true;
                     break;
                 }
             }
@@ -139,7 +142,7 @@ pub(crate) fn balanced(text: &[u8]) -> usize {
         escapes = 0;
     }
     looked(end);
-    end
+    (end, closed)
 }
 
 #[cfg(test)]
