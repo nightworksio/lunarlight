@@ -13,6 +13,7 @@ file below the working directory named from it. A report with nothing in
 it is no proof that everything ran, and fails too. Lunarlight's own gate
 holds its workspace to its floor with it, and lunarlight-check coverage
 any project's."""
+import os
 import pathlib
 import sys
 import xml.etree.ElementTree as ElementTree
@@ -52,9 +53,12 @@ def lcov(report: str) -> tuple[int, list[str]]:
 
 def named(file: str, here: pathlib.Path) -> str:
     """`file` named from `here` where it is below it, and as written
-    otherwise."""
+    otherwise. The name is read as written, `..` and all, and nothing on
+    the disk is asked of it: a report names files as the tool that wrote it
+    found them, from the working directory's own path, and a name the
+    report holds is no path to look up."""
     try:
-        return pathlib.Path(file).resolve().relative_to(here).as_posix()
+        return pathlib.PurePath(os.path.normpath(here / file)).relative_to(here).as_posix()
     except ValueError:
         return file
 

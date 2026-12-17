@@ -383,8 +383,12 @@ class Coverage(Scratch):
         self.assertEqual(self.floor(0, report="<coverage><project/></coverage>").returncode, 1)
 
     def test_an_lcov_line_is_run_when_any_instance_runs_it(self):
-        report = (f"SF:{self.root}/src/lib.rs\nDA:1,0\nDA:2,4\nDA:3,0\nend_of_record\n"
-                  f"SF:{self.root}/src/lib.rs\nDA:1,2\nDA:3,0\nend_of_record\n")
+        # As cargo llvm-cov names a file: from the working directory's own
+        # path, which on macOS is below /private/var where the scratch's is
+        # below /var.
+        root = self.root.resolve()
+        report = (f"SF:{root}/src/lib.rs\nDA:1,0\nDA:2,4\nDA:3,0\nend_of_record\n"
+                  f"SF:{root}/src/lib.rs\nDA:1,2\nDA:3,0\nend_of_record\n")
         path = self.root / "lcov.info"
         path.write_text(report)
         run = subprocess.run([sys.executable, str(HERE / "kit-coverage.py"), str(path), "100"],
@@ -396,6 +400,15 @@ class Coverage(Scratch):
         run = subprocess.run([sys.executable, str(HERE / "kit-coverage.py"), str(path), "66"],
                              capture_output=True, text=True, check=False, cwd=self.root)
         self.assertEqual(run.returncode, 0)
+
+    def test_an_lcov_file_outside_the_directory_is_named_as_written(self):
+        report = "SF:src/../src/lib.rs\nDA:1,0\nend_of_record\nSF:/elsewhere/lib.rs\nDA:2,0\nend_of_record\n"
+        path = self.root / "lcov.info"
+        path.write_text(report)
+        run = subprocess.run([sys.executable, str(HERE / "kit-coverage.py"), str(path), "100"],
+                             capture_output=True, text=True, check=False, cwd=self.root)
+        self.assertIn("  src/lib.rs:1\n", run.stdout)
+        self.assertIn("  /elsewhere/lib.rs:2\n", run.stdout)
 
     def test_an_lcov_report_with_no_line_proves_nothing(self):
         run = self.floor(0, report="TN:\nend_of_record\n")
