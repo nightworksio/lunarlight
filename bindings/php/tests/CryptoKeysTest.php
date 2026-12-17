@@ -19,6 +19,7 @@ use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\Key;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\KeyKind;
+use Lunarlight\Crypto\Pem;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\Reason;
@@ -196,6 +197,7 @@ final class CryptoKeysTest extends TestCase
         );
         self::assertFalse($public->equals($point));
         self::assertSame([null, null], [$public->toPkcs1(), $point->toPkcs1()]);
+        self::assertSame(Pem::armour('PUBLIC KEY', $rsa->toSpki()), $rsa->toPem());
         self::assertSame([true, true, false], [$rsa->takesFrom(-1), $rsa->takesFrom(2048), $rsa->takesFrom(3072)]);
         self::assertSame([KeyKind::Rsa, 2048], [$rsa->kind(), $rsa->bits()]);
         self::assertSame(['kind' => 'ed25519', 'bits' => 256], $public->__debugInfo());
