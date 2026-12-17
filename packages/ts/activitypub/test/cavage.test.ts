@@ -99,6 +99,8 @@ test('the request target is the path of an absolute URI with a host and no user'
         'https://256.0.0.1/p',
         'https://a.example:65536/p',
         'foo://not a host/p',
+        'foo:///p',
+        'foo://:80/p',
     ]) {
         expect(
             kindOf(() => line(wrong)),
