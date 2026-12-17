@@ -21,6 +21,7 @@ use Lunarlight\Http\Listening;
 use Lunarlight\Http\Method;
 use Lunarlight\Http\Part;
 use Lunarlight\Http\Proxy;
+use Lunarlight\Http\ReadBack;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Scope;
@@ -42,9 +43,10 @@ use ValueError;
  * What the extension's requests, responses, ranges, polls and flows answer, held to the value: a
  * header replaced and a bearer token carried, a request's dump with its URL withheld, a response's
  * headers and the dates it names, a jar cleared, a range within a whole and the range a server
- * answers, a poll's first request, a proxy and a port refused, and a flow that fails as it starts
- * or as it reads an answer. Each holds a value no default holds, so that a method that answered anything else would
- * be told apart.
+ * answers, a poll's first request and a page of items that are not stamped, a proxy and a port
+ * refused, a jar that keeps one session's cookies, a sender that is no callable or throws, and a
+ * flow that fails as it starts or as it reads an answer. Each holds a value no default holds, so
+ * that a method that answered anything else would be told apart.
  */
 final class HttpMessagesAnswersTest extends TestCase
 {
@@ -264,6 +266,53 @@ final class HttpMessagesAnswersTest extends TestCase
         $call();
     }
 
+    public function testASenderThatIsNoCallableIsATypeErrorAndOneThatThrowsStopsTheRun(): void
+    {
+        $flow = new class implements Flow {
+            public function start(): Request
+            {
+                return new Request(Method::Get, 'https://rpc.example/a');
+            }
+
+            public function answer(Response $response): Step
+            {
+                return Step::done();
+            }
+        };
+        $session = Session::handed(new Jar(), 'X-Session');
+
+        try {
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            $session->run($flow, 'no such sender');
+            self::fail('a sender that is no callable is refused');
+        } catch (TypeError $refused) {
+            self::assertSame('a callable that sends a Request was expected', $refused->getMessage());
+        }
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('the service is down');
+        $session->run($flow, static fn(): never => throw new RuntimeException('the service is down'));
+    }
+
+    public function testAJarASessionKeepsItsCookiesInIsSignedInOverByNoOther(): void
+    {
+        $jar = new Jar();
+        Session::handed($jar, 'X-Session');
+
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('a jar keeps the cookies of one session');
+        Session::signingIn($jar, new Request(Method::Post, 'https://api.example/login'));
+    }
+
+    public function testAPollWeighsAPageOfStampedItemsAlone(): void
+    {
+        $read = new ReadBack(new Cursor(), 3);
+
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage('each item is a Stamped');
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $read->page(new Response(200), ['item-1']);
+    }
+
     public function testASenderThatAnswersNoResponseIsATypeError(): void
     {
         $flow = new class implements Flow {
@@ -280,6 +329,7 @@ final class HttpMessagesAnswersTest extends TestCase
 
         $this->expectException(TypeError::class);
         $this->expectExceptionMessage('the sender answered no Response');
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         Session::handed(new Jar(), 'X-Session')->run($flow, static fn(): string => 'no response');
     }
 }

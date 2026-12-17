@@ -29,24 +29,27 @@ use Lunarlight\Http\WrittenLink;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Secret\Secret;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use TypeError;
 use ValueError;
 
 /**
  * What the extension's readers of fields and URLs answer, held to the value: the credentials of an
  * `Authorization`, a credential under a scheme, a base and where it leads, a host name as written,
- * cookies handed over as secrets, headers received as bytes, links and their parameters, a media
- * type's parameter, a form's repeated field and its limits, a reference split, a segment escaped,
- * a structured decimal and a template that is not filled, for each reason a parameter is named.
- * Each holds a value no default holds, so that a method that answered anything else would be told
- * apart.
+ * cookies handed over as secrets, headers received as bytes and only as pairs of texts, links and
+ * their parameters, a media type's parameter, a form's repeated field and its limits, a reference
+ * split, a segment escaped, a structured decimal and a template that is not filled, for each reason
+ * a parameter is named. Each holds a value no default holds, so that a method that answered
+ * anything else would be told apart.
  */
 final class HttpFieldsAnswersTest extends TestCase
 {
     public function testAnAuthorizationSaysItsSchemeAndEachParameterInAnyCase(): void
     {
-        $digest = Authorization::parse('Digest username="ada", realm="vault-7"');
+        $digest = Authorization::parse('Digest Username="ada", realm="vault-7"');
         self::assertNotNull($digest);
+        self::assertSame(['scheme' => 'Digest', 'parameters' => ['username', 'realm']], $digest->__debugInfo());
 
         self::assertSame(
             [true, true, false],
@@ -131,6 +134,24 @@ final class HttpFieldsAnswersTest extends TestCase
             ['headers' => [['X-Name', '[REDACTED]'], ['Content-Type', 'text/plain']]],
             $headers->__debugInfo(),
         );
+    }
+
+    /** @return iterable<string, array{array<mixed>, string}> */
+    public static function unpaired(): iterable
+    {
+        yield 'a name that is no text' => [[[42, 'v']], 'a text of UTF-8 was expected'];
+        yield 'a pair of one' => [[['X-Name']], 'each is a pair of a name and a value'];
+        yield 'a line' => [['X-Name: v'], 'each is a pair of a name and a value'];
+    }
+
+    /** @param array<mixed> $given */
+    #[DataProvider('unpaired')]
+    public function testHeadersAreReceivedAsPairsOfTexts(array $given, string $message): void
+    {
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage($message);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        Headers::received($given);
     }
 
     public function testALinkAndALinkAsWrittenSayTheirRelationsAndParameters(): void
