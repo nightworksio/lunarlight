@@ -37,7 +37,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below 0.
-    pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
@@ -47,7 +47,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `depth` is below 0.
-    pub fn depth(&self, depth: i64) -> PhpResult<Self> {
+    pub fn depth(&self, depth: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.depth(limit(depth)?)))
     }
 
@@ -132,7 +132,7 @@ impl Options {
     /// # Errors
     ///
     /// A `ValueError` where `values` is below 0.
-    pub fn values(&self, values: i64) -> PhpResult<Self> {
+    pub fn values(&self, values: i64) -> Result<Self, PhpException> {
         Ok(Self {
             values: limit(values)?,
             ..*self

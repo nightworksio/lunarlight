@@ -157,7 +157,7 @@ impl Node {
     /// # Errors
     ///
     /// None in practice: memory for a string or an object.
-    pub fn value(&self) -> PhpResult<Zval> {
+    pub fn value(&self) -> Result<Zval, PhpException> {
         let value = self
             .0
             .found()
@@ -306,7 +306,7 @@ impl Mapping {
     /// # Errors
     ///
     /// None in practice: memory for an array.
-    pub fn members(&self) -> PhpResult<Vec<Zval>> {
+    pub fn members(&self) -> Result<Vec<Zval>, PhpException> {
         let members = self.keys.iter().map(|(name, at)| {
             let value = Node(self.place.then(Step::Key(name.clone())));
             let mut member = ZendHashTable::new();

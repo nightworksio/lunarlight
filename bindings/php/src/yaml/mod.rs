@@ -90,7 +90,10 @@ impl Yaml {
     /// more; and the reason of the first value or key it does not take, or
     /// that passes a bound, each alias counted as the value it names.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>, options: Option<&Options>) -> PhpResult<Document> {
+    pub fn read(
+        text: BinarySlice<u8>,
+        options: Option<&Options>,
+    ) -> Result<Document, PhpException> {
         let text = utf8(text.into())?;
         let read = lunarlight_yaml::read(text, &Options::read(options));
         read.map(Document::of).map_err(YamlError::thrown)
@@ -104,7 +107,10 @@ impl Yaml {
     /// As `read()`, but for `Reason::Empty` and `Reason::Documents`, which
     /// a stream is never refused with.
     #[php(sensitive(text))]
-    pub fn read_all(text: BinarySlice<u8>, options: Option<&Options>) -> PhpResult<Vec<Document>> {
+    pub fn read_all(
+        text: BinarySlice<u8>,
+        options: Option<&Options>,
+    ) -> Result<Vec<Document>, PhpException> {
         let text = utf8(text.into())?;
         let read = lunarlight_yaml::read_all(text, &Options::read(options));
         let documents = read.map_err(YamlError::thrown)?;
@@ -146,7 +152,7 @@ impl Edit {
         path: &ZendHashTable,
         value: &Zval,
         options: Option<&Options>,
-    ) -> PhpResult<String> {
+    ) -> Result<String, PhpException> {
         edited(
             text.into(),
             path,
@@ -172,7 +178,7 @@ impl Edit {
         path: &ZendHashTable,
         value: &Zval,
         options: Option<&Options>,
-    ) -> PhpResult<String> {
+    ) -> Result<String, PhpException> {
         edited(
             text.into(),
             path,
@@ -197,7 +203,7 @@ fn edited(
     value: &Zval,
     options: Option<&Options>,
     edit: Editing,
-) -> PhpResult<String> {
+) -> Result<String, PhpException> {
     let text = utf8(text)?;
     let steps = path
         .values()
@@ -208,7 +214,7 @@ fn edited(
             step.as_str()
                 .map_err(|_| failure::value_error("a step is UTF-8"))
         })
-        .collect::<PhpResult<Vec<&str>>>()?;
+        .collect::<Result<Vec<&str>, PhpException>>()?;
     let scalar = scalar(value)?;
     edit(text, &steps, scalar, &Options::read(options)).map_err(YamlError::thrown)
 }
@@ -219,7 +225,7 @@ fn edited(
 ///
 /// A `TypeError` where it is no null, bool, int or string, and a
 /// `ValueError` where it is a string that is not UTF-8.
-fn scalar(value: &Zval) -> PhpResult<Scalar<'_>> {
+fn scalar(value: &Zval) -> Result<Scalar<'_>, PhpException> {
     if value.is_null() {
         return Ok(Scalar::Null);
     }
@@ -244,7 +250,7 @@ fn scalar(value: &Zval) -> PhpResult<Scalar<'_>> {
 ///
 /// A `YamlError` of `Reason::Syntax` at the first byte that is no part of
 /// a character.
-fn utf8(bytes: &[u8]) -> PhpResult<&str> {
+fn utf8(bytes: &[u8]) -> Result<&str, PhpException> {
     std::str::from_utf8(bytes).map_err(|error| {
         YamlError::thrown(Error::in_bytes(Kind::Syntax, bytes, error.valid_up_to()))
     })
