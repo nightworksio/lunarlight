@@ -184,6 +184,20 @@ impl FillError {
             Self::Base => "base",
         }
     }
+
+    /// The parameter the error is of, by the template's name for it, or
+    /// none for a base that holds a query or a fragment.
+    #[must_use]
+    pub fn parameter(&self) -> Option<&str> {
+        match self {
+            Self::Missing { name }
+            | Self::Unknown { name }
+            | Self::Repeated { name }
+            | Self::Empty { name }
+            | Self::Dot { name } => Some(name),
+            Self::Base => None,
+        }
+    }
 }
 
 impl fmt::Display for FillError {

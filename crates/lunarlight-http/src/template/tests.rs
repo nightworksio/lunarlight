@@ -370,5 +370,7 @@ fn each_error_has_a_kind_and_says_what_is_wrong() {
     ] {
         assert_eq!(error.kind(), kind);
         assert!(error.to_string().contains(said), "{error}");
+        let parameter = (kind != "base").then_some("id");
+        assert_eq!(error.parameter(), parameter, "{error}");
     }
 }
