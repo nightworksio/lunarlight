@@ -3,10 +3,11 @@
 Standard identifiers read and written in their normal form: GTINs, IBANs,
 the VAT numbers of the EU's member states and of Northern Ireland, Dutch
 Chamber of Commerce (KvK) numbers, Dutch postcodes and phone numbers in
-E.164's international form, two of the sums they are checked by, the
-11-test and ISO 7064's MOD 97-10, and the calendar a birth date is held
-to. The shape of each case's `input` and `expect` is written at the head
-of `crates/lunarlight-ident/tests/vectors.rs`.
+E.164's international form, two of the sums they are checked by, the 11-test
+and ISO 7064's MOD 97-10, and the calendar a birth date is held to.
+
+The shape of each case's `input` and `expect` is written at the head of
+`crates/lunarlight-ident/tests/vectors.rs`.
 
 ## Where the numbers come from
 
