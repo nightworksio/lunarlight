@@ -17,13 +17,14 @@ Check a new one with `gitleaks dir vectors/webhook`.
 The tokens of the `openid` and `id_token` vectors are signed with RSA, ECDSA
 (P-256 and P-384) and Ed25519 keys made for these vectors alone, which are
 test keys with no other use. Only their public halves are here, as each
-vector's `jwks`. The
-Ed25519 key `ed-two` signed its tokens through OpenSSL, and its private half
-was not kept. A token `signed-by-nobody` is another vector's with its
-signature written over. The tokens of the `bot_framework` vectors, and of
-`id-token/aud-named-twice` and `google-pubsub/aud-named-twice`, are
-signed with the RSA key of RFC 7515, appendix A.2, whose private half that
-RFC publishes, so a test may sign another with it.
+vector's `jwks`. The Ed25519 key `ed-two` signed its tokens through OpenSSL,
+and its private half was not kept. A token `signed-by-nobody` is another
+vector's with its signature written over.
+
+The tokens of the `bot_framework` vectors, and of `id-token/aud-named-twice`
+and `google-pubsub/aud-named-twice`, are signed with the RSA key of RFC
+7515, appendix A.2, whose private half that RFC publishes, so a test may
+sign another with it.
 
 A token's claims, a key set and a body a field is carried in are each
 read as one JSON document none of whose objects names a key twice: of two
@@ -65,33 +66,39 @@ everything it signed, in hex. It is `null` where nothing was signed. An ID
 token's, and a Bot Framework token's, is `openid:` and the SHA-256 of its
 first two parts and the dot between them, as they were presented.
 
-An `endorsement` vector's answer is `{ "ok": { "endorsed", "passed_over" } }`,
-or `unusable_key` where `bot_framework` would refuse the set. `endorsed` is the
-`kid` of each key endorsed for the channel that was read, in the order the set
-lists them, `null` for one that names none; a key that cannot be read is
-passed over. `passed_over` is the `kid` of each key that is not endorsed for
-the channel, a text, each once in the order the set lists them, and none
-that a key endorsed for it names too: a token that names one is refused as
-one that names no key the set publishes is, and the caller tells the two
-apart by it.
+An `endorsement` vector's answer is
+`{ "ok": { "endorsed", "passed_over" } }`, or `unusable_key` where
+`bot_framework` would refuse the set. `endorsed` is the `kid` of each key
+endorsed for the channel that was read, in the order the set lists them,
+`null` for one that names none; a key that cannot be read is passed over.
+
+`passed_over` is the `kid` of each key that is not endorsed for the channel,
+a text, each once in the order the set lists them, and none that a key
+endorsed for it names too: a token that names one is refused as one that
+names no key the set publishes is, and the caller tells the two apart by it.
 
 A `sign` vector's answer is `{ "ok": [[name, value], ...] }`, the headers
 that sign the delivery in the order they are written, or the kind of the
 refusal to sign. Every header written, the id, the key's id and a described
 scheme's header, prefix and label included, is held to `http`'s rule of a
-header: a value with a line break or another control character but a tab,
-or a space or a tab at either end, or a name that is no token, is
-`unwritable`. An id that is empty or holds a full stop is `no_id` first.
+header: a value with a line break or another control character but a tab, or
+a space or a tab at either end, or a name that is no token, is `unwritable`.
 
-An error's kind is the name of the refusal in `snake_case`. An
-`outside_tolerance` names the time it is about as `timing`, beside its kind:
-`expired` and `issued_ahead` for a time a scheme signs that is past or ahead
-of the tolerance, and for a token, in the order they are asked, `no_expiry`,
-`no_issue` or `not_whole` for a time it lacks or does not write as a whole
-number of seconds from 1970 to 2^53 - 1 (read by its value, so `1.0` is a
-time and `-1` is not), then `expired`, `not_yet` for an `nbf` ahead,
-`issued_ahead`, `backward` for an expiry before the issue, and `too_long`
-for a lifetime longer than `lifetime`. A token signed with an algorithm that
-is not accepted is `algorithm`, one whose header marks a member `crit` is
-`critical`, and one whose key is not for its algorithm, or is shorter than
-`fewest_rsa_bits`, is `unfit_key`.
+An id that is empty or holds a full stop is `no_id` first.
+
+An error's kind is the name of the refusal in `snake_case`.
+
+An `outside_tolerance` names the time it is about as `timing`, beside its
+kind: `expired` and `issued_ahead` for a time a scheme signs that is past or
+ahead of the tolerance.
+
+For a token they are, in the order they are asked: `no_expiry`, `no_issue`
+or `not_whole` for a time it lacks or does not write as a whole number of
+seconds from 1970 to 2^53 - 1 (read by its value, so `1.0` is a time and
+`-1` is not), then `expired`, `not_yet` for an `nbf` ahead, `issued_ahead`,
+`backward` for an expiry before the issue, and `too_long` for a lifetime
+longer than `lifetime`.
+
+A token signed with an algorithm that is not accepted is `algorithm`, one
+whose header marks a member `crit` is `critical`, and one whose key is not
+for its algorithm, or is shorter than `fewest_rsa_bits`, is `unfit_key`.
