@@ -358,20 +358,16 @@ pub(crate) fn header_value_of(
     name: &str,
     value: &Zval,
 ) -> Result<lunarlight_secret::SecretText, PhpException> {
-    use lunarlight_secret::{Secret as Kept, SecretText as Text};
     let Some(text) = value.str() else {
         return SecretText::of(value).map(|text| text.0);
     };
-    // The crate holds one value for each it is handed, so the last answers
-    // that one, held as the crate holds a received header. `made` is the
-    // secret of the text, made only where the crate holds none, which it
-    // never does, so no copy of a value is made to be thrown away.
+    // The crate holds one value for each it is handed, so the one it holds
+    // is the value, held as the crate holds a received header. The fold
+    // starts from an empty text, which the one value always replaces, so
+    // no copy of the value is made to be thrown away.
     let received = lunarlight_http::Headers::received([(name, text)]);
-    let made = || Text::secret(Kept::new(text.to_owned()));
-    Ok(received
-        .iter()
-        .next_back()
-        .map_or_else(made, |(_, value)| value.clone()))
+    let empty = lunarlight_secret::SecretText::plain(String::new());
+    Ok(received.iter().fold(empty, |_, (_, value)| value.clone()))
 }
 
 /// `value` as a URL: itself where it is a `SecretText`, a secret where it
