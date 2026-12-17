@@ -8,7 +8,7 @@
 # The whole at once, 128 mutant shards of six hours, would hold every one
 # of them for a day and leave no runner to a push. So whole.py deals each
 # night the shards whose index modulo 7 is the day of the week, and
-# max-parallel keeps a night to 25 runners at most.
+# max-parallel keeps a night to 27 runners at most.
 name: whole
 # A night started by hand says which, so red.py holds it to that night.
 run-name: ${{ inputs.day && format('whole, day {0}', inputs.day) || 'whole' }}
@@ -163,12 +163,12 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Every mutant of ext-lunarlight, about a thousand, each the library built
-  # again and the PHP suite run with it (bindings/php/tests/suite.rs), so
-  # about half a minute each. They are dealt over seven shards, one a night
-  # (whole.py). A shard is the mutants action run in bindings/php, with the
-  # PHP the suite starts, which the bound of memory on each test holds as
-  # well (bounded.sh), and any missed mutant fails it.
+  # Every mutant of ext-lunarlight, about five thousand, each the library
+  # built again and the PHP suite run with it (bindings/php/tests/suite.rs),
+  # so about 45 seconds each. They are dealt over fourteen shards, two a
+  # night (whole.py). A shard is the mutants action run in bindings/php,
+  # with the PHP the suite starts, which the bound of memory on each test
+  # holds as well (bounded.sh), and any missed mutant fails it.
   extension-whole:
     name: extension whole ${{ matrix.shard }}
     needs: plan
@@ -177,7 +177,7 @@ jobs:
     timeout-minutes: 355
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.extension) }}
     steps:
