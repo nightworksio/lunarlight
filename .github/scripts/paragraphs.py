@@ -11,9 +11,11 @@ would fill, so a paragraph cannot pass by being left unwrapped.
 Only prose is read. A table, a list and what is indented under it, a block
 of code, a block of HTML, a heading, a link's definition and the front
 matter of an agent's file are passed over; a quote is read as the prose
-inside it. The set every tool leaves out (test_data.py) is left out, and so
-are the to-do lists in .docs/todo, which are lists of work, not prose, and
-the licence and the code of conduct, which are other bodies' texts.
+inside it. The set every tool leaves out (test_data.py) is left out but
+for the Markdown of the vectors, which is prose about hostile data and not
+the data. So are the to-do lists in .docs/todo, which are lists of work,
+not prose, and the licence and the code of conduct, which are other
+bodies' texts.
 
 It prints each paragraph over the cap as an error and exits 1, or exits 0."""
 import math
@@ -28,9 +30,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 CAP = 6
 WIDTH = 80
 
-# The paths left out: the set every tool leaves out, the to-do lists, and
+# The paths left out: the set every tool leaves out but the prose of the
+# vectors, each component's Markdown beside its cases, the to-do lists, and
 # the licence and the code of conduct, which are other bodies' texts.
-LEFT_OUT = re.compile(r"^(?:vectors/[^/]+/|examples/ci/|\.docs/todo/|LICENSE\.md$|CODE_OF_CONDUCT\.md$|(?:.*/)?fixtures/)")
+LEFT_OUT = re.compile(r"^(?:vectors/[^/]+/(?!.*\.md$)|examples/ci/|\.docs/todo/|LICENSE\.md$|CODE_OF_CONDUCT\.md$|(?:.*/)?fixtures/)")
 
 # A fence opens on three or more of one character, and a backtick fence's
 # info string holds no backtick, or the line is inline code. It closes on

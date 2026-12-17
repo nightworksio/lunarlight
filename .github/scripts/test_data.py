@@ -43,7 +43,10 @@ class OneSet(unittest.TestCase):
         self.assertIn("    vectors/*/* | */fixtures/* | examples/ci/*) continue ;;", read(".github/scripts/line-cap.sh"))
 
     def test_the_paragraph_cap_leaves_out_the_set(self):
-        self.assertIn('LEFT_OUT = re.compile(r"^(?:vectors/[^/]+/|examples/ci/|', read(".github/scripts/paragraphs.py"))
+        # The vectors' Markdown is their prose, which it reads: each
+        # component's README and what its cases are said to be.
+        self.assertIn('LEFT_OUT = re.compile(r"^(?:vectors/[^/]+/(?!.*\\.md$)|examples/ci/|',
+                      read(".github/scripts/paragraphs.py"))
         self.assertIn('|(?:.*/)?fixtures/)")', read(".github/scripts/paragraphs.py"))
 
     def test_codeql_leaves_out_the_set(self):
