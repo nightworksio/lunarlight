@@ -60,11 +60,11 @@ fn the_tables_are_the_constants() {
         "LONGEST": LONGEST,
         "LONGEST_EDGE": LONGEST_EDGE,
         "LONGEST_NAME": LONGEST_NAME,
-        "LONGEST_REFERENCE": reference::MOST_BYTES,
-        "LONGEST_WORD": reference::MOST_WORD_BYTES,
         "LOOK": LOOK,
         "MARGIN_SECONDS": Learned::MARGIN.as_secs(),
+        "MOST_BYTES": reference::MOST_BYTES,
         "MOST_LAYERS": MOST_LAYERS,
+        "MOST_WORD_BYTES": reference::MOST_WORD_BYTES,
     });
     let more = json!({
         "LONGEST_SHOWN_NAME": LONGEST_SHOWN_NAME,
