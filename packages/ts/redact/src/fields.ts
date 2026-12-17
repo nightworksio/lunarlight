@@ -253,13 +253,23 @@ function plain(range: Range | undefined): Value | undefined {
 }
 
 /**
- * The quote that `closing`, what closes a key, begins with: the backslashes that escape it and the
- * quote, as JSON within a string writes `\"`. Nothing where no quote closes the key, as in
- * `[key] =>`.
+ * The quote in `closing`, what closes a key: the backslashes that escape it and the quote, as JSON
+ * within a string writes `\"`. Nothing where no quote closes the key, as in `[key] =>`.
+ *
+ * The quote is the last one, as in `"'pin'":` the `'` is part of the name. Of the backslashes before
+ * it, only those escape it that the strings around the JSON write: one string writes `\"`, a string
+ * around that `\\\"`, and so on, 1, 3, 7. The rest are backslashes of the name, written in pairs as
+ * each string writes one, so in `"pin\\":` none escapes the quote.
  */
 function quotedBy(line: Uint8Array, [start, end]: Range): Range | undefined {
-    const quote = line.subarray(start, end).findIndex(isQuote);
-    return quote < 0 ? undefined : [start, start + quote + 1];
+    const quote = start + line.subarray(start, end).findLastIndex(isQuote);
+    if (quote < start) {
+        return undefined;
+    }
+    const next = quote - back(line, isBackslash, quote, start) + 1;
+    // The lowest bit of `next` is one more than the escapes.
+    const escapes = (next & -next) - 1;
+    return [quote - escapes, quote + 1];
 }
 
 /** The value of the key called `name`, from `from` on, unless it means something else. */
