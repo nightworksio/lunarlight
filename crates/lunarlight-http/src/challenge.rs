@@ -240,11 +240,7 @@ impl Reading<'_> {
                 return Err(ChallengeError::TooMany);
             }
             let value = self.value()?;
-            let value = if SHOWN.contains(&name.as_str()) {
-                SecretText::plain(value)
-            } else {
-                SecretText::secret(Secret::new(value))
-            };
+            let value = SecretText::secret_if(value, !SHOWN.contains(&name.as_str()));
             challenge.parameters.push((name, value));
             self.item_ends()?;
             parted = true;

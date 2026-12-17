@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_secret::{Secret, SecretText, Segment};
+use lunarlight_secret::{SecretText, Segment};
 
 use crate::field::{outside, tchar};
 
@@ -477,11 +477,7 @@ pub fn isomorphic_bytes(text: &str) -> Result<Vec<u8>, usize> {
 /// One header from elsewhere, its value held as its name allows.
 fn one_received(name: String, value: String) -> (String, SecretText) {
     let shown = SHOWN.iter().any(|shown| shown.eq_ignore_ascii_case(&name));
-    let value = if shown {
-        SecretText::plain(value)
-    } else {
-        SecretText::secret(Secret::new(value))
-    };
+    let value = SecretText::secret_if(value, !shown);
     (name, value)
 }
 

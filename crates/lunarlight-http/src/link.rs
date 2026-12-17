@@ -538,11 +538,7 @@ impl Reading<'_> {
         } else {
             String::new()
         };
-        let value = if SHOWN.contains(&name.as_str()) {
-            SecretText::plain(value)
-        } else {
-            SecretText::secret(Secret::new(value))
-        };
+        let value = SecretText::secret_if(value, !SHOWN.contains(&name.as_str()));
         Ok((name, value))
     }
 }

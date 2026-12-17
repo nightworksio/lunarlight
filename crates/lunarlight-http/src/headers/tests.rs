@@ -1,3 +1,5 @@
+use lunarlight_secret::Secret;
+
 use super::*;
 use crate::testing::{a_credential, exposed};
 
