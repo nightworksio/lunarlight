@@ -220,7 +220,11 @@ function separated(
     if (unset || (mayBeSentence && isSentence(name, look))) {
         return undefined;
     }
-    const value = valued(line, from, written, { name, setting: isSetting(keys, name) });
+    // The quote that closes a quoted key says how many strings its JSON is written in, and so where
+    // the string ends that all of it is in.
+    const quote = written.as === 'quoted' ? quotedBy(line, [end, closed]) : undefined;
+    const level = quote && quote[1] - quote[0] - 1;
+    const value = valued(line, from, written, { name, setting: isSetting(keys, name), level });
     // A name under a key of the references says where a secret lives.
     if (value === undefined || isNamed(references, name, line.subarray(...value.range))) {
         return undefined;
@@ -237,8 +241,7 @@ function separated(
     if (LITERALS.includes(lossy(text))) {
         return undefined;
     }
-    const quote = value.whole || number.test(text) ? quotedBy(line, [end, closed]) : undefined;
-    return quote === undefined ? found : { ...found, quote };
+    return quote === undefined || !(value.whole || number.test(text)) ? found : { ...found, quote };
 }
 
 /** Where a value is, and whether it is a list or an object that its bracket closes. */
@@ -277,11 +280,15 @@ function valued(
     line: Uint8Array,
     from: number,
     written: Written,
-    { name, setting }: { readonly name: string; readonly setting: boolean },
+    {
+        name,
+        setting,
+        level,
+    }: { readonly name: string; readonly setting: boolean; readonly level: number | undefined },
 ): Value | undefined {
     const value =
         plain(isAuthorization(name) ? authorization(line, from, written) : undefined) ??
-        valueAt(line, from, written);
+        valueAt(line, from, written, level);
     // Asked of a short value only, because what stays is read again by what starts within it. A
     // setting's value goes whatever it says, as the withholder takes it.
     const range = value?.range;
@@ -307,15 +314,21 @@ function isShort([start, end]: Range): boolean {
 
 /**
  * Where the value is from `from` on, which follows a key and its separator, and whether it is a list
- * or an object that its bracket closes.
+ * or an object that its bracket closes. `level` is the escapes of the quote that closes the key,
+ * where one does.
  */
-function valueAt(line: Uint8Array, from: number, written: Written): Value | undefined {
+function valueAt(
+    line: Uint8Array,
+    from: number,
+    written: Written,
+    level: number | undefined,
+): Value | undefined {
     const inQuotes = quoted(line, from);
     if (inQuotes) {
         return plain(inQuotes);
     }
     if (isOpening(line[from]) && (written.as === 'quoted' || nested.test(window(line, from)))) {
-        const [end, whole] = balanced(line, from);
+        const [end, whole] = balanced(line, from, level);
         return { range: [from, end], whole };
     }
     // `token::new()`, `token == other`.

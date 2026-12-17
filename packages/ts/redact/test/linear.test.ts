@@ -34,8 +34,8 @@ vi.mock(import('../src/scan.ts'), async (original): Promise<typeof scanning> => 
             count(from, range?.[1] ?? from);
             return range;
         },
-        balanced: (text, from) => {
-            const found = scan.balanced(text, from);
+        balanced: (text, from, level) => {
+            const found = scan.balanced(text, from, level);
             count(from, found[0]);
             return found;
         },

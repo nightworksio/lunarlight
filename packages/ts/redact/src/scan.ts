@@ -95,9 +95,17 @@ function surrounds(escapes: number, level: number): boolean {
  *
  * One look at each byte and two numbers to remember, so how deep it goes costs nothing. A bracket
  * in a string does not count.
+ *
+ * `level` is how many escapes the quotes of the strings in it have, as the quote of its key says.
+ * Where nothing says, the first quote does, but a list that does not close before the string around
+ * it does has none, and the quote that ends that string would be taken for one.
  */
-export function balanced(text: Uint8Array, from: number): readonly [number, boolean] {
-    const reading: Reading = { depth: 0, escapes: 0, level: undefined, within: undefined };
+export function balanced(
+    text: Uint8Array,
+    from: number,
+    level?: number,
+): readonly [number, boolean] {
+    const reading: Reading = { depth: 0, escapes: 0, level, within: undefined };
     for (const [offset, byte] of text.subarray(from).entries()) {
         const at = from + offset;
         if (isBackslash(byte)) {
