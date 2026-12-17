@@ -157,10 +157,7 @@ fn derived(
 fn bcrypt(cost: u32, salt: &[u8; SALT_LENGTH], password: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
     let rounds = 1_u64.checked_shl(cost).filter(|_| cost <= 31)?;
     let mut key = Zeroizing::new(Vec::with_capacity(MOST_BCRYPT_BYTES));
-    key.extend(password.iter().take(MOST_BCRYPT_BYTES));
-    if key.len() < MOST_BCRYPT_BYTES {
-        key.push(0);
-    }
+    key.extend(password.iter().copied().chain([0]).take(MOST_BCRYPT_BYTES));
     let mut state = Blowfish::bc_init_state();
     state.salted_expand_key(salt, &key);
     for _ in 0..rounds {

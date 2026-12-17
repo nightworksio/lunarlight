@@ -68,6 +68,11 @@ fn what_is_no_form_or_another_variant_is_refused_by_name() {
     let cases = [
         (String::new(), PasswordError::Malformed),
         ("x".repeat(MOST_WRITTEN_BYTES + 1), PasswordError::Malformed),
+        // A text of the most bytes is read on.
+        (
+            format!("$argon2i${}", "x".repeat(MOST_WRITTEN_BYTES - 9)),
+            PasswordError::Unsupported,
+        ),
         (
             format!("$argon2i$v=19$m=64,t=1,p=1${body}"),
             PasswordError::Unsupported,
