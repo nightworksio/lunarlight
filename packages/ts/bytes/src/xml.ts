@@ -304,7 +304,10 @@ function decoded(raw: string, at: number, attribute: boolean): string {
     // starts again after a `&` that found no `;`.
     return raw.replace(/&[^;]*;?|\r\n?|[\n\t]/g, (found: string, place: number) => {
         if (found.startsWith('&')) {
-            return referenced(found.endsWith(';') ? found.slice(1, -1) : '', at + place);
+            if (!found.endsWith(';')) {
+                throw new Refusal('malformed', at + place);
+            }
+            return referenced(found.slice(1, -1), at + place);
         }
         if (attribute) {
             return ' ';
