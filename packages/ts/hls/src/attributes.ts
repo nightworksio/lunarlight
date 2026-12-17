@@ -29,6 +29,39 @@ const NAMING: ReadonlySet<number> = new Set(utf8('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123
 /** The bytes a value with no quotes may not hold, but for the comma that ends it. */
 const UNQUOTABLE: ReadonlySet<number> = new Set(utf8('"\t '));
 
+/** Where a list stops being one: the byte that does not belong where it stands. */
+interface Stop {
+    readonly stop: number;
+}
+
+/** The end of the name that starts at `place`, which is `place` itself where none does. */
+function nameEnd(list: Uint8Array, place: number): number {
+    let at = place;
+    while (NAMING.has(Number(list[at]))) {
+        at += 1;
+    }
+    return at;
+}
+
+/**
+ * The end of the value that starts at `place`, after its closing quote where it is quoted, and
+ * before the comma or the `end` that ends it where it is not; or where the list stops being one.
+ */
+function valueEnd(list: Uint8Array, place: number, end: number): number | Stop {
+    if (list[place] === QUOTE) {
+        const close = list.indexOf(QUOTE, place + 1);
+        return close === -1 ? { stop: place } : close + 1;
+    }
+    let at = place;
+    while (at < end && list[at] !== COMMA) {
+        if (UNQUOTABLE.has(Number(list[at]))) {
+            return { stop: at };
+        }
+        at += 1;
+    }
+    return at === place ? { stop: at } : at;
+}
+
 /**
  * The pairs of the list in `bytes` from `start` up to `end`; or, where it is not a list, the byte
  * where it stops being one.
@@ -39,34 +72,21 @@ export function pairsIn(bytes: Uint8Array, start: number, end: number): Pair[] |
     let place = start;
     for (;;) {
         const named = place;
-        while (NAMING.has(Number(list[place]))) {
-            place += 1;
-        }
+        place = nameEnd(list, place);
         if (place === named || list[place] !== EQUALS) {
             return place;
         }
-        const name: Range = [named, place];
-        place += 1;
-        const valued = place;
-        const quoted = list[place] === QUOTE;
-        if (quoted) {
-            const close = list.indexOf(QUOTE, place + 1);
-            if (close === -1) {
-                return place;
-            }
-            place = close + 1;
-        } else {
-            while (place < end && list[place] !== COMMA) {
-                if (UNQUOTABLE.has(Number(list[place]))) {
-                    return place;
-                }
-                place += 1;
-            }
-            if (place === valued) {
-                return place;
-            }
+        const valued = place + 1;
+        const ended = valueEnd(list, valued, end);
+        if (typeof ended !== 'number') {
+            return ended.stop;
         }
-        pairs.push({ name, value: [valued, place], quoted });
+        pairs.push({
+            name: [named, place],
+            value: [valued, ended],
+            quoted: list[valued] === QUOTE,
+        });
+        place = ended;
         if (place === end) {
             return pairs;
         }

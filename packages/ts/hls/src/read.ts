@@ -64,19 +64,12 @@ function controlAt(bytes: Uint8Array): number {
 }
 
 /**
- * `playlist` read as an HLS playlist, of either kind, within `options`: its bytes, or a text, which
- * is read as its UTF-8.
+ * The text of `bytes`, before a line of it is read: within the limits' bytes, UTF-8 with no byte
+ * order mark, and no control character but where a line may hold one.
  *
- * Every line is a tag, an address, or skipped with its reason. Each address is found, its variables
- * replaced, and resolved against the options' address. Nothing is fetched: an `IMPORT` reads the
- * variables the options hand over.
- *
- * @throws {PlaylistError} where the text passes a limit, is not a playlist as RFC 8216 §4 writes
- * one, or names a variable it cannot have, as its kind says
+ * @throws {PlaylistError} where it is not, as its kind says
  */
-export function read(playlist: Uint8Array | string, options: Options = new Options()): Playlist {
-    const bytes = typeof playlist === 'string' ? utf8(playlist) : playlist;
-    const limits = options.limits();
+function opened(bytes: Uint8Array, limits: Limits): string {
     const most = limits.mostBytes();
     if (bytes.length > most) {
         throw new PlaylistError('too_large', bytes, most, most);
@@ -92,6 +85,24 @@ export function read(playlist: Uint8Array | string, options: Options = new Optio
     if (control >= 0) {
         throw new PlaylistError('control_character', bytes, control);
     }
+    return text;
+}
+
+/**
+ * `playlist` read as an HLS playlist, of either kind, within `options`: its bytes, or a text, which
+ * is read as its UTF-8.
+ *
+ * Every line is a tag, an address, or skipped with its reason. Each address is found, its variables
+ * replaced, and resolved against the options' address. Nothing is fetched: an `IMPORT` reads the
+ * variables the options hand over.
+ *
+ * @throws {PlaylistError} where the text passes a limit, is not a playlist as RFC 8216 §4 writes
+ * one, or names a variable it cannot have, as its kind says
+ */
+export function read(playlist: Uint8Array | string, options: Options = new Options()): Playlist {
+    const bytes = typeof playlist === 'string' ? utf8(playlist) : playlist;
+    const limits = options.limits();
+    const text = opened(bytes, limits);
     const base = options.address()?.expose();
     if (base !== undefined && parts(base).scheme === undefined) {
         throw new PlaylistError('relative_base', bytes, 0);
@@ -264,14 +275,7 @@ class Reader {
         const [at, end] = span;
         const value = valued === undefined ? undefined : this.slice([valued, end]);
         const pairs = this.#pairs(tag, at, valued, end, value);
-        const names = new Set<string>();
-        for (const pair of pairs) {
-            const name = this.slice(pair.name);
-            if (names.has(name)) {
-                throw this.#error('repeated_attribute', pair.name[0]);
-            }
-            names.add(name);
-        }
+        const names = this.#names(pairs);
         if ([...names].some((name) => name.startsWith('REQ-') && !knowsRequired(tag.name, name))) {
             if (tag.name === VARIANT) {
                 this.#openVariant(at, true);
@@ -292,15 +296,9 @@ class Reader {
         const classed = attributes.find((attribute) => attribute.name === 'CLASS')?.value;
         const addressed = addressesOf(tag, classed?.asQuoted());
         for (const [pair, attribute] of read) {
-            if (!addressed.includes(attribute.name)) {
-                continue;
+            if (addressed.includes(attribute.name)) {
+                this.#addressed(line, tag, pair, attribute);
             }
-            const reference = attribute.value.asQuoted();
-            if (reference === undefined) {
-                throw this.#error('unquoted_address', pair.value[0]);
-            }
-            const inside: Range = [pair.value[0] + 1, pair.value[1] - 1];
-            this.#found(line, inside, 'attribute', [tag.name, attribute.name], reference);
         }
         if (tag.name === DEFINE) {
             this.#define(attributes, at);
@@ -309,6 +307,37 @@ class Reader {
             this.#openVariant(at, false);
         }
         this.#tags.push(new Tag(line, span, tag.name, value, attributes));
+    }
+
+    /**
+     * The names of `pairs`, each once.
+     *
+     * @throws {PlaylistError} where a name is repeated
+     */
+    #names(pairs: readonly Pair[]): Set<string> {
+        const names = new Set<string>();
+        for (const pair of pairs) {
+            const name = this.slice(pair.name);
+            if (names.has(name)) {
+                throw this.#error('repeated_attribute', pair.name[0]);
+            }
+            names.add(name);
+        }
+        return names;
+    }
+
+    /**
+     * The address that `attribute` of `tag` on `line` holds, found and kept.
+     *
+     * @throws {PlaylistError} where it is not quoted
+     */
+    #addressed(line: number, tag: Known, pair: Pair, attribute: Attribute): void {
+        const reference = attribute.value.asQuoted();
+        if (reference === undefined) {
+            throw this.#error('unquoted_address', pair.value[0]);
+        }
+        const inside: Range = [pair.value[0] + 1, pair.value[1] - 1];
+        this.#found(line, inside, 'attribute', [tag.name, attribute.name], reference);
     }
 
     /**
