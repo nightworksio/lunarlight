@@ -3490,6 +3490,7 @@ version = "0.0.0"
 dependencies = [
  "js-sys",
  "lunarlight-bridge",
+ "lunarlight-testkit",
  "send_wrapper",
  "serde_json",
  "wasm-bindgen",

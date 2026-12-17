@@ -40,6 +40,8 @@ webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
 lunarlight-bridge.workspace = true
 
 [dev-dependencies]
+# Its test that runs every engine's module through its vectors in Node.
+lunarlight-testkit.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
