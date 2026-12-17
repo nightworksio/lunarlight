@@ -330,8 +330,12 @@ impl<R> Native<R> {
                         .is_some_and(|written| holds(check, point, message, &written)))
                 }
                 Material::Ed25519(point) => Ok(ed25519_holds(point, message, signature)),
-                // ML-DSA, which neither library carries.
-                _ => self.rest.verified(algorithm, key, message, signature),
+                // ML-DSA, which neither library carries, and which is all
+                // that is handed on: a key of another kind is not checked
+                // there.
+                _ => self
+                    .rest
+                    .verified_unmade(algorithm, public, message, signature),
             },
         }
     }
