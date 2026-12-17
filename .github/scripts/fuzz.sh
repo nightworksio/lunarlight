@@ -19,9 +19,15 @@
 # cargo-fuzz.
 #
 # usage: fuzz.sh [<seconds>] [--shard <index>/<count>] [--since <commit>] [--within <seconds>]
-#   --within shares the seconds given among the targets taken, so a change
-#   that reaches most of them ends inside its job's time: each runs for its
-#   share, no longer than <seconds> and no shorter than `fewest`.
+#   --within is a deadline that many seconds after the script starts, which
+#   building the targets counts against. What is left after the build is
+#   shared among the targets not yet run, each time one is to start: each
+#   runs no longer than <seconds> and, where <seconds> is longer, no
+#   shorter than `fewest`. A target is started only where its run, at the
+#   most it can take, ends before the deadline, and each run is held to that
+#   most by `timeout` where the system has it (GNU coreutils; Linux does). A
+#   target the time did not reach is named, and fails nothing: the nightly
+#   run takes every target.
 #   --shard takes the targets whose place in the list, from 0, is index
 #   modulo count. --since takes the targets of what changed since a commit:
 #   a source of a target of its prefix (a module they share among them) or
@@ -32,7 +38,10 @@
 #   fuzz.sh --targets              every target, one to a line
 #   fuzz.sh --changed < paths      the targets the changed paths reach
 #   fuzz.sh --result <status> <kept> < log   what one run came to
-#   fuzz.sh --share <seconds> <within> <count>   each target's seconds
+#   fuzz.sh --plan <left> <targets> <seconds>   the seconds the next of
+#     <targets> targets runs for with <left> seconds to the deadline, or 0
+#     where it cannot start
+#   fuzz.sh --most <seconds>        the most a run of <seconds> can take
 #
 # It reads the repository it is in, or the project FUZZ_ROOT names, as
 # lunarlight-check fuzz names the project it checks, whose targets are in
@@ -45,6 +54,10 @@ slowest=30
 # The fewest seconds a target is run for, however many share the time: less
 # than that is mostly the target starting.
 fewest=10
+# What a run takes beside its seconds of fuzzing: cargo and the target
+# starting, and reading its corpus. Its last input may run `slowest` more
+# before libFuzzer stops it, which is the most a run can take past them.
+startup=10
 
 targets() {
   sed -n 's/^name = "\([a-z0-9_]*\)"$/\1/p' fuzz/Cargo.toml
@@ -81,11 +94,36 @@ changed() {
 
 # The seconds each of `count` targets runs for, where they share `within`
 # seconds and none runs longer than `seconds`.
-share() {
-  local seconds="$1" within="$2" count="$3" each
-  each=$((within / (count > 0 ? count : 1)))
+# The most a run of `seconds` can take, which its outer limit holds it to.
+most() {
+  echo $(($1 + startup + slowest))
+}
+
+# The seconds the next of `count` targets runs for with `left` seconds to
+# the deadline: an even share of what is left once the last run's slowest
+# input is set aside, less what starting it takes, and no more than lets it
+# end by the deadline at the most it can take; no
+# longer than `seconds`, and no shorter than `fewest` unless `seconds` is;
+# and 0 where a run of that, at the most it can take, would end past the
+# deadline. Each target is planned as it starts, so what the ones before it
+# took is counted.
+plan() {
+  local left="$1" count="$2" seconds="$3" each
+  each=$(((left - slowest) / (count > 0 ? count : 1) - startup))
+  each=$((each < left - startup - slowest ? each : left - startup - slowest))
   each=$((each < fewest ? fewest : each))
-  echo $((each < seconds ? each : seconds))
+  each=$((each < seconds ? each : seconds))
+  if [[ "$(most "$each")" -gt "$left" ]]; then
+    echo 0
+  else
+    echo "$each"
+  fi
+}
+
+# Whether `text` is a whole number of seconds, written as bash reads one in
+# base ten: no leading 0, which it would read as octal.
+whole() {
+  [[ "$1" =~ ^(0|[1-9][0-9]*)$ ]]
 }
 
 # What a run of a target came to, from its exit status, how many inputs it
@@ -97,6 +135,8 @@ result() {
   printf '%s\t' "${runs:-0}"
   if [[ "$status" -ne 0 && "$kept" -gt 0 ]]; then
     echo "found an input, which is in fuzz/artifacts"
+  elif [[ "$status" -eq 124 || "$status" -eq 137 ]]; then
+    echo "ran past the most it can take, and was stopped"
   elif [[ "$status" -ne 0 ]]; then
     echo "did not start, or ended with ${status} and kept no input"
   elif [[ -z "$runs" || "$runs" -eq 0 ]]; then
@@ -119,15 +159,19 @@ case "${1:-}" in
     changed
     exit
     ;;
-  --share)
-    share "$2" "$3" "$4"
+  --plan)
+    plan "$2" "$3" "$4"
+    exit
+    ;;
+  --most)
+    most "$2"
     exit
     ;;
   *) ;;
 esac
 
 seconds=60
-if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
+if whole "${1:-}"; then
   seconds="$1"
   shift
 fi
@@ -146,7 +190,7 @@ while [[ "$#" -gt 0 ]]; do
       shift 2
       ;;
     --within)
-      if [[ ! "${2:-}" =~ ^[0-9]+$ ]]; then
+      if ! whole "${2:-}"; then
         echo "fuzz: --within takes a number of seconds" >&2
         exit 2
       fi
@@ -165,10 +209,6 @@ if [[ -z "$(tr -d '[:space:]' <<<"$chosen")" ]]; then
   exit 0
 fi
 
-if [[ -n "$within" ]]; then
-  seconds="$(share "$seconds" "$within" "$(grep -c . <<<"$chosen")")"
-fi
-
 # cargo-fuzz builds for the target it was itself built for unless it is
 # told another, and the release CI installs is built for musl, whose
 # statically linked libc the sanitizer cannot run beside. The targets are
@@ -182,13 +222,17 @@ write_summary() {
   fi
 }
 
-echo "fuzz: building every target"
-if ! cargo +nightly fuzz build --fuzz-dir fuzz --target "$host"; then
-  summary+=("| every chosen target | 0 | 0 | did not build |")
-  write_summary
-  echo "fuzz: the targets did not build, so none was run" >&2
-  exit 1
-fi
+# Only the targets chosen are built: the first builds what they share, and
+# each after it links its own.
+echo "fuzz: building the targets chosen"
+while IFS= read -r target; do
+  if ! cargo +nightly fuzz build --fuzz-dir fuzz --target "$host" "$target"; then
+    summary+=("| \`${target}\` | 0 | 0 | did not build |")
+    write_summary
+    echo "fuzz: ${target} did not build, so none was run" >&2
+    exit 1
+  fi
+done <<<"$chosen"
 
 # How many artifacts a target has left: none where its directory is not yet
 # made, as on a fresh runner, where `find` fails and pipefail would end the
@@ -202,23 +246,48 @@ found() {
   fi
 }
 
+# Each run under an outer limit of the most it can take, where the system
+# has `timeout`; it signals the run's whole process group, the target
+# cargo started included.
+limited() {
+  local each="$1"
+  shift
+  if command -v timeout >/dev/null; then
+    timeout --kill-after=5 "$(most "$each")" "$@"
+  else
+    "$@"
+  fi
+}
+
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 failed=()
+unreached=()
+count="$(grep -c . <<<"$chosen")"
 while IFS= read -r target; do
-  options=("-max_total_time=${seconds}" "-timeout=${slowest}")
+  each="$seconds"
+  if [[ -n "$within" ]]; then
+    each="$(plan "$((within - SECONDS))" "$count" "$seconds")"
+  fi
+  count=$((count - 1))
+  if [[ "$each" -eq 0 ]]; then
+    unreached+=("$target")
+    summary+=("| \`${target}\` | 0 | 0 | not run: the time ran out |")
+    continue
+  fi
+  options=("-max_total_time=${each}" "-timeout=${slowest}")
   dictionary="fuzz/${target%%_*}.dict"
   if [[ -f "$dictionary" ]]; then
     options+=("-dict=${dictionary}")
   fi
   before="$(found "$target")"
-  echo "fuzz: ${target} for ${seconds} s"
+  echo "fuzz: ${target} for ${each} s"
   status=0
-  cargo +nightly fuzz run --fuzz-dir fuzz --target "$host" "$target" -- "${options[@]}" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
+  limited "$each" cargo +nightly fuzz run --fuzz-dir fuzz --target "$host" "$target" -- "${options[@]}" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
   after="$(found "$target")"
   answer="$(result "$status" "$((after - before))" < "$log")"
   runs="${answer%%$'\t'*}" said="${answer#*$'\t'}"
-  summary+=("| \`${target}\` | ${seconds} | ${runs} | ${said} |")
+  summary+=("| \`${target}\` | ${each} | ${runs} | ${said} |")
   if [[ "$said" != held ]]; then
     echo "::error::fuzz: ${target} ${said}"
     failed+=("$target")
@@ -226,6 +295,9 @@ while IFS= read -r target; do
 done <<<"$chosen"
 write_summary
 
+if [[ "${#unreached[@]}" -gt 0 ]]; then
+  echo "::warning::fuzz: the time ran out before ${#unreached[@]} target(s): ${unreached[*]}"
+fi
 if [[ "${#failed[@]}" -gt 0 ]]; then
   echo "fuzz: these targets failed:" >&2
   printf '  %s\n' "${failed[@]}" >&2

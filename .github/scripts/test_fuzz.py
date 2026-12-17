@@ -136,33 +136,85 @@ class Result(unittest.TestCase):
         self.assertTrue(said.startswith("did not start"))
 
 
-def share(seconds: int, within: int, count: int) -> int:
-    run = subprocess.run(["bash", str(SCRIPT), "--share", str(seconds), str(within), str(count)],
-                         capture_output=True, text=True, check=True)
-    return int(run.stdout)
+def asked(*arguments: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", str(SCRIPT), *arguments], capture_output=True, text=True, check=False)
 
 
-class Share(unittest.TestCase):
+def plan(left: int, count: int, seconds: int) -> int:
+    return int(asked("--plan", str(left), str(count), str(seconds)).stdout)
+
+
+def most(seconds: int) -> int:
+    return int(asked("--most", str(seconds)).stdout)
+
+
+class Deadline(unittest.TestCase):
     def test_targets_that_fit_run_for_the_seconds_given(self):
-        self.assertEqual(share(60, 2100, 20), 60)
+        self.assertEqual(plan(2000, 10, 60), 60)
 
-    def test_targets_that_do_not_fit_share_the_time(self):
-        self.assertEqual(share(60, 2100, 58), 36)
+    def test_targets_that_do_not_fit_share_what_is_left(self):
+        self.assertLess(plan(2000, 58, 60), 60)
+        self.assertGreaterEqual(plan(2000, 58, 60), 10)
 
-    def test_no_target_runs_shorter_than_the_fewest_seconds(self):
-        self.assertEqual(share(60, 2100, 300), 10)
+    def test_no_target_runs_shorter_than_the_fewest_seconds_unless_it_is_asked_to(self):
+        self.assertEqual(plan(60, 3, 60), 10)
+        self.assertEqual(plan(100, 1, 5), 5)
 
-    def test_a_push_s_run_ends_inside_its_job_with_every_target_reached(self):
-        """fuzz.yml's run of a push's targets, at most the job's hour less
-        the time to build them, however many targets the push reaches."""
-        workflow = (ROOT / ".github/workflows/fuzz.yml").read_text()
-        jobs = workflow.split("\n  changed:\n", 1)[1]
-        hour = int(re.search(r"timeout-minutes: (\d+)", jobs).group(1)) * 60
-        seconds, within = map(int, re.search(r"fuzz\.sh (\d+) --since \"\$BASE\" --within (\d+)", jobs).groups())
+    def test_a_target_whose_longest_run_would_end_past_the_deadline_does_not_start(self):
+        for left in range(0, 120):
+            with self.subTest(left=left):
+                each = plan(left, 1, 60)
+                self.assertTrue(each == 0 or most(each) <= left)
+        self.assertGreater(plan(most(10), 1, 60), 0)
+        self.assertEqual(plan(most(10) - 1, 1, 60), 0)
+
+    @staticmethod
+    def ran(within: int, build: int, targets: int, took) -> tuple[int, int]:
+        """How many of `targets` start after a build of `build` seconds,
+        each planned as it starts and taking what `took` says of its
+        seconds, and how many seconds are left to the deadline."""
+        left, ran = within - build, 0
+        for remaining in range(targets, 0, -1):
+            each = plan(left, remaining, 60)
+            if each:
+                left -= took(each)
+                ran += 1
+        return ran, left
+
+    def test_every_run_at_its_longest_ends_by_the_deadline_however_long_the_build_took(self):
+        """Each run taking the most it can, which its outer limit holds it
+        to: its last input as slow as libFuzzer lets one be."""
         targets = len(fuzz("--targets"))
-        # Each target's run starts, and ends, beside its seconds of fuzzing.
-        self.assertLessEqual(share(seconds, within, targets) * targets + 5 * targets, hour - 15 * 60)
+        for build in (0, 300, 1200, 2400, 2690):
+            with self.subTest(build=build):
+                self.assertGreaterEqual(self.ran(2700, build, targets, most)[1], 0)
 
+    def test_every_target_runs_where_each_starts_as_quickly_as_it_is_planned_to(self):
+        targets = len(fuzz("--targets"))
+        start = 10  # fuzz.sh's `startup`, what it plans a start to take
+        for build in (0, 300, 900):
+            with self.subTest(build=build):
+                ran, left = self.ran(2700, build, targets, lambda each: each + start)
+                self.assertEqual(ran, targets)
+                self.assertGreaterEqual(left, 0)
+
+    def test_a_push_s_run_is_given_less_than_its_job_s_hour(self):
+        """The deadline counts the build and every run, and the job's
+        other steps, the toolchain, the caches and cargo-fuzz, take the
+        rest of the hour."""
+        workflow = (ROOT / ".github/workflows/fuzz.yml").read_text()
+        job = workflow.split("\n  changed:\n", 1)[1]
+        hour = int(re.search(r"timeout-minutes: (\d+)", job).group(1)) * 60
+        within = int(re.search(r'fuzz\.sh \d+ --since "\$BASE" --within (\d+)', job).group(1))
+        self.assertLessEqual(within, hour - 15 * 60)
+
+    def test_a_number_of_seconds_is_written_in_base_ten(self):
+        self.assertEqual((asked("--within", "08").returncode, asked("--within", "08").stderr),
+                         (2, "fuzz: --within takes a number of seconds\n"))
+        run = asked("08")
+        self.assertEqual(run.returncode, 2)
+        self.assertNotIn("octal", run.stderr)
+        self.assertNotIn("value too great", run.stderr)
 
 if __name__ == "__main__":
     unittest.main()
