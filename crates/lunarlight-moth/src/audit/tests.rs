@@ -153,7 +153,11 @@ fn a_clock_before_the_epoch_or_random_bytes_not_drawn_write_nothing() {
     let (audit, clock) = log(&kv, FakeRandom::of([]));
     let error = ready(audit.record("u", "a", "t")).unwrap_err();
     assert_eq!(error.kind(), "undrawn");
-    assert!(error.source().is_some());
+    let fault = error.source().unwrap().to_string();
+    assert_eq!(
+        error.to_string(),
+        format!("no random bytes were drawn for the audit entry's key: {fault}")
+    );
     clock.set("1969-12-31T23:59:59Z".parse().unwrap());
     let error = ready(audit.record("u", "a", "t")).unwrap_err();
     assert_eq!((error.kind(), error.field()), ("clock", None));
