@@ -6,34 +6,42 @@ that answers them. The shapes of `input` and `expect` are written at the
 head of `crates/lunarlight-chat/tests/vectors.rs`.
 
 `post/<vendor>/…` cuts a post and writes the request for each of its
-messages, each with the ids the vendor answered the messages before it
-with; `answer/<vendor>/…` reads one answer. `act/<vendor>/…` writes the
-request that edits, deletes, pins or unpins a message posted, and
-`done/<vendor>/…` reads its answer, where a message already as asked is
-done; `pins/<vendor>/…` reads and writes a Matrix room's pinned events.
+messages, each with the ids the vendor answered the messages before it with;
+`answer/<vendor>/…` reads one answer. `act/<vendor>/…` writes the request
+that edits, deletes, pins or unpins a message posted, and `done/<vendor>/…`
+reads its answer, where a message already as asked is done;
+`pins/<vendor>/…` reads and writes a Matrix room's pinned events.
+
 `whoami/<vendor>/…` asks who a target posts as, and `history/<vendor>/…`
 asks for a page of the channel's history and reads the account's own
-messages on it, each with the marker a post carried. `interaction/<vendor>/…`
-checks a command or a press a chat sends in as `lunarlight-webhook` checks
-a delivery, reads it and writes the body it is answered with at once, and
-`reply/<vendor>/…` writes the requests its answer is. `call/<vendor>/…`
-is each request past these, its `input` naming its `call`, as the head of
-the module of `crates/lunarlight-chat/tests/vectors/` that answers it
-says: `permalink` asks Slack for the link to a message posted; `message`,
-`replies`, `pinned`, `conversation` and `permissions` read back a message,
-the replies in its thread, a channel's pins or a forum's pinned posts, what
-a Slack channel is, and what a Discord bot may do in its channel;
+messages on it, each with the marker a post carried.
+
+`interaction/<vendor>/…` checks a command or a press a chat sends in as
+`lunarlight-webhook` checks a delivery, reads it and writes the body it is
+answered with at once, and `reply/<vendor>/…` writes the requests its answer
+is.
+
+`call/<vendor>/…` is each request past these, its `input` naming its `call`,
+as the head of the module of `crates/lunarlight-chat/tests/vectors/` that
+answers it says. `permalink` asks Slack for the link to a message posted.
+
+`message`, `replies`, `pinned`, `conversation` and `permissions` read back a
+message, the replies in its thread, a channel's pins or a forum's pinned
+posts, what a Slack channel is, and what a Discord bot may do in its
+channel.
+
 `crosspost` and `thread` act on a Discord message and its thread, `note`
 says one line about a message posted, and `commands` and `role` register a
-Discord application's commands and act on a server's roles; `callback`,
+Discord application's commands and act on a server's roles. `callback`,
 `completed` and `refusal` answer an interaction at once, and `sync` and
-`read_sync` read a Matrix room through the bot's own sync. A case named
-`documented-…`, or `published-…`, is
-the example the vendor's own page gives. The others are the answers the
-vendors were seen to give, and posts that hold each limit, written so that
-a small text crosses it where the case lowers the vendor's own bound.
-Where a vendor changes what it takes or answers, its page is the source of
-truth, and the vectors and every implementation follow it together.
+`read_sync` read a Matrix room through the bot's own sync.
+
+A case named `documented-…`, or `published-…`, is the example the vendor's
+own page gives. The others are the answers the vendors were seen to give,
+and posts that hold each limit, written so that a small text crosses it
+where the case lowers the vendor's own bound. Where a vendor changes what it
+takes or answers, its page is the source of truth, and the vectors and every
+implementation follow it together.
 
 | Vendor | What | Where the vendor documents it |
 |--------|------|-------------------------------|
