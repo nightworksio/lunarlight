@@ -18,7 +18,10 @@
 # It needs the nightly toolchain, which the sanitizer's flags ask for, and
 # cargo-fuzz.
 #
-# usage: fuzz.sh [<seconds>] [--shard <index>/<count>] [--since <commit>]
+# usage: fuzz.sh [<seconds>] [--shard <index>/<count>] [--since <commit>] [--within <seconds>]
+#   --within shares the seconds given among the targets taken, so a change
+#   that reaches most of them ends inside its job's time: each runs for its
+#   share, no longer than <seconds> and no shorter than `fewest`.
 #   --shard takes the targets whose place in the list, from 0, is index
 #   modulo count. --since takes the targets of what changed since a commit:
 #   a source of a target of its prefix (a module they share among them) or
@@ -29,6 +32,7 @@
 #   fuzz.sh --targets              every target, one to a line
 #   fuzz.sh --changed < paths      the targets the changed paths reach
 #   fuzz.sh --result <status> <kept> < log   what one run came to
+#   fuzz.sh --share <seconds> <within> <count>   each target's seconds
 #
 # It reads the repository it is in, or the project FUZZ_ROOT names, as
 # lunarlight-check fuzz names the project it checks, whose targets are in
@@ -38,6 +42,9 @@ set -euo pipefail
 cd "${FUZZ_ROOT:-$(dirname "$0")/../..}"
 
 slowest=30
+# The fewest seconds a target is run for, however many share the time: less
+# than that is mostly the target starting.
+fewest=10
 
 targets() {
   sed -n 's/^name = "\([a-z0-9_]*\)"$/\1/p' fuzz/Cargo.toml
@@ -72,6 +79,15 @@ changed() {
   done < <(targets)
 }
 
+# The seconds each of `count` targets runs for, where they share `within`
+# seconds and none runs longer than `seconds`.
+share() {
+  local seconds="$1" within="$2" count="$3" each
+  each=$((within / (count > 0 ? count : 1)))
+  each=$((each < fewest ? fewest : each))
+  echo $((each < seconds ? each : seconds))
+}
+
 # What a run of a target came to, from its exit status, how many inputs it
 # kept in fuzz/artifacts, and its log on stdin: the runs libFuzzer says it
 # made, a tab, and `held` or why it did not.
@@ -103,6 +119,10 @@ case "${1:-}" in
     changed
     exit
     ;;
+  --share)
+    share "$2" "$3" "$4"
+    exit
+    ;;
   *) ;;
 esac
 
@@ -112,6 +132,7 @@ if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
   shift
 fi
 chosen="$(targets)"
+within=""
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
     --shard)
@@ -124,6 +145,14 @@ while [[ "$#" -gt 0 ]]; do
       chosen="$(grep -xF -f <(printf '%s\n' "$reached") <<<"$chosen" || true)"
       shift 2
       ;;
+    --within)
+      if [[ ! "${2:-}" =~ ^[0-9]+$ ]]; then
+        echo "fuzz: --within takes a number of seconds" >&2
+        exit 2
+      fi
+      within="$2"
+      shift 2
+      ;;
     *)
       echo "fuzz: there is no option $1" >&2
       exit 2
@@ -134,6 +163,10 @@ done
 if [[ -z "$(tr -d '[:space:]' <<<"$chosen")" ]]; then
   echo "fuzz: no target was chosen, so nothing was run"
   exit 0
+fi
+
+if [[ -n "$within" ]]; then
+  seconds="$(share "$seconds" "$within" "$(grep -c . <<<"$chosen")")"
 fi
 
 # cargo-fuzz builds for the target it was itself built for unless it is

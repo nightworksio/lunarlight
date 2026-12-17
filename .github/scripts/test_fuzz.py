@@ -136,5 +136,33 @@ class Result(unittest.TestCase):
         self.assertTrue(said.startswith("did not start"))
 
 
+def share(seconds: int, within: int, count: int) -> int:
+    run = subprocess.run(["bash", str(SCRIPT), "--share", str(seconds), str(within), str(count)],
+                         capture_output=True, text=True, check=True)
+    return int(run.stdout)
+
+
+class Share(unittest.TestCase):
+    def test_targets_that_fit_run_for_the_seconds_given(self):
+        self.assertEqual(share(60, 2100, 20), 60)
+
+    def test_targets_that_do_not_fit_share_the_time(self):
+        self.assertEqual(share(60, 2100, 58), 36)
+
+    def test_no_target_runs_shorter_than_the_fewest_seconds(self):
+        self.assertEqual(share(60, 2100, 300), 10)
+
+    def test_a_push_s_run_ends_inside_its_job_with_every_target_reached(self):
+        """fuzz.yml's run of a push's targets, at most the job's hour less
+        the time to build them, however many targets the push reaches."""
+        workflow = (ROOT / ".github/workflows/fuzz.yml").read_text()
+        jobs = workflow.split("\n  changed:\n", 1)[1]
+        hour = int(re.search(r"timeout-minutes: (\d+)", jobs).group(1)) * 60
+        seconds, within = map(int, re.search(r"fuzz\.sh (\d+) --since \"\$BASE\" --within (\d+)", jobs).groups())
+        targets = len(fuzz("--targets"))
+        # Each target's run starts, and ends, beside its seconds of fuzzing.
+        self.assertLessEqual(share(seconds, within, targets) * targets + 5 * targets, hour - 15 * 60)
+
+
 if __name__ == "__main__":
     unittest.main()

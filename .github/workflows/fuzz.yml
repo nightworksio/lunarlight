@@ -74,7 +74,9 @@ jobs:
 
   # The targets a push reaches (fuzz.sh names the rule), against the commit
   # main was at before it, or its parent where that is not in the history,
-  # as after a forced push. A push that reaches none builds nothing.
+  # as after a forced push. A push that reaches none builds nothing. They
+  # share 35 minutes, a minute each at most, so a batch that reaches most
+  # of them ends inside the job's hour with time left to build them.
   changed:
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
@@ -117,7 +119,7 @@ jobs:
       - if: steps.reached.outputs.any == 'yes'
         env:
           BASE: ${{ steps.reached.outputs.base }}
-        run: .github/scripts/fuzz.sh 60 --since "$BASE"
+        run: .github/scripts/fuzz.sh 60 --since "$BASE" --within 2100
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
