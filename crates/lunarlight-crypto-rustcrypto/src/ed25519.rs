@@ -26,8 +26,15 @@ pub(crate) fn holds(key: &[u8; ED25519_LENGTH], message: &[u8], signature: &[u8]
     let Ok(signature) = <&[u8; SIGNATURE_LENGTH]>::try_from(signature) else {
         return false;
     };
-    let point = signature.get(..ED25519_LENGTH);
-    if ed25519_weak(key) || point.is_none_or(ed25519_weak) {
+    // The library refuses a weak point of the signature itself, and a weak
+    // key too, but one written with a coordinate that is not reduced, which
+    // no one can sign for without its discrete logarithm. The answer is the
+    // same whichever of the two is weak, so both are refused in one check.
+    let points = [Some(key.as_slice()), signature.get(..ED25519_LENGTH)];
+    if points
+        .into_iter()
+        .any(|point| point.is_none_or(ed25519_weak))
+    {
         return false;
     }
     VerifyingKey::from_bytes(key).is_ok_and(|key| {
