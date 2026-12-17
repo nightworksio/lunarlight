@@ -39,7 +39,7 @@ impl Options {
     /// # Errors
     ///
     /// A `TypeError` where one of `iris` is not a string.
-    pub fn vocabularies(&self, iris: &ZendHashTable) -> PhpResult<Self> {
+    pub fn vocabularies(&self, iris: &ZendHashTable) -> Result<Self, PhpException> {
         let iris: Option<Vec<String>> = iris
             .values()
             .map(|iri| iri.str().map(str::to_owned))

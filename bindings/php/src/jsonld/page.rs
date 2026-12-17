@@ -307,7 +307,7 @@ impl Page {
     /// An `Error` where `json` refuses a block for a reason PHP has no case
     /// for, as `JsonError` makes one, which no build of the extension's own
     /// crate does.
-    pub fn skipped(&self) -> PhpResult<Vec<Skipped>> {
+    pub fn skipped(&self) -> Result<Vec<Skipped>, PhpException> {
         let skipped = self.data().skipped.iter().map(|(block, error)| {
             JsonError::read(error).map(|refusal| Skipped {
                 block: *block,

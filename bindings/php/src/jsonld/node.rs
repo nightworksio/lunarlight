@@ -89,7 +89,7 @@ impl Node {
     /// # Errors
     ///
     /// None in practice: memory for the array.
-    pub fn path(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn path(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut path = ZendHashTable::new();
         for step in &self.path {
             match step {

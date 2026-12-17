@@ -51,7 +51,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below 0.
-    pub fn page_bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn page_bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.page_bytes(limit(bytes)?)))
     }
 
@@ -62,7 +62,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `depth` is below 0.
-    pub fn html_depth(&self, depth: i64) -> PhpResult<Self> {
+    pub fn html_depth(&self, depth: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.html_depth(limit(depth)?)))
     }
 
@@ -73,7 +73,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `depth` is below 0.
-    pub fn depth(&self, depth: i64) -> PhpResult<Self> {
+    pub fn depth(&self, depth: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.depth(limit(depth)?)))
     }
 

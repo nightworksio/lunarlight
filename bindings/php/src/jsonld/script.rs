@@ -31,7 +31,7 @@ impl Script {
     /// were. No trace shows `json`, which may say what a page tells no one
     /// else.
     #[php(sensitive(json))]
-    pub fn text(json: &str, limits: Option<&Limits>) -> PhpResult<String> {
+    pub fn text(json: &str, limits: Option<&Limits>) -> Result<String, PhpException> {
         let limits = Limits::or_own(limits);
         lunarlight_jsonld::script_text(json, limits).map_err(JsonError::thrown)
     }
@@ -43,7 +43,7 @@ impl Script {
     ///
     /// A `JsonError`, as `text()` throws one. No trace shows `json`.
     #[php(sensitive(json))]
-    pub fn element(json: &str, limits: Option<&Limits>) -> PhpResult<String> {
+    pub fn element(json: &str, limits: Option<&Limits>) -> Result<String, PhpException> {
         let limits = Limits::or_own(limits);
         lunarlight_jsonld::script(json, limits).map_err(JsonError::thrown)
     }

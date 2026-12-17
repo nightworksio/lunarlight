@@ -95,7 +95,7 @@ impl DurationError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for DurationError {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.refusal, code))
     }
 }
@@ -121,7 +121,7 @@ impl Duration {
     ///
     /// A `ValueError` where `seconds` is below 0, or `nanoseconds` is not
     /// from 0 to 999 999 999.
-    pub fn __construct(seconds: i64, nanoseconds: Option<i64>) -> PhpResult<Self> {
+    pub fn __construct(seconds: i64, nanoseconds: Option<i64>) -> Result<Self, PhpException> {
         let below = failure::value_error(format!("seconds are a count from 0, not {seconds}"));
         let seconds = u64::try_from(seconds).or(Err(below))?;
         let nanoseconds = nanoseconds.unwrap_or(0);
@@ -150,7 +150,7 @@ impl Duration {
     /// `MOST_SECONDS`. No trace shows `text`, which may be anything a
     /// caller was handed.
     #[php(sensitive(text))]
-    pub fn read(text: &str) -> PhpResult<Self> {
+    pub fn read(text: &str) -> Result<Self, PhpException> {
         lunarlight_jsonld::read_duration(text)
             .map(Self)
             .map_err(DurationError::thrown)
