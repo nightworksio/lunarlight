@@ -190,7 +190,12 @@ impl Drop for Inside {
 /// written into `failure`, where the host hands one. A panic is caught here,
 /// at the boundary it cannot cross, and told as a [`FAULT`], and the
 /// library's hook writes nothing of it.
-pub(crate) fn called(
+///
+/// Every function of the library is called through it. It is public so a
+/// crate that adds a C function of its own keeps the same boundary, and so
+/// a test of its own binary can panic inside a call, where the hook it is
+/// told of panics through is in place before the library's wraps it.
+pub fn called(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
     work: impl FnOnce() -> Result<LunarlightStatus, Failure>,
 ) -> LunarlightStatus {

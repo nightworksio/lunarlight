@@ -111,7 +111,7 @@ PY
 miri() {
   rustup toolchain install nightly --profile minimal --component miri
   cargo +nightly miri setup
-  cargo +nightly miri test --locked -p lunarlight-c --lib --test calls
+  cargo +nightly miri test --locked -p lunarlight-c --lib --test calls --test panic_hook
 }
 
 steps=("$@")

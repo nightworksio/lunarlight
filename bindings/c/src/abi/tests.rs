@@ -37,30 +37,20 @@ fn a_panic_is_told_as_a_fault_and_goes_no_further() {
 }
 
 #[test]
-fn a_panic_beside_the_library_reaches_the_hook_it_would_without_it() {
+fn a_quiet_hook_hands_on_every_panic_but_one_inside_a_call() {
     thread_local! {
         /// How many panics of this thread the test's hook was told of.
         static TOLD: Cell<usize> = const { Cell::new(0) };
     }
-    assert_eq!(
-        called(None, || Ok(LunarlightStatus::Done)),
-        LunarlightStatus::Done
-    );
-    assert!(
-        HOOKED.is_completed(),
-        "a call puts the library's hook in place"
-    );
-    // The tests run beside each other, so another may have put the
-    // library's hook in place before this one could put its own under it.
-    // The test's hook is wrapped as the library wraps the hook before its
-    // own, which holds whichever came first.
+    // The tests run beside each other, and the hook is the process's, so
+    // the hook in place is kept under the one counted here. That the
+    // library puts its own hook in place over the one before it is held by
+    // `tests/panic_hook.rs`, a binary of its own whose one test orders it.
     let earlier = panic::take_hook();
     panic::set_hook(quiet(Box::new(move |info| {
         TOLD.with(|told| told.set(told.get().saturating_add(1)));
         earlier(info);
     })));
-    // A panic inside a call, whose payload may quote what the call was
-    // lent, reaches no hook the library's wraps.
     assert_eq!(called(None, || panic!("hunter2")), LunarlightStatus::Failed);
     assert_eq!(TOLD.with(Cell::get), 0);
     assert!(panic::catch_unwind(|| panic!("beside the library")).is_err());

@@ -160,6 +160,10 @@
 //! that is not UTF-8, and each buffer, failure and handle freed. Miri runs
 //! those tests and the crate's own in CI, where it finds undefined
 //! behaviour in what the unsafe blocks read and free.
+//!
+//! `tests/panic_hook` holds the library's panic hook in a binary of its
+//! own, whose one test is all that sets the process's hook. Miri runs it
+//! too.
 
 #![deny(clippy::arithmetic_side_effects)]
 
