@@ -1108,6 +1108,19 @@ enum LunarlightStatus lunarlight_redact_spellings(const uint8_t *value,
                                                   struct LunarlightBuffer *out,
                                                   struct LunarlightFailure *failure);
 
+// Whether the bytes at `name` are plainly the name of a secret and no
+// secret, one a redactor leaves as a reference: words of capitals, each with
+// digits after it or none, or of digits alone, joined by `_`, beginning with
+// a capital. Bytes that are not UTF-8 are none.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redact_is_reference(const uint8_t *name,
+                                                     size_t name_len,
+                                                     bool *out,
+                                                     struct LunarlightFailure *failure);
+
 // The refusal of the kind named at `kind` about what the JSON at `about`
 // describes, as the engine tells it, written into `refusal`, for a host
 // that makes one itself.

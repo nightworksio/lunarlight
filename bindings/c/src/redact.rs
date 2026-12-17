@@ -18,7 +18,7 @@ use lunarlight_bridge::redact::{self, Alike, Redactor, Stream};
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed, held,
-    numbers, place, refused, secrets, text,
+    numbers, place, refused, secrets, text, told,
 };
 use crate::secret::LunarlightSecrets;
 
@@ -368,6 +368,29 @@ pub unsafe extern "C" fn lunarlight_redact_spellings(
         // SAFETY: the caller lends `value_len` bytes at `value`.
         let value = unsafe { text(value, value_len) }?;
         Ok(answered(out, redact::spellings(value, either_case)))
+    })
+}
+
+/// Whether the bytes at `name` are plainly the name of a secret and no
+/// secret, one a redactor leaves as a reference: words of capitals, each with
+/// digits after it or none, or of digits alone, joined by `_`, beginning with
+/// a capital. Bytes that are not UTF-8 are none.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redact_is_reference(
+    name: *const u8,
+    name_len: usize,
+    out: Option<&mut MaybeUninit<bool>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        // SAFETY: the caller lends `name_len` bytes at `name`.
+        let name = unsafe { bytes(name, name_len) }?;
+        Ok(told(out, redact::is_reference(name)))
     })
 }
 

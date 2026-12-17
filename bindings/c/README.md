@@ -37,8 +37,8 @@ Each component is behind a feature of its name, as in the bridge:
   and how long a retry waits;
 - `redact`: a redactor made from rules, its text, a batch of texts, a
   value and a stream, and the values learned while the process runs,
-  the gate, the spellings of a value and the matching by shape beside
-  it;
+  the gate, the spellings of a value, the matching by shape and whether
+  a name is one left as a reference beside it;
 - `statement`: detecting and reading a bank's export, and its
   self-check;
 - `trace`: a span's context read from a request and carried on, and a
