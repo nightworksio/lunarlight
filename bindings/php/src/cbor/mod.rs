@@ -84,7 +84,7 @@ impl Limits {
         bytes: Option<i64>,
         depth: Option<i64>,
         items: Option<i64>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let limits = lunarlight_cbor::Limits::new();
         let limits = match bytes {
             Some(bytes) => limits.bytes(limit(bytes)?),
@@ -106,7 +106,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where it is below zero.
-    pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
@@ -117,7 +117,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where it is below zero.
-    pub fn depth(&self, depth: i64) -> PhpResult<Self> {
+    pub fn depth(&self, depth: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.depth(limit(depth)?)))
     }
 
@@ -127,7 +127,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where it is below zero.
-    pub fn items(&self, items: i64) -> PhpResult<Self> {
+    pub fn items(&self, items: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.items(limit(items)?)))
     }
 
@@ -165,7 +165,7 @@ impl Document {
     /// A `CborError` that says why the bytes are not one item in canonical
     /// form within `limits`, `Reason::Trailing` where something follows it.
     #[php(sensitive(bytes))]
-    pub fn read(bytes: BinarySlice<u8>, limits: Option<&Limits>) -> PhpResult<Self> {
+    pub fn read(bytes: BinarySlice<u8>, limits: Option<&Limits>) -> Result<Self, PhpException> {
         let bytes: &[u8] = bytes.into();
         let limits = limits.map_or_else(lunarlight_cbor::Limits::new, |limits| limits.0);
         Self::of(bytes, lunarlight_cbor::Document::read(bytes, limits))
@@ -179,7 +179,10 @@ impl Document {
     /// A `CborError` that says why the bytes do not begin with an item in
     /// canonical form within `limits`.
     #[php(sensitive(bytes))]
-    pub fn read_prefix(bytes: BinarySlice<u8>, limits: Option<&Limits>) -> PhpResult<Self> {
+    pub fn read_prefix(
+        bytes: BinarySlice<u8>,
+        limits: Option<&Limits>,
+    ) -> Result<Self, PhpException> {
         let bytes: &[u8] = bytes.into();
         let limits = limits.map_or_else(lunarlight_cbor::Limits::new, |limits| limits.0);
         Self::of(bytes, lunarlight_cbor::Document::read_prefix(bytes, limits))
@@ -202,7 +205,7 @@ impl Document {
     fn of(
         bytes: &[u8],
         read: Result<lunarlight_cbor::Document<'_>, lunarlight_cbor::Error>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let document = read.map_err(CborError::thrown)?;
         Ok(Self {
             tree: Arc::new(item::Tree::of(bytes, &document)),
