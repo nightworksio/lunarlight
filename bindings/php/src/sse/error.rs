@@ -139,7 +139,7 @@ impl SseError {
 #[cfg(feature = "problem")]
 #[php_impl_interface]
 impl Explain for SseError {
-    fn explain(&self, code: &Code) -> PhpResult<Problem> {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
         Ok(explained(&self.error(), code))
     }
 }

@@ -36,7 +36,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `line` is below 0.
-    pub fn line(&self, line: i64) -> PhpResult<Self> {
+    pub fn line(&self, line: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.line(limit(line)?)))
     }
 
@@ -46,7 +46,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `event` is below 0.
-    pub fn event(&self, event: i64) -> PhpResult<Self> {
+    pub fn event(&self, event: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.event(limit(event)?)))
     }
 
@@ -56,7 +56,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `held` is below 0.
-    pub fn held(&self, held: i64) -> PhpResult<Self> {
+    pub fn held(&self, held: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.held(limit(held)?)))
     }
 
@@ -167,7 +167,7 @@ impl Parser {
     /// `beforeRefusal()`, and nothing after it is read: each later call
     /// throws the same refusal.
     #[php(sensitive(chunk))]
-    pub fn feed(&mut self, chunk: BinarySlice<u8>) -> PhpResult<Vec<Event>> {
+    pub fn feed(&mut self, chunk: BinarySlice<u8>) -> Result<Vec<Event>, PhpException> {
         let mut events = Vec::new();
         let fed = self.parser.feed(chunk.into(), &mut events);
         let events = events.iter().map(Event::of).collect();

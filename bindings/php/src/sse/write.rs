@@ -62,7 +62,7 @@ impl Frame {
     ///
     /// An `SseError` where `id` holds a line break or NUL.
     #[php(sensitive(id))]
-    pub fn id(&self, id: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn id(&self, id: BinarySlice<u8>) -> Result<Self, PhpException> {
         let framed = self.0.clone().id(&text(id.into()));
         framed.map(Self).map_err(SseError::thrown)
     }
@@ -73,7 +73,7 @@ impl Frame {
     /// # Errors
     ///
     /// An `SseError` where `name` holds a line break.
-    pub fn name(&self, name: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn name(&self, name: BinarySlice<u8>) -> Result<Self, PhpException> {
         let framed = self.0.clone().name(&text(name.into()));
         framed.map(Self).map_err(SseError::thrown)
     }
@@ -85,7 +85,7 @@ impl Frame {
     ///
     /// A `ValueError` where it is below 0, and an `SseError` where it is
     /// longer than `Reconnect::MOST_RETRY`, which a reader ignores.
-    pub fn retry(&self, milliseconds: i64) -> PhpResult<Self> {
+    pub fn retry(&self, milliseconds: i64) -> Result<Self, PhpException> {
         let framed = self.0.clone().retry(wait(milliseconds)?);
         framed.map(Self).map_err(SseError::thrown)
     }

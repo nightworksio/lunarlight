@@ -43,7 +43,7 @@ impl Reconnect {
     /// stream can set an id to, or anything else a `Last-Event-ID` header
     /// cannot carry.
     #[php(sensitive(id))]
-    pub fn resuming(id: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn resuming(id: BinarySlice<u8>) -> Result<Self, PhpException> {
         lunarlight_sse::Reconnect::resuming(&text(id.into()))
             .map(Self)
             .map_err(SseError::thrown)
@@ -56,7 +56,7 @@ impl Reconnect {
     ///
     /// A `ValueError` where it is below 0, and an `SseError` where it is
     /// longer than `MOST_RETRY`, which no stream can ask for.
-    pub fn with_retry(&self, milliseconds: i64) -> PhpResult<Self> {
+    pub fn with_retry(&self, milliseconds: i64) -> Result<Self, PhpException> {
         let resumed = self.0.clone().with_retry(wait(milliseconds)?);
         resumed.map(Self).map_err(SseError::thrown)
     }
@@ -90,7 +90,7 @@ impl Reconnect {
     /// # Errors
     ///
     /// A `ValueError` where `otherwise` is below 0.
-    pub fn wait(&self, otherwise: i64) -> PhpResult<i64> {
+    pub fn wait(&self, otherwise: i64) -> Result<i64, PhpException> {
         Ok(whole(self.0.wait(wait(otherwise)?).as_millis()))
     }
 }

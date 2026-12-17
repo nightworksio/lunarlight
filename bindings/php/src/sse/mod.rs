@@ -45,7 +45,7 @@ fn text(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
 /// # Errors
 ///
 /// A `ValueError` where it is below zero.
-fn wait(milliseconds: i64) -> ext_php_rs::exception::PhpResult<core::time::Duration> {
+fn wait(milliseconds: i64) -> Result<core::time::Duration, ext_php_rs::exception::PhpException> {
     let milliseconds = crate::number::count(milliseconds, "a wait in milliseconds")?;
     Ok(core::time::Duration::from_millis(milliseconds))
 }
