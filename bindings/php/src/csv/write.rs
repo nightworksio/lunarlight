@@ -44,7 +44,7 @@ impl Writer {
     ///
     /// A `TypeError` where a cell is no string.
     #[php(sensitive(cells))]
-    pub fn row(&self, cells: &ZendHashTable) -> PhpResult<String> {
+    pub fn row(&self, cells: &ZendHashTable) -> Result<String, PhpException> {
         let cells = cells
             .values()
             .map(|cell| {
@@ -52,7 +52,7 @@ impl Writer {
                 let text = text.map(|text| String::from_utf8_lossy(text).into_owned());
                 text.ok_or_else(|| failure::type_error("a cell is a string"))
             })
-            .collect::<PhpResult<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, PhpException>>()?;
         Ok(self.0.row(&cells))
     }
 }

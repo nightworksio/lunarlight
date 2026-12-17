@@ -28,7 +28,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where it is below 0.
-    pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
@@ -37,7 +37,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where it is below 0.
-    pub fn rows(&self, rows: i64) -> PhpResult<Self> {
+    pub fn rows(&self, rows: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.rows(limit(rows)?)))
     }
 
@@ -46,7 +46,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where it is below 0.
-    pub fn row_bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn row_bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.row_bytes(limit(bytes)?)))
     }
 
@@ -55,7 +55,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where it is below 0.
-    pub fn cells(&self, cells: i64) -> PhpResult<Self> {
+    pub fn cells(&self, cells: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.cells(limit(cells)?)))
     }
 
@@ -64,7 +64,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where it is below 0.
-    pub fn file_cells(&self, cells: i64) -> PhpResult<Self> {
+    pub fn file_cells(&self, cells: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.file_cells(limit(cells)?)))
     }
 
@@ -73,7 +73,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where it is below 0.
-    pub fn cell_bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn cell_bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.cell_bytes(limit(bytes)?)))
     }
 
@@ -148,7 +148,7 @@ impl Reading {
     ///
     /// A `CsvError` that says why the file is not read.
     #[php(sensitive(bytes))]
-    pub fn read(&self, bytes: BinarySlice<u8>) -> PhpResult<Table> {
+    pub fn read(&self, bytes: BinarySlice<u8>) -> Result<Table, PhpException> {
         self.0
             .read(bytes.into())
             .map(Table)
@@ -162,7 +162,7 @@ impl Reading {
     ///
     /// A `CsvError` that says why the file is not read as text.
     #[php(sensitive(bytes))]
-    pub fn decode(&self, bytes: BinarySlice<u8>) -> PhpResult<String> {
+    pub fn decode(&self, bytes: BinarySlice<u8>) -> Result<String, PhpException> {
         let decoded = self.0.decode(bytes.into());
         decoded
             .map(std::borrow::Cow::into_owned)
@@ -175,7 +175,7 @@ impl Reading {
     ///
     /// A `CsvError` that says why the text is not read.
     #[php(sensitive(text))]
-    pub fn text(&self, text: BinarySlice<u8>) -> PhpResult<Table> {
+    pub fn text(&self, text: BinarySlice<u8>) -> Result<Table, PhpException> {
         let text = String::from_utf8_lossy(text.into());
         self.0
             .text(&text)
@@ -246,7 +246,7 @@ impl Row {
     /// # Errors
     ///
     /// A `ValueError` where `index` is below 0.
-    pub fn cell(&self, index: i64) -> PhpResult<String> {
+    pub fn cell(&self, index: i64) -> Result<String, PhpException> {
         let index = count(index, "an index of a cell")?;
         Ok(self.0.cell(index).to_owned())
     }
