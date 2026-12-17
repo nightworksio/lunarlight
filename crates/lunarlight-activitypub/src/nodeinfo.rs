@@ -223,11 +223,11 @@ impl NodeInfo {
                 }
             }
         };
+        // A `metadata` that is no object, as diaspora's `[]`, has no member
+        // and so names no server.
         let node_name = match member(root, "metadata") {
-            Some(metadata) if matches!(metadata.value(), Value::Object(_)) => {
-                owned(text(metadata, NODE_NAME)?)
-            }
-            _ => None,
+            Some(metadata) => owned(text(metadata, NODE_NAME)?),
+            None => None,
         };
         Ok(Self {
             version: required(root, "version")?.to_owned(),
