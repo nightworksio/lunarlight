@@ -72,7 +72,7 @@ impl Learned {
     /// refused when a redactor is asked for, as the engine refuses it.
     pub fn __construct(shortest: i64, rules: Option<&Rules>) -> PhpResult<Self> {
         Rules::given(rules, |rules| {
-            let engine = bridge::Learned::new(rules.written(), count(shortest), &rules.lent())
+            let engine = bridge::Learned::new(rules.rules(), count(shortest), &rules.secrets())
                 .map_err(|failure| match failure.kind {
                     Failure::REQUEST => refused(&failure),
                     _ => invalid(failure),

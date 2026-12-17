@@ -32,6 +32,7 @@ use crate::failure;
     feature = "jsonld",
     feature = "named",
     feature = "problem",
+    feature = "redact",
     feature = "sse",
     feature = "yaml"
 ))]

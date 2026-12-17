@@ -59,7 +59,7 @@ impl Redactor {
     /// An `InvalidRule` where a rule cannot be made.
     pub fn __construct(rules: Option<&Rules>) -> PhpResult<Self> {
         Rules::given(rules, |rules| {
-            let engine = bridge::Redactor::new(rules.written(), &rules.lent()).map_err(invalid)?;
+            let engine = bridge::Redactor::new(rules.rules(), &rules.secrets()).map_err(invalid)?;
             Ok(Self::of(engine, rules.marker().to_owned()))
         })
     }

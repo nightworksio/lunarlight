@@ -4,9 +4,9 @@
 //! token makes of itself, and every secret a request names is lent to the
 //! bridge through here, beside the request.
 
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "trace", feature = "webhook"))]
 use std::borrow::Cow;
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "trace", feature = "webhook"))]
 use std::ops::Deref;
 
 use ext_php_rs::exception::PhpException;
@@ -20,7 +20,7 @@ use ext_php_rs::{
     convert::IntoZval,
     types::{ZendHashTable, Zval},
 };
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "trace", feature = "webhook"))]
 use lunarlight_bridge::secret::Secret;
 #[cfg(any(
     feature = "locale",
@@ -142,7 +142,7 @@ pub(crate) fn php(value: &Value) -> Result<Zval, PhpException> {
     Ok(answer)
 }
 
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "trace", feature = "webhook"))]
 /// The secrets a request names by their places, the first being 0, in the
 /// order it names them: each a handle the extension holds, lent, or one
 /// made for the call from what PHP handed it. The bridge is handed them
@@ -151,7 +151,7 @@ pub(crate) fn php(value: &Value) -> Result<Zval, PhpException> {
 #[derive(Default)]
 pub(crate) struct Lent<'a>(Vec<Cow<'a, Secret>>);
 
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "trace", feature = "webhook"))]
 impl<'a> Lent<'a> {
     /// The place of `secret`, a handle the extension holds. Only webhook's
     /// classes hold one.
