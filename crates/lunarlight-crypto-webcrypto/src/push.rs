@@ -18,11 +18,10 @@ use std::future::Future;
 
 use js_sys::Uint8Array;
 use lunarlight_crypto::{
-    AGREEMENT_PRIVATE_LENGTH, AgreementPrivateKey, AgreementPublicKey, AuthSecret, Coded, Coding,
-    CryptoError, FEWEST_RECORD_BYTES, MOST_PUSH_BYTES, PUSH_RECORD_SIZE, PushSealer, SALT_LENGTH,
-    SharedKey, Subscription,
+    AgreementPrivateKey, AgreementPublicKey, AuthSecret, Coded, Coding, CryptoError,
+    MOST_PUSH_BYTES, PUSH_RECORD_SIZE, PushSealer, RECORD_NONCE_LENGTH, RECORD_TAG_LENGTH,
+    SALT_LENGTH, SharedKey, Subscription, record_nonce, record_text,
 };
-use lunarlight_crypto_rustcrypto::MOST_SCALAR_DRAWS;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use send_wrapper::SendWrapper;
@@ -30,7 +29,8 @@ use wasm_bindgen::JsValue;
 use zeroize::Zeroizing;
 
 use crate::WebCrypto;
-use crate::agreement::{agreed, is_scalar, private_key, public_key};
+use crate::agreement::{agreed, private_key, public_key};
+use crate::checks::{drawn_salt, drawn_scalar, is_scalar};
 use crate::subtle::{Subtle, object};
 
 /// The info the content key is derived with.
@@ -42,20 +42,8 @@ const NONCE_INFO: &[u8] = b"Content-Encoding: nonce\0";
 /// The start of the info a push message's keying material is derived with.
 const PUSH_INFO: &[u8] = b"WebPush: info\0";
 
-/// The bytes of a record's nonce.
-const NONCE_BYTES: usize = 12;
-
-/// The bytes of a record's tag.
-const TAG_BYTES: usize = 16;
-
 /// The bytes of a push message's keying material.
 const PUSH_KEYING_BYTES: u32 = 32;
-
-/// The delimiter that ends every record but the last.
-const MORE: u8 = 1;
-
-/// The delimiter that ends the last record.
-const LAST: u8 = 2;
 
 /// The content key a body's records are sealed under, which WebCrypto
 /// keeps, and the nonce of its first record.
@@ -63,7 +51,7 @@ struct Keys {
     /// AES-128-GCM's key, inside WebCrypto.
     key: JsValue,
     /// The nonce of the first record.
-    nonce: [u8; NONCE_BYTES],
+    nonce: [u8; RECORD_NONCE_LENGTH],
 }
 
 impl Keys {
@@ -75,38 +63,30 @@ impl Keys {
             .hkdf_key(keying, (salt, KEY_INFO), &aes, &uses)
             .await
             .ok()?;
-        let length = u32::try_from(NONCE_BYTES).ok()?;
+        let length = u32::try_from(RECORD_NONCE_LENGTH).ok()?;
         let derived = subtle
             .hkdf_bytes(keying, (salt, NONCE_INFO), length)
             .await
             .ok()?;
-        let nonce = <[u8; NONCE_BYTES]>::try_from(derived.as_slice()).ok()?;
+        let nonce = <[u8; RECORD_NONCE_LENGTH]>::try_from(derived.as_slice()).ok()?;
         Some(Self { key, nonce })
     }
 
-    /// AES-128-GCM as record `number` is sealed with it: under the first
-    /// record's nonce with the number, big-endian, put into its last bytes
-    /// by exclusive or, and no associated data.
+    /// AES-128-GCM as record `number` is sealed with it: under its nonce,
+    /// as `record_nonce` works it out, and no associated data.
     fn record(&self, number: usize) -> JsValue {
-        let mut nonce = self.nonce;
-        let counted = u64::try_from(number).unwrap_or(u64::MAX).to_be_bytes();
-        for (byte, mask) in nonce.iter_mut().rev().zip(counted.iter().rev()) {
-            *byte ^= mask;
-        }
+        let nonce = record_nonce(&self.nonce, number);
         object(&[
             ("name", "AES-GCM".into()),
             ("iv", Uint8Array::from(nonce.as_slice()).into()),
-            ("tagLength", TAG_BYTES.saturating_mul(8).into()),
+            ("tagLength", RECORD_TAG_LENGTH.saturating_mul(8).into()),
         ])
     }
 }
 
-/// `plain` coded under `keys` with `salt` as `coding` says: the header,
-/// then as few records as hold it, each full but the last, and `padding`
-/// zero bytes after the last record's delimiter. Nothing where the record
-/// size is below the least, the key id longer than its length's byte
-/// holds, the padding past what the last record holds, or WebCrypto seals
-/// nothing.
+/// `plain` coded under `keys` with `salt` as `coding` says, as
+/// `Coding::framed` frames it, each record sealed by WebCrypto in turn.
+/// Nothing where it is not framed or WebCrypto seals nothing.
 async fn coded(
     subtle: &Subtle,
     keys: &Keys,
@@ -114,38 +94,11 @@ async fn coded(
     coding: Coding<'_>,
     (plain, padding): (&[u8], usize),
 ) -> Option<Vec<u8>> {
-    if coding.record_size < FEWEST_RECORD_BYTES {
-        return None;
-    }
-    let held = usize::try_from(coding.record_size)
-        .ok()?
-        .checked_sub(TAG_BYTES)?;
-    let room = held.checked_sub(1)?;
-    let length = u8::try_from(coding.key_id.len()).ok()?;
-    let mut parts: Vec<&[u8]> = plain.chunks(room).collect();
-    if parts.is_empty() {
-        parts.push(&[]);
-    }
-    let last = parts.len().checked_sub(1)?;
-    let mut out = Vec::new();
-    out.extend_from_slice(salt);
-    out.extend_from_slice(&coding.record_size.to_be_bytes());
-    out.push(length);
-    out.extend_from_slice(coding.key_id);
-    for (number, part) in parts.into_iter().enumerate() {
-        let mut record = Zeroizing::new(part.to_vec());
-        if number == last {
-            record.push(LAST);
-            let padded = record.len().checked_add(padding)?;
-            record.resize(padded, 0);
-        } else {
-            record.push(MORE);
-        }
-        if record.len() > held {
-            return None;
-        }
-        let sealing = keys.record(number);
-        let sealed = subtle.encrypted(&sealing, &keys.key, &record).await;
+    let (mut out, records) = coding.framed(salt, plain, padding)?.into_parts();
+    for (number, record) in records.iter().enumerate() {
+        let sealed = subtle
+            .encrypted(&keys.record(number), &keys.key, record)
+            .await;
         out.extend(sealed.ok()?);
     }
     Some(out)
@@ -155,11 +108,7 @@ async fn coded(
 /// no record, a tag does not hold, or a record ends in no delimiter or the
 /// wrong one. A record shorter than its tag WebCrypto refuses.
 async fn opened(subtle: &Subtle, keys: &Keys, coded: &Coded<'_>) -> Option<Secret<Vec<u8>>> {
-    if coded.records.is_empty() {
-        return None;
-    }
-    let record_size = usize::try_from(coded.coding.record_size).ok()?;
-    let records: Vec<&[u8]> = coded.records.chunks(record_size).collect();
+    let records = coded.sealed_records()?;
     let last = records.len().checked_sub(1)?;
     let mut plain = Zeroizing::new(Vec::with_capacity(coded.records.len()));
     for (number, record) in records.into_iter().enumerate() {
@@ -167,14 +116,7 @@ async fn opened(subtle: &Subtle, keys: &Keys, coded: &Coded<'_>) -> Option<Secre
             .decrypted(&keys.record(number), &keys.key, record)
             .await
             .ok()?;
-        // The delimiter is the last byte that is not padding; a record of
-        // padding alone has none.
-        let at = text.iter().rposition(|byte| *byte != 0)?;
-        let delimiter = if number == last { LAST } else { MORE };
-        if text.get(at) != Some(&delimiter) {
-            return None;
-        }
-        plain.extend_from_slice(text.get(..at)?);
+        plain.extend_from_slice(record_text(&text, number == last)?);
     }
     Some(Secret::new(std::mem::take(&mut *plain)))
 }
@@ -218,31 +160,6 @@ async fn push_opened(
     let keying = push_keying(subtle, auth, &secret, (browser, &message)).await?;
     let keys = Keys::derived(subtle, &keying, &coded.salt).await?;
     opened(subtle, &keys, &coded).await
-}
-
-/// A private scalar drawn from `random`: 32 bytes read big-endian, drawn
-/// again where they are zero or not below the curve's order, at most
-/// [`MOST_SCALAR_DRAWS`] times, as every implementation draws one, so the
-/// same bytes make the same message.
-fn drawn_scalar<R: Random>(random: &R) -> Option<Zeroizing<[u8; AGREEMENT_PRIVATE_LENGTH]>> {
-    let mut bytes = Zeroizing::new([0; AGREEMENT_PRIVATE_LENGTH]);
-    for _ in 0..MOST_SCALAR_DRAWS {
-        random.fill(bytes.as_mut_slice()).ok()?;
-        if is_scalar(&bytes) {
-            return Some(bytes);
-        }
-    }
-    None
-}
-
-/// A salt drawn from `random`.
-fn drawn_salt<R: Random>(random: &R) -> Option<[u8; SALT_LENGTH]> {
-    // The source fills every byte before one is read. The buffer is made
-    // with `default` rather than written out as zeros, which a scanner of
-    // hard-coded salts would take for the salt itself.
-    let mut salt = <[u8; SALT_LENGTH]>::default();
-    random.fill(&mut salt).ok()?;
-    Some(salt)
 }
 
 impl<R: Random> WebCrypto<R> {
@@ -307,7 +224,7 @@ impl<R: Random> WebCrypto<R> {
         coding: Coding<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
-        if coding.record_size < FEWEST_RECORD_BYTES || u8::try_from(coding.key_id.len()).is_err() {
+        if !coding.writable() {
             return Err(CryptoError::Uncodable);
         }
         let unsealable = || CryptoError::Unsealable {

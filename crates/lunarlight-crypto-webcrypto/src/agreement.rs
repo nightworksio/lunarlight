@@ -27,23 +27,11 @@ use wasm_bindgen::JsValue;
 use zeroize::Zeroizing;
 
 use crate::WebCrypto;
+use crate::checks::is_scalar;
 use crate::subtle::{Subtle, Thrown, object};
-
-/// The order of P-256, big-endian: a private scalar is below it.
-const ORDER: [u8; AGREEMENT_PRIVATE_LENGTH] = [
-    0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-    0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
-];
 
 /// The bits of an agreed secret, as WebCrypto asks for its length.
 const AGREED_BITS: u32 = 256;
-
-/// Whether `scalar`, read big-endian, is a scalar of the curve: not zero,
-/// and below its order. Two arrays of one length compare as the numbers
-/// they write.
-pub(crate) fn is_scalar(scalar: &[u8; AGREEMENT_PRIVATE_LENGTH]) -> bool {
-    scalar.iter().any(|byte| *byte != 0) && *scalar < ORDER
-}
 
 /// ECDH on P-256, as WebCrypto imports a key of it.
 fn ecdh() -> JsValue {

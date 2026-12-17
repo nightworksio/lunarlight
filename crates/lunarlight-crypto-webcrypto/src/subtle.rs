@@ -17,6 +17,8 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use zeroize::Zeroizing;
 
+use crate::checks;
+
 #[wasm_bindgen]
 extern "C" {
     /// The host's `SubtleCrypto`, which `crypto.subtle` is.
@@ -96,10 +98,10 @@ impl Thrown {
     /// for, which WebCrypto names `NotSupportedError`: a host without
     /// Ed25519, say, rather than a key it refuses.
     pub(crate) fn unsupported(&self) -> bool {
-        Reflect::get(&self.0, &JsValue::from_str("name"))
+        let name = Reflect::get(&self.0, &JsValue::from_str("name"))
             .ok()
-            .and_then(|name| name.as_string())
-            .is_some_and(|name| name == "NotSupportedError")
+            .and_then(|name| name.as_string());
+        checks::unsupported(name.as_deref())
     }
 }
 

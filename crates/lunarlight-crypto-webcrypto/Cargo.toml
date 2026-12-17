@@ -41,11 +41,17 @@ wasm-bindgen-futures.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
+# What the modules the tests run on every target read: the ports' types, the
+# most draws of a scalar, the source of random bytes and the zeroed scalar.
+lunarlight-crypto.workspace = true
+lunarlight-crypto-rustcrypto.workspace = true
+lunarlight-rand.workspace = true
 # A source of random bytes a test chose, the suites every implementation of
 # the ports passes, the shared vectors read as each is, and the test that
 # runs them inside workerd.
 lunarlight-testkit = { workspace = true, features = ["crypto", "rand", "vectors"] }
 serde_json.workspace = true
+zeroize.workspace = true
 
 [lints]
 workspace = true

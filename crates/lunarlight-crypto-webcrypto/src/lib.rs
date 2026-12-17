@@ -116,11 +116,16 @@
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod agreement;
-// Checked on every target by its tests.
+// Checked on every target by their tests: what is asked in Rust alone,
+// before or after WebCrypto is.
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+mod checks;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod ed25519;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod push;
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+mod scheme;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod sealing;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]

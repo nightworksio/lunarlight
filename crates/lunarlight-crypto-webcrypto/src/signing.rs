@@ -9,20 +9,17 @@
 use std::future::Future;
 
 use lunarlight_crypto::{
-    Algorithm, CryptoError, Curve, ED25519_LENGTH, ED25519_PKCS8_PREFIX, Ed25519Pkcs8, Hash,
-    KeyKind, Material, PrivateKey, PublicKey, Signer, SigningKey, Verifier, VerifyingKey,
-    ed25519_weak,
+    Algorithm, CryptoError, ED25519_PKCS8_PREFIX, Ed25519Pkcs8, Hash, KeyKind, Material,
+    PrivateKey, PublicKey, Signer, SigningKey, Verifier, VerifyingKey,
 };
 use send_wrapper::SendWrapper;
 use wasm_bindgen::JsValue;
 use zeroize::Zeroizing;
 
 use crate::WebCrypto;
-use crate::ed25519::reduced;
+use crate::checks::fits;
+use crate::scheme::Scheme;
 use crate::subtle::{Subtle, Thrown, jwk_member, object};
-
-/// The bytes of an Ed25519 signature: a point and a scalar.
-const ED25519_SIGNATURE: usize = 64;
 
 /// What a key signs to show the public key it carries is its own.
 const PROBE: &[u8] = b"the public key this key carries";
@@ -30,57 +27,8 @@ const PROBE: &[u8] = b"the public key this key carries";
 /// WebCrypto's name for RSA with PKCS#1 v1.5 padding.
 const PKCS1: &str = "RSASSA-PKCS1-v1_5";
 
-/// How WebCrypto signs and checks under an algorithm.
-#[derive(Debug, Clone, Copy)]
-enum Scheme {
-    /// HMAC over the hash.
-    Hmac(Hash),
-    /// RSA with PKCS#1 v1.5 padding, over the hash.
-    Pkcs1(Hash),
-    /// RSA with PSS padding, over the hash and salted with its length.
-    Pss(Hash),
-    /// ECDSA on the curve, over the hash.
-    Ecdsa(Curve, Hash),
-    /// Ed25519, which hashes the message itself.
-    Ed25519,
-}
-
+/// What WebCrypto is handed for each scheme.
 impl Scheme {
-    /// The scheme of `algorithm`, where WebCrypto carries it out here: every
-    /// algorithm but ML-DSA, and RSA over SHA-1 only in a build that turns
-    /// on `sha1`.
-    const fn of(algorithm: Algorithm) -> Option<Self> {
-        Some(match algorithm {
-            Algorithm::HmacSha256 => Self::Hmac(Hash::Sha256),
-            Algorithm::HmacSha384 => Self::Hmac(Hash::Sha384),
-            Algorithm::HmacSha512 => Self::Hmac(Hash::Sha512),
-            Algorithm::RsaPkcs1Sha256 => Self::Pkcs1(Hash::Sha256),
-            Algorithm::RsaPkcs1Sha384 => Self::Pkcs1(Hash::Sha384),
-            Algorithm::RsaPkcs1Sha512 => Self::Pkcs1(Hash::Sha512),
-            Algorithm::RsaPkcs1Sha1 if cfg!(feature = "sha1") => Self::Pkcs1(Hash::Sha1),
-            Algorithm::RsaPssSha256 => Self::Pss(Hash::Sha256),
-            Algorithm::RsaPssSha384 => Self::Pss(Hash::Sha384),
-            Algorithm::RsaPssSha512 => Self::Pss(Hash::Sha512),
-            Algorithm::EcdsaP256Sha256 => Self::Ecdsa(Curve::P256, Hash::Sha256),
-            Algorithm::EcdsaP256Sha384 => Self::Ecdsa(Curve::P256, Hash::Sha384),
-            Algorithm::EcdsaP384Sha256 => Self::Ecdsa(Curve::P384, Hash::Sha256),
-            Algorithm::EcdsaP384Sha384 => Self::Ecdsa(Curve::P384, Hash::Sha384),
-            Algorithm::Ed25519 => Self::Ed25519,
-            _ => return None,
-        })
-    }
-
-    /// The scheme a private key of `kind` is imported as to read its public
-    /// half: any of its kind, as the half is the same under each.
-    const fn reading(kind: KeyKind) -> Option<Self> {
-        match kind {
-            KeyKind::Rsa => Some(Self::Pkcs1(Hash::Sha256)),
-            KeyKind::Ec(curve) => Some(Self::Ecdsa(curve, Hash::Sha256)),
-            KeyKind::Ed25519 => Some(Self::Ed25519),
-            _ => None,
-        }
-    }
-
     /// What WebCrypto imports a key of the scheme as.
     fn imported_as(self) -> JsValue {
         let hashed =
@@ -222,13 +170,9 @@ async fn private_signed(
 
 /// Whether `signature` is `key`'s of `message` under `scheme`.
 ///
-/// A signature is as long as the key writes one: an Ed25519 one 64 bytes,
-/// an ECDSA one twice its curve's length, and an RSA one, once its key is
-/// taken, as long as the modulus in bytes, as RFC 8017 has a verifier
-/// check first. An Ed25519 key or a signature's point that
-/// [`ed25519_weak`] names signed nothing, as no implementation of the port
-/// takes them. A point WebCrypto does not import is not on its curve, and
-/// signed nothing; an RSA key it does not import is refused.
+/// A signature that does not [`fits`] the key signed nothing, an RSA one
+/// once its key is taken. A point WebCrypto does not import is not on its
+/// curve, and signed nothing; an RSA key it does not import is refused.
 async fn public_holds(
     subtle: &Subtle,
     scheme: Scheme,
@@ -243,14 +187,7 @@ async fn public_holds(
     };
     let made = match key.material() {
         Material::Ed25519(point) => {
-            let Some((point_of, scalar_of)) = signature.split_at_checked(ED25519_LENGTH) else {
-                return Ok(false);
-            };
-            if signature.len() != ED25519_SIGNATURE
-                || ed25519_weak(point)
-                || ed25519_weak(point_of)
-                || !reduced(scalar_of)
-            {
+            if !fits(key, signature) {
                 return Ok(false);
             }
             match imported("raw", point.to_vec()).await {
@@ -266,13 +203,13 @@ async fn public_holds(
             let made = imported("spki", key.to_spki())
                 .await
                 .map_err(|_| Failed::Refused)?;
-            if signature.len() != key.bits().div_ceil(8) {
+            if !fits(key, signature) {
                 return Ok(false);
             }
             made
         }
-        Material::Ec { curve, .. } => {
-            if curve.length().checked_mul(2) != Some(signature.len()) {
+        Material::Ec { .. } => {
+            if !fits(key, signature) {
                 return Ok(false);
             }
             let Ok(made) = imported("spki", key.to_spki()).await else {
