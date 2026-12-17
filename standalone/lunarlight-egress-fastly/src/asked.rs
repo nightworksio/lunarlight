@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use lunarlight_egress::{Policy, counted, held_to_addresses};
+use lunarlight_egress::{Policy, as_judged, counted, held_to_addresses};
 use lunarlight_http::{HttpError, Request, UnansweredKind};
 use lunarlight_url::{Host, Position, Url};
 
@@ -134,12 +134,16 @@ impl Asked {
         // Fastly's library takes a URL as a type of its own and reads it
         // again, and a reader that differs on a name may refuse one this
         // one took: such a request is refused here, rather than handed to a
-        // library that ends the program where it cannot read a URL.
+        // library that ends the program where it cannot read a URL. The
+        // backend connects to the host and the port this reading holds, but
+        // the request line and the `Host` are written from the library's,
+        // so one it reads as leading elsewhere is not sent either.
         let sent = read
             .expose_slice(..Position::AfterQuery)
             .unwrap_or_default();
         let url =
             url::Url::parse(sent).map_err(|_| refused("Fastly's library cannot read its URL"))?;
+        let url = as_judged(sent, url).map_err(refused)?;
         let headers = request
             .headers
             .iter()
