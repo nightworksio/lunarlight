@@ -45,7 +45,9 @@
 //! to them or leaves some out, and a host that makes a shape before its
 //! redactor checks it with [`check_shape`]. A
 //! rule that cannot be made says what it is about in its detail: `marker`,
-//! or the shape's `name` and the `reason`.
+//! or the shape's `name` and the `reason`. A host that reads its rules
+//! value by value writes them with [`written::Writing`], which holds each
+//! value it names as a secret.
 //!
 //! A [`Redactor`] is made once from its rules and asked of every text, a
 //! value written as JSON, or a [`Stream`] of bytes. A [`Gate`] answers
@@ -991,6 +993,8 @@ pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
         }
     })
 }
+
+pub mod written;
 
 #[cfg(test)]
 mod tests;

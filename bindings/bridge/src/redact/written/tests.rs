@@ -1,0 +1,78 @@
+use serde_json::{Value, json};
+
+use super::{NotText, Writing, Written};
+use crate::redact::{MARKER, Redactor};
+
+/// What `written` answers of `text`, by its rules and its secrets.
+fn text(written: &Written, text: &str) -> Value {
+    let redactor = Redactor::new(written.rules(), &written.secrets()).unwrap();
+    serde_json::from_str::<Value>(&redactor.text(text)).unwrap()["text"].clone()
+}
+
+#[test]
+fn rules_name_each_value_by_its_place_and_write_none_of_them() {
+    let mut writing = Writing::new("<gone>", true);
+    writing.keys(json!({ "named": ["pin"] }));
+    writing.shapes(vec![json!({ "name": "order", "pattern": "ord-[0-9]{4}" })]);
+    writing.references(json!({ "named": ["secret"] }));
+    writing.known(b"swordfish", Some("VAULT")).unwrap();
+    writing.known(b"", Some("EMPTY")).unwrap();
+    writing.known(b"marlin", None).unwrap();
+    writing.handed(b"shown-1").unwrap();
+    writing.handed(b"").unwrap();
+    let written = writing.written();
+
+    let rules: Value = serde_json::from_str(written.rules()).unwrap();
+    assert_eq!(
+        rules,
+        json!({
+            "marker": "<gone>",
+            "named_known": true,
+            "keys": { "named": ["pin"] },
+            "shapes": [{ "name": "order", "pattern": "ord-[0-9]{4}" }],
+            "references": { "named": ["secret"] },
+            "known": [0, 1],
+            "handed": [2],
+        })
+    );
+    assert!(!written.rules().contains("swordfish"));
+    assert_eq!(
+        [
+            written.marker(),
+            &written.known().to_string(),
+            &written.handed().to_string()
+        ],
+        ["<gone>", "2", "1"]
+    );
+    assert_eq!(written.secrets().len(), 3);
+    assert_eq!(
+        text(&written, "swordfish marlin ord-1234 pin=4 shown-1"),
+        "[REDACTED:VAULT] <gone> <gone> pin=<gone> shown-1"
+    );
+}
+
+#[test]
+fn a_value_that_is_not_utf8_is_refused_and_not_held() {
+    let mut writing = Writing::new(MARKER, false);
+    assert_eq!(writing.known(b"\xFFkey", Some("K")), Err(NotText));
+    assert_eq!(writing.handed(b"\xFE"), Err(NotText));
+    let written = writing.written();
+    assert_eq!(
+        [written.known(), written.handed(), written.secrets().len()],
+        [0, 0, 0]
+    );
+}
+
+#[test]
+fn the_rules_that_ship_write_the_marker_and_every_key_and_shape() {
+    let shipped = Written::shipped();
+    assert_eq!(
+        serde_json::from_str::<Value>(shipped.rules()).unwrap(),
+        json!({ "marker": MARKER, "named_known": false, "known": [], "handed": [] })
+    );
+    assert_eq!(
+        [shipped.marker(), "0"],
+        [MARKER, &shipped.known().to_string()]
+    );
+    assert_eq!(text(&shipped, "password=hunter2"), "password=[REDACTED]");
+}
