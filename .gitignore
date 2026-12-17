@@ -22,3 +22,5 @@ __pycache__/
 /packages/ts/reports/
 /packages/ts/.stryker-tmp/
 .DS_Store
+# What Miniflare caches where a test runs it.
+.wrangler/
