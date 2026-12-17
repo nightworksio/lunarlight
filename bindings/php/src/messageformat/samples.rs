@@ -44,7 +44,7 @@ impl Samples {
     ///
     /// An `Error` where they are not of the shape the bridge writes, which
     /// it never answers.
-    pub(super) fn read(samples: &Json) -> PhpResult<Zval> {
+    pub(super) fn read(samples: &Json) -> Result<Zval, PhpException> {
         let written: Written = bridged::typed(samples.to_string())?;
         let read =
             |entries: &[String]| entries.iter().map(|entry| Sample::written(entry)).collect();

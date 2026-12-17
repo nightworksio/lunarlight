@@ -86,7 +86,7 @@ impl Number {
     ///
     /// A `ValueError` where `text` is no number, or not one this small.
     #[php(sensitive(text))]
-    pub fn __construct(text: &str) -> PhpResult<Self> {
+    pub fn __construct(text: &str) -> Result<Self, PhpException> {
         bridge::number(text)
             .map(Self)
             .map_err(|_| value_error(format!("{text} is not a number")))
@@ -98,7 +98,7 @@ impl Number {
     ///
     /// A `ValueError` where `text` is no number, or not one this small.
     #[php(sensitive(text))]
-    pub fn of(text: &str) -> PhpResult<Self> {
+    pub fn of(text: &str) -> Result<Self, PhpException> {
         Self::__construct(text)
     }
 
@@ -110,7 +110,7 @@ impl Number {
 
 /// The text of the number `number`, a float, as the engine reads a float:
 /// the shortest number that is it. Infinity is no number here.
-fn float(number: f64) -> PhpResult<String> {
+fn float(number: f64) -> Result<String, PhpException> {
     bridge::number(&number.to_string())
         .map_err(|_| value_error(format!("{number} is not a number a message is given")))
 }
@@ -126,7 +126,7 @@ enum Given {
 impl Given {
     /// `value` as a message is given it: an `int`, a `float` or a `Number`
     /// is a number, a string is text, and a list of strings is a list.
-    fn of(value: &Zval) -> PhpResult<Self> {
+    fn of(value: &Zval) -> Result<Self, PhpException> {
         if let Some(number) = value.long() {
             return Ok(Self::Number(number.to_string()));
         }
@@ -158,14 +158,14 @@ impl Given {
 }
 
 /// `value` as the bridge reads a value a message is given.
-fn given(value: &Zval) -> PhpResult<Json> {
+fn given(value: &Zval) -> Result<Json, PhpException> {
     Given::of(value).map(Given::json)
 }
 
 /// A value the bridge handed out, in PHP: a number, which it hands out as
 /// `{ "number" }`, is a `Number`, and text and a list are as JSON reads
 /// them.
-fn written(value: &Json) -> PhpResult<Zval> {
+fn written(value: &Json) -> Result<Zval, PhpException> {
     match value.get("number").and_then(Json::as_str) {
         Some(number) => ZendClassObject::new(Number(number.to_owned()))
             .into_zval(false)
@@ -196,7 +196,7 @@ impl Message {
     /// `ValueError` for another syntax.
     #[php(defaults(syntax = MF2))]
     #[php(sensitive(text))]
-    pub fn parse(text: &str, syntax: &str) -> PhpResult<Self> {
+    pub fn parse(text: &str, syntax: &str) -> Result<Self, PhpException> {
         bridge::Message::parse(text, syntax)
             .map(Self)
             .map_err(|failure| unreadable(&failure))
@@ -208,7 +208,7 @@ impl Message {
     /// # Errors
     ///
     /// None in practice: memory for the arrays.
-    pub fn arguments(&self) -> PhpResult<Zval> {
+    pub fn arguments(&self) -> Result<Zval, PhpException> {
         bridged::answer(&self.0.arguments())
     }
 
@@ -217,7 +217,7 @@ impl Message {
     /// # Errors
     ///
     /// A `ValueError` where `locale` is no language tag.
-    pub fn check(&self, locale: &str) -> PhpResult<Zval> {
+    pub fn check(&self, locale: &str) -> Result<Zval, PhpException> {
         bridged::answer(&self.0.check(locale).map_err(|failure| refused(&failure))?)
     }
 
@@ -226,7 +226,7 @@ impl Message {
     /// # Errors
     ///
     /// None in practice: memory for the arrays.
-    pub fn compare(&self, source: &Message) -> PhpResult<Zval> {
+    pub fn compare(&self, source: &Message) -> Result<Zval, PhpException> {
         bridged::answer(&self.0.compare(&source.0))
     }
 }
@@ -253,7 +253,7 @@ impl Unreadable {
     ///
     /// None in practice: memory for the arrays.
     #[php(getter)]
-    pub fn get_errors(&self) -> PhpResult<Zval> {
+    pub fn get_errors(&self) -> Result<Zval, PhpException> {
         bridged::php(&self.errors)
     }
 }
@@ -302,7 +302,7 @@ impl Formatter {
         locale: &str,
         isolate: Option<bool>,
         functions: Option<&ZendHashTable>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let mut named = BTreeMap::new();
         for (name, function) in functions.into_iter().flat_map(ZendHashTable::iter) {
             named.insert(name.to_string(), function::of(function)?);
@@ -328,7 +328,7 @@ impl Formatter {
         &self,
         message: &Message,
         arguments: Option<&ZendHashTable>,
-    ) -> PhpResult<Formatted> {
+    ) -> Result<Formatted, PhpException> {
         let mut given = Map::new();
         for (name, value) in arguments.into_iter().flat_map(ZendHashTable::iter) {
             given.insert(name.to_string(), self::given(value)?);
@@ -371,7 +371,7 @@ impl Formatter {
     /// Whatever the function throws that is no `FunctionError`, and a
     /// `TypeError` or a `ValueError` where what it answers is none of what a
     /// function answers.
-    fn answer(&self, question: &str) -> PhpResult<String> {
+    fn answer(&self, question: &str) -> Result<String, PhpException> {
         let question = bridged::read(question)?;
         let name = question.get("name").and_then(Json::as_str).unwrap_or("");
         // The bridge asks only of the names the request lists, so the
@@ -387,7 +387,7 @@ impl Formatter {
 /// read in its order, so that what `array_filter` leaves is one. An array
 /// with a string key, such as `['number' => '1']`, is a map, as it is in
 /// every other language, and is refused rather than read as its values.
-fn texts(list: &ZendHashTable) -> PhpResult<Vec<String>> {
+fn texts(list: &ZendHashTable) -> Result<Vec<String>, PhpException> {
     let texts = list.values().map(|text| text.str().map(str::to_owned));
     let texts = list
         .has_numerical_keys()
@@ -409,7 +409,7 @@ pub struct Formatted {
 
 impl Formatted {
     /// What the bridge answered, `{ "text", "parts", "errors" }`.
-    fn read(answer: &str) -> PhpResult<Self> {
+    fn read(answer: &str) -> Result<Self, PhpException> {
         let mut answer = bridged::read(answer)?;
         let mut take = |name: &str| answer.get_mut(name).map(Json::take).unwrap_or_default();
         let (text, parts, errors) = (take("text"), take("parts"), take("errors"));
@@ -435,7 +435,7 @@ impl Formatted {
     /// # Errors
     ///
     /// None in practice: memory for the arrays.
-    pub fn parts(&self) -> PhpResult<Zval> {
+    pub fn parts(&self) -> Result<Zval, PhpException> {
         bridged::php(&self.parts)
     }
 
@@ -444,7 +444,7 @@ impl Formatted {
     /// # Errors
     ///
     /// None in practice: memory for the arrays.
-    pub fn errors(&self) -> PhpResult<Zval> {
+    pub fn errors(&self) -> Result<Zval, PhpException> {
         bridged::php(&self.errors)
     }
 }
@@ -465,7 +465,7 @@ impl PluralRules {
     /// # Errors
     ///
     /// A `ValueError` where `locale` is no language tag.
-    pub fn cardinal(locale: &str) -> PhpResult<Self> {
+    pub fn cardinal(locale: &str) -> Result<Self, PhpException> {
         bridge::PluralRules::cardinal(locale)
             .map(Self)
             .map_err(|failure| refused(&failure))
@@ -476,7 +476,7 @@ impl PluralRules {
     /// # Errors
     ///
     /// A `ValueError` where `locale` is no language tag.
-    pub fn ordinal(locale: &str) -> PhpResult<Self> {
+    pub fn ordinal(locale: &str) -> Result<Self, PhpException> {
         bridge::PluralRules::ordinal(locale)
             .map(Self)
             .map_err(|failure| refused(&failure))
@@ -489,7 +489,7 @@ impl PluralRules {
     ///
     /// A `ValueError` where `number` is none.
     #[php(sensitive(number))]
-    pub fn category(&self, number: &Zval) -> PhpResult<&'static str> {
+    pub fn category(&self, number: &Zval) -> Result<&'static str, PhpException> {
         let text = match Given::of(number)? {
             Given::Number(text) | Given::Text(text) => text,
             Given::List(_) => return Err(failure::type_error("a number was expected")),
@@ -505,7 +505,7 @@ impl PluralRules {
     /// # Errors
     ///
     /// None in practice: memory for the array.
-    pub fn categories(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn categories(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let rules = bridged::read(&self.0.categories())?;
         let mut categories = ZendHashTable::new();
         for category in CATEGORIES {
@@ -523,7 +523,7 @@ impl PluralRules {
     /// # Errors
     ///
     /// None in practice: the bridge answers the samples it writes.
-    pub fn samples(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn samples(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let samples = bridged::read(&self.0.samples())?;
         let mut ordered = ZendHashTable::new();
         for category in CATEGORIES {

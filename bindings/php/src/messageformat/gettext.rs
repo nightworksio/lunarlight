@@ -83,7 +83,7 @@ impl PluralForms {
     /// An `Unreadable`, with the error and its place, where it cannot be
     /// read.
     #[php(sensitive(value))]
-    pub fn parse(value: &str) -> PhpResult<Self> {
+    pub fn parse(value: &str) -> Result<Self, PhpException> {
         bridge::PluralForms::parse(value)
             .map(Self)
             .map_err(|failure| unreadable(&failure))
@@ -97,7 +97,7 @@ impl PluralForms {
     /// An `Unreadable`, with the error and its place in the header, where
     /// the field cannot be read or is there twice.
     #[php(sensitive(header))]
-    pub fn from_header(header: &str) -> PhpResult<Option<Self>> {
+    pub fn from_header(header: &str) -> Result<Option<Self>, PhpException> {
         bridge::PluralForms::from_header(header)
             .map(|found| found.map(Self))
             .map_err(|failure| unreadable(&failure))
@@ -114,7 +114,7 @@ impl PluralForms {
     ///
     /// A `ValueError` where `count` is no count, and an `Unevaluable` where
     /// the expression has no value for it.
-    pub fn evaluate(&self, count: &str) -> PhpResult<String> {
+    pub fn evaluate(&self, count: &str) -> Result<String, PhpException> {
         self.0
             .evaluate(count)
             .map_err(|failure| unevaluable(&failure))
@@ -127,7 +127,7 @@ impl PluralForms {
     /// # Errors
     ///
     /// A `ValueError` where `count` is no count.
-    pub fn form(&self, count: &str) -> PhpResult<usize> {
+    pub fn form(&self, count: &str) -> Result<usize, PhpException> {
         self.0.form(count).map_err(|failure| refused(&failure))
     }
 
@@ -140,7 +140,7 @@ impl PluralForms {
     /// # Errors
     ///
     /// A `ValueError` where `locale` is no language tag.
-    pub fn categories(&self, locale: &str) -> PhpResult<Zval> {
+    pub fn categories(&self, locale: &str) -> Result<Zval, PhpException> {
         bridged::answer(
             &self
                 .0
