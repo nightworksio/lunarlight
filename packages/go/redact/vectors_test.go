@@ -574,6 +574,10 @@ func answer(given map[string]any) (any, error) {
 	if held, ok := given["spell"].(string); ok {
 		return spelled(held)
 	}
+	if name, ok := given["reference"].(string); ok {
+		is, err := redact.IsReference(name)
+		return map[string]any{"is": is}, err
+	}
 	if _, ok := given["gate"]; ok {
 		return gated(given)
 	}
@@ -607,6 +611,14 @@ func TestTheConstantsAreTheCrates(t *testing.T) {
 	tables := vectors.Tables(t, "redact")
 	if longest, ok := vectors.Int(tables["LONGEST"]); !ok || longest != redact.LongestLine {
 		t.Fatalf("LongestLine is %d, and the crate's LONGEST %v", redact.LongestLine, tables["LONGEST"])
+	}
+	for name, ours := range map[string]int64{
+		"MOST_BYTES":      redact.ReferenceMostBytes,
+		"MOST_WORD_BYTES": redact.ReferenceMostWordBytes,
+	} {
+		if held, ok := vectors.Int(tables[name]); !ok || held != ours {
+			t.Fatalf("the bound is %d, and the crate's %s %v", ours, name, tables[name])
+		}
 	}
 	if redact.Marker != secret.Redacted {
 		t.Fatal("the marker is not the secret's redaction")

@@ -46,6 +46,8 @@ Beside the redactor:
   shares no code with the redactor.
 - `Spellings(secret)` is a known value as a URL, a form, a JSON string and
   Base64 write it, each a secret to hand a redactor.
+- `IsReference(name)` answers whether a name is one a redactor leaves as a
+  reference, such as `SERVER_TOKEN`, so a program can hold its names to it.
 - `NewLearned(shortest)` holds the values learned while the process runs,
   each until it can no longer be valid by the clock `Timed` gives it: a
   value whose expiry is known, however often it is sent, the margin past it.
