@@ -117,7 +117,7 @@ impl Withholder {
     ///
     /// A `ValueError` where `most` is below zero, which no count is.
     #[php(sensitive(said))]
-    pub fn excerpt(&self, said: BinarySlice<u8>, most: i64) -> PhpResult<String> {
+    pub fn excerpt(&self, said: BinarySlice<u8>, most: i64) -> Result<String, PhpException> {
         let most = count(most, "the most characters kept")?;
         Ok(self.rules().excerpt(&text(said), most))
     }
@@ -130,7 +130,11 @@ impl Withholder {
     /// A `TypeError` where `vouches` is no callable or answers no
     /// bool, and what it throws.
     #[php(sensitive(line))]
-    pub fn withheld_by(&self, line: BinarySlice<u8>, vouches: &Zval) -> PhpResult<String> {
+    pub fn withheld_by(
+        &self,
+        line: BinarySlice<u8>,
+        vouches: &Zval,
+    ) -> Result<String, PhpException> {
         let asked = Asked::of(vouches, "what vouches for a name is a callable")?;
         let withheld = self.rules().withheld_by(&text(line), &|name| {
             asked.ask(&name, Zval::bool, "what vouches for a name answers a bool")

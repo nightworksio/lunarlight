@@ -36,7 +36,7 @@ impl SecretText {
     /// A `TypeError` where a piece is neither, and a `ValueError` where one
     /// is not UTF-8.
     #[php(sensitive(segments))]
-    pub fn __construct(segments: Option<&ZendHashTable>) -> PhpResult<Self> {
+    pub fn __construct(segments: Option<&ZendHashTable>) -> Result<Self, PhpException> {
         let mut text = lunarlight_secret::SecretText::default();
         for segment in segments.into_iter().flat_map(ZendHashTable::values) {
             text = match piece(segment)? {
@@ -59,7 +59,7 @@ impl SecretText {
     ///
     /// As the constructor's, for its one piece.
     #[php(sensitive(value))]
-    pub fn of(value: &Zval) -> PhpResult<Self> {
+    pub fn of(value: &Zval) -> Result<Self, PhpException> {
         if let Some(text) = value.extract::<ClassRef<SecretText>>() {
             return Ok(Self(text.0.clone()));
         }
@@ -75,7 +75,7 @@ impl SecretText {
     ///
     /// A `ValueError` where `text` is not UTF-8.
     #[php(sensitive(text))]
-    pub fn and(&self, text: BinarySlice<u8>) -> PhpResult<Self> {
+    pub fn and(&self, text: BinarySlice<u8>) -> Result<Self, PhpException> {
         Ok(Self(self.0.clone().and(plain(text.into())?)))
     }
 
@@ -84,7 +84,7 @@ impl SecretText {
     /// # Errors
     ///
     /// A `ValueError` where the secret is not UTF-8.
-    pub fn and_secret(&self, secret: &Secret) -> PhpResult<Self> {
+    pub fn and_secret(&self, secret: &Secret) -> Result<Self, PhpException> {
         Ok(Self(self.0.clone().and_secret(secret.text()?)))
     }
 
@@ -106,7 +106,7 @@ impl SecretText {
     ///
     /// A `TypeError` where `marker` is no callable or answers no text, and
     /// what it throws.
-    pub fn redacted_with(&self, marker: &Zval) -> PhpResult<String> {
+    pub fn redacted_with(&self, marker: &Zval) -> Result<String, PhpException> {
         let asked = Asked::of(marker, STAND_IN)?;
         let redacted = self.0.redacted_with(|secret| stood_in(&asked, secret));
         asked.answered(redacted)
@@ -117,7 +117,7 @@ impl SecretText {
     /// # Errors
     ///
     /// None in practice: memory for the objects.
-    pub fn secrets(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn secrets(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut secrets = ZendHashTable::new();
         for secret in self.0.secrets() {
             secrets.push(Secret::object(secret))?;
@@ -136,7 +136,7 @@ impl SecretText {
     /// # Errors
     ///
     /// None in practice: memory for the pieces.
-    pub fn segments(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn segments(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut segments = ZendHashTable::new();
         for segment in self.0.segments() {
             match segment {
@@ -163,7 +163,7 @@ impl SecretText {
         text: BinarySlice<u8>,
         secrets: &ZendHashTable,
         marker: &Zval,
-    ) -> PhpResult<String> {
+    ) -> Result<String, PhpException> {
         let text = plain(text.into())?;
         let mut known = Vec::new();
         for secret in secrets.values() {
@@ -194,7 +194,7 @@ impl SecretText {
 /// # Errors
 ///
 /// A `ValueError` where they are not UTF-8, which says nothing of them.
-fn plain(bytes: &[u8]) -> PhpResult<String> {
+fn plain(bytes: &[u8]) -> Result<String, PhpException> {
     std::str::from_utf8(bytes)
         .map(str::to_owned)
         .map_err(|_| failure::value_error("a text is UTF-8"))
@@ -205,7 +205,7 @@ fn plain(bytes: &[u8]) -> PhpResult<String> {
 /// # Errors
 ///
 /// As [`SecretText::__construct`]'s.
-fn piece(value: &Zval) -> PhpResult<Segment> {
+fn piece(value: &Zval) -> Result<Segment, PhpException> {
     if let Some(secret) = value.extract::<ClassRef<Secret>>() {
         return Ok(Segment::Secret(secret.text()?));
     }

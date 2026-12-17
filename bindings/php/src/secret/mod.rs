@@ -149,7 +149,7 @@ impl Secret {
     ///
     /// Whatever PHP throws while it makes the date.
     #[php(getter)]
-    pub fn get_expires(&self) -> PhpResult<Option<Zval>> {
+    pub fn get_expires(&self) -> Result<Option<Zval>, PhpException> {
         self.0.expires().map(time::date).transpose()
     }
 
@@ -162,7 +162,7 @@ impl Secret {
     ///
     /// A `TypeError` where `at` is no date or its instant is outside what
     /// the engines read.
-    pub fn with_expires(&self, at: &Zval) -> PhpResult<Self> {
+    pub fn with_expires(&self, at: &Zval) -> Result<Self, PhpException> {
         Ok(Self(self.0.clone().with_expires(time::given(at)?)))
     }
 
@@ -175,7 +175,7 @@ impl Secret {
     ///
     /// A `TypeError` where `now` is no date or its instant is outside what
     /// the engines read.
-    pub fn expired_at(&self, now: &Zval) -> PhpResult<bool> {
+    pub fn expired_at(&self, now: &Zval) -> Result<bool, PhpException> {
         Ok(self.0.expired_at(time::given(now)?))
     }
 
