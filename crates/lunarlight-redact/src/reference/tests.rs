@@ -45,7 +45,7 @@ fn a_name_is_at_most_sixty_four_bytes() {
     let words = |count: usize| vec!["ABCDEFG"; count].join("_");
     // Eight words of seven and the seven between them are 63.
     let longest = format!("{}A", words(8));
-    assert_eq!(longest.len(), LONGEST);
+    assert_eq!(longest.len(), MOST_BYTES);
     assert!(is_reference(longest.as_bytes()));
     let longer = format!("{}_A", words(8));
     assert!(!is_reference(longer.as_bytes()));
