@@ -45,7 +45,9 @@ impl Builder {
     /// Writes `marker` in place of what is removed.
     ///
     /// One spelling per redactor, because a reader searches a log for it to
-    /// check that the log was scrubbed.
+    /// check that the log was scrubbed. A known value written by its name,
+    /// with [`named_known`](Self::named_known), is `[REDACTED:NAME]` whatever
+    /// this is: the form a secret is shown in and a reference is read in.
     #[must_use]
     pub fn marker(mut self, marker: &str) -> Self {
         marker.clone_into(&mut self.marker);
