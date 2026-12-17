@@ -24,11 +24,12 @@ use crate::keys::{
     ACCOUNTS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIALS, PRIVATE_CONTENT, RESULTS,
     UNITS,
 };
+use crate::reference;
 use crate::rules::READINGS;
 use crate::rules::marked::{LONGEST_SHOWN_NAME, SHOWN_NAME_SIGNS};
 use crate::scan::LOOK;
 use crate::shape::{ESCAPED, RANDOM, SEGMENT, SHAPES, SLASH};
-use crate::spared::{GLUED, GLUED_AFTER, LONGEST_REFERENCE, LONGEST_WORD, NAMED_MARKER};
+use crate::spared::{GLUED, GLUED_AFTER, NAMED_MARKER};
 use crate::stream::LONGEST;
 use crate::testing::PARTS;
 use crate::{Learned, MOST_LAYERS};
@@ -59,8 +60,8 @@ fn the_tables_are_the_constants() {
         "LONGEST": LONGEST,
         "LONGEST_EDGE": LONGEST_EDGE,
         "LONGEST_NAME": LONGEST_NAME,
-        "LONGEST_REFERENCE": LONGEST_REFERENCE,
-        "LONGEST_WORD": LONGEST_WORD,
+        "LONGEST_REFERENCE": reference::LONGEST,
+        "LONGEST_WORD": reference::LONGEST_WORD,
         "LOOK": LOOK,
         "MARGIN_SECONDS": Learned::MARGIN.as_secs(),
         "MOST_LAYERS": MOST_LAYERS,

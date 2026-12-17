@@ -97,8 +97,9 @@
 //!   caller names (`secret = "NAME"`), and a marker that names a secret
 //!   (`Authorization: Bearer [REDACTED:NAME]`), are left where the name has
 //!   a form no random value takes: words of capitals and digits joined by
-//!   `_`. Every other value under such a key goes as it would, and a known
-//!   value goes within a name too;
+//!   `_`, which [`reference::is_reference`] says, for a program's own names
+//!   of secrets too. Every other value under such a key goes as it would,
+//!   and a known value goes within a name too;
 //! - **values handed** ([`Redactor::handing`]): exact values, a token made
 //!   for a person or a link signed for them, are left where each stands
 //!   alone, and go where they are glued to more.
@@ -164,6 +165,7 @@ mod learned;
 #[cfg(feature = "problem")]
 mod problem;
 mod redactor;
+pub mod reference;
 mod report;
 mod rules;
 mod scan;

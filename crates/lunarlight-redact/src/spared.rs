@@ -11,7 +11,7 @@
 //! - a **reference** is a name under a key the caller declares
 //!   ([`Builder::references`](crate::Builder::references)), or the marker
 //!   that names one, and a name is held to a form no random value takes
-//!   ([`is_reference`]);
+//!   ([`is_reference`](crate::reference::is_reference));
 //! - a **handed** value ([`Redactor::handing`](crate::Redactor::handing)) is
 //!   an exact one the caller passes, left where it stands alone and nowhere
 //!   else.
@@ -30,21 +30,13 @@ use regex::bytes::Regex;
 use crate::error::RuleError;
 use crate::fields::ONE_WORD;
 use crate::keys::Keys;
+use crate::reference::is_reference;
 use crate::rules::{self, line_end};
 use crate::shape::compiled;
 
-/// The longest name a reference is, in bytes: as long as the longest name a
-/// marker shows.
-pub(crate) const LONGEST_REFERENCE: usize = 64;
-
-/// The longest word of a reference's name, in bytes. A value written in
-/// capitals alone is a Base32 secret, and the shortest that is kept for one,
-/// 80 bits, is 16 of them, so no such value is one word of a name.
-pub(crate) const LONGEST_WORD: usize = 15;
-
 /// What a marker that names a secret is found by: the marker's beginning, a
 /// name of the signs a reference may have, and its end. Whether the name is
-/// one is [`is_reference`]'s to say.
+/// one is [`is_reference`](crate::reference::is_reference)'s to say.
 pub(crate) const NAMED_MARKER: &str = r"\[REDACTED:([A-Z0-9_]{1,64})\]";
 
 /// The signs that go on a value, beside the ASCII letters and digits: what
@@ -59,33 +51,6 @@ pub(crate) const GLUED_AFTER: &str = "%+-./:=@_~";
 
 static FOUND: LazyLock<Result<Regex, RuleError>> =
     LazyLock::new(|| compiled("reference", NAMED_MARKER));
-
-/// Whether `name` is plainly the name of a secret and no secret: words of
-/// capitals, each with digits after it or none, or of digits alone, joined by
-/// `_`, beginning with a capital: `SERVER_TOKEN`, `S3_KEY`,
-/// `DISCORD_2_WEBHOOK`. Each word is at most [`LONGEST_WORD`] long and the
-/// name at most [`LONGEST_REFERENCE`].
-///
-/// A value of small letters, of capitals and small letters, of a digit
-/// before a capital, or of a word longer than a word is, reads as a random
-/// one, and is none.
-pub(crate) fn is_reference(name: &[u8]) -> bool {
-    name.len() <= LONGEST_REFERENCE
-        && name.first().is_some_and(u8::is_ascii_uppercase)
-        && name.split(|byte| *byte == b'_').all(is_word)
-}
-
-/// Whether `word` is one word of a reference's name.
-fn is_word(word: &[u8]) -> bool {
-    let letters = word
-        .iter()
-        .position(|byte| !byte.is_ascii_uppercase())
-        .unwrap_or(word.len());
-    (1..=LONGEST_WORD).contains(&word.len())
-        && word
-            .get(letters..)
-            .is_some_and(|digits| digits.iter().all(u8::is_ascii_digit))
-}
 
 /// Whether `range` of `text` stands alone: neither the byte before it nor
 /// the one after it goes on a value.
