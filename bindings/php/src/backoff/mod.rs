@@ -68,7 +68,7 @@ const UNREADABLE: &str = "unreadable";
 /// # Errors
 ///
 /// A `ValueError` that names `what` where it is not.
-fn millis(wait: i64, what: &str) -> PhpResult<Duration> {
+fn millis(wait: i64, what: &str) -> Result<Duration, PhpException> {
     u64::try_from(wait)
         .ok()
         .filter(|_| wait <= MOST)
@@ -85,7 +85,7 @@ fn millis(wait: i64, what: &str) -> PhpResult<Duration> {
 /// # Errors
 ///
 /// A `ValueError` that names `what` where it is not.
-pub(crate) fn count(count: i64, what: &str) -> PhpResult<u32> {
+pub(crate) fn count(count: i64, what: &str) -> Result<u32, PhpException> {
     u32::try_from(count).map_err(|_| {
         failure::value_error(format!(
             "{what} is a count from 0 to {MOST_COUNT}, not {count}"
@@ -98,7 +98,7 @@ pub(crate) fn count(count: i64, what: &str) -> PhpResult<u32> {
 /// # Errors
 ///
 /// A `ValueError` where it is not from 0 to 65,535.
-fn draw(draw: i64) -> PhpResult<u16> {
+fn draw(draw: i64) -> Result<u16, PhpException> {
     u16::try_from(draw).map_err(|_| {
         failure::value_error(format!("a draw is a number from 0 to 65535, not {draw}"))
     })
@@ -109,7 +109,7 @@ fn draw(draw: i64) -> PhpResult<u16> {
 /// # Errors
 ///
 /// As [`draw`].
-pub(crate) fn drawn(drawn: Option<i64>) -> PhpResult<Option<u16>> {
+pub(crate) fn drawn(drawn: Option<i64>) -> Result<Option<u16>, PhpException> {
     drawn.map(draw).transpose()
 }
 
@@ -161,7 +161,7 @@ impl Backoff {
     ///
     /// A `ValueError` where a wait is below 0 or above `MOST`.
     #[php(defaults(jitter = false))]
-    pub fn __construct(first: i64, longest: i64, jitter: bool) -> PhpResult<Self> {
+    pub fn __construct(first: i64, longest: i64, jitter: bool) -> Result<Self, PhpException> {
         Ok(Self(lunarlight_backoff::Backoff {
             first: millis(first, "the first wait")?,
             longest: millis(longest, "the longest wait")?,
@@ -202,7 +202,7 @@ impl Backoff {
     ///
     /// A `ValueError` where `failures` is below 0 or above `MOST_FAILURES`,
     /// or `draw` is not from 0 to 65,535.
-    pub fn wait(&self, failures: i64, draw: Option<i64>) -> PhpResult<i64> {
+    pub fn wait(&self, failures: i64, draw: Option<i64>) -> Result<i64, PhpException> {
         let failures = count(failures, "the failures in a row")?;
         Ok(ms(self.0.wait(failures, drawn(draw)?)))
     }
@@ -272,7 +272,7 @@ impl Jitter {
     ///
     /// A `ValueError` where `wait` is below 0 or above `Backoff::MOST`, or
     /// `draw` is not from 0 to 65,535.
-    pub fn spread(&self, wait: i64, draw: i64) -> PhpResult<i64> {
+    pub fn spread(&self, wait: i64, draw: i64) -> Result<i64, PhpException> {
         let wait = millis(wait, "the wait")?;
         Ok(ms(self.0.spread(wait, self::draw(draw)?)))
     }
@@ -298,7 +298,7 @@ impl Draw {
     ///
     /// A `ValueError` where `whole` is below 0 or above `Backoff::MOST`, or
     /// `draw` is not from 0 to 65,535.
-    pub fn share(whole: i64, draw: i64) -> PhpResult<i64> {
+    pub fn share(whole: i64, draw: i64) -> Result<i64, PhpException> {
         let whole = millis(whole, "the whole")?;
         Ok(ms(lunarlight_backoff::share(whole, self::draw(draw)?)))
     }
@@ -346,7 +346,7 @@ impl Target {
     /// # Errors
     ///
     /// A `ValueError` where `hash` is not from 0 to `MOST`.
-    pub fn hashed(hash: i64) -> PhpResult<Self> {
+    pub fn hashed(hash: i64) -> Result<Self, PhpException> {
         let hash = u32::try_from(hash).map_err(|_| {
             failure::value_error(format!(
                 "a target's hash is a number from 0 to {MOST_COUNT}, not {hash}"
@@ -385,7 +385,7 @@ impl Trip {
     ///
     /// A `ValueError` where `failures` is not from 0 to
     /// `Backoff::MOST_FAILURES`, or `trial` from 0 to `Backoff::MOST`.
-    pub fn __construct(failures: i64, pause: &Backoff, trial: i64) -> PhpResult<Self> {
+    pub fn __construct(failures: i64, pause: &Backoff, trial: i64) -> Result<Self, PhpException> {
         Ok(Self(lunarlight_backoff::Trip {
             failures: count(failures, "the failures that open a breaker")?,
             pause: pause.0,

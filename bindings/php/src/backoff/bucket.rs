@@ -34,7 +34,7 @@ impl Rate {
     /// A `ValueError` where `every` is below 0 or above `Backoff::MOST`, or
     /// `burst` is not from 0 to 4,294,967,295.
     #[php(defaults(burst = 1))]
-    pub fn __construct(every: i64, burst: i64) -> PhpResult<Self> {
+    pub fn __construct(every: i64, burst: i64) -> Result<Self, PhpException> {
         let every = lunarlight_backoff::Rate::every(millis(every, "an interval")?);
         Ok(Self(every.burst(count(burst, "a burst")?)))
     }
@@ -162,7 +162,7 @@ impl Bucket {
     ///
     /// An `UnreadableBucket` where it is no bucket.
     #[php(sensitive(kept))]
-    pub fn from_array(kept: &Zval) -> PhpResult<Self> {
+    pub fn from_array(kept: &Zval) -> Result<Self, PhpException> {
         KEPT.read("bucket", kept)
             .map(Self)
             .map_err(|why| Made::new(UnreadableBucket::default(), why).thrown())
@@ -173,7 +173,7 @@ impl Bucket {
     /// # Errors
     ///
     /// None in practice: memory for the array.
-    pub fn to_array(&self) -> PhpResult<Zval> {
+    pub fn to_array(&self) -> Result<Zval, PhpException> {
         kept::written(&self.0)
     }
 
@@ -182,7 +182,7 @@ impl Bucket {
     /// # Errors
     ///
     /// As `toArray()`.
-    pub fn json_serialize(&self) -> PhpResult<Zval> {
+    pub fn json_serialize(&self) -> Result<Zval, PhpException> {
         self.to_array()
     }
 
@@ -207,7 +207,12 @@ impl Bucket {
     /// `TypeError` where `clock` is neither or its `now()` answers no date;
     /// and what its `now()` throws, as it is.
     #[php(defaults(cost = 1))]
-    pub fn take(&self, rate: &Rate, clock: Option<&Zval>, cost: i64) -> PhpResult<Taken> {
+    pub fn take(
+        &self,
+        rate: &Rate,
+        clock: Option<&Zval>,
+        cost: i64,
+    ) -> Result<Taken, PhpException> {
         let cost = count(cost, "a cost")?;
         let now = time::told(clock)?;
         let mut bucket = self.0;
@@ -221,7 +226,12 @@ impl Bucket {
     ///
     /// As `take()`.
     #[php(defaults(cost = 1))]
-    pub fn peek(&self, rate: &Rate, clock: Option<&Zval>, cost: i64) -> PhpResult<Taken> {
+    pub fn peek(
+        &self,
+        rate: &Rate,
+        clock: Option<&Zval>,
+        cost: i64,
+    ) -> Result<Taken, PhpException> {
         let cost = count(cost, "a cost")?;
         let now = time::told(clock)?;
         let taken = self.0.peek(rate.0, now, cost);
@@ -238,7 +248,7 @@ impl Bucket {
     /// # Errors
     ///
     /// A `ValueError` where `cost` is not from 0 to 4,294,967,295.
-    pub fn give_back(&self, rate: &Rate, cost: i64) -> PhpResult<Self> {
+    pub fn give_back(&self, rate: &Rate, cost: i64) -> Result<Self, PhpException> {
         let mut bucket = self.0;
         bucket.give_back(rate.0, count(cost, "a cost")?);
         Ok(Self(bucket))

@@ -58,7 +58,7 @@ impl AdmissionKind {
     /// # Errors
     ///
     /// That `Error`.
-    fn of(kind: lunarlight_backoff::AdmissionKind) -> PhpResult<Self> {
+    fn of(kind: lunarlight_backoff::AdmissionKind) -> Result<Self, PhpException> {
         let unknown = failure::failed("the crate named a kind PHP has no case for", kind.name());
         let case = Self::ALL.into_iter().find(|case| case.read() == kind);
         case.ok_or(unknown)
@@ -120,7 +120,7 @@ impl Admission {
     /// An `Error` where the crate names a kind PHP has no case for, which
     /// no build of the extension's own crate does.
     #[php(getter)]
-    pub fn get_kind(&self) -> PhpResult<AdmissionKind> {
+    pub fn get_kind(&self) -> Result<AdmissionKind, PhpException> {
         AdmissionKind::of(self.admission.kind())
     }
 
@@ -198,7 +198,7 @@ impl Outcome {
     /// # Errors
     ///
     /// A `ValueError` where `after` is below 0 or above `Backoff::MOST`.
-    pub fn throttled(after: Option<i64>) -> PhpResult<Self> {
+    pub fn throttled(after: Option<i64>) -> Result<Self, PhpException> {
         let after = after
             .map(|after| millis(after, "the wait a rate limit names"))
             .transpose()?;
@@ -317,7 +317,7 @@ impl Breaker {
     ///
     /// An `UnreadableBreaker` where it is no breaker.
     #[php(sensitive(kept))]
-    pub fn from_array(kept: &Zval) -> PhpResult<Self> {
+    pub fn from_array(kept: &Zval) -> Result<Self, PhpException> {
         KEPT.read("breaker", kept)
             .map(Self)
             .map_err(|why| Made::new(UnreadableBreaker::default(), why).thrown())
@@ -328,7 +328,7 @@ impl Breaker {
     /// # Errors
     ///
     /// None in practice: memory for the array.
-    pub fn to_array(&self) -> PhpResult<Zval> {
+    pub fn to_array(&self) -> Result<Zval, PhpException> {
         kept::written(&self.0)
     }
 
@@ -337,7 +337,7 @@ impl Breaker {
     /// # Errors
     ///
     /// As `toArray()`.
-    pub fn json_serialize(&self) -> PhpResult<Zval> {
+    pub fn json_serialize(&self) -> Result<Zval, PhpException> {
         self.to_array()
     }
 
@@ -352,7 +352,7 @@ impl Breaker {
     ///
     /// A `TypeError` where `clock` is neither or its `now()` answers no
     /// date, and what its `now()` throws, as it is.
-    pub fn admit(&self, trip: &Trip, clock: Option<&Zval>) -> PhpResult<Admission> {
+    pub fn admit(&self, trip: &Trip, clock: Option<&Zval>) -> Result<Admission, PhpException> {
         let now = time::told(clock)?;
         let mut breaker = self.0;
         let admission = breaker.admit(&trip.0, now);
@@ -376,7 +376,7 @@ impl Breaker {
         outcome: &Outcome,
         clock: Option<&Zval>,
         draw: Option<i64>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let draw = drawn(draw)?;
         let now = time::told(clock)?;
         let mut breaker = self.0;
