@@ -51,7 +51,12 @@ class Tools(unittest.TestCase):
 
     def test_every_tool_the_manifest_pins_is_read_and_whole(self):
         manifest = json.loads((pins.ROOT / ".github/tools.json").read_text())
-        self.assertEqual(sorted(pin.name for pin in pins.tools(manifest)), sorted(manifest["tools"]))
+        # A release two tools are installed from, as wasm-bindgen's is, is
+        # read once, under the first of them.
+        read = pins.tools(manifest)
+        self.assertLessEqual({pin.name for pin in read}, set(manifest["tools"]))
+        self.assertEqual({(pin.repository, pin.shape) for pin in read},
+                         {pins.released(name, pin["url"], "{version}") for name, pin in manifest["tools"].items()})
         for name, pin in manifest["tools"].items():
             with self.subTest(tool=name):
                 self.assertLessEqual({"version", "url", "sha256", "member"}, set(pin))
@@ -80,10 +85,25 @@ class Tools(unittest.TestCase):
                     self.assertRegex(build["from"], r"^(the release's \S+|GitHub's digest of the asset: the release "
                                                     r"lists no checksums)$")
         # Every tool lunarlight-check runs has a build for each system that
-        # has one; cargo-mutants and cargo-fuzz release none for arm64.
+        # has one; cargo-mutants and cargo-fuzz release none for arm64. So
+        # does the wasm-bindgen `just mutants` installs on a developer's
+        # machine.
         both = {"linux-aarch64", "darwin-aarch64"}
         self.assertEqual(built, {tool: both for tool in [
-            "cargo-llvm-cov", "cargo-deny", "cargo-audit", "gitleaks", "actionlint", "zizmor", "typos"]})
+            "cargo-llvm-cov", "cargo-deny", "cargo-audit", "gitleaks", "actionlint", "zizmor", "typos",
+            "wasm-bindgen", "wasm-bindgen-test-runner"]})
+
+    def test_the_wasm_bindgen_pinned_is_the_library_s_in_cargo_lock(self):
+        # The command writes glue for the library of one version and no
+        # other, and its test runner is of the same release.
+        manifest = json.loads((pins.ROOT / ".github/tools.json").read_text())["tools"]
+        lock = (pins.ROOT / "Cargo.lock").read_text()
+        locked = re.search(r'name = "wasm-bindgen"\nversion = "([^"]+)"', lock)
+        self.assertIsNotNone(locked)
+        for tool in ["wasm-bindgen", "wasm-bindgen-test-runner"]:
+            with self.subTest(tool=tool):
+                self.assertEqual(manifest[tool]["version"], locked.group(1))
+                self.assertTrue(manifest[tool]["member"].endswith(f"/{tool}"))
 
     def test_the_pnpm_pinned_is_the_one_the_packages_name(self):
         pinned = {pin.name: pin.version for pin in pins.tools(json.loads((pins.ROOT / ".github/tools.json").read_text()))}
