@@ -15,6 +15,7 @@ use Lunarlight\Http\Headers;
 use Lunarlight\Http\HttpError;
 use Lunarlight\Http\IdempotencyKey;
 use Lunarlight\Http\Jar;
+use Lunarlight\Http\Link;
 use Lunarlight\Http\Method;
 use Lunarlight\Http\NextPageError;
 use Lunarlight\Http\NextPageFault;
@@ -23,6 +24,7 @@ use Lunarlight\Http\PartKind;
 use Lunarlight\Http\ReadBack;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
+use Lunarlight\Http\Scope;
 use Lunarlight\Http\Session;
 use Lunarlight\Http\SessionError;
 use Lunarlight\Http\SessionKind;
@@ -32,6 +34,7 @@ use Lunarlight\Http\Target;
 use Lunarlight\Http\UnansweredKind;
 use Lunarlight\Http\Untaken;
 use Lunarlight\Http\Validators;
+use Lunarlight\Http\WrittenLink;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Each;
 use Lunarlight\Tests\Support\Sending;
@@ -172,6 +175,25 @@ final class HttpAnswersTest extends TestCase
         self::assertSame('twelve bytes', $response->within(12)->body()?->expose());
         self::assertNull(new Response(200, null, null, 2048)->body());
         self::assertSame(2048, new Response(200, null, null, 2048)->most);
+    }
+
+    public function testAResponseReadsEachLinkOfItsLinkFields(): void
+    {
+        $response = new Response(
+            200,
+            Headers::received([['Link', '</p/2>; rel=next'], ['Link', '</p/9>; rel=last, <bad target>; rel=prev']]),
+        );
+        $strict = new Response(200, Headers::received([['Link', '</p/2>; rel=next, </p/9>; rel=last']]));
+        $targets = static fn(array $links): array => array_map(
+            static fn(Link|WrittenLink $link): string => $link instanceof Link
+                ? $link->target()->expose()
+                : $link->targetUnchecked()->expose(),
+            $links,
+        );
+
+        self::assertSame(['/p/2', '/p/9'], $targets($strict->links()));
+        self::assertSame(['/p/2', '/p/9'], $targets($response->linksLenient()));
+        self::assertSame(['/p/2', '/p/9', 'bad target'], $targets($response->linksAsWritten()));
     }
 
     public function testARateLimitIsReadFromItsFields(): void
@@ -379,6 +401,11 @@ final class HttpAnswersTest extends TestCase
                 Step::send(new Request(Method::Get, 'https://a.example/'))->isDone(),
             ],
         );
+    }
+
+    public function testAJarSaysWhichRequestsItKeepsCookiesFor(): void
+    {
+        self::assertSame([Scope::Host, Scope::Origin], [new Jar(null, Scope::Host)->keptBy, new Jar()->keptBy]);
     }
 
     public function testAJarKeepsTheCookiesOfOneSession(): void

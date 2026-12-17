@@ -14,6 +14,7 @@ use Lunarlight\Http\FillFault;
 use Lunarlight\Http\Form;
 use Lunarlight\Http\FormLimits;
 use Lunarlight\Http\Headers;
+use Lunarlight\Http\HostName;
 use Lunarlight\Http\HttpError;
 use Lunarlight\Http\Link;
 use Lunarlight\Http\MediaType;
@@ -33,11 +34,12 @@ use ValueError;
 
 /**
  * What the extension's readers of fields and URLs answer, held to the value: the credentials of an
- * `Authorization`, a credential under a scheme, a base and where it leads, cookies handed over as
- * secrets, headers received as bytes, links and their parameters, a media type's parameter, a
- * form's repeated field and its limits, a reference split, a segment escaped, a structured
- * decimal and a template that is not filled, for each reason a parameter is named. Each holds a
- * value no default holds, so that a method that answered anything else would be told apart.
+ * `Authorization`, a credential under a scheme, a base and where it leads, a host name as written,
+ * cookies handed over as secrets, headers received as bytes, links and their parameters, a media
+ * type's parameter, a form's repeated field and its limits, a reference split, a segment escaped,
+ * a structured decimal and a template that is not filled, for each reason a parameter is named.
+ * Each holds a value no default holds, so that a method that answered anything else would be told
+ * apart.
  */
 final class HttpFieldsAnswersTest extends TestCase
 {
@@ -75,6 +77,29 @@ final class HttpFieldsAnswersTest extends TestCase
 
         self::assertSame([true, true], [$plain->isPlain(), $plain->isOrigin()]);
         self::assertSame([false, false], [$deep->isPlain(), $deep->isOrigin()]);
+        self::assertSame(['http://intranet.example/', 'https://api.example/v3/'], [$plain->url, $deep->url]);
+    }
+
+    public function testAHostNameKeepsItsNameAsWrittenAndSaysWhatItIsUnder(): void
+    {
+        $customary = HostName::of('Printer.LAN.');
+        $special = HostName::of('db.Internal');
+
+        self::assertSame(
+            ['Printer.LAN.', 'printer.lan', true, ['Printer', 'LAN'], null, 'lan'],
+            [
+                $customary->name,
+                $customary->folded,
+                $customary->rooted,
+                $customary->labels,
+                $customary->specialUse,
+                $customary->customary,
+            ],
+        );
+        self::assertSame(
+            ['db.Internal', 'internal', null],
+            [$special->name, $special->specialUse, $special->customary],
+        );
     }
 
     public function testALinkAServiceLedToShowsItsOriginAndHoldsTheRestAsASecret(): void
@@ -246,6 +271,7 @@ final class HttpFieldsAnswersTest extends TestCase
         self::assertSame([FillFault::Unknown, 'shelf'], [$unknown->reason, $unknown->parameter]);
         self::assertSame([FillFault::Empty, 'id'], [$empty->reason, $empty->parameter]);
         self::assertSame([FillFault::Base, null], [$base->reason, $base->parameter]);
+        self::assertSame('/notes/{id}', $template->template);
     }
 
     public function testAFormsLimitsAreThoseGivenOrTheReadersOwn(): void
