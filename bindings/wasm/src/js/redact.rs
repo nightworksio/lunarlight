@@ -329,3 +329,11 @@ pub fn spelled(spelling: &str, value: &str) -> Result<String, JsValue> {
 pub fn spellings(value: &str, either_case: bool) -> String {
     redact::spellings(value, either_case)
 }
+
+/// Whether `name`, the bytes of a text's UTF-8, is plainly the name of a
+/// secret and no secret, one a redactor leaves as a reference.
+#[wasm_bindgen(js_name = isReference)]
+#[must_use]
+pub fn is_reference(name: &[u8]) -> bool {
+    redact::is_reference(name)
+}

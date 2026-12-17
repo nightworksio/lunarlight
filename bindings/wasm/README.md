@@ -130,6 +130,8 @@ about a header or a claim names it as `what`.
   the engine's JSON reader reads is refused as a `request`.
 - `spelled(spelling, value)` writes a value in one spelling, by its name,
   and `spellings(value, eitherCase)` in every one, as a JSON list.
+- `isReference(name)` answers whether the UTF-8 bytes `name` are the name
+  of a secret that a redactor leaves as a reference.
 - `vendors()` lists the webhook vendors. `verify(request, body, secrets)`
   verifies a delivery by a vendor's name or by a scheme, each key and each
   secret of a header the text at its place in `secrets`,
