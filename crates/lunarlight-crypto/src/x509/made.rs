@@ -407,7 +407,9 @@ impl SelfSigned {
             .ok_or(MadeError::Algorithm)?;
         let public = signer.public(key).await.map_err(MadeError::Signing)?;
         let tbs = self.to_be_signed(&identifier, &public)?;
-        if tbs.len() > MOST_CERTIFICATE_BYTES {
+        // The certificate wraps the signed part with its algorithm and its
+        // signature, so a signed part of the most bytes alone is too large.
+        if tbs.len() >= MOST_CERTIFICATE_BYTES {
             return Err(MadeError::Unread(X509Error::TooLarge));
         }
         let signature = signer

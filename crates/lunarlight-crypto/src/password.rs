@@ -97,6 +97,7 @@ const ARGON2_HASH_BYTES: usize = 32;
 
 /// The bytes of a bcrypt hash: the first 23 of the 24 it encrypts, as
 /// every implementation writes it.
+#[cfg(feature = "password")]
 const BCRYPT_HASH_BYTES: usize = 23;
 
 /// The bytes of a Qt hash: one block of SHA-512.
@@ -571,7 +572,9 @@ impl PasswordHash {
                 (FEWEST_SALT_BYTES..=MOST_SALT_BYTES).contains(&salt)
                     && (FEWEST_HASH_BYTES..=MOST_HASH_BYTES).contains(&hash)
             }
-            Hashing::Bcrypt { .. } => salt == SALT_LENGTH && hash == BCRYPT_HASH_BYTES,
+            // The form's widths, 22 characters of salt and 31 of hash, read
+            // as 16 bytes and 23 whatever they hold, or not at all.
+            Hashing::Bcrypt { .. } => true,
             Hashing::QtPbkdf2Sha512 { .. } => {
                 (FEWEST_SALT_BYTES..=MOST_SALT_BYTES).contains(&salt) && hash == QT_HASH_BYTES
             }

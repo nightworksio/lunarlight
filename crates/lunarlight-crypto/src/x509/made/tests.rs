@@ -535,6 +535,49 @@ fn a_certificate_larger_than_is_read_is_refused_before_it_is_signed() {
 }
 
 #[test]
+fn a_signed_part_that_alone_fills_what_is_read_is_refused_before_it_is_signed() {
+    let pair = ed25519();
+    let algorithm = identifier(Algorithm::Ed25519).unwrap();
+    let label = "a".repeat(63);
+    let full = move |at: usize| {
+        dns(&format!(
+            "{at:03}{}.{label}.{label}.{}",
+            "a".repeat(60),
+            "b".repeat(61)
+        ))
+    };
+    // A last name of `length` bytes, in labels of 63 at most, after a
+    // first that is the common name whatever the last is.
+    let last = |length: usize| {
+        let name: String = (1..=length)
+            .map(|at| if at % 64 == 0 { '.' } else { 'c' })
+            .collect();
+        Named::dns(&name).ok()
+    };
+    let asked = (0..70)
+        .flat_map(|fulls| (1..=253).map(move |length| (fulls, length)))
+        .filter_map(|(fulls, length)| {
+            let named = [dns("cn.example")]
+                .into_iter()
+                .chain((0..fulls).map(&full))
+                .chain(last(length));
+            SelfSigned::new(named.collect::<Vec<_>>()).ok()
+        })
+        .find(|asked| {
+            asked
+                .to_be_signed(&algorithm, &pair.1.public)
+                .map(|tbs| tbs.len())
+                == Ok(MOST_CERTIFICATE_BYTES)
+        })
+        .unwrap();
+    assert_eq!(
+        made(&asked, &pair),
+        Err(MadeError::Unread(X509Error::TooLarge))
+    );
+    assert!(!pair.1.signed.load(Ordering::SeqCst));
+}
+
+#[test]
 fn every_refusal_is_named_and_says_why() {
     let refusals = [
         (MadeError::NoName, "no_name"),

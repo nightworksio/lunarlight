@@ -84,6 +84,16 @@ fn what_is_no_form_or_another_variant_is_refused_by_name() {
             format!("$argon2id$v=19$m=64,t=1,p=1,data=AA${body}"),
             PasswordError::Unsupported,
         ),
+        // A fourth parameter that is neither a key id nor associated data
+        // is no form's.
+        (
+            format!("$argon2id$v=19$m=64,t=1,p=1,x=AA${body}"),
+            PasswordError::Malformed,
+        ),
+        (
+            format!("$argon2id$v=19$m=64,t=1,p=1,keyid=AA,x=AA${body}"),
+            PasswordError::Malformed,
+        ),
         (
             format!("$argon2id$v=19$m=064,t=1,p=1${body}"),
             PasswordError::Malformed,
