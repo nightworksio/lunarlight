@@ -1,4 +1,5 @@
 use lunarlight_http::structured::parse_item;
+use lunarlight_secret::Secret;
 
 use super::*;
 

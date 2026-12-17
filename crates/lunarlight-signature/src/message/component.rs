@@ -3,7 +3,7 @@
 
 use lunarlight_http::Headers;
 use lunarlight_http::structured::{Bare, Item, parse_dictionary};
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::SecretText;
 
 use super::target::Target;
 use super::{BaseError, Message, Request};
@@ -211,7 +211,7 @@ impl Component {
                     .find(|(held, _)| held == key)
                     .ok_or_else(missing)?;
                 // A member read from a field writes again as it was read.
-                kept(
+                SecretText::secret_if(
                     member.write().ok().ok_or_else(missing)?,
                     joined.holds_secret(),
                 )
@@ -270,16 +270,7 @@ pub fn combined(headers: &Headers, name: &str) -> Option<SecretText> {
             unfolded(value.expose().trim_matches([' ', '\t']))
         })
         .collect();
-    (!values.is_empty()).then(|| kept(values.join(", "), secret))
-}
-
-/// `value` as a secret where what it was made of held one.
-fn kept(value: String, secret: bool) -> SecretText {
-    if secret {
-        SecretText::secret(Secret::new(value))
-    } else {
-        SecretText::plain(value)
-    }
+    (!values.is_empty()).then(|| SecretText::secret_if(values.join(", "), secret))
 }
 
 /// `value` with each line break that space follows, and the space around
@@ -323,7 +314,7 @@ fn lines(headers: &Headers, name: &str) -> Option<SecretText> {
             Bare::Bytes(bytes).write().unwrap_or_default()
         })
         .collect();
-    (!values.is_empty()).then(|| kept(values.join(", "), secret))
+    (!values.is_empty()).then(|| SecretText::secret_if(values.join(", "), secret))
 }
 
 #[cfg(test)]
