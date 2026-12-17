@@ -8,7 +8,9 @@
 #![cfg(feature = "redact")]
 
 use crate::surface::Failure;
-use crate::surface::redact::{Alike, Gate, Learned, Redactor, Stream, Told, spellings};
+use crate::surface::redact::{
+    Alike, Gate, Learned, Redactor, Stream, Told, is_reference, spellings,
+};
 use crate::surface::secret::Secret;
 use jiff::Timestamp;
 use lunarlight_testkit::vectors::{answer_every, described};
@@ -262,6 +264,8 @@ fn answer(input: &Value) -> Result<Value, Failure> {
             "spellings": deep(&spellings(value, false)),
             "either_case": deep(&spellings(value, true)),
         }));
+    } else if let Some(name) = input["reference"].as_str() {
+        return Ok(json!({ "is": is_reference(name.as_bytes()) }));
     } else if input.get("gate").is_some() {
         return gated(input);
     } else if let Some(given) = input.get("alike") {
