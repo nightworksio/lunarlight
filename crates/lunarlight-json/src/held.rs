@@ -186,9 +186,9 @@ impl<'a> Node<'a> {
                 Value::Bool(flag) => Some((next, Held::Bool(flag))),
                 Value::String(text) => Some((next, Held::String(text.to_owned()))),
                 Value::Number(raw) => {
-                    let number = raw.parse::<Number>().map_err(|_| {
-                        Error::new(Kind::Overflow, next.document().text(), next.span().start)
-                    })?;
+                    let number = raw
+                        .parse::<Number>()
+                        .map_err(|_| next.refused(Kind::Overflow))?;
                     Some((next, Held::Number(number)))
                 }
             };

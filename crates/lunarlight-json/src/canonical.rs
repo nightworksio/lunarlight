@@ -227,7 +227,7 @@ pub(crate) fn quote(out: &mut String, text: &str) {
 /// The number `raw`, written at `node`, as ECMAScript writes the double it
 /// reads as.
 fn canonical_number(node: &Node<'_>, raw: &str, integers: Integers) -> Result<String, Error> {
-    written(raw, integers).map_err(|kind| Error::new(kind, node.document_text(), node.span().start))
+    written(raw, integers).map_err(|kind| node.refused(kind))
 }
 
 /// The number `raw`, as JSON writes one, as ECMAScript writes the double
@@ -375,6 +375,11 @@ impl Node<'_> {
     /// The text of the document the value is in.
     fn document_text(&self) -> &str {
         self.document().text()
+    }
+
+    /// The refusal `kind` of the value, at where it begins in its document.
+    pub(crate) fn refused(&self, kind: Kind) -> Error {
+        Error::new(kind, self.document_text(), self.span().start)
     }
 }
 
