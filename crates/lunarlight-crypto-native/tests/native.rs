@@ -115,6 +115,53 @@ mod native {
         }};
     }
 
+    /// Asserts that `native` makes an ECDSA signature on a curve over the
+    /// curve's own hash itself, with a nonce drawn for each, and has one
+    /// over the other curve's hash made where the nonce is worked out of the
+    /// key and the message, as RFC 6979 works it out.
+    macro_rules! ecdsa_made_where {
+        ($native:ident) => {{
+            use lunarlight_crypto::{Curve, KeyKind};
+            let native = $native::new(FakeRandom::seeded(3));
+            let pairs = [
+                (
+                    Curve::P256,
+                    Algorithm::EcdsaP256Sha256,
+                    Algorithm::EcdsaP256Sha384,
+                ),
+                (
+                    Curve::P384,
+                    Algorithm::EcdsaP384Sha384,
+                    Algorithm::EcdsaP384Sha256,
+                ),
+            ];
+            for (curve, own, other) in pairs {
+                let key = native.drawn(KeyKind::Ec(curve)).unwrap();
+                let signed = |algorithm| {
+                    native
+                        .signed(algorithm, SigningKey::Private(&key), b"m")
+                        .unwrap()
+                };
+                assert_ne!(signed(own), signed(own), "{own:?}");
+                assert_eq!(signed(other), signed(other), "{other:?}");
+            }
+        }};
+    }
+
+    #[cfg(all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi")))]
+    #[test]
+    fn ring_makes_ecdsa_over_a_curves_own_hash_itself() {
+        use lunarlight_crypto_native::Ring;
+        ecdsa_made_where!(Ring);
+    }
+
+    #[cfg(all(feature = "aws-lc", not(target_family = "wasm")))]
+    #[test]
+    fn aws_lc_makes_ecdsa_over_a_curves_own_hash_itself() {
+        use lunarlight_crypto_native::AwsLc;
+        ecdsa_made_where!(AwsLc);
+    }
+
     #[cfg(all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi")))]
     #[test]
     fn ring_reads_an_ed25519_key_from_its_seed_as_the_crypto_crate_does() {
