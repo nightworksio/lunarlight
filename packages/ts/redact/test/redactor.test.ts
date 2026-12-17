@@ -612,3 +612,47 @@ test('a line left after the last reading is written as the marker', () => {
     const written = rules.redacted(utf8('hunter2 and more'), READINGS, new Map());
     expect(written).toEqual(utf8('[X]'));
 });
+
+test('a scalar after a quoted key keeps the JSON JSON', () => {
+    const redactor = new Redactor({
+        keys: { sets: ['credentials'], named: ['pin'] },
+        known: [{ value: '4321', name: 'PIN' }],
+        namedKnown: true,
+    });
+    for (const [text, expected] of [
+        ['{"pin": 1234, "x": 1}', '{"pin": "[REDACTED]", "x": 1}'],
+        ['{"pin":1234}', '{"pin":"[REDACTED]"}'],
+        ['{ "pin" :\t-1.5e+3 }', '{ "pin" :\t"[REDACTED]" }'],
+        ['"pin": 0', '"pin": "[REDACTED]"'],
+        [String.raw`{\"pin\":12}`, String.raw`{\"pin\":\"[REDACTED]\"}`],
+        ["{'pin': 12}", "{'pin': '[REDACTED]'}"],
+        ['{"pin": 4321}', '{"pin": "[REDACTED:PIN]"}'],
+        ['{"pin": 012}', '{"pin": [REDACTED]}'],
+        ['[pin] => 12', '[pin] => [REDACTED]'],
+        ['{"id_token": true, "password": null}', '{"id_token": true, "password": null}'],
+        ['{"password": false}', '{"password": false}'],
+        ['{"password": "1234"}', '{"password": "[REDACTED]"}'],
+        ['password: 1234', 'password: [REDACTED]'],
+        ['password=1234', 'password=[REDACTED]'],
+    ] as const) {
+        const once = redactor.text(text);
+        expect(once, text).toBe(expected);
+        expect(redactor.text(once), text).toBe(once);
+    }
+    for (const [value, text, expected] of [
+        [':1234', '{"pin":1234}', '{"pin"[REDACTED]}'],
+        ['1234}', '{"pin":1234}', '{"pin":[REDACTED]'],
+        ['x', '{"pin":1,"pin":22}', '{"pin":"[REDACTED]","pin":"[REDACTED]"}'],
+    ] as const) {
+        const around = new Redactor({ keys: { named: ['pin'] }, known: [{ value }] });
+        expect(around.text(text), text).toBe(expected);
+    }
+    // Read again, the marker within its quotes is a wall that cuts it.
+    const again = new Redactor({
+        keys: { named: ['pin'] },
+        shapes: [{ name: 'end', pattern: 'x$' }],
+    });
+    expect(again.text('{"pin":12} axx')).toBe('{"pin":"[REDACTED]"} a[REDACTED][REDACTED]');
+    const taken = (text: string) => again.taken(text).map((secret) => secret.expose());
+    expect(taken('{"pin":12} axx')).toEqual(['12', 'x', 'x']);
+});

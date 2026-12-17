@@ -120,6 +120,19 @@ test('what is taken is what each marker stands for', () => {
     expect(String(standard.taken(text)[0])).not.toContain('Zq3v');
 });
 
+test('a quoted marker read again is one place', () => {
+    // `ab1cd` read as `ab"[REDACTED]"cd`, then read again where a rule takes the `a` and the marker
+    // within the quotes is a wall.
+    const places = new Places(5);
+    places.read([mark(2, 3, true)], 5, () => 12);
+    expect(places.taken()).toEqual([[2, 3]]);
+    places.read([mark(0, 1, true), mark(3, 13, false)], 16, () => 3);
+    expect(places.taken()).toEqual([
+        [0, 1],
+        [2, 3],
+    ]);
+});
+
 test('what a later reading takes with a marker is taken whole', () => {
     const redactor = new Redactor({ keys: {}, shapes: [{ name: 'end', pattern: 'x$' }] });
     expect(taken(redactor, 'ok\naxx\nok')).toEqual(['x', 'x']);

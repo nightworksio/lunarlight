@@ -42,10 +42,18 @@ export const SHORTEST_PASSWORD = 8;
 /** The longest key there is. What is before that belongs to something else. */
 export const LONGEST_NAME = 64;
 
-/** A value, and which of the keys it is under. */
+/**
+ * A value, which of the keys it is under, and where the quote is that its marker is written between,
+ * where it is written between one.
+ */
 export interface Found {
     readonly key: number;
     readonly value: Range;
+    /**
+     * The quote that closes the key, with the backslashes that escape it, where the value is a number
+     * after a quoted key.
+     */
+    readonly quote?: Range;
 }
 
 export const isSpace: Like = anyOf(' \t');

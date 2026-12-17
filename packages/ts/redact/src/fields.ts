@@ -5,7 +5,9 @@
 // one is asked for as much proof as prose and source code make necessary:
 //
 // - a quoted value, `password: "…"`, is a value, quotes and escapes of any depth included;
-// - a quoted key, `"pin":1234`, is JSON, and whatever is under it goes;
+// - a quoted key, `"pin":1234`, is JSON, and whatever is under it goes, but for `true`, `false` and
+//   `null`, which hold no credential. A number, as a PIN or an account number is, goes as the marker
+//   between the key's own quotes, `"pin":"[REDACTED]"`, so that the JSON is still JSON;
 // - `token=…` with no spaces is a setting, a query or a form wherever it is;
 // - `password: …` may be a sentence. It is a value where it is one word, or where the word reads as
 //   a random one, or where the key is spelled as nobody spells a word (`api_key`, `X-Api-Key`);
@@ -47,6 +49,15 @@ export const NESTED: string = String.raw`^[\[{][\[{ \t]*(?:\\*["']|:?[A-Za-z0-9_
 /** The setting after one that has no value. */
 export const NEXT: string = String.raw`^[A-Za-z0-9_.-]+=[^= \t]`;
 
+/** A number as JSON writes one, which goes as a quoted marker after a quoted key. */
+export const NUMBER: string = String.raw`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$`;
+
+/**
+ * The values JSON writes that are no text and no number, and so hold no credential: left as they
+ * are after a quoted key.
+ */
+export const LITERALS: readonly string[] = ['true', 'false', 'null'];
+
 /** What says that the value is the lines below: the sign that opens a block in YAML. */
 export const BELOW = '^[|>][+0-9-]{0,2}$';
 
@@ -79,6 +90,7 @@ export const SOURCE = '([{$';
 const nested = new Pattern(NESTED);
 const next = new Pattern(NEXT);
 const below = new Pattern(BELOW);
+const number = new Pattern(NUMBER);
 
 const isBackslash = anyOf('\\');
 const isQuote = anyOf('"\'');
@@ -209,7 +221,30 @@ function separated(
     }
     const found = valued(line, from, written, { key, name, setting: isSetting(keys, name) });
     // A name under a key of the references says where a secret lives.
-    return found && isNamed(references, name, line.subarray(...found.value)) ? undefined : found;
+    if (found === undefined || isNamed(references, name, line.subarray(...found.value))) {
+        return undefined;
+    }
+    // After a quoted key the text is JSON, or written as JSON is, and a marker in place of a number
+    // would leave it neither. A value that starts past `from` is between quotes, and a text.
+    if (written.as !== 'quoted' || found.value[0] !== from) {
+        return found;
+    }
+    const text = line.subarray(...found.value);
+    if (LITERALS.includes(lossy(text))) {
+        return undefined;
+    }
+    const quote = number.test(text) ? quotedBy(line, [end, closed]) : undefined;
+    return quote === undefined ? found : { ...found, quote };
+}
+
+/**
+ * The quote that `closing`, what closes a key, begins with: the backslashes that escape it and the
+ * quote, as JSON within a string writes `\"`. Nothing where no quote closes the key, as in
+ * `[key] =>`.
+ */
+function quotedBy(line: Uint8Array, [start, end]: Range): Range | undefined {
+    const quote = line.subarray(start, end).findIndex(isQuote);
+    return quote < 0 ? undefined : [start, start + quote + 1];
 }
 
 /** The value of `key`, called `name`, from `from` on, unless it means something else. */

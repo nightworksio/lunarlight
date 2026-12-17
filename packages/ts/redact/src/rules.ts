@@ -92,6 +92,8 @@ export interface Span {
      * Whether it goes on from a span that ends where it starts, and needs no marker of its own.
      */
     readonly joins?: boolean;
+    /** The quote its marker is written between, where it stands for exactly this span. */
+    readonly quote?: Range;
 }
 
 /** What a line leaves to the next one, which is all that is remembered of it. */
@@ -454,9 +456,10 @@ export class Rules {
         if (isAtMargin && !carried.again) {
             carried.below ??= below;
         }
-        for (const { key, value } of found) {
+        for (const { key, value, quote } of found) {
             const order = this.#firstKey + key;
-            spans.push({ start: start + value[0], end: start + value[1], order });
+            const span: Span = { start: start + value[0], end: start + value[1], order };
+            spans.push(quote ? { ...span, quote: [start + quote[0], start + quote[1]] } : span);
         }
     }
 
@@ -513,10 +516,13 @@ export class Rules {
     ): void {
         let written = found.from;
         for (const mark of found.marks) {
-            out.push(
-                text.subarray(written, mark.start),
-                mark.taken ? this.#written(mark.shown) : text.subarray(mark.start, mark.end),
-            );
+            out.push(text.subarray(written, mark.start));
+            if (mark.taken) {
+                const quote = mark.quote ? text.subarray(...mark.quote) : new Uint8Array();
+                out.push(quote, this.#written(mark.shown), quote);
+            } else {
+                out.push(text.subarray(mark.start, mark.end));
+            }
             this.#count(mark.order, report);
             written = mark.end;
         }
@@ -601,7 +607,10 @@ export class Rules {
         // which end it. So what each reading starts with is nothing.
         const read = this.#readingMarked(text, before, {}, report);
         if (read !== undefined) {
-            places?.read(read.marks, text.length, (mark) => this.#written(mark.shown).length);
+            places?.read(read.marks, text.length, (mark) => {
+                const quote = mark.quote ? mark.quote[1] - mark.quote[0] : 0;
+                return this.#written(mark.shown).length + 2 * quote;
+            });
         }
         return read?.out;
     }
@@ -656,13 +665,19 @@ interface Marked {
 /**
  * The markers `spans` are written as, in a part that starts at `from`. Spans that overlap, or that
  * join the one before, are one marker, shown as each span of it is by `shown`, the order of its rule.
+ *
+ * A marker is written between the quote of a span that asks for one where it stands for exactly that
+ * span. Where it stands for more, what is around the span is gone with it, and so is what the quotes
+ * were for.
  */
 function marked(spans: readonly Span[], from: number, shown: (order: number) => Shown): Marked {
     const sorted = spans.toSorted(
         (one, other) => one.start - other.start || one.order - other.order,
     );
     const found: Marked = { from, marks: [], covered: from };
-    for (const { start, end, order, joins } of sorted) {
+    // The quote that a span asks the last mark to be written between, and where that span ends.
+    let quoted: Quoted | undefined;
+    for (const { start, end, order, joins, quote } of sorted) {
         const taken = order !== MARKER;
         const starts = start > found.covered || (start === found.covered && joins !== true);
         if (found.marks.length === 0 && starts) {
@@ -671,18 +686,38 @@ function marked(spans: readonly Span[], from: number, shown: (order: number) => 
         found.covered = Math.max(found.covered, end);
         const last = found.marks.at(-1);
         if (starts) {
+            quoteLast(found.marks, quoted);
+            quoted = quote && { end, quote };
             found.marks.push({ start, end: found.covered, order, taken, shown: shown(order) });
         } else if (last !== undefined) {
+            if (quote && start === last.start) {
+                quoted = { end, quote };
+            }
             // A marker that was there shares no text with what a rule took, so what a mark goes on
             // with was taken as the mark was.
             last.end = found.covered;
             last.shown = shownWith(last.shown, shown(order));
         }
     }
+    quoteLast(found.marks, quoted);
     if (found.marks.length === 0) {
         found.from = found.covered;
     }
     return found;
+}
+
+/** The quote a span asks its mark to be written between, and where the span ends. */
+interface Quoted {
+    readonly end: number;
+    readonly quote: Range;
+}
+
+/** Writes the last of `marks` between `quoted`'s quote, where it stands for exactly what ends there. */
+function quoteLast(marks: Mark[], quoted: Quoted | undefined): void {
+    const last = marks.at(-1);
+    if (last !== undefined && quoted?.end === last.end) {
+        last.quote = quoted.quote;
+    }
 }
 
 /** Adds what of a line belongs to the private key that is open, and answers whether any of it does. */

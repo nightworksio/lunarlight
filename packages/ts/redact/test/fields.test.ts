@@ -36,7 +36,8 @@ test('a value is found however it is written', () => {
         [String.raw`{\\\"token\\\":\\\"a\\\",\\\"x\\\":1}`, ['a']],
         // Under a quoted key.
         ['{"token":12,"x":1}', ['12']],
-        ['{"token":null}', ['null']],
+        ['{"token":null,"password":"null"}', ['null']],
+        ['{"token":nullx}', ['nullx']],
         ['{"token":["a",["b"]],"x":1}', ['["a",["b"]]']],
         ['{"token":{"a":{"b":1}},"x":1}', ['{"a":{"b":1}}']],
         ['[password] => hunter2', ['hunter2']],
@@ -132,7 +133,29 @@ test('what is no value is left', () => {
         'Het dek: 2x geverfd',
         'Het dek: onderhoudswerkzaamheden',
         'x=1',
+        '{"token":true,"password":false,"api_key":null}',
     ]) {
         expect(found(line), line).toEqual([]);
+    }
+});
+
+test('a number after a quoted key is written between its quote', () => {
+    const pin = listed({ named: ['pin'] });
+    const quotes = (line: string) =>
+        fieldsIn(utf8(line), pin).found.map(({ quote }) => (quote ? line.slice(...quote) : ''));
+    for (const [line, quote] of [
+        ['{"pin":1}', '"'],
+        [String.raw`{"pin": -0.5E-2}`, String.raw`"`],
+        [String.raw`{\"pin\":1e3}`, String.raw`\"`],
+        ["['pin'] => 7", "'"],
+        ['[pin] => 7', ''],
+        ['{"pin":"7"}', ''],
+        ['{"pin":07}', ''],
+        ['{"pin":1.}', ''],
+        ['{"pin":-}', ''],
+        ['pin: 7', ''],
+        ['pin=7', ''],
+    ] as const) {
+        expect(quotes(line), line).toEqual([quote]);
     }
 });

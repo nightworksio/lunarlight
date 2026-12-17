@@ -17,6 +17,11 @@ export interface Mark {
     readonly order: number;
     readonly taken: boolean;
     shown: Shown;
+    /**
+     * The quote in what was read that the marker is written between, where it stands for a number
+     * after a quoted key.
+     */
+    quote?: Range;
 }
 
 /**
@@ -84,9 +89,24 @@ export class Places {
         this.#pieces = pieces;
     }
 
-    /** The ranges of the text as it was given that a marker in the text as it reads now stands for. */
+    /**
+     * The ranges of the text as it was given that a marker in the text as it reads now stands for.
+     *
+     * A marker written between quotes is read again as a marker, a wall within them, which cuts it in
+     * three pieces. Pieces that follow one another and stand for the same text are the one marker
+     * they were cut from.
+     */
     taken(): Range[] {
-        return this.#pieces.filter((piece) => piece.taken).map((piece) => piece.given);
+        const taken: Piece[] = [];
+        for (const piece of this.#pieces.filter((one) => one.taken)) {
+            const last = taken.at(-1);
+            if (last?.now[1] === piece.now[0] && sameRange(last.given, piece.given)) {
+                taken[taken.length - 1] = { ...last, now: [last.now[0], piece.now[1]] };
+            } else {
+                taken.push(piece);
+            }
+        }
+        return taken.map((piece) => piece.given);
     }
 
     /**
@@ -149,4 +169,8 @@ export class Places {
         }
         return low;
     }
+}
+
+function sameRange([start, end]: Range, [otherStart, otherEnd]: Range): boolean {
+    return start === otherStart && end === otherEnd;
 }

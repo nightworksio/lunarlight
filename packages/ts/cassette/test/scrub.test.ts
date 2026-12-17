@@ -265,10 +265,10 @@ test('a member is taken by its name and its value, and a line of text may hold a
     expect(scrubbed(new Scrub(), '{"secret":{"a":"b"}}\n[{"secret":["c"]}]\r\n')).toBe(
         '{"secret":"[REDACTED]"}\n[{"secret":"[REDACTED]"}]\r\n',
     );
-    // A line that is no one document from its first bracket on is read as text, which a marker
-    // is written into without quotes.
-    expect(scrubbed(new Scrub(), 'a {"secret":1}\r{"secret":2}\n')).toBe(
-        'a {"secret":[REDACTED]}\r{"secret":[REDACTED]}\n',
+    // A line that is no one document from its first bracket on is read as text, which writes the
+    // marker of a number after a quoted key between the key's quotes, and of a list bare.
+    expect(scrubbed(new Scrub(), 'a {"secret":1}\r{"secret":[2]}\n')).toBe(
+        'a {"secret":"[REDACTED]"}\r{"secret":[REDACTED]}\n',
     );
 });
 

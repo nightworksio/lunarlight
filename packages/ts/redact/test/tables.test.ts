@@ -48,6 +48,8 @@ test.each([
     ['PLACE', values.PLACE],
     ['NEXT', fields.NEXT],
     ['BELOW', fields.BELOW],
+    ['NUMBER', fields.NUMBER],
+    ['LITERALS', fields.LITERALS],
     ['SOURCE_ENDS', fields.SOURCE_ENDS],
     ['SOURCE', fields.SOURCE],
     ['ABOUT', values.ABOUT],
