@@ -12,7 +12,7 @@
 //! the build turns on `sha1`.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod worker {
+pub(crate) mod worker {
     use lunarlight_crypto::{
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, Cipher, Coding,
         CryptoError, Curve, Jwk, KeyAgreement as _, PrivateKey, PublicKey, PushSealer as _,

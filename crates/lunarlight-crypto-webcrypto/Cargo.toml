@@ -53,5 +53,10 @@ lunarlight-testkit = { workspace = true, features = ["crypto", "rand", "vectors"
 serde_json.workspace = true
 zeroize.workspace = true
 
+# The tests that call the host's WebCrypto itself, run in Node, whose
+# `crypto.subtle` is one.
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
+wasm-bindgen-test.workspace = true
+
 [lints]
 workspace = true

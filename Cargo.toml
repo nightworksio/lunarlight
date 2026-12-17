@@ -156,6 +156,11 @@ js-sys = { version = "0.3", default-features = false, features = ["std"] }
 send_wrapper = { version = "0.6", default-features = false, features = ["futures"] }
 wasm-bindgen = { version = "0.2", default-features = false, features = ["std"] }
 wasm-bindgen-futures = { version = "0.4", default-features = false, features = ["std"] }
+# The harness of a test that runs on wasm32-unknown-unknown in Node, where a
+# crate calls into its JavaScript host, run by the wasm-bindgen-test-runner
+# of the version in Cargo.lock. Mutation testing runs each mutant of such
+# glue against these tests (.cargo/mutants-wasm.toml).
+wasm-bindgen-test = { version = "0.3", default-features = false, features = ["std"] }
 # Cloudflare's own library for a Worker, which `lunarlight-moth-workers` reaches
 # the runtime's queues, Durable Objects, scheduled events and WebSocket pairs
 # through. It has no default features; `queue` is the batch a Worker consumes.
