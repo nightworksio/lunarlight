@@ -89,12 +89,14 @@ function surrounds(escapes: number, level: number): boolean {
 }
 
 /**
- * Where the list or the object ends that starts at `from`, or the text where it does not.
+ * Where the list or the object ends that starts at `from`, or the text where it does not, and
+ * whether its bracket closes it there. Where the string it is written in ends first, or the text
+ * does, it does not.
  *
  * One look at each byte and two numbers to remember, so how deep it goes costs nothing. A bracket
  * in a string does not count.
  */
-export function balanced(text: Uint8Array, from: number): number {
+export function balanced(text: Uint8Array, from: number): readonly [number, boolean] {
     const reading: Reading = { depth: 0, escapes: 0, level: undefined, within: undefined };
     for (const [offset, byte] of text.subarray(from).entries()) {
         const at = from + offset;
@@ -102,13 +104,14 @@ export function balanced(text: Uint8Array, from: number): number {
             reading.escapes++;
             continue;
         }
-        const end = isQuote(byte) ? atQuote(text, at, reading) : atBracket(at, byte, reading);
+        const quote = isQuote(byte);
+        const end = quote ? atQuote(text, at, reading) : atBracket(at, byte, reading);
         if (end !== undefined) {
-            return end;
+            return [end, !quote];
         }
         reading.escapes = 0;
     }
-    return text.length;
+    return [text.length, false];
 }
 
 /** What {@link balanced} remembers as it reads. */

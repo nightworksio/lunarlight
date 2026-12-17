@@ -145,6 +145,10 @@ test('a number after a quoted key is written between its quote', () => {
         fieldsIn(utf8(line), pin).found.map(({ quote }) => (quote ? line.slice(...quote) : null));
     for (const [line, quote] of [
         ['{"pin":1}', '"'],
+        ['{"pin":["a]",{"b":1}],"x":1}', '"'],
+        ['{"pin":{"a":"}"}}', '"'],
+        ['{"pin":[[1]', null],
+        [String.raw`{"body":"{\"pin\":[1"}`, null],
         [String.raw`{\"pin\": -0.5E-2}`, String.raw`\"`],
         [String.raw`{\\\"pin\\\":1e3}`, String.raw`\\\"`],
         ["['pin'] => 7", "'"],

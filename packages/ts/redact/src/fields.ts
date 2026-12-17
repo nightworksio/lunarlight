@@ -6,8 +6,9 @@
 //
 // - a quoted value, `password: "…"`, is a value, quotes and escapes of any depth included;
 // - a quoted key, `"pin":1234`, is JSON, and whatever is under it goes, but for `true`, `false` and
-//   `null`, which hold no credential. A number, as a PIN or an account number is, goes as the marker
-//   between the key's own quotes, `"pin":"[REDACTED]"`, so that the JSON is still JSON;
+//   `null`, which hold no credential. A number, as a PIN or an account number is, and a list or an
+//   object that closes on its line, go as the marker between the key's own quotes,
+//   `"pin":"[REDACTED]"`, so that the JSON is still JSON;
 // - `token=…` with no spaces is a setting, a query or a form wherever it is;
 // - `password: …` may be a sentence. It is a value where it is one word, or where the word reads as
 //   a random one, or where the key is spelled as nobody spells a word (`api_key`, `X-Api-Key`);
@@ -219,22 +220,36 @@ function separated(
     if (unset || (mayBeSentence && isSentence(name, look))) {
         return undefined;
     }
-    const found = valued(line, from, written, { key, name, setting: isSetting(keys, name) });
+    const value = valued(line, from, written, { name, setting: isSetting(keys, name) });
     // A name under a key of the references says where a secret lives.
-    if (found === undefined || isNamed(references, name, line.subarray(...found.value))) {
+    if (value === undefined || isNamed(references, name, line.subarray(...value.range))) {
         return undefined;
     }
-    // After a quoted key the text is JSON, or written as JSON is, and a marker in place of a number
-    // would leave it neither. A value that starts past `from` is between quotes, and a text.
-    if (written.as !== 'quoted' || found.value[0] !== from) {
+    const found: Found = { key, value: value.range };
+    // After a quoted key the text is JSON, or written as JSON is, and a marker in place of a number,
+    // a list or an object would leave it neither. A value that starts past `from` is between quotes,
+    // and a text. A list or an object whose bracket does not close goes on past the line, and its
+    // marker is written as it is.
+    if (written.as !== 'quoted' || value.range[0] !== from) {
         return found;
     }
-    const text = line.subarray(...found.value);
+    const text = line.subarray(...value.range);
     if (LITERALS.includes(lossy(text))) {
         return undefined;
     }
-    const quote = number.test(text) ? quotedBy(line, [end, closed]) : undefined;
+    const quote = value.whole || number.test(text) ? quotedBy(line, [end, closed]) : undefined;
     return quote === undefined ? found : { ...found, quote };
+}
+
+/** Where a value is, and whether it is a list or an object that its bracket closes. */
+interface Value {
+    readonly range: Range;
+    readonly whole: boolean;
+}
+
+/** `range` as a value that is no list or object its bracket closes. */
+function plain(range: Range | undefined): Value | undefined {
+    return range && { range, whole: false };
 }
 
 /**
@@ -247,25 +262,22 @@ function quotedBy(line: Uint8Array, [start, end]: Range): Range | undefined {
     return quote < 0 ? undefined : [start, start + quote + 1];
 }
 
-/** The value of `key`, called `name`, from `from` on, unless it means something else. */
+/** The value of the key called `name`, from `from` on, unless it means something else. */
 function valued(
     line: Uint8Array,
     from: number,
     written: Written,
-    {
-        key,
-        name,
-        setting,
-    }: { readonly key: number; readonly name: string; readonly setting: boolean },
-): Found | undefined {
+    { name, setting }: { readonly name: string; readonly setting: boolean },
+): Value | undefined {
     const value =
-        (isAuthorization(name) ? authorization(line, from, written) : undefined) ??
+        plain(isAuthorization(name) ? authorization(line, from, written) : undefined) ??
         valueAt(line, from, written);
     // Asked of a short value only, because what stays is read again by what starts within it. A
     // setting's value goes whatever it says, as the withholder takes it.
-    return value &&
-        !(!setting && isShort(value) && meansOtherwise(name, lossy(line.subarray(...value))))
-        ? { key, value }
+    const range = value?.range;
+    return range &&
+        !(!setting && isShort(range) && meansOtherwise(name, lossy(line.subarray(...range))))
+        ? value
         : undefined;
 }
 
@@ -283,19 +295,28 @@ function isShort([start, end]: Range): boolean {
     return end - start <= LOOK;
 }
 
-/** Where the value is from `from` on, which follows a key and its separator. */
-function valueAt(line: Uint8Array, from: number, written: Written): Range | undefined {
+/**
+ * Where the value is from `from` on, which follows a key and its separator, and whether it is a list
+ * or an object that its bracket closes.
+ */
+function valueAt(line: Uint8Array, from: number, written: Written): Value | undefined {
     const inQuotes = quoted(line, from);
     if (inQuotes) {
-        return inQuotes;
+        return plain(inQuotes);
     }
     if (isOpening(line[from]) && (written.as === 'quoted' || nested.test(window(line, from)))) {
-        return [from, balanced(line, from)];
+        const [end, whole] = balanced(line, from);
+        return { range: [from, end], whole };
     }
     // `token::new()`, `token == other`.
     if (isOperator(line[from])) {
         return undefined;
     }
+    return plain(unlisted(line, from, written));
+}
+
+/** Where the value is from `from` on that is neither quoted nor a list or an object. */
+function unlisted(line: Uint8Array, from: number, written: Written): Range | undefined {
     switch (written.as) {
         case 'quoted': {
             const end = run(line, isListed, from);
