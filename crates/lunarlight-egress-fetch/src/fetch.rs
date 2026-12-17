@@ -3,7 +3,7 @@
 use std::future::Future;
 
 use js_sys::{Array, Error, Function, Object, Reflect, Uint8Array};
-use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept, timer_millis};
+use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept, misread, timer_millis};
 use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -202,6 +202,11 @@ async fn exchange(
     // What the host says of a request it does not take quotes the header it
     // stumbled on, which may hold a credential.
     let asked = asked(request, &timers.aborter.signal()).map_err(unsent)?;
+    // `fetch` reads the URL again, by a reader of the host's: what it
+    // reads as leading elsewhere than the policy judged is not sent.
+    if let Some(why) = misread(&request.url.expose(), &asked.url()) {
+        return Err((UnansweredKind::Refused, why.to_owned()));
+    }
     answered(&asked, request, &mut timers)
         .await
         .map_err(|thrown| {
