@@ -390,7 +390,7 @@ fn records(key: &SharedKey, record_size: u32, parts: &[&[u8]]) -> Vec<u8> {
         let tag = keys
             .cipher
             .encrypt_inout_detached(
-                &keys.nonce(number).into(),
+                &record_nonce(&keys.nonce, number).into(),
                 &[],
                 InOutBuf::from(record.as_mut_slice()),
             )
@@ -433,18 +433,6 @@ fn a_record_opens_only_with_the_delimiter_its_place_asks_for() {
     // A record that is only a tag, and a record size below the least.
     assert_eq!(open(&records(&key, 20, &[b""])), unsealed);
     assert_eq!(open(&records(&key, 17, &[b"a\x02"])), unsealed);
-}
-
-#[test]
-fn the_nonce_of_a_record_counts_in_its_last_bytes() {
-    let keys = Keys::derived(&[0; SALT_LENGTH], b"keying").unwrap();
-    let first = keys.nonce(0);
-    let second = keys.nonce(1);
-    let far = keys.nonce(0x0102);
-    assert_eq!(first[..11], second[..11]);
-    assert_eq!(first[11] ^ second[11], 1);
-    assert_eq!((first[10] ^ far[10], first[11] ^ far[11]), (1, 2));
-    assert_eq!(first[..4], keys.nonce(usize::MAX)[..4]);
 }
 
 /// The callers refuse a coding and a padding that cannot be written before

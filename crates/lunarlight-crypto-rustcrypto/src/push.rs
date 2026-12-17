@@ -26,8 +26,8 @@ use aes_gcm::{AeadInOut as _, Aes128Gcm, KeyInit as _};
 use hkdf::Hkdf;
 use lunarlight_crypto::{
     AGREEMENT_PRIVATE_LENGTH, AgreementPrivateKey, AgreementPublicKey, AuthSecret, Coded, Coding,
-    CryptoError, FEWEST_RECORD_BYTES, MOST_PUSH_BYTES, PUSH_RECORD_SIZE, PushSealer, SALT_LENGTH,
-    SharedKey, Subscription,
+    CryptoError, MOST_PUSH_BYTES, PUSH_RECORD_SIZE, PushSealer, RECORD_NONCE_LENGTH,
+    RECORD_TAG_LENGTH, SALT_LENGTH, SharedKey, Subscription, record_nonce, record_text,
 };
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
@@ -50,27 +50,15 @@ const PUSH_INFO: &[u8] = b"WebPush: info\0";
 /// The bytes of an AES-128 key.
 const KEY_LENGTH: usize = 16;
 
-/// The bytes of a record's nonce.
-const NONCE_LENGTH: usize = 12;
-
-/// The bytes of a record's tag.
-const TAG_LENGTH: usize = 16;
-
 /// The bytes of a push message's keying material.
 const PUSH_KEYING_LENGTH: usize = 32;
-
-/// The delimiter that ends every record but the last.
-const MORE: u8 = 1;
-
-/// The delimiter that ends the last record.
-const LAST: u8 = 2;
 
 /// The cipher and the nonce a body's records are sealed with.
 struct Keys {
     /// AES-128-GCM under the content key, which it zeroes when dropped.
     cipher: Aes128Gcm,
     /// The nonce of the first record.
-    nonce: [u8; NONCE_LENGTH],
+    nonce: [u8; RECORD_NONCE_LENGTH],
 }
 
 impl Keys {
@@ -79,31 +67,17 @@ impl Keys {
         let hkdf = Hkdf::<Sha256>::new(Some(salt), keying);
         let mut key = Zeroizing::new([0; KEY_LENGTH]);
         hkdf.expand(KEY_INFO, key.as_mut_slice()).ok()?;
-        let mut nonce = [0; NONCE_LENGTH];
+        let mut nonce = [0; RECORD_NONCE_LENGTH];
         hkdf.expand(NONCE_INFO, &mut nonce).ok()?;
         Some(Self {
             cipher: Aes128Gcm::new_from_slice(key.as_slice()).ok()?,
             nonce,
         })
     }
-
-    /// The nonce of record `number`: its number, big-endian, put by
-    /// exclusive or into the last bytes of the first record's.
-    fn nonce(&self, number: usize) -> [u8; NONCE_LENGTH] {
-        let mut nonce = self.nonce;
-        let number = u64::try_from(number).unwrap_or(u64::MAX).to_be_bytes();
-        for (byte, mask) in nonce.iter_mut().rev().zip(number.iter().rev()) {
-            *byte ^= mask;
-        }
-        nonce
-    }
 }
 
-/// `plain` coded under `keys`: the header, then as few records of
-/// `record_size` bytes as hold it, each full but the last, and `padding`
-/// zero bytes after the last record's delimiter. Nothing where the record
-/// size is below the least, the key id longer than its length's byte
-/// holds, or the padding past what the last record holds.
+/// `plain` coded under `keys`, as `Coding::framed` frames it, each record
+/// sealed with AES-128-GCM under its nonce, with no associated data.
 fn coded(
     keys: &Keys,
     salt: &[u8; SALT_LENGTH],
@@ -111,38 +85,12 @@ fn coded(
     plain: &[u8],
     padding: usize,
 ) -> Option<Vec<u8>> {
-    if coding.record_size < FEWEST_RECORD_BYTES {
-        return None;
-    }
-    let record_size = usize::try_from(coding.record_size).ok()?;
-    let room = record_size.checked_sub(TAG_LENGTH)?.checked_sub(1)?;
-    let length = u8::try_from(coding.key_id.len()).ok()?;
-    let mut parts: Vec<&[u8]> = plain.chunks(room).collect();
-    if parts.is_empty() {
-        parts.push(&[]);
-    }
-    let last = parts.len().checked_sub(1)?;
-    let mut out = Vec::new();
-    out.extend_from_slice(salt);
-    out.extend_from_slice(&coding.record_size.to_be_bytes());
-    out.push(length);
-    out.extend_from_slice(coding.key_id);
-    for (number, part) in parts.into_iter().enumerate() {
-        let mut record = Zeroizing::new(part.to_vec());
-        if number == last {
-            record.push(LAST);
-            let padded = record.len().checked_add(padding)?;
-            record.resize(padded, 0);
-        } else {
-            record.push(MORE);
-        }
-        if record.len() > record_size.checked_sub(TAG_LENGTH)? {
-            return None;
-        }
+    let (mut out, records) = coding.framed(salt, plain, padding)?.into_parts();
+    for (number, mut record) in records.into_iter().enumerate() {
         let tag = keys
             .cipher
             .encrypt_inout_detached(
-                &keys.nonce(number).into(),
+                &record_nonce(&keys.nonce, number).into(),
                 &[],
                 InOutBuf::from(record.as_mut_slice()),
             )
@@ -157,30 +105,21 @@ fn coded(
 /// does not hold, a record holds no delimiter or the wrong one, or there is
 /// no record.
 fn opened(keys: &Keys, coded: &Coded<'_>) -> Option<Secret<Vec<u8>>> {
-    if coded.records.is_empty() {
-        return None;
-    }
-    let record_size = usize::try_from(coded.coding.record_size).ok()?;
-    let records: Vec<&[u8]> = coded.records.chunks(record_size).collect();
+    let records = coded.sealed_records()?;
     let last = records.len().checked_sub(1)?;
     let mut plain = Zeroizing::new(Vec::with_capacity(coded.records.len()));
     for (number, record) in records.into_iter().enumerate() {
-        let (text, tag) = record.split_at_checked(record.len().checked_sub(TAG_LENGTH)?)?;
+        let (text, tag) = record.split_at_checked(record.len().checked_sub(RECORD_TAG_LENGTH)?)?;
         let mut text = Zeroizing::new(text.to_vec());
         keys.cipher
             .decrypt_inout_detached(
-                &keys.nonce(number).into(),
+                &record_nonce(&keys.nonce, number).into(),
                 &[],
                 InOutBuf::from(text.as_mut_slice()),
                 tag.try_into().ok()?,
             )
             .ok()?;
-        let at = text.iter().rposition(|byte| *byte != 0)?;
-        let delimiter = if number == last { LAST } else { MORE };
-        if text.get(at) != Some(&delimiter) {
-            return None;
-        }
-        plain.extend_from_slice(text.get(..at)?);
+        plain.extend_from_slice(record_text(&text, number == last)?);
     }
     Some(Secret::new(std::mem::take(&mut *plain)))
 }
@@ -282,7 +221,7 @@ impl<R: Random> RustCrypto<R> {
         coding: Coding<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
-        if coding.record_size < FEWEST_RECORD_BYTES || u8::try_from(coding.key_id.len()).is_err() {
+        if !coding.writable() {
             return Err(CryptoError::Uncodable);
         }
         let unsealable = || CryptoError::Unsealable {
