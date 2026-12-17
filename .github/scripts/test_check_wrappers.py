@@ -4,8 +4,11 @@ of each, GitLab's rules read as GitLab reads them, and an expression or a
 rule it cannot read refused rather than run as something else:
 python3 -m unittest discover .github/scripts"""
 import importlib.util
+import os
 import pathlib
 import re
+import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -20,6 +23,24 @@ TIERS = ["smoke", "test", "coverage", "mutants", "supply-chain", "secrets"]
 def scripts(steps):
     """The text of a job's scripts, whichever wrapper it is of."""
     return "\n".join(step if isinstance(step, str) else step[1] for step in steps)
+
+
+class Project(unittest.TestCase):
+    def test_each_file_of_a_job_s_copy_is_written_as_a_checkout_writes_it(self):
+        """Every job builds into the one target. cargo-mutants --in-place
+        leaves a mutant's build there, and cargo holds a source no newer
+        than a build to be what was built, so a copy that kept the
+        project's times would run the next job's tests on that mutant."""
+        with tempfile.TemporaryDirectory() as made:
+            source = pathlib.Path(made) / "source"
+            (source / "src").mkdir(parents=True)
+            (source / "src/lib.rs").write_text("pub fn one() -> i64 { 1 }\n")
+            os.utime(source / "src/lib.rs", (1, 1))
+            before = time.time() - 1
+            with mock.patch.object(check_wrappers, "PROJECT", source):
+                checked = check_wrappers.project(pathlib.Path(made))
+            self.assertGreater((checked / "src/lib.rs").stat().st_mtime, before)
+            self.assertEqual((checked / "src/lib.rs").read_text(), "pub fn one() -> i64 { 1 }\n")
 
 
 class Wrappers(unittest.TestCase):

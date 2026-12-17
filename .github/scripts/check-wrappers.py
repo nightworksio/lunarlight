@@ -199,10 +199,15 @@ def git(directory, *arguments):
 def project(scratch):
     """A copy of the kit's Rust project as a branch's first push: a
     repository whose first commit is empty and is its remote's default
-    branch, and whose second holds the project."""
+    branch, and whose second holds the project.
+
+    Each file is written at the time of the copy, as a checkout writes it.
+    Every job builds into the one target, where cargo-mutants --in-place
+    leaves the build of its last mutant, and cargo takes a source no newer
+    than its build to be what was built."""
     remote = scratch / "remote.git"
     checked = scratch / "project"
-    shutil.copytree(PROJECT, checked)
+    shutil.copytree(PROJECT, checked, copy_function=shutil.copy)
     git(scratch, "init", "--quiet", "--bare", str(remote))
     git(checked, "init", "--quiet")
     git(checked, "commit", "--quiet", "--allow-empty", "--message", "the default branch")
