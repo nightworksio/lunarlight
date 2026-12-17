@@ -54,7 +54,7 @@ impl Budget {
     /// # Errors
     ///
     /// A `ValueError` where either is below zero.
-    pub fn of(fewest: i64, letters: i64) -> PhpResult<Self> {
+    pub fn of(fewest: i64, letters: i64) -> Result<Self, PhpException> {
         Ok(Self(lunarlight_named::Budget::new(
             count(fewest, "a budget")?,
             count(letters, "a budget")?,
@@ -101,7 +101,7 @@ impl Nearest {
         name: BinarySlice<u8>,
         known: Iterable,
         budget: Option<&Budget>,
-    ) -> PhpResult<Option<Binary<u8>>> {
+    ) -> Result<Option<Binary<u8>>, PhpException> {
         let budget = budget.map_or(lunarlight_named::Budget::STANDARD, |budget| budget.0);
         let mut written = Vec::new();
         let mut known = known;
