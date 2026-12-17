@@ -289,6 +289,43 @@ fn the_end_is_given_again_when_reading_on() {
 }
 
 #[test]
+fn the_root_is_read_to_with_each_event_before_it_handed_over() {
+    let text = "<?p?>\n<!-- c --><a><b/></a>";
+    let mut reader = Reader::new(text, Options::new(8));
+    let mut before = Vec::new();
+    let root = reader.read_to_root(|event| before.push(event)).unwrap();
+    assert_eq!(root.local(), "a");
+    assert!(
+        matches!(
+            before.as_slice(),
+            [Event::Instruction(_), Event::Text(_), Event::Comment(_)]
+        ),
+        "{before:?}"
+    );
+    // Reading on reads what the root holds.
+    assert!(matches!(reader.read(), Ok(Event::Start(b)) if b.local() == "b"));
+    // XML's reader refuses a text with no element itself.
+    let mut reader = Reader::new("<!-- only -->\n", Options::new(8));
+    let refused = reader.read_to_root(|_| {}).unwrap_err();
+    assert_eq!((refused.reason(), refused.at()), (Kind::NoRoot, 14));
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn an_html_text_that_ends_before_any_element_has_no_root() {
+    for (text, held) in [("", 0), ("<!-- x -->", 1), ("<!-- x --> ", 2)] {
+        let mut reader = Reader::new(text, Options::new(8).html());
+        let mut before = 0;
+        let refused = reader.read_to_root(|_| before += 1).unwrap_err();
+        assert_eq!(
+            (refused.reason(), refused.at(), before),
+            (Kind::NoRoot, text.len(), held),
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
 fn elements_nest_no_deeper_than_the_options_allow() {
     let options = Options::new(2);
     assert_eq!(

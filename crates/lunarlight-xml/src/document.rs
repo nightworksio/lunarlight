@@ -70,15 +70,8 @@ impl fmt::Debug for Document<'_> {
 pub fn parse(text: &str, options: Options) -> Result<Document<'_>, Error> {
     let mut reader = Reader::new(text, options);
     let mut before = Vec::new();
-    let root = loop {
-        match reader.read()? {
-            Event::Start(root) => break reader.complete(root)?,
-            // XML's reader refuses a document with no element before it
-            // ends; HTML's gives the end.
-            Event::Eof => return Err(Error::new(Kind::NoRoot, text, text.len())),
-            other => before.extend(other.node()),
-        }
-    };
+    let root = reader.read_to_root(|other| before.extend(other.node()))?;
+    let root = reader.complete(root)?;
     let mut after = Vec::new();
     loop {
         match reader.read()? {

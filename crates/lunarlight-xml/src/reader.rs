@@ -9,7 +9,7 @@ mod xml;
 use std::ops::Range;
 use std::{fmt, mem};
 
-use crate::error::Error;
+use crate::error::{Error, Kind};
 #[cfg(feature = "html")]
 use crate::html::Html;
 use crate::node::{Element, Markup, Node, Text};
@@ -118,6 +118,7 @@ impl<'t> Event<'t> {
 /// - a line feed straight after `<pre>`, `<listing>` or `<textarea>` stays
 ///   in the text, where a browser leaves it out.
 pub struct Reader<'t> {
+    text: &'t str,
     steps: Steps<'t>,
     failed: Option<Error>,
 }
@@ -147,11 +148,13 @@ impl<'t> Reader<'t> {
         #[cfg(feature = "html")]
         if options.html {
             return Self {
+                text,
                 steps: Steps::Html(Box::new(Html::new(text, options))),
                 failed: None,
             };
         }
         Self {
+            text,
             steps: Steps::Xml(Box::new(xml::Xml::new(text, options))),
             failed: None,
         }
@@ -187,6 +190,30 @@ impl<'t> Reader<'t> {
             self.failed = Some(error);
         }
         read
+    }
+
+    /// The start of the document's root element, its first: each event
+    /// before it is handed to `before`, as a document keeps what stands
+    /// before its root or a reader that wants the root alone passes it
+    /// over.
+    ///
+    /// # Errors
+    ///
+    /// What [`read`](Self::read) refuses on the way, and [`Kind::NoRoot`]
+    /// at the end of the text where it ends before any element. XML's
+    /// reader refuses such a text itself, and HTML's reads its end, so the
+    /// end is refused here, in one place, whichever reads it.
+    pub fn read_to_root(
+        &mut self,
+        mut before: impl FnMut(Event<'t>),
+    ) -> Result<Element<'t>, Error> {
+        loop {
+            match self.read()? {
+                Event::Start(root) => return Ok(root),
+                Event::Eof => return Err(Error::new(Kind::NoRoot, self.text, self.text.len())),
+                other => before(other),
+            }
+        }
     }
 
     /// The rest of the innermost open element, read into `element`: what it
