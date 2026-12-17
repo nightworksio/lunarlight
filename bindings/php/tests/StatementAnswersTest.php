@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArgumentCountError;
 use Lunarlight\Statement\Format;
 use Lunarlight\Statement\Options;
 use Lunarlight\Statement\Reader;
@@ -13,6 +14,7 @@ use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
+use ReflectionMethod;
 use ValueError;
 
 /**
@@ -75,6 +77,22 @@ final class StatementAnswersTest extends TestCase
             ['NL45LUNA0000000001', ['minor' => 9150, 'currency' => 'EUR'], 2],
             [$written['account']['number'], $written['closing']['amount'], \count((array) $written['entries'])],
         );
+    }
+
+    public function testAFormatIsNamedOrDetectedOfOneArgument(): void
+    {
+        foreach (['named', 'detect'] as $name) {
+            try {
+                // Called as reflection calls it, which hands the arguments on as any call does.
+                new ReflectionMethod(Format::class, $name)->invoke(null);
+                self::fail("Format::{$name}() took no argument");
+            } catch (ArgumentCountError $refused) {
+                self::assertSame(
+                    Format::class . "::{$name}() expects exactly 1 argument, 0 given",
+                    $refused->getMessage(),
+                );
+            }
+        }
     }
 
     public function testARefusalSaysItsKindAndWhereAndNeverWhat(): void

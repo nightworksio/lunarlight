@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArgumentCountError;
 use Closure;
 use Error;
 use Lunarlight\Ident\Country;
@@ -25,6 +26,7 @@ use Lunarlight\Problem\Explain;
 use Lunarlight\Problem\Problem;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use RuntimeException;
 
 /**
@@ -252,6 +254,23 @@ final class IdentAnswersTest extends TestCase
                 [$explained->code->code, $explained->what, $explained->means, $explained->todo, $explained->detail()],
             );
         }
+    }
+
+    public function testAMethodOfACaseTakesNoArguments(): void
+    {
+        foreach ([[Scheme::Iban, 'called'], [Country::Greece, 'iso']] as [$case, $name]) {
+            try {
+                // Called as reflection calls it, which hands the arguments on as any call does.
+                new ReflectionMethod($case, $name)->invoke($case, 'GR');
+                self::fail("{$name}() took what it was given");
+            } catch (ArgumentCountError $refused) {
+                self::assertSame(
+                    $case::class . "::{$name}() expects exactly 0 arguments, 1 given",
+                    $refused->getMessage(),
+                );
+            }
+        }
+        self::assertSame(['IBAN', 'GR'], [Scheme::Iban->called(), Country::Greece->iso()]);
     }
 
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
