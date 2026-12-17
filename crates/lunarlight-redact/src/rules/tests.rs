@@ -1,4 +1,5 @@
 use super::*;
+use crate::Redactor;
 use crate::testing::{joined, known, pairs};
 
 fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
@@ -291,5 +292,90 @@ fn markers_that_share_text_are_one_and_those_that_touch_are_two() {
     assert_eq!(
         apart(vec![marker(4..8), marker(0..4)]),
         [marker(0..4), marker(4..8)]
+    );
+}
+
+/// `text` redacted by `redactor`, checked to be redacted once however often
+/// it is, and to be answered the same by a stream wherever it is cut.
+fn answered(redactor: &Redactor, text: &str) -> String {
+    let once = redactor.text(text).into_owned();
+    assert_eq!(redactor.text(&once), once, "{text}");
+    for cut in 0..=text.len() {
+        let mut stream = redactor.stream();
+        let mut out = stream.push(&text.as_bytes()[..cut]);
+        out.extend(stream.push(&text.as_bytes()[cut..]));
+        out.extend(stream.finish());
+        assert_eq!(String::from_utf8(out).unwrap(), once, "{text} cut at {cut}");
+    }
+    once
+}
+
+fn taken(redactor: &Redactor, text: &str) -> Vec<String> {
+    let taken = redactor.taken(text).into_iter();
+    taken.map(|secret| secret.expose().clone()).collect()
+}
+
+#[test]
+fn a_scalar_after_a_quoted_key_keeps_the_json_json() {
+    let redactor = Redactor::builder()
+        .keys(Keys::credentials().named(&["pin"]))
+        .known(vec![Secret::named("PIN", "4321")])
+        .named_known(true)
+        .build()
+        .unwrap();
+    for (text, expected) in [
+        (
+            r#"{"pin": 1234, "x": 1}"#,
+            r#"{"pin": "[REDACTED]", "x": 1}"#,
+        ),
+        (r#"{"pin":1234}"#, r#"{"pin":"[REDACTED]"}"#),
+        (r#"{ "pin" :	-1.5e+3 }"#, r#"{ "pin" :	"[REDACTED]" }"#),
+        (r#""pin": 0"#, r#""pin": "[REDACTED]""#),
+        (r#"{\"pin\":12}"#, r#"{\"pin\":\"[REDACTED]\"}"#),
+        ("{'pin': 12}", "{'pin': '[REDACTED]'}"),
+        (r#"{"pin": 4321}"#, r#"{"pin": "[REDACTED:PIN]"}"#),
+        (r#"{"pin": 012}"#, r#"{"pin": [REDACTED]}"#),
+        ("[pin] => 12", "[pin] => [REDACTED]"),
+        (
+            r#"{"id_token": true, "password": null}"#,
+            r#"{"id_token": true, "password": null}"#,
+        ),
+        (r#"{"password": false}"#, r#"{"password": false}"#),
+        (r#"{"password": "1234"}"#, r#"{"password": "[REDACTED]"}"#),
+        ("password: 1234", "password: [REDACTED]"),
+        ("password=1234", "password=[REDACTED]"),
+    ] {
+        assert_eq!(answered(&redactor, text), expected, "{text}");
+    }
+    for (value, text, expected) in [
+        (":1234", r#"{"pin":1234}"#, r#"{"pin"[REDACTED]}"#),
+        ("1234}", r#"{"pin":1234}"#, r#"{"pin":[REDACTED]"#),
+        (
+            "x",
+            r#"{"pin":1,"pin":22}"#,
+            r#"{"pin":"[REDACTED]","pin":"[REDACTED]"}"#,
+        ),
+    ] {
+        let redactor = Redactor::builder()
+            .keys(Keys::none().named(&["pin"]))
+            .known(known(&[value]))
+            .build()
+            .unwrap();
+        assert_eq!(answered(&redactor, text), expected, "{text}");
+    }
+    // Read again, the marker within its quotes is a wall that cuts it.
+    let again = Redactor::builder()
+        .keys(Keys::none().named(&["pin"]))
+        .shapes(vec![Shape::new("end", "x$").unwrap()])
+        .build()
+        .unwrap();
+    assert_eq!(
+        again.text(r#"{"pin":12} axx"#),
+        r#"{"pin":"[REDACTED]"} a[REDACTED][REDACTED]"#
+    );
+    assert_eq!(taken(&again, r#"{"pin":12} axx"#), ["12", "x", "x"]);
+    assert_eq!(
+        taken(&redactor, r#"{"pin": 1234, "token": "abc"}"#),
+        ["1234", "abc"]
     );
 }
