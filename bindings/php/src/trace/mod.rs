@@ -110,7 +110,7 @@ fn thrown(failure: &Failure) -> PhpException {
 }
 
 /// The `ExportError` of `failure`, or what failed as it was made.
-fn export_error(failure: &Failure) -> PhpResult<PhpException> {
+fn export_error(failure: &Failure) -> Result<PhpException, PhpException> {
     let field = |name: &str| failure.detail.get(name);
     let (mut kind, mut counted, mut passes, mut status) =
         (Zval::new(), Zval::new(), Zval::new(), Zval::new());
@@ -131,7 +131,7 @@ fn export_error(failure: &Failure) -> PhpResult<PhpException> {
 
 /// What the bridge answers, its failure thrown as the exception of its
 /// kind.
-fn called<T>(answered: Result<T, Failure>) -> PhpResult<T> {
+fn called<T>(answered: Result<T, Failure>) -> Result<T, PhpException> {
     answered.map_err(|failure| thrown(&failure))
 }
 
@@ -142,7 +142,7 @@ fn called<T>(answered: Result<T, Failure>) -> PhpResult<T> {
 /// # Errors
 ///
 /// As [`time::told`].
-fn now(clock: Option<&Zval>) -> PhpResult<f64> {
+fn now(clock: Option<&Zval>) -> Result<f64, PhpException> {
     let instant = time::told(clock)?;
     // An instant's second is split in two halves a double holds exactly,
     // as one of 64 bits it does not.
@@ -164,7 +164,7 @@ fn now(clock: Option<&Zval>) -> PhpResult<f64> {
 /// # Errors
 ///
 /// A `TypeError` for a key that is no text or a value of another type.
-fn attributes(given: Option<&ZendHashTable>) -> PhpResult<Value> {
+fn attributes(given: Option<&ZendHashTable>) -> Result<Value, PhpException> {
     let mut written = Vec::new();
     for (key, value) in given.into_iter().flat_map(ZendHashTable::iter) {
         written.push(attribute(&key.to_string(), value)?);
@@ -173,7 +173,7 @@ fn attributes(given: Option<&ZendHashTable>) -> PhpResult<Value> {
 }
 
 /// One attribute as the bridge reads it.
-fn attribute(key: &str, value: &Zval) -> PhpResult<Value> {
+fn attribute(key: &str, value: &Zval) -> Result<Value, PhpException> {
     if let Some(flag) = value.is_bool().then(|| value.bool()).flatten() {
         return Ok(json!({ "key": key, "bool": flag }));
     }
@@ -210,7 +210,7 @@ fn attribute(key: &str, value: &Zval) -> PhpResult<Value> {
 /// # Errors
 ///
 /// A `TypeError` for a name or a value that is no string.
-fn headers(given: &ZendHashTable) -> PhpResult<String> {
+fn headers(given: &ZendHashTable) -> Result<String, PhpException> {
     let unread = || failure::type_error("a header is a name and a string");
     let mut written = Vec::new();
     for (key, value) in given {
@@ -276,7 +276,7 @@ impl Limits {
         value: i64,
         wait_ms: i64,
         series: i64,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         if [records, batch, attributes, value, wait_ms, series]
             .iter()
             .any(|limit| *limit < 0)
@@ -384,7 +384,7 @@ fn described(
     resource: Option<&ZendHashTable>,
     limits: Option<&Limits>,
     scope: Option<&Scope>,
-) -> PhpResult<serde_json::Map<String, Value>> {
+) -> Result<serde_json::Map<String, Value>, PhpException> {
     let mut described = serde_json::Map::new();
     described.insert("service".to_owned(), json!(service));
     described.insert("resource".to_owned(), attributes(resource)?);
@@ -402,7 +402,7 @@ fn described(
 
 /// What came of every record so far, as the bridge counted it: `ended`,
 /// `dropped`, `undrawn`, `sent`, `rejected` and `failed`.
-fn counts(written: &str) -> PhpResult<ZBox<ZendHashTable>> {
+fn counts(written: &str) -> Result<ZBox<ZendHashTable>, PhpException> {
     let read: serde_json::Map<String, Value> = bridged::typed(written)?;
     let mut counted = ZendHashTable::new();
     for (name, count) in read {
@@ -412,7 +412,7 @@ fn counts(written: &str) -> PhpResult<ZBox<ZendHashTable>> {
 }
 
 /// What a dump shows of an object: `fields`, by their names.
-fn shown(fields: &[(&str, String)]) -> PhpResult<ZBox<ZendHashTable>> {
+fn shown(fields: &[(&str, String)]) -> Result<ZBox<ZendHashTable>, PhpException> {
     let mut shown = ZendHashTable::new();
     for (name, value) in fields {
         shown.insert(*name, value.as_str())?;
@@ -421,7 +421,7 @@ fn shown(fields: &[(&str, String)]) -> PhpResult<ZBox<ZendHashTable>> {
 }
 
 /// The bytes of `value`, a string a randomizer answered.
-fn drawn(value: &Zval) -> PhpResult<Vec<u8>> {
+fn drawn(value: &Zval) -> Result<Vec<u8>, PhpException> {
     // Made before it is known to be needed, as `getBytes()` and
     // `random_bytes()` answer a string or throw, and a closure for it would
     // be code no call runs.

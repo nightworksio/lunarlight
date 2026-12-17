@@ -37,7 +37,7 @@ impl Endpoint {
     /// # Errors
     ///
     /// A `ValueError` where `url` is no address of HTTP or HTTPS.
-    pub fn json(url: &Secret) -> PhpResult<Self> {
+    pub fn json(url: &Secret) -> Result<Self, PhpException> {
         Self::made("json", held(url), None, Vec::new())
     }
 
@@ -46,7 +46,7 @@ impl Endpoint {
     /// # Errors
     ///
     /// As `json()`.
-    pub fn protobuf(url: &Secret) -> PhpResult<Self> {
+    pub fn protobuf(url: &Secret) -> Result<Self, PhpException> {
         Self::made("protobuf", held(url), None, Vec::new())
     }
 
@@ -56,7 +56,7 @@ impl Endpoint {
     /// # Errors
     ///
     /// As `json()`, and a `ValueError` for a signal there is not.
-    pub fn grpc(origin: &Secret, signal: String) -> PhpResult<Self> {
+    pub fn grpc(origin: &Secret, signal: String) -> Result<Self, PhpException> {
         Self::made("grpc", held(origin), Some(signal), Vec::new())
     }
 
@@ -66,7 +66,7 @@ impl Endpoint {
     /// # Errors
     ///
     /// A `ValueError` for a name that is no header's.
-    pub fn with_header(&self, name: String, value: &Secret) -> PhpResult<Self> {
+    pub fn with_header(&self, name: String, value: &Secret) -> Result<Self, PhpException> {
         let mut headers = self.headers.clone();
         headers.push((name, held(value)));
         Self::made(
@@ -94,7 +94,7 @@ impl Endpoint {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         shown(&[
             ("encoding", self.encoding.to_owned()),
             ("host", self.get_host()),
@@ -108,7 +108,7 @@ impl Endpoint {
         url: Held,
         signal: Option<String>,
         headers: Vec<(String, Held)>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let mut lent = Lent::default();
         let place = lent.hand(url.clone());
         let named: Vec<Value> = headers
@@ -193,7 +193,7 @@ impl Export {
     /// # Errors
     ///
     /// Memory for the arrays.
-    pub fn headers(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn headers(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut list = ZendHashTable::new();
         let headers = self.request.get("headers").and_then(Value::as_array);
         let pairs = headers.into_iter().flatten();
@@ -219,7 +219,7 @@ impl Export {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         shown(&[
             ("signal", self.get_signal().to_owned()),
             ("records", self.get_records().to_string()),
@@ -235,7 +235,7 @@ impl Export {
     ///
     /// An `Error` where its request is not JSON, which the bridge never
     /// writes.
-    pub(super) fn of(engine: bridge::Export) -> PhpResult<Self> {
+    pub(super) fn of(engine: bridge::Export) -> Result<Self, PhpException> {
         let request = bridged::typed(engine.request())?;
         Ok(Self { engine, request })
     }
@@ -298,7 +298,7 @@ impl Answer {
         status: i64,
         headers: Option<&ZendHashTable>,
         body: Option<Binary<u8>>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let headers: Value = match headers {
             Some(headers) => bridged::typed(super::headers(headers)?)?,
             None => json!([]),
@@ -342,7 +342,11 @@ pub(super) trait Settles {
 ///
 /// An `ExportError` where they were not taken, and a `ValueError` for a
 /// way of going unanswered there is not.
-pub(super) fn settle(held: &impl Settles, export: &Export, answer: &Answer) -> PhpResult<usize> {
+pub(super) fn settle(
+    held: &impl Settles,
+    export: &Export,
+    answer: &Answer,
+) -> Result<usize, PhpException> {
     called(held.settled(
         export.get_records(),
         &answer.written.to_string(),
@@ -360,7 +364,7 @@ pub(super) trait Queued: Settles {
     /// # Errors
     ///
     /// As the `take()` of what holds them.
-    fn taken(&self) -> PhpResult<Option<Export>>;
+    fn taken(&self) -> Result<Option<Export>, PhpException>;
 }
 
 /// Sends what `held` holds through `send`, `batch` records at a time,
@@ -370,7 +374,7 @@ pub(super) trait Queued: Settles {
 /// # Errors
 ///
 /// As [`sent`].
-pub(super) fn flush(held: &impl Queued, batch: usize, send: &Zval) -> PhpResult<usize> {
+pub(super) fn flush(held: &impl Queued, batch: usize, send: &Zval) -> Result<usize, PhpException> {
     let rounds = held.waiting().div_ceil(batch.max(1));
     sent(held, rounds, || held.taken(), send)
 }
@@ -386,9 +390,9 @@ pub(super) fn flush(held: &impl Queued, batch: usize, send: &Zval) -> PhpResult<
 pub(super) fn sent(
     held: &impl Settles,
     rounds: usize,
-    mut take: impl FnMut() -> PhpResult<Option<Export>>,
+    mut take: impl FnMut() -> Result<Option<Export>, PhpException>,
     send: &Zval,
-) -> PhpResult<usize> {
+) -> Result<usize, PhpException> {
     let send = ext_php_rs::types::ZendCallable::new(send)
         .map_err(|_| failure::type_error("a callable that sends an Export was expected"))?;
     let mut taken_in_all = 0;

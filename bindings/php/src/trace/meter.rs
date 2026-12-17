@@ -48,7 +48,7 @@ impl Meter {
         limits: Option<&Limits>,
         scope: Option<&Scope>,
         clock: Option<&Zval>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let mut described = described(service, resource, limits, scope)?;
         described.insert("temporality".to_owned(), json!(temporality));
         let described = Value::Object(described).to_string();
@@ -113,7 +113,7 @@ impl Meter {
         description: Option<&str>,
         unit: Option<&str>,
         bounds: Option<Vec<f64>>,
-    ) -> PhpResult<Histogram> {
+    ) -> Result<Histogram, PhpException> {
         let bounds = bounds.map_or(Value::Null, |bounds| {
             json!(
                 bounds
@@ -142,7 +142,11 @@ impl Meter {
     /// # Errors
     ///
     /// A `TypeError` for a clock of another type, and what it throws.
-    pub fn take(&self, endpoint: &Endpoint, clock: Option<&Zval>) -> PhpResult<Option<Export>> {
+    pub fn take(
+        &self,
+        endpoint: &Endpoint,
+        clock: Option<&Zval>,
+    ) -> Result<Option<Export>, PhpException> {
         let at = now(clock)?;
         self.engine
             .take(&endpoint.engine, at)
@@ -156,7 +160,7 @@ impl Meter {
     /// # Errors
     ///
     /// An `ExportError` where the collector did not take them.
-    pub fn settle(&self, export: &Export, answer: &Answer) -> PhpResult<usize> {
+    pub fn settle(&self, export: &Export, answer: &Answer) -> Result<usize, PhpException> {
         settle(self, export, answer)
     }
 
@@ -171,7 +175,7 @@ impl Meter {
         endpoint: &Endpoint,
         send: &Zval,
         clock: Option<&Zval>,
-    ) -> PhpResult<usize> {
+    ) -> Result<usize, PhpException> {
         sent(self, 1, || self.take(endpoint, clock), send)
     }
 
@@ -180,7 +184,7 @@ impl Meter {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn counts(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn counts(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         counts(&self.engine.counts())
     }
 
@@ -190,7 +194,7 @@ impl Meter {
     /// # Errors
     ///
     /// A `TypeError` for a clock of another type, and what it throws.
-    pub fn prometheus(&self, clock: Option<&Zval>) -> PhpResult<String> {
+    pub fn prometheus(&self, clock: Option<&Zval>) -> Result<String, PhpException> {
         Ok(self.engine.prometheus(now(clock)?))
     }
 
@@ -200,7 +204,7 @@ impl Meter {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = self.counts()?;
         shown.insert("temporality", self.temporality.as_str())?;
         Ok(shown)
@@ -236,7 +240,7 @@ impl Counter {
     ///
     /// A `ValueError` for a value below zero, and a `TypeError` for an
     /// attribute that is no string, int, float or bool.
-    pub fn add(&self, value: i64, attributes: Option<&ZendHashTable>) -> PhpResult<()> {
+    pub fn add(&self, value: i64, attributes: Option<&ZendHashTable>) -> Result<(), PhpException> {
         let value = u64::try_from(value)
             .map_err(|_| failure::value_error("a counter adds a whole number of zero or more"))?;
         called(
@@ -270,7 +274,11 @@ impl Histogram {
     /// # Errors
     ///
     /// A `TypeError` for an attribute that is no string, int, float or bool.
-    pub fn record(&self, value: f64, attributes: Option<&ZendHashTable>) -> PhpResult<()> {
+    pub fn record(
+        &self,
+        value: f64,
+        attributes: Option<&ZendHashTable>,
+    ) -> Result<(), PhpException> {
         called(
             self.engine
                 .record(value, &self::attributes(attributes)?.to_string()),

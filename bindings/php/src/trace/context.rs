@@ -31,7 +31,7 @@ impl TraceState {
     ///
     /// A `TraceStateError` where a member cannot be read, a key is given
     /// twice, or there are more than `MOST_MEMBERS`.
-    pub fn read(values: Vec<String>) -> PhpResult<Self> {
+    pub fn read(values: Vec<String>) -> Result<Self, PhpException> {
         let read = called(bridge::tracestate(&Value::from(values).to_string()))?;
         let read: Value = bridged::typed(read)?;
         Ok(Self {
@@ -107,7 +107,7 @@ impl SpanContext {
     /// Trace Context writes it in, is of the version `ff`, is of version
     /// `00` with more after its flags, or names a trace or a parent that
     /// is all zero.
-    pub fn read(traceparent: &str) -> PhpResult<Self> {
+    pub fn read(traceparent: &str) -> Result<Self, PhpException> {
         let read: Value = bridged::typed(called(bridge::traceparent(traceparent))?)?;
         let text = |name: &str| read.get(name).and_then(Value::as_str).map(str::to_owned);
         Ok(Self {
@@ -129,7 +129,7 @@ impl SpanContext {
     /// # Errors
     ///
     /// A `TypeError` for a header that is no name and string.
-    pub fn received(headers: &ZendHashTable) -> PhpResult<Option<Self>> {
+    pub fn received(headers: &ZendHashTable) -> Result<Option<Self>, PhpException> {
         let read = called(bridge::received(&super::headers(headers)?))?;
         context(&read)
     }
@@ -186,7 +186,7 @@ impl SpanContext {
     /// # Errors
     ///
     /// None in practice: the bridge reads the context it wrote.
-    pub fn carried(&self) -> PhpResult<Vec<Vec<String>>> {
+    pub fn carried(&self) -> Result<Vec<Vec<String>>, PhpException> {
         let carried = called(bridge::carried(&self.handed().to_string()))?;
         bridged::typed(carried)
     }
@@ -227,7 +227,7 @@ impl SpanContext {
 }
 
 /// The context the bridge answered as `read`, which is `null` for none.
-pub(super) fn context(read: &str) -> PhpResult<Option<SpanContext>> {
+pub(super) fn context(read: &str) -> Result<Option<SpanContext>, PhpException> {
     let read: Value = bridged::typed(read)?;
     Ok((!read.is_null()).then(|| SpanContext::of(&read)))
 }

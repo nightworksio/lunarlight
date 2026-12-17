@@ -53,7 +53,7 @@ impl Tracer {
         limits: Option<&Limits>,
         scope: Option<&Scope>,
         restarting: bool,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let mut described = described(service, resource, limits, scope)?;
         described.insert("restarting".to_owned(), json!(restarting));
         let described = Value::Object(described).to_string();
@@ -83,7 +83,7 @@ impl Tracer {
         parent: Option<&SpanContext>,
         random: Option<&Zval>,
         clock: Option<&Zval>,
-    ) -> PhpResult<Option<Span>> {
+    ) -> Result<Option<Span>, PhpException> {
         let begun =
             json!({ "name": name, "kind": kind, "parent": parent.map(SpanContext::handed) });
         let drawn = draw(random)?;
@@ -99,7 +99,7 @@ impl Tracer {
     /// # Errors
     ///
     /// A `TypeError` for a header that is no name and string.
-    pub fn carried_on(&self, headers: &ZendHashTable) -> PhpResult<Option<SpanContext>> {
+    pub fn carried_on(&self, headers: &ZendHashTable) -> Result<Option<SpanContext>, PhpException> {
         context(&called(self.engine.carried_on(&super::headers(headers)?))?)
     }
 
@@ -109,7 +109,7 @@ impl Tracer {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn counts(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn counts(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         counts(&self.engine.counts())
     }
 
@@ -124,7 +124,7 @@ impl Tracer {
     /// # Errors
     ///
     /// A `TypeError` for a clock of another type, and what it throws.
-    pub fn due(&self, clock: Option<&Zval>) -> PhpResult<bool> {
+    pub fn due(&self, clock: Option<&Zval>) -> Result<bool, PhpException> {
         Ok(self.engine.due(now(clock)?))
     }
 
@@ -135,7 +135,7 @@ impl Tracer {
     ///
     /// An `Error` where the request cannot be read, which the bridge never
     /// writes.
-    pub fn take(&self) -> PhpResult<Option<Export>> {
+    pub fn take(&self) -> Result<Option<Export>, PhpException> {
         self.engine.take().map(Export::of).transpose()
     }
 
@@ -145,7 +145,7 @@ impl Tracer {
     /// # Errors
     ///
     /// An `ExportError` where the collector did not take them.
-    pub fn settle(&self, export: &Export, answer: &Answer) -> PhpResult<usize> {
+    pub fn settle(&self, export: &Export, answer: &Answer) -> Result<usize, PhpException> {
         settle(self, export, answer)
     }
 
@@ -158,7 +158,7 @@ impl Tracer {
     /// An `ExportError` at the first batch that failed, what is held after
     /// it left for the next call; and what `send` throws, as it is, once
     /// what it was handed is counted as failed.
-    pub fn flush(&self, send: &Zval) -> PhpResult<usize> {
+    pub fn flush(&self, send: &Zval) -> Result<usize, PhpException> {
         flush(self, self.batch, send)
     }
 
@@ -167,7 +167,7 @@ impl Tracer {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         self.counts()
     }
 }
@@ -177,7 +177,7 @@ impl Queued for Tracer {
         self.engine.pending()
     }
 
-    fn taken(&self) -> PhpResult<Option<Export>> {
+    fn taken(&self) -> Result<Option<Export>, PhpException> {
         self.take()
     }
 }
@@ -195,7 +195,7 @@ impl Settles for Tracer {
 /// # Errors
 ///
 /// A `TypeError` for a randomizer of another type.
-fn draw(random: Option<&Zval>) -> PhpResult<Vec<u8>> {
+fn draw(random: Option<&Zval>) -> Result<Vec<u8>, PhpException> {
     let most = i64::try_from(bridge::MOST_DRAWN).unwrap_or(24);
     let Some(random) = random.filter(|random| !random.is_null()) else {
         return failure::call("random_bytes", vec![&most]).and_then(|bytes| drawn(&bytes));
@@ -219,7 +219,7 @@ impl Span {
     ///
     /// An `Error` where the context cannot be read, which the bridge never
     /// writes.
-    pub fn context(&self) -> PhpResult<SpanContext> {
+    pub fn context(&self) -> Result<SpanContext, PhpException> {
         // Made before it is known to be needed, as a span always has its
         // context, and a closure for it would be code no span runs.
         let none = failure::failed("the span", "it has no context");
@@ -242,7 +242,7 @@ impl Span {
     /// # Errors
     ///
     /// A `TypeError` for a value that is no string, int, float or bool.
-    pub fn set(&self, key: &str, value: &Zval) -> PhpResult<()> {
+    pub fn set(&self, key: &str, value: &Zval) -> Result<(), PhpException> {
         let attribute = super::attribute(key, value)?;
         called(self.0.set(&Value::Array(vec![attribute]).to_string()))
     }
@@ -253,7 +253,7 @@ impl Span {
     /// # Errors
     ///
     /// As `set()`.
-    pub fn set_all(&self, attributes: &ZendHashTable) -> PhpResult<()> {
+    pub fn set_all(&self, attributes: &ZendHashTable) -> Result<(), PhpException> {
         called(
             self.0
                 .set(&super::attributes(Some(attributes))?.to_string()),
@@ -266,7 +266,7 @@ impl Span {
     /// # Errors
     ///
     /// A `ValueError` for a code there is not.
-    pub fn status(&self, code: &str, words: Option<&str>) -> PhpResult<()> {
+    pub fn status(&self, code: &str, words: Option<&str>) -> Result<(), PhpException> {
         let status = match code {
             "error" => json!({ "error": words.unwrap_or_default() }),
             code => json!(code),
@@ -280,7 +280,7 @@ impl Span {
     /// # Errors
     ///
     /// A `TypeError` for a clock of another type, and what it throws.
-    pub fn end(&self, clock: Option<&Zval>) -> PhpResult<()> {
+    pub fn end(&self, clock: Option<&Zval>) -> Result<(), PhpException> {
         self.0.end(now(clock)?);
         Ok(())
     }
@@ -290,7 +290,7 @@ impl Span {
     /// # Errors
     ///
     /// As `context()`.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let context = self.context()?;
         super::shown(&[
             ("traceId", context.get_trace_id()),

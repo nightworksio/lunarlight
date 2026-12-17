@@ -38,7 +38,7 @@ impl Logger {
         resource: Option<&ZendHashTable>,
         limits: Option<&Limits>,
         scope: Option<&Scope>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let described = described(service, resource, limits, scope)?;
         let described = Value::Object(described).to_string();
         let engine = bridge::Logger::new(&described, &endpoint.engine, redactor.bridge());
@@ -66,7 +66,7 @@ impl Logger {
         attributes: Option<&ZendHashTable>,
         context: Option<&SpanContext>,
         clock: Option<&Zval>,
-    ) -> PhpResult<()> {
+    ) -> Result<(), PhpException> {
         let emitted = json!({
             "severity": severity,
             "body": body,
@@ -82,7 +82,7 @@ impl Logger {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn counts(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn counts(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         counts(&self.engine.counts())
     }
 
@@ -96,7 +96,7 @@ impl Logger {
     /// # Errors
     ///
     /// A `TypeError` for a clock of another type, and what it throws.
-    pub fn due(&self, clock: Option<&Zval>) -> PhpResult<bool> {
+    pub fn due(&self, clock: Option<&Zval>) -> Result<bool, PhpException> {
         Ok(self.engine.due(now(clock)?))
     }
 
@@ -107,7 +107,7 @@ impl Logger {
     ///
     /// An `Error` where the request cannot be read, which the bridge never
     /// writes.
-    pub fn take(&self) -> PhpResult<Option<Export>> {
+    pub fn take(&self) -> Result<Option<Export>, PhpException> {
         self.engine.take().map(Export::of).transpose()
     }
 
@@ -117,7 +117,7 @@ impl Logger {
     /// # Errors
     ///
     /// An `ExportError` where the collector did not take them.
-    pub fn settle(&self, export: &Export, answer: &Answer) -> PhpResult<usize> {
+    pub fn settle(&self, export: &Export, answer: &Answer) -> Result<usize, PhpException> {
         settle(self, export, answer)
     }
 
@@ -127,7 +127,7 @@ impl Logger {
     /// # Errors
     ///
     /// As `Tracer::flush()`.
-    pub fn flush(&self, send: &Zval) -> PhpResult<usize> {
+    pub fn flush(&self, send: &Zval) -> Result<usize, PhpException> {
         flush(self, self.batch, send)
     }
 
@@ -136,7 +136,7 @@ impl Logger {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         self.counts()
     }
 }
@@ -146,7 +146,7 @@ impl Queued for Logger {
         self.engine.pending()
     }
 
-    fn taken(&self) -> PhpResult<Option<Export>> {
+    fn taken(&self) -> Result<Option<Export>, PhpException> {
         self.take()
     }
 }
