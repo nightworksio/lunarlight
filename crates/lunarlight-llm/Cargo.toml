@@ -25,6 +25,8 @@ lunarlight-http.workspace = true
 # by its JSON Pointer; and the shape a provider writes is read from it with
 # each struct from an object alone.
 lunarlight-json = { workspace = true, features = ["serde"] }
+# The plumbing of the port a model a host runs is asked through.
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # Every answer held to its schema as JSON Schema reads it, the place it is
 # off named by its bytes, and each `$ref` resolved as that reader resolves

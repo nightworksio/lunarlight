@@ -40,7 +40,9 @@
 //! binding and Spin's through its `llm` interface, is reached with no URL:
 //! [`Api::infer`] writes an [`Inference`], what the binding is handed, and
 //! the caller hands what it gave back to [`read`](Inference::read), and
-//! what it threw to [`failed`](Inference::failed).
+//! what it threw to [`failed`](Inference::failed). [`Infer`] is the port a
+//! host is asked through, which an adapter of its binding carries out, so
+//! the code that asks is written once for every host.
 //!
 //! What is here:
 //!
@@ -110,6 +112,7 @@ mod anthropic;
 mod api;
 mod ask;
 mod bedrock;
+mod bound;
 mod call;
 mod chat;
 mod error;
@@ -135,6 +138,7 @@ pub use api::{
     Provider, SCHEMA_TOLD, TYPESAFE_API,
 };
 pub use ask::{Ask, Image, ImageType, MOST_MODEL, MOST_TEMPERATURE, Message, Part, Role};
+pub use bound::{DynInfer, Infer};
 pub use call::Call;
 pub use error::{Error, Kind};
 pub use infer::Inference;

@@ -219,8 +219,11 @@ struct Stopped {
 }
 
 impl Error {
-    /// An error of `kind` alone.
-    pub(crate) const fn new(kind: Kind) -> Self {
+    /// An error of `kind` alone, which says nothing more: as an adapter of
+    /// a host's binding refuses an [`Inference`](crate::Inference) its host
+    /// does not run, with [`Kind::Unsupported`].
+    #[must_use]
+    pub const fn new(kind: Kind) -> Self {
         Self {
             kind,
             status: None,

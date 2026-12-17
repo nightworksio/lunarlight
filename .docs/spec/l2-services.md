@@ -720,7 +720,9 @@ whose work is another service's requests and answers; the others are in
   and one message of text. `Api::infer` writes an `Inference`; the caller hands
   what the binding gave back to `read` (`read_counted` with the tokens
   Spin counts apart) and what it threw to `failed`, which tells its kind
-  by Workers AI's error number or Spin's error case.
+  by Workers AI's error number or Spin's error case. `Infer` is the port a
+  host is asked through, `infer(&Inference)` answering the `Answer` so
+  read, with its twin `DynInfer`.
 - TypeSafe's decision models are asked `Questions`: a state of any JSON,
   sent apart from the questions, and named yes-or-no questions, choices,
   scores and boxes to find in an image, with images by reference.
