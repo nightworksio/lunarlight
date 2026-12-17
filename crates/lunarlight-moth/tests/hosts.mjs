@@ -94,13 +94,16 @@ export const conform = async (send) => {
 
 // A way to send a request over HTTP/1.1 to `port` of `address`, with exactly the
 // headers it names, its Host among them, and a Content-Length where it has a body.
+// Each request is sent on a connection of its own: a host that refuses a body
+// before it reads it, as one too large is refused, may close the connection, and
+// Node's agent would send the next request on it and be answered by a reset.
 export const overHttp =
   (port, address = "127.0.0.1") =>
   ({ method, path, headers, body }) =>
     new Promise((answered, failed) => {
       const sent = [...headers];
       if (body.length > 0) sent.push(["content-length", String(Buffer.byteLength(body))]);
-      const outgoing = asked({ host: address, port, method, path, headers: sent, setHost: false }, (incoming) => {
+      const outgoing = asked({ host: address, port, method, path, headers: sent, setHost: false, agent: false }, (incoming) => {
         const chunks = [];
         incoming.on("data", (chunk) => chunks.push(chunk));
         incoming.on("error", failed);
