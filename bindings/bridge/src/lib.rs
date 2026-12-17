@@ -44,8 +44,8 @@
 //!   and how long a retry waits;
 //! - `redact`: a redactor made from rules, its text, a batch of texts, a
 //!   value and a stream, and the values learned while the process runs,
-//!   the gate, the spellings of a value and the matching by shape beside
-//!   it;
+//!   the gate, the spellings of a value, the matching by shape and whether
+//!   a name is one left as a reference beside it;
 //! - `secret`: a secret's value held as a handle, the one way a secret
 //!   crosses into the bridge: an operation's JSON names each it is handed
 //!   by its place, so no credential crosses as text, whether it is a key,

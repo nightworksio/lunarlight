@@ -471,6 +471,23 @@ fn a_value_is_spelled_by_the_name_of_its_spelling() {
 }
 
 #[test]
+fn a_reference_is_a_name_of_capitals_and_digits_within_its_bounds() {
+    assert!(is_reference(b"SERVER_TOKEN"));
+    assert!(!is_reference(b"server_token"));
+    assert!(!is_reference(&[0xff]));
+    assert!(is_reference(
+        "A".repeat(REFERENCE_MOST_WORD_BYTES).as_bytes()
+    ));
+    assert!(!is_reference(
+        "A".repeat(REFERENCE_MOST_WORD_BYTES + 1).as_bytes()
+    ));
+    let longest = format!("AB{}", "_A".repeat((REFERENCE_MOST_BYTES - 2) / 2));
+    assert_eq!(longest.len(), REFERENCE_MOST_BYTES);
+    assert!(is_reference(longest.as_bytes()));
+    assert!(!is_reference(format!("{longest}B").as_bytes()));
+}
+
+#[test]
 fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out() {
     let learned = Learned::new(r#"{ "marker": "[GONE]" }"#, 4, &[]).unwrap();
     learned.keep(&secret("hunter2", Some("DB"))).unwrap();

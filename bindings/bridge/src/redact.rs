@@ -952,9 +952,11 @@ pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
     })
 }
 
+mod reference;
 mod spelling;
 pub mod written;
 
+pub use reference::{REFERENCE_MOST_BYTES, REFERENCE_MOST_WORD_BYTES, is_reference};
 pub use spelling::{spelled, spellings};
 
 #[cfg(test)]
