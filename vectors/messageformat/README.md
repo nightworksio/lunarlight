@@ -28,13 +28,15 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 
 A place is the first byte of the message in UTF-8, and the one after the last.
 
-The files in `plural/` are the samples CLDR gives of its own rules, under the
-[Unicode License V3](../../crates/lunarlight-messageformat/data/LICENSE.txt).
-A category keeps at most 8 samples of each kind, in CLDR's order; one CLDR
-writes with an exponent, as `1c6`, is left out; and either makes the list go
-on. `plural/samples-locales.json` holds the locales CLDR has no rules of
-their own for: a region has its language's, and a language CLDR does not
-know has `und`'s, `other` alone.
+The files in `plural/` are the samples CLDR gives of its own rules, under
+the [Unicode License
+V3](../../crates/lunarlight-messageformat/data/LICENSE.txt). A category
+keeps at most 8 samples of each kind, in CLDR's order; one CLDR writes with
+an exponent, as `1c6`, is left out; and either makes the list go on.
+
+`plural/samples-locales.json` holds the locales CLDR has no rules of their
+own for: a region has its language's, and a language CLDR does not know has
+`und`'s, `other` alone.
 
 `format/direction.json` holds which way a locale is written where its tag
 names no script: as the script its likely subtags give, so `und-IL` and
@@ -116,13 +118,14 @@ A part that is not text is an object with one of `value`, `isolate`, `fallback`,
 and for markup `open`, `close` and `standalone`. It can have an `id`, a
 `direction` (`ltr` or `rtl`) and `options`.
 
-A message calls the application's functions, those that are not MF2's own, at
-most 64 times when it is written, to format a value and to select by one: a
-call past that is not made, and is a `too_many_calls` error at its place. A value
-it was to format is written as its fallback, and a selector it was to select by
-matches no key. A name the application has no function of is an
-`unknown_function`, and no call. `format/calls.json` holds the bound and one
-past it, of each kind of call.
+A message calls the application's functions, those that are not MF2's own,
+at most 64 times when it is written, to format a value and to select by one:
+a call past that is not made, and is a `too_many_calls` error at its place.
+A value it was to format is written as its fallback, and a selector it was
+to select by matches no key. A name the application has no function of is an
+`unknown_function`, and no call.
+
+`format/calls.json` holds the bound and one past it, of each kind of call.
 
 ## The conformance suite
 
@@ -173,13 +176,14 @@ its null. What every implementation makes of an answer is the same:
   refuses as `not_a_number`, and no value at all to a host; beside a kind
   of error that is none, the kind is what is refused.
 
-A runner whose functions answer in types of their own passes over an
-answer its types cannot hold: the crate's, whose functions answer in
-Rust's, passes over every message with `answer`; Go's passes over an
-answer that is neither text nor an object, and an answer or a selection
-with a null, with a field of another name or of another type than its own,
-or without `text` or `matches`; and Python's passes over a selection with a
-field of another name, or without `matches`.
+A runner whose functions answer in types of their own passes over an answer
+its types cannot hold. The crate's, whose functions answer in Rust's, passes
+over every message with `answer`.
+
+Go's passes over an answer that is neither text nor an object, and an answer
+or a selection with a null, with a field of another name or of another type
+than its own, or without `text` or `matches`. Python's passes over a
+selection with a field of another name, or without `matches`.
 
 ## Placeholders
 
