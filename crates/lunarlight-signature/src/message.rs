@@ -15,6 +15,12 @@
 //! among them where one is covered, so it is handed out as a
 //! [`Secret`](lunarlight_secret::Secret).
 //!
+//! A component's [`value`](Component::value) in a message, and a field's
+//! [`combined`] value, are what the base holds of them: a receiver that
+//! checks a `Content-Digest` against the body, or a sender that writes an
+//! `ETag` it signs, reads the field as the signature covers it. Each is a
+//! secret where a line of its field is one.
+//!
 //! Not every component RFC 9421 defines is derived: `@query-param`,
 //! `@request-target` and the `sf` and `tr` parameters are refused as
 //! unknown, so a signature over them is never checked over the wrong
@@ -24,13 +30,13 @@ use std::fmt;
 
 use lunarlight_http::Headers;
 
-pub(crate) mod component;
+mod component;
 mod input;
 mod presented;
 mod sign;
 pub(crate) mod target;
 
-pub use component::Component;
+pub use component::{Component, combined};
 pub use input::Input;
 pub use presented::{Demands, Pick, Presented, Refused};
 pub use sign::SignatureError;

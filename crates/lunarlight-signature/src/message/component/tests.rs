@@ -2,6 +2,14 @@ use lunarlight_http::structured::parse_item;
 
 use super::*;
 
+impl Component {
+    /// Its value in `message`, shown.
+    fn shown(&self, message: &Message<'_>) -> Result<String, BaseError> {
+        self.value(message)
+            .map(|value| value.expose().as_str().to_owned())
+    }
+}
+
 fn identifier(text: &str) -> Item {
     parse_item(text).unwrap()
 }
@@ -60,7 +68,7 @@ fn a_field_s_lines_are_trimmed_unfolded_and_joined_as_rfc_9421_s_examples_are() 
         ),
     ] {
         assert_eq!(
-            component.value(&message),
+            component.shown(&message),
             Ok(value.to_owned()),
             "{component:?}"
         );
@@ -75,11 +83,11 @@ fn a_dictionary_member_is_its_key_s_value_as_rfc_9651_writes_it() {
         field: "example-dict".to_owned(),
         key: key.to_owned(),
     };
-    assert_eq!(member("a").value(&message), Ok("1".to_owned()));
-    assert_eq!(member("b").value(&message), Ok("2;x=1;y=2".to_owned()));
-    assert_eq!(member("c").value(&message), Ok("(a b c)".to_owned()));
+    assert_eq!(member("a").shown(&message), Ok("1".to_owned()));
+    assert_eq!(member("b").shown(&message), Ok("2;x=1;y=2".to_owned()));
+    assert_eq!(member("c").shown(&message), Ok("(a b c)".to_owned()));
     assert_eq!(
-        member("d").value(&message),
+        member("d").shown(&message),
         Err(BaseError::Missing {
             component: "example-dict".to_owned()
         })
@@ -89,7 +97,7 @@ fn a_dictionary_member_is_its_key_s_value_as_rfc_9651_writes_it() {
         key: "a".to_owned(),
     };
     assert_eq!(
-        not_one.value(&message),
+        not_one.shown(&message),
         Err(BaseError::NotADictionary {
             component: "date".to_owned()
         })
@@ -99,7 +107,7 @@ fn a_dictionary_member_is_its_key_s_value_as_rfc_9651_writes_it() {
         key: "a".to_owned(),
     };
     assert_eq!(
-        absent.value(&message),
+        absent.shown(&message),
         Err(BaseError::Missing {
             component: "x-none".to_owned()
         })
@@ -111,16 +119,16 @@ fn each_line_of_a_field_as_a_byte_sequence_is_rfc_9421_s_example() {
     let headers = example();
     let message = request(&headers);
     assert_eq!(
-        Component::Bytes("example-header".to_owned()).value(&message),
+        Component::Bytes("example-header".to_owned()).shown(&message),
         Ok(":dmFsdWUsIHdpdGgsIGxvdHM=:, :b2YsIGNvbW1hcw==:".to_owned())
     );
     let folded = Headers::received([("X-A", " one\r\ntwo ")]);
     assert_eq!(
-        Component::Bytes("x-a".to_owned()).value(&request(&folded)),
+        Component::Bytes("x-a".to_owned()).shown(&request(&folded)),
         Ok(":b25lDQp0d28=:".to_owned())
     );
     assert_eq!(
-        Component::Bytes("x-b".to_owned()).value(&request(&folded)),
+        Component::Bytes("x-b".to_owned()).shown(&request(&folded)),
         Err(BaseError::Missing {
             component: "x-b".to_owned()
         })
@@ -143,7 +151,7 @@ fn derived_parts_read_the_target_as_rfc_9421_derives_them() {
         (Component::Method, "GET"),
     ] {
         assert_eq!(
-            component.value(&message),
+            component.shown(&message),
             Ok(value.to_owned()),
             "{component:?}"
         );
@@ -153,8 +161,8 @@ fn derived_parts_read_the_target_as_rfc_9421_derives_them() {
         target: "https://example.com",
         headers: &headers,
     });
-    assert_eq!(Component::Query.value(&bare), Ok("?".to_owned()));
-    assert_eq!(Component::Path.value(&bare), Ok("/".to_owned()));
+    assert_eq!(Component::Query.shown(&bare), Ok("?".to_owned()));
+    assert_eq!(Component::Path.shown(&bare), Ok("/".to_owned()));
 }
 
 #[test]
@@ -165,7 +173,7 @@ fn a_target_that_cannot_be_read_derives_nothing_but_the_method() {
         target: "https://user:pass@example.com/",
         headers: &headers,
     });
-    assert_eq!(Component::Method.value(&message), Ok("GET".to_owned()));
+    assert_eq!(Component::Method.shown(&message), Ok("GET".to_owned()));
     for component in [
         Component::TargetUri,
         Component::Authority,
@@ -174,7 +182,7 @@ fn a_target_that_cannot_be_read_derives_nothing_but_the_method() {
         Component::Query,
     ] {
         assert_eq!(
-            component.value(&message),
+            component.shown(&message),
             Err(BaseError::Target),
             "{component:?}"
         );
@@ -190,11 +198,11 @@ fn a_request_has_no_status_and_a_response_no_request_parts_of_its_own() {
         })
     };
     assert_eq!(
-        Component::Status.value(&request(&headers)),
+        Component::Status.shown(&request(&headers)),
         missing("@status")
     );
     assert_eq!(
-        Component::Method.of_request().value(&request(&headers)),
+        Component::Method.of_request().shown(&request(&headers)),
         missing("@method")
     );
     let response = Message::Response {
@@ -202,15 +210,15 @@ fn a_request_has_no_status_and_a_response_no_request_parts_of_its_own() {
         headers: &headers,
         request: None,
     };
-    assert_eq!(Component::Status.value(&response), Ok("404".to_owned()));
+    assert_eq!(Component::Status.shown(&response), Ok("404".to_owned()));
     assert_eq!(
-        Component::field("x-a").value(&response),
+        Component::field("x-a").shown(&response),
         Ok("one".to_owned())
     );
-    assert_eq!(Component::Method.value(&response), missing("@method"));
-    assert_eq!(Component::Path.value(&response), missing("@path"));
+    assert_eq!(Component::Method.shown(&response), missing("@method"));
+    assert_eq!(Component::Path.shown(&response), missing("@path"));
     assert_eq!(
-        Component::Method.of_request().value(&response),
+        Component::Method.of_request().shown(&response),
         missing("@method")
     );
     let answered = Headers::received([("X-B", "two")]);
@@ -224,14 +232,14 @@ fn a_request_has_no_status_and_a_response_no_request_parts_of_its_own() {
         }),
     };
     assert_eq!(
-        Component::Method.of_request().value(&response),
+        Component::Method.of_request().shown(&response),
         Ok("PUT".to_owned())
     );
     assert_eq!(
-        Component::field("x-b").of_request().value(&response),
+        Component::field("x-b").of_request().shown(&response),
         Ok("two".to_owned())
     );
-    assert_eq!(Component::field("x-b").value(&response), missing("x-b"));
+    assert_eq!(Component::field("x-b").shown(&response), missing("x-b"));
 }
 
 #[test]
@@ -245,7 +253,7 @@ fn a_line_break_that_is_no_folding_is_refused() {
     ] {
         let headers = Headers::received([("X-A", value)]);
         assert_eq!(
-            Component::field("x-a").value(&request(&headers)),
+            Component::field("x-a").shown(&request(&headers)),
             Err(BaseError::Broken {
                 component: "x-a".to_owned()
             }),
@@ -258,7 +266,7 @@ fn a_line_break_that_is_no_folding_is_refused() {
         headers: &Headers::new(),
     });
     assert_eq!(
-        Component::Method.value(&method),
+        Component::Method.shown(&method),
         Err(BaseError::Broken {
             component: "@method".to_owned()
         })
@@ -274,7 +282,7 @@ fn obsolete_folding_is_one_space_whatever_space_is_around_it() {
     ] {
         let headers = Headers::received([("X-A", value)]);
         assert_eq!(
-            Component::field("x-a").value(&request(&headers)),
+            Component::field("x-a").shown(&request(&headers)),
             Ok(unfolded.to_owned()),
             "{value:?}"
         );
@@ -411,4 +419,51 @@ fn a_field_is_named_in_lower_case() {
     );
     assert_eq!(Component::field("Content-Type").name(), "content-type");
     assert_eq!(Component::Status.of_request().name(), "@status");
+}
+
+#[test]
+fn a_field_s_combined_value_is_what_its_component_covers() {
+    let headers = example();
+    for name in [
+        "cache-control",
+        "X-Obs-Fold-Header",
+        "example-header",
+        "x-empty-header",
+    ] {
+        assert_eq!(
+            combined(&headers, name).map(|value| value.expose().as_str().to_owned()),
+            Component::field(name).shown(&request(&headers)).ok(),
+            "{name}"
+        );
+    }
+    assert!(combined(&headers, "x-absent").is_none());
+}
+
+#[test]
+fn a_value_is_a_secret_where_a_line_it_is_made_of_is_one() {
+    let mut headers = Headers::new();
+    headers.add("x-plain", SecretText::plain("a"));
+    headers.add("example-dict", SecretText::plain("a=1"));
+    headers.add("authorization", SecretText::secret(Secret::new("Bearer t")));
+    headers.add("example-dict", SecretText::secret(Secret::new("b=2")));
+    let message = request(&headers);
+    let field = |name: &str| Component::field(name).value(&message).unwrap();
+    assert!(!field("x-plain").holds_secret());
+    assert!(field("authorization").holds_secret());
+    assert_eq!(field("authorization").to_string(), "[REDACTED]");
+    assert!(field("example-dict").holds_secret());
+    let member = Component::Member {
+        field: "example-dict".to_owned(),
+        key: "a".to_owned(),
+    };
+    assert!(member.value(&message).unwrap().holds_secret());
+    assert!(
+        Component::Bytes("authorization".to_owned())
+            .value(&message)
+            .unwrap()
+            .holds_secret()
+    );
+    assert!(!Component::Method.value(&message).unwrap().holds_secret());
+    assert!(combined(&headers, "authorization").unwrap().holds_secret());
+    assert!(!combined(&headers, "x-plain").unwrap().holds_secret());
 }

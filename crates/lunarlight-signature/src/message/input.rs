@@ -235,7 +235,8 @@ impl Input {
         let mut base = String::new();
         for (component, identifier) in self.components.iter().zip(&self.identifiers) {
             let written = identifier.write().map_err(|_| BaseError::Unwritable)?;
-            let _ = writeln!(base, "{written}: {}", component.value(message)?);
+            let value = component.value(message)?;
+            let _ = writeln!(base, "{written}: {}", value.expose().as_str());
         }
         let _ = write!(base, "\"{PARAMS}\": {}", self.params()?);
         Ok(Secret::new(base.into_bytes()))

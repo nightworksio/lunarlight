@@ -31,7 +31,7 @@ use lunarlight_crypto::Algorithm;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 
-use crate::message::component::joined;
+use crate::message::combined;
 use crate::message::target::Target;
 
 pub mod digest;
@@ -301,7 +301,11 @@ impl Input {
                 Covered::Target => target(request)?,
                 Covered::Created => stamp(&self.created)?,
                 Covered::Expires => stamp(&self.expires)?,
-                Covered::Header(header) => joined(request.headers, header).ok_or_else(missing)?,
+                Covered::Header(header) => combined(request.headers, header)
+                    .ok_or_else(missing)?
+                    .expose()
+                    .as_str()
+                    .to_owned(),
             };
             if value.contains(['\r', '\n']) {
                 return Err(Refused::Broken { name: name.clone() });

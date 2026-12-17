@@ -3,6 +3,7 @@
 
 use lunarlight_http::Headers;
 use lunarlight_http::structured::{Bare, Item, parse_dictionary};
+use lunarlight_secret::{Secret, SecretText};
 
 use super::target::Target;
 use super::{BaseError, Message, Request};
@@ -172,13 +173,17 @@ impl Component {
         field.then(|| Self::Field(name.to_owned()))
     }
 
-    /// Its value in `message`.
+    /// Its value in `message`, as a signature's base holds it: what
+    /// follows its identifier and `: ` on its line.
+    ///
+    /// The value of a field may be a credential, an `Authorization` among
+    /// them, so it is a secret where a line of the field is one.
     ///
     /// # Errors
     ///
     /// The message lacks the part, its target cannot be read, a field asked
     /// for by key is no dictionary, or a value holds a line break.
-    pub(crate) fn value(&self, message: &Message<'_>) -> Result<String, BaseError> {
+    pub fn value(&self, message: &Message<'_>) -> Result<SecretText, BaseError> {
         let missing = || BaseError::Missing {
             component: self.name().to_owned(),
         };
@@ -187,14 +192,18 @@ impl Component {
                 let request = request.as_ref().ok_or_else(missing)?;
                 return part.value(&Message::Request(*request));
             }
-            (Self::Status, Message::Response { status, .. }) => status.to_string(),
+            (Self::Status, Message::Response { status, .. }) => {
+                SecretText::plain(status.to_string())
+            }
             (Self::Request(_) | Self::Status, Message::Request(_)) => return Err(missing()),
-            (Self::Field(name), message) => joined(message.headers(), name).ok_or_else(missing)?,
+            (Self::Field(name), message) => {
+                combined(message.headers(), name).ok_or_else(missing)?
+            }
             (Self::Bytes(name), message) => lines(message.headers(), name).ok_or_else(missing)?,
             (Self::Member { field, key }, message) => {
-                let joined = joined(message.headers(), field).ok_or_else(missing)?;
+                let joined = combined(message.headers(), field).ok_or_else(missing)?;
                 let dictionary =
-                    parse_dictionary(&joined).map_err(|_| BaseError::NotADictionary {
+                    parse_dictionary(&joined.expose()).map_err(|_| BaseError::NotADictionary {
                         component: field.clone(),
                     })?;
                 let (_, member) = dictionary
@@ -202,12 +211,15 @@ impl Component {
                     .find(|(held, _)| held == key)
                     .ok_or_else(missing)?;
                 // A member read from a field writes again as it was read.
-                member.write().ok().ok_or_else(missing)?
+                kept(
+                    member.write().ok().ok_or_else(missing)?,
+                    joined.holds_secret(),
+                )
             }
-            (derived, Message::Request(request)) => derived.derived(request)?,
+            (derived, Message::Request(request)) => SecretText::plain(derived.derived(request)?),
             (_, Message::Response { .. }) => return Err(missing()),
         };
-        if value.contains(['\r', '\n']) {
+        if value.expose().contains(['\r', '\n']) {
             return Err(BaseError::Broken {
                 component: self.name().to_owned(),
             });
@@ -231,15 +243,43 @@ impl Component {
     }
 }
 
-/// Every line of the field `name` in `headers`, each with the space around
-/// it trimmed and any obsolete line folding within it made one space,
-/// joined by `, `; nothing where the field was not sent.
-pub(crate) fn joined(headers: &Headers, name: &str) -> Option<String> {
+/// The value of the field `name` in `headers` as a signature covers it
+/// (RFC 9421, section 2.1): every line of it, each with the space around it
+/// trimmed and any obsolete line folding within it made one space, joined
+/// by `, `; nothing where the field was not sent.
+///
+/// A message's `Content-Digest` or `ETag` is read so for what a signature
+/// covers of it. The value is a secret where a line of the field is one.
+///
+/// ```
+/// use lunarlight_http::Headers;
+/// use lunarlight_signature::message::combined;
+///
+/// let headers = Headers::received([("Cache-Control", "max-age=60"), ("cache-control", " no-store ")]);
+/// let value = combined(&headers, "cache-control").expect("it was sent");
+/// assert_eq!(value.expose().as_str(), "max-age=60, no-store");
+/// assert!(combined(&headers, "etag").is_none());
+/// ```
+#[must_use]
+pub fn combined(headers: &Headers, name: &str) -> Option<SecretText> {
+    let mut secret = false;
     let values: Vec<String> = headers
         .all(name)
-        .map(|value| unfolded(value.expose().trim_matches([' ', '\t'])))
+        .map(|value| {
+            secret |= value.holds_secret();
+            unfolded(value.expose().trim_matches([' ', '\t']))
+        })
         .collect();
-    (!values.is_empty()).then(|| values.join(", "))
+    (!values.is_empty()).then(|| kept(values.join(", "), secret))
+}
+
+/// `value` as a secret where what it was made of held one.
+fn kept(value: String, secret: bool) -> SecretText {
+    if secret {
+        SecretText::secret(Secret::new(value))
+    } else {
+        SecretText::plain(value)
+    }
 }
 
 /// `value` with each line break that space follows, and the space around
@@ -270,17 +310,20 @@ fn unfolded(value: &str) -> String {
 }
 
 /// Every line of the field `name` in `headers`, trimmed and written as a
-/// byte sequence, joined by `, `; nothing where the field was not sent.
-fn lines(headers: &Headers, name: &str) -> Option<String> {
+/// byte sequence, joined by `, `; nothing where the field was not sent. A
+/// secret where a line of the field is one.
+fn lines(headers: &Headers, name: &str) -> Option<SecretText> {
+    let mut secret = false;
     let values: Vec<String> = headers
         .all(name)
         .map(|value| {
+            secret |= value.holds_secret();
             let line = value.expose();
             let bytes = line.trim_matches([' ', '\t']).as_bytes().to_vec();
             Bare::Bytes(bytes).write().unwrap_or_default()
         })
         .collect();
-    (!values.is_empty()).then(|| values.join(", "))
+    (!values.is_empty()).then(|| kept(values.join(", "), secret))
 }
 
 #[cfg(test)]
