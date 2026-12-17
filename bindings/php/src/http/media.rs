@@ -36,19 +36,19 @@ pub struct MediaType(pub(crate) Option<lunarlight_http::MediaType>);
 #[php_impl]
 impl MediaType {
     /// JSON.
-    const JSON: &'static str = media::JSON;
+    const JSON: &str = media::JSON;
     /// A problem's document of RFC 9457.
-    const PROBLEM: &'static str = media::PROBLEM;
+    const PROBLEM: &str = media::PROBLEM;
     /// A form's fields.
-    const FORM: &'static str = media::FORM;
+    const FORM: &str = media::FORM;
     /// Bytes, of no other type.
-    const OCTET_STREAM: &'static str = media::OCTET_STREAM;
+    const OCTET_STREAM: &str = media::OCTET_STREAM;
     /// XML.
-    const XML: &'static str = media::XML;
+    const XML: &str = media::XML;
     /// Plain text.
-    const TEXT: &'static str = media::TEXT;
+    const TEXT: &str = media::TEXT;
     /// HTML.
-    const HTML: &'static str = media::HTML;
+    const HTML: &str = media::HTML;
     /// The most bytes of a field that is read.
     const MOST_BYTES: i64 = 1024;
 

@@ -44,7 +44,7 @@ pub struct Base(Option<lunarlight_http::Base>);
 impl Base {
     /// What the secret part of a URL a service led to is named where the
     /// caller has no word of its own for it.
-    const LED: &'static str = base::LED;
+    const LED: &str = base::LED;
 
     /// `text` as a base, a root other URLs are below, with no query, plain
     /// `http` going where `plain` says.

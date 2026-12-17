@@ -24,7 +24,7 @@ pub struct IdempotencyKey(pub(crate) Option<lunarlight_http::IdempotencyKey>);
 #[php_impl]
 impl IdempotencyKey {
     /// The header a key is carried in.
-    const HEADER: &'static str = lunarlight_http::idempotency::HEADER;
+    const HEADER: &str = lunarlight_http::idempotency::HEADER;
 
     /// The most bytes of a key.
     const MOST_BYTES: i64 = 255;
