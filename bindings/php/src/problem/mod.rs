@@ -49,6 +49,7 @@ const _: fn(&(dyn Explain + 'static), &Code) -> Result<Problem, PhpException> =
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
+    feature = "http",
     feature = "ident",
     feature = "json",
     feature = "jsonld",

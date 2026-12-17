@@ -155,6 +155,7 @@ impl Problem {
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
+    feature = "http",
     feature = "ident",
     feature = "json",
     feature = "jsonld",
