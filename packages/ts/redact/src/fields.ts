@@ -229,20 +229,35 @@ function separated(
     if (value === undefined || isNamed(references, name, line.subarray(...value.range))) {
         return undefined;
     }
-    const found: Found = { key, value: value.range };
-    // After a quoted key the text is JSON, or written as JSON is, and a marker in place of a number,
-    // a list or an object would leave it neither. A value that starts past `from` is between quotes,
-    // and a text. A list or an object whose bracket does not close goes on past the line, and its
-    // marker is written as it is. After a key that is not quoted there is no quote, and `true`,
-    // `false` and `null` there are left before this, as words that mean otherwise or as no value.
-    if (value.range[0] !== from) {
+    return quotedFound(line, from, { key, value: value.range }, value.whole, quote);
+}
+
+/**
+ * `found`, a value at or after `from`, with the `quote` of its key where its marker has to be
+ * written within it, or nothing where the value is a literal that is no secret.
+ *
+ * After a quoted key the text is JSON, or written as JSON is, and a marker in place of a number,
+ * a list or an object would leave it neither. A value that starts past `from` is between quotes,
+ * and a text. A list or an object whose bracket does not close goes on past the line, and its
+ * marker is written as it is (`whole` is false). After a key that is not quoted there is no quote,
+ * and `true`, `false` and `null` there are left before this, as words that mean otherwise or as no
+ * value.
+ */
+function quotedFound(
+    line: Uint8Array,
+    from: number,
+    found: Found,
+    whole: boolean,
+    quote: Range | undefined,
+): Found | undefined {
+    if (found.value[0] !== from) {
         return found;
     }
-    const text = line.subarray(...value.range);
+    const text = line.subarray(...found.value);
     if (LITERALS.includes(lossy(text))) {
         return undefined;
     }
-    return quote === undefined || !(value.whole || number.test(text)) ? found : { ...found, quote };
+    return quote === undefined || !(whole || number.test(text)) ? found : { ...found, quote };
 }
 
 /** Where a value is, and whether it is a list or an object that its bracket closes. */

@@ -13,10 +13,10 @@
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
-import { MOST_BYTES, MOST_WORD_BYTES, isReferenceName } from './referenced.ts';
+import { isReferenceName } from './referenced.ts';
 import { isReferenceBy } from './wasm.ts';
 
-export { MOST_BYTES, MOST_WORD_BYTES };
+export { MOST_BYTES, MOST_WORD_BYTES } from './referenced.ts';
 
 /**
  * Whether `name` is plainly the name of a secret and no secret: words of capitals, each with digits
