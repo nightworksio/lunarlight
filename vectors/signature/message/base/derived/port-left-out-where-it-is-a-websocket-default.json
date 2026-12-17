@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/port-left-out-where-it-is-a-websocket-default",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "wss://h:443/a",
+      "headers": []
+    },
+    "input": "(\"@target-uri\" \"@authority\")"
+  },
+  "expect": {
+    "ok": "\"@target-uri\": wss://h/a\n\"@authority\": h\n\"@signature-params\": (\"@target-uri\" \"@authority\")"
+  }
+}

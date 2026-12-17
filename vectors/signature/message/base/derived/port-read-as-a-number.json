@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/port-read-as-a-number",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "http://example.com:08080/a",
+      "headers": []
+    },
+    "input": "(\"@target-uri\" \"@authority\")"
+  },
+  "expect": {
+    "ok": "\"@target-uri\": http://example.com:8080/a\n\"@authority\": example.com:8080\n\"@signature-params\": (\"@target-uri\" \"@authority\")"
+  }
+}

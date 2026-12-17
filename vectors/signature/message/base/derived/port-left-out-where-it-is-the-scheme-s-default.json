@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/port-left-out-where-it-is-the-scheme-s-default",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "https://example.com:0443/a",
+      "headers": []
+    },
+    "input": "(\"@target-uri\" \"@authority\")"
+  },
+  "expect": {
+    "ok": "\"@target-uri\": https://example.com/a\n\"@authority\": example.com\n\"@signature-params\": (\"@target-uri\" \"@authority\")"
+  }
+}
