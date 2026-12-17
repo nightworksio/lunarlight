@@ -106,7 +106,7 @@ impl Sitemap {
     /// `Reason::TooDeep` for elements nested too deep,
     /// `Reason::NotASitemap` for a root that is neither, and
     /// `Reason::TooMany` for more entries than `Limits::mostEntries()`.
-    pub fn read(bytes: BinarySlice<u8>, limits: Option<&Limits>) -> PhpResult<Self> {
+    pub fn read(bytes: BinarySlice<u8>, limits: Option<&Limits>) -> Result<Self, PhpException> {
         lunarlight_crawl::Sitemap::read(bytes.into(), Limits::or_own(limits))
             .map(Self)
             .map_err(SitemapError::thrown)
@@ -117,7 +117,7 @@ impl Sitemap {
     /// # Errors
     ///
     /// A `TypeError` where an entry is not an `Entry`.
-    pub fn urls(entries: &ZendHashTable) -> PhpResult<Self> {
+    pub fn urls(entries: &ZendHashTable) -> Result<Self, PhpException> {
         Ok(Self(lunarlight_crawl::Sitemap::urls(listed(entries)?)))
     }
 
@@ -126,7 +126,7 @@ impl Sitemap {
     /// # Errors
     ///
     /// A `TypeError` where an entry is not an `Entry`.
-    pub fn index(entries: &ZendHashTable) -> PhpResult<Self> {
+    pub fn index(entries: &ZendHashTable) -> Result<Self, PhpException> {
         Ok(Self(lunarlight_crawl::Sitemap::index(listed(entries)?)))
     }
 
@@ -162,13 +162,13 @@ impl Sitemap {
     /// addresses than one sitemap holds, and `WriteReason::TooLarge` for
     /// more bytes: the caller splits the entries over several sitemaps and
     /// lists those in an index.
-    pub fn write(&self) -> PhpResult<String> {
+    pub fn write(&self) -> Result<String, PhpException> {
         self.0.write().map_err(WriteError::thrown)
     }
 }
 
 /// The crate's entries of the `Entry` objects `entries`, in order.
-fn listed(entries: &ZendHashTable) -> PhpResult<Vec<lunarlight_crawl::Entry>> {
+fn listed(entries: &ZendHashTable) -> Result<Vec<lunarlight_crawl::Entry>, PhpException> {
     entries
         .values()
         .map(|value| {

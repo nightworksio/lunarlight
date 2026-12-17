@@ -63,7 +63,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below 0.
-    pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
@@ -72,7 +72,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `rules` is below 0.
-    pub fn rules(&self, rules: i64) -> PhpResult<Self> {
+    pub fn rules(&self, rules: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.rules(limit(rules)?)))
     }
 
@@ -82,7 +82,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below 0.
-    pub fn rule_bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn rule_bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.rule_bytes(limit(bytes)?)))
     }
 
@@ -92,7 +92,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `wildcards` is below 0.
-    pub fn wildcards(&self, wildcards: i64) -> PhpResult<Self> {
+    pub fn wildcards(&self, wildcards: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.wildcards(limit(wildcards)?)))
     }
 
@@ -102,7 +102,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below 0.
-    pub fn path_bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn path_bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.path_bytes(limit(bytes)?)))
     }
 
@@ -112,7 +112,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `steps` is below 0.
-    pub fn steps(&self, steps: i64) -> PhpResult<Self> {
+    pub fn steps(&self, steps: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.steps(limit(steps)?)))
     }
 
@@ -121,7 +121,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `bytes` is below 0.
-    pub fn sitemap_bytes(&self, bytes: i64) -> PhpResult<Self> {
+    pub fn sitemap_bytes(&self, bytes: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.sitemap_bytes(limit(bytes)?)))
     }
 
@@ -131,7 +131,7 @@ impl Limits {
     /// # Errors
     ///
     /// A `ValueError` where `entries` is below 0.
-    pub fn entries(&self, entries: i64) -> PhpResult<Self> {
+    pub fn entries(&self, entries: i64) -> Result<Self, PhpException> {
         Ok(Self(self.0.entries(limit(entries)?)))
     }
 
