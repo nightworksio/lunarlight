@@ -48,7 +48,11 @@ impl Alike {
     /// is not UTF-8, a number that is not finite, an object that is no
     /// `stdClass`, or lists and objects deeper than the engine reads.
     #[php(sensitive(held, taken))]
-    pub fn difference(&self, held: &Zval, taken: &Zval) -> PhpResult<Option<Difference>> {
+    pub fn difference(
+        &self,
+        held: &Zval,
+        taken: &Zval,
+    ) -> Result<Option<Difference>, PhpException> {
         let held = self::json(held, 0)?.to_string();
         let taken = self::json(taken, 0)?.to_string();
         // What is compared is JSON no deeper than the bridge reads, so it
@@ -108,19 +112,17 @@ impl Difference {
 }
 
 /// `value` as JSON, `depth` lists and objects down.
-fn json(value: &Zval, depth: usize) -> PhpResult<Value> {
+fn json(value: &Zval, depth: usize) -> Result<Value, PhpException> {
     if let Some(scalar) = scalar(value) {
         return Ok(scalar);
     }
-    if depth == DEEPEST {
-        return Err(unread());
-    }
     let fields = match (value.array(), value.object()) {
+        _ if depth == DEEPEST => return Err(unread()),
         (Some(array), _) if array.has_sequential_keys() => {
             return array
                 .values()
                 .map(|item| json(item, depth.saturating_add(1)))
-                .collect::<PhpResult<Vec<_>>>()
+                .collect::<Result<Vec<_>, PhpException>>()
                 .map(Value::Array);
         }
         (Some(array), _) => array,
@@ -133,7 +135,7 @@ fn json(value: &Zval, depth: usize) -> PhpResult<Value> {
 }
 
 /// The fields of a map or an object as a JSON object.
-fn object(fields: &ZendHashTable, depth: usize) -> PhpResult<Value> {
+fn object(fields: &ZendHashTable, depth: usize) -> Result<Value, PhpException> {
     let mut object = Map::new();
     for (name, value) in fields {
         let name = String::from_utf8(key_bytes(&name)).map_err(|_| unread())?;

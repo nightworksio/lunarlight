@@ -41,7 +41,7 @@ impl Redactor {
     /// # Errors
     ///
     /// None in practice: the bridge answers JSON of the shape it writes.
-    pub(super) fn written(&self, text: &[u8]) -> PhpResult<Vec<u8>> {
+    pub(super) fn written(&self, text: &[u8]) -> Result<Vec<u8>, PhpException> {
         redacted(&self.engine, text, &mut Report::default())
     }
 }
@@ -57,7 +57,7 @@ impl Redactor {
     /// # Errors
     ///
     /// An `InvalidRule` where a rule cannot be made.
-    pub fn __construct(rules: Option<&Rules>) -> PhpResult<Self> {
+    pub fn __construct(rules: Option<&Rules>) -> Result<Self, PhpException> {
         Rules::given(rules, |rules| {
             let engine = bridge::Redactor::new(rules.rules(), &rules.secrets()).map_err(invalid)?;
             Ok(Self::of(engine, rules.marker().to_owned()))
@@ -70,7 +70,7 @@ impl Redactor {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("marker", self.marker.as_str())?;
         Ok(shown)
@@ -86,7 +86,7 @@ impl Redactor {
         &self,
         text: BinarySlice<u8>,
         report: Option<&mut Report>,
-    ) -> PhpResult<Binary<u8>> {
+    ) -> Result<Binary<u8>, PhpException> {
         let mut fired = Report::default();
         let redacted = redacted(&self.engine, text.into(), &mut fired)?;
         if let Some(report) = report {
@@ -112,7 +112,7 @@ impl Redactor {
     ///
     /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(sensitive(text))]
-    pub fn taken(&self, text: BinarySlice<u8>) -> PhpResult<Vec<Secret>> {
+    pub fn taken(&self, text: BinarySlice<u8>) -> Result<Vec<Secret>, PhpException> {
         let text: &[u8] = text.into();
         let taken: Vec<String> = bridged::typed(self.engine.taken(&String::from_utf8_lossy(text)))?;
         Ok(taken
@@ -130,7 +130,7 @@ impl Redactor {
     /// Whatever PHP throws while it is read: a value is read through PHP's
     /// own functions.
     #[php(sensitive(value))]
-    pub fn value(&self, value: &Zval, report: Option<&mut Report>) -> PhpResult<Zval> {
+    pub fn value(&self, value: &Zval, report: Option<&mut Report>) -> Result<Zval, PhpException> {
         let mut fired = Report::default();
         let redacted =
             value::Walk::new(&self.engine, &self.marker, &mut fired).redacted(value, 0)?;
@@ -149,7 +149,7 @@ impl Redactor {
     /// A `ValueError` for a longest line below zero, as PHP refuses an
     /// argument out of its range.
     #[php(defaults(longest_line = 65536))]
-    pub fn stream(&self, longest_line: i64) -> PhpResult<Stream> {
+    pub fn stream(&self, longest_line: i64) -> Result<Stream, PhpException> {
         let longest = usize::try_from(longest_line).map_err(|_| {
             failure::value_error(format!(
                 "a stream reads lines of 0 bytes or more whole, and {longest_line} is fewer"
@@ -173,7 +173,7 @@ struct Texted {
 }
 
 /// What the bridge answers of a text: what is left of it, and what fired.
-pub(super) fn text(engine: &bridge::Redactor, text: &str) -> PhpResult<(String, Fired)> {
+pub(super) fn text(engine: &bridge::Redactor, text: &str) -> Result<(String, Fired), PhpException> {
     let Texted { text, report } = bridged::typed(engine.text(text))?;
     Ok((text, report))
 }
@@ -193,7 +193,7 @@ pub(super) fn redacted(
     engine: &bridge::Redactor,
     text: &[u8],
     report: &mut Report,
-) -> PhpResult<Vec<u8>> {
+) -> Result<Vec<u8>, PhpException> {
     let (redacted, fired) = if let Ok(text) = std::str::from_utf8(text) {
         let (left, fired) = self::text(engine, text)?;
         (left.into_bytes(), fired)
@@ -226,7 +226,7 @@ impl Stream {
     ///
     /// Where its report is in use elsewhere at that moment.
     #[php(sensitive(piece))]
-    pub fn push(&mut self, piece: BinarySlice<u8>) -> PhpResult<Binary<u8>> {
+    pub fn push(&mut self, piece: BinarySlice<u8>) -> Result<Binary<u8>, PhpException> {
         let piece: &[u8] = piece.into();
         let out = self.engine.push(piece);
         self.reported()?;
@@ -238,7 +238,7 @@ impl Stream {
     /// # Errors
     ///
     /// Where its report is in use elsewhere at that moment.
-    pub fn finish(&mut self) -> PhpResult<Binary<u8>> {
+    pub fn finish(&mut self) -> Result<Binary<u8>, PhpException> {
         let out = self.engine.finish();
         self.reported()?;
         Ok(Binary::from(out))
@@ -255,7 +255,7 @@ impl Stream {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("report", self.report.shallow_clone())?;
         Ok(shown)
@@ -264,7 +264,7 @@ impl Stream {
 
 impl Stream {
     /// Writes what the engine counted into the report.
-    fn reported(&self) -> PhpResult<()> {
+    fn reported(&self) -> Result<(), PhpException> {
         let mut report = self
             .report
             .try_extract::<ClassRefMut<Report>>()

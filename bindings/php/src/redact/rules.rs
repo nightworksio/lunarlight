@@ -51,13 +51,13 @@ impl Rules {
         named_known: bool,
         references: Option<&Keys>,
         handed: Option<&ZendHashTable>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let mut writing = Writing::new(marker, named_known);
         if let Some(keys) = keys {
             writing.keys(json!(keys.0));
         }
         if let Some(shapes) = shapes {
-            writing.shapes(shapes.values().map(shape).collect::<PhpResult<_>>()?);
+            writing.shapes(shapes.values().map(shape).collect::<Result<_, _>>()?);
         }
         if let Some(keys) = references {
             writing.references(json!(keys.0));
@@ -91,7 +91,7 @@ impl Rules {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("marker", self.0.marker())?;
         shown.insert("known", crate::number::whole(self.0.known()))?;
@@ -109,8 +109,8 @@ impl Rules {
     /// What `make` refuses.
     pub(super) fn given<T>(
         rules: Option<&Self>,
-        make: impl FnOnce(&Written) -> PhpResult<T>,
-    ) -> PhpResult<T> {
+        make: impl FnOnce(&Written) -> Result<T, PhpException>,
+    ) -> Result<T, PhpException> {
         match rules {
             Some(rules) => make(&rules.0),
             None => make(&Written::shipped()),
@@ -119,7 +119,7 @@ impl Rules {
 }
 
 /// The rule `shape` is, or a `TypeError` where it is no `Shape`.
-fn shape(shape: &Zval) -> PhpResult<serde_json::Value> {
+fn shape(shape: &Zval) -> Result<serde_json::Value, PhpException> {
     let shape = shape.extract::<ClassRef<Shape>>();
     let shape = shape.ok_or_else(|| crate::failure::type_error("a shape was expected"))?;
     Ok(shape.rule.clone())
@@ -127,14 +127,14 @@ fn shape(shape: &Zval) -> PhpResult<serde_json::Value> {
 
 /// The name of a known value, its key, or a `TypeError` where that is not
 /// UTF-8.
-fn name_of(key: &ArrayKey<'_>) -> PhpResult<String> {
+fn name_of(key: &ArrayKey<'_>) -> Result<String, PhpException> {
     String::from_utf8(super::value::key_bytes(key))
         .map_err(|_| not_text("the name of a known value"))
 }
 
 /// The bytes of one value, read where they are, so the value is copied only
 /// into the secret that holds it, or a `TypeError` where it has no text.
-fn text(value: &Zval) -> PhpResult<Cow<'_, [u8]>> {
+fn text(value: &Zval) -> Result<Cow<'_, [u8]>, PhpException> {
     Ok(match php::bytes(value) {
         Some(bytes) => Cow::Borrowed(bytes),
         None => Cow::Owned(php::text(value)?),

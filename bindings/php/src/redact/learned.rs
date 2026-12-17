@@ -72,7 +72,7 @@ impl Learned {
     /// made, so no other rule is refused here; a marker no redactor can
     /// have is refused when a redactor is asked for, as the engine refuses
     /// it.
-    pub fn __construct(shortest: i64, rules: Option<&Rules>) -> PhpResult<Self> {
+    pub fn __construct(shortest: i64, rules: Option<&Rules>) -> Result<Self, PhpException> {
         Rules::given(rules, |rules| {
             let engine = bridge::Learned::new(rules.rules(), count(shortest), &rules.secrets())
                 .map_err(|failure| refused(&failure))?;
@@ -91,7 +91,7 @@ impl Learned {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("shortest", self.shortest)?;
         shown.insert("many", self.many())?;
@@ -110,7 +110,7 @@ impl Learned {
     pub fn timed<'a>(
         self_: &'a ZendClassObject<Learned>,
         clock: &Zval,
-    ) -> PhpResult<&'a ZendClassObject<Learned>> {
+    ) -> Result<&'a ZendClassObject<Learned>, PhpException> {
         // A clock that is none is refused when it is handed over, not at
         // the first value it would let go.
         time::told(Some(clock))?;
@@ -128,7 +128,7 @@ impl Learned {
     pub fn margin(
         self_: &ZendClassObject<Learned>,
         seconds: f64,
-    ) -> PhpResult<&ZendClassObject<Learned>> {
+    ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
         learned.engine = learned
             .engine
@@ -146,7 +146,7 @@ impl Learned {
     pub fn retained(
         self_: &ZendClassObject<Learned>,
         seconds: f64,
-    ) -> PhpResult<&ZendClassObject<Learned>> {
+    ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
         learned.engine = learned
             .engine
@@ -163,7 +163,7 @@ impl Learned {
     pub fn crowded_past(
         self_: &ZendClassObject<Learned>,
         many: i64,
-    ) -> PhpResult<&ZendClassObject<Learned>> {
+    ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
         learned.engine = learned
             .engine
@@ -177,7 +177,9 @@ impl Learned {
     /// # Errors
     ///
     /// None but one PHP makes of a borrow it cannot give.
-    pub fn spelled(self_: &ZendClassObject<Learned>) -> PhpResult<&ZendClassObject<Learned>> {
+    pub fn spelled(
+        self_: &ZendClassObject<Learned>,
+    ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
         learned.engine = learned.engine.spelled();
         Ok(self_)
@@ -192,7 +194,7 @@ impl Learned {
     /// A `TypeError` where its value is not UTF-8, and what the clock
     /// throws.
     #[php(sensitive(secret))]
-    pub fn keep(&self, secret: &Secret) -> PhpResult<()> {
+    pub fn keep(&self, secret: &Secret) -> Result<(), PhpException> {
         self.tell()?;
         self.engine.keep(&handed(secret)).map_err(unread)
     }
@@ -206,7 +208,7 @@ impl Learned {
     /// A `TypeError` where its value is not UTF-8 or `expires` is no date,
     /// and what the clock throws.
     #[php(sensitive(secret))]
-    pub fn keep_until(&self, secret: &Secret, expires: &Zval) -> PhpResult<()> {
+    pub fn keep_until(&self, secret: &Secret, expires: &Zval) -> Result<(), PhpException> {
         let expires = millis(time::given(expires)?);
         self.tell()?;
         self.engine
@@ -225,7 +227,7 @@ impl Learned {
     /// A `TypeError` where a secret's value is not UTF-8, and what the clock
     /// throws.
     #[php(sensitive(text))]
-    pub fn sent(&self, text: &SecretText) -> PhpResult<()> {
+    pub fn sent(&self, text: &SecretText) -> Result<(), PhpException> {
         let mut secrets = Vec::new();
         let pieces: Vec<Value> = text
             .0
@@ -262,7 +264,7 @@ impl Learned {
     /// # Errors
     ///
     /// What the clock throws.
-    pub fn crowded(&self) -> PhpResult<Option<i64>> {
+    pub fn crowded(&self) -> Result<Option<i64>, PhpException> {
         self.tell()?;
         Ok(self
             .engine
@@ -277,7 +279,7 @@ impl Learned {
     /// An `InvalidRule` where the rules are none a redactor can be made of,
     /// or the values are too many to be looked for at once: write nothing
     /// then. And what the clock throws.
-    pub fn redactor(&self) -> PhpResult<Redactor> {
+    pub fn redactor(&self) -> Result<Redactor, PhpException> {
         self.tell()?;
         let engine = self.engine.redactor().map_err(invalid)?;
         Ok(Redactor::of(engine, self.marker.clone()))
@@ -289,7 +291,7 @@ impl Learned {
     ///
     /// An `InvalidRule` of kind `known` where they are too many to be
     /// looked for at once, and what the clock throws.
-    pub fn gate(&self) -> PhpResult<Gate> {
+    pub fn gate(&self) -> Result<Gate, PhpException> {
         self.tell()?;
         self.engine.gate().map(Gate::learned).map_err(invalid)
     }
@@ -302,7 +304,7 @@ impl Learned {
     ///
     /// What the clock throws, and a `TypeError` for what it answers that is
     /// no date.
-    fn tell(&self) -> PhpResult<()> {
+    fn tell(&self) -> Result<(), PhpException> {
         if let Some(clock) = &self.clock {
             self.told.set(millis(time::told(Some(clock))?));
         }

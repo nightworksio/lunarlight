@@ -22,7 +22,7 @@ impl Spelling {
     ///
     /// A `ValueError` for a spelling there is not.
     #[php(sensitive(value))]
-    pub fn of(spelling: &str, value: &str) -> PhpResult<String> {
+    pub fn of(spelling: &str, value: &str) -> Result<String, PhpException> {
         bridge::spelled(spelling, value).map_err(|failure| refused(&failure))
     }
 
@@ -34,7 +34,7 @@ impl Spelling {
     ///
     /// None in practice: the bridge answers a list of texts.
     #[php(sensitive(value))]
-    pub fn spellings(value: &str, either_case: bool) -> PhpResult<Vec<String>> {
+    pub fn spellings(value: &str, either_case: bool) -> Result<Vec<String>, PhpException> {
         bridged::typed(bridge::spellings(value, either_case))
     }
 }

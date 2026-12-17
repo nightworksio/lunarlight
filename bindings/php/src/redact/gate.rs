@@ -46,7 +46,7 @@ impl Gate {
 /// # Errors
 ///
 /// A `TypeError` where it is neither, or not UTF-8.
-fn held(secret: &Zval) -> PhpResult<Secret> {
+fn held(secret: &Zval) -> Result<Secret, PhpException> {
     let given = Handed::of(secret).ok_or_else(|| not_text("a secret"))?;
     let bytes = given.bytes();
     std::str::from_utf8(bytes)
@@ -66,10 +66,10 @@ impl Gate {
     /// of kind `known` where they are too many, or too long, to be looked
     /// for at once.
     #[php(sensitive(secrets))]
-    pub fn __construct(secrets: &ZendHashTable) -> PhpResult<Self> {
+    pub fn __construct(secrets: &ZendHashTable) -> Result<Self, PhpException> {
         // Each is lent to the bridge as a secret, copied only into the
         // secret that holds it.
-        let given = secrets.values().map(held).collect::<PhpResult<Vec<_>>>()?;
+        let given = secrets.values().map(held).collect::<Result<Vec<_>, _>>()?;
         let lent: Vec<&Secret> = given.iter().collect();
         let engine = bridge::Gate::new(&lent).map_err(invalid)?;
         Ok(Self {
@@ -84,7 +84,7 @@ impl Gate {
     /// # Errors
     ///
     /// Memory for the array.
-    pub fn __debug_info(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut shown = ZendHashTable::new();
         shown.insert("secrets", self.secrets)?;
         Ok(shown)
@@ -102,7 +102,7 @@ impl Gate {
     ///
     /// A `Leak` where it holds one, which says nothing of which or where.
     #[php(sensitive(text))]
-    pub fn check(&self, text: BinarySlice<u8>) -> PhpResult<Checked> {
+    pub fn check(&self, text: BinarySlice<u8>) -> Result<Checked, PhpException> {
         let text: &[u8] = text.into();
         if self.engine.finds(text) {
             return Err(Leak::thrown());
@@ -117,7 +117,11 @@ impl Gate {
     ///
     /// A `Leak` where the redactor left a secret in it.
     #[php(sensitive(text))]
-    pub fn redacted(&self, redactor: &Redactor, text: BinarySlice<u8>) -> PhpResult<Checked> {
+    pub fn redacted(
+        &self,
+        redactor: &Redactor,
+        text: BinarySlice<u8>,
+    ) -> Result<Checked, PhpException> {
         let written = redactor.written(text.into())?;
         if self.engine.finds(&written) {
             return Err(Leak::thrown());

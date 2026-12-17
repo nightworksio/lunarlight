@@ -169,7 +169,7 @@ impl Shape {
         pattern: &str,
         proof: Option<&str>,
         checksum: Option<&str>,
-    ) -> PhpResult<Self> {
+    ) -> Result<Self, PhpException> {
         let given = [("proof", proof), ("checksum", checksum)];
         let given = given
             .into_iter()
@@ -197,7 +197,7 @@ impl Shape {
     ///
     /// An `InvalidRule` where `prefix` is empty, holds a space, a control or
     /// a character past ASCII, or is too long to read as a pattern is.
-    pub fn segment_after(name: &str, prefix: &str) -> PhpResult<Self> {
+    pub fn segment_after(name: &str, prefix: &str) -> Result<Self, PhpException> {
         let rule = json!({ "name": name, "after": prefix });
         bridge::check_shape(&rule.to_string()).map_err(invalid)?;
         Ok(Self {
@@ -211,7 +211,7 @@ impl Shape {
     /// # Errors
     ///
     /// An `InvalidRule`, which none of them is.
-    pub fn standard() -> PhpResult<Vec<Self>> {
+    pub fn standard() -> Result<Vec<Self>, PhpException> {
         let names = bridge::standard().map_err(invalid)?;
         let names: Vec<String> = bridged::typed(names)?;
         Ok(names
@@ -267,7 +267,7 @@ impl Report {
     /// # Errors
     ///
     /// None in practice: memory for the array.
-    pub fn to_array(&self) -> PhpResult<ZBox<ZendHashTable>> {
+    pub fn to_array(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut fired = ZendHashTable::new();
         for (rule, count) in &self.0 {
             fired.insert(rule.as_str(), *count)?;
@@ -281,7 +281,7 @@ impl Report {
     /// # Errors
     ///
     /// None in practice: memory for the object.
-    pub fn json_serialize(&self) -> PhpResult<ZBox<ZendObject>> {
+    pub fn json_serialize(&self) -> Result<ZBox<ZendObject>, PhpException> {
         let mut fired = ZendObject::new_stdclass();
         for (rule, count) in &self.0 {
             fired.set_property(rule, *count)?;

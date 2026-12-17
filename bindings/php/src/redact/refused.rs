@@ -28,7 +28,7 @@ use crate::thrown::{self, Made, made_by_factories};
 ///
 /// An `Error` that names the kind where the bridge knows no such refusal,
 /// which none of these classes asks of it.
-fn words(kind: &str, about: &Value) -> PhpResult<String> {
+fn words(kind: &str, about: &Value) -> Result<String, PhpException> {
     failure::words(kind, bridge::refused(kind, &about.to_string()))
 }
 
@@ -38,7 +38,7 @@ fn words(kind: &str, about: &Value) -> PhpResult<String> {
 /// # Errors
 ///
 /// An `Error` where the bridge knows no such refusal, as `words`.
-fn said<T: RegisteredClass>(fields: T, kind: &str) -> PhpResult<Made<T>> {
+fn said<T: RegisteredClass>(fields: T, kind: &str) -> Result<Made<T>, PhpException> {
     words(kind, &json!({})).map(|message| Made::new(fields, message))
 }
 
@@ -111,7 +111,7 @@ impl InvalidRule {
     /// # Errors
     ///
     /// None in practice: the engine knows the refusal.
-    pub fn marker(marker: &str) -> PhpResult<ZBox<ZendClassObject<InvalidRule>>> {
+    pub fn marker(marker: &str) -> Result<ZBox<ZendClassObject<InvalidRule>>, PhpException> {
         Self::made("marker", &json!({ "marker": marker }))
     }
 
@@ -120,7 +120,10 @@ impl InvalidRule {
     /// # Errors
     ///
     /// None in practice: the engine knows the refusal.
-    pub fn pattern(name: &str, reason: &str) -> PhpResult<ZBox<ZendClassObject<InvalidRule>>> {
+    pub fn pattern(
+        name: &str,
+        reason: &str,
+    ) -> Result<ZBox<ZendClassObject<InvalidRule>>, PhpException> {
         Self::made("pattern", &json!({ "name": name, "reason": reason }))
     }
 
@@ -130,7 +133,7 @@ impl InvalidRule {
     /// # Errors
     ///
     /// None in practice: the engine knows the refusal.
-    pub fn known() -> PhpResult<ZBox<ZendClassObject<InvalidRule>>> {
+    pub fn known() -> Result<ZBox<ZendClassObject<InvalidRule>>, PhpException> {
         Self::made("known", &json!({}))
     }
 }
@@ -141,7 +144,7 @@ impl InvalidRule {
     const KINDS: [&str; 3] = ["marker", "pattern", "known"];
 
     /// The refusal of `kind` about `about`, in the engine's words.
-    fn made(kind: &str, about: &Value) -> PhpResult<ZBox<ZendClassObject<Self>>> {
+    fn made(kind: &str, about: &Value) -> Result<ZBox<ZendClassObject<Self>>, PhpException> {
         let message = words(kind, about)?;
         let kind = kind.to_owned();
         Made::new(Self { kind }, message).object()
