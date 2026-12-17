@@ -25,15 +25,19 @@ every implementation follow it together.
 Each cloud's issuer host was also read from its live discovery documents on
 2026-12-07, at `{login}/common/v2.0/.well-known/openid-configuration` and
 the same for `organizations`. The public cloud names
-`https://login.microsoftonline.com/{tenantid}/v2.0`. Azure Government,
-which GCC High and DoD share, names `https://login.microsoftonline.us/{tenantid}/v2.0`.
+`https://login.microsoftonline.com/{tenantid}/v2.0`. Azure Government, which
+GCC High and DoD share, names
+`https://login.microsoftonline.us/{tenantid}/v2.0`.
+
 China names `https://login.partner.microsoftonline.cn/{tenantid}/v2.0`,
 whether the document is served from `login.chinacloudapi.cn` or from that
 host, while its token endpoint stays on the host it was asked at. In the
 public cloud, a tenant's document asked for by its id and by one of its
-domains both name the tenant's id, and the `consumers` document names
-the id of the tenant of personal accounts. So an issuer is known
-beforehand only for a tenant named by its id, and is `null` for the others.
+domains both name the tenant's id, and the `consumers` document names the id
+of the tenant of personal accounts.
+
+So an issuer is known beforehand only for a tenant named by its id, and is
+`null` for the others.
 
 A tenant is refused unless it is one of those values. A domain is checked
 as `http`'s `HostName` reads a host name (the `http` vectors under
