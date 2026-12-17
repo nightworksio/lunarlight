@@ -24,10 +24,16 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<Learned>()?;
     module.add("REDACT_MARKER", bridge::MARKER)?;
     module.add("REDACT_MOST_VALUES", bridge::MOST_VALUES)?;
+    module.add("REDACT_REFERENCE_MOST_BYTES", bridge::REFERENCE_MOST_BYTES)?;
+    module.add(
+        "REDACT_REFERENCE_MOST_WORD_BYTES",
+        bridge::REFERENCE_MOST_WORD_BYTES,
+    )?;
     module.add_function(wrap_pyfunction!(redact_standard, module)?)?;
     module.add_function(wrap_pyfunction!(redact_check_shape, module)?)?;
     module.add_function(wrap_pyfunction!(redact_spelled, module)?)?;
     module.add_function(wrap_pyfunction!(redact_spellings, module)?)?;
+    module.add_function(wrap_pyfunction!(redact_is_reference, module)?)?;
     Ok(())
 }
 
@@ -319,4 +325,11 @@ fn redact_spelled(spelling: &str, value: &str) -> PyResult<String> {
 #[pyfunction]
 fn redact_spellings(value: &str, either_case: bool) -> PyResult<String> {
     answered(|| bridge::spellings(value, either_case))
+}
+
+/// Whether `name`, the bytes of a text's UTF-8, is plainly the name of a
+/// secret and no secret, one a redactor leaves as a reference.
+#[pyfunction]
+fn redact_is_reference(name: &[u8]) -> PyResult<bool> {
+    answered(|| bridge::is_reference(name))
 }
