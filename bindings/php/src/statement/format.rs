@@ -89,7 +89,7 @@ fn name_parameter() -> Arg<'static> {
 /// An `Error` that names the format where no case is, which no format of
 /// the bridge's own is. It is made before it is known to be needed, as a
 /// closure for it would be code no call runs.
-fn case(name: &str) -> PhpResult<Format> {
+fn case(name: &str) -> Result<Format, PhpException> {
     let unknown = failure::failed("a format", format_args!("no case is {name:?}"));
     Format::try_from(name).or(Err(unknown))
 }

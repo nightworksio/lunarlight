@@ -87,7 +87,7 @@ impl Options {
     /// is not a whole number of zero or more, or one there is not, each in
     /// the crate's words, which every language refuses them in.
     #[php(sensitive(limits))]
-    pub fn __construct(year: i64, limits: Option<&ZendHashTable>) -> PhpResult<Self> {
+    pub fn __construct(year: i64, limits: Option<&ZendHashTable>) -> Result<Self, PhpException> {
         let check = |options: &Value| {
             bridge::check_options(&options.to_string()).map_err(|failure| refused(&failure))
         };
@@ -118,7 +118,7 @@ impl Options {
     /// Every limit, by name: those given, and the reader's own for the
     /// rest.
     #[php(getter)]
-    pub fn get_limits(&self) -> PhpResult<Zval> {
+    pub fn get_limits(&self) -> Result<Zval, PhpException> {
         bridged::php(&Value::Object(self.limits.clone()))
     }
 }
@@ -142,7 +142,7 @@ impl Reader {
         bytes: BinarySlice<u8>,
         options: &Options,
         format: Option<Format>,
-    ) -> PhpResult<Vec<Statement>> {
+    ) -> Result<Vec<Statement>, PhpException> {
         let mut request = json!({ "year": options.year, "limits": options.limits });
         if let (Some(format), Value::Object(fields)) = (format, &mut request) {
             fields.insert("format".to_owned(), json!(<&str>::from(format)));
@@ -185,7 +185,7 @@ impl Statement {
     ///
     /// An `Error` where the statement cannot be given to PHP, which is
     /// never answered as `null`.
-    pub fn to_array(&self) -> PhpResult<Zval> {
+    pub fn to_array(&self) -> Result<Zval, PhpException> {
         bridged::php(&self.statement)
     }
 
@@ -208,7 +208,7 @@ impl Statement {
     /// # Errors
     ///
     /// An `Error` where the verdict cannot be given to PHP.
-    pub fn check(&self) -> PhpResult<Zval> {
+    pub fn check(&self) -> Result<Zval, PhpException> {
         bridged::php(&self.check)
     }
 }
