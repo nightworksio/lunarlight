@@ -139,6 +139,22 @@ fn the_last_record_holds_padding_up_to_its_room_and_no_more() {
 }
 
 #[test]
+fn each_record_is_made_at_its_length_and_never_grown() {
+    // A buffer that grows is moved, and what it held is let go of unzeroed:
+    // a record whose room is its length was never moved.
+    let salt = [7; SALT_LENGTH];
+    for (plain, padding) in [(&b"abcdefg"[..], 1), (b"abcdef", 0), (b"", 3)] {
+        let (_, records) = Coding::new(20, b"")
+            .framed(&salt, plain, padding)
+            .unwrap()
+            .into_parts();
+        for record in &records {
+            assert_eq!(record.capacity(), record.len());
+        }
+    }
+}
+
+#[test]
 fn the_nonce_of_a_record_counts_in_its_last_bytes() {
     let first = [0xff; RECORD_NONCE_LENGTH];
     assert_eq!(record_nonce(&first, 0), first);

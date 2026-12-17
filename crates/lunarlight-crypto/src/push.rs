@@ -233,17 +233,22 @@ impl<'a> Coding<'a> {
         header.extend_from_slice(self.key_id);
         let mut records = Vec::with_capacity(parts.len());
         for (number, part) in parts.into_iter().enumerate() {
-            let mut record = Zeroizing::new(part.to_vec());
-            if number == last {
-                record.push(LAST);
-                let padded = record.len().checked_add(padding)?;
+            let (delimiter, length) = if number == last {
+                let padded = part.len().checked_add(1)?.checked_add(padding)?;
                 if padded > held {
                     return None;
                 }
-                record.resize(padded, 0);
+                (LAST, padded)
             } else {
-                record.push(MORE);
-            }
+                (MORE, part.len().checked_add(1)?)
+            };
+            // Each record is made at its length at once, so no byte of the
+            // plain text is left behind in a smaller buffer that is let go
+            // of unzeroed as it grows.
+            let mut record = Zeroizing::new(Vec::with_capacity(length));
+            record.extend_from_slice(part);
+            record.push(delimiter);
+            record.resize(length, 0);
             records.push(record);
         }
         Some(Framed { header, records })
