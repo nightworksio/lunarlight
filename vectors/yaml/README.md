@@ -8,9 +8,10 @@ format around them is in [`vectors/README.md`](../README.md).
 the default limits hold, which are 1048576 bytes, 64 deep and 100000 values.
 `tags` says whether a tagged scalar is read, and is `false` where it is left
 out. `merge_keys` says what a plain `<<` key is: `refused`, as `merge_key`,
-or `plain`, the key `<<` it is written as, with nothing merged. It is
-`refused` where it is left out, and the names are the crate's `MERGE_KEYS`
-in its `tables.json`.
+or `plain`, the key `<<` it is written as, with nothing merged.
+
+It is `refused` where it is left out, and the names are the crate's
+`MERGE_KEYS` in its `tables.json`.
 
 A vector's case says what is asked of the text.
 
@@ -26,13 +27,14 @@ A vector's case says what is asked of the text.
 A `node/…` case's `input` also has `path`, as an edit's does. `at` is where
 the value starts, in bytes from 0: at its anchor where it has one, at its
 quote or its block mark, and for a block collection where its first item or
-key is marked; a value an alias names is where its anchor is. `text_at` is
-where its own text starts: past its anchor, its tag and the white space and
-comments between them, and for a text written as nothing after them, as
-`a: !t` is, straight after them; any value that is no text is at `at`.
-`style` is how a text is written, `plain`, `single`, `double`, `literal` or
-`folded`, and `null` for any other value. `tag` is the tag as it is written,
-or `null`.
+key is marked; a value an alias names is where its anchor is.
+
+`text_at` is where its own text starts: past its anchor, its tag and the
+white space and comments between them, and for a text written as nothing
+after them, as `a: !t` is, straight after them; any value that is no text is
+at `at`. `style` is how a text is written, `plain`, `single`, `double`,
+`literal` or `folded`, and `null` for any other value. `tag` is the tag as
+it is written, or `null`.
 
 An edit's `input` also has `path`, a list of steps, each a key or, where the
 value is a sequence, an index in decimal digits; and `value`, which is
