@@ -442,8 +442,8 @@ Every **(owner)** item below is decided; take it as written here.
       (agent: `lunarlight-architect`, S) A line cap per glue file, held by
       a test: `bindings/wasm/src/js.rs` and the files of `bindings/php/src`.
       Their branches are in `bindings/bridge`, which the suite and the
-      mutants hold, and `.cargo/mutants.toml` leaves the glue out by name
-      with its reason.
+      mutants hold, and the wasm glue's mutants are tested by its vectors
+      through every engine's module (`.cargo/mutants-wasm.toml`).
 - [x] **Q6.2 Assertions that would pass for the wrong error.** (agent:
       `lunarlight-extractor`, S) `crates/lunarlight-markdown/src/guard/tests.rs:51`,
       `crates/lunarlight-json/src/parse/tests.rs:152`,

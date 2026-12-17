@@ -153,9 +153,9 @@ the host's target set in the environment leaves the tests unbounded, and
 one set in `.cargo/config.toml` gives way to the bound in a shard.
 
 Lunarlight's own `mutants.sh` leaves the glue `.cargo/mutants-wasm.toml`
-lists, which compiles for `wasm32-unknown-unknown` alone, out of the host's
-run, and mutates it in a run of each crate's own: built for that target
-with its `wasm_bindgen_test`s run in Node, or inside workerd. Each file is
+lists, which compiles for a wasm target alone, out of the host's run. It
+mutates that glue in a run of each crate's own, built for its target and
+tested in its host: Node, workerd, Deno, wasmtime or Spin. Each file is
 mutated by one run, and its outcomes land below the shard's `mutants.out`,
 where the ledger reads them.
 
