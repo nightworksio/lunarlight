@@ -1,12 +1,14 @@
 # `llm` vectors
 
-What a request to a language model is written as for each provider, how
-each provider's answer is read, which JSON Schemas every provider holds an
-answer to, and how an answer is checked against one; what a model a host
-runs is handed through its binding, and how what it hands back or throws
-is read; and what TypeSafe's decision models are asked and how their
-answers are read. The requests and the answers are written from each
-provider's documented examples; no key in them is real.
+What a request to a language model is written as for each provider, how each
+provider's answer is read, which JSON Schemas every provider holds an answer
+to, and how an answer is checked against one; what a model a host runs is
+handed through its binding, and how what it hands back or throws is read;
+and what TypeSafe's decision models are asked and how their answers are
+read.
+
+The requests and the answers are written from each provider's documented
+examples; no key in them is real.
 
 A case's kind is told by its first directory:
 
@@ -75,13 +77,15 @@ A case's kind is told by its first directory:
 
 ## The ask
 
-`ask` is `{ "model", "system", "messages", "schema", "name",
-"max_tokens", "temperature" }`, `system`, `name` and `temperature` left
-out where there are none. Each message is `{ "role", "text", "images" }`:
-`role` is `user` or `model`, and `images`, which may be left out, are each
-`{ "type", "base64" }`, `type` one of `png`, `jpeg`, `gif` and `webp`.
-An `answer/` case that holds no `ask` asks `test-model` one message of the
-user's, `Hello`, within 1024 tokens, held to:
+`ask` is
+`{ "model", "system", "messages", "schema", "name", "max_tokens", "temperature" }`,
+`system`, `name` and `temperature` left out where there are none.
+
+Each message is `{ "role", "text", "images" }`: `role` is `user` or `model`,
+and `images`, which may be left out, are each `{ "type", "base64" }`, `type`
+one of `png`, `jpeg`, `gif` and `webp`. An `answer/` case that holds no
+`ask` asks `test-model` one message of the user's, `Hello`, within 1024
+tokens, held to:
 
 ```json
 {
@@ -94,33 +98,41 @@ user's, `Hello`, within 1024 tokens, held to:
 
 ## The questions
 
-`questions` is `{ "model", "state", "questions", "images", "long_context"
-}`, `images` and `long_context` left out where there are none. `state` is
-any JSON. Each question is `{ "id", "type", "instructions", "options",
-"levels" }`: `type` is `noul`, `choice`, `score` or `box`; `instructions`
-any JSON; `options` a list of `[name, meaning]`, the meaning any JSON, a
-yes-or-no question's named `true` and `false`; and `levels` a list of
-meanings, each left out where there are none. Each image is `{
-"reference", "type", "base64" }`. A request with an image or a `box`
-question carries `TypeSafe-Danger-Zone-Images: true`, and one with
-`long_context` `TypeSafe-Danger-Zone-Long-Context: true`; an image is sent
-as `png` or `jpg`.
+`questions` is
+`{ "model", "state", "questions", "images", "long_context" }`, `images` and
+`long_context` left out where there are none. `state` is any JSON.
+
+Each question is `{ "id", "type", "instructions", "options", "levels" }`:
+`type` is `noul`, `choice`, `score` or `box`; `instructions` any JSON;
+`options` a list of `[name, meaning]`, the meaning any JSON, a yes-or-no
+question's named `true` and `false`; and `levels` a list of meanings, each
+left out where there are none. Each image is
+`{ "reference", "type", "base64" }`.
+
+A request with an image or a `box` question carries
+`TypeSafe-Danger-Zone-Images: true`, and one with `long_context`
+`TypeSafe-Danger-Zone-Long-Context: true`; an image is sent as `png` or
+`jpg`.
 
 ## A host's model
 
 `answered` is what the binding handed back, written as `body` is: for
 Workers AI the JSON it resolved to, and for Spin the text its model
 generated, a string. Workers AI's models answer `{ "response", "usage" }`,
-`response` the text or the JSON value itself, or a chat completion, read
-as a chat server's. Spin's text is read from its first `{` to its last
-`}`. `thrown` is the words the binding threw: Workers AI's by the number
-it names the error with (`3040` overloaded, `3036` quota, `3006`
-context too long, `3023`, `3041`, `5016`, `5018` and `5035` unauthorized,
-`3003`, `3039`, `3042`, `5004`, `5005`, `5007`, `5019` and `5028`
-rejected), `JSON Mode couldn't be met` not JSON, and anything else a
-failure on its side; Spin's by its case, `model-not-supported` and
-`invalid-input` rejected, and anything else a failure on its side. Either
-says a prompt is too long as a provider's message does.
+`response` the text or the JSON value itself, or a chat completion, read as
+a chat server's. Spin's text is read from its first `{` to its last `}`.
+
+`thrown` is the words the binding threw. Workers AI's are read by the number
+it names the error with (`3040` overloaded, `3036` quota, `3006` context too
+long, `3023`, `3041`, `5016`, `5018` and `5035` unauthorized, `3003`,
+`3039`, `3042`, `5004`, `5005`, `5007`, `5019` and `5028` rejected),
+`JSON Mode couldn't be met` is not JSON, and anything else is a failure on
+its side.
+
+Spin's are read by its case: `model-not-supported` and `invalid-input` are
+rejected, and anything else is a failure on its side.
+
+Either says a prompt is too long as a provider's message does.
 
 ## The response
 
@@ -163,13 +175,14 @@ they read:
 | `off_schema` | what the model wrote does not meet the schema, beside `at`, the place in it as a JSON Pointer, and `keyword`, the keyword it does not meet; or TypeSafe's answer to a question does not hold, beside `at`, the question's id as a JSON Pointer, and `keyword`: `required` where it has none, `type` where it is of another kind, or the field that is not one of the options offered, or not a number from 0 to 1 (`noul`, `choice`, `confidence`, `probabilities`, `box`), or a level past the last (`score`) |
 | `too_costly` | what the model wrote takes more steps to check against the schema than `limits` take |
 
-A place is never empty, so `at` is left out where it is the root, whose
-JSON Pointer is the empty text, and `keyword` stands alone. A place in an
-answer is made of the schema's property names and the indexes of arrays,
-never of a key the model wrote: an object with a property the schema
-does not name is off the schema at the object, by `additionalProperties`.
-A schema is refused by `anyOf` where one value would be checked against
-more than 256 of the schemas its unions offer, through every reference.
+A place is never empty, so `at` is left out where it is the root, whose JSON
+Pointer is the empty text, and `keyword` stands alone. A place in an answer
+is made of the schema's property names and the indexes of arrays, never of a
+key the model wrote: an object with a property the schema does not name is
+off the schema at the object, by `additionalProperties`.
+
+A schema is refused by `anyOf` where one value would be checked against more
+than 256 of the schemas its unions offer, through every reference.
 
 The subset of JSON Schema, and the reason for each part of it, is written
 on `Schema` in `crates/lunarlight-llm/src/schema.rs`.
