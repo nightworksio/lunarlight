@@ -14,12 +14,14 @@ class Reading(unittest.TestCase):
         self.assertEqual(sorted({name for name, _ in found}),
                          [".github/workflows/ci.yml", ".github/workflows/whole.yml"])
         # whole.yml's shards deal by `--shard`, in the command they hand the
-        # mutants action; the kit's are each handed their own names, and
-        # deal no further.
-        [shard] = [argv for _, argv in found if "--shard" in argv]
-        self.assertIn("--in-place", shard)
-        self.assertEqual(shard[shard.index("--shard") + 1], "0/8")
-        self.assertEqual(found[[name for name, _ in found].index(".github/workflows/whole.yml")][1], shard)
+        # mutants action, the host's and the wasm glue's each; the kit's are
+        # each handed their own names, and deal no further.
+        shards = [argv for _, argv in found if "--shard" in argv]
+        self.assertEqual([shard[0] for shard in shards], ["--host", "--wasm"])
+        for shard in shards:
+            self.assertIn("--in-place", shard)
+            self.assertEqual(shard[shard.index("--shard") + 1], "0/8")
+        self.assertEqual([argv for name, argv in found if name == ".github/workflows/whole.yml"], shards)
         self.assertIn((".github/workflows/ci.yml", ["--in-place"]), found)
         # The kit's bases job lists the push's mutants, and pipes them on.
         self.assertIn((".github/workflows/ci.yml", ["--list"]), found)

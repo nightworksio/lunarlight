@@ -43,6 +43,11 @@ class Nights(unittest.TestCase):
         self.assertEqual(sorted(shards), list(range(whole.EXTENSION_SHARDS)))
         self.assertEqual(whole.plan(4)["extension-total"], whole.EXTENSION_SHARDS)
 
+    def test_a_week_covers_every_shard_of_the_wasm_glue_exactly_once(self):
+        shards = [shard for day in range(7) for shard in whole.plan(day)["wasm"]]
+        self.assertEqual(sorted(shards), list(range(whole.WASM_SHARDS)))
+        self.assertEqual(whole.plan(4)["wasm-total"], whole.WASM_SHARDS)
+
     def test_a_night_takes_the_indices_of_its_day(self):
         self.assertEqual(whole.plan(0)["shards"][:3], [0, 7, 14])
         self.assertEqual(whole.plan(6)["shards"][:3], [6, 13, 20])
@@ -59,12 +64,14 @@ class Nights(unittest.TestCase):
             with self.subTest(day=day):
                 self.assertLessEqual(len(night["shards"]), parallel("mutants-whole"))
                 self.assertLessEqual(len(night["extension"]), parallel("extension-whole"))
+                self.assertLessEqual(len(night["wasm"]), parallel("wasm-whole"))
 
 
 class Shards(unittest.TestCase):
     # Each whole-run job is the mutants action, given the artifact its
     # proven job downloads, and repeats none of the action's steps.
-    JOBS = {"mutants-whole": ("mutants", "proven"), "extension-whole": ("extension-mutants", "extension-proven")}
+    JOBS = {"mutants-whole": ("mutants", "proven"), "wasm-whole": ("mutants-wasm", "proven"),
+            "extension-whole": ("extension-mutants", "extension-proven")}
 
     def test_each_whole_run_job_calls_the_mutants_action(self):
         for name, (artifact, proven) in self.JOBS.items():
@@ -72,7 +79,8 @@ class Shards(unittest.TestCase):
             with self.subTest(job=name):
                 self.assertEqual(steps.count("uses: ./.github/actions/mutants "), 1)
                 self.assertIn(f"          artifact: {artifact}\n", steps)
-                self.assertIn(f"          pattern: {artifact}-*\n", job(proven))
+                self.assertIn(f"          pattern: {artifact.split('-wasm')[0]}-*\n", job(proven))
+                self.assertRegex(job(proven), rf"needs: \[[^]]*\b{name}\b")
                 for repeated in ["free-disk", "install-tool.sh", "upload-artifact", "timeout "]:
                     self.assertNotIn(repeated, steps)
 
@@ -81,6 +89,15 @@ class Shards(unittest.TestCase):
         self.assertIn("          working-directory: bindings/php\n", steps)
         self.assertIn("          shards: ${{ needs.plan.outputs.extension-total }}\n", steps)
         self.assertIn("          shards: ${{ needs.plan.outputs.total }}\n", job("mutants-whole"))
+
+
+    def test_the_glue_built_for_wasm_alone_is_mutated_by_its_own_shards_alone(self):
+        # mutants.sh's host run leaves the glue .cargo/mutants-wasm.toml
+        # lists out, and its wasm run takes that glue alone.
+        self.assertIn("mutants.sh --host ", job("mutants-whole"))
+        self.assertIn("mutants.sh --wasm ", job("wasm-whole"))
+        self.assertIn("          shards: ${{ needs.plan.outputs.wasm-total }}\n", job("wasm-whole"))
+        self.assertIn("uses: actions/setup-node@", job("wasm-whole"))
 
 
 class Main(unittest.TestCase):
@@ -97,7 +114,8 @@ class Main(unittest.TestCase):
                 code, printed, _ = self.run_main(["whole.py", "2"])
             written = dict(line.split("=", 1) for line in output.read_text().splitlines())
         self.assertEqual(code, 0)
-        self.assertEqual(sorted(written), ["extension", "extension-total", "shards", "total"])
+        self.assertEqual(sorted(written), ["extension", "extension-total", "shards", "total", "wasm", "wasm-total"])
+        self.assertEqual(json.loads(written["wasm"]), [2])
         self.assertEqual(json.loads(written["extension"]), [2])
         self.assertEqual(json.loads(written["shards"])[:2], [2, 9])
         self.assertIn("shards=[2,9,", printed)

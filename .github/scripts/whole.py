@@ -6,9 +6,10 @@ day, so each night of the week takes a seventh of them: the mutant shards
 whose index modulo 7 is the day of the week, Sunday 0 as cron counts.
 Seven nights cover every one exactly once.
 
-It writes `shards`, `total`, `extension` and `extension-total` to
-$GITHUB_OUTPUT, or prints them where there is none: the shard indices of
-`--shard <index>/<total>` of the workspace and of the extension."""
+It writes `shards`, `total`, `wasm`, `wasm-total`, `extension` and
+`extension-total` to $GITHUB_OUTPUT, or prints them where there is none:
+the shard indices of `--shard <index>/<total>` of the workspace, of the
+glue .cargo/mutants-wasm.toml lists and of the extension."""
 import json
 import os
 import pathlib
@@ -25,6 +26,11 @@ SHARDS = 128
 # As the extension grows by a component, so does this, by sevens, so a
 # shard stays well within the six hours.
 EXTENSION_SHARDS = 7
+# About four hundred mutants of the glue built for wasm32-unknown-unknown
+# alone, each the crate built for that target again and its tests run in
+# Node, some seconds each, or inside workerd, a minute or two each: a few
+# hours, so a shard a night ends well within the six hours.
+WASM_SHARDS = 7
 
 
 def tonight(day: int, jobs: list) -> list:
@@ -37,6 +43,7 @@ def tonight(day: int, jobs: list) -> list:
 def plan(day: int) -> dict[str, object]:
     """The shards of `day`."""
     return {"shards": tonight(day, list(range(SHARDS))), "total": SHARDS,
+            "wasm": tonight(day, list(range(WASM_SHARDS))), "wasm-total": WASM_SHARDS,
             "extension": tonight(day, list(range(EXTENSION_SHARDS))), "extension-total": EXTENSION_SHARDS}
 
 

@@ -37,10 +37,13 @@ on:
       - .github/scripts/green-base.sh
       - .github/scripts/install-tool.sh
       - .github/tools.json
+      - .github/scripts/miniflare.sh
       - .github/scripts/mutants.sh
+      - .github/scripts/mutants-wasm.py
       - .github/scripts/rust-cache.sh
       - .github/scripts/shards.py
       - .github/scripts/vector_runner.py
+      - .github/scripts/wasm-bindgen.sh
       - examples/ci/**
   # A batch is pushed to main, and this runs on each push that changes
   # these paths.

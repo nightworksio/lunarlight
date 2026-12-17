@@ -39,14 +39,16 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  # The night's share: the shards of mutants-whole and of extension-whole,
-  # each out of how many.
+  # The night's share: the shards of mutants-whole, of wasm-whole and of
+  # extension-whole, each out of how many.
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
       total: ${{ steps.plan.outputs.total }}
+      wasm: ${{ steps.plan.outputs.wasm }}
+      wasm-total: ${{ steps.plan.outputs.wasm-total }}
       extension: ${{ steps.plan.outputs.extension }}
       extension-total: ${{ steps.plan.outputs.extension-total }}
     steps:
@@ -63,7 +65,8 @@ jobs:
   # minute or two to build and test, so they are dealt over 128 shards of
   # about 135 each, a shard given nearly the six hours a hosted job may run.
   # A night has eighteen or nineteen of them, all at once. A shard is
-  # the mutants action, and any missed mutant fails it.
+  # the mutants action, and any missed mutant fails it. The glue
+  # .cargo/mutants-wasm.toml lists is wasm-whole's, so these leave it out.
   mutants-whole:
     name: mutants whole ${{ matrix.shard }}
     needs: plan
@@ -86,10 +89,48 @@ jobs:
           target: ""
       - uses: ./.github/actions/mutants # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          command: .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
+          command: .github/scripts/mutants.sh --host --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
           artifact: mutants
           shard: ${{ matrix.shard }}
           shards: ${{ needs.plan.outputs.total }}
+          minutes: 340
+
+  # Every mutant of the glue .cargo/mutants-wasm.toml lists, which compiles
+  # for wasm32-unknown-unknown alone: each crate built for that target with
+  # its tests run in Node, or built into a Worker and run inside workerd
+  # (mutants.sh). They are dealt over seven shards, one a night (whole.py),
+  # and any missed mutant fails it.
+  wasm-whole:
+    name: wasm whole ${{ matrix.shard }}
+    needs: plan
+    if: ${{ needs.plan.outputs.wasm != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.wasm) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: mutants
+          target: ""
+      - uses: ./.github/actions/mutants # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          command: .github/scripts/mutants.sh --wasm --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
+          artifact: mutants-wasm
+          shard: ${{ matrix.shard }}
+          shards: ${{ needs.plan.outputs.wasm-total }}
           minutes: 340
 
   # What the night proved, every mutant its shards caught or found
@@ -98,7 +139,7 @@ jobs:
   # `rust-mutants-ledger-proven`, `rust` being ci.yml's job that calls the
   # kit), so a backlog too big for the pushes is worked off a share a night.
   proven:
-    needs: [plan, mutants-whole]
+    needs: [plan, mutants-whole, wasm-whole]
     if: ${{ !cancelled() && needs.plan.outputs.shards != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

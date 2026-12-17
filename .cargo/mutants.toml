@@ -20,10 +20,11 @@ all_features = true
 # `lunarlight-egress-spin` is the glue to a component's host, and the
 # wasmtime job runs it under wasmtime. The two of `lunarlight-store-spin` are
 # the glue to Spin's key-value store and to its SQLite, and the spin job runs
-# them in Spin. The six of `lunarlight-moth-workers` are its glue to a
-# Worker's runtime, and the workerd job runs them in its example Worker. The
-# one of `lunarlight-store-deno-kv` is the glue to Deno, and the deno-kv job
-# runs it there.
+# them in Spin. The one of `lunarlight-store-deno-kv` is the glue to Deno,
+# and the deno-kv job runs it there.
+# The glue .cargo/mutants-wasm.toml lists is not here: mutants.sh mutates
+# it in a run of its own, built for wasm32-unknown-unknown or inside
+# workerd, and leaves it out of the host's run alone.
 # `lunarlight-wasm`'s files are the wasm-bindgen glue of the engines' module,
 # `js.rs` and an engine's module under `js/`, and `bindings/wasm/vectors.sh`
 # runs every engine's vectors through them; their branches are in
@@ -39,12 +40,6 @@ exclude_globs = [
     "crates/lunarlight-egress-workers/src/socket.rs",
     "crates/lunarlight-egress-workers/src/stream.rs",
     "crates/lunarlight-egress-workers/src/workers.rs",
-    "crates/lunarlight-moth-workers/src/connections.rs",
-    "crates/lunarlight-moth-workers/src/console.rs",
-    "crates/lunarlight-moth-workers/src/entry.rs",
-    "crates/lunarlight-moth-workers/src/env.rs",
-    "crates/lunarlight-moth-workers/src/host.rs",
-    "crates/lunarlight-moth-workers/src/sender.rs",
     "crates/lunarlight-store-d1/src/binding.rs",
     "crates/lunarlight-store-deno-kv/src/binding.rs",
     "crates/lunarlight-store-durable-object/src/crossing.rs",
