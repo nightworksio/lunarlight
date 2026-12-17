@@ -15,9 +15,12 @@
 //! speak for the document, is the receiver's to find out: no key is
 //! fetched or kept here.
 //!
-//! A document is read and written as text. An integer no double holds has
-//! no canonical form, so a document with one is neither proved nor
-//! checked: RFC 8785 would sign another number than the one written.
+//! A document is read and written as text. A caller that holds it as a
+//! value sets its `proof` member to [`Unproved::proof`] instead, by its
+//! parts or, with the `serde` feature, as a `serde_json::Value`, and reads
+//! no text again. An integer no double holds has no canonical form, so a
+//! document with one is neither proved nor checked: RFC 8785 would sign
+//! another number than the one written.
 //!
 //! One proof is read: a document whose `proof` is a list, a set or a chain
 //! of proofs, is refused.
@@ -245,8 +248,8 @@ impl<'a> Options<'a> {
 pub struct Unproved {
     /// The document up to its proof.
     before: String,
-    /// The proof, up to where its `proofValue` goes.
-    options: String,
+    /// The proof, with no signature yet.
+    proof: Proof,
     /// The document after its proof.
     after: String,
     message: Vec<u8>,
@@ -266,13 +269,97 @@ impl Unproved {
     #[must_use]
     pub fn proved(&self, signature: &[u8]) -> String {
         format!(
-            "{}{},{}:\"{}\"}}{}",
+            "{}{}{}",
             self.before,
-            self.options,
-            quoted(PROOF_VALUE),
-            multibase::encode(signature),
+            self.proof(signature).to_json(),
             self.after
         )
+    }
+
+    /// The proof alone, completed by `signature`: what [`proved`](Self::proved)
+    /// puts in the document's `proof` member, for a caller that holds the
+    /// document as a value and sets the member itself, without writing the
+    /// document as text or reading it again.
+    #[must_use]
+    pub fn proof(&self, signature: &[u8]) -> Proof {
+        Proof {
+            value: multibase::encode(signature),
+            ..self.proof.clone()
+        }
+    }
+}
+
+/// A proof made by [`Unproved::proof`]: the member a proved document
+/// carries as its `proof`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Proof {
+    /// Its options that are strings, by their names, in the order written.
+    options: Vec<(String, String)>,
+    /// The document's context, as RFC 8785 writes it, where it has one.
+    context: Option<String>,
+    /// The same context as `serde_json` holds it.
+    #[cfg(feature = "serde")]
+    held: Option<serde_json::Value>,
+    /// The signature, as `proofValue` carries it.
+    value: String,
+}
+
+impl Proof {
+    /// Its options that are strings, each by its name, in the order they
+    /// are written: `type`, `cryptosuite`, `created` and `expires` where
+    /// they are given, `verificationMethod`, `proofPurpose`, and the
+    /// others a signer gave.
+    pub fn options(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.options
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+    }
+
+    /// Its `@context`, the document's own, as RFC 8785 writes it, where
+    /// the document has one.
+    #[must_use]
+    pub fn context(&self) -> Option<&str> {
+        self.context.as_deref()
+    }
+
+    /// Its `proofValue`: the signature, in multibase base58btc.
+    #[must_use]
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+
+    /// It as JSON text, as a proved document carries it: its options,
+    /// its `@context`, and its `proofValue` last, with no space.
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let mut members: Vec<(&str, New<'_>)> = self
+            .options()
+            .map(|(name, value)| (name, New::String(value)))
+            .collect();
+        members.extend(self.context().map(|context| (CONTEXT, New::Raw(context))));
+        members.push((PROOF_VALUE, New::String(&self.value)));
+        New::Object(members).compact()
+    }
+
+    /// It as `serde_json` holds a value, for a caller that holds its
+    /// documents so: the same members [`to_json`](Self::to_json) writes,
+    /// with no text written or read.
+    #[cfg(feature = "serde")]
+    #[must_use]
+    pub fn to_serde(&self) -> serde_json::Value {
+        let mut members: serde_json::Map<String, serde_json::Value> = self
+            .options
+            .iter()
+            .map(|(name, value)| (name.clone(), serde_json::Value::String(value.clone())))
+            .collect();
+        if let Some(context) = &self.held {
+            members.insert(CONTEXT.to_owned(), context.clone());
+        }
+        members.insert(
+            PROOF_VALUE.to_owned(),
+            serde_json::Value::String(self.value.clone()),
+        );
+        serde_json::Value::Object(members)
     }
 }
 
@@ -312,22 +399,23 @@ pub fn unproved(
         }
         written.push((*name, (*value).to_owned()));
     }
-    let context = member(&members, CONTEXT)
+    let held = member(&members, CONTEXT);
+    let context = held
         .map(|context| context.canonical(Integers::Exact))
         .transpose()
         .map_err(|error| Unproven::Uncanonical(error.reason()))?;
-    let mut proof: Vec<(&str, New<'_>)> = written
+    let mut options: Vec<(&str, New<'_>)> = written
         .iter()
         .map(|(name, value)| (*name, New::String(value)))
         .collect();
-    proof.extend(
+    options.extend(
         context
             .as_deref()
             .map(|context| (CONTEXT, New::Raw(context))),
     );
-    let proof = New::Object(proof).compact();
+    let options = New::Object(options).compact();
     let bare = New::Object(without(&members, PROOF).collect()).compact();
-    let message = [hash(&proof, limits)?, hash(&bare, limits)?].concat();
+    let message = [hash(&options, limits)?, hash(&bare, limits)?].concat();
     // The proof's place is found by letting the document lay out a member
     // of its name, and reading where its value went.
     let placed = read
@@ -340,9 +428,25 @@ pub fn unproved(
         .get(Step::Key(PROOF))
         .map(|proof| proof.span())
         .unwrap_or_default();
+    // A context with a canonical form holds no number past the largest
+    // double, so `serde_json` holds every value of it.
+    #[cfg(feature = "serde")]
+    let held = held
+        .map(|context| context.to_serde())
+        .transpose()
+        .map_err(|error| Unproven::Uncanonical(error.reason()))?;
     Ok(Unproved {
         before: placed.get(..place.start).unwrap_or_default().to_owned(),
-        options: proof.strip_suffix('}').unwrap_or_default().to_owned(),
+        proof: Proof {
+            options: written
+                .into_iter()
+                .map(|(name, value)| (name.to_owned(), value))
+                .collect(),
+            context,
+            #[cfg(feature = "serde")]
+            held,
+            value: String::new(),
+        },
         after: placed.get(place.end..).unwrap_or_default().to_owned(),
         message,
     })
@@ -543,12 +647,6 @@ pub fn shown(document: &str, limits: Limits) -> Result<Shown, Unproven> {
 fn read(text: &str, limits: Limits) -> Result<Document<'_>, Unproven> {
     parse(text, &lunarlight_json::Options::new().limits(limits))
         .map_err(|error| Unproven::Unreadable(error.reason()))
-}
-
-/// `name` as a JSON string. Every name written here is plain ASCII, so
-/// the quotes are all it takes.
-fn quoted(name: &str) -> String {
-    format!("\"{name}\"")
 }
 
 /// The members of the object `document` is, and the proof it carries.

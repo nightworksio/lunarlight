@@ -14,6 +14,10 @@ publish.workspace = true
 # implementation refused as the crypto crate explains it. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem", "lunarlight-crypto/problem"]
+# A proof handed over as a `serde_json::Value`, for a caller that holds its
+# documents so. Off by default, so that taking this crate never brings in
+# serde.
+serde = ["dep:serde_json", "lunarlight-json/serde"]
 
 [dependencies]
 # An algorithm's name found by the name a header writes it as.
@@ -34,6 +38,8 @@ lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A signature base holds the fields it covers, a credential among them.
 lunarlight-secret.workspace = true
+# What a proof is handed over as, with the `serde` feature.
+serde_json = { workspace = true, optional = true }
 # A target's host read as a client reads it, and refused where it names none.
 lunarlight-url.workspace = true
 

@@ -160,6 +160,71 @@ fn a_proved_document_carries_the_proof_with_its_context_and_its_signature_in_bas
 }
 
 #[test]
+fn the_proof_alone_is_what_the_proved_document_carries() {
+    for document in [
+        EVENT,
+        r#"{"a":1}"#,
+        "{\"@context\": \"https://a.example\", \"proof\": 1}",
+    ] {
+        let ready = unproved(document, &options(KEY_ID), limits()).unwrap();
+        let proof = ready.proof(&SIGNATURE);
+        let proved = ready.proved(&SIGNATURE);
+        let read = parse(&proved, &lunarlight_json::Options::new()).unwrap();
+        let carried = read.root().get(Step::Key(PROOF)).unwrap();
+        assert_eq!(proof.to_json(), carried.raw(), "{document}");
+    }
+}
+
+#[test]
+fn the_proof_alone_names_its_options_its_context_and_its_value() {
+    let options = Options {
+        others: &[("domain", "receiver.example")],
+        ..options(KEY_ID)
+    };
+    let proof = unproved(EVENT, &options, limits())
+        .unwrap()
+        .proof(&SIGNATURE);
+    assert_eq!(
+        proof.options().collect::<Vec<_>>(),
+        [
+            ("type", "DataIntegrityProof"),
+            ("cryptosuite", "eddsa-jcs-2022"),
+            ("created", "2023-02-24T23:36:38Z"),
+            ("verificationMethod", KEY_ID),
+            ("proofPurpose", "assertionMethod"),
+            ("domain", "receiver.example"),
+        ]
+    );
+    assert_eq!(
+        proof.context(),
+        Some(r#"["https://www.w3.org/ns/credentials/v2","https://signer.example/ns"]"#)
+    );
+    assert_eq!(proof.value(), multibase::encode(&SIGNATURE));
+    let bare = unproved(r#"{"a":1}"#, &options, limits())
+        .unwrap()
+        .proof(&SIGNATURE);
+    assert_eq!(bare.context(), None);
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn the_proof_alone_is_handed_over_as_serde_json_reads_it_in_the_document() {
+    for document in [
+        EVENT,
+        r#"{"a":1}"#,
+        r#"{"@context": {"b": [1, 2.5, null]}}"#,
+    ] {
+        let ready = unproved(document, &options(KEY_ID), limits()).unwrap();
+        let proved: serde_json::Value = serde_json::from_str(&ready.proved(&SIGNATURE)).unwrap();
+        assert_eq!(
+            ready.proof(&SIGNATURE).to_serde(),
+            proved[PROOF],
+            "{document}"
+        );
+    }
+}
+
+#[test]
 fn every_option_is_written_and_signed_and_read_back() {
     let options = Options {
         created: Some(made()),
