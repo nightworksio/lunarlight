@@ -22,8 +22,8 @@ use lunarlight_bridge::secret::Secret as Lent;
 use lunarlight_secret::Segment;
 use serde_json::{Value, json};
 
-use super::rules::{not_text, written};
-use super::{Gate, Keys, Redactor, invalid};
+use super::rules::not_text;
+use super::{Gate, Redactor, Rules, invalid};
 use crate::failure::refused;
 use crate::secret::{Secret, SecretText};
 use crate::time;
@@ -59,53 +59,31 @@ impl Learned {
     /// How many values are many unless the caller says otherwise.
     const MANY_VALUES: i64 = 4096;
 
-    /// Values learned for a redactor of the rules given, as a `Redactor` is
-    /// made of them, none of them yet, each left alone where it is shorter
-    /// than `shortest` characters: a short value stands for every place its
-    /// characters are. It lets go of no value until it is given a clock.
+    /// Values learned for a redactor of `rules`, or of everything that
+    /// ships where they are left out, as a `Redactor` is made of them, none
+    /// of them yet, each left alone where it is shorter than `shortest`
+    /// characters: a short value stands for every place its characters
+    /// are. It lets go of no value until it is given a clock.
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `shortest` is below 1, an `InvalidRule` where a
-    /// shape cannot be made, and a `TypeError` as `Redactor`'s constructor
-    /// throws one. A marker no redactor can have is refused when a redactor
-    /// is asked for, as the engine refuses it.
-    #[php(
-        defaults(marker = bridge::MARKER, named_known = false),
-        sensitive(known, handed)
-    )]
-    pub fn __construct(
-        shortest: i64,
-        marker: String,
-        keys: Option<&Keys>,
-        shapes: Option<&ZendHashTable>,
-        known: Option<&ZendHashTable>,
-        named_known: bool,
-        references: Option<&Keys>,
-        handed: Option<&ZendHashTable>,
-    ) -> PhpResult<Self> {
-        let (rules, lent) = written(
-            &marker,
-            keys,
-            shapes,
-            known,
-            named_known,
-            references,
-            handed,
-        )?;
-        let engine =
-            bridge::Learned::new(&rules, count(shortest), &lent.all()).map_err(|failure| {
-                match failure.kind {
+    /// A `ValueError` where `shortest` is below 1, and an `InvalidRule`
+    /// where a rule cannot be made. A marker no redactor can have is
+    /// refused when a redactor is asked for, as the engine refuses it.
+    pub fn __construct(shortest: i64, rules: Option<&Rules>) -> PhpResult<Self> {
+        Rules::given(rules, |rules| {
+            let engine = bridge::Learned::new(rules.written(), count(shortest), &rules.lent())
+                .map_err(|failure| match failure.kind {
                     Failure::REQUEST => refused(&failure),
                     _ => invalid(failure),
-                }
-            })?;
-        Ok(Self {
-            engine,
-            marker,
-            shortest,
-            clock: None,
-            told: bridge::Told::new(),
+                })?;
+            Ok(Self {
+                engine,
+                marker: rules.marker().to_owned(),
+                shortest,
+                clock: None,
+                told: bridge::Told::new(),
+            })
         })
     }
 

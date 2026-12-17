@@ -12,6 +12,7 @@ use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
+use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
 use Lunarlight\Redact\Spelling;
 use Lunarlight\Redact\TooMany;
@@ -51,7 +52,7 @@ final class RedactPrintsNothingTest extends TestCase
             TooMany::class => [static fn(): object => new TooMany(), self::SHOWN],
             'Lunarlight\\Redact\\InvalidRule' => [
                 static fn(): object => Printing::thrown(
-                    static fn(): mixed => new Redactor(shapes: [new Shape('token', '(' . self::SECRET)]),
+                    static fn(): mixed => new Redactor(new Rules(shapes: [new Shape('token', '(' . self::SECRET)])),
                 ),
                 self::SHOWN,
             ],
@@ -67,15 +68,22 @@ final class RedactPrintsNothingTest extends TestCase
             ],
             Keys::class => [static fn(): object => Keys::credentials()->holding(self::SECRET), self::SHOWN],
             Shape::class => [static fn(): object => new Shape('token', self::SECRET), self::SHOWN],
+            Rules::class => [
+                static fn(): object => new Rules(known: ['token' => self::SECRET], handed: [self::SECRET . '-shown']),
+                self::SHOWN,
+            ],
             Report::class => [static function (): object {
                 $report = new Report();
-                new Redactor(known: ['token' => self::SECRET])->text('a ' . self::SECRET, $report);
+                new Redactor(new Rules(known: ['token' => self::SECRET]))->text('a ' . self::SECRET, $report);
 
                 return $report;
             }, self::SHOWN],
-            Redactor::class => [static fn(): object => new Redactor(known: ['token' => self::SECRET]), self::SHOWN],
+            Redactor::class => [
+                static fn(): object => new Redactor(new Rules(known: ['token' => self::SECRET])),
+                self::SHOWN,
+            ],
             'Lunarlight\\Redact\\Stream' => [static function (): object {
-                $stream = new Redactor(known: ['token' => self::SECRET])->stream();
+                $stream = new Redactor(new Rules(known: ['token' => self::SECRET]))->stream();
                 $stream->push('half of ' . substr(self::SECRET, 0, 12));
 
                 return $stream;
@@ -114,7 +122,7 @@ final class RedactPrintsNothingTest extends TestCase
     /** Values learned that hold {@see self::SECRET} as a known value, kept, and sent in a text. */
     private static function learned(): Learned
     {
-        $learned = new Learned(8, known: ['token' => self::SECRET]);
+        $learned = new Learned(8, new Rules(known: ['token' => self::SECRET]));
         $learned->keep(new Secret(self::SECRET . '-kept', 'kept'));
         $learned->sent(SecretText::empty()->and('Bearer ')->andSecret(new Secret(self::SECRET . '-sent')));
 
@@ -139,7 +147,7 @@ final class RedactPrintsNothingTest extends TestCase
 
     public function testWhatARedactorTookOutOfATextIsASecretThatPrintsNothing(): void
     {
-        $taken = new Redactor(known: ['token' => self::SECRET])->taken('sent with ' . self::SECRET);
+        $taken = new Redactor(new Rules(known: ['token' => self::SECRET]))->taken('sent with ' . self::SECRET);
         self::assertCount(1, $taken);
         foreach (Printing::printed($taken[0]) as $printer => $printed) {
             self::assertStringNotContainsString(self::SHOWN, $printed, $printer);

@@ -17,6 +17,7 @@ use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Leak;
 use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
 use Lunarlight\Redact\TooMany;
 use OverflowException;
@@ -62,7 +63,7 @@ final class RedactRefusalsTest extends TestCase
     public function testARuleThatCannotBeMadeIsRefusedAsTheFactoriesMakeIt(): void
     {
         foreach ([
-            'marker' => [static fn(): Redactor => new Redactor("\n"), InvalidRule::marker("\n")],
+            'marker' => [static fn(): Redactor => new Redactor(new Rules("\n")), InvalidRule::marker("\n")],
             'pattern' => [static fn(): Shape => new Shape('broken', '(', null, null), null],
         ] as $kind => [$refused, $made]) {
             try {
@@ -111,7 +112,7 @@ final class RedactRefusalsTest extends TestCase
         } catch (Leak $leak) {
             self::assertStringNotContainsString('hunter2', (string) $leak);
         }
-        $redactor = new Redactor(keys: Keys::none(), shapes: []);
+        $redactor = new Redactor(new Rules(keys: Keys::none(), shapes: []));
         self::assertSame('no secret', $gate->redacted($redactor, 'no secret')->text);
         $this->expectException(Leak::class);
         $gate->redacted($redactor, 'hunter2');
@@ -175,7 +176,7 @@ final class RedactRefusalsTest extends TestCase
     {
         self::assertSame(['iban', 'bsn'], array_column(Checksum::cases(), 'value'));
         $shape = new Shape('iban', '[A-Z]{2}[0-9]{2}[A-Z0-9 ]+', null, Checksum::Iban->value);
-        $redactor = new Redactor(keys: Keys::none(), shapes: [$shape]);
+        $redactor = new Redactor(new Rules(keys: Keys::none(), shapes: [$shape]));
         self::assertSame('pay [REDACTED] by Friday', $redactor->text('pay NL91ABNA0417164300 by Friday'));
         self::assertSame('pay NL91ABNA0417164301 by Friday', $redactor->text('pay NL91ABNA0417164301 by Friday'));
     }

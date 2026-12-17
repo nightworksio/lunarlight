@@ -1,16 +1,17 @@
 //! `Lunarlight\Redact\…`: the component, over the bridge's `redact`.
 //!
-//! `Keys`, `Shape`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike`,
+//! `Keys`, `Shape`, `Rules`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike`,
 //! `Difference`, `Learned` and `Spelling` take and give what the crate's
 //! types of the same names do.
 //! A rule that cannot be made is an `InvalidRule`, of the same kind in every
 //! language, a value of more values than are read a `TooMany`, and a text
 //! the gate finds a secret in a `Leak`; one it finds none in is `Checked`.
 //!
-//! `Keys` and `Shape` hold what the bridge's rules write of them, and a
-//! redactor is made of those rules. A value a redactor knows, and one a
-//! gate looks for, is lent to the bridge as a secret handle beside them,
-//! which the rules name by its place: none is written into their JSON.
+//! `Keys` and `Shape` hold what the bridge's rules write of them, `Rules`
+//! are written of those, and a redactor is made of them. A value a
+//! redactor knows, and one a gate looks for, is lent to the bridge as a
+//! secret handle beside them, which the rules name by its place: none is
+//! written into their JSON.
 
 mod alike;
 mod checked;
@@ -47,6 +48,7 @@ pub(crate) use gate::Gate;
 pub(crate) use learned::Learned;
 pub(crate) use redactor::{Redactor, Stream};
 pub(crate) use refused::{InvalidRule, Leak, TooMany};
+pub(crate) use rules::Rules;
 pub(crate) use spelling::Spelling;
 
 /// The classes of the component.
@@ -59,6 +61,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Checksum>()
         .class::<Keys>()
         .class::<Shape>()
+        .class::<Rules>()
         .class::<Report>()
         .class::<Redactor>()
         .class::<Stream>()

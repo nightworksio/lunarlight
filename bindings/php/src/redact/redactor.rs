@@ -10,13 +10,9 @@ use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use lunarlight_bridge::redact as bridge;
 use serde::Deserialize;
 
-use super::{Fired, Keys, Report, invalid, value};
+use super::{Fired, Report, Rules, invalid, value};
 use crate::secret::Secret;
 use crate::{bridged, failure};
-
-/// What stands in place of what is removed, unless another is given: the
-/// bridge's, which is the engine's own default.
-const MARKER: &str = bridge::MARKER;
 
 /// Removes credentials, by every rule it was made with at once.
 #[php_class]
@@ -55,48 +51,17 @@ impl Redactor {
     /// The longest line a stream reads whole, unless it is told otherwise.
     const LONGEST_LINE: i64 = 64 * 1024;
 
-    /// A redactor of the rules given, and of everything that ships where a
-    /// rule is left out. A known value is named by its key where that is
-    /// text, a list of them is named by its key whatever that is, and an
-    /// empty one is left out. With `named_known`, each known value is
-    /// written as `[REDACTED:NAME]` where its name can be shown.
-    ///
-    /// With `references`, a secret's name under one of those keys is left,
-    /// and a marker `[REDACTED:NAME]` that names one, where the name is
-    /// words of capitals and digits joined by `_`. Each of `handed`, values
-    /// shown to a person on purpose, is left where it stands alone, and an
-    /// empty one is left out.
+    /// A redactor of `rules`, or of everything that ships where they are
+    /// left out.
     ///
     /// # Errors
     ///
-    /// An `InvalidRule` where a rule cannot be made, and a
-    /// `TypeError` where a shape, a known value or a value handed is not
-    /// one, or where a known value, its name or a value handed is not
-    /// UTF-8.
-    #[php(
-        defaults(marker = MARKER, named_known = false),
-        sensitive(known, handed)
-    )]
-    pub fn __construct(
-        marker: String,
-        keys: Option<&Keys>,
-        shapes: Option<&ZendHashTable>,
-        known: Option<&ZendHashTable>,
-        named_known: bool,
-        references: Option<&Keys>,
-        handed: Option<&ZendHashTable>,
-    ) -> PhpResult<Self> {
-        let (rules, lent) = super::rules::written(
-            &marker,
-            keys,
-            shapes,
-            known,
-            named_known,
-            references,
-            handed,
-        )?;
-        let engine = bridge::Redactor::new(&rules, &lent.all()).map_err(invalid)?;
-        Ok(Self { engine, marker })
+    /// An `InvalidRule` where a rule cannot be made.
+    pub fn __construct(rules: Option<&Rules>) -> PhpResult<Self> {
+        Rules::given(rules, |rules| {
+            let engine = bridge::Redactor::new(rules.written(), &rules.lent()).map_err(invalid)?;
+            Ok(Self::of(engine, rules.marker().to_owned()))
+        })
     }
 
     /// What a dump shows of it: the marker it writes, and none of the

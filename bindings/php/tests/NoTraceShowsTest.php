@@ -27,6 +27,7 @@ use Lunarlight\Redact\Alike;
 use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Spelling;
 use Lunarlight\Schedule;
 use Lunarlight\Secret\Secret;
@@ -100,10 +101,10 @@ final class NoTraceShowsTest extends TestCase
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'a key that is no key' => [static fn(): mixed => new Verifier('stripe', self::SECRET, [self::SECRET])],
             'a known value in a list that has no text' => [
-                static fn(): mixed => new Redactor(
+                static fn(): mixed => new Redactor(new Rules(
                     // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                     known: ['token' => [self::SECRET, (object) ['token' => self::SECRET]]],
-                ),
+                )),
             ],
             'a secret of a gate that is not UTF-8' => [static fn(): mixed => new Gate([self::SECRET, "\xFF"])],
             'a value that is no JSON' => [
@@ -111,20 +112,26 @@ final class NoTraceShowsTest extends TestCase
             ],
             'a learned secret that is not UTF-8' => [
                 static function (): void {
-                    new Learned(8, known: [self::SECRET])->keep(Secret::of(self::SECRET . "\xFF"));
+                    new Learned(8, new Rules(known: [self::SECRET]))->keep(Secret::of(self::SECRET . "\xFF"));
                 },
             ],
-            'values learned of no shortest' => [static fn(): mixed => new Learned(0, known: [self::SECRET])],
+            'values learned of no shortest' => [static fn(): mixed => new Learned(0, new Rules(known: [self::SECRET]))],
             'a learned secret kept until no date' => [
                 static function (): void {
+                    $learned = new Learned(8, new Rules(known: [self::SECRET]));
                     // @phpstan-ignore argument.type (a time that is none, on purpose, to be refused)
-                    new Learned(8, known: [self::SECRET])->keepUntil(new Secret(self::SECRET), new stdClass());
+                    $learned->keepUntil(new Secret(self::SECRET), new stdClass());
                 },
             ],
             'a spelling there is not' => [static fn(): mixed => Spelling::of('nothing', self::SECRET)],
+            'a value handed that is not UTF-8' => [
+                static fn(): mixed => new Rules(handed: [self::SECRET . "\xFF"]),
+            ],
             'a known value that has no text' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): mixed => new Redactor(known: [self::SECRET => (object) ['token' => self::SECRET]]),
+                static fn(): mixed => new Redactor(
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    new Rules(known: [self::SECRET => (object) ['token' => self::SECRET]]),
+                ),
             ],
             'a body without its headers' => [
                 static fn(): mixed => new Verifier('stripe', self::SECRET)->verify([], self::SECRET),

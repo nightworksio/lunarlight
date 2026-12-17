@@ -42,31 +42,15 @@ namespace Lunarlight\Redact {
         public const int MANY_VALUES = 4096;
 
         /**
-         * Values learned for a redactor of the rules given, as a {@see Redactor} is made of them, none
-         * of them yet, each left alone where it is shorter than `shortest` characters: a short value
-         * stands for every place its characters are. It lets go of no value until it is given a
-         * clock.
-         *
-         * @param ?list<Shape> $shapes
-         * @param ?array<string|list<string>> $known as {@see Redactor::__construct()} takes them
-         * @param ?list<string> $handed as {@see Redactor::__construct()} takes them
+         * Values learned for a redactor of `rules`, or of everything that ships where they are left
+         * out, as a {@see Redactor} is made of them, none of them yet, each left alone where it is
+         * shorter than `shortest` characters: a short value stands for every place its characters
+         * are. It lets go of no value until it is given a clock.
          *
          * @throws ValueError where `shortest` is below 1
-         * @throws InvalidRule where a shape cannot be made
-         * @throws TypeError as {@see Redactor::__construct()} throws one
+         * @throws InvalidRule where a rule cannot be made
          */
-        public function __construct(
-            int $shortest,
-            string $marker = '[REDACTED]',
-            ?Keys $keys = null,
-            ?array $shapes = null,
-            #[SensitiveParameter]
-            ?array $known = null,
-            bool $named_known = false,
-            ?Keys $references = null,
-            #[SensitiveParameter]
-            ?array $handed = null,
-        ) {}
+        public function __construct(int $shortest, ?Rules $rules = null) {}
 
         /** @return array{shortest: int, many: int, timed: bool} */
         public function __debugInfo(): array {}

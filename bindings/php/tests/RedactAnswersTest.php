@@ -12,6 +12,7 @@ use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
+use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
 use Lunarlight\Redact\Spelling;
 use Lunarlight\Secret\Secret;
@@ -43,7 +44,7 @@ final class RedactAnswersTest extends TestCase
     public function testATextIsWrittenWithTheMarkerInPlaceOfWhatIsKnown(): void
     {
         $report = new Report();
-        $redactor = new Redactor(marker: '<gone>', known: ['DOOR' => self::KNOWN]);
+        $redactor = new Redactor(new Rules(marker: '<gone>', known: ['DOOR' => self::KNOWN]));
 
         self::assertSame('say <gone> twice: <gone>', $redactor->text('say opensesame twice: opensesame', $report));
         self::assertCount(2, $report);
@@ -51,16 +52,29 @@ final class RedactAnswersTest extends TestCase
         self::assertSame(['marker' => '<gone>'], $redactor->__debugInfo());
     }
 
+    public function testRulesShowTheirMarkerAndHowManyValuesTheyHold(): void
+    {
+        $rules = new Rules('<gone>', known: ['DOOR' => [self::KNOWN, 'sesame2'], 'PIN' => ''], handed: ['shown-1']);
+
+        self::assertSame(['marker' => '<gone>', 'known' => 2, 'handed' => 1], $rules->__debugInfo());
+        self::assertSame(
+            ['marker' => '[REDACTED]', 'known' => 0, 'handed' => 0],
+            new Rules()->__debugInfo(),
+        );
+        $learning = new Rules('<gone>', known: ['DOOR' => ['sesame2']]);
+        self::assertSame('<gone> sesame3', new Learned(4, $learning)->redactor()->text('sesame2 sesame3'));
+    }
+
     public function testWhatARedactorTookIsEachSecretItFound(): void
     {
-        $taken = new Redactor(known: ['DOOR' => self::KNOWN])->taken('open with opensesame');
+        $taken = new Redactor(new Rules(known: ['DOOR' => self::KNOWN]))->taken('open with opensesame');
 
         self::assertSame([self::KNOWN], array_map(static fn(Secret $secret): string => $secret->expose(), $taken));
     }
 
     public function testAValueKeepsWhatIsNoCredential(): void
     {
-        $redactor = new Redactor(keys: Keys::none()->named('pin'));
+        $redactor = new Redactor(new Rules(keys: Keys::none()->named('pin')));
 
         self::assertSame(
             ['pin' => '[REDACTED]', 'count' => 42, 'note' => 'plain'],
@@ -70,7 +84,7 @@ final class RedactAnswersTest extends TestCase
 
     public function testAStreamAnswersWhatNoLaterPieceCanChange(): void
     {
-        $stream = new Redactor(known: ['DOOR' => self::KNOWN])->stream();
+        $stream = new Redactor(new Rules(known: ['DOOR' => self::KNOWN]))->stream();
 
         $written = $stream->push("line one opensesame\nline two opens") . $stream->push("esame\n") . $stream->finish();
 
@@ -98,7 +112,7 @@ final class RedactAnswersTest extends TestCase
         self::assertSame(['secrets' => 2], $gate->__debugInfo());
         self::assertSame('nothing here', (string) $gate->check('nothing here'));
         self::assertSame('it is [REDACTED]', (string) $gate->redacted(
-            new Redactor(known: ['DOOR' => self::KNOWN]),
+            new Redactor(new Rules(known: ['DOOR' => self::KNOWN])),
             'it is opensesame',
         ));
     }
@@ -106,7 +120,7 @@ final class RedactAnswersTest extends TestCase
     public function testAnUnmadeRuleSaysWhichKind(): void
     {
         try {
-            new Redactor(shapes: [new Shape('broken', '(')]);
+            new Redactor(new Rules(shapes: [new Shape('broken', '(')]));
             self::fail('the rule was made');
         } catch (InvalidRule $refused) {
             self::assertSame('pattern', $refused->kind);
@@ -172,7 +186,7 @@ final class RedactAnswersTest extends TestCase
 
     public function testAValueLearnedIsRemovedByEveryRedactorAndGateHandedOutFromThen(): void
     {
-        $learned = new Learned(8, marker: '<gone>', known: ['DOOR' => self::KNOWN]);
+        $learned = new Learned(8, new Rules(marker: '<gone>', known: ['DOOR' => self::KNOWN]));
         self::assertSame('<gone> hunter22', $learned->redactor()->text('opensesame hunter22'));
 
         $learned->keep(new Secret('hunter22', 'PIN'));

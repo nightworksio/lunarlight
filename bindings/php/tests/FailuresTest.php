@@ -12,6 +12,7 @@ use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\Unevaluable;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\TooMany;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Stopped;
@@ -43,7 +44,7 @@ final class FailuresTest extends TestCase
 
     public function testALineHasNoLengthBelowZero(): void
     {
-        $redactor = new Redactor('[X]');
+        $redactor = new Redactor(new Rules('[X]'));
         $none = $redactor->stream(0);
         self::assertSame("[X]\n\n[X]", $none->push("a\n\nb") . $none->finish(), 'none is the fewest');
         foreach ([-1, PHP_INT_MIN] as $longest) {
@@ -69,7 +70,7 @@ final class FailuresTest extends TestCase
             [["\xFF" => ['secret']], 'the name of a known value'],
         ] as [$known, $what]) {
             try {
-                new Redactor(known: $known);
+                new Redactor(new Rules(known: $known));
                 self::fail("{$what} was taken");
             } catch (TypeError $refused) {
                 self::assertSame(
@@ -210,7 +211,7 @@ final class FailuresTest extends TestCase
 
     public function testAValueOfMoreValuesThanAreReadIsRefused(): void
     {
-        $redactor = new Redactor('[X]');
+        $redactor = new Redactor(new Rules('[X]'));
         $most = array_fill(0, 999_999, 1);
         self::assertAnswered($most, $redactor->value($most), 'the list and each of its items is as many as are read');
         $held = array_fill(0, 999_998, 1);

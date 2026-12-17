@@ -6,6 +6,7 @@ namespace Lunarlight\Native\Tests;
 
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Learned;
+use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -23,13 +24,13 @@ final class RedactLearnedAnswersTest extends TestCase
         $this->expectException(TypeError::class);
         $this->expectExceptionMessage('a shape was expected');
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        new Learned(8, shapes: [new Shape('order', 'ord-[0-9]{6}'), new stdClass()]);
+        new Learned(8, new Rules(shapes: [new Shape('order', 'ord-[0-9]{6}'), new stdClass()]));
     }
 
     public function testAShapeThatCannotBeMadeSaysWhichKindOfRuleItIs(): void
     {
         try {
-            new Learned(8, shapes: [new Shape('broken', '(')]);
+            new Learned(8, new Rules(shapes: [new Shape('broken', '(')]));
             self::fail('values were learned for a rule that cannot be made');
         } catch (InvalidRule $refused) {
             self::assertSame('pattern', $refused->kind);

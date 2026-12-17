@@ -115,17 +115,21 @@ namespace Lunarlight\Redact {
         public function jsonSerialize(): object {}
     }
 
-    /** Removes credentials, by every rule it was made with at once. A dump shows its marker alone. */
-    final class Redactor
+    /**
+     * The rules a {@see Redactor} is made of, and a {@see Learned} beside what it learns. A dump shows
+     * the marker and how many known values and values handed they hold, and none of those.
+     */
+    final class Rules
     {
-        public const int LONGEST_LINE = 65536;
-
         /**
          * @param ?list<Shape> $shapes
          * @param ?array<string|list<string>> $known a value under a key that is a number has no
          *                                           name, and a list of values is named by its key
          * @param ?list<string> $handed values shown to a person on purpose, each left where it
          *                              stands alone
+         *
+         * @throws TypeError where a shape, a known value or a value handed is none, or a value or
+         *                   a name is not UTF-8
          */
         public function __construct(
             string $marker = '[REDACTED]',
@@ -138,6 +142,22 @@ namespace Lunarlight\Redact {
             #[SensitiveParameter]
             ?array $handed = null,
         ) {}
+
+        /** @return array{marker: string, known: int, handed: int} */
+        public function __debugInfo(): array {}
+    }
+
+    /** Removes credentials, by every rule it was made with at once. A dump shows its marker alone. */
+    final class Redactor
+    {
+        public const int LONGEST_LINE = 65536;
+
+        /**
+         * A redactor of `rules`, or of everything that ships where they are left out.
+         *
+         * @throws InvalidRule where a rule cannot be made
+         */
+        public function __construct(?Rules $rules = null) {}
 
         public function text(#[SensitiveParameter] string $text, ?Report $report = null): string {}
 

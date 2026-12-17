@@ -12,6 +12,7 @@ use Lunarlight\Redact\Laravel\RedactServiceProvider;
 use Lunarlight\Redact\Laravel\RedactsLogs;
 use Lunarlight\Redact\Monolog\RedactingProcessor;
 use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Rules;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
@@ -44,7 +45,7 @@ final class LoggingTest extends TestCase
     public function testAProcessorRedactsByTheRedactorItIsGiven(): void
     {
         $handler = new TestHandler();
-        $redactor = new Redactor(marker: '<gone>', known: ['token' => 'opensesame']);
+        $redactor = new Redactor(new Rules(marker: '<gone>', known: ['token' => 'opensesame']));
         new Logger('app', [$handler], [new RedactingProcessor($redactor)])->info('it is opensesame');
 
         self::assertSame('it is <gone>', $handler->getRecords()[0]->message);
@@ -78,7 +79,7 @@ final class LoggingTest extends TestCase
     public function testAValueTheRedactorRefusesIsItsMarkerAndTheLogCallDoesNotThrow(): void
     {
         $handler = new TestHandler();
-        $redactor = new Redactor(marker: '<gone>');
+        $redactor = new Redactor(new Rules(marker: '<gone>'));
         new Logger('app', [$handler], [new RedactingProcessor($redactor)])
             ->info('many', ['many' => range(0, 1_000_000), 'user' => 7, 'url' => 'https://h/?token=abc']);
 
@@ -116,7 +117,7 @@ final class LoggingTest extends TestCase
         );
 
         $container = new Container();
-        $container->instance(Redactor::class, new Redactor(known: ['token' => 'ours']));
+        $container->instance(Redactor::class, new Redactor(new Rules(known: ['token' => 'ours'])));
         self::provider($container)->register();
         $handler = new TestHandler();
         $logger = new LaravelLogger(new Logger('app', [$handler]));

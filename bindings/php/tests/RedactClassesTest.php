@@ -12,6 +12,7 @@ use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
+use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Tables;
@@ -30,7 +31,7 @@ final class RedactClassesTest extends TestCase
 {
     public function testTheKeysOfPrivateContentRemoveTheirValuesAndNoOthers(): void
     {
-        $redactor = new Redactor('[X]', Keys::privateContent());
+        $redactor = new Redactor(new Rules('[X]', Keys::privateContent()));
         $private = Tables::of('redact')['PRIVATE_CONTENT'];
         self::assertIsArray($private);
         foreach ($private as $key) {
@@ -47,7 +48,10 @@ final class RedactClassesTest extends TestCase
         $names = array_map(static fn(Shape $shape): string => $shape->name, $standard);
         self::assertSame(array_column($shapes, 0), $names);
         $text = "-----BEGIN PRIVATE KEY-----\nAuthorization: Bearer abcdefgh12345678";
-        self::assertSame(new Redactor('[X]')->text($text), new Redactor('[X]', null, $standard)->text($text));
+        self::assertSame(
+            new Redactor(new Rules('[X]'))->text($text),
+            new Redactor(new Rules('[X]', null, $standard))->text($text),
+        );
     }
 
     public function testAKnownValueIsWrittenByItsNameWhereTheRedactorIsAskedTo(): void
@@ -56,9 +60,9 @@ final class RedactClassesTest extends TestCase
         $text = 'hunter2 swordfish opensesame';
         self::assertSame(
             '[REDACTED:DB] [REDACTED:VAULT] [REDACTED]',
-            new Redactor(known: $known, named_known: true)->text($text),
+            new Redactor(new Rules(known: $known, named_known: true))->text($text),
         );
-        self::assertSame('[REDACTED] [REDACTED] [REDACTED]', new Redactor(known: $known)->text($text));
+        self::assertSame('[REDACTED] [REDACTED] [REDACTED]', new Redactor(new Rules(known: $known))->text($text));
     }
 
     public function testANameUnderAReferenceAndAValueHandedAreLeft(): void
@@ -66,15 +70,15 @@ final class RedactClassesTest extends TestCase
         $text = "secret = \"API_TOKEN\"\nAuthorization: Bearer [REDACTED:API_TOKEN]\ntoken=t0ken5ecret5 xt0ken5ecret5";
         self::assertSame(
             "secret = \"API_TOKEN\"\nAuthorization: Bearer [REDACTED:API_TOKEN]\ntoken=t0ken5ecret5 x[REDACTED]",
-            new Redactor(
+            new Redactor(new Rules(
                 known: ['t0ken5ecret5'],
                 references: Keys::none()->named('secret'),
                 handed: ['t0ken5ecret5', ''],
-            )->text($text),
+            ))->text($text),
         );
         self::assertSame(
             "secret = \"[REDACTED]\"\nAuthorization: [REDACTED]\ntoken=[REDACTED] x[REDACTED]",
-            new Redactor(known: ['t0ken5ecret5'])->text($text),
+            new Redactor(new Rules(known: ['t0ken5ecret5']))->text($text),
         );
     }
 
@@ -82,7 +86,7 @@ final class RedactClassesTest extends TestCase
     {
         $report = new Report();
         self::assertSame([0, 0, []], [$report->count(), \count($report), $report->toArray()]);
-        $redactor = new Redactor('[X]', known: ['DB' => 'hunter2']);
+        $redactor = new Redactor(new Rules('[X]', known: ['DB' => 'hunter2']));
         $redactor->value(['said' => 'hunter2 hunter2', 'password' => 'x'], $report);
         $fired = $report->toArray();
         self::assertSame(['key:password' => 1, 'known:DB' => 2], $fired);
@@ -106,7 +110,8 @@ final class RedactClassesTest extends TestCase
             (object) ['token' => '[REDACTED]', 'empty' => new stdClass(), 'part' => 1.0, 'bytes' => "\u{FFFD}"],
             $redactor->value($object),
         );
-        self::assertSame('a [REDACTED]', new Redactor(known: ['b'])->value(new class implements JsonSerializable {
+        $knowing = new Redactor(new Rules(known: ['b']));
+        self::assertSame('a [REDACTED]', $knowing->value(new class implements JsonSerializable {
             public function jsonSerialize(): string
             {
                 return 'a b';
@@ -198,14 +203,14 @@ final class RedactClassesTest extends TestCase
     public function testBytesThatAreNoTextAreRedactedAsBytesAndCounted(): void
     {
         $report = new Report();
-        $redacted = new Redactor('[X]', known: ['hunter2'])->value(['said' => "\xFF hunter2"], $report);
+        $redacted = new Redactor(new Rules('[X]', known: ['hunter2']))->value(['said' => "\xFF hunter2"], $report);
         self::assertSame(['said' => "\xFF [X]"], $redacted);
         self::assertSame(1, $report->count('known'));
     }
 
     public function testWhatIsTakenIsReadAsTextAndAMarkerThatWasThereIsNoneOfIt(): void
     {
-        $redactor = new Redactor('[X]', known: ['hunter2', "h\u{FFFD}2"]);
+        $redactor = new Redactor(new Rules('[X]', known: ['hunter2', "h\u{FFFD}2"]));
         $taken = $redactor->taken("[X] hunter2 h\xFF2");
         $exposed = array_map(static fn(Secret $secret): string => $secret->expose(), $taken);
         self::assertSame(['hunter2', "h\u{FFFD}2"], $exposed);
@@ -250,9 +255,9 @@ final class RedactClassesTest extends TestCase
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             "a secret is not UTF-8, which the engine's rules cannot look for" => static fn(): Gate => new Gate([1]),
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-            'a shape was expected' => static fn(): Redactor => new Redactor(shapes: [Keys::none()]),
+            'a shape was expected' => static fn(): Redactor => new Redactor(new Rules(shapes: [Keys::none()])),
             "a value handed is not UTF-8, which the engine's rules cannot look for"
-                => static fn(): Redactor => new Redactor(handed: ["\xFF"]),
+                => static fn(): Redactor => new Redactor(new Rules(handed: ["\xFF"])),
         ] as $message => $refused) {
             try {
                 $refused();

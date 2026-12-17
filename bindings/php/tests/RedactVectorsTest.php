@@ -12,6 +12,7 @@ use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
+use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
 use Lunarlight\Redact\Spelling;
 use Lunarlight\Redact\Stream;
@@ -327,7 +328,7 @@ final class RedactVectorsTest extends VectorsTestCase
      */
     private static function redactor(Input $rules): Redactor
     {
-        return new Redactor(...self::rules($rules));
+        return new Redactor(new Rules(...self::rules($rules)));
     }
 
     /**
@@ -398,7 +399,7 @@ final class RedactVectorsTest extends VectorsTestCase
     private static function learning(Input $input): array
     {
         $given = $input->object('learned');
-        $learned = new Learned($given->number('shortest'), ...self::rules($input->object('rules')));
+        $learned = new Learned($given->number('shortest'), new Rules(...self::rules($input->object('rules'))));
         $clock = null;
         if ($given->has('timed')) {
             $clock = Moving::at($given->text('timed'));
