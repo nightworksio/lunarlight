@@ -40,16 +40,17 @@ of the format is misspelt, a kind of failure or a reason a body is left out,
 | `in_order` | There, and `true`, where only the next exchange answers, or with `repeating` also the one that answered last: a request out of turn is one the cassette holds no answer to. |
 | `matching` | There where the test says which requests are the same: `paths` are templates, `query` the keys that are compared, `headers` the headers that are. |
 
-`expect.ok` has the `answers`: a `status`, the `headers`, each its name and its
-value as the cassette holds it, a cookie and a header no rule knows among them,
-and a `body`, which is `null` where the cassette does not hold it; or a
-`failure`, or `null` where nothing matched. A vector's headers are in lower
-case, in the order of their names and each once, which is how a `fetch`
-`Response` answers them.
-`unmatched` is how many requests that were, and `unused` has the place of each
-exchange that had to be asked for and was not. A path template `lunarlight-http`
-does not read is refused before a request is asked, with the error of its kind
-in `http`'s `template/check/`, such as `adjacent`.
+`expect.ok` has the `answers`: a `status`, the `headers`, each its name and
+its value as the cassette holds it, a cookie and a header no rule knows
+among them, and a `body`, which is `null` where the cassette does not hold
+it; or a `failure`, or `null` where nothing matched. A vector's headers are
+in lower case, in the order of their names and each once, which is how a
+`fetch` `Response` answers them.
+
+`unmatched` is how many requests that were, and `unused` has the place of
+each exchange that had to be asked for and was not. A path template
+`lunarlight-http` does not read is refused before a request is asked, with
+the error of its kind in `http`'s `template/check/`, such as `adjacent`.
 
 ## `scrub/`
 
@@ -65,8 +66,9 @@ rules that ship, the headers it keeps and the longest body it keeps, and
 `expect.ok` is the scrubbed cassette as `read/` writes one, or the error
 `leak` where a secret is still in it. A URL is scrubbed as a header's value
 is, so a secret in its path goes by the shapes that ship, by a segment a
-shape of `after` names, and by a secret it knows. What the redactor takes
-out of a request's URL, of 8 characters or more (`SHORTEST_FROM_URL` in
-the crate's `tables.json`), is a secret the scrub knows in every exchange
-of the recording. A string of a body that held a secret is written
-again as JSON writes it, so a `\/` in it is a `/`.
+shape of `after` names, and by a secret it knows.
+
+What the redactor takes out of a request's URL, of 8 characters or more
+(`SHORTEST_FROM_URL` in the crate's `tables.json`), is a secret the scrub
+knows in every exchange of the recording. A string of a body that held a
+secret is written again as JSON writes it, so a `\/` in it is a `/`.
