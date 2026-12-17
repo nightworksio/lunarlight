@@ -4,18 +4,9 @@ use lunarlight_url::Url;
 
 /// Why a client that made `read` of the URL `judged` may not send it, or
 /// nothing where `read` leads where `judged` does: by the same scheme, to
-/// the same host, on the same port.
-///
-/// The policy judges a URL as this crate reads it, by the URL Standard,
-/// and a client reads it again with a reader of its own: reqwest's, or the
-/// `Request` of a JavaScript host. Two readers of the standard agree on
-/// every URL either was tested with, but a URL they read apart would be
-/// judged for one host and sent to another, and every check of the policy
-/// passed over. So an adapter hands its client the URL as it was judged,
-/// takes back the URL the client made of it, and sends nothing this finds
-/// misread, in these words. A text either reader cannot read is misread.
-#[must_use]
-pub fn misread(judged: &str, read: &str) -> Option<&'static str> {
+/// the same host, on the same port. A text either reader cannot read is
+/// misread.
+fn misread(judged: &str, read: &str) -> Option<&'static str> {
     let alike = match (Url::parse(judged), Url::parse(read)) {
         (Ok(judged), Ok(read)) => {
             judged.scheme() == read.scheme()
@@ -28,16 +19,21 @@ pub fn misread(judged: &str, read: &str) -> Option<&'static str> {
 }
 
 /// `read`, a client's reading of the URL `judged`, where it leads where
-/// `judged` does; or why it is not sent, as [`misread`] says.
+/// `judged` does: by the same scheme, to the same host, on the same port.
 ///
-/// An adapter hands this what its client made of the URL and sends what
-/// it hands back, so no adapter holds a branch of its own for a reading
-/// that leads elsewhere, which no client it runs with makes of a URL its
-/// tests know.
+/// The policy judges a URL as this crate reads it, by the URL Standard,
+/// and a client reads it again with a reader of its own: reqwest's, or the
+/// `Request` of a JavaScript host. Two readers of the standard agree on
+/// every URL either was tested with, but a URL they read apart would be
+/// judged for one host and sent to another, and every check of the policy
+/// passed over. So an adapter hands its client the URL as it was judged,
+/// hands this the URL the client made of it, and sends what it hands back.
+/// No adapter holds a branch of its own for a reading that leads
+/// elsewhere, which no client it runs with makes of a URL its tests know.
 ///
 /// # Errors
 ///
-/// [`misread`]'s reason, where `read` leads elsewhere than `judged` or
+/// Why it is not sent, where `read` leads elsewhere than `judged` or
 /// either cannot be read.
 pub fn as_judged<R: AsRef<str>>(judged: &str, read: R) -> Result<R, &'static str> {
     match misread(judged, read.as_ref()) {

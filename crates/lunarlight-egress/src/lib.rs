@@ -54,11 +54,10 @@
 //!   says alike: [`held_to_addresses`], the request or the connection it
 //!   cannot make, [`counted`], a limit in the unit the host counts in, and
 //!   [`timer_millis`], a timeout as a JavaScript timer takes it.
-//! - [`misread`], whether a client read the URL it was handed as leading
-//!   where the policy judged it to, and [`as_judged`], the client's reading
-//!   where it does: every adapter hands its client the URL as it was
-//!   judged, hands [`as_judged`] what the client made of it, and sends
-//!   nothing a reader of its own took elsewhere.
+//! - [`as_judged`], a client's reading of the URL it was handed, where it
+//!   leads where the policy judged it to: every adapter hands its client the
+//!   URL as it was judged, hands [`as_judged`] what the client made of it,
+//!   and sends nothing a reader of its own took elsewhere.
 //! - [`Tunnels`], what a proxy reads a request for a tunnel with, HTTP's
 //!   `CONNECT`: the bytes received read as a [`Tunnel`], a host and a port
 //!   that [`Egress::tunnelling`] judges as it judges a dial, and answered
@@ -116,7 +115,7 @@ pub use hosts::{Hosts, NotAHost};
 pub use identity::Identity;
 pub use list::EntryFault;
 pub use lunarlight_clock::{NoTimeout, Timeout};
-pub use misread::{as_judged, misread};
+pub use misread::as_judged;
 pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;
 pub use pins::{NotAPinList, PinListFault};
