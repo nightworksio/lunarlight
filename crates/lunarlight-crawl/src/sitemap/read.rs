@@ -23,15 +23,11 @@ pub(super) fn read(bytes: &[u8], limits: Limits) -> Result<Sitemap, Error> {
     let text = std::str::from_utf8(bytes)
         .map_err(|error| Error::in_bytes(Kind::Encoding, bytes, error.valid_up_to()))?;
     let mut reader = Reader::new(text, Options::new(MOST_DEPTH));
-    // The XML reader refuses a text that ends with no element, so no event
-    // before the root is its end, and each is passed over.
-    let root = loop {
-        match reader.read() {
-            Ok(Event::Start(root)) => break root,
-            Ok(_) => {}
-            Err(error) => return Err(from_xml(error, text)),
-        }
-    };
+    // What stands before the root is passed over, and a text that ends
+    // before any element is no sitemap.
+    let root = reader
+        .read_to_root(|_| {})
+        .map_err(|error| from_xml(error, text))?;
     let index = match root.local() {
         "urlset" => false,
         "sitemapindex" => true,
