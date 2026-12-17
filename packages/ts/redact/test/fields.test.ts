@@ -142,19 +142,20 @@ test('what is no value is left', () => {
 test('a number after a quoted key is written between its quote', () => {
     const pin = listed({ named: ['pin'] });
     const quotes = (line: string) =>
-        fieldsIn(utf8(line), pin).found.map(({ quote }) => (quote ? line.slice(...quote) : ''));
+        fieldsIn(utf8(line), pin).found.map(({ quote }) => (quote ? line.slice(...quote) : null));
     for (const [line, quote] of [
         ['{"pin":1}', '"'],
-        [String.raw`{"pin": -0.5E-2}`, String.raw`"`],
-        [String.raw`{\"pin\":1e3}`, String.raw`\"`],
+        [String.raw`{\"pin\": -0.5E-2}`, String.raw`\"`],
+        [String.raw`{\\\"pin\\\":1e3}`, String.raw`\\\"`],
         ["['pin'] => 7", "'"],
-        ['[pin] => 7', ''],
-        ['{"pin":"7"}', ''],
-        ['{"pin":07}', ''],
-        ['{"pin":1.}', ''],
-        ['{"pin":-}', ''],
-        ['pin: 7', ''],
-        ['pin=7', ''],
+        ['[pin] => 7', null],
+        ['{"pin":"7"}', null],
+        ['{"pin":07}', null],
+        ['{"pin":1.}', null],
+        ['{"pin":-}', null],
+        ['pin: 7', null],
+        ['pin=7', null],
+        ['"pin" = 7', null],
     ] as const) {
         expect(quotes(line), line).toEqual([quote]);
     }

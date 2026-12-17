@@ -133,6 +133,27 @@ test('a quoted marker read again is one place', () => {
     ]);
 });
 
+test('a reading that takes a marker from its first byte keeps what is left of it apart', () => {
+    // `ab12` read as `ab[X1]`, then read again where a rule takes `ab[` and the marker is cut.
+    const places = new Places(4);
+    places.read([mark(2, 4, true)], 4, () => 5);
+    places.read([mark(0, 3, true)], 7, () => 3);
+    expect(places.taken()).toEqual([
+        [0, 4],
+        [2, 4],
+    ]);
+});
+
+test('a marker that ends where the next is taken is copied without the next', () => {
+    const places = new Places(6);
+    places.read([mark(0, 2, true), mark(2, 4, true)], 6, () => 5);
+    places.read([mark(0, 5, false), mark(5, 12, true)], 12, () => 3);
+    expect(places.taken()).toEqual([
+        [0, 2],
+        [2, 6],
+    ]);
+});
+
 test('what a later reading takes with a marker is taken whole', () => {
     const redactor = new Redactor({ keys: {}, shapes: [{ name: 'end', pattern: 'x$' }] });
     expect(taken(redactor, 'ok\naxx\nok')).toEqual(['x', 'x']);

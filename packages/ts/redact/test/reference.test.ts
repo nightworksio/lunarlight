@@ -17,6 +17,7 @@ test('a name is words of capitals or of digits joined by underscores', () => {
         'ABCDEFGHIJKLMNO',
         'ABCDEFGHIJKLMN5',
         'V_1234567890',
+        'ZONE_Z9',
     ]) {
         expect(isReference(utf8(name)), name).toBe(true);
     }
@@ -38,6 +39,9 @@ test('a name is words of capitals or of digits joined by underscores', () => {
         'ABCDEFGHIJKLMNO5',
         'A_1234567890123456',
         'SERVER TOKEN',
+        'S3/',
+        'S3:',
+        'S[',
     ]) {
         expect(isReference(utf8(value)), value).toBe(false);
     }
