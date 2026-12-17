@@ -110,8 +110,25 @@ struct Open<'v> {
 /// of it so far, and its children still to build, last first.
 struct Building<'a> {
     node: Node<'a>,
-    held: Held,
+    held: Container,
     rest: Vec<Node<'a>>,
+}
+
+/// What an array or an object being built holds so far: its items, or its
+/// members by key. Only these two have children, so only these are open.
+enum Container {
+    Array(Vec<Held>),
+    Object(Map<String, Held>),
+}
+
+impl Container {
+    /// What it holds, as `serde_json` holds it.
+    fn held(self) -> Held {
+        match self {
+            Self::Array(items) => Held::Array(items),
+            Self::Object(members) => Held::Object(members),
+        }
+    }
 }
 
 impl<'a> Node<'a> {
@@ -150,7 +167,7 @@ impl<'a> Node<'a> {
                     rest.reverse();
                     open.push(Building {
                         node: next,
-                        held: Held::Array(Vec::with_capacity(rest.len())),
+                        held: Container::Array(Vec::with_capacity(rest.len())),
                         rest,
                     });
                     None
@@ -160,7 +177,7 @@ impl<'a> Node<'a> {
                     rest.reverse();
                     open.push(Building {
                         node: next,
-                        held: Held::Object(Map::new()),
+                        held: Container::Object(Map::new()),
                         rest,
                     });
                     None
@@ -183,18 +200,17 @@ impl<'a> Node<'a> {
                 };
                 if let Some((node, held)) = made.take() {
                     match &mut top.held {
-                        Held::Array(items) => items.push(held),
-                        Held::Object(members) => {
+                        Container::Array(items) => items.push(held),
+                        Container::Object(members) => {
                             members.insert(node.name().to_owned(), held);
                         }
-                        _ => {}
                     }
                 }
                 if let Some(child) = top.rest.pop() {
                     next = child;
                     break;
                 }
-                made = open.pop().map(|built| (built.node, built.held));
+                made = open.pop().map(|built| (built.node, built.held.held()));
             }
         }
     }
