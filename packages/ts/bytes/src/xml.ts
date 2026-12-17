@@ -300,9 +300,11 @@ function attributeAt(
  * it names nothing, which is malformed.
  */
 function decoded(raw: string, at: number, attribute: boolean): string {
-    return raw.replace(/&[^;]*;|&|\r\n?|[\n\t]/g, (found: string, place: number) => {
+    // A `&` takes the text up to its `;`, or to the end where there is none, so a search never
+    // starts again after a `&` that found no `;`.
+    return raw.replace(/&[^;]*;?|\r\n?|[\n\t]/g, (found: string, place: number) => {
         if (found.startsWith('&')) {
-            return referenced(found.slice(1, -1), at + place);
+            return referenced(found.endsWith(';') ? found.slice(1, -1) : '', at + place);
         }
         if (attribute) {
             return ' ';
