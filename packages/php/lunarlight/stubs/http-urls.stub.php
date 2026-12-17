@@ -415,7 +415,7 @@ namespace Lunarlight\Http {
         public static function led(
             #[SensitiveParameter]
             string $url,
-            string $name = 'a url the service led to',
+            string $name = 'a URL the service led to',
         ): SecretText {}
 
         /** Whether it is plain `http`. */
