@@ -38,6 +38,20 @@ pub const PUSH_RECORD_SIZE: u32 = 4096;
 /// header of 86 bytes, the delimiter and the tag (RFC 8291, section 4).
 pub const MOST_PUSH_BYTES: usize = 3993;
 
+/// The bytes of the nonce each record of a coded body is sealed under, for
+/// AES-128-GCM (RFC 8188, section 2.3).
+pub const RECORD_NONCE_LENGTH: usize = 12;
+
+/// The bytes of the tag that ends each sealed record (RFC 8188, section
+/// 2): AES-128-GCM's.
+pub const RECORD_TAG_LENGTH: usize = 16;
+
+/// The delimiter that ends every record but the last.
+const MORE: u8 = 1;
+
+/// The delimiter that ends the last record.
+const LAST: u8 = 2;
+
 /// The secret a browser makes for one push subscription and hands out as
 /// `auth`, which a sender mixes into every message's key so that only a
 /// sender it was handed to can make a message the browser accepts.
@@ -177,6 +191,125 @@ impl<'a> Coding<'a> {
             key_id,
         }
     }
+
+    /// Whether a header writes it: records of at least
+    /// [`FEWEST_RECORD_BYTES`], and a key id whose length one byte holds.
+    #[must_use]
+    pub fn writable(&self) -> bool {
+        self.record_size >= FEWEST_RECORD_BYTES && u8::try_from(self.key_id.len()).is_ok()
+    }
+
+    /// `plain` coded as it says under `salt`, up to the sealing of each
+    /// record, which is the implementation's: the header, then as few
+    /// records as hold it, each full but the last, each ended by its
+    /// delimiter, and `padding` zero bytes after the last one's. It is
+    /// framed here, beside [`Coded::read`], so that every implementation
+    /// of [`PushSealer`](crate::PushSealer) writes the same records.
+    ///
+    /// Nothing where a header does not write it, or the padding is past
+    /// what the last record holds.
+    #[must_use]
+    pub fn framed(&self, salt: &[u8; SALT_LENGTH], plain: &[u8], padding: usize) -> Option<Framed> {
+        if !self.writable() {
+            return None;
+        }
+        let held = usize::try_from(self.record_size)
+            .ok()?
+            .checked_sub(RECORD_TAG_LENGTH)?;
+        let room = held.checked_sub(1)?;
+        let mut parts: Vec<&[u8]> = plain.chunks(room).collect();
+        if parts.is_empty() {
+            parts.push(&[]);
+        }
+        let last = parts.len().checked_sub(1)?;
+        let mut header = Vec::with_capacity(
+            SALT_LENGTH
+                .saturating_add(5)
+                .saturating_add(self.key_id.len()),
+        );
+        header.extend_from_slice(salt);
+        header.extend_from_slice(&self.record_size.to_be_bytes());
+        header.push(u8::try_from(self.key_id.len()).ok()?);
+        header.extend_from_slice(self.key_id);
+        let mut records = Vec::with_capacity(parts.len());
+        for (number, part) in parts.into_iter().enumerate() {
+            let mut record = Zeroizing::new(part.to_vec());
+            if number == last {
+                record.push(LAST);
+                let padded = record.len().checked_add(padding)?;
+                if padded > held {
+                    return None;
+                }
+                record.resize(padded, 0);
+            } else {
+                record.push(MORE);
+            }
+            records.push(record);
+        }
+        Some(Framed { header, records })
+    }
+}
+
+/// A body framed as [`Coding::framed`] frames it: its header, and the
+/// plain text of each record with its delimiter, the last padded, which
+/// the implementation seals in turn, record `number` under
+/// [`record_nonce`]. The records are zeroed when it is dropped, and its
+/// `Debug` shows how many there are and nothing of them.
+pub struct Framed {
+    header: Vec<u8>,
+    records: Vec<Zeroizing<Vec<u8>>>,
+}
+
+impl Framed {
+    /// The header, which the sealed records follow.
+    #[must_use]
+    pub fn header(&self) -> &[u8] {
+        &self.header
+    }
+
+    /// The header and the records, each to be sealed in its place.
+    #[must_use]
+    pub fn into_parts(self) -> (Vec<u8>, Vec<Zeroizing<Vec<u8>>>) {
+        (self.header, self.records)
+    }
+}
+
+/// Shows the header's length and how many records there are, never what
+/// they hold.
+impl fmt::Debug for Framed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Framed")
+            .field("header", &self.header.len())
+            .field("records", &self.records.len())
+            .finish()
+    }
+}
+
+/// The nonce record `number` of a body is sealed under: the number,
+/// big-endian, put by exclusive or into the last bytes of `first`, the
+/// nonce of the first record (RFC 8188, section 2.3).
+#[must_use]
+pub fn record_nonce(first: &[u8; RECORD_NONCE_LENGTH], number: usize) -> [u8; RECORD_NONCE_LENGTH] {
+    let mut nonce = *first;
+    let number = u64::try_from(number).unwrap_or(u64::MAX).to_be_bytes();
+    for (byte, mask) in nonce.iter_mut().rev().zip(number.iter().rev()) {
+        *byte ^= mask;
+    }
+    nonce
+}
+
+/// What a record holds, of the plain text `opened` it opens to, which is
+/// the `last` record of its body or not: the bytes before its delimiter,
+/// which is the last byte that is not padding. Nothing where it holds
+/// padding alone, or the delimiter is not the one its place asks for.
+#[must_use]
+pub fn record_text(opened: &[u8], last: bool) -> Option<&[u8]> {
+    let at = opened.iter().rposition(|byte| *byte != 0)?;
+    let delimiter = if last { LAST } else { MORE };
+    if opened.get(at) != Some(&delimiter) {
+        return None;
+    }
+    opened.get(..at)
 }
 
 /// A coded body as its header reads (RFC 8188, section 2.1): the salt, the
@@ -211,6 +344,15 @@ impl<'a> Coded<'a> {
             coding: Coding::new(record_size, key_id),
             records,
         })
+    }
+
+    /// Its records, sealed, each of the record size but the last: nothing
+    /// where there is none.
+    #[must_use]
+    pub fn sealed_records(&self) -> Option<Vec<&'a [u8]>> {
+        let record_size = usize::try_from(self.coding.record_size).ok()?;
+        let records: Vec<&[u8]> = self.records.chunks(record_size).collect();
+        (!records.is_empty()).then_some(records)
     }
 }
 

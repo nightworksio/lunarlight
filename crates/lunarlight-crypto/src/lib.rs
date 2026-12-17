@@ -227,7 +227,8 @@ pub use public::{
     MOST_KEY_BYTES, MOST_RSA_BITS, MOST_RSA_BYTES, MOST_TEXT_BYTES, Material, PublicKey,
 };
 pub use push::{
-    AUTH_LENGTH, AuthSecret, Coded, Coding, FEWEST_RECORD_BYTES, MOST_PUSH_BYTES, PUSH_RECORD_SIZE,
-    SALT_LENGTH, Subscription,
+    AUTH_LENGTH, AuthSecret, Coded, Coding, FEWEST_RECORD_BYTES, Framed, MOST_PUSH_BYTES,
+    PUSH_RECORD_SIZE, RECORD_NONCE_LENGTH, RECORD_TAG_LENGTH, SALT_LENGTH, Subscription,
+    record_nonce, record_text,
 };
 pub use sealed_box::{BOX_KEY_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey};

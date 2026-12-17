@@ -260,7 +260,11 @@ and its implementations; the other values are in [L1 values](l1.md) and
   are refused. `PushSealer`, with its `Dyn…` twin, seals and opens the
   records of RFC 8188's `aes128gcm` coding and RFC 8291's push messages to
   a `Subscription` under its `AuthSecret`, which redacts; `Coded` reads a
-  coded body's header, so every implementation reads it alike. The message key
+  coded body's header and cuts its records, `Coding::framed` writes the
+  header and each record's plain text with its delimiter and padding,
+  `record_nonce` gives each record's nonce and `record_text` what an
+  opened record holds, so every implementation frames a body alike and
+  seals each record itself. The message key
   is drawn from `Random` 32 bytes at a time, at most four draws, and then
   the salt; a message too long for one record is refused before anything
   is drawn. A coding whose record size is below 18 or whose key id is

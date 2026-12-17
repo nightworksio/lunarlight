@@ -94,3 +94,84 @@ fn a_coded_body_is_read_from_its_header_and_one_cut_short_is_not() {
     sealed[SALT_LENGTH + 3] = 17;
     assert_eq!(Coded::read(&sealed), None);
 }
+
+#[test]
+fn a_coding_is_written_where_its_record_size_and_key_id_fit_a_header() {
+    assert!(Coding::new(FEWEST_RECORD_BYTES, &[1; 255]).writable());
+    assert!(!Coding::new(FEWEST_RECORD_BYTES - 1, b"").writable());
+    assert!(!Coding::new(FEWEST_RECORD_BYTES, &[1; 256]).writable());
+    let salt = [7; SALT_LENGTH];
+    assert!(Coding::new(17, b"").framed(&salt, b"", 0).is_none());
+    assert!(Coding::new(18, &[1; 256]).framed(&salt, b"", 0).is_none());
+}
+
+#[test]
+fn a_body_is_framed_in_full_records_with_their_delimiters_and_the_last_padded() {
+    let salt = [7; SALT_LENGTH];
+    // Records of 20 bytes hold 4 with the tag: 3 of the body and the
+    // delimiter.
+    let framed = Coding::new(20, b"k").framed(&salt, b"abcdefg", 1).unwrap();
+    let mut header = salt.to_vec();
+    header.extend_from_slice(&[0, 0, 0, 20, 1, b'k']);
+    assert_eq!(framed.header(), header);
+    assert_eq!(format!("{framed:?}"), "Framed { header: 22, records: 3 }");
+    let (written, records) = framed.into_parts();
+    assert_eq!(written, header);
+    let records: Vec<&[u8]> = records.iter().map(|record| record.as_slice()).collect();
+    assert_eq!(records, [&b"abc\x01"[..], b"def\x01", b"g\x02\x00"]);
+    // A body of nothing is one record of its delimiter.
+    let (_, empty) = Coding::new(20, b"")
+        .framed(&salt, b"", 0)
+        .unwrap()
+        .into_parts();
+    assert_eq!(empty.len(), 1);
+    assert_eq!(empty[0].as_slice(), [2]);
+}
+
+#[test]
+fn the_last_record_holds_padding_up_to_its_room_and_no_more() {
+    let salt = [7; SALT_LENGTH];
+    let coding = Coding::new(20, b"");
+    let (_, records) = coding.framed(&salt, b"ab", 1).unwrap().into_parts();
+    assert_eq!(records[0].as_slice(), b"ab\x02\x00");
+    assert!(coding.framed(&salt, b"ab", 2).is_none());
+    assert!(coding.framed(&salt, b"ab", usize::MAX).is_none());
+}
+
+#[test]
+fn the_nonce_of_a_record_counts_in_its_last_bytes() {
+    let first = [0xff; RECORD_NONCE_LENGTH];
+    assert_eq!(record_nonce(&first, 0), first);
+    let mut second = first;
+    second[11] = 0xfe;
+    assert_eq!(record_nonce(&first, 1), second);
+    let mut far = first;
+    far[8] = 0xfe;
+    far[11] = 0xfe;
+    assert_eq!(record_nonce(&first, (1 << 24) + 1), far);
+    assert_eq!(record_nonce(&first, usize::MAX)[..4], first[..4]);
+    assert_eq!(RECORD_TAG_LENGTH, 16);
+}
+
+#[test]
+fn a_record_holds_what_is_before_the_delimiter_its_place_asks_for() {
+    assert_eq!(record_text(b"ab\x02\x00\x00", true), Some(&b"ab"[..]));
+    assert_eq!(record_text(b"ab\x01", false), Some(&b"ab"[..]));
+    assert_eq!(record_text(b"\x02", true), Some(&b""[..]));
+    assert_eq!(record_text(b"ab\x01", true), None);
+    assert_eq!(record_text(b"ab\x02", false), None);
+    assert_eq!(record_text(b"\x00\x00", true), None);
+    assert_eq!(record_text(b"", true), None);
+}
+
+#[test]
+fn a_coded_body_s_records_are_cut_at_its_record_size() {
+    let mut sealed = vec![7; SALT_LENGTH];
+    sealed.extend_from_slice(&FEWEST_RECORD_BYTES.to_be_bytes());
+    sealed.push(0);
+    assert_eq!(Coded::read(&sealed).unwrap().sealed_records(), None);
+    sealed.extend_from_slice(&[1; 18]);
+    sealed.extend_from_slice(&[2; 5]);
+    let records = Coded::read(&sealed).unwrap().sealed_records().unwrap();
+    assert_eq!(records, [&[1; 18][..], &[2; 5][..]]);
+}
