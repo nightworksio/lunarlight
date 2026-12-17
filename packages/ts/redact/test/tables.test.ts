@@ -79,8 +79,8 @@ test.each([
     ['MARGIN_SECONDS', Learned.MARGIN],
     ['RETAINED_SECONDS', Learned.RETAINED],
     ['MANY_VALUES', Learned.MANY_VALUES],
-    ['LONGEST_REFERENCE', reference.LONGEST],
-    ['LONGEST_WORD', reference.LONGEST_WORD],
+    ['LONGEST_REFERENCE', reference.MOST_BYTES],
+    ['LONGEST_WORD', reference.MOST_WORD_BYTES],
     ['GLUED', spared.GLUED],
     ['GLUED_AFTER', spared.GLUED_AFTER],
 ])('the Rust crate has the same %s', (name, value) => {

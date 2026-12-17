@@ -131,9 +131,9 @@ reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a re
 - `reference.isReference` says whether a text, or its UTF-8, is a name a
   redactor leaves under a key of `references`: words of capitals, each with
   digits after it or none, or of digits alone, joined by `_` and beginning
-  with a capital, each word at most `reference.LONGEST_WORD` (15) bytes, as
+  with a capital, each word at most `reference.MOST_WORD_BYTES` (15) bytes, as
   the shortest Base32 secret that is kept is 16, and the name at most
-  `reference.LONGEST` (64), the longest name a marker shows. A program holds
+  `reference.MOST_BYTES` (64), the longest name a marker shows. A program holds
   its own names of secrets to it.
 
 ## Patterns

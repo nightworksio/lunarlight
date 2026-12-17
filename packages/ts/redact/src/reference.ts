@@ -8,7 +8,7 @@
 //
 // The form is one no random value takes: words of capitals, each with digits after it or none, or of
 // digits alone, joined by `_` and beginning with a capital. A value of small letters, of capitals and
-// small letters, of a digit before a capital, or of a word longer than `LONGEST_WORD`, reads as a
+// small letters, of a digit before a capital, or of a word longer than `MOST_WORD_BYTES`, reads as a
 // random one, and is none.
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
@@ -19,14 +19,14 @@ import { members } from './bytes.ts';
  * The longest name a reference is, in bytes: as long as the longest name a marker shows, so that
  * every reference can be written as `[REDACTED:NAME]`.
  */
-export const LONGEST = 64;
+export const MOST_BYTES = 64;
 
 /**
  * The longest word of a reference's name, in bytes. A value written in capitals alone is a Base32
  * secret, and the shortest that is kept for one, 80 bits, is 16 of them, so no such value is one
  * word of a name.
  */
-export const LONGEST_WORD = 15;
+export const MOST_WORD_BYTES = 15;
 
 const UNDERSCORE = 0x5f;
 
@@ -36,8 +36,8 @@ const isDigit = members((byte) => byte >= 0x30 && byte <= 0x39);
 /**
  * Whether `name` is plainly the name of a secret and no secret: words of capitals, each with digits
  * after it or none, or of digits alone, joined by `_`, beginning with a capital: `SERVER_TOKEN`,
- * `S3_KEY`, `DISCORD_2_WEBHOOK`. Each word is at most {@link LONGEST_WORD} bytes long and the name
- * at most {@link LONGEST}. A text is read as its UTF-8.
+ * `S3_KEY`, `DISCORD_2_WEBHOOK`. Each word is at most {@link MOST_WORD_BYTES} bytes long and the name
+ * at most {@link MOST_BYTES}. A text is read as its UTF-8.
  *
  * ```ts
  * reference.isReference('SERVER_TOKEN'); // true
@@ -47,7 +47,7 @@ const isDigit = members((byte) => byte >= 0x30 && byte <= 0x39);
  */
 export function isReference(name: string | Uint8Array): boolean {
     const bytes = typeof name === 'string' ? utf8(name) : name;
-    if (bytes.length > LONGEST || !isCapital(bytes[0])) {
+    if (bytes.length > MOST_BYTES || !isCapital(bytes[0])) {
         return false;
     }
     let start = 0;
@@ -68,7 +68,7 @@ function isWord(word: Uint8Array): boolean {
     const letters = word.findIndex((byte) => !isCapital(byte));
     return (
         word.length >= 1 &&
-        word.length <= LONGEST_WORD &&
+        word.length <= MOST_WORD_BYTES &&
         (letters < 0 || word.subarray(letters).every((byte) => isDigit(byte)))
     );
 }

@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { reference } from '../src/index.ts';
 import { utf8 } from './texts.ts';
 
-const { LONGEST, isReference } = reference;
+const { MOST_BYTES, isReference } = reference;
 
 test('a name is words of capitals or of digits joined by underscores', () => {
     for (const name of [
@@ -46,7 +46,7 @@ test('a name is words of capitals or of digits joined by underscores', () => {
 test('a name is at most sixty-four bytes', () => {
     const words = (count: number) => Array.from({ length: count }, () => 'ABCDEFG').join('_');
     const longest = `${words(8)}A`;
-    expect(longest).toHaveLength(LONGEST);
+    expect(longest).toHaveLength(MOST_BYTES);
     expect(isReference(utf8(longest))).toBe(true);
     expect(isReference(utf8(`${words(8)}_A`))).toBe(false);
 });
