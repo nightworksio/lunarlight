@@ -41,7 +41,7 @@ pub trait Clock {
     /// # Errors
     ///
     /// What the clock throws.
-    fn now(&self) -> PhpResult<Date>;
+    fn now(&self) -> Result<Date, PhpException>;
 }
 
 /// A `DateTimeImmutable`, as a clock answers one: a PHP object of PHP's own
@@ -63,7 +63,7 @@ impl IntoZval for Date {
 /// # Errors
 ///
 /// Whatever PHP throws for it.
-fn dated(at: Timestamp) -> PhpResult<Date> {
+fn dated(at: Timestamp) -> Result<Date, PhpException> {
     time::date(at).map(Date)
 }
 
@@ -84,7 +84,7 @@ impl SystemClock {
 
 #[php_impl_interface]
 impl Clock for SystemClock {
-    fn now(&self) -> PhpResult<Date> {
+    fn now(&self) -> Result<Date, PhpException> {
         dated(lunarlight_clock::SystemClock.now())
     }
 }
@@ -108,7 +108,7 @@ impl StoppedClock {
     ///
     /// A `TypeError` where `at` is no date or its instant is outside the
     /// years a clock tells.
-    pub fn __construct(at: &Zval) -> PhpResult<Self> {
+    pub fn __construct(at: &Zval) -> Result<Self, PhpException> {
         Ok(Self {
             at: time::given(at)?,
         })
@@ -120,7 +120,7 @@ impl StoppedClock {
     /// # Errors
     ///
     /// As the constructor's, and then it tells the time it told.
-    pub fn set(&mut self, at: &Zval) -> PhpResult<()> {
+    pub fn set(&mut self, at: &Zval) -> Result<(), PhpException> {
         self.at = time::given(at)?;
         Ok(())
     }
@@ -132,7 +132,7 @@ impl StoppedClock {
     ///
     /// A `ValueError` where that time is outside the years a clock tells,
     /// and then it tells the time it told.
-    pub fn advance(&mut self, milliseconds: i64) -> PhpResult<()> {
+    pub fn advance(&mut self, milliseconds: i64) -> Result<(), PhpException> {
         self.at = self
             .at
             .checked_add(SignedDuration::from_millis(milliseconds))
@@ -143,7 +143,7 @@ impl StoppedClock {
 
 #[php_impl_interface]
 impl Clock for StoppedClock {
-    fn now(&self) -> PhpResult<Date> {
+    fn now(&self) -> Result<Date, PhpException> {
         dated(self.at)
     }
 }
