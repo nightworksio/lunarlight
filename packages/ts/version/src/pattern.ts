@@ -143,8 +143,8 @@ export class BumpPattern {
  */
 function partsOf(text: string): Part[] {
     const parts: Part[] = [];
-    for (const [token, name] of tokensOf(text)) {
-        const part = partOf(token, name);
+    for (const token of tokensOf(text)) {
+        const part = partOf(token);
         // Two runs of anything side by side match what one does, and the first takes none.
         if (part !== 'any' || parts.at(-1) !== 'any') {
             parts.push(part);
@@ -153,15 +153,18 @@ function partsOf(text: string): Part[] {
     return parts;
 }
 
+/** A placeholder of a pattern, by the name between its braces. */
+interface Placeholder {
+    readonly name: string;
+}
+
 /**
- * The tokens `text` is read as, each with the name it holds where it is a placeholder: a `{` up to
- * the first `}` after it, or one character. The text is read once, and a `{` with no `}` after it
- * is one character, after which no `}` is looked for again.
+ * The tokens `text` is read as, one at a time: a placeholder, from a `{` up to the first `}` after
+ * it, or one character. A `{` with no `}` after it is refused where it stands, after what comes
+ * before it, so the text is read once and no `}` is looked for again.
  */
-function tokensOf(text: string): [string, string | undefined][] {
-    const tokens: [string, string | undefined][] = [];
-    // Whether a `}` may still come, and where the placeholder being passed over ends.
-    let closes = true;
+function* tokensOf(text: string): Generator<string | Placeholder> {
+    // Where the placeholder being passed over ends.
     let after = 0;
     let place = 0;
     for (const character of text) {
@@ -170,32 +173,30 @@ function tokensOf(text: string): [string, string | undefined][] {
         if (at < after) {
             continue;
         }
-        const end = closes && character === '{' ? text.indexOf('}', place) : -1;
-        if (end !== -1) {
-            tokens.push([text.slice(at, end + 1), text.slice(place, end)]);
-            after = end + 1;
+        if (character !== '{') {
+            yield character;
             continue;
         }
-        closes &&= character !== '{';
-        tokens.push([character, undefined]);
+        const end = text.indexOf('}', place);
+        if (end === -1) {
+            throw new PatternError('unclosed');
+        }
+        yield { name: text.slice(place, end) };
+        after = end + 1;
     }
-    return tokens;
 }
 
 /**
- * The part the token `token` of a pattern is: the placeholder it names as `name`, where it is one,
- * a run of anything for `*`, or the character it is.
+ * The part the token `token` of a pattern is: the placeholder it names, where it is one, a run of
+ * anything for `*`, or the character it is.
  */
-function partOf(token: string, name: string | undefined): Part {
-    if (name !== undefined) {
-        const known = PLACEHOLDERS.find((placeholder) => placeholder === name);
+function partOf(token: string | Placeholder): Part {
+    if (typeof token !== 'string') {
+        const known = PLACEHOLDERS.find((placeholder) => placeholder === token.name);
         if (known === undefined) {
-            throw new PatternError('unknown', name);
+            throw new PatternError('unknown', token.name);
         }
         return known;
-    }
-    if (token === '{') {
-        throw new PatternError('unclosed');
     }
     return token === '*' ? 'any' : { character: token };
 }
