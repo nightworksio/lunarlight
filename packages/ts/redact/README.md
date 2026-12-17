@@ -82,7 +82,7 @@ more than 1 000 deep. A value that `JSON.stringify` would leave out, such as
 ## Beside the redactor
 
 ```ts
-import { Alike, Gate, Learned, spellings } from '@nightworksio/lunarlight-redact';
+import { Alike, Gate, Learned, reference, spellings } from '@nightworksio/lunarlight-redact';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 const token = Secret.named('TOKEN', minted);
@@ -97,6 +97,8 @@ learned.sent(SecretText.of('Bearer ').andSecret(token));
 learned.redactor().text(line);
 
 new Alike().difference(recorded, taken)?.pointers; // ['/body/id'], or nothing
+
+reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a reference
 ```
 
 - `Gate` looks for the secrets it is given in a text as it is, and as JSON,
@@ -126,6 +128,13 @@ new Alike().difference(recorded, taken)?.pointers; // ['/body/id'], or nothing
   An object's names are compared in the order of their bytes of UTF-8. A string
   holds a document only where the Rust crate reads one: no more than 127 deep,
   every number finite and no half of a pair of surrogates.
+- `reference.isReference` says whether a text, or its UTF-8, is a name a
+  redactor leaves under a key of `references`: words of capitals, each with
+  digits after it or none, or of digits alone, joined by `_` and beginning
+  with a capital, each word at most `reference.LONGEST_WORD` (15) bytes, as
+  the shortest Base32 secret that is kept is 16, and the name at most
+  `reference.LONGEST` (64), the longest name a marker shows. A program holds
+  its own names of secrets to it.
 
 ## Patterns
 

@@ -7,6 +7,7 @@ import * as fields from '../src/fields.ts';
 import * as flags from '../src/flags.ts';
 import * as keys from '../src/keys.ts';
 import { Learned } from '../src/learned.ts';
+import * as reference from '../src/reference.ts';
 import { LONGEST_SHOWN_NAME, READINGS, SHOWN_NAME_SIGNS } from '../src/rules.ts';
 import { LOOK } from '../src/scan.ts';
 import * as spared from '../src/spared.ts';
@@ -78,8 +79,8 @@ test.each([
     ['MARGIN_SECONDS', Learned.MARGIN],
     ['RETAINED_SECONDS', Learned.RETAINED],
     ['MANY_VALUES', Learned.MANY_VALUES],
-    ['LONGEST_REFERENCE', spared.LONGEST_REFERENCE],
-    ['LONGEST_WORD', spared.LONGEST_WORD],
+    ['LONGEST_REFERENCE', reference.LONGEST],
+    ['LONGEST_WORD', reference.LONGEST_WORD],
     ['GLUED', spared.GLUED],
     ['GLUED_AFTER', spared.GLUED_AFTER],
 ])('the Rust crate has the same %s', (name, value) => {

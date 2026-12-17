@@ -32,6 +32,8 @@
  *   let go before its time, however many there are.
  * - **Matching by shape** ({@link Alike}): whether a recorded body holds what is taken again, where a
  *   service makes some values afresh on every run, and the first {@link Difference} as JSON Pointers.
+ * - **Names of secrets** (`reference`): whether a text is a name a redactor leaves as a reference,
+ *   `SERVER_TOKEN`, and the bounds of one, for a program's own names of secrets.
  *
  * The engine is the Rust crate's, built as the wasm module, wherever {@link useWasm} is given one: the
  * redactor, the gate, the spellings and the matching by shape each hand their work to it, and the
@@ -51,6 +53,7 @@ export type { KeySet, Keys } from './keys.ts';
 export type { Clock } from '@nightworksio/lunarlight-clock';
 export { Learned } from './learned.ts';
 export { Redactor } from './redactor.ts';
+export * as reference from './reference.ts';
 export type { Report } from './report.ts';
 export type { Known } from './rules.ts';
 export { type Shape, segmentAfter, shapes } from './shape.ts';

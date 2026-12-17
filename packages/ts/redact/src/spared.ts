@@ -16,17 +16,8 @@ import { anyOf, has, isBlank, members } from './bytes.ts';
 import { Exact } from './exact.ts';
 import { ONE_WORD } from './fields.ts';
 import { type Entry, position } from './keys.ts';
+import { isReference } from './reference.ts';
 import type { Range } from './scan.ts';
-
-/** The longest name a reference is, in bytes: as long as the longest name a marker shows. */
-export const LONGEST_REFERENCE = 64;
-
-/**
- * The longest word of a reference's name, in bytes. A value written in capitals alone is a Base32
- * secret, and the shortest that is kept for one, 80 bits, is 16 of them, so no such value is one
- * word of a name.
- */
-export const LONGEST_WORD = 15;
 
 /**
  * The signs that go on a value, beside the ASCII letters and digits: what a token, a path, Base64 in
@@ -50,39 +41,6 @@ const isSpace = anyOf(' \t');
 const goesOnBefore = members((byte) => isAlphanumeric(byte) || utf8(GLUED).includes(byte));
 const goesOnAfter = members((byte) => isAlphanumeric(byte) || utf8(GLUED_AFTER).includes(byte));
 const isBreak = anyOf('\n\r');
-
-/**
- * Whether `name` is plainly the name of a secret and no secret: words of capitals, each with digits
- * after it or none, or of digits alone, joined by `_`, beginning with a capital: `SERVER_TOKEN`,
- * `S3_KEY`, `DISCORD_2_WEBHOOK`. Each word is at most {@link LONGEST_WORD} long and the name at most
- * {@link LONGEST_REFERENCE}.
- */
-export function isReference(name: Uint8Array): boolean {
-    if (name.length > LONGEST_REFERENCE || !isCapital(name[0])) {
-        return false;
-    }
-    let start = 0;
-    for (let at = 0; at <= name.length; at++) {
-        if (at === name.length || name[at] === 0x5f) {
-            if (!isWord(name.subarray(start, at))) {
-                return false;
-            }
-            start = at + 1;
-        }
-    }
-    return true;
-}
-
-/** Whether `word` is one word of a reference's name. */
-function isWord(word: Uint8Array): boolean {
-    // Where the capitals end, which is nowhere where the word is all capitals.
-    const letters = word.findIndex((byte) => !isCapital(byte));
-    return (
-        word.length >= 1 &&
-        word.length <= LONGEST_WORD &&
-        (letters < 0 || word.subarray(letters).every((byte) => isDigit(byte)))
-    );
-}
 
 /** Whether `[start, end]` of `text` stands alone: neither the byte before it nor the one after it goes on a value. */
 export function alone(text: Uint8Array, [start, end]: Range): boolean {

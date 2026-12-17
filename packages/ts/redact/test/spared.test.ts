@@ -3,7 +3,8 @@ import { expect, test } from 'vitest';
 
 import { type Entry, listed } from '../src/keys.ts';
 import type { Range } from '../src/scan.ts';
-import { GLUED, Places, Spared, alone, isNamed, isReference, withScheme } from '../src/spared.ts';
+import { isReference } from '../src/reference.ts';
+import { GLUED, Places, Spared, alone, isNamed, withScheme } from '../src/spared.ts';
 import { Redactor } from '../src/index.ts';
 import { rust } from './rust.ts';
 import { joined, known, utf8 } from './texts.ts';
@@ -11,51 +12,6 @@ import { joined, known, utf8 } from './texts.ts';
 const secret: Entry[] = listed({ named: ['secret'] });
 const reading = (handed: readonly string[] = []) => new Spared(secret, handed);
 const handing = (...handed: readonly string[]) => new Spared(undefined, handed);
-
-test('a name is words of capitals or of digits joined by underscores', () => {
-    for (const name of [
-        'A',
-        'TOKEN',
-        'SERVER_TOKEN',
-        'S3_KEY',
-        'DISCORD_2_WEBHOOK',
-        'OAUTH2',
-        'ABCDEFGHIJKLMNO',
-        'ABCDEFGHIJKLMN5',
-        'V_1234567890',
-    ]) {
-        expect(isReference(utf8(name)), name).toBe(true);
-    }
-    for (const value of [
-        '',
-        'token',
-        'Token',
-        'SERVER_token',
-        '2FA_KEY',
-        '2_KEY',
-        '_TOKEN',
-        'TOKEN_',
-        'SERVER__TOKEN',
-        'SERVER-TOKEN',
-        'SERVER.TOKEN',
-        'S3K',
-        'JBSWY3DPEHPK3PXP',
-        'ABCDEFGHIJKLMNOP',
-        'ABCDEFGHIJKLMNO5',
-        'A_1234567890123456',
-        'SERVER TOKEN',
-    ]) {
-        expect(isReference(utf8(value)), value).toBe(false);
-    }
-});
-
-test('a name is at most sixty-four bytes', () => {
-    const words = (count: number) => Array.from({ length: count }, () => 'ABCDEFG').join('_');
-    const longest = `${words(8)}A`;
-    expect(longest).toHaveLength(64);
-    expect(isReference(utf8(longest))).toBe(true);
-    expect(isReference(utf8(`${words(8)}_A`))).toBe(false);
-});
 
 test('a value stands alone where nothing that goes on one is beside it', () => {
     expect(alone(utf8(' T '), [1, 2])).toBe(true);
