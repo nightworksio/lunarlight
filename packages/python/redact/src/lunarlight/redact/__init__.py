@@ -39,6 +39,8 @@ __all__ = [
     "LONGEST_LINE",
     "MARKER",
     "MOST_VALUES",
+    "REFERENCE_MOST_BYTES",
+    "REFERENCE_MOST_WORD_BYTES",
     "VERSION",
     "Alike",
     "Checked",
@@ -53,6 +55,7 @@ __all__ = [
     "Shape",
     "Stream",
     "TooMany",
+    "is_reference",
     "spelled",
     "spellings",
     "spellings_in_either_case",
@@ -69,6 +72,14 @@ MARKER: Final = REDACTED
 MOST_VALUES: Final[int] = native.REDACT_MOST_VALUES
 """How many values a redactor reads of one value, the value itself included,
 before it refuses it as :class:`TooMany`."""
+
+REFERENCE_MOST_BYTES: Final[int] = native.REDACT_REFERENCE_MOST_BYTES
+"""The longest name of a secret, in bytes, that :func:`is_reference` holds
+to be one."""
+
+REFERENCE_MOST_WORD_BYTES: Final[int] = native.REDACT_REFERENCE_MOST_WORD_BYTES
+"""The longest word, in bytes, of a name that :func:`is_reference` holds to
+be one. A Base32 secret of 80 bits is 16 capitals, so none is one word."""
 
 LONGEST_LINE: Final = 65536
 """The longest line, in bytes, a :class:`Stream` reads whole by default: a
@@ -731,3 +742,13 @@ def spellings(secret: Secret) -> list[Secret]:
 def spellings_in_either_case(secret: Secret) -> list[Secret]:
     """:func:`spellings`, each also in lower case and in upper case."""
     return [Secret(value, secret.name) for value in json.loads(native.redact_spellings(secret.expose(), True))]
+
+
+def is_reference(name: str | bytes) -> bool:
+    """Whether ``name`` is plainly the name of a secret and no secret, one a
+    redactor leaves as a reference: words of capitals, each with digits after
+    it or none, or of digits alone, joined by ``_``, beginning with a capital,
+    such as ``SERVER_TOKEN``. A program that keeps secrets by name holds its
+    names to this, so that none is a value a redactor would take. A text is
+    read as its UTF-8."""
+    return native.redact_is_reference(name.encode() if isinstance(name, str) else name)

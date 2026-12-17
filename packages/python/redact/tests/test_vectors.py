@@ -15,6 +15,8 @@ import pytest
 from lunarlight.redact import (
     LONGEST_LINE,
     MARKER,
+    REFERENCE_MOST_BYTES,
+    REFERENCE_MOST_WORD_BYTES,
     Alike,
     Gate,
     Keys,
@@ -26,6 +28,7 @@ from lunarlight.redact import (
     Shape,
     Stream,
     TooMany,
+    is_reference,
     spellings,
     spellings_in_either_case,
 )
@@ -243,6 +246,8 @@ def answer(given: dict[str, Any]) -> Any:
                     "either_case": [one.expose() for one in spellings_in_either_case(secret)],
                 }
             }
+        if isinstance(given.get("reference"), str):
+            return {"ok": {"is": is_reference(given["reference"])}}
         if "gate" in given:
             return {"ok": gated(given)}
         if "alike" in given:
@@ -271,3 +276,12 @@ def test_the_constants_are_the_crates() -> None:
     assert held["MARGIN_SECONDS"] == Learned.MARGIN_SECONDS
     assert held["RETAINED_SECONDS"] == Learned.RETAINED_SECONDS
     assert held["MANY_VALUES"] == Learned.MANY_VALUES
+    assert held["MOST_BYTES"] == REFERENCE_MOST_BYTES
+    assert held["MOST_WORD_BYTES"] == REFERENCE_MOST_WORD_BYTES
+
+
+def test_a_name_is_read_as_text_or_as_its_bytes() -> None:
+    assert is_reference("SERVER_TOKEN")
+    assert is_reference(b"SERVER_TOKEN")
+    assert not is_reference(b"\xff")
+    assert not is_reference("SERVER_TÖKEN")

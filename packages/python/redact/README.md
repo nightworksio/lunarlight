@@ -47,6 +47,8 @@ Beside the redactor:
   It shares no code with the redactor.
 - `spellings(secret)` is a known value as a URL, a form, a JSON string and
   Base64 write it, each a secret to hand a redactor.
+- `is_reference(name)` answers whether a name is one a redactor leaves as a
+  reference, such as `SERVER_TOKEN`, so a program can hold its names to it.
 - `Learned(shortest)` holds the values learned while the process runs,
   each until it can no longer be valid by the clock `timed` gives it.
 - `Alike` tells whether a recorded value holds what is taken again, where
