@@ -74,7 +74,10 @@ const emulator = spawn("aws-lambda-rie", ["--runtime-interface-emulator-address"
     AWS_SECRET_ACCESS_KEY: "lunarlight",
     AWS_ENDPOINT_URL_DYNAMODB: `http://${dynamodb}`,
   },
-  stdio: ["ignore", "inherit", "inherit"],
+  // The emulator writes a START, END and REPORT line of each invocation, which go
+  // where the script's failures go: its stdout says that the suite conforms, and
+  // nothing else.
+  stdio: ["ignore", 2, "inherit"],
 });
 
 // The event of payload 2.0 an HTTP API sends for `request`, from 127.0.0.1: a cookie
