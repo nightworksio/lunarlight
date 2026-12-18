@@ -8,6 +8,7 @@ import type { Moment } from './moment.ts';
 import {
     at,
     atAny,
+    beforeLast,
     flag,
     labels,
     malformed,
@@ -216,8 +217,7 @@ export class Issue {
 /** The full path of the project GitLab's `references` name, before the last `#` of the full one. */
 function projectOf(references: Node | undefined): string | undefined {
     const full = references === undefined ? undefined : maybeText(members(references), 'full');
-    const hash = full?.lastIndexOf('#') ?? -1;
-    return full === undefined || hash < 0 ? undefined : full.slice(0, hash);
+    return full === undefined ? undefined : beforeLast(full, '#');
 }
 
 /** The state an issue's `state` names, where `open` is how the forge writes an open one. */

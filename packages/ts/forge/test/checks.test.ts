@@ -161,7 +161,10 @@ describe('what CI said', () => {
             false,
             false,
         ]);
-        expect(new Required().mergeQueueMethod()).toBeUndefined();
+        expect([new Required().mergeQueueMethod(), new Required().protected()]).toEqual([
+            undefined,
+            false,
+        ]);
     });
 
     test('every flow is run with any client', async () => {

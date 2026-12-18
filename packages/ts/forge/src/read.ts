@@ -130,8 +130,12 @@ export function maybeText(found: Members, name: string): string | undefined {
  * which a number holds exactly, as every language reads one alike.
  */
 export function number(found: Members, name: string): number {
-    const member = needed(found, name);
-    const written = member.kind === 'number' ? member.said : undefined;
+    return wholeIn(needed(found, name));
+}
+
+/** The whole number `node` is, as {@link number} reads one. */
+export function wholeIn(node: Node): number {
+    const written = node.kind === 'number' ? node.said : undefined;
     if (
         typeof written !== 'string' ||
         !/^(?:0|[1-9]\d*)$/.test(written) ||
@@ -140,6 +144,15 @@ export function number(found: Members, name: string): number {
         throw malformed();
     }
     return Number(written);
+}
+
+/**
+ * What `text` holds before the last `mark` in it, where it holds one: the path a reference such as
+ * GitLab's `group/project#12` names before its last `#`.
+ */
+export function beforeLast(text: string, mark: string): string | undefined {
+    const at = text.lastIndexOf(mark);
+    return at < 0 ? undefined : text.slice(0, at);
 }
 
 /** The member `name`, a number as {@link number} reads one, where it is written and is not `null`. */

@@ -294,18 +294,21 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             graph ||
             this.#polling?.byMade === true ||
             (since !== undefined && this.forge() === 'forgejo');
+        // A listing with a `since` is asked for what changed since the cursor's mark, and read whole.
+        const mark = since === undefined ? undefined : cursor.mark;
+        const whole = mark !== undefined || byMade;
         // A read whole of items with no time tells what is fresh by the ids it remembers, so the
         // next cursor remembers every id it may list.
         const page = this.pageSize();
-        const untimed = this.#polling?.untimed === true;
-        const remembered = (whole: boolean): number =>
-            whole && untimed ? Math.min(mostPages * page, Number.MAX_SAFE_INTEGER) : page;
-        const mark = cursor.mark;
-        if (since === undefined || mark === undefined) {
-            return new Poll(listing, cursor, mostPages, byMade, !byMade, remembered(byMade));
-        }
-        const held = listing.asking(since, Moment.at(mark).toString());
-        return new Poll(held, cursor, mostPages, true, !byMade, remembered(true));
+        const remembered =
+            whole && this.#polling?.untimed === true
+                ? Math.min(mostPages * page, Number.MAX_SAFE_INTEGER)
+                : page;
+        const held =
+            since === undefined || mark === undefined
+                ? listing
+                : listing.asking(since, Moment.at(mark).toString());
+        return new Poll(held, cursor, mostPages, whole, !byMade, remembered);
     }
 
     /**

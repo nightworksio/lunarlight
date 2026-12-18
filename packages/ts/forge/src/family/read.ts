@@ -7,7 +7,10 @@
  * `permissions` reads the permissions an app is granted or asks for, `day` a day written
  * `YYYY-MM-DD`, `visibilityNamed` and `visibilityFlagged` who may see something, and `hubRead`
  * each member of a pull request as GitHub and Forgejo write one, each as the core reads its own.
+ * `byBytes` orders names as the Rust crate orders them, by their UTF-8.
  */
+
+export { byBytes } from '@nightworksio/lunarlight-bytes';
 
 export * from '../read.ts';
 export { permissions } from '../permissions.ts';

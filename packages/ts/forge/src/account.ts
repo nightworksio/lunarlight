@@ -138,3 +138,13 @@ export function weighed<T>(
 export function changed(number: number, created: string, updated: string | undefined): Stamped {
     return Stamped.written(String(number), updated ?? created);
 }
+
+/**
+ * An item a poll weighs by its id and `at`, when it last changed, else when it was made, where the
+ * forge says, so one with no such time is weighed by its id alone.
+ *
+ * @internal
+ */
+export function changedAt(id: number, at: Moment | undefined): Stamped {
+    return new Stamped(String(id), at?.epochNanoseconds);
+}

@@ -207,6 +207,12 @@ describe('a GraphQL query of one thing', () => {
             ).toBe('declined');
         }
         expect(found('github', response(200, '{"data": {"login": "a"}}'), login)).toBe('a');
+        // What it answers beside an error that says the thing is not there is not read.
+        const beside = response(
+            200,
+            '{"data": {"login": "a"}, "errors": [{"type": "NOT_FOUND", "path": ["viewer"]}]}',
+        );
+        expect(found('github', beside, login)).toBeUndefined();
     });
 });
 
@@ -319,6 +325,8 @@ describe("an owner's repositories", () => {
         const organization = Api.github().organization('acme');
         const [url, body] = shown(organization.repositories().start());
         expect(url).toBe('https://api.github.com/graphql');
+        // Its listing says nothing of asking a page again, as the Rust crate's does not.
+        expect(organization.repositories().start().repeatable).toBeUndefined();
         expect(body['variables']).toEqual({
             login: 'acme',
             first: 100,

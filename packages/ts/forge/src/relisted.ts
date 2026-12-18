@@ -47,12 +47,17 @@ interface Paged<T> {
 export class Relisting<T> implements Flow<Relisted<T> | undefined> {
     readonly #listing: Listing<T>;
     readonly #known: readonly Validators[];
-    /** Each page read, by its number less one: none for a page that did not change, until it is asked again. */
-    #read: (Paged<T> | undefined)[] = [];
+    /**
+     * Each page read whatever it holds, the first first: those before the one that changed, asked
+     * again, then it, then those after it.
+     */
+    #read: Paged<T>[] = [];
     /** The page last asked for, by its number. */
     #asking = 0;
     /** The first page that changed, or was added, by its number, once one did. */
     #changed: number | undefined;
+    /** The page that changed, held while the pages before it are asked again. */
+    #held: Paged<T> | undefined;
 
     /** @internal */
     constructor(listing: Listing<T>, known: readonly Validators[]) {
@@ -75,7 +80,6 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
         const known = this.#known.length;
         const unchanging = this.#changed === undefined;
         if (unchanging && number <= known && response.status === 304) {
-            this.#read.push(undefined);
             if (number >= known && number >= this.#listing.limits().mostPages()) {
                 // The pages the limits read did not change, and none past them is read.
                 return { act: 'done', found: 'unchanged' };
@@ -96,17 +100,22 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
             listed: page.listed,
             end: page.end,
         };
-        if (number - 1 < this.#read.length) {
-            this.#read[number - 1] = paged;
+        const changed = this.#changed ?? number;
+        this.#changed = changed;
+        if (unchanging) {
+            this.#held = paged;
         } else {
             this.#read.push(paged);
         }
-        this.#changed ??= number;
-        // The pages before the one that changed did not, and are asked again for their items, the
-        // first first.
-        const unread = this.#read.slice(0, this.#changed).indexOf(undefined);
-        if (unread >= 0) {
-            return { act: 'send', request: this.#ask(unread + 1) };
+        const held = this.#held;
+        if (held !== undefined) {
+            // The pages before the one that changed did not, and are asked again for their items,
+            // the first first.
+            if (this.#read.length + 1 < changed) {
+                return { act: 'send', request: this.#ask(this.#read.length + 1) };
+            }
+            this.#read.push(held);
+            this.#held = undefined;
         }
         this.#asking = this.#read.length;
         return this.#onward();
@@ -137,25 +146,17 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
         if (!goesOn) {
             return this.#done(end !== 'cut');
         }
-        const items = this.#pages().reduce((sum, page) => sum + page.items.length, 0);
+        const items = this.#read.reduce((sum, page) => sum + page.items.length, 0);
         if (items >= limits.mostItems() || this.#asking >= limits.mostPages()) {
             return this.#done(false);
         }
         return { act: 'send', request: this.#ask(this.#asking + 1) };
     }
 
-    /**
-     * The pages read: each once the first that changed is read, as every page before it is asked
-     * again for its items before the read goes on.
-     */
-    #pages(): Paged<T>[] {
-        return this.#read.filter((page): page is Paged<T> => page !== undefined);
-    }
-
     /** Every page read, its items in order, whole where they are every item the listing lists. */
     #done(whole: boolean): Step<Relisted<T> | undefined> {
         const most = this.#listing.limits().mostItems();
-        const pages = this.#pages();
+        const pages = this.#read;
         this.#read = [];
         const items = pages.flatMap((page) => page.items);
         const listed = new Listed(

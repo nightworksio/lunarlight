@@ -179,22 +179,22 @@ export class Check {
 
     /**
      * The state of a status, a pipeline or a job that `forge` says is `said`, which may fail where
-     * `allowed`, as a check's is read: for the forge's families.
+     * `allowed`, as a check's is read: for the forge's families. Only GitLab says one may fail.
      *
      * @internal
      */
-    static stateOfStatus(forge: Forge, said: string, allowed: boolean): CheckState {
+    static stateOfStatus(forge: Forge, said: string, allowed = false): CheckState {
         return statusState(forge, said, allowed);
     }
 
     /**
      * The state of a run, a pipeline, a job or a task that `forge` says is `said`, which may fail
      * where `allowed`: a GitLab pipeline's or job's as a status's is read, and Forgejo's by the
-     * words it names a run's states by. For the forge's families.
+     * words it names a run's states by. For the forge's families. Only GitLab says one may fail.
      *
      * @internal
      */
-    static stateOfRan(forge: Forge, said: string, allowed: boolean): CheckState {
+    static stateOfRan(forge: Forge, said: string, allowed = false): CheckState {
         return ranState(forge, said, allowed);
     }
 

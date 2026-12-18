@@ -79,6 +79,81 @@ describe('a listing asked again by its validators', () => {
         );
     });
 
+    test('a page asked whatever it holds is read, whatever the validators name', () => {
+        const two = new Limits().page(2);
+        // The second page is asked whatever it holds once the first changed, and past the
+        // validators once none changed.
+        expect(
+            kindOf(() => relisted(two, ['"1"', '"2"'], [released('"3"', 'v2', 'v1'), UNCHANGED])),
+        ).toBe('answered');
+        expect(kindOf(() => relisted(two, ['"1"'], [UNCHANGED, UNCHANGED]))).toBe('answered');
+    });
+
+    test('the pages the validators name are asked past the limits, and only then unchanged', () => {
+        const releases = Api.github().limits(new Limits().pages(1)).repository('a/b').releases();
+        const known = [new Validators('"1"'), new Validators('"2"')];
+        const ran = driven(releases.relisted(known), [UNCHANGED, UNCHANGED][Symbol.iterator]());
+        expect([ran.sent.length, ran.came]).toEqual([2, { found: 'unchanged' }]);
+    });
+
+    test('the pages before the one that changed are read again, the first first', () => {
+        const releases = Api.github().limits(new Limits().page(2)).repository('a/b').releases();
+        const known = [new Validators('"1"'), new Validators('"2"')];
+        const ran = driven(
+            releases.relisted(known),
+            [
+                UNCHANGED,
+                released('"5"', 'v4', 'v3'),
+                released('"6"', 'v2', 'v1'),
+                released('"7"', 'v0'),
+            ][Symbol.iterator](),
+        );
+        expect(ran.sent.map((request) => request.url.expose())).toEqual([
+            'https://api.github.com/repos/a/b/releases?per_page=2',
+            'https://api.github.com/repos/a/b/releases?per_page=2&page=2',
+            'https://api.github.com/repos/a/b/releases?per_page=2',
+            'https://api.github.com/repos/a/b/releases?per_page=2&page=3',
+        ]);
+        const found = (ran.came as { readonly found: Relisted<Release> }).found;
+        expect(
+            found === 'unchanged'
+                ? found
+                : [
+                      found.listed.items().map((one) => one.tag()),
+                      found.listed.whole(),
+                      found.validators.map((one) => one.etag),
+                  ],
+        ).toEqual([['v2', 'v1', 'v4', 'v3', 'v0'], true, ['"6"', '"5"', '"7"']]);
+    });
+
+    test('a page that is not full, or is the last, ends it whole within its items', () => {
+        const three = new Limits().page(3);
+        const both = released('"2"', 'v2', 'v1');
+        expect(relisted(three, [], [both])).toEqual([['v2', 'v1'], true, ['"2"']]);
+        expect(relisted(three.items(2), [], [both])).toEqual([['v2', 'v1'], true, ['"2"']]);
+        expect(relisted(three.items(1), [], [both])).toEqual([['v2'], false, ['"2"']]);
+        // A full page at the most items ends it, not whole, as the next may list more.
+        const two = new Limits().page(2);
+        expect(relisted(two.items(2), [], [both])).toEqual([['v2', 'v1'], false, ['"2"']]);
+        const tree = Api.github().limits(two).repository('a/b').tree('main');
+        const entries = [
+            { path: 'a', mode: '100644', type: 'blob', sha: '1' },
+            { path: 'b', mode: '100644', type: 'blob', sha: '2' },
+        ];
+        const ran = driven(
+            tree.relisted([]),
+            [
+                {
+                    status: 200,
+                    headers: [],
+                    body: JSON.stringify({ sha: 's', truncated: false, tree: entries }),
+                } satisfies HttpResponse,
+            ][Symbol.iterator](),
+        );
+        const came = ran.came as { readonly found: Relisted<unknown> };
+        expect(came.found !== 'unchanged' && came.found.listed.whole()).toBe(true);
+    });
+
     test('a GraphQL listing is not relisted, and starting again starts afresh', () => {
         const owned = Api.github().organization('acme').repositories();
         expect(kindOf(() => owned.relisted([]))).toBe('unsupported');

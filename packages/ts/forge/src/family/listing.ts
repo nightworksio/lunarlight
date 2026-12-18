@@ -6,13 +6,13 @@
  * `pageSize` is how many items a page of a listing asks for, and `pageOf`, `sizedBy` and `stateOf`
  * how each forge asks for a page and for the open items alone; a `Listing` is made of a page
  * reader, of a weigher a poll reads back (`Listing.weighing`), or of a GraphQL connection
- * (`Listing.graphed`), whose shapes are here; `weighed` and `changed` weigh an item as a poll
- * does.
+ * (`Listing.graphed`), whose shapes are here; `weighed`, `changed` and `changedAt` weigh an
+ * item as a poll does.
  */
 
 import type { Api } from '../api.ts';
 
-export { changed, type Page, type Weighed, weighed } from '../account.ts';
+export { changed, changedAt, type Page, type Weighed, weighed } from '../account.ts';
 export { type Reader } from '../flow.ts';
 export { pageOf, sizedBy, stateOf } from '../forge.ts';
 export {
