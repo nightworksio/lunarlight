@@ -47,9 +47,7 @@ pub trait Typed {
 
     /// Adds each type its schema names, with [`Types::add`]. A type that
     /// names none adds nothing.
-    fn uses(types: &mut Types) {
-        let _ = types;
-    }
+    fn uses(_types: &mut Types) {}
 }
 
 /// The types an operation names, each once with the types it names in
