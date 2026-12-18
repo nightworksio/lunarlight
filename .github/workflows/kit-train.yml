@@ -88,9 +88,9 @@ on:
         type: string
         default: release
       merge:
-        description: How the release pull request is merged, `rebase`, `squash` or `merge`; the tag job refuses another
+        description: How the release pull request is merged, `fast-forward` (main pushed to its head, the release commit unchanged), `rebase`, `squash` or `merge`; the tag job refuses another
         type: string
-        default: rebase
+        default: fast-forward
       tag:
         description: Whether CI tags the merged release pull request's commit; false leaves the tag to a person
         type: boolean

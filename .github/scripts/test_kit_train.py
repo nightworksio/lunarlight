@@ -499,7 +499,29 @@ class Tag(Train):
                 f"POST repos/{REPOSITORY}/actions/workflows/release.yml/dispatches": {}, **more}
 
     def tag(self, answers: dict, **env: str) -> subprocess.CompletedProcess:
-        return self.train("tag", answers, GITHUB_EVENT_PATH=self.event(), **{"RELEASE_WORKFLOW": "release.yml", **env})
+        """The tag job over a pull request merged by a commit of its own,
+        as every merge but a fast-forward lands one; rebase unless `env`
+        says another."""
+        return self.train("tag", answers, GITHUB_EVENT_PATH=self.event(),
+                          **{"RELEASE_WORKFLOW": "release.yml", "MERGE": "rebase", **env})
+
+    def test_a_fast_forward_by_default_lands_the_release_commit_itself(self):
+        landed = {"sha": self.MADE, "tree": {"sha": self.TREE}, "parents": [{"sha": self.GATED}],
+                  "message": self.MESSAGE}
+        answers = self.answers(**{f"GET repos/{REPOSITORY}/git/commits/{self.MADE}": landed})
+        run = self.train("tag", answers, GITHUB_EVENT_PATH=self.event(merge_commit_sha=self.MADE),
+                         RELEASE_WORKFLOW="")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        released = next(call for call in self.calls() if call["path"] == f"repos/{REPOSITORY}/releases")
+        self.assertEqual(released["body"]["target_commitish"], self.MADE)
+        self.assertEqual(self.outputs(), {"tag": "v0.2.0", "sha": self.MADE})
+
+    def test_a_fast_forward_that_landed_another_commit_is_refused(self):
+        self.log.write_text("")
+        run = self.train("tag", self.answers(), GITHUB_EVENT_PATH=self.event(), RELEASE_WORKFLOW="")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("expected to be fast-forwarded, and the merged commit is not the release commit", run.stdout)
+        self.assertFalse([call for call in self.calls() if call["method"] == "POST"])
 
     def test_the_merged_commit_is_released_with_the_notes_and_the_release_workflow_started(self):
         run = self.tag(self.answers(), REGISTRIES="")
@@ -515,7 +537,8 @@ class Tag(Train):
 
     def test_notes_edited_on_github_s_page_are_read_as_written(self):
         edited = "Release.\r\n\r\n<!-- notes -->\r\n### Fixed\r\n\r\n- A slip, said better\r\n<!-- /notes -->\r\n"
-        run = self.train("tag", self.answers(), GITHUB_EVENT_PATH=self.event(body=edited), RELEASE_WORKFLOW="")
+        run = self.train("tag", self.answers(), GITHUB_EVENT_PATH=self.event(body=edited), RELEASE_WORKFLOW="",
+                         MERGE="rebase")
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         released = next(call for call in self.calls() if call["path"] == f"repos/{REPOSITORY}/releases")
         self.assertEqual(released["body"]["body"], "### Fixed\n\n- A slip, said better")
@@ -560,7 +583,7 @@ class Tag(Train):
             ({"landed": dict(landed, parents=[{"sha": "a"}, {"sha": "b"}])}, {}, "merged by rebase, and the merged"),
             ({"landed": dict(landed, message="squashed (#5)")}, {}, "another message than the release commit"),
             ({}, {"MERGE": "merge"}, "expected to be merged by a merge commit, and the merged commit has 1 parents"),
-            ({}, {"MERGE": "fast"}, "fast is no merge"),
+            ({}, {"MERGE": "fast"}, "fast is no merge; name one of fast-forward, merge, rebase, squash"),
         ]
         for given, env, said in cases:
             with self.subTest(said=said):

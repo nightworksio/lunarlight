@@ -20,8 +20,9 @@ to the Rust project in `examples/ci`, in a dry run over four histories.
    manifests and lockfiles.
 4. **The release pull request** holds one commit on the gated commit, with
    the version, the gated commit and the release notes in its body.
-5. **Merging it** tags the merged commit, publishes the GitHub release with
-   the notes, and starts the release workflow for the tag.
+5. **Landing it** by fast-forward, main pushed to its head once its checks
+   pass, tags that commit, publishes the GitHub release with the notes,
+   and starts the release workflow for the tag.
 
 To release another version than git-cliff's, start the train again with
 `version`; it rewrites the branch and the pull request. The notes in the
@@ -83,7 +84,7 @@ release and the dispatch; neither runs code of the project's.
 | `cliff-config` | none | the git-cliff configuration; by default the project's `cliff.toml`, or the kit's |
 | `set-version` | none | commands that write `VERSION` into the manifests and lockfiles |
 | `branch` | `release` | the release pull request's branch |
-| `merge` | `rebase` | how the release pull request is merged: `rebase`, `squash` or `merge` |
+| `merge` | `fast-forward` | how the release pull request lands: `fast-forward` (main pushed to its head), `rebase`, `squash` or `merge` |
 | `tag` | `true` | whether CI tags the merged commit; `false` leaves it to a person |
 | `github-release` | `true` | whether the tag is published as a GitHub release |
 | `release-workflow` | `release.yml` | the workflow started for the tag, or none |
@@ -120,5 +121,8 @@ A tag and a release made with a run's own token start no workflow, so a
   one, the setting that lets GitHub Actions create pull requests must be
   on, and the release pull request's checks start when it is closed and
   reopened.
-- **A ruleset** on the default branch that allows the merge `merge` names,
-  and lets the `tag` job push tags.
+- **A ruleset** on the default branch that requires linear history and
+  signed commits, with no merge button needed: a pull request lands by
+  `.github/scripts/land.py <number>`, which pushes main to its head once
+  every check on it passed and the head stands on main. The ruleset lets
+  the `tag` job make tags.

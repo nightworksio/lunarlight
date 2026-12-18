@@ -47,7 +47,7 @@ RULES = {
     "semver": {"FEATURES_ALWAYS_BUMP_MINOR": "true", "BREAKING_ALWAYS_BUMP_MAJOR": "true"},
     "cliff": {},
 }
-MERGES = {"rebase", "squash", "merge"}
+MERGES = {"fast-forward", "rebase", "squash", "merge"}
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 SHA = re.compile(r"[0-9a-f]{40}")
 GATED = re.compile(r"^Train-Gated: ([0-9a-f]{40})$", re.M)
@@ -486,7 +486,12 @@ def propose() -> None:
 
 def merged_as(merge: str, landed: dict, made: dict) -> str:
     """Why the commit that landed is not the release commit merged by
-    `merge`, or nothing where it is."""
+    `merge`, or nothing where it is. A fast-forward lands the release
+    commit itself, its signature and all."""
+    if merge == "fast-forward":
+        if landed.get("sha") != made["sha"]:
+            return "it was expected to be fast-forwarded, and the merged commit is not the release commit"
+        return ""
     parents = len(landed.get("parents", []))
     if landed.get("tree", {}).get("sha") != made["commit"]["tree"]["sha"]:
         return "the merged commit holds another tree than the release commit, so more than the release landed"
@@ -501,7 +506,7 @@ def merged_as(merge: str, landed: dict, made: dict) -> str:
 
 def tag() -> None:
     name = repository()
-    merge = env("MERGE", "rebase")
+    merge = env("MERGE", "fast-forward")
     if merge not in MERGES:
         raise Stop(f"{merge} is no merge; name one of {', '.join(sorted(MERGES))}")
     event = json.loads(pathlib.Path(env("GITHUB_EVENT_PATH")).read_text())
