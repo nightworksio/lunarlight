@@ -63,14 +63,15 @@ pub enum Opcode {
 }
 
 impl Opcode {
-    /// Its number in a frame's first byte.
-    const fn bits(self) -> u8 {
+    /// The first byte of a frame of it that ends its message, as every
+    /// frame written here does: [`FIN`] and its number.
+    const fn ending(self) -> u8 {
         match self {
-            Self::Text => 0x1,
-            Self::Binary => 0x2,
-            Self::Close => 0x8,
-            Self::Ping => 0x9,
-            Self::Pong => 0xA,
+            Self::Text => 0x81,
+            Self::Binary => 0x82,
+            Self::Close => 0x88,
+            Self::Ping => 0x89,
+            Self::Pong => 0x8A,
         }
     }
 
@@ -141,18 +142,20 @@ fn written(opcode: Opcode, payload: &[u8], key: Option<[u8; 4]>) -> Option<Zeroi
     let length = payload.len();
     let masked = if key.is_some() { MASKED } else { 0 };
     let mut framed = Zeroizing::new(Vec::with_capacity(length.saturating_add(HEAD)));
-    framed.push(FIN | opcode.bits());
+    framed.push(opcode.ending());
+    // The second byte is the mask bit and a length code below it, which
+    // adding the two sets as one.
     if let Ok(short) = u8::try_from(length)
         && short < 126
     {
-        framed.push(masked | short);
+        framed.push(masked.saturating_add(short));
     } else if let Ok(medium) = u16::try_from(length) {
-        framed.push(masked | 0x7E);
+        framed.push(masked.saturating_add(0x7E));
         framed.extend_from_slice(&medium.to_be_bytes());
     } else {
         // A length beyond 64 bits is no length this machine could hold.
         let long = u64::try_from(length).unwrap_or(u64::MAX);
-        framed.push(masked | 0x7F);
+        framed.push(masked.saturating_add(0x7F));
         framed.extend_from_slice(&long.to_be_bytes());
     }
     match key {
@@ -535,7 +538,7 @@ impl Frames {
                 self.text = Some(opcode == Opcode::Text);
             }
         }
-        let key = (self.keyed() > 0).then(|| {
+        let key = self.from_client.then(|| {
             let mut key = [0; 4];
             let at = self.lengthy();
             key.copy_from_slice(self.head.get(at..at.saturating_add(4)).unwrap_or(&[0; 4]));
