@@ -36,10 +36,14 @@ on:
 permissions:
   contents: read
 
-# A night takes about six hours, and one started while another runs waits
-# for it, so the two never share the runners.
+# A day's share takes about six hours, and one started while another of
+# the same day runs waits for it. Shares of other days run at once: the
+# release train starts each day main's head lacks, and in one group a
+# share waiting would be cancelled by the next one started. Shares at once
+# take more runners than one night does; the organisation's limit queues
+# the jobs past it, a push's among them.
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ inputs.day || fromJSON('{"41 3 * * 0":"0","41 3 * * 1":"1","41 3 * * 2":"2","41 3 * * 3":"3","41 3 * * 4":"4","41 3 * * 5":"5","41 3 * * 6":"6"}')[github.event.schedule] || github.run_id }}
   cancel-in-progress: false
 
 env:

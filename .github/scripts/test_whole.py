@@ -40,8 +40,11 @@ class Days(unittest.TestCase):
         crons = re.findall(r'(?m)^    - cron: "([^"]+)"$', WORKFLOW)
         self.assertEqual(sorted(cron.split()[4] for cron in crons), list("0123456"))
         days = re.findall(r"fromJSON\('(\{.*?\})'\)\[github\.event\.schedule\]", WORKFLOW)
-        self.assertEqual(len(days), 2)
-        self.assertEqual(days[0], days[1])
+        # The run's name, the share whole.py deals and the concurrency
+        # group, which lets each day run beside the others.
+        self.assertEqual(len(days), 3)
+        self.assertEqual(len(set(days)), 1)
+        self.assertRegex(WORKFLOW, r"(?m)^  group: \$\{\{ github\.workflow \}\}-\$\{\{ inputs\.day \|\| fromJSON")
         self.assertEqual(json.loads(days[0]), {cron: cron.split()[4] for cron in crons})
         self.assertRegex(WORKFLOW, r"(?m)^run-name: .*format\('whole, day \{0\}', inputs\.day \|\| fromJSON")
         self.assertIn("          DAY: ${{ inputs.day || fromJSON(", job("plan"))
