@@ -88,16 +88,19 @@ fn a_batch_takes_one_at_least() {
     let sql = ScriptedSql::new(Dialect::Sqlite).answering([(CLAIM, Answer::rows(vec![]))]);
     now(queue(&sql).batch(0).claim(&mail())).unwrap();
     assert_eq!(sql.sent()[0][0].params[3], Value::Integer(1));
+    sql.finish().unwrap();
 }
 
 #[test]
 fn a_row_the_queue_did_not_write_is_refused() {
     let claimed = |rows| {
         let sql = ScriptedSql::new(Dialect::Sqlite).answering([(CLAIM, Answer::rows(rows))]);
-        now(queue(&sql).claim(&mail()))
+        let reason = now(queue(&sql).claim(&mail()))
             .unwrap_err()
             .reason()
-            .to_owned()
+            .to_owned();
+        sql.finish().unwrap();
+        reason
     };
     assert_eq!(
         claimed(vec![vec!["a".into(), "{}".into(), Value::Integer(1)]]),
@@ -170,6 +173,7 @@ fn a_wait_past_what_every_host_carries_is_held_to_it() {
     };
     now(queue(&sql).settle(&mail(), &delivery, &forever)).unwrap();
     assert_eq!(sql.sent()[0][0].params[3], Value::Integer(EXACT_INTEGER));
+    sql.finish().unwrap();
 }
 
 #[test]
@@ -206,6 +210,7 @@ fn nothing_to_send_asks_nothing() {
     let sql = ScriptedSql::new(Dialect::Sqlite);
     now(queue(&sql).send(&mail(), vec![])).unwrap();
     assert_eq!(sql.sent(), Vec::<Vec<Statement>>::new());
+    sql.finish().unwrap();
 }
 
 #[test]
@@ -215,6 +220,7 @@ fn a_database_that_failed_is_a_queue_that_failed() {
     let outgoing = crate::Queue::new(mail()).outgoing(id("n-1"), &crate::testing::note("a"));
     let failed = now(queue(&sql).send(&mail(), vec![outgoing])).unwrap_err();
     assert_eq!(failed.kind(), "unavailable");
+    sql.finish().unwrap();
 }
 
 #[test]
@@ -243,16 +249,19 @@ fn the_messages_set_aside_are_listed_with_their_reasons() {
         sql.sent(),
         [vec![Statement::query(LISTED, vec!["mail".into()])]]
     );
+    sql.finish().unwrap();
 }
 
 #[test]
 fn a_row_set_aside_the_queue_did_not_write_is_refused() {
     let listed = |rows| {
         let sql = ScriptedSql::new(Dialect::Sqlite).answering([(LISTED, Answer::rows(rows))]);
-        now(queue(&sql).aside(&mail()))
+        let reason = now(queue(&sql).aside(&mail()))
             .unwrap_err()
             .reason()
-            .to_owned()
+            .to_owned();
+        sql.finish().unwrap();
+        reason
     };
     let letter = |kind: &str, attempts: i64, id: &str| {
         vec![
@@ -291,6 +300,7 @@ fn a_message_set_aside_is_taken_up_again_from_its_first_try() {
     assert_eq!(now(table.revive(&mail(), &id("n-2"))), Ok(false));
     let params = vec!["mail".into(), "n-1".into(), Value::Integer(1_000_000)];
     assert_eq!(sql.sent()[0], [Statement::change(REVIVED, params)]);
+    sql.finish().unwrap();
 }
 
 #[test]
@@ -300,6 +310,7 @@ fn what_was_done_long_ago_is_let_go_of() {
     assert_eq!(forgotten, Ok(3));
     let params = vec!["mail".into(), Value::Integer(600_000)];
     assert_eq!(sql.sent(), [vec![Statement::change(FORGOTTEN, params)]]);
+    sql.finish().unwrap();
 }
 
 #[test]
@@ -317,4 +328,5 @@ fn a_message_is_claimed_for_a_while_that_is_more_than_none() {
         format!("{least:?}"),
         "SqlQueue { visibility: 1, batch: 10, .. }"
     );
+    sql.finish().unwrap();
 }
