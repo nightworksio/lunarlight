@@ -2,21 +2,152 @@
 
 [README.md](../README.md) is the overview. These pages hold the detail.
 
-## Start here
+## Start in your language
 
-- [components.md](components.md): every component by layer, which
-  language carries each, and how to take one, a few or all of them.
-- [languages.md](languages.md): how PHP, TypeScript, WebAssembly, C,
-  Python and Go carry the engines, and how the vectors hold them alike.
-- [SPEC.md](../SPEC.md): the design, its layers and its rules.
+| Language | Page |
+|---|---|
+| Rust | [start/rust.md](start/rust.md): the crates from git, features, a first program |
+| PHP | [start/php.md](start/php.md): `ext-lunarlight` with PIE, the Composer package, logs redacted |
+| TypeScript | [start/typescript.md](start/typescript.md): the packages, and the WebAssembly module |
+| WebAssembly, C, Python, Go | [start/other-languages.md](start/other-languages.md) |
+
+[languages.md](languages.md) says how each language carries the engines,
+and [components.md](components.md) which carries which component.
+
+## Components by layer
+
+Each layer depends only on the ones below it. A link leads to the usage
+page of the component's area; [components/](components/README.md) lists
+the areas.
+
+**Base**, layer 0:
+
+- [`secret`](components/secrets.md#secret): a credential that prints as
+  its name, never its value.
+- [`shown`](components/secrets.md#shown): text written so a terminal shows
+  what it is.
+- [`clock`](components/time.md#clock), [`rand`](components/time.md#rand),
+  [`port`](components/time.md#port): the time, random bytes and the
+  port macro, all handed in.
+- [`backoff`](components/time.md#backoff): waits that double, a breaker,
+  a token bucket.
+- [`calendar`](components/time.md#calendar): the Gregorian calendar as
+  numbers.
+- [`ip`](components/http.md#ip), [`idna`](components/http.md#idna):
+  addresses and domain names read one way.
+- [`glob`](components/text.md#glob), [`named`](components/text.md#named),
+  [`lines`](components/text.md#lines): globs, closed sets of names, places
+  in a text.
+- [`cbor`](components/formats.md#cbor), [`units`](components/formats.md#units),
+  [`bytes`](components/formats.md#bytes): CBOR, sizes, binary fields.
+- [`slack`](components/services.md#chat): Slack's address and error codes.
+
+**Values**, layer 1:
+
+- [`http`](components/http.md#http), [`url`](components/http.md#url),
+  [`sse`](components/http.md#sse), [`socket`](components/http.md#socket):
+  requests, URLs, events and connections as values and ports.
+- [`crypto`](components/crypto.md#crypto) and three adapters: signatures,
+  keys, JWS, X.509, password hashes.
+- [`json`](components/formats.md#json), [`yaml`](components/formats.md#yaml),
+  [`xml`](components/formats.md#xml), [`csv`](components/formats.md#csv),
+  [`gitconfig`](components/formats.md#gitconfig),
+  [`schema`](components/formats.md#schema),
+  [`codegen`](components/formats.md#codegen): formats read with spans and
+  edited in place.
+- [`locale`](components/text.md#locale): language tags and the best
+  match.
+- [`schedule`](components/time.md#schedule): cron and quiet hours in a
+  time zone.
+- [`ident`](components/money.md#ident): IBAN, VAT, phone and more.
+- [`version`](components/code.md#version): versions read and ordered.
+- [`problem`](components/observing.md#problem),
+  [`trace`](components/observing.md#trace): errors that explain, and
+  OpenTelemetry.
+
+**Engines**, layer 2:
+
+- [`redact`](components/secrets.md#redact): credentials out of text, JSON
+  and streams.
+- [`webhook`](components/webhooks.md#webhook),
+  [`signature`](components/webhooks.md#signature): deliveries verified,
+  messages signed.
+- [`token`](components/crypto.md#token),
+  [`webauthn`](components/crypto.md#webauthn),
+  [`webpush`](components/crypto.md#webpush): signed tokens, passkeys, push.
+- [`statement`](components/money.md#statement): bank statements in one
+  model.
+- [`messageformat`](components/text.md#messageformat),
+  [`markdown`](components/text.md#markdown): translated messages, and
+  Markdown with spans.
+- [`config`](components/formats.md#config): `.env`, INI and TOML edited
+  in place.
+- [`feed`](components/web.md#feed), [`crawl`](components/web.md#crawl),
+  [`jsonld`](components/web.md#jsonld), [`hls`](components/web.md#hls):
+  the web read within bounds.
+- [`oauth`](components/services.md#oauth), [`aws`](components/services.md#aws),
+  [`llm`](components/services.md#llm), [`mail`](components/services.md#mail),
+  [`gateway`](components/services.md#gateway),
+  [`forge`](components/services.md#forge),
+  [`registry`](components/services.md#registry),
+  [`oci`](components/services.md#oci): services as requests and answers.
+- [`facts`](components/code.md#facts),
+  [`codeowners`](components/code.md#codeowners),
+  [`ci`](components/code.md#ci): source code, owners and CI.
+
+**Edges**, layer 3:
+
+- [`egress`](components/egress.md#egress) and its adapters: where a
+  request may go.
+- [`pace`](components/egress.md#pace): how fast and how many.
+- [`store`](components/storage.md#store),
+  [`files`](components/storage.md#files) and their backends: state.
+- [`activitypub`](components/web.md#activitypub): an inbox and its
+  deliveries.
+- [`chat`](components/services.md#chat): one post to any chat.
+- [`native`](components/egress.md#native),
+  [`trace-grpc`](components/observing.md#trace): what native hosts share.
+
+**Proof**, layer 4:
+
+- [`testkit`](components/testing.md#testkit): fakes and conformance
+  suites.
+- [`cassette`](components/testing.md#cassette): recorded exchanges,
+  replayed.
+- [`doctor`](components/observing.md#doctor): a report of checks.
+
+## Moth
+
+[Moth](moth/README.md) is a framework built from the components: one
+application on any host.
+
+- [Getting started](moth/getting-started.md) and
+  [hosts](moth/hosts.md): tokio, Workers, Spin, Fastly and Lambda.
+- [Routing and handlers](moth/routing.md), [auth](moth/auth.md),
+  [queues](moth/queues.md), [workflows](moth/workflows.md),
+  [SQL](moth/sql.md), [events and sockets](moth/streams.md).
+- [Contracts and clients](moth/contracts.md),
+  [commands](moth/commands.md), [observing](moth/observing.md),
+  [testing](moth/testing.md).
+
+## Guides and notes
+
+- [guides/ci-baseline.md](guides/ci-baseline.md): the CI baseline for a
+  project that builds on Lunarlight.
+- [guides/release-train.md](guides/release-train.md): the release train,
+  which cuts a release from the newest green commit, for Lunarlight and
+  for a project that calls the kit.
+- [webhook-vendors.md](webhook-vendors.md): how each vendor proves that a
+  delivery is its own.
+- [nativephp.md](nativephp.md): whether a NativePHP application can load
+  `ext-lunarlight`.
 - [layout.md](layout.md): where each crate, binding, package and tool
   lives in the repository.
-- [vectors/README.md](../vectors/README.md): the shared test vectors, the
-  contract every implementation passes.
 
 ## The specification
 
-[SPEC.md](../SPEC.md) holds the whole and links each layer's page:
+[SPEC.md](../SPEC.md) holds the design, its layers and its rules, and
+links each layer's page:
 
 | Page | What it describes |
 |---|---|
@@ -34,23 +165,20 @@
 | [moth.md](spec/moth.md) | Moth, the framework above the kit |
 | [moth-hosts.md](spec/moth-hosts.md) | Moth's hosts |
 
+[vectors/README.md](../vectors/README.md) is the contract every
+implementation passes.
+
 ## Decisions
 
 [adr/README.md](adr/README.md) indexes the Architecture Decision Records:
 each decision where a reasonable engineer could have chosen otherwise,
 with the alternatives and why they lost.
 
-## Guides and notes
-
-- [guides/ci-baseline.md](guides/ci-baseline.md): the CI baseline for a
-  project that builds on Lunarlight.
-- [guides/release-train.md](guides/release-train.md): the release train,
-  which cuts a release from the newest green commit, for Lunarlight and
-  for a project that calls the kit.
-- [webhook-vendors.md](webhook-vendors.md): how each vendor proves that a
-  delivery is its own.
-- [nativephp.md](nativephp.md): whether a NativePHP application can load
-  `ext-lunarlight`.
+Among them: [ADR-0012](adr/0012-moth-a-framework-above-the-kit.md) on Moth,
+[ADR-0013](adr/0013-a-blocking-websocket-in-the-extension.md) on PHP's
+WebSocket, and
+[ADR-0014](adr/0014-the-release-train-is-a-kit-workflow.md) on the
+release train.
 
 ## Brand
 
