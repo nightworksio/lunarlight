@@ -5,8 +5,27 @@
 //! plain text to anyone who answers that they know no TLS. So an address
 //! that says no mode, or that one, is given `sslmode=require`, which the
 //! host reads in its place: of a setting given twice, the host keeps the
-//! last. A URL's query is read as the host reads it, each key and value
-//! percent-decoded, so `sslmode=pr%65fer` is `prefer` here too.
+//! last.
+//!
+//! An address is judged as the host reads it, quirks and all, since a
+//! setting this side reads that the host does not, or one the host reads
+//! that this side does not, would leave the connection in plain text:
+//!
+//! - A URL's login runs to its first `@`, wherever it is, and its query
+//!   begins at the first `?` after that. Each key and value of the query
+//!   is percent-decoded, so `sslmode=pr%65fer` is `prefer` here too.
+//! - Pairs end at a key that is empty, as at a lone `=`: the host reads no
+//!   further, so a setting is written after the last pair it reads, not
+//!   after the end of the address.
+//! - A backslash takes the character after it as it is, and one at the end
+//!   of the address takes none, so it is left out where a setting is
+//!   written after it, which it would otherwise take into its value.
+//! - A value out of quotes that is empty is refused, as is a quote that is
+//!   not closed.
+//!
+//! An address the host refuses is given back as it is, for the host to
+//! refuse: a setting written after it could make it one the host reads,
+//! with that setting taken into another's value.
 //!
 //! A connect timeout and a statement timeout are written into it the same
 //! way, after what it says, where the caller gives them, as the host takes
@@ -17,10 +36,13 @@ use lunarlight_http::percent;
 /// `address` with `sslmode=require` after it, where it says no `sslmode`
 /// or says `prefer`.
 pub(crate) fn secured(address: &str) -> String {
-    if last(address, "sslmode").is_some_and(|mode| mode != "prefer") {
+    let Some(read) = Read::of(address) else {
+        return address.to_owned();
+    };
+    if read.last("sslmode").is_some_and(|mode| mode != "prefer") {
         return address.to_owned();
     }
-    appended(address, &[("sslmode", "require".to_owned())])
+    read.appended(&[("sslmode", "require".to_owned())])
 }
 
 /// `address` with a connect timeout of `connect_seconds` and a statement
@@ -34,61 +56,78 @@ pub(crate) fn secured(address: &str) -> String {
 /// so a `statement_timeout` among them is set after this one, and every
 /// other option is kept.
 pub(crate) fn within(address: &str, connect_seconds: u128, statement_millis: u128) -> String {
+    let Some(read) = Read::of(address) else {
+        return address.to_owned();
+    };
     let mut settings = Vec::new();
-    if last(address, "connect_timeout").is_none() {
+    if read.last("connect_timeout").is_none() {
         settings.push(("connect_timeout", connect_seconds.to_string()));
     }
     let statement = format!("-c statement_timeout={statement_millis}");
-    let options = match last(address, "options") {
+    let options = match read.last("options") {
         Some(own) => format!("{statement} {own}"),
         None => statement,
     };
     settings.push(("options", options));
-    appended(address, &settings)
+    read.appended(&settings)
 }
 
-/// Whether `address` is a URL, and not `key=value` pairs.
-fn is_url(address: &str) -> bool {
-    ["postgres://", "postgresql://"]
-        .iter()
-        .any(|scheme| address.starts_with(scheme))
+/// An address as the host reads it.
+struct Read<'a> {
+    /// Whether it is a URL, and not `key=value` pairs.
+    url: bool,
+    /// Each setting it gives, key and value, in the order it gives them.
+    settings: Vec<(String, String)>,
+    /// What of it the host reads, after which a setting is written.
+    text: &'a str,
 }
 
-/// The last value `address` gives `key`, as the host reads it: of a
-/// setting given twice, the host keeps the last.
-fn last(address: &str, key: &str) -> Option<String> {
-    if is_url(address) {
-        url_last(address, key)
-    } else {
-        pairs_last(address, key)
+impl<'a> Read<'a> {
+    /// `address` as the host reads it, or none where the host refuses it
+    /// for its form.
+    fn of(address: &'a str) -> Option<Self> {
+        if scheme_stripped(address).is_some() {
+            url(address)
+        } else {
+            pairs(address)
+        }
     }
-}
 
-/// `address` with each of `settings` after it, written as the address
-/// writes its own: in a URL's query, each value percent-encoded, or as
-/// pairs, each value in quotes with a backslash before a quote and a
-/// backslash in it.
-fn appended(address: &str, settings: &[(&str, String)]) -> String {
-    if is_url(address) {
-        let joined = match address.split_once('?') {
-            None => "?",
-            Some((_, query)) if query.is_empty() || query.ends_with('&') => "",
-            Some(_) => "&",
-        };
-        let written: Vec<String> = settings
+    /// The last value the address gives `key`: of a setting given twice,
+    /// the host keeps the last.
+    fn last(&self, key: &str) -> Option<&str> {
+        self.settings
             .iter()
-            .map(|(key, value)| {
-                let value = percent::encode(value.as_bytes(), percent::Kept::UNRESERVED);
-                format!("{key}={value}")
-            })
-            .collect();
-        format!("{address}{joined}{}", written.join("&"))
-    } else {
-        let written: Vec<String> = settings
-            .iter()
-            .map(|(key, value)| format!(" {key}={}", quoted(value)))
-            .collect();
-        format!("{address}{}", written.concat())
+            .rfind(|(named, _)| named == key)
+            .map(|(_, value)| value.as_str())
+    }
+
+    /// The address with each of `settings` after what the host reads of
+    /// it, written as the address writes its own: in a URL's query, each
+    /// value percent-encoded, or as pairs, each value in quotes with a
+    /// backslash before a quote and a backslash in it.
+    fn appended(&self, settings: &[(&str, String)]) -> String {
+        if self.url {
+            let joined = match url_query(self.text) {
+                None => "?",
+                Some(query) if query.is_empty() || query.ends_with('&') => "",
+                Some(_) => "&",
+            };
+            let written: Vec<String> = settings
+                .iter()
+                .map(|(key, value)| {
+                    let value = percent::encode(value.as_bytes(), percent::Kept::UNRESERVED);
+                    format!("{key}={value}")
+                })
+                .collect();
+            format!("{}{joined}{}", self.text, written.join("&"))
+        } else {
+            let written: Vec<String> = settings
+                .iter()
+                .map(|(key, value)| format!(" {key}={}", quoted(value)))
+                .collect();
+            format!("{}{}", self.text, written.concat())
+        }
     }
 }
 
@@ -113,16 +152,46 @@ fn quoted(value: &str) -> String {
     written
 }
 
-/// The last `key` the query of the URL `address` sets, its key and its
-/// value percent-decoded as the host's driver decodes them. A value that
-/// decodes to no UTF-8 is none: the host refuses the address it is in.
-fn url_last(address: &str, key: &str) -> Option<String> {
-    let (_, query) = address.split_once('?')?;
-    query
-        .split('&')
-        .filter_map(|pair| pair.split_once('='))
-        .rfind(|(named, _)| decoded(named).as_deref() == Some(key))
-        .and_then(|(_, value)| decoded(value))
+/// What follows the scheme of the URL `address`, or none where it is no
+/// URL the host reads as one.
+fn scheme_stripped(address: &str) -> Option<&str> {
+    ["postgres://", "postgresql://"]
+        .iter()
+        .find_map(|scheme| address.strip_prefix(scheme))
+}
+
+/// The query of the URL `address`, as the host finds it: its login runs
+/// to the first `@`, wherever that is, so a `?` before it is the login's,
+/// and the query begins at the first `?` after it.
+fn url_query(address: &str) -> Option<&str> {
+    let rest = scheme_stripped(address)?;
+    let rest = rest.split_once('@').map_or(rest, |(_, after)| after);
+    rest.split_once('?').map(|(_, query)| query)
+}
+
+/// The URL `address` as the host reads it: each key of its query runs to
+/// the next `=` and its value to the next `&`, each percent-decoded. A key
+/// with no `=` after it, or a key or a value that decodes to no UTF-8, is
+/// refused. A `host` is decoded by rules of its own, and as no `host` is
+/// asked for here, it is not read.
+fn url(address: &str) -> Option<Read<'_>> {
+    let mut settings = Vec::new();
+    let mut rest = url_query(address).unwrap_or("");
+    while !rest.is_empty() {
+        let (key, after) = rest.split_once('=')?;
+        let (value, after) = after.split_once('&').unwrap_or((after, ""));
+        let key = decoded(key)?;
+        if key != "host" {
+            let value = decoded(value)?;
+            settings.push((key, value));
+        }
+        rest = after;
+    }
+    Some(Read {
+        url: true,
+        settings,
+        text: address,
+    })
 }
 
 /// `text` with its percent-escapes read, or none where what they write is
@@ -131,47 +200,67 @@ fn decoded(text: &str) -> Option<String> {
     String::from_utf8(percent::decode(text)).ok()
 }
 
-/// The last value the `key=value` pairs of `address` give `key`, or none
-/// where they cannot be read, which the host refuses.
-fn pairs_last(address: &str, wanted: &str) -> Option<String> {
+/// The `key=value` pairs of `address` as the host reads them: up to the
+/// first key that is empty, which ends them, each key running to a space
+/// or an `=`. A key with no `=` after it, or a value that cannot be read,
+/// is refused.
+fn pairs(address: &str) -> Option<Read<'_>> {
+    let mut settings = Vec::new();
+    let mut text = "";
     let mut rest = address;
-    let mut found = None;
     loop {
         rest = rest.trim_start();
-        if rest.is_empty() {
-            return found;
-        }
         let end = rest.find(|char: char| char == '=' || char.is_whitespace());
         let (key, after) = rest.split_at(end.unwrap_or(rest.len()));
-        let after = after.trim_start().strip_prefix('=')?.trim_start();
-        let (value, after) = value(after)?;
-        if key == wanted {
-            found = Some(value);
+        if key.is_empty() {
+            return Some(Read {
+                url: false,
+                settings,
+                text,
+            });
         }
+        let after = after.trim_start().strip_prefix('=')?.trim_start();
+        let (value, after, dangling) = value(after)?;
+        settings.push((key.to_owned(), value));
+        let through = address.strip_suffix(after).unwrap_or(address);
+        text = if dangling {
+            through.strip_suffix('\\').unwrap_or(through)
+        } else {
+            through
+        };
         rest = after;
     }
 }
 
-/// The value that `text` begins with, and what follows it: one in quotes,
-/// or one that ends where space begins, in either of which a backslash
-/// takes the character after it as it is.
-fn value(text: &str) -> Option<(String, &str)> {
+/// The value that `text` begins with, what follows it, and whether it
+/// ends in a backslash that takes no character, at the end of `text`.
+///
+/// A value is one in quotes, or one that ends where space begins, in
+/// either of which a backslash takes the character after it as it is. One
+/// in quotes that is not closed, or one out of them that is empty, cannot
+/// be read.
+fn value(text: &str) -> Option<(String, &str, bool)> {
     let (quoted, mut chars) = match text.strip_prefix('\'') {
         Some(inside) => (true, inside.chars()),
         None => (false, text.chars()),
     };
     let mut value = String::new();
-    loop {
+    let (after, dangling) = loop {
         let before = chars.as_str();
         match chars.next() {
             None if quoted => return None,
-            None => return Some((value, "")),
-            Some('\'') if quoted => return Some((value, chars.as_str())),
-            Some(char) if !quoted && char.is_whitespace() => return Some((value, before)),
-            Some('\\') => value.push(chars.next()?),
+            None => break ("", false),
+            Some('\'') if quoted => return Some((value, chars.as_str(), false)),
+            Some(char) if !quoted && char.is_whitespace() => break (before, false),
+            Some('\\') => match chars.next() {
+                Some(char) => value.push(char),
+                None if quoted => return None,
+                None => break ("", true),
+            },
             Some(char) => value.push(char),
         }
-    }
+    };
+    (!value.is_empty()).then_some((value, after, dangling))
 }
 
 #[cfg(test)]
@@ -227,9 +316,15 @@ mod tests {
                 "postgres://db.example/n?ssl%6Dode=prefer",
                 "postgres://db.example/n?ssl%6Dode=prefer&sslmode=require",
             ),
+            // A URL's login runs to its first `@`, and its query begins
+            // after that.
             (
-                "postgres://db.example/n?sslmode=disable&sslmode=%FF",
-                "postgres://db.example/n?sslmode=disable&sslmode=%FF&sslmode=require",
+                "postgres://ada:pa?ss@db.example/n",
+                "postgres://ada:pa?ss@db.example/n?sslmode=require",
+            ),
+            (
+                "postgres://db.example/n?application_name=a@b&sslmode=disable",
+                "postgres://db.example/n?application_name=a@b&sslmode=disable?sslmode=require",
             ),
         ] {
             assert_eq!(secured(address), secured_as, "{address}");
@@ -250,23 +345,98 @@ mod tests {
             "host=db.example password=it's sslmode=disable",
             "postgres://db.example/n?ssl%6dode=disabl%65",
             "postgres://db.example/n?sslmode=%72equire",
+            "postgres://ada@db.example/n?sslmode=disable",
+            "postgres://ada:a@b@db.example/n?sslmode=disable",
+            "postgres://db.example/n?a=@b?sslmode=disable",
+            // A value in quotes may be empty.
+            "host=db.example password='' sslmode=disable",
+            // The pairs end at an empty key, so what follows it is not read.
+            "host=db.example sslmode=disable = sslmode=prefer",
         ] {
             assert_eq!(secured(address), address, "{address}");
         }
     }
 
     #[test]
-    fn pairs_that_cannot_be_read_are_held_to_tls() {
+    fn an_address_the_host_refuses_is_given_back_for_it_to_refuse() {
         for address in [
             "host",
             "host=db.example password='unclosed",
-            "host=\\",
             "sslmode='disable",
+            "host=db.example password='a\\",
+            "host=db.example password='a\\'",
+            // A value out of quotes is not empty, and a backslash that
+            // takes nothing adds nothing to it. Written after it, a
+            // setting would be taken into its value.
+            "host=db.example password=",
+            "host=db.example password= ",
+            "host=db.example password=\\",
+            "host=\\",
+            // A key with no `=` after it, or that decodes to no UTF-8, and
+            // a value that decodes to none.
+            "postgres://db.example/n?sslmode",
+            "postgres://db.example/n?a=1&sslmode",
+            "postgres://db.example/n?sslmode=%FF",
+            "postgres://db.example/n?ssl%FFmode=disable",
+            "postgres://db.example/n?sslmode=disable&sslmode=%FF",
         ] {
-            assert_eq!(pairs_last(address, "sslmode"), None, "{address}");
-            assert_eq!(secured(address), format!("{address} sslmode=require"));
+            assert!(Read::of(address).is_none(), "{address}");
+            assert_eq!(secured(address), address);
+            assert_eq!(within(address, 10, 500), address);
         }
     }
+
+    #[test]
+    fn a_backslash_that_ends_the_address_takes_nothing() {
+        for (address, secured_as) in [
+            (
+                "host=db.example password=a\\",
+                "host=db.example password=a sslmode=require",
+            ),
+            (
+                "host=db.example password=a\\\\",
+                "host=db.example password=a\\\\ sslmode=require",
+            ),
+            (
+                "password=a\\ sslmode=disable",
+                "password=a\\ sslmode=disable sslmode=require",
+            ),
+        ] {
+            assert_eq!(secured(address), secured_as, "{address}");
+        }
+        let read = Read::of("host=db.example password=a\\").unwrap();
+        assert_eq!(read.last("password"), Some("a"));
+        assert_eq!(read.text, "host=db.example password=a");
+        let read = Read::of("password=a\\\\").unwrap();
+        assert_eq!(read.last("password"), Some("a\\"));
+        let read = Read::of("password=a\\ sslmode=disable").unwrap();
+        assert_eq!(read.last("password"), Some("a sslmode=disable"));
+        assert_eq!(read.last("sslmode"), None);
+    }
+
+    #[test]
+    fn pairs_end_at_an_empty_key_and_a_setting_is_written_where_they_end() {
+        for (address, secured_as) in [
+            (
+                "host=db.example =x sslmode=disable",
+                "host=db.example sslmode=require",
+            ),
+            ("= sslmode=disable", " sslmode=require"),
+            (
+                "host='db.example'=x sslmode=disable",
+                "host='db.example' sslmode=require",
+            ),
+            ("host=db.example   ", "host=db.example sslmode=require"),
+            ("   ", " sslmode=require"),
+        ] {
+            assert_eq!(secured(address), secured_as, "{address}");
+        }
+        assert_eq!(
+            within("host=db.example =x connect_timeout=3", 10, 500),
+            "host=db.example connect_timeout=10 options='-c statement_timeout=500'",
+        );
+    }
+
     #[test]
     fn an_address_is_given_the_timeouts_it_does_not_set_itself() {
         for (address, within_as) in [
@@ -324,10 +494,13 @@ mod tests {
             "back\\slash",
             "\u{e9}t\u{e9}",
         ] {
-            let url = appended("postgres://db.example/n", &[("options", value.to_owned())]);
-            assert_eq!(last(&url, "options").as_deref(), Some(value), "{url}");
-            let pairs = appended("host=db.example", &[("options", value.to_owned())]);
-            assert_eq!(last(&pairs, "options").as_deref(), Some(value), "{pairs}");
+            for address in ["postgres://db.example/n", "host=db.example"] {
+                let written = Read::of(address)
+                    .unwrap()
+                    .appended(&[("options", value.to_owned())]);
+                let read = Read::of(&written).unwrap();
+                assert_eq!(read.last("options"), Some(value), "{written}");
+            }
         }
         assert_eq!(quoted("require"), "require");
         assert_eq!(quoted("a b"), "'a b'");
