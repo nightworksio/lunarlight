@@ -23,6 +23,29 @@ times on a wall clock: it takes a `Gap`, which is either the jump above
 or RFC 5545's reading of a skipped time, moved on by the gap's length,
 which a calendar's events keep their length by.
 
+A job set for half past two runs at the jump on the night it is
+skipped, and once on the night it is repeated:
+
+```rust
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use lunarlight_schedule::{Cron, Schedule};
+
+let zone = TimeZone::get("Europe/Amsterdam")?;
+let nightly = Schedule::new(Cron::parse("30 2 * * *")?, zone);
+
+// On 29 March 2026 the clocks go from two to three, at 01:00 UTC.
+let spring: Timestamp = "2026-03-28T12:00:00Z".parse()?;
+assert_eq!(nightly.next_after(spring), Some("2026-03-29T01:00:00Z".parse()?));
+
+// On 25 October they go from three back to two: the first half past two.
+let autumn: Timestamp = "2026-10-24T12:00:00Z".parse()?;
+let times: Vec<Timestamp> = nightly.fires(autumn).take(2).collect();
+let expected: [Timestamp; 2] =
+    ["2026-10-25T00:30:00Z".parse()?, "2026-10-26T01:30:00Z".parse()?];
+assert_eq!(times, expected);
+```
+
 What is here:
 
 - `Cron`: a five-field expression, or `@hourly`, `@daily`, `@weekly`
