@@ -12,6 +12,7 @@ import { queried } from '@nightworksio/lunarlight-forge/family/ask';
 import { type End, pageSize } from '@nightworksio/lunarlight-forge/family/listing';
 import {
     type Members,
+    beforeLast,
     flag,
     items,
     listed,
@@ -154,9 +155,8 @@ function searched(
 function lab(node: Node): Located<Detailed> {
     const references = maybe(members(node), 'references');
     const full = references === undefined ? undefined : maybeText(members(references), 'full');
-    const bang = full === undefined ? -1 : full.lastIndexOf('!');
     const item = Detailed.read('gitlab', node);
-    const path = full === undefined || bang < 0 ? undefined : full.slice(0, bang);
+    const path = full === undefined ? undefined : beforeLast(full, '!');
     return new Located(path, item.repositoryId(), item);
 }
 

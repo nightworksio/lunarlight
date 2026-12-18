@@ -10,6 +10,7 @@ import {
     type Repository,
 } from '@nightworksio/lunarlight-forge';
 import { numbered, queried } from '@nightworksio/lunarlight-forge/family/ask';
+import { HEADS } from '@nightworksio/lunarlight-forge/family/files';
 import { pageSize } from '@nightworksio/lunarlight-forge/family/listing';
 import {
     type Members,
@@ -17,6 +18,7 @@ import {
     flag,
     items,
     listed,
+    malformed,
     maybe,
     maybeText,
     members,
@@ -280,7 +282,11 @@ function pullPush(node: Node): PushRecord | undefined {
     if (entry.kind !== PULL_PUSH) {
         return undefined;
     }
-    const pushed = members(root(entry.body ?? ''));
+    // A push names what it pushed in its body, as JSON.
+    if (entry.body === undefined) {
+        throw malformed();
+    }
+    const pushed = members(root(entry.body));
     const forced = flag(pushed, 'is_force_push');
     const commits = listed(pushed, 'commit_ids').map(textIn);
     const before = forced ? commits[0] : undefined;
@@ -340,7 +346,7 @@ export function pushes(repository: Repository, pull: Detailed): Listing<PushReco
                 throw new ForgeError('missing');
             }
             const head = api.repository(path);
-            const reference = queried(`refs/heads/${branch}`);
+            const reference = queried(HEADS.concat(branch));
             const tail = `/activity?ref=${reference}&direction=desc&per_page=${size}`;
             return new Listing(api, head.url() + tail, pushesOn);
         }

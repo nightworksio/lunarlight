@@ -121,9 +121,10 @@ const MUTATIONS = 'query { __type(name: "Mutation") { fields { name } } }';
 function takes(node: Node, name: string): boolean {
     const typing = maybe(members(node), '__type');
     const fields = typing === undefined ? undefined : maybe(members(typing), 'fields');
-    const names =
-        fields === undefined ? [] : items(fields).map((field) => text(members(field), 'name'));
-    return names.includes(name);
+    if (fields === undefined) {
+        return false;
+    }
+    return items(fields).some((field) => text(members(field), 'name') === name);
 }
 
 /**
