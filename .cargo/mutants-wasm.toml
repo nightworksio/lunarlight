@@ -82,6 +82,23 @@ files = [
     "crates/lunarlight-files-r2/src/binding.rs",
 ]
 
+# The llm port through Spin's LLM interface, whose models a fake
+# `remote_http` server answers.
+[[crate]]
+package = "lunarlight-llm-spin"
+tests = "spin"
+files = [
+    "crates/lunarlight-llm-spin/src/spin.rs",
+]
+
+# The llm port through a Worker's Workers AI binding.
+[[crate]]
+package = "lunarlight-llm-workers"
+tests = "workerd"
+files = [
+    "crates/lunarlight-llm-workers/src/binding.rs",
+]
+
 # Moth served by a Spin component, and the host it reaches through Spin.
 [[crate]]
 package = "lunarlight-moth-spin"
