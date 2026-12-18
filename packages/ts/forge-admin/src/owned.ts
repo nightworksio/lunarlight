@@ -16,7 +16,6 @@ import { type Page, pageSize, sizedBy } from '@nightworksio/lunarlight-forge/fam
 import {
     type Members,
     items,
-    malformed,
     maybe,
     members,
     needed,
@@ -134,10 +133,7 @@ function valuesIn(found: Members): readonly string[] {
     if (value.kind === 'string') {
         return [textIn(value)];
     }
-    if (value.kind === 'array') {
-        return items(value).map(textIn);
-    }
-    throw malformed();
+    return items(value).map(textIn);
 }
 
 /** The repositories' properties one page of GitHub's lists, and how many. */

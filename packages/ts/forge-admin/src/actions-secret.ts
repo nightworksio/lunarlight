@@ -163,7 +163,8 @@ export class Putting implements Flow<undefined> {
     readonly #acting: Acting;
     readonly #first: HttpRequest;
     readonly #then: HttpRequest | undefined;
-    #second = false;
+    /** Whether `then` was sent, which `start` sets as every run begins. */
+    #second!: boolean;
 
     /**
      * The flow that sends `first`, and `then` where the forge answers `first` with `404`.
@@ -287,19 +288,22 @@ export function putSealedSecret(
 export function putSecret(repository: Repository, name: string, value: Secret): Putting {
     const forge = repository.forge();
     const held = value.expose();
-    if (forge === 'github') {
-        throw new ForgeError('unsupported');
+    switch (forge) {
+        case 'github':
+            throw new ForgeError('unsupported');
+        case 'forgejo':
+            return new Putting(
+                forge,
+                sealed(repository, 'PUT', secretAt(name), { data: held }),
+                undefined,
+            );
+        case 'gitlab': {
+            const kept = new VariableOptions().masked().raw();
+            const replaced = kept.flagging(forge, { value: held });
+            const made = kept.flagging(forge, { key: name, value: held });
+            const first = sealed(repository, 'PUT', variableAt(repository, name), replaced);
+            const then = sealed(repository, 'POST', variablesAt(repository), made);
+            return new Putting(forge, first, then);
+        }
     }
-    if (forge === 'forgejo') {
-        return new Putting(
-            forge,
-            sealed(repository, 'PUT', secretAt(name), { data: held }),
-            undefined,
-        );
-    }
-    const kept = new VariableOptions().masked().raw();
-    const replaced = kept.flagging(forge, { value: held });
-    const made = kept.flagging(forge, { key: name, value: held });
-    const first = sealed(repository, 'PUT', variableAt(repository, name), replaced);
-    return new Putting(forge, first, sealed(repository, 'POST', variablesAt(repository), made));
 }

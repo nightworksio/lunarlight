@@ -12,6 +12,7 @@ import {
     ownAccess,
     permission,
     putSecret,
+    secretKey,
     teams,
 } from '../src/index.ts';
 
@@ -52,6 +53,15 @@ describe('a flow of this family', () => {
             }),
         );
         expect(listed?.items().map((team) => team.slug())).toEqual(['a']);
+    });
+});
+
+describe("a repository's secret key", () => {
+    test('is handed out as a copy: what a caller changes in it is not the key', async () => {
+        const body = '{"key_id": "1", "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}';
+        const key = await answered(secretKey(Api.github().repository('acme/app')), body);
+        key?.key().fill(9);
+        expect(key?.key()[1]).toBe(1);
     });
 });
 
