@@ -245,6 +245,9 @@ mod tests {
             "host=localhost sslmode=disable",
             "host=db.example sslmode='require' password='a b\\'c'",
             "host=db.example password=a\\ b sslmode=require",
+            // A quote inside a value that does not open with one is a
+            // character of it.
+            "host=db.example password=it's sslmode=disable",
             "postgres://db.example/n?ssl%6dode=disabl%65",
             "postgres://db.example/n?sslmode=%72equire",
         ] {
@@ -254,7 +257,12 @@ mod tests {
 
     #[test]
     fn pairs_that_cannot_be_read_are_held_to_tls() {
-        for address in ["host", "host=db.example password='unclosed", "host=\\"] {
+        for address in [
+            "host",
+            "host=db.example password='unclosed",
+            "host=\\",
+            "sslmode='disable",
+        ] {
             assert_eq!(pairs_last(address, "sslmode"), None, "{address}");
             assert_eq!(secured(address), format!("{address} sslmode=require"));
         }

@@ -548,6 +548,10 @@ fn nothing_shows_a_value() {
     );
     assert!(!shown.contains("correct horse"), "{shown}");
     assert!(shown.contains("40001"), "{shown}");
+    assert_eq!(
+        format!("{:?}", SpinPostgresSql::new(Scripted::empty())),
+        "SpinPostgresSql { .. }"
+    );
     let redacted = lunarlight_secret::REDACTED;
     for (held, shown) in [
         (Held::Null, "Null".to_owned()),

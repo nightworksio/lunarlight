@@ -11,7 +11,7 @@ mod component {
     use lunarlight_rand::SystemRandom;
     use lunarlight_secret::Secret;
     use lunarlight_store::{
-        Answer, FailedKind, Kv, Sql, Stamped, Statement, StoreError, Value, Versionstamp,
+        Answer, FailedKind, Kv, Said, Sql, Stamped, Statement, StoreError, Value, Versionstamp,
     };
     use lunarlight_store_spin::{
         Bucket, Spin, SpinKv, SpinPostgres, SpinPostgresSql, SpinSql, SpinSqlite,
@@ -121,7 +121,7 @@ mod component {
         }
         let not_given = SpinSql::new(SpinSqlite::new("lunarlight-not-given"), BUSY);
         let refused = refused(&not_given, "a database the component is not given").await;
-        sql_suites(&sql, refused).await
+        sql_suites(&sql, [refused]).await
     }
 
     /// Of the Postgres server at the address the environment holds: without
@@ -139,7 +139,66 @@ mod component {
         let elsewhere = Secret::new("postgres://lunarlight-not-given.invalid/postgres".to_owned());
         let not_given = SpinPostgresSql::new(SpinPostgres::new(&elsewhere));
         let refused = refused(&not_given, "an address the component is not given").await;
-        sql_suites(&sql, refused).await
+        let read = read_as_given(&sql).await;
+        let reported = reported_by_name(&sql).await;
+        sql_suites(&sql, [refused, read, reported]).await
+    }
+
+    /// Whether a `smallint` is read as an integer, and a `name`, which the
+    /// host hands over as its bytes alone, as text.
+    async fn read_as_given<S: Sql>(sql: &S) -> Result<(), String> {
+        let read = Statement::query("SELECT 7::smallint, 'lunarlight'::name", vec![]);
+        let answers = sql
+            .transaction(vec![read])
+            .await
+            .map_err(|error| format!("a smallint and a name were not read: {error}"))?;
+        let values: Vec<Value> = answers
+            .into_iter()
+            .flat_map(|answer| answer.rows)
+            .flatten()
+            .collect();
+        if values == [Value::Integer(7), Value::Text("lunarlight".to_owned())] {
+            Ok(())
+        } else {
+            Err(format!("a smallint and a name were read as {values:?}"))
+        }
+    }
+
+    /// Whether the constraint and the hint a server's error names are each
+    /// kept by its own name, of the rest the host hands over.
+    async fn reported_by_name<S: Sql>(sql: &S) -> Result<(), String> {
+        let made = "CREATE TEMPORARY TABLE lunarlight_once \
+            (id BIGINT CONSTRAINT lunarlight_once_id UNIQUE)";
+        let twice = "INSERT INTO lunarlight_once (id) VALUES (1), (1)";
+        let ran = sql
+            .transaction(vec![
+                Statement::change(made, vec![]),
+                Statement::change(twice, vec![]),
+            ])
+            .await;
+        let constraint = ran
+            .as_ref()
+            .err()
+            .and_then(StoreError::said)
+            .and_then(Said::constraint);
+        if constraint != Some("lunarlight_once_id") {
+            return Err(format!(
+                "a row twice was not told by its constraint: {ran:?}"
+            ));
+        }
+        let unknown = Statement::query("SELECT lunarlight_none(1)", vec![]);
+        let ran = sql.transaction(vec![unknown]).await;
+        let hint = ran
+            .as_ref()
+            .err()
+            .and_then(StoreError::said)
+            .and_then(Said::hint);
+        if !hint.is_some_and(|hint| hint.expose().contains("explicit type casts")) {
+            return Err(format!(
+                "a function that is not there was not told its hint: {ran:?}"
+            ));
+        }
+        Ok(())
     }
 
     /// What one of the requests that `spin.mjs` sends at once does to `sql`:
@@ -193,17 +252,17 @@ mod component {
     }
 
     /// What failed of the suites of every SQL database and of a key-value
-    /// store kept in a table of one, and of `refused`.
-    async fn sql_suites<S: Sql>(
+    /// store kept in a table of one, and of `checked`.
+    async fn sql_suites<S: Sql, const N: usize>(
         sql: &S,
-        refused: Result<(), String>,
+        checked: [Result<(), String>; N],
     ) -> Result<String, StoreError> {
         let suites = [
             sql_conformance().run(sql).await,
             sql_kv_conformance().run(sql).await,
         ]
         .map(|ran| ran.map_err(|failures| failures.to_string()));
-        Ok(hosted::said(suites.into_iter().chain([refused])))
+        Ok(hosted::said(suites.into_iter().chain(checked)))
     }
 
     wasip2::http::proxy::export!(Component);
