@@ -26,12 +26,13 @@ ISOLATED = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 
 
 def calls() -> dict[str, dict[str, str]]:
-    """Each job of kit.yml that calls a kit workflow, its `uses` and `with`."""
+    """Each job of kit.yml that calls a kit workflow of tiers, its `uses` and
+    `with`. The release train's calls are test_kit_train.py's."""
     text = KIT.read_text()
     found = {}
     for match in re.finditer(r"^  ([a-z-]+):\n((?:    .*\n)+)", text, re.M):
         body = match.group(2)
-        uses = re.search(r"^    uses: \./\.github/workflows/(kit-[a-z]+\.yml)", body, re.M)
+        uses = re.search(r"^    uses: \./\.github/workflows/(kit-(?:rust|ts|php)\.yml)", body, re.M)
         if uses is None:
             continue
         given = dict(re.findall(r"^      ([a-z-]+): (.*)$", body, re.M))
@@ -40,7 +41,8 @@ def calls() -> dict[str, dict[str, str]]:
 
 
 def expected() -> list[str]:
-    block = re.search(r"^          EXPECTED: \|\n((?:            .*\n)+)", KIT.read_text(), re.M)
+    outcomes = KIT.read_text().split("\n  outcomes:\n", 1)[-1]
+    block = re.search(r"^          EXPECTED: \|\n((?:            .*\n)+)", outcomes, re.M)
     if block is None:
         raise AssertionError("kit.yml's outcomes job has no EXPECTED")
     return [line.strip() for line in block.group(1).splitlines()]

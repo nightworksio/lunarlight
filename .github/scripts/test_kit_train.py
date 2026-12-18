@@ -589,6 +589,23 @@ class Workflows(unittest.TestCase):
                 self.assertNotIn("inputs.set-version", job(text, name))
                 self.assertNotIn("ref: ${{ github.sha }}", job(text, name))
 
+    def test_kit_yml_holds_the_train_to_each_history_train_sh_makes(self):
+        text = workflow("kit.yml")
+        usage = re.search(r"usage: train\.sh <([a-z|]+)>", (ROOT / "examples/ci/train.sh").read_text()).group(1)
+        cases = usage.split("|")
+        calls = re.findall(r"(?m)^  (train-[a-z]+):\n(?:    .*\n)*?    uses: \./\.github/workflows/kit-train\.yml", text)
+        self.assertEqual(calls, [f"train-{case}" for case in cases])
+        for case in cases:
+            with self.subTest(case=case):
+                called = job(text, f"train-{case}")
+                self.assertIn(f"        ../prepare.sh\n        ../train.sh {case}\n", called)
+                self.assertIn("      dry-run: true\n", called)
+                self.assertIn("      push-runs: none\n      sweeps: none\n", called)
+        outcomes = job(text, "train-outcomes")
+        self.assertIn(f"    needs: [{', '.join(calls)}]\n", outcomes)
+        expected = re.search(r"EXPECTED: \|\n((?:            .*\n)+)", outcomes).group(1).split("\n")
+        self.assertEqual([line.split()[0] for line in expected if line.strip()], calls)
+
     def test_git_cliff_is_pinned(self):
         tools = json.loads((ROOT / ".github/tools.json").read_text())["tools"]
         self.assertIn("git-cliff", tools)

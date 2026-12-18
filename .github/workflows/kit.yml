@@ -13,6 +13,13 @@
 # outputs say how each tier ended and at which steps; the outcomes job
 # holds those to EXPECTED (kit-outcomes.py).
 #
+# The release train, kit-train.yml, is called the same way over the Rust
+# project with a history of its own laid over it (examples/ci/train.sh), in
+# a dry run with no gate: the first release, a fix, a breaking change, and
+# a test alone, which releases nothing. train-outcomes holds the version
+# each worked out and the files its release would write to what is
+# expected of it.
+#
 # It runs where a change can alter what the kit does: its workflows and
 # actions, the scripts they run, and the projects. test_kit.py holds these
 # paths to every script the kit's workflows and actions name, and EXPECTED
@@ -310,6 +317,105 @@ jobs:
       continue-on-error: true
       typos-isolated: true
       workflows: false
+
+  # The release train's dry runs over the Rust project, each with a
+  # history of its own, which train-outcomes holds to what each must plan.
+  train-first:
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: ./.github/workflows/kit-train.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      working-directory: examples/ci/rust
+      before: |
+        ../prepare.sh
+        ../train.sh first
+      dry-run: true
+      push-runs: none
+      sweeps: none
+      set-version: printf '%s\n' "$VERSION" > VERSION
+
+  train-patch:
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: ./.github/workflows/kit-train.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      working-directory: examples/ci/rust
+      before: |
+        ../prepare.sh
+        ../train.sh patch
+      dry-run: true
+      push-runs: none
+      sweeps: none
+      set-version: printf '%s\n' "$VERSION" > VERSION
+
+  train-minor:
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: ./.github/workflows/kit-train.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      working-directory: examples/ci/rust
+      before: |
+        ../prepare.sh
+        ../train.sh minor
+      dry-run: true
+      push-runs: none
+      sweeps: none
+      set-version: printf '%s\n' "$VERSION" > VERSION
+
+  train-nothing:
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: ./.github/workflows/kit-train.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      working-directory: examples/ci/rust
+      before: |
+        ../prepare.sh
+        ../train.sh nothing
+      dry-run: true
+      push-runs: none
+      sweeps: none
+      set-version: printf '%s\n' "$VERSION" > VERSION
+
+  # What each dry run of the train planned: its version, its tag and how
+  # many files its release would write, against what is expected of it.
+  train-outcomes:
+    needs: [train-first, train-patch, train-minor, train-nothing]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+          EXPECTED: |
+            train-first 0.1.0 v0.1.0 2
+            train-patch 0.1.1 v0.1.1 2
+            train-minor 0.2.0 v0.2.0 2
+            train-nothing - - -
+        shell: python
+        run: |
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          wrong = 0
+          for line in os.environ["EXPECTED"].split("\n"):
+              if not line.strip():
+                  continue
+              call, *wanted = line.split()
+              job = needs.get(call, {})
+              outputs = job.get("outputs") or {}
+              found = [outputs.get(name) or "-" for name in ["version", "planned", "files"]]
+              if job.get("result") != "success" or found != wanted:
+                  print(f"::error::{call} ended {job.get('result')} and planned {' '.join(found)}, and {' '.join(wanted)} is expected")
+                  wrong = 1
+          print(f"{len(needs)} dry runs of the train planned as expected" if not wrong else "")
+          sys.exit(wrong)
 
   # How each tier of each call ended, against what is expected of it.
   outcomes:
