@@ -67,7 +67,7 @@ Nobody has to take it.
 Nothing is published yet. Until 0.1.0, take Rust from git and build the
 rest from a clone; the registry commands work once 0.1.0 is released.
 
-| Language | Now, from source | Once 0.1.0 is published | Page |
+| Language | From source | Once 0.1.0 is published | Page |
 |---|---|---|---|
 | Rust | a git dependency, below | `cargo add lunarlight` | [Rust](.docs/start/rust.md) |
 | PHP | `just ext`, then load the library it prints | `pie install nightworksio/ext-lunarlight` | [PHP](.docs/start/php.md) |
@@ -77,7 +77,7 @@ rest from a clone; the registry commands work once 0.1.0 is released.
 | Python | `just python` | `lunarlight-native` and a package per component | [others](.docs/start/other-languages.md#python) |
 | Go | `just go wasm` | `go get github.com/nightworksio/lunarlight-go` | [others](.docs/start/other-languages.md#go) |
 
-In Rust, now:
+In Rust, from git:
 
 ```toml
 [dependencies]
