@@ -1,0 +1,18 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/link-target-kept-as-written-escapes-its-marks",
+  "input": {
+    "text": "[a](https://x.example/*b*/_c_/~~d~~/e__f?g=1&h) <https://x.example/@i#j>\n\n[r](https://x.example/?q=1&amp;lt;b=2)\n",
+    "profile": {
+      "escape": "backslash",
+      "links": "shown",
+      "targets_as_written": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "a ([https://x.example/\\*b\\*/\\_c\\_/\\~\\~d\\~\\~/e__f?g=1&h](https://x.example/*b*/_c_/~~d~~/e__f?g=1&h)) [https://x.example/@i#j](https://x.example/@i#j)\n\nr ([https://x.example/?q=1\\&lt;b=2](https://x.example/?q=1\\&lt;b=2))",
+      "html": null
+    }
+  }
+}

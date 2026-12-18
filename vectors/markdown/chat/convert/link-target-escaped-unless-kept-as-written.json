@@ -1,0 +1,18 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/link-target-escaped-unless-kept-as-written",
+  "input": {
+    "text": "[a](https://example.org/a_b) <https://example.org/c>\n",
+    "profile": {
+      "escape": "backslash",
+      "links": "shown",
+      "targets_as_written": false
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "a ([https\\:\\/\\/example\\.org\\/a\\_b](https://example.org/a_b)) [https\\:\\/\\/example\\.org\\/c](https://example.org/c)",
+      "html": null
+    }
+  }
+}

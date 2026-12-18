@@ -1,0 +1,18 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/link-target-bracketed-is-as-written-either-way",
+  "input": {
+    "text": "[a](https://example.org/a_b)\n",
+    "profile": {
+      "escape": "backslash",
+      "links": "bracketed",
+      "targets_as_written": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "a (<https://example.org/a_b>)",
+      "html": null
+    }
+  }
+}
