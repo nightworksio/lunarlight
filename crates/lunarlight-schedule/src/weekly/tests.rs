@@ -86,6 +86,11 @@ fn a_set_of_days_says_which_it_holds() {
     );
     assert_eq!(Days::EVERY.iter().count(), 7);
     assert_eq!(Days::of([]), Days::NONE);
+    // A day given twice is among them once, not taken back out.
+    assert_eq!(
+        Days::of([Weekday::Monday, Weekday::Monday]),
+        Days::of([Weekday::Monday])
+    );
 }
 
 #[test]
