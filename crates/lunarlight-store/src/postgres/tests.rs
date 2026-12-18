@@ -168,6 +168,13 @@ fn what_may_quote_a_value_is_not_shown() {
     assert!(!shown.contains("duplicate key"), "{shown}");
     assert!(shown.contains("23505"), "{shown}");
     assert!(shown.contains("notes_pkey"), "{shown}");
+    assert_eq!(
+        format!("{server:?}"),
+        format!(
+            "Reported {{ severity: \"ERROR\", sqlstate: \"23505\", message: {REDACTED:?}, \
+             detail: Some({REDACTED:?}), hint: Some({REDACTED:?}), constraint: Some(\"notes_pkey\") }}"
+        )
+    );
 }
 
 #[test]

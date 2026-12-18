@@ -464,6 +464,11 @@ fn a_dollar_in_a_string_a_name_or_a_comment_of_postgres_is_no_parameter() {
         ("SELECT U&'d\\0061t$1', B'1', X'$2' || $3", 3),
         ("SELECT date'2020-01-01' + $1", 1),
         ("SELECT `$1` || [$2] || $3", 3),
+        // A bracket of Postgres's is a subscript, and quotes nothing.
+        ("SELECT a[$1:$2]", 2),
+        // A quote written twice is one inside the string, where a
+        // backslash still takes the character after it.
+        ("SELECT E'a''b\\'c', $1", 1),
     ] {
         assert_eq!(highest(sql, Dialect::Postgres), parameters, "{sql}");
     }
