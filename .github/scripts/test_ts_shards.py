@@ -10,19 +10,20 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 shards = __import__("ts-shards")
 
-# What a shard may weigh, about as many mutants: at the 41 a minute of the
-# slowest package a runner was seen to test, ical's, and some 15% more
-# mutants than its weight says, a shard of it takes about 70 of the 110
-# minutes its command is given, with its first run of the tests and the
-# type checker's start inside the rest. The packages outgrow it when they
-# grow by about a tenth, and ci.yml's `mutants-shards` grows then.
-MOST = 2500
+# The minutes a shard may cost by RATE. Over the run RATE was measured on,
+# what it foretold of a shard was no less than 0.8 of what the shard took, so
+# a shard of 60 takes no more than some 75 of the 110 minutes its command is
+# given, with its first run of the tests and the type checker's start inside
+# the rest. ci.yml's `mutants-shards` is as many as keep the costliest shard
+# at about 50, and grows when the packages outgrow it.
+MOST = 60
 
 
 def ci_ts_job() -> str:
@@ -51,6 +52,18 @@ class Weight(unittest.TestCase):
     def test_a_string_weighs_once_whatever_it_holds(self):
         self.assertEqual(shards.weight("'if (a === b) { return c; }'"), 1)
         self.assertEqual(shards.weight("'a\\'b'"), 1)
+
+
+class Cost(unittest.TestCase):
+    def test_a_file_costs_its_weight_times_its_package_s_rate(self):
+        source = "if (a) { b(); }\n"
+        self.assertEqual(shards.cost("redact/src/json.ts", source), 2 * shards.RATE["redact"])
+        self.assertEqual(shards.cost("tools/vectors.ts", source), 2 * shards.RATE["tools"])
+        self.assertEqual(shards.cost("new/src/a.ts", source), 2 * shards.UNMEASURED)
+
+    def test_a_package_that_is_measured_by_none_costs_more_than_most(self):
+        measured = sorted(shards.RATE.values())
+        self.assertGreater(shards.UNMEASURED, measured[len(measured) * 3 // 4])
 
 
 class Cut(unittest.TestCase):
@@ -91,6 +104,8 @@ def heaviest(weights: list[int], edges: tuple[int, ...]) -> int:
 class Tree(unittest.TestCase):
     def setUp(self):
         self.root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        # Each file of the tree costs as much as its weight says.
+        self.enterContext(mock.patch.dict(shards.RATE, {"tools": shards.UNMEASURED}))
         for name, text in {"a/src/a.ts": "if (a) { b(); }\n" * 4, "a/src/deep/b.ts": "x === y;\n" * 4,
                            "b/src/c.ts": "'c';\n" * 8, "b/src/d.d.ts": "{\n" * 2, "tools/vectors.ts": "a < b;\n" * 8,
                            "tools/sizes.ts": "if (a) {}\n", "a/test/a.test.ts": "if (a) {}\n",
@@ -126,10 +141,37 @@ class Tree(unittest.TestCase):
         self.assertEqual(self.answer("plan", "3", "gone/src/x.ts:1-1"), "[0]")
         self.assertEqual(self.answer("plan", "3", ""), "[0]")
 
+    def test_a_costly_package_s_files_are_dealt_over_more_shards(self):
+        self.assertEqual([self.answer("files", str(shard), "3") for shard in range(3)],
+                         ["a/src/a.ts,a/src/deep/b.ts", "b/src/c.ts,b/src/d.d.ts", "tools/vectors.ts"])
+        with mock.patch.dict(shards.RATE, {"a": 10, "b": 90, "tools": 10}):
+            self.assertEqual([self.answer("files", str(shard), "3") for shard in range(3)],
+                             ["a/src/a.ts,a/src/deep/b.ts", "b/src/c.ts", "b/src/d.d.ts,tools/vectors.ts"])
+
+    def test_the_rates_are_each_shard_s_minutes_over_its_weight(self):
+        with mock.patch.dict(shards.RATE, {"a": 30, "b": 30, "tools": 30}):
+            self.assertEqual(json.loads(self.answer("rates", "3", "12,5,4")), {"a": 1000, "b": 500, "tools": 500})
+            self.assertEqual(json.loads(self.answer("rates", "3", "1.5,0,0")), {"a": 125, "b": 0, "tools": 0})
+
+    def test_a_package_s_rate_is_most_that_of_the_shard_it_makes_up_most_of(self):
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name, text in {"p/src/1.ts": "{\n" * 30, "p/src/2.ts": "{\n" * 10, "q/src/3.ts": "{\n" * 10,
+                           "r/src/4.ts": "\n"}.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+        with mock.patch.dict(shards.RATE, {"p": 1, "q": 1, "r": 1}):
+            self.assertEqual([shards.answer(["files", str(shard), "2"], root) for shard in range(2)],
+                             ["p/src/1.ts", "p/src/2.ts,q/src/3.ts,r/src/4.ts"])
+            # p: 30 of shard 0, at 1,000 a minute, and 10 of the 20 of shard 1, at 2,000, which says a
+            # fourth as much of it as its 10 would alone. r weighs nothing and has no rate.
+            self.assertEqual(shards.rates(2, [30, 40], root), {"p": 1143, "q": 2000})
+
     def test_what_cannot_be_read_is_refused(self):
         for argv in [["files", "3", "3"], ["files", "0", "0"], ["files", "-1", "2"], ["files", "0", "two"],
                      ["ranges", "0", "2", "a/src/a.ts"], ["ranges", "0", "2", "a/src/a.ts:1"],
-                     ["ranges", "0", "2", ":1-2"], ["plan"], ["plan", "2", "x", "y"], ["shards", "2"], []]:
+                     ["ranges", "0", "2", ":1-2"], ["plan"], ["plan", "2", "x", "y"], ["shards", "2"], [],
+                     ["rates", "3", "1,2"], ["rates", "2", "1,2,3"], ["rates", "2", "1,-2"], ["rates", "2", "1,x"],
+                     ["rates", "2", "1,nan"], ["rates", "2", "1,inf"], ["rates", "2", "1,"], ["rates", "0", ""]]:
             with self.subTest(argv=argv):
                 with self.assertRaises(ValueError):
                     self.answer(*argv)
@@ -156,18 +198,21 @@ class Packages(unittest.TestCase):
         self.assertIn('      mutants: .github/scripts/ts-mutants.sh "$BASE"\n', job)
         self.assertIn('      mutants-plan: .github/scripts/ts-mutants.sh --plan "$BASE"\n', job)
 
-    def test_every_file_is_mutated_by_one_of_ci_s_shards_and_none_weighs_too_much(self):
+    def test_every_file_is_mutated_by_one_of_ci_s_shards_and_none_costs_too_much(self):
         count = asked()
         owned = shards.owners(count)
         self.assertEqual(sorted(owned), shards.files())
         self.assertEqual(json.loads(shards.answer(["plan", str(count)])), list(range(count)))
-        weights: dict[int, int] = {}
+        costs: dict[int, int] = {}
         for name, owner in owned.items():
-            weights[owner] = weights.get(owner, 0) + shards.weight((shards.PACKAGES / name).read_text())
-        heaviest_shard = max(weights, key=weights.__getitem__)
-        self.assertLessEqual(weights[heaviest_shard], MOST,
-                             f"shard {heaviest_shard} of {count} weighs {weights[heaviest_shard]}, more than a "
-                             f"shard tests in its time: raise ci.yml's mutants-shards")
+            costs[owner] = costs.get(owner, 0) + shards.cost(name, (shards.PACKAGES / name).read_text())
+        costliest = max(costs, key=costs.__getitem__)
+        self.assertLessEqual(costs[costliest], MOST * 1000,
+                             f"shard {costliest} of {count} costs {costs[costliest] / 1000:.0f} minutes, more "
+                             f"than a shard tests in its time: raise ci.yml's mutants-shards")
+
+    def test_each_rate_is_of_a_package_stryker_mutates(self):
+        self.assertLessEqual(set(shards.RATE), {shards.package(name) for name in shards.files()})
 
 
 if __name__ == "__main__":

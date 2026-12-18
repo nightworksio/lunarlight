@@ -504,12 +504,13 @@ jobs:
   # commit where `ts / mutants` passed or a pull request's base
   # (ts-mutants.sh), and on the nightly run and one started by hand over
   # every package. Every package is some 82,600 mutants, which a runner
-  # tests at 41 to 98 a minute, so they are cut into 40 shards of
-  # neighbouring files (ts-shards.py) of about 2,100 each and 2,500 at
-  # most: an hour at the slowest, and the first run of the tests related to
-  # a shard's files, four minutes on a workstation for the 3,228 of the
-  # most shared files, inside the 110 its command is given. A change runs
-  # the shards that hold a line of it. `just ts mutants` runs the whole.
+  # tests at 7 to 51 minutes for each 1,000, as slow as the tests that
+  # reach them, so they are cut into 48 shards of neighbouring files
+  # (ts-shards.py) by what each package was measured to take, about 50
+  # minutes each by that measure and 60 at most: some 75 at the slowest,
+  # with the first run of the tests related to a shard's files, inside the
+  # 110 its command is given. A change runs the shards that hold a line of
+  # it. `just ts mutants` runs the whole.
   ts:
     needs: reach
     permissions:
@@ -537,7 +538,7 @@ jobs:
         pnpm --dir packages/ts run sizes
         pnpm --dir packages/ts run workerd
       mutants: .github/scripts/ts-mutants.sh "$BASE"
-      mutants-shards: 40
+      mutants-shards: 48
       mutants-plan: .github/scripts/ts-mutants.sh --plan "$BASE"
 
   # The tests that need `Temporal`, on Node 26: Node 24, which the packages
