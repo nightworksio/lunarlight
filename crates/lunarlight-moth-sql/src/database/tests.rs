@@ -126,4 +126,5 @@ fn a_database_shows_nothing_of_itself() {
     assert_eq!(format!("{database:?}"), "Database { .. }");
     assert_eq!(database.dialect(), Dialect::Sqlite);
     assert_eq!(database.sql().dialect(), Dialect::Sqlite);
+    database.sql().finish().unwrap();
 }
