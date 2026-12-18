@@ -1971,6 +1971,7 @@ dependencies = [
  "lunarlight-gateway",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-lines",
  "lunarlight-markdown",
  "lunarlight-oauth",
  "lunarlight-problem",
@@ -1980,7 +1981,6 @@ dependencies = [
  "lunarlight-webhook",
  "serde",
  "serde_json",
- "unicode-segmentation",
 ]
 
 [[package]]

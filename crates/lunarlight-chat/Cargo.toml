@@ -32,6 +32,9 @@ lunarlight-http.workspace = true
 # Each message's body written as compact JSON, and each answer read within
 # bounds, with a key written twice noticed.
 lunarlight-json.workspace = true
+# Where a grapheme ends, so a title or a fallback is never shortened
+# inside one.
+lunarlight-lines.workspace = true
 # Each vendor's markup, the text written in it inert, and cut into the
 # messages that fit.
 lunarlight-markdown.workspace = true
@@ -47,8 +50,6 @@ lunarlight-slack.workspace = true
 # its token, or a Teams bot's token checked under the Bot Framework's
 # rules, with the keys of its set endorsed for Teams.
 lunarlight-webhook = { workspace = true, features = ["id-token"] }
-# Where a grapheme ends, so a title is never shortened inside one.
-unicode-segmentation.workspace = true
 
 [dev-dependencies]
 # The signatures and tokens of what a chat sends in, checked as a host

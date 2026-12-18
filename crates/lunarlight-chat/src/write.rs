@@ -6,6 +6,7 @@
 //! need.
 
 use lunarlight_json::New;
+use lunarlight_lines::graphemes_within;
 use lunarlight_markdown::chat::{Measure, Message};
 
 use crate::button::{self, Button};
@@ -763,17 +764,7 @@ fn escaped_within(text: &str, most: usize) -> String {
     let Some(room) = most.checked_sub(escaped(ending)) else {
         return String::new();
     };
-    let mut kept = String::new();
-    let mut size = 0_usize;
-    for grapheme in unicode_segmentation::UnicodeSegmentation::graphemes(text, true) {
-        size = size.saturating_add(escaped(grapheme));
-        if size > room {
-            break;
-        }
-        kept.push_str(grapheme);
-    }
-    kept.push_str(ending);
-    kept
+    format!("{}{ending}", graphemes_within(text, room, escaped))
 }
 
 /// A Mastodon status: its text, its language and its warning where they
