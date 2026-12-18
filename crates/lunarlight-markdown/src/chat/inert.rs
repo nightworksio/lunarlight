@@ -169,19 +169,23 @@ fn allowed(url: &str) -> bool {
     SCHEMES.iter().any(|scheme| url.starts_with(scheme))
 }
 
-fn link_span(rest: &str) -> Option<usize> {
+/// Where the link in angle brackets at the start of `rest` ends: the byte
+/// of its `>`, where it is one to the web or mail. The reading goes on
+/// past that byte, so it moves on by at least the `<` whatever is answered.
+fn link_end(rest: &str) -> Option<usize> {
     let end = rest.find('>')?;
     let span = rest.get(1..end)?;
     let url = span.split('|').next().unwrap_or_default();
-    (allowed(url) && !url.contains(char::is_whitespace)).then_some(end.saturating_add(1))
+    (allowed(url) && !url.contains(char::is_whitespace)).then_some(end)
 }
 
-/// The length of the link at the start of `rest` where it is one shown
-/// under its own target, `[text](url)`: its text, read as a Markdown dialect
-/// reads text, is the target as it reads that, and holds no mark. Where
-/// the profile keeps targets `written` as they are, the text may hold
-/// punctuation that no dialect reads as a mark.
-fn shown_link_span(rest: &str, written: bool) -> Option<usize> {
+/// Where the link at the start of `rest` ends, the byte of its `)`, where it
+/// is one shown under its own target, `[text](url)`: its text, read as a
+/// Markdown dialect reads text, is the target as it reads that, and holds
+/// no mark. Where the profile keeps targets `written` as they are, the text
+/// may hold punctuation that no dialect reads as a mark. The reading goes on
+/// past that byte, so it moves on by at least the `[` whatever is answered.
+fn shown_link_end(rest: &str, written: bool) -> Option<usize> {
     let inner = rest.strip_prefix('[')?;
     let close = inner.find("](")?;
     let text = read_text(inner.get(..close)?, written)?;
@@ -190,12 +194,8 @@ fn shown_link_span(rest: &str, written: bool) -> Option<usize> {
     let url = target.get(..end)?;
     let plain =
         !url.contains(|character: char| character.is_whitespace() || "[]()".contains(character));
-    (allowed(url) && plain && !references(url) && text == crate::unescaped(url)).then_some(
-        rest.len()
-            .saturating_sub(target.len())
-            .saturating_add(end)
-            .saturating_add(1),
-    )
+    (allowed(url) && plain && !references(url) && text == crate::unescaped(url))
+        .then_some(rest.len().saturating_sub(target.len()).saturating_add(end))
 }
 
 /// `text` as a Markdown dialect reads a link's text, its escapes undone,
@@ -291,7 +291,10 @@ fn backslashed(body: &str, profile: &Profile) -> Result<(), String> {
                 );
             }
             '`' => {
-                let fence = rest.chars().take_while(|tick| *tick == '`').count();
+                // The fence holds the backtick it starts with, so the reading
+                // moves on by at least its two whatever follows.
+                let more = rest.chars().skip(1).take_while(|tick| *tick == '`').count();
+                let fence = more.saturating_add(1);
                 let marker = "`".repeat(fence.min(3));
                 let inside = rest.get(marker.len()..).unwrap_or_default();
                 let close = inside
@@ -301,16 +304,14 @@ fn backslashed(body: &str, profile: &Profile) -> Result<(), String> {
                 index = index.saturating_add(marker.len().saturating_mul(2).saturating_add(close));
             }
             '<' if links != Links::Shown => {
-                let span = link_span(rest)
+                let end = link_end(rest)
                     .ok_or_else(|| format!("a < that is no shown link in {body:?}"))?;
-                // A link is at least its `<`, so the reading always moves on.
-                index = index.saturating_add(span.max(1));
+                index = index.saturating_add(end).saturating_add(1);
             }
             '[' if links == Links::Shown => {
-                let span = shown_link_span(rest, profile.keeps_targets_as_written())
+                let end = shown_link_end(rest, profile.keeps_targets_as_written())
                     .ok_or_else(|| format!("a [ that is no shown link in {body:?}"))?;
-                // A link is at least its `[`, so the reading always moves on.
-                index = index.saturating_add(span.max(1));
+                index = index.saturating_add(end).saturating_add(1);
             }
             '<' => return Err(format!("an unescaped < in {body:?}")),
             '[' | ']' => return Err(format!("a masked link bracket in {body:?}")),
@@ -335,19 +336,17 @@ fn entities(body: &str) -> Result<(), String> {
             break;
         };
         if character == '<' {
-            // A link is at least its `<`, so the reading always moves on.
-            let span = link_span(rest)
-                .ok_or_else(|| format!("a < that is no shown link in {body:?}"))?
-                .max(1);
+            let end =
+                link_end(rest).ok_or_else(|| format!("a < that is no shown link in {body:?}"))?;
             // A target that reads entities reads them in a link too.
-            let link = rest.get(..span).unwrap_or_default();
+            let link = rest.get(..=end).unwrap_or_default();
             if link
                 .match_indices('&')
                 .any(|(at, _)| !entity(link.get(at..).unwrap_or_default()))
             {
                 return Err(format!("an unescaped & in the link {link:?}"));
             }
-            index = index.saturating_add(span);
+            index = index.saturating_add(end).saturating_add(1);
         } else if character == '>' && !quote_marker(body, index) {
             return Err(format!("an unescaped > in {body:?}"));
         } else if character == '&' && !entity(rest) {
