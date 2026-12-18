@@ -430,7 +430,9 @@ describe('a Slack session', () => {
             { act: 'lost', link: 1, cause: { kind: 'closed', code: 1011 }, wait: 1000 },
         ]);
         expect(session.closed(at(2), 1)).toEqual([]);
-        expect(session.closed(at(2), 1, 0xffff)).toEqual([]);
+        for (const code of [0, 0xffff]) {
+            expect(session.closed(at(2), 1, code)).toEqual([]);
+        }
     });
 
     test('asks for a connection naming the agent the settings name', () => {
