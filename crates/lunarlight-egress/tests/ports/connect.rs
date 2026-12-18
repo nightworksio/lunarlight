@@ -1,5 +1,9 @@
 //! A connection held to the policy, as a request is.
 
+use std::pin::pin;
+use std::task::Poll;
+use std::time::Duration;
+
 use lunarlight_egress::outward::Inward;
 use lunarlight_egress::{Egress, Hosts, Outward, Policy};
 use lunarlight_http::UnansweredKind;
@@ -8,7 +12,8 @@ use lunarlight_socket::{
     Dial, Dialer as _, Handshake, Received, Stream as _, WebSocket as _, WebSockets as _,
 };
 use lunarlight_testkit::{
-    FakeResolver, ScriptedDialer, ScriptedStream, ScriptedWebSocket, ScriptedWebSockets, answered,
+    FakeClock, FakeResolver, FakeTimer, ScriptedDialer, ScriptedStream, ScriptedWebSocket,
+    ScriptedWebSockets, answered, poll_once,
 };
 
 use crate::shared::{OUT_V4, OUT_V6, at, ip};
@@ -309,4 +314,86 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
         judged(own.outward(Outward::NamesUnchecked), &resolver, plain()),
         Ok(plain())
     );
+}
+
+/// A resolver on `clock` where the host stands for an address once `after`
+/// has passed, timing each connection there.
+fn late(clock: &FakeClock, after: u64) -> (FakeResolver, FakeTimer) {
+    let timer = FakeTimer::new(clock);
+    let resolver = FakeResolver::default()
+        .late(MAIL, [ip(OUT_V4)], Duration::from_secs(after), &timer)
+        .timing(&timer);
+    (resolver, timer)
+}
+
+#[test]
+fn a_dial_is_held_to_one_connect_over_the_lookup_and_the_opening() {
+    let clock = FakeClock::default();
+    let (resolver, timer) = late(&clock, 6);
+    let dialer = ScriptedDialer::default().silent(&plain());
+    let egress = Egress::new(&dialer, &resolver, Policy::STANDARD);
+    let mut dialing = pin!(egress.dial(plain()));
+    assert!(poll_once(dialing.as_mut()).is_pending());
+    // Looked up after six of the ten seconds; the dial has the rest.
+    clock.advance(Duration::from_secs(6));
+    assert!(poll_once(dialing.as_mut()).is_pending());
+    assert_eq!(dialer.dialed(), [held(plain(), &[OUT_V4])]);
+    clock.advance(Duration::from_secs(3));
+    assert!(poll_once(dialing.as_mut()).is_pending());
+    clock.advance(Duration::from_secs(1));
+    let Poll::Ready(Err(passed)) = poll_once(dialing.as_mut()) else {
+        panic!("the dial is still waiting after the policy's connect");
+    };
+    assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
+    assert_eq!(passed.url(), "api.out-there:587");
+    assert_eq!(
+        timer.waits(),
+        [Duration::from_secs(6), Policy::STANDARD.connect.get()]
+    );
+}
+
+#[test]
+fn a_handshake_is_held_to_one_connect_and_one_done_as_it_passes_is_taken() {
+    let url = "wss://api.out-there/";
+    let clock = FakeClock::default();
+    let (resolver, _timer) = late(&clock, 7);
+    let sockets = ScriptedWebSockets::default().silent(url);
+    let egress = Egress::new(&sockets, &resolver, Policy::STANDARD);
+    let mut opening = pin!(egress.open(Handshake::new(url)));
+    assert!(poll_once(opening.as_mut()).is_pending());
+    clock.advance(Duration::from_secs(9));
+    assert!(poll_once(opening.as_mut()).is_pending());
+    clock.advance(Duration::from_secs(1));
+    let Poll::Ready(Err(passed)) = poll_once(opening.as_mut()) else {
+        panic!("the handshake is still waiting after the policy's connect");
+    };
+    assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
+    assert_eq!(passed.url(), url);
+
+    // Looked up as the time passes, and opened at once: it is taken.
+    let clock = FakeClock::default();
+    let (resolver, _timer) = late(&clock, 10);
+    let sockets = ScriptedWebSockets::default().opening(url, ScriptedWebSocket::default());
+    let egress = Egress::new(&sockets, &resolver, Policy::STANDARD);
+    let mut opening = pin!(egress.open(Handshake::new(url)));
+    assert!(poll_once(opening.as_mut()).is_pending());
+    clock.advance(Duration::from_secs(10));
+    assert!(matches!(poll_once(opening.as_mut()), Poll::Ready(Ok(_))));
+}
+
+#[test]
+fn a_host_that_looks_nothing_up_holds_its_own_opening() {
+    let names_unchecked = Policy::STANDARD.outward(Outward::NamesUnchecked);
+    let dialer = ScriptedDialer::default().silent(&plain());
+    let egress = Egress::hosted(&dialer, names_unchecked.clone()).unwrap();
+    let mut dialing = pin!(egress.dial(plain()));
+    assert!(poll_once(dialing.as_mut()).is_pending());
+    assert_eq!(dialer.dialed(), [plain()]);
+    let url = "wss://api.out-there/";
+    let sockets = ScriptedWebSockets::default().silent(url);
+    let egress = Egress::hosted(&sockets, names_unchecked).unwrap();
+    let mut opening = pin!(egress.open(Handshake::new(url)));
+    assert!(poll_once(opening.as_mut()).is_pending());
 }

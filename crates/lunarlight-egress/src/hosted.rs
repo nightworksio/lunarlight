@@ -7,10 +7,11 @@
 //! read as a guarantee.
 
 use std::fmt;
-use std::future::{Future, ready};
+use std::future::{Future, pending, ready};
 use std::net::IpAddr;
+use std::time::Duration;
 
-use lunarlight_clock::Timeout;
+use lunarlight_clock::{Timeout, Timer};
 
 use crate::policy::{Outward, Policy, Proxy, SpecialUse};
 use crate::resolver::{Resolver, Unresolved};
@@ -26,6 +27,14 @@ pub struct NoResolver;
 impl Resolver for NoResolver {
     fn addresses(&self, _: &str) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
         ready(Ok(Vec::new()))
+    }
+}
+
+/// A wait that never ends: where no name is looked up, a connection takes no
+/// time before it opens, and the host holds its opening to `connect` itself.
+impl Timer for NoResolver {
+    fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
+        pending()
     }
 }
 

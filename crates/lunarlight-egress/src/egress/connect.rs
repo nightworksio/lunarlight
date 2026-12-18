@@ -10,15 +10,26 @@
 //! else, none of them one of the host's own. Every connection handed out
 //! writes no secret before it is secured, unless what opened it allowed
 //! cleartext.
+//!
+//! The lookup and the opening are held to the policy's `connect` once,
+//! together, on the resolver's timer: an adapter holds its own opening to
+//! `connect` as well, which a lookup that took most of it would otherwise
+//! begin afresh.
 
-use lunarlight_http::{HttpError, Method, Request};
+use std::future::poll_fn;
+use std::pin::pin;
+use std::task::Poll;
+
+use lunarlight_clock::Timer;
+use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
+use lunarlight_secret::SecretText;
 use lunarlight_socket::{
     Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, NotASocket, WebSockets,
 };
 
 use super::Egress;
 use crate::outward::{self, Inward};
-use crate::policy::{Outward, SpecialUse};
+use crate::policy::{Outward, Policy, SpecialUse};
 use crate::resolver::Resolver;
 
 impl<C, R: Resolver> Egress<C, R> {
@@ -64,16 +75,40 @@ impl<C, R: Resolver> Egress<C, R> {
     }
 }
 
-impl<D: Dialer, R: Resolver> Dialer for Egress<D, R> {
+impl<D: Dialer, R: Resolver + Timer> Dialer for Egress<D, R> {
     async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
         let place = dial.place();
-        let dial = self
-            .dialing(dial)
-            .await
-            .map_err(|why| HttpError::new(why.unanswered(), &place, why))?;
-        let stream = self.client.dial(dial.clone()).await?;
-        Ok(Box::new(Guarded::stream(stream, &dial)))
+        let dialed = async {
+            let dial = self
+                .dialing(dial)
+                .await
+                .map_err(|why| HttpError::new(why.unanswered(), &place, why))?;
+            let stream = self.client.dial(dial.clone()).await?;
+            Ok(Box::new(Guarded::stream(stream, &dial)) as Box<dyn DynStream>)
+        };
+        let dialed = self.in_time(dialed).await;
+        dialed.unwrap_or_else(|| Err(unopened(&place)))
     }
+}
+
+impl<C, R: Timer> Egress<C, R> {
+    /// What `work` came to within the policy's `connect`, on the resolver's
+    /// timer, or nothing where the time passed first. The work is asked
+    /// first, so work that is done as the time passes is taken.
+    async fn in_time<T>(&self, work: impl Future<Output = T>) -> Option<T> {
+        let mut work = pin!(work);
+        let mut passed = pin!(self.resolver.sleep(self.policy.connect.get()));
+        poll_fn(|context| match work.as_mut().poll(context) {
+            Poll::Ready(done) => Poll::Ready(Some(done)),
+            Poll::Pending => passed.as_mut().poll(context).map(|()| None),
+        })
+        .await
+    }
+}
+
+/// That a connection to `place` did not open within the policy's `connect`.
+fn unopened(place: &SecretText) -> HttpError {
+    HttpError::new(UnansweredKind::TimedOut, place, Policy::CONNECT_PASSED)
 }
 
 impl<C, R: Resolver> Egress<C, R> {
@@ -126,14 +161,18 @@ const fn unplaced(why: NotASocket) -> Inward {
     }
 }
 
-impl<W: WebSockets, R: Resolver> WebSockets for Egress<W, R> {
+impl<W: WebSockets, R: Resolver + Timer> WebSockets for Egress<W, R> {
     async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
         let url = handshake.url.clone();
-        let handshake = self
-            .opening(handshake)
-            .await
-            .map_err(|why| HttpError::new(why.unanswered(), &url, why))?;
-        let socket = self.client.open(handshake.clone()).await?;
-        Ok(Box::new(Guarded::socket(socket, &handshake)))
+        let opened = async {
+            let handshake = self
+                .opening(handshake)
+                .await
+                .map_err(|why| HttpError::new(why.unanswered(), &url, why))?;
+            let socket = self.client.open(handshake.clone()).await?;
+            Ok(Box::new(Guarded::socket(socket, &handshake)) as Box<dyn DynWebSocket>)
+        };
+        let opened = self.in_time(opened).await;
+        opened.unwrap_or_else(|| Err(unopened(&url)))
     }
 }
