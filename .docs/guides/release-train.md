@@ -77,7 +77,7 @@ release and the dispatch; neither runs code of the project's.
 | `push-runs` | `all` | the push runs a commit must have passed: `all`, workflow files, or `none` |
 | `sweeps` | `scheduled` | the scheduled runs it must have passed: each workflow with a `schedule`, workflow files, or `none` |
 | `version-rule` | `breaking-minor` | below 1.0 a breaking change bumps the minor and anything else the patch; `semver`; or `cliff`, the project's own `[bump]` |
-| `first-version` | `0.1.0` | the version of the first release |
+| `first-version` | `0.1.0` | the first release's version, and the least the train releases |
 | `tag-prefix` | `v` | what a tag starts with before `X.Y.Z` |
 | `changelogs` | `.` | the directories a `CHANGELOG.md` is written in, by glob; `!` leaves one out |
 | `cliff-config` | none | the git-cliff configuration; by default the project's `cliff.toml`, or the kit's |

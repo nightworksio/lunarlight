@@ -54,7 +54,7 @@ that calls it grants, whichever of them runs.
    | `push-runs` | `all` | the push runs a commit must have passed: `all` that ran for it, a list of workflow files, or `none` |
    | `sweeps` | `scheduled` | the scheduled runs it must have passed: each workflow that has a `schedule`, a list, or `none` |
    | `version-rule` | `breaking-minor` | during 0.x a breaking change bumps the minor and anything else the patch; `semver`; or `cliff`, the project's own `[bump]` |
-   | `first-version` | `0.1.0` | the version of the first release |
+   | `first-version` | `0.1.0` | the first release's version, and the least one after tags made by hand |
    | `tag-prefix` | `v` | a tag is `<prefix>X.Y.Z` |
    | `changelogs` | `.` | each directory, by glob, that a CHANGELOG is written for; `!` leaves one out |
    | `cliff-config` | the project's `cliff.toml`, else the kit's | the git-cliff configuration |
