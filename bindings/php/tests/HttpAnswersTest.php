@@ -123,8 +123,8 @@ final class HttpAnswersTest extends TestCase
         $error = HttpError::of(UnansweredKind::Broken, 'https://api.example/v2/sync', 'reset by peer', 4);
 
         self::assertSame(
-            ['broken', 'https://api.example/v2/sync', 'reset by peer', 4, true],
-            [$error->kind(), $error->url, $error->reason, $error->attempts, $error->connected],
+            [UnansweredKind::Broken, 'broken', 'https://api.example/v2/sync', 'reset by peer', 4, true],
+            [$error->unanswered, $error->kind(), $error->url, $error->reason, $error->attempts, $error->connected],
         );
         self::assertSame(7, $error->after(7)->attempts);
         self::assertSame(
