@@ -201,6 +201,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_text_is_cut_only_outside_its_strings() {
+        assert_eq!(
+            apart(r#""a\",b",["c,d"],"e\\",f"#, b','),
+            [r#""a\",b""#, r#"["c,d"]"#, r#""e\\""#, "f"]
+        );
+    }
+
     /// As in an archive of requests, and in what an API tells of its own.
     #[test]
     fn a_value_is_taken_for_the_name_beside_it() {
