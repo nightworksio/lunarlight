@@ -8,6 +8,42 @@ that is not constant-time, a timestamp nobody checks, a replay nobody
 notices. Here a vendor is a row in a catalogue, and one verifier reads the
 row. A refusal says why, and never which byte was wrong.
 
+A delivery signed as Stripe signs one, verified, and the same headers
+refused over another body:
+
+```rust
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
+use lunarlight_testkit::vectors::hex;
+use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_webhook::{Key, Keys, ProofKind, Refused, vendors, verify};
+use sha2::Sha256;
+
+const SIGNING: &str = "an invented signing secret";
+
+// What the vendor sent: a body, and a signature over its time and the body.
+let body = br#"{"type":"invoice.paid"}"#;
+let mac = <Hmac<Sha256> as KeyInit>::new_from_slice(SIGNING.as_bytes())?;
+let signature = mac.chain_update(b"1800000000.").chain_update(body).finalize();
+let signed = format!("t=1800000000,v1={}", hex(&signature.into_bytes()));
+let headers = Headers::received([("Stripe-Signature", signed)]);
+
+// The keys that are active now, the host's verifier, and its clock.
+let keys: Keys = [Key::new(Secret::new(SIGNING))].into_iter().collect();
+let verifier = RustCrypto::verifying();
+let clock = FakeClock::at(Timestamp::from_second(1_800_000_060)?);
+
+let verified = answered(verify(&verifier, &vendors::STRIPE, &headers, body, &keys, &clock))??;
+assert_eq!(verified.scheme(), "stripe");
+assert_eq!(verified.proof(), ProofKind::Signed);
+
+let other = answered(verify(&verifier, &vendors::STRIPE, &headers, b"{}", &keys, &clock))?;
+assert_eq!(other.unwrap_err(), Refused::WrongSignature);
+```
+
 What is here:
 
 - `verify`, with the rows of `vendors` or a `Scheme` made for a
