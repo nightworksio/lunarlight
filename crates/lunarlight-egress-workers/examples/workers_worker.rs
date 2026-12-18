@@ -15,7 +15,10 @@ mod worker {
     use js_sys::{Function, Object, Promise, Reflect};
     use lunarlight_egress::{Egress, NoResolver, Outward, Policy, Unkept};
     use lunarlight_egress_workers::{Workers, client};
-    use lunarlight_socket::{Boxed, Dial, Dialer as _, Handshake, Received};
+    use lunarlight_port::poll_once;
+    use lunarlight_socket::{
+        Boxed, Dial, Dialer as _, Handshake, Received, Stream as _, WebSockets as _,
+    };
     use lunarlight_testkit::conformance::{
         Acts, Failure, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance,
     };
@@ -41,6 +44,15 @@ mod worker {
 
         #[wasm_bindgen(method)]
         fn text(this: &Answer) -> Promise;
+
+        #[wasm_bindgen(js_name = setTimeout)]
+        fn later(then: &Function, milliseconds: i32);
+    }
+
+    /// Waits `milliseconds`.
+    async fn sleep(milliseconds: i32) {
+        let waited = Promise::new(&mut |done, _| later(&done, milliseconds));
+        let _ = JsFuture::from(waited).await;
     }
 
     /// A server of the other end: its port, and a dial to it of each kind.
@@ -233,6 +245,64 @@ mod worker {
         }
     }
 
+    /// What a Worker's stream and socket say where the suites ask nothing:
+    /// a stream read after it closed, a stream whose other side closed
+    /// while a read given up on waited, as TLS is asked for, and a
+    /// WebSocket whose server never answers its handshake. A line for each
+    /// that is not as it should be.
+    async fn worded(peer: &Peer, failures: &mut Vec<String>) {
+        let (dial, served) = StreamPeer::serve(peer, vec![Said::Pauses], false);
+        match peer.workers.dial(dial).await {
+            Ok(mut stream) => {
+                stream.close().await;
+                let mut buffer = [0; 8];
+                match stream.read(&mut buffer).await {
+                    Err(error) if error.reason() == "it is closed" => {}
+                    read => failures.push(format!("a closed stream read {read:?}")),
+                }
+            }
+            Err(error) => failures.push(format!("a stream was not dialled: {error}")),
+        }
+        drop(served.await);
+
+        let (dial, served) = StreamPeer::serve(peer, vec![Said::Pauses, Said::Closes], false);
+        match peer.workers.dial(dial).await {
+            Ok(mut stream) => {
+                let mut buffer = [0; 8];
+                let early = poll_once(stream.read(&mut buffer));
+                drop(served.await);
+                sleep(100).await;
+                match (early.is_pending(), stream.start_tls().await) {
+                    (false, _) => {
+                        failures.push("a read answered before the stream closed".to_owned())
+                    }
+                    (true, Err(error)) if error.reason() == "it was closed before TLS began" => {}
+                    (true, began) => failures.push(format!(
+                        "TLS was asked for over a stream closed while a read waited: {began:?}"
+                    )),
+                }
+                stream.close().await;
+            }
+            Err(error) => failures.push(format!("a stream was not dialled: {error}")),
+        }
+
+        let (server, served) = peer.next(stream_script(&[Said::Closes], false));
+        if let Some(server) = server {
+            let url = format!("wss://{HOST}:{}/", server.port);
+            match peer.workers.open(Handshake::new(url.clone())).await {
+                Ok(_) => failures.push("a WebSocket opened with no handshake answered".to_owned()),
+                Err(error) if error.reason().is_empty() || error.reason().contains(&url) => {
+                    failures.push(format!(
+                        "a WebSocket that broke off said {:?}",
+                        error.reason()
+                    ));
+                }
+                Err(_) => {}
+            }
+        }
+        drop(served.await);
+    }
+
     /// Runs the suites against the servers at `ports`, told their scripts
     /// at `control`, with `connect`, and answers what failed.
     #[wasm_bindgen]
@@ -271,6 +341,7 @@ mod worker {
         {
             failures.push(failed.to_string());
         }
+        worded(&peer, &mut failures).await;
         hosted::said(failures.into_iter().map(Err::<(), String>))
     }
 }

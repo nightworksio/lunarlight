@@ -140,7 +140,7 @@ impl Open {
                 .unchecked_into();
             match part.value() {
                 _ if part.done() => self.ended = true,
-                Some(chunk) if chunk.length() > 0 => return Ok(self.hand_out(&chunk, buffer)),
+                Some(chunk) if chunk.length() != 0 => return Ok(self.hand_out(&chunk, buffer)),
                 // A chunk of nothing says nothing: the next is read.
                 _ => {}
             }
