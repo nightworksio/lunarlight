@@ -10,6 +10,45 @@ checked against the balances it states. Amounts are
 whole minor units and a currency code, never a float. It reads files a
 person exported. It logs in nowhere.
 
+An MT940 statement of two pages, read, and checked against its balances:
+
+```rust
+use lunarlight_statement::{Direction, Format, Options, Verdict, read};
+
+let file = "\
+:20:PAGED
+:25:NL45LUNA0000000001
+:28C:9/1
+:60F:C260601EUR100,00
+:61:2606020602D10,00NTRFNONREF
+:86:Eerste blad
+:62M:C260602EUR90,00
+-
+:20:PAGED
+:25:NL45LUNA0000000001
+:28C:9/2
+:60M:C260602EUR90,00
+:61:2606030603D5,00NTRFNONREF
+:86:Tweede blad
+:62F:C260603EUR85,00
+-
+";
+// MT940 writes a date without its century, so the reader is told the year.
+let (format, statements) = read(file.as_bytes(), &Options::in_year(2026))?;
+assert_eq!(format, Format::Mt940);
+
+// The pages of one statement are read as the one statement.
+assert_eq!(statements.len(), 1);
+let statement = &statements[0];
+assert_eq!(statement.entries.len(), 2);
+let entry = &statement.entries[0];
+assert_eq!(entry.amount.minor(), -1_000);
+assert_eq!(entry.amount.currency().to_string(), "EUR");
+assert_eq!(entry.direction, Direction::Debit);
+assert_eq!(entry.remittance.as_deref(), Some("Eerste blad"));
+assert_eq!(statement.check(), Ok(Verdict::Balanced));
+```
+
 ## What a reader promises
 
 - **It does not panic and it does not grow without bound.** A file is
