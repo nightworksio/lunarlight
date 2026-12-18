@@ -3,9 +3,10 @@
 # newest commit of main that passed its push runs and the nightly sweeps of
 # ci, whole and fuzz, works out the version from the commits since the last
 # tag, and opens the release pull request with the versions and each
-# component's CHANGELOG. Merging that pull request by rebase tags the
-# merged commit, publishes the GitHub release and starts release.yml for
-# it, which builds, attests and attaches what the release holds.
+# component's CHANGELOG. Landing that pull request by fast-forward, main
+# pushed to its head once its checks pass (land.py), tags the release
+# commit, publishes the GitHub release and starts release.yml for it,
+# which builds, attests and attaches what the release holds.
 #
 # Every crate of the workspace has a CHANGELOG of its own, but
 # lunarlight-arch, which is tooling, and lunarlight-check, which
