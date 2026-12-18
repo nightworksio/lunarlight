@@ -5,7 +5,7 @@ use std::time::Duration;
 use http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use http::{Request, StatusCode};
 use lunarlight_port::poll_once;
-use lunarlight_testkit::FakeTimer;
+use lunarlight_testkit::{Counted, FakeTimer, poll_with};
 
 use super::*;
 use crate::testing::{answered, kind};
@@ -166,6 +166,43 @@ fn a_stream_keeps_no_more_than_its_capacity_and_holds_its_publisher_back() {
 }
 
 #[test]
+fn a_held_back_publisher_is_woken_once_when_its_stream_has_room() {
+    let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
+    let events = events_of(&kept);
+    let publisher = kept.lock().unwrap().pop().unwrap();
+    publisher.try_send(&Frame::message("1")).unwrap();
+    publisher.try_send(&Frame::message("2")).unwrap();
+    let third = Frame::message("3");
+    let mut sending = Box::pin(publisher.send(&third));
+    let (counted, waker) = Counted::waker();
+    // Polled twice by the same task, it is kept to be woken once.
+    assert_eq!(poll_with(sending.as_mut(), &waker), Poll::Pending);
+    assert_eq!(poll_with(sending.as_mut(), &waker), Poll::Pending);
+    assert_eq!(counted.woken(), 0);
+    let (_, reader) = Counted::waker();
+    let read = events.poll_published(&Context::from_waker(&reader));
+    assert_eq!(read, Poll::Ready(Some("data: 1\n\n".to_owned())));
+    assert_eq!(counted.woken(), 1);
+    assert_eq!(poll_with(sending.as_mut(), &waker), Poll::Ready(Ok(())));
+}
+
+#[test]
+fn a_waiting_reader_is_woken_once_its_last_publisher_goes_and_not_before() {
+    let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
+    let events = events_of(&kept);
+    let publisher = kept.lock().unwrap().pop().unwrap();
+    let other = publisher.clone();
+    let (counted, reader) = Counted::waker();
+    let context = Context::from_waker(&reader);
+    assert_eq!(events.poll_published(&context), Poll::Pending);
+    drop(other);
+    assert_eq!(counted.woken(), 0, "a publisher still holds it open");
+    drop(publisher);
+    assert_eq!(counted.woken(), 1);
+    assert_eq!(events.poll_published(&context), Poll::Ready(None));
+}
+
+#[test]
 fn a_capacity_is_held_between_one_and_the_most_waiting() {
     let held = |capacity: usize| {
         let stream = EventStream {
@@ -317,7 +354,10 @@ fn nothing_a_stream_carries_is_shown() {
     assert!(!shown.contains("tok-4f9a"));
     assert!(shown.contains("waiting: 1"));
     let writing = events.writing(FakeTimer::default());
-    assert!(!format!("{writing:?}").contains("tok-4f9a"));
+    assert_eq!(
+        format!("{writing:?}"),
+        "Writing { events: Events { waiting: 1, heartbeat: 15s, produced: false, .. }, .. }"
+    );
     let stream = EventStream {
         last_event_id: Some("tok-4f9a".to_owned()),
     };

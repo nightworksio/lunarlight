@@ -293,7 +293,10 @@ fn an_upgrade_shows_its_protocols_and_nothing_of_its_key() {
     let app = App::new(())
         .socket("/socket", move |upgrade: Upgrade| {
             let text = format!("{upgrade:?}");
-            assert!(!text.contains("s3pPLM"), "{text}");
+            assert_eq!(
+                text,
+                "Upgrade { offered: [], chosen: None, most: 1048576, .. }"
+            );
             let upgraded = upgrade.on(|_| async {});
             assert_eq!(format!("{upgraded:?}"), "Upgraded { .. }");
             async move { upgraded }

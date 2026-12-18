@@ -185,6 +185,23 @@ fn a_host_that_names_another_than_the_target_s_authority_is_misdirected() {
 }
 
 #[test]
+fn a_port_left_out_is_the_scheme_s_own_where_the_scheme_has_one() {
+    let agree = |target: &str, host: &str| {
+        let mut headers = http::HeaderMap::new();
+        headers.insert("host", host.parse().unwrap());
+        super::agrees(&headers, &target.parse().unwrap())
+    };
+    assert!(agree("http://notes.example/notes", "notes.example:80"));
+    assert!(agree("http://notes.example:80/notes", "notes.example"));
+    assert!(!agree("http://notes.example/notes", "notes.example:443"));
+    assert!(agree("https://notes.example/notes", "notes.example:443"));
+    assert!(!agree("https://notes.example/notes", "notes.example:80"));
+    // A scheme of no default port names none for either.
+    assert!(!agree("ws://notes.example/notes", "notes.example:80"));
+    assert!(agree("ws://notes.example/notes", "notes.example"));
+}
+
+#[test]
 fn a_preflight_is_answered_before_any_route_and_refused_where_it_asks_too_much() {
     let ran = Arc::new(AtomicUsize::new(0));
     let app = notes(&ran).listening(listening()).cors(cors());
@@ -688,6 +705,17 @@ mod limits {
         assert_eq!(count, 1, "{said:?}");
         let client = from(request(Method::GET, &[]), [192, 0, 2, 7]);
         assert_eq!(answered(&app, client).status(), StatusCode::OK);
+        assert_eq!(warned().0, 1);
+        // A limit that holds every request to a subject holds somebody,
+        // whether or not a client is beside it.
+        let limits = kept
+            .limits()
+            .limit(per_second("everyone", 5), Fails::Closed, everyone());
+        let app = logged(&ran, &lines).rate_limits(limits);
+        assert_eq!(
+            answered(&app, request(Method::GET, &[])).status(),
+            StatusCode::OK
+        );
         assert_eq!(warned().0, 1);
     }
 

@@ -77,6 +77,21 @@ fn the_method_target_version_and_headers_are_the_request_s() {
     assert_eq!(uri, "/a?b=c");
     let Ok(version) = taken::<Version>(&request);
     assert_eq!(version, Version::HTTP_11);
+    let (parts, ()) = http::Request::builder()
+        .version(Version::HTTP_2)
+        .body(())
+        .unwrap()
+        .into_parts();
+    let second = Incoming::new(
+        parts,
+        Vec::new(),
+        Arc::new(PathTemplate::new("/").unwrap()),
+        Vec::new(),
+        Logger::new(Arc::new(Logs::new()), None),
+        Limits::new(),
+    );
+    let Ok(version) = taken::<Version>(&second);
+    assert_eq!(version, Version::HTTP_2);
     let Ok(headers) = taken::<HeaderMap>(&request);
     assert_eq!(headers.get("x-seen").unwrap(), "yes");
     let Ok(received) = taken::<Headers>(&request);

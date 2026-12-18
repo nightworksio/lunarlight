@@ -54,6 +54,14 @@ fn an_origin_let_in_is_an_origin_alone() {
     }
     assert_eq!(CorsError::Origin.kind(), "origin");
     assert_eq!(CorsError::Credentials.kind(), "credentials");
+    assert_eq!(
+        CorsError::Origin.to_string(),
+        "an origin let in is not an http or https URL of a host with nothing after it"
+    );
+    assert_eq!(
+        CorsError::Credentials.to_string(),
+        "credentials are let in from every origin"
+    );
 }
 
 #[test]
