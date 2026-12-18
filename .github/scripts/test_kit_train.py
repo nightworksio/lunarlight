@@ -502,6 +502,13 @@ class Tag(Train):
         self.assertNotIn(("POST", f"repos/{REPOSITORY}/git/refs"), calls)
         self.assertEqual(self.outputs(), {"tag": "v0.2.0", "sha": self.LANDED})
 
+    def test_notes_edited_on_github_s_page_are_read_as_written(self):
+        edited = "Release.\r\n\r\n<!-- notes -->\r\n### Fixed\r\n\r\n- A slip, said better\r\n<!-- /notes -->\r\n"
+        run = self.train("tag", self.answers(), GITHUB_EVENT_PATH=self.event(body=edited), RELEASE_WORKFLOW="")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        released = next(call for call in self.calls() if call["path"] == f"repos/{REPOSITORY}/releases")
+        self.assertEqual(released["body"]["body"], "### Fixed\n\n- A slip, said better")
+
     def test_without_a_github_release_the_tag_alone_is_made(self):
         run = self.tag(self.answers(), GITHUB_RELEASE="false", RELEASE_WORKFLOW="")
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)

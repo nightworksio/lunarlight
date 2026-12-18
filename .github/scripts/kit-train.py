@@ -528,7 +528,8 @@ def tag() -> None:
     existing = [ref for ref in refs if ref.get("ref") == f"refs/tags/{tag_name}"]
     if existing and existing[0]["object"]["sha"] != landed_sha:
         raise Stop(f"{tag_name} is a tag of {existing[0]['object']['sha']} already")
-    notes = NOTES.search(pull.get("body") or "")
+    # A body edited on GitHub's page ends its lines with \r\n.
+    notes = NOTES.search((pull.get("body") or "").replace("\r\n", "\n"))
     if env("GITHUB_RELEASE", "true") == "true":
         if api("GET", f"repos/{name}/releases/tags/{tag_name}", missing=True) is None:
             api("POST", f"repos/{name}/releases", {"tag_name": tag_name, "target_commitish": landed_sha,
