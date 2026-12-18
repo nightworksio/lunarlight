@@ -145,7 +145,8 @@ export interface Called {
 /** What a selector answers within the engine: the keys it matches, best first, and those it finds bad. */
 export interface Chosen {
     readonly matches: readonly string[];
-    readonly bad: readonly string[];
+    /** Nothing where the selector named none. */
+    readonly bad: readonly string[] | undefined;
 }
 
 /** A list, as it is written where nothing says how: with commas, as no locale's data is here. */
@@ -371,7 +372,7 @@ function selection(answer: unknown): Chosen {
     if (!Array.isArray(answer['matches'])) {
         throw new TypeError('a function selects with the keys it matches and those it finds bad');
     }
-    const bad = answer['bad'] === undefined ? [] : texts(answer['bad']);
+    const bad = answer['bad'] === undefined ? undefined : texts(answer['bad']);
     return { matches: texts(answer['matches']), bad };
 }
 

@@ -304,9 +304,13 @@ export class Writing {
 
     /**
      * What each selector answers of the keys its variants have for it: the keys it matches, best
-     * first, and those it finds bad. A selector nothing can be chosen by matches none.
+     * first, and those it finds bad. A selector nothing can be chosen by answers nothing, and
+     * matches no key.
      */
-    #selectors(selectors: readonly Expression[], variants: readonly Variant[]): Chosen[] {
+    #selectors(
+        selectors: readonly Expression[],
+        variants: readonly Variant[],
+    ): (Chosen | undefined)[] {
         return selectors.map((selector, at) => {
             const resolved = this.#resolve(selector);
             const value = resolved.value;
@@ -319,7 +323,7 @@ export class Writing {
             }
             if (typeof answer === 'string') {
                 this.#error(answer, selector);
-                return { matches: [], bad: [] };
+                return undefined;
             }
             return answer;
         });
@@ -329,7 +333,7 @@ export class Writing {
      * The pattern of the best variant: the one whose first key is the best, then its second. A
      * message that was read has a variant for every value.
      */
-    #choose(keys: readonly Chosen[], variants: readonly Variant[]): Pattern {
+    #choose(keys: readonly (Chosen | undefined)[], variants: readonly Variant[]): Pattern {
         let best: Pattern = [];
         let bestRanks: number[] | undefined;
         for (const variant of variants) {
@@ -350,19 +354,19 @@ export class Writing {
      * Where each key of `variant` stands among those its selector chooses, best first: nothing for
      * one that is not chosen, and a key that matches anything after every one that is chosen.
      */
-    #ranks(chosen: readonly Chosen[], variant: Variant): (number | undefined)[] {
+    #ranks(chosen: readonly (Chosen | undefined)[], variant: Variant): (number | undefined)[] {
         const ranks: (number | undefined)[] = [];
         // A message that was read has as many keys in each variant as it has selectors.
-        for (const [at, { matches, bad }] of chosen.entries()) {
+        for (const [at, answer] of chosen.entries()) {
             const key = variant.keys[at];
             if (key === undefined) {
                 ranks.push(Number.MAX_SAFE_INTEGER);
                 continue;
             }
-            if (bad.includes(key)) {
+            if (answer?.bad?.includes(key) === true) {
                 this.errors.push(new MessageError('bad_variant_key', variant.start, variant.end));
             }
-            const rank = matches.indexOf(key);
+            const rank = answer?.matches.indexOf(key) ?? -1;
             ranks.push(rank < 0 ? undefined : rank);
         }
         return ranks;

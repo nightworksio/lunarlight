@@ -115,6 +115,11 @@ test('markup has its id and options, and no direction', () => {
         { standalone: 'br' },
     ]);
     expect(formatted.errors().map(({ kind }) => kind)).toEqual(['bad_option']);
+    // Its options are in the order of their names, as in every language.
+    const [part] = formatter.format(Message.parse('{#a z=1 b=2 é=3 a=4/}')).parts();
+    expect(JSON.stringify(part)).toBe(
+        '{"standalone":"a","options":{"a":"4","b":"2","z":"1","é":"3"}}',
+    );
 });
 
 test('a direction is asked of a value, or is the locale’s', () => {
@@ -284,6 +289,7 @@ test('a function that fails says why', () => {
     const formatter = new Formatter('en', { isolate: false, functions: { 'a:b': fails } });
     expect(places(formatter, '{x :a:b}')).toEqual([['bad_option', 0, 8]]);
     expect(new FunctionError('bad_operand').message).toBe('bad_operand');
+    expect(new FunctionError('bad_operand').name).toBe('FunctionError');
     expect(() => new FunctionError('syntax_error' as FunctionErrorKind)).toThrow(
         new RangeError('syntax_error is no kind of error a function gives'),
     );
@@ -355,6 +361,12 @@ describe('an answer that is none is thrown once the message is written', () => {
         [
             'an option of no value',
             { value: 1, text: 'x', options: { a: { options: {} } } },
+            TypeError,
+            'an option is a value and its options',
+        ],
+        [
+            'an option of a value of null',
+            { value: 1, text: 'x', options: { a: { value: null } } },
             TypeError,
             'an option is a value and its options',
         ],
@@ -523,6 +535,16 @@ describe('a selection that is none is thrown once the message is written', () =>
         );
     });
 
+    test('a selection that names no bad keys finds none', () => {
+        const selector: MessageFunction = {
+            format: () => ({ value: 'x', text: 'x', selects: true }),
+            select: () => ({ matches: ['x'] }),
+        };
+        const formatter = new Formatter('en', { isolate: false, functions: { 'a:b': selector } });
+        expect(written(formatter, message)).toBe('x');
+        expect(places(formatter, message)).toEqual([]);
+    });
+
     test('a selector that fails says why', () => {
         const selector: MessageFunction = {
             format: () => ({ value: 'x', text: 'x', selects: true }),
@@ -537,7 +559,13 @@ describe('a selection that is none is thrown once the message is written', () =>
 });
 
 test('a function is a function, or an object with format and select', () => {
-    for (const function_ of [1, null, {}, { format: () => 'x' }]) {
+    for (const function_ of [
+        1,
+        null,
+        {},
+        { format: () => 'x' },
+        { format: 'x', select: () => ({ matches: [] }) },
+    ]) {
         const functions = { 'a:b': function_ } as unknown as Functions;
         expect(() => new Formatter('en', { functions })).toThrow(
             new TypeError('a function is a function, or an object with format and select'),
