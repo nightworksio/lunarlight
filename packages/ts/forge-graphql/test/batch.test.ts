@@ -33,6 +33,7 @@ describe('a batch of repositories', () => {
         expect(kindOf(() => batch(github, [{ project: 9 }]))).toBe('unsupported');
         expect(kindOf(() => batch(gitlab, [{ path: 'acme/app' }]))).toBe('unsupported');
         expect(kindOf(() => batch(Api.codeberg(), [{ path: 'acme/app' }]))).toBe('unsupported');
+        expect(kindOf(() => batch(Api.codeberg(), [{ project: 9 }]))).toBe('unsupported');
         expect(kindOf(() => batch(github, []))).toBe('empty');
         expect(kindOf(() => batch(github, [{ path: 'acme' }]))).toBe('bad_repository');
         for (const id of [0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
@@ -49,12 +50,17 @@ describe('a batch of repositories', () => {
         const batched = batch(Api.github(), [{ path: 'acme/app' }]);
         expect(kindOf(() => batched.releases(101))).toBe('too_many');
         expect(kindOf(() => batched.tags(101))).toBe('too_many');
-        expect(() => batched.releases(-1)).toThrow(RangeError);
+        expect(() => batched.releases(-1)).toThrow(
+            new RangeError('a batch asks a whole number of none or more'),
+        );
+        expect(batched.releases(0).tags(0)).toBeDefined();
         expect(() => batched.tags(0.5)).toThrow(RangeError);
         expect(batched.releases(100).tags(100)).toBeDefined();
         const many = Array.from({ length: 2500 }, () => ({ path: 'acme/app' }));
         const wide = batch(Api.github(), many).releases(100);
         expect(kindOf(() => wide.tags(100))).toBe('too_many');
+        // As many nodes as GitHub answers are asked.
+        expect(wide.tags(99)).toBeDefined();
         const gitlab = batch(Api.gitlab(), [{ project: 9 }]);
         expect(kindOf(() => gitlab.tags(1))).toBe('unsupported');
     });
@@ -121,6 +127,9 @@ describe('a batch of repositories', () => {
         ).toBe('malformed');
         expect(kindOf(() => answered(batched, '{"data": {"m0": null}}'))).toBe('malformed');
         expect(kindOf(() => answered(batched, '{}', 401))).toBe('unauthorized');
+        // A key written twice is refused wherever it is, read or not.
+        const twice = `${body.slice(0, -1)}, "extensions": {"a": 1, "a": 2}}`;
+        expect(kindOf(() => answered(batched, twice))).toBe('malformed');
     });
 
     test('reads GitLab s answer by each project s id', () => {

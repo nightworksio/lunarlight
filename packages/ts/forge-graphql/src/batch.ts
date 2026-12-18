@@ -16,7 +16,6 @@ import {
     ForgeError,
     type HttpRequest,
     type HttpResponse,
-    MOST_NUMBER,
     Release,
     type Send,
     type Step,
@@ -497,7 +496,8 @@ function project(member: Member): number {
         throw new ForgeError('unsupported');
     }
     const id = member.project;
-    if (!Number.isSafeInteger(id) || id < 1 || id > MOST_NUMBER) {
+    // A safe integer is no larger than `MOST_NUMBER`, the most a number holds exactly.
+    if (!Number.isSafeInteger(id) || id < 1) {
         throw new ForgeError('bad_name');
     }
     return id;

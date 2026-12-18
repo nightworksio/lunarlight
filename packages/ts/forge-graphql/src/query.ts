@@ -51,6 +51,7 @@ import {
     number,
     text,
     textIn,
+    wholeIn,
 } from '@nightworksio/lunarlight-forge/family/read';
 import {
     type Document,
@@ -168,7 +169,7 @@ function connected(
     let node = data;
     let value = (document.value() as JsonObject).member('data');
     for (const field of at) {
-        const below = node.kind === 'object' ? lastIn(node, field) : undefined;
+        const below = lastIn(node, field);
         if (below === undefined || below.kind === 'null') {
             return undefined;
         }
@@ -432,14 +433,7 @@ function unresolvedIn(node: Node): Unresolved {
 
 /** A step of an error's path: a name, or an index of no more than 2^53 − 1. */
 function step(node: Node): PathPart {
-    if (node.kind === 'string') {
-        return textIn(node);
-    }
-    const written = node.kind === 'number' ? String(node.said) : '';
-    if (!/^(?:0|[1-9]\d*)$/u.test(written) || Number(written) > Number.MAX_SAFE_INTEGER) {
-        throw malformed();
-    }
-    return Number(written);
+    return node.kind === 'string' ? textIn(node) : wholeIn(node);
 }
 
 /**

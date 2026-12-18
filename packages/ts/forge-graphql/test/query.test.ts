@@ -71,6 +71,11 @@ describe("a caller's GraphQL query", () => {
             asked('{"data": null, "errors": [{"message": "a"}, {"message": "b"}]}'),
         );
         expect([declined.kind, declined.said]).toEqual(['declined', 'a; b']);
+        // An error that says nothing adds nothing to what is said.
+        const unsaid = refused(() =>
+            asked('{"data": null, "errors": [{"type": "X"}, {"message": "b"}]}'),
+        );
+        expect(unsaid.said).toBe('b');
         expect(
             kindOf(() => asked('{"errors": [{"message": "slow"}]}', [['Retry-After', '30']])),
         ).toBe('rate_limited');
@@ -119,7 +124,9 @@ describe("a caller's GraphQL query", () => {
             expect(kindOf(() => asked(`{"data": {"rateLimit": ${node}}}`))).toBe('malformed');
         }
         expect([0, 1, 50, 100, 101].map(graphqlFirst)).toEqual([1, 1, 50, 100, GRAPHQL_MOST_FIRST]);
-        expect(() => graphqlFirst(-1)).toThrow(RangeError);
+        expect(() => graphqlFirst(-1)).toThrow(
+            new RangeError('a number of items is a whole number of none or more'),
+        );
         expect(() => graphqlFirst(1.5)).toThrow(RangeError);
     });
 
@@ -194,6 +201,15 @@ describe("a caller's GraphQL connection", () => {
             act: 'done',
             found: undefined,
         });
+        const empty = connection(api, 'q', {}, at);
+        empty.start();
+        expect(
+            empty.answer({
+                status: 200,
+                headers: [],
+                body: '{"data": {"repository": {"issues": null}}}',
+            }),
+        ).toEqual({ act: 'done', found: undefined });
         const odd = connection(api, 'q', {}, at);
         odd.start();
         expect(
