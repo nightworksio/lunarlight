@@ -303,6 +303,12 @@ whose work is another service's requests and answers; the others are in
   `MOST_ATTACHMENTS` bound them, and `written(most)` refuses a message
   over its bound before its attachments are encoded.
 - No text a message is handed adds a field, a recipient or a part.
+- `is_host_name` is the check an address's domain, a message id's domain,
+  the name a client greets with and Mailgun's domain are held to, public
+  for a configuration's SMTP host: labels of ASCII letters, digits and
+  hyphens of at most `MOST_LABEL` bytes, `MOST_DOMAIN` in all, and no
+  trailing dot, `_`, address literal or character beyond ASCII. Vectors
+  under `vectors/mail/host/`.
 - `Dialogue` is one SMTP session that does no I/O: `EHLO`, STARTTLS as a
   step the caller performs (refused where the server does not offer it, or
   sends more before TLS begins), `AUTH` by `PLAIN`, `LOGIN` or `XOAUTH2`
@@ -339,6 +345,14 @@ whose work is another service's requests and answers; the others are in
   (`holds_boundary`). Every bound is a
   public `MOST_*`. The TypeScript package carries it as its `vendors`
   entry.
+- Resend writes each message's `Message-ID` itself, so `vendors` asks
+  for it after: `Api::message_id_request` writes Resend's
+  `GET /emails/{id}` and `Api::read_message_id` reads its `message_id` as
+  a `MessageId`, or none where it is `null`, for the next message's
+  `In-Reply-To`. A success that names no readable id is `bad_answer`, an
+  id Resend never gives `bad_id`, and every such error is `read_back`: the
+  message went out all the same. Vectors under
+  `vectors/mail/vendors/message-id/`.
 - `vendors::InTurn` sends a message through a list of providers in turn,
   sans-IO: each step hands out the request for the next provider that can
   carry the message and takes its answer, or how far it got unanswered.

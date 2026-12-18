@@ -169,6 +169,33 @@ assert!(matches!(&step, Step::Send(line) if line.expose().as_str() == "EHLO clie
 // `receive`, until `Step::Quit`.
 ```
 
+A configuration's SMTP host, or the domain mail is sent as, is checked
+as an address's domain is:
+
+<!-- from: crates/lunarlight-mail/src/address.rs -->
+
+```rust
+assert!(is_host_name("smtp.example.org"));
+assert!(is_host_name("xn--bcher-kva.example"));
+assert!(!is_host_name("smtp.example.org:587"));
+assert!(!is_host_name("[192.0.2.1]"));
+```
+
+Resend writes each message's `Message-ID` itself. The `vendors` feature
+asks for it after, so the next message replies to it:
+
+<!-- from: crates/lunarlight-mail/src/vendors.rs -->
+
+```rust
+let api = Api::resend(Secret::named("RESEND_KEY", "re_123".to_owned()))?;
+// The id Resend's answer to the message sent gave.
+let request = api.message_id_request("4ef9a417-02e9-4d39-ad75-9611e0fcc33c")?;
+// Send it, and read what comes back.
+let body = br#"{"object":"email","message_id":"<111-222-333@email.example.com>"}"#;
+let headers = Headers::received([("Content-Type", "application/json")]);
+let parent = api.read_message_id(&Response::new(200, headers, body.to_vec()))?;
+```
+
 The connection is a [`socket`](http.md#socket) `Stream`, held to the
 egress policy. See the [crate README](../../crates/lunarlight-mail/README.md),
 [the spec](../spec/l2-services.md) and [`vectors/mail`](../../vectors/mail).
