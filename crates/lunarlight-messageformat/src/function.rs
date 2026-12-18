@@ -166,6 +166,10 @@ pub struct Selection {
 
 /// What one of the functions every message can use answers: the value, and
 /// the keys it matches, best first, where a variant can be chosen by it.
+///
+/// Whether a variant can be chosen by it is told by `keys` alone, so its
+/// value's [`selects`](Resolved::selects), which is a caller's function's
+/// way of saying so, is left as `false`.
 pub(crate) struct Own {
     pub(crate) resolved: Resolved,
     pub(crate) keys: Option<Vec<String>>,
@@ -240,9 +244,6 @@ fn string(call: &Call) -> Result<Own, FunctionErrorKind> {
         .ok_or(FunctionErrorKind::BadOperand)?;
     Ok(Own {
         keys: Some(vec![normal(&text)]),
-        resolved: Resolved {
-            selects: true,
-            ..Resolved::new(Value::Text(text.clone()), text)
-        },
+        resolved: Resolved::new(Value::Text(text.clone()), text),
     })
 }

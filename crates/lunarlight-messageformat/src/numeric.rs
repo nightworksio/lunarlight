@@ -80,7 +80,6 @@ pub(crate) fn number(name: &str, call: &Call) -> Result<Own, FunctionErrorKind> 
         resolved: Resolved {
             options: asked.options,
             direction: Some(call.locale.direction()),
-            selects: !hidden,
             errors: asked.errors,
             ..Resolved::new(Value::Number(number), text)
         },
