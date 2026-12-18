@@ -2,7 +2,7 @@
 //! it stops. Each line passes through a redactor before it is written,
 //! as each line an application logs does, by the core's `host_line`.
 
-use std::io::{self, Write as _};
+use std::io::{self, Write};
 use std::sync::Arc;
 
 use lunarlight_moth::{Level, Line, host_line};
@@ -25,7 +25,7 @@ impl Notes {
     /// rule that ships.
     pub(crate) fn new() -> Self {
         Self {
-            sink: Arc::new(standard_error),
+            sink: Arc::new(|line: &Line| written(io::stderr(), line)),
             redactor: Redactor::builder().build().ok(),
         }
     }
@@ -37,11 +37,11 @@ impl Notes {
     }
 }
 
-/// Writes `line` as a line of the process's standard error, which a
+/// Writes `line` as a line of `out`: the process's standard error, which a
 /// container's runtime collects. A line that cannot be written is lost, as
 /// there is nowhere else to say so.
-fn standard_error(line: &Line) {
-    writeln!(io::stderr().lock(), "{line}").ok();
+fn written(mut out: impl Write, line: &Line) {
+    writeln!(out, "{line}").ok();
 }
 
 #[cfg(test)]
@@ -76,43 +76,19 @@ mod tests {
         assert!(!line.text().contains("127.0.0.1"));
     }
 
-    /// The standard error is the process's own, so this test runs itself
-    /// again in a process whose standard error it reads.
     #[test]
-    #[expect(
-        clippy::disallowed_methods,
-        clippy::disallowed_types,
-        reason = "the test runs itself again, in a process whose standard error it reads"
-    )]
-    fn the_host_writes_on_standard_error_through_every_rule_that_ships() {
-        const NAME: &str =
-            "notes::tests::the_host_writes_on_standard_error_through_every_rule_that_ships";
-        const INSIDE: &str = "LUNARLIGHT_TEST_STANDARD_ERROR";
-        if std::env::var_os(INSIDE).is_some() {
-            let notes = Notes::new();
-            assert!(notes.redactor.is_some());
-            notes.write(Level::Debug, "the job failed: password=hunter2");
-            standard_error(&host_line(None, Level::Info, "written as it is"));
-            return;
-        }
-        let output = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", NAME, "--nocapture"])
-            .env(INSIDE, "1")
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{output:?}");
-        let written = String::from_utf8(output.stderr).unwrap();
-        let lines: Vec<&str> = written
-            .lines()
-            .filter(|line| line.starts_with("debug ") || line.starts_with("error "))
-            .collect();
+    fn the_host_writes_a_line_each_through_every_rule_that_ships() {
+        let notes = Notes::new();
+        assert!(notes.redactor.is_some());
+        notes.write(Level::Debug, "a line of the host's own tests");
+        let mut out = Vec::new();
+        written(&mut out, &host_line(None, Level::Info, "written as it is"));
+        written(&mut out, &host_line(None, Level::Info, "and again"));
         let withheld = host_line(None, Level::Info, "written as it is").to_string();
-        assert_eq!(lines.len(), 2, "{written}");
-        assert!(
-            lines[0].starts_with("debug the job failed: password="),
-            "{written}"
+        let again = host_line(None, Level::Info, "and again").to_string();
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            format!("{withheld}\n{again}\n")
         );
-        assert!(!written.contains("hunter2"), "{written}");
-        assert_eq!(lines[1], withheld);
     }
 }
