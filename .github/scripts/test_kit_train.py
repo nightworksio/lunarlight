@@ -595,7 +595,7 @@ class Workflows(unittest.TestCase):
         text = workflow("kit-train.yml")
         wanted = {"kit": {"actions": "read"}, "plan": {"contents": "read", "actions": "read"},
                   "propose": {"contents": "write", "pull-requests": "write"},
-                  "tag": {"contents": "write", "actions": "write"}}
+                  "tag": {"contents": "write", "actions": "write", "pull-requests": "read"}}
         for name, permissions in wanted.items():
             with self.subTest(job=name):
                 block = re.search(r"(?m)^    permissions:\n((?:      .*\n)+)", job(text, name)).group(1)

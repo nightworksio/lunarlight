@@ -323,6 +323,8 @@ jobs:
     permissions:
       contents: write
       actions: write
+      # The release pull request's commits, which it reads alone.
+      pull-requests: read
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
