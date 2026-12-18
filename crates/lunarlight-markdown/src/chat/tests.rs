@@ -348,6 +348,14 @@ fn a_target_kept_as_written_is_shown_with_only_its_marks_escaped() {
         None,
     );
     assert!(inert(&edge, &written).is_err());
+    // A link in angle brackets is read whole, so a sigil in its target is
+    // no mention.
+    for profile in [backslash(), piped()] {
+        let mail = profile
+            .convert("[a](mailto:a@b.example) <mailto:c@d.example>")
+            .unwrap();
+        assert_eq!(inert(&mail, &profile), Ok(()), "{mail:?}");
+    }
     // Punctuation that is no mark stands unescaped only in a target kept
     // as written.
     let bare = Message::from_parts(

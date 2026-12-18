@@ -301,10 +301,10 @@ fn backslashed(body: &str, profile: &Profile) -> Result<(), String> {
                 index = index.saturating_add(marker.len().saturating_mul(2).saturating_add(close));
             }
             '<' if links != Links::Shown => {
-                index = index.saturating_add(
-                    link_span(rest)
-                        .ok_or_else(|| format!("a < that is no shown link in {body:?}"))?,
-                );
+                let span = link_span(rest)
+                    .ok_or_else(|| format!("a < that is no shown link in {body:?}"))?;
+                // A link is at least its `<`, so the reading always moves on.
+                index = index.saturating_add(span.max(1));
             }
             '[' if links == Links::Shown => {
                 let span = shown_link_span(rest, profile.keeps_targets_as_written())
@@ -335,8 +335,10 @@ fn entities(body: &str) -> Result<(), String> {
             break;
         };
         if character == '<' {
-            let span =
-                link_span(rest).ok_or_else(|| format!("a < that is no shown link in {body:?}"))?;
+            // A link is at least its `<`, so the reading always moves on.
+            let span = link_span(rest)
+                .ok_or_else(|| format!("a < that is no shown link in {body:?}"))?
+                .max(1);
             // A target that reads entities reads them in a link too.
             let link = rest.get(..span).unwrap_or_default();
             if link
