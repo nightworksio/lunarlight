@@ -1,0 +1,62 @@
+{
+  "component": "schema",
+  "case": "model/union/a-tag-of-two-values-tags-nothing",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"kind\": {\"enum\": [\"a\", \"c\"]}}, \"required\": [\"kind\"]}, {\"properties\": {\"kind\": {\"const\": \"b\"}}, \"required\": [\"kind\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "inline": {
+          "untagged": [
+            {
+              "inline": {
+                "struct": {
+                  "fields": [
+                    {
+                      "name": "kind",
+                      "type": {
+                        "enum": [
+                          "a",
+                          "c"
+                        ]
+                      },
+                      "required": true,
+                      "doc": null
+                    }
+                  ],
+                  "rest": "open"
+                }
+              }
+            },
+            {
+              "inline": {
+                "struct": {
+                  "fields": [
+                    {
+                      "name": "kind",
+                      "type": {
+                        "enum": [
+                          "b"
+                        ]
+                      },
+                      "required": true,
+                      "doc": null
+                    }
+                  ],
+                  "rest": "open"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

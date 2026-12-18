@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/type/a-type-named-twice",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": [\"string\", \"string\"]}"
+      ]
+    ],
+    "value": "\"a\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

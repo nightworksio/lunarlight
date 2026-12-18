@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/number/multiple-across-a-power-of-ten",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"multipleOf\": 8}"
+      ]
+    ],
+    "value": "1e3"
+  },
+  "expect": {
+    "ok": null
+  }
+}

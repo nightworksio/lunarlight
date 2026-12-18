@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "model/limits/an-open-map-takes-no-nesting",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"additionalProperties\": true}"
+      ]
+    ],
+    "limits": {
+      "nesting": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "map": "any"
+      }
+    }
+  }
+}
