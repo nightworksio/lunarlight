@@ -634,11 +634,43 @@ the owner's choices, is in a file of its own part:
 
 ## Release 0.1.0 (agent: `lunarlight-architect`)
 
-- [ ] All P0–P4 boxes ticked, vectors green in every
-      implementation (Rust, the bridge and the C ABI, the PHP extension,
-      the Python packages, the Go module, the TS packages and the wasm
-      build), fuzzers run 1h each without a finding.
-- [ ] Flip `publish = true`, publish crates, Packagist and npm, tag `v0.1.0`,
-      and announce it. The release copies `LICENSE.md` into each crate,
-      Composer and npm package before it is packaged, and a release check
-      fails a package that lacks it.
+The owner's answers of 2026-12-18 (Q-release):
+
+- **When:** 0.1.0 is cut at the first sha that is green in both the push
+  runs and the nightly sweeps (`ci`, `whole`, `fuzz`). From then on, new
+  work lands as PRs, never pushed to main.
+- **Where:** 0.1.0 is a GitHub release only: the tag, with the attested
+  artifacts `release.yml` builds and an SBOM. No registry yet.
+- **Credentials:** when registries come, CI publishes by trusted
+  publishing (OIDC), with no long-lived tokens.
+- **Cadence:** the train leaves on demand, when the owner starts it.
+- **Version:** lockstep during 0.x, worked out by git-cliff from the
+  conventional commits since the last tag: a breaking change bumps the
+  minor, anything else the patch. The release PR shows it, and the owner
+  may edit it before merging.
+- **Merging:** PRs are rebase-merged, so the atomic signed commits stay
+  as they are. Main's ruleset requires the push checks and linear history.
+  The nightly sweeps gate the train, not each PR.
+- **Tooling:** a `train` workflow of our own, built on git-cliff and
+  `release.yml`. It checks that the chosen sha passed the push runs and
+  the nightly sweeps, then opens a release PR with the versions and each
+  component's CHANGELOG. Merging that PR makes CI tag `vX.Y.Z`, and
+  `release.yml` builds, attests and releases.
+- **The train is a Lunarlight component.** It ships in the kit, so other
+  projects can use it. Every answer above is its default, and each one
+  can be configured: cadence, version rule, registries, credentials,
+  merge style, who tags, and which runs gate a train.
+
+- [ ] The train in the kit: an ADR, then the configurable workflow and
+      script with the defaults above, its tests, and a page in `.docs`.
+- [ ] Main's ruleset: PRs only, push checks required, linear history,
+      rebase-merge.
+- [ ] Vectors green in every implementation (Rust, the bridge and the
+      C ABI, the PHP extension, the Python packages, the Go module, the TS
+      packages and the wasm build), and fuzzers run 1h each without a
+      finding.
+- [ ] Cut `v0.1.0` with the train as a GitHub release. The release copies
+      `LICENSE.md` into each crate, Composer and npm package before it is
+      packaged, and a release check fails a package that lacks it.
+- [ ] Later: flip `publish = true` and publish crates, Packagist/PIE, npm,
+      PyPI and the Go module by trusted publishing.
