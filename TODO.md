@@ -642,19 +642,26 @@ The owner's answers of 2026-12-18 (Q-release):
 - **Where:** 0.1.0 is a GitHub release only: the tag, with the attested
   artifacts `release.yml` builds and an SBOM. No registry yet.
 - **Credentials:** when registries come, CI publishes by trusted
-  publishing (OIDC), with no long-lived tokens.
+  publishing (OIDC), with no long-lived tokens. The Go module keeps its
+  deploy key (a module hosted in git has no OIDC), used only when the
+  train names `go` among the registries (owner, 2026-12-18).
 - **Cadence:** the train leaves on demand, when the owner starts it.
 - **Version:** lockstep during 0.x, worked out by git-cliff from the
   conventional commits since the last tag: a breaking change bumps the
   minor, anything else the patch. The release PR shows it, and the owner
   may edit it before merging.
-- **Merging:** PRs are rebase-merged, so the atomic signed commits stay
-  as they are. Main's ruleset requires the push checks and linear history.
-  The nightly sweeps gate the train, not each PR.
+- **Merging:** PRs land by fast-forward after green (owner,
+  2026-12-18): the branch is rebased onto main and signed again by the
+  owner's key, and once its head's checks pass, main is pushed to that
+  very head (`.github/scripts/land.py`), and GitHub marks the PR merged.
+  GitHub's rebase-merge is not used: it writes the commits anew and drops
+  their signatures. Main's ruleset requires linear history and signed
+  commits; no merge button is needed. The nightly sweeps gate the train,
+  not each PR.
 - **Tooling:** a `train` workflow of our own, built on git-cliff and
   `release.yml`. It checks that the chosen sha passed the push runs and
   the nightly sweeps, then opens a release PR with the versions and each
-  component's CHANGELOG. Merging that PR makes CI tag `vX.Y.Z`, and
+  component's CHANGELOG. Landing that PR makes CI tag `vX.Y.Z`, and
   `release.yml` builds, attests and releases.
 - **The train is a Lunarlight component.** It ships in the kit, so other
   projects can use it. Every answer above is its default, and each one
@@ -663,8 +670,8 @@ The owner's answers of 2026-12-18 (Q-release):
 
 - [x] The train in the kit: an ADR, then the configurable workflow and
       script with the defaults above, its tests, and a page in `.docs`.
-- [ ] Main's ruleset: PRs only, push checks required, linear history,
-      rebase-merge.
+- [ ] Main's ruleset: linear history and signed commits required, PRs
+      landed by fast-forward (`land.py`, admins bypass), no merge button.
 - [ ] Vectors green in every implementation (Rust, the bridge and the
       C ABI, the PHP extension, the Python packages, the Go module, the TS
       packages and the wasm build), and fuzzers run 1h each without a
