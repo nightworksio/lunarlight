@@ -421,13 +421,16 @@ describe('a Slack session', () => {
             headers: [],
             body: '{"ok":true,"url":"wss://a.slack.com/link"}',
         });
-        expect(() => session.closed(at(1), 1, 65_536)).toThrow(
-            new RangeError('a close code is a number from 0 to 65535, not 65536'),
-        );
+        for (const code of [65_536, -1, 1.5]) {
+            expect(() => session.closed(at(1), 1, code)).toThrow(
+                new RangeError(`a close code is a number from 0 to 65535, not ${code}`),
+            );
+        }
         expect(session.closed(at(1), 1, 1011)).toEqual([
             { act: 'lost', link: 1, cause: { kind: 'closed', code: 1011 }, wait: 1000 },
         ]);
         expect(session.closed(at(2), 1)).toEqual([]);
+        expect(session.closed(at(2), 1, 0xffff)).toEqual([]);
     });
 
     test('asks for a connection naming the agent the settings name', () => {
@@ -535,6 +538,10 @@ describe('a Slack session', () => {
             [
                 { status: 200, headers: [], body: '{"ok":false,"error":"fatal_error"}' },
                 unaddressed(200, 'fatal_error'),
+            ],
+            [
+                { status: 200, headers: [], body: '{"ok":false,"error":"fatal_error: token"}' },
+                unaddressed(200),
             ],
             [{ status: 200, headers: [], body: '{"ok":false,"error":2}' }, unaddressed(200)],
             [
