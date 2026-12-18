@@ -686,6 +686,20 @@ fn the_oracle_refuses_what_could_mention_or_link() {
         html: Some("<a href=\"https://a.example\">b</a>".to_owned()),
     };
     assert!(inert(&masked, &html()).is_err());
+    // A link to the web that the profile reads as a mention is no link,
+    // though the body shows it.
+    let mentioned = Message {
+        body: "https://mention.example/u".to_owned(),
+        html: Some(
+            "<a href=\"https://mention.example/u\">https://mention.example/u</a>".to_owned(),
+        ),
+    };
+    assert!(inert(&mentioned, &html()).is_err());
+    let shown_link = Message {
+        body: "https://a.example/u".to_owned(),
+        html: Some("<a href=\"https://a.example/u\">https://a.example/u</a>".to_owned()),
+    };
+    assert_eq!(inert(&shown_link, &html()), Ok(()));
     let unshown = Message {
         body: "nothing".to_owned(),
         html: Some("<a href=\"https://a.example\">https://a.example</a>".to_owned()),
