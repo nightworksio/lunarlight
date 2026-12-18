@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/composer/invalid-date-three-short-parts",
+  "input": {
+    "scheme": "composer",
+    "text": "2010.01.02.3.4.5"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}
