@@ -117,7 +117,8 @@ A tag and a release made with a run's own token start no workflow, so a
 
 - **A GitHub App** with contents and pull requests write, installed on the
   repository, whose id is passed as `app-id` and key as `app-key`. Without
-  one, the release pull request's checks start when it is closed and
+  one, the setting that lets GitHub Actions create pull requests must be
+  on, and the release pull request's checks start when it is closed and
   reopened.
 - **A ruleset** on the default branch that allows the merge `merge` names,
   and lets the `tag` job push tags.

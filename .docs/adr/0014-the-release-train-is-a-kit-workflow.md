@@ -39,8 +39,8 @@ that calls it grants, whichever of them runs.
    - `propose`, with `contents: write` and `pull-requests: write`, makes the
      release commit on the release branch and opens or updates the release
      pull request. It runs no code of the project's.
-   - `tag`, with `contents: write` and `actions: write`, runs when the
-     release pull request is merged. It tags the merged commit, publishes
+   - `tag`, with `contents: write`, `actions: write` and
+     `pull-requests: read`, runs when the release pull request is merged. It tags the merged commit, publishes
      the GitHub release and starts the release workflow.
 
    Which job runs is told by the event: a merged pull request from the
@@ -128,8 +128,10 @@ that calls it grants, whichever of them runs.
     so a ruleset that requires them would never let it merge. Given a
     GitHub App's `app-id` and `app-key`, `propose` makes the branch, the
     commit and the pull request with the App's token, and the checks run.
-    Without one, the pull request says that its checks start when a
-    maintainer closes and reopens it.
+    Without one, the run's own token opens it, which the repository's
+    setting that lets GitHub Actions create pull requests must allow, and
+    the pull request says that its checks start when a maintainer closes
+    and reopens it.
 
 ## Out of scope
 
