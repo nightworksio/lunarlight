@@ -15,63 +15,114 @@
 </p>
 
 Lunarlight is a set of independent components for the parts every
-application ends up writing and few get right. The engines are Rust, and
-the same engines answer in PHP, TypeScript, C, Python and Go.
+application ends up writing and few get right: secrets, webhooks,
+outbound requests, formats, translations, bank statements and more.
+
+The engines are Rust. The same engines answer in PHP, TypeScript,
+WebAssembly, C, Python and Go, held to one answer by shared test vectors.
+
+> **Status: before 0.1.** Nothing is published yet: take the crates from
+> git and build the rest from a clone, as each language's page says.
+> [TODO.md](TODO.md) says what is built and what is being built.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Why Lunarlight
 
-- **Secrets that cannot be printed.** A type that holds a credential
-  redacts its `Debug` and `Display`, and serialising it needs an explicit
-  `expose`.
+- **Nothing prints a secret.** A type that holds a credential redacts its
+  `Debug` and `Display`, and serialising it needs an explicit `expose`.
 - **One answer in every language.** Shared [test vectors](vectors/README.md)
   hold Rust, PHP, TypeScript and the rest to the same answers.
-- **Native, Workers and Spin.** Every core crate builds for `wasm32`, so
-  the same code runs on each.
-- **Take one, a few or all.** Each component stands on its own in a layer
-  a test holds, nothing is set up at startup, and none shapes your app.
-- **Moth on top.** [Moth](.docs/spec/moth.md) is a framework built from the
-  components: one application on any host. Nobody has to take it.
+- **No runtime in the core.** Every core crate builds for `wasm32`, so
+  the same code runs natively, in Workers and in Spin.
+- **Take one, a few or all.** Each component stands alone in a layer, and
+  nothing is set up at startup.
+- **Bounded and explained.** Every reader has limits, and every error
+  says what happened, what it means and what to do, never the input.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> The components
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> What it does
 
-| Layer | The most used |
-|---|---|
-| base | [`secret`](crates/lunarlight-secret/README.md) · [`clock`](crates/lunarlight-clock/README.md) · [`backoff`](crates/lunarlight-backoff/README.md) · [`glob`](crates/lunarlight-glob/README.md) |
-| values | [`http`](crates/lunarlight-http/README.md) · [`problem`](crates/lunarlight-problem/README.md) · [`locale`](crates/lunarlight-locale/README.md) · [`crypto`](crates/lunarlight-crypto/README.md) |
-| engines | [`redact`](crates/lunarlight-redact/README.md) · [`webhook`](crates/lunarlight-webhook/README.md) · [`statement`](crates/lunarlight-statement/README.md) · [`messageformat`](crates/lunarlight-messageformat/README.md) · [`oauth`](crates/lunarlight-oauth/README.md) |
-| edges | [`egress`](crates/lunarlight-egress/README.md) · [`store`](crates/lunarlight-store/README.md) · [`files`](crates/lunarlight-files/README.md) · [`pace`](crates/lunarlight-pace/README.md) |
-| proof | [`testkit`](crates/lunarlight-testkit/README.md) · [`cassette`](crates/lunarlight-cassette/README.md) · [`doctor`](crates/lunarlight-doctor/README.md) |
+| Area | Components | Page |
+|---|---|---|
+| Secrets | `secret` · `redact` · `shown` | [secrets](.docs/components/secrets.md) |
+| Webhooks | `webhook` · `signature` | [webhooks](.docs/components/webhooks.md) |
+| Crypto | `crypto` · `token` · `webauthn` · `webpush` | [crypto](.docs/components/crypto.md) |
+| HTTP | `http` · `url` · `ip` · `idna` · `sse` · `socket` | [http](.docs/components/http.md) |
+| Outbound | `egress` · `pace` | [egress](.docs/components/egress.md) |
+| Time | `clock` · `rand` · `backoff` · `calendar` · `schedule` · `ical` | [time](.docs/components/time.md) |
+| Formats | `json` · `yaml` · `xml` · `csv` · `config` · `schema` · `codegen` · `cbor` · `units` | [formats](.docs/components/formats.md) |
+| Text | `locale` · `messageformat` · `markdown` · `lines` · `glob` · `named` | [text](.docs/components/text.md) |
+| Money | `statement` · `ident` | [money](.docs/components/money.md) |
+| The web | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` | [web](.docs/components/web.md) |
+| Services | `oauth` · `aws` · `llm` · `mail` · `chat` · `gateway` · `forge` · `registry` · `oci` | [services](.docs/components/services.md) |
+| State | `store` · `files`, with a backend per database | [storage](.docs/components/storage.md) |
+| Code | `facts` · `codeowners` · `ci` · `version` · `check` | [code](.docs/components/code.md) |
+| Errors and traces | `problem` · `doctor` · `trace` | [observing](.docs/components/observing.md) |
+| Testing | `testkit` · `cassette` | [testing](.docs/components/testing.md) |
 
-[.docs/components.md](.docs/components.md) lists all of them, and which
-language carries each.
+[Moth](.docs/moth/README.md) is a framework built from them: one
+application on tokio, Cloudflare Workers, Spin, Fastly or AWS Lambda.
+Nobody has to take it.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Getting started
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Install
 
-> **Status: before 0.1.** Nothing is published. [TODO.md](TODO.md) says
-> what is built and what is being built.
+| Language | How | Page |
+|---|---|---|
+| Rust | `lunarlight-<name>`, or `lunarlight` with features, from git | [Rust](.docs/start/rust.md) |
+| PHP | `pie install nightworksio/ext-lunarlight` and `composer require nightworksio/lunarlight` | [PHP](.docs/start/php.md) |
+| TypeScript | `npm install @nightworksio/lunarlight-<name>` | [TypeScript](.docs/start/typescript.md) |
+| WebAssembly | `@nightworksio/lunarlight-wasm` | [others](.docs/start/other-languages.md#webassembly) |
+| C, Swift, Kotlin | `lunarlight-c` and `lunarlight.h` | [others](.docs/start/other-languages.md#c-swift-and-kotlin) |
+| Python | `lunarlight-native` and a package per component | [others](.docs/start/other-languages.md#python) |
+| Go | `go get github.com/nightworksio/lunarlight-go` | [others](.docs/start/other-languages.md#go) |
 
-The commands below are for once it is published. Until then, take a crate
-from git, `cargo add lunarlight --git https://github.com/nightworksio/lunarlight`,
-or by path from a clone, and build the rest from a clone as each page says.
+In Rust, before 0.1:
 
-- **Rust:** `cargo add lunarlight`, or one crate; [taking a few](.docs/components.md#everything-or-only-what-you-need).
-- **PHP:** `pie install nightworksio/ext-lunarlight`, in [bindings/php](bindings/php/README.md).
-- **TypeScript:** `npm install @nightworksio/lunarlight-redact`, in [bindings/wasm](bindings/wasm/README.md).
-- **C, Swift, Kotlin:** the C ABI and `lunarlight.h`, in [bindings/c](bindings/c/README.md).
-- **Python:** `pip install lunarlight-redact`, in [bindings/python](bindings/python/README.md).
-- **Go:** `go get github.com/nightworksio/lunarlight-go`, in [packages/go](packages/go/README.md).
-- **How each carries the engines:** [.docs/languages.md](.docs/languages.md).
+```toml
+[dependencies]
+lunarlight = { git = "https://github.com/nightworksio/lunarlight", default-features = false, features = ["redact"] }
+```
+
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> A taste
+
+A line that holds a credential is cleaned before it is written, in Rust:
+
+<!-- from: crates/lunarlight-redact/src/lib.rs -->
+
+```rust
+let redactor = Redactor::builder()
+    .known(vec![Secret::named("DATABASE_PASSWORD", "hunter2")])
+    .named_known(true)
+    .build()?;
+
+// By value, under the name it was learned by, and by key.
+let line = redactor.text("login failed for hunter2");
+assert_eq!(line, "login failed for [REDACTED:DATABASE_PASSWORD]");
+let line = redactor.text("GET /export?api_key=k-7f3a&page=2");
+assert_eq!(line, "GET /export?api_key=[REDACTED]&page=2");
+```
+
+And every Monolog record is cleaned the same way, in PHP:
+
+<!-- from: packages/php/lunarlight/tests/Redact/LoggingTest.php -->
+
+```php
+$handler = new TestHandler();
+$redactor = new Redactor(new Rules(marker: '<gone>', known: ['token' => 'opensesame']));
+new Logger('app', [$handler], [new RedactingProcessor($redactor)])->info('it is opensesame');
+
+self::assertSame('it is <gone>', $handler->getRecords()[0]->message);
+```
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Documentation
 
-- [.docs/](.docs/README.md): the index of every page.
+- [.docs/](.docs/README.md): the index, with every component by layer.
+- [.docs/components/](.docs/components/README.md): how to use each
+  component, with examples in each language.
+- [.docs/moth/](.docs/moth/README.md): the Moth framework.
 - [SPEC.md](SPEC.md): the design, its layers and its rules.
-- [vectors/README.md](vectors/README.md): the contract every
-  implementation passes.
 - [The ADRs](.docs/adr/README.md): why it is shaped this way.
-- [The CI guide](.docs/guides/ci-baseline.md): the gate, for your own project.
-- [The release train](.docs/guides/release-train.md): a release from the
-  newest green commit, for your own project too.
+- [The CI guide](.docs/guides/ci-baseline.md) and
+  [the release train](.docs/guides/release-train.md): the gate and the
+  release, for your own project too.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Contributing
 
