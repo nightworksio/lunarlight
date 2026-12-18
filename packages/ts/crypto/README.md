@@ -29,11 +29,13 @@ jwk.fits('Ed25519'); // true: its kind, its `alg` and its `use` allow it
 jwk.signing(); // its PrivateKey, held as PKCS#8
 
 const key = PrivateKey.fromPem(Secret.named('WEBHOOK_KEY', pem)); // refused here where it is none
-const signature = await ed25519Signed(key, message);
+const signature = await ed25519Signed(key, message); // undefined where it is no Ed25519 key
 
 const published = PublicKey.fromPem(pem);
 published.toJwk(); // the text RFC 7638 hashes for its thumbprint
-await ed25519Verifies(published, message, signature);
+if (signature !== undefined) {
+    await ed25519Verifies(published, message, signature);
+}
 
 fromJws('EdDSA'); // 'Ed25519'
 keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'

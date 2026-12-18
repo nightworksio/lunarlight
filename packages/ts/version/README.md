@@ -47,8 +47,10 @@ import { BumpPattern, bumpSize, readBump } from '@nightworksio/lunarlight-versio
 
 const own = [new BumpPattern('deps: {package} {from} -> {to}')];
 const bump = readBump('deps: serde 1.0.1 -> v1.1.0', own);
-// { package: 'serde', from: '1.0.1', to: '1.1.0' }
-bumpSize(bump); // 'minor'
+// { package: 'serde', from: '1.0.1', to: '1.1.0' }, or undefined where no pattern reads it
+if (bump !== undefined) {
+    bumpSize(bump); // 'minor'
+}
 new BumpPattern('Bump {to}'); // throws PatternError, kind 'no_package'
 ```
 

@@ -21,8 +21,8 @@ const to = Subscription.fromJson(stored); // what the browser's PushSubscription
 const push = await sender.request(to, Message.of(payload, 3600).withUrgency('high'));
 const response = await fetch(push.url.expose(), {
     method: push.method,
-    headers: push.headers.map(([name, value]) => [name, value.expose()]),
-    body: exposedBody(push),
+    headers: push.headers.map(([name, value]): [string, string] => [name, value.expose()]),
+    body: exposedBody(push) ?? null,
 });
 const answer = Answer.read({
     status: response.status,

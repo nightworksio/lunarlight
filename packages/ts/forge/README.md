@@ -39,16 +39,17 @@ application's.
 
 ```ts
 import { Api, NewIssue, type Send, Token } from '@nightworksio/lunarlight-forge';
+import { exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 const repository = Api.github()
     .token(Token.access(Secret.of(env.GITHUB_TOKEN)))
     .repository('acme/app');
-const send: Send = async ({ method, url, headers, body }) => {
-    const answer = await fetch(url, {
-        method,
-        headers: headers.map(([name, value]) => [name, value.expose()]),
-        body,
+const send: Send = async (request) => {
+    const answer = await fetch(request.url.expose(), {
+        method: request.method,
+        headers: request.headers.map(([name, value]): [string, string] => [name, value.expose()]),
+        body: exposedBody(request) ?? null,
     });
     // Read at most `mostBytes` of the body, and hand back `null` where it is longer.
     return { status: answer.status, headers: [...answer.headers], body: await answer.text() };

@@ -29,7 +29,7 @@ const problem = new Problem(
     'Return it when it arrives.',
 ).withDetail(carrierSaid);
 
-return respond(problem); // 409, application/problem+json
+const response = respond(problem); // 409, application/problem+json
 ```
 
 ## Codes
