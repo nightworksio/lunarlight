@@ -328,6 +328,10 @@ mod tests {
         assert_eq!(ShownLines("\n\n").to_string(), "\n\n");
         assert_eq!(ShownLines("crlf\r\n\r\n").to_string(), "crlf\n\n");
         assert_eq!(ShownLines("two\r\r\nthree\r").to_string(), "two\\r\nthree");
+        assert_eq!(
+            ShownLines::lines_of("one\r\ntwo\n").collect::<Vec<_>>(),
+            ["one", "two", ""]
+        );
     }
 
     #[test]
