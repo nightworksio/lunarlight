@@ -136,7 +136,7 @@ pub use hosted::{NoResolver, Unkept, counted, held_to_addresses, timer_millis};
 pub use hosts::{Hosts, NotAHost};
 pub use identity::Identity;
 pub use list::EntryFault;
-pub use lunarlight_clock::{NoTimeout, Timeout};
+pub use lunarlight_clock::{NoTimeout, Timeout, Timer};
 pub use misread::as_judged;
 pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;

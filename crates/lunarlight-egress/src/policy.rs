@@ -126,6 +126,10 @@ impl Policy {
     /// [`total`](Self::total): what every adapter says, so that a timeout
     /// reads the same whichever one sent the request.
     pub const TOTAL_PASSED: &str = "it was not answered in the time the policy gives";
+    /// Why a connection was given up on that did not open within
+    /// [`connect`](Self::connect): what every adapter says, so that a
+    /// timeout reads the same whichever one opened it.
+    pub const CONNECT_PASSED: &str = "it did not open in time";
     /// The policy where nothing says otherwise: the internet alone, directly,
     /// on the word of the public authorities, with no redirect followed.
     pub const STANDARD: Self = Self {
