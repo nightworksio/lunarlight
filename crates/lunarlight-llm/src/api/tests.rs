@@ -102,13 +102,19 @@ fn a_model_a_host_runs_has_no_base_and_takes_no_url_or_key() {
             Kind::Unsupported
         );
     }
-    assert_eq!(Api::workers_ai().format(), ChatFormat::JsonSchema);
+    // Workers AI holds the answer as its JSON Mode page writes it, the
+    // schema alone; a chat server in `OpenAI`'s shape.
+    assert_eq!(Api::workers_ai().format(), ChatFormat::SchemaAlone);
+    assert_eq!(
+        Api::chat("https://x.example").unwrap().format(),
+        ChatFormat::JsonSchema
+    );
     assert_eq!(Api::spin().format(), ChatFormat::JsonSchema);
     assert_eq!(
         Api::workers_ai()
-            .chat_format(ChatFormat::SchemaAlone)
+            .chat_format(ChatFormat::JsonSchema)
             .format(),
-        ChatFormat::SchemaAlone
+        ChatFormat::JsonSchema
     );
 }
 

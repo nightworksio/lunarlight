@@ -83,7 +83,7 @@ Each provider holds the answer to the schema its own way:
 | A chat-completions server | `response_format`, or by telling the model the schema where it holds none (`ChatFormat`) |
 | Gemini | `responseJsonSchema` |
 | Bedrock's Converse API | `outputConfig.textFormat` |
-| Workers AI | `response_format`, as a chat server does |
+| Workers AI | `response_format`, the schema alone in it as its JSON Mode writes it (`ChatFormat`) |
 | Spin | not at all: its model is told the schema in the prompt |
 
 None needs a stream to do so, so none is read as one. Whatever the

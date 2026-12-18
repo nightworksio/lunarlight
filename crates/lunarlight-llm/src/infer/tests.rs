@@ -14,7 +14,6 @@ fn ask(model: &str) -> Ask {
 fn workers_ai_is_handed_the_model_and_its_inputs() {
     let model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
     let inference = Api::workers_ai()
-        .chat_format(ChatFormat::SchemaAlone)
         .infer(&ask(model).temperature(0.5))
         .unwrap();
     assert_eq!(inference.provider(), Provider::WorkersAi);
@@ -30,6 +29,36 @@ fn workers_ai_is_handed_the_model_and_its_inputs() {
     assert_eq!(
         inputs["response_format"],
         json!({ "type": "json_schema", "json_schema": schema().value() })
+    );
+    // A model known to take `OpenAI`'s shape is asked in it by name.
+    let named = Api::workers_ai()
+        .chat_format(ChatFormat::JsonSchema)
+        .infer(&ask("@cf/openai/gpt-oss-120b"))
+        .unwrap();
+    assert_eq!(
+        named.inputs().unwrap()["response_format"],
+        json!({
+            "type": "json_schema",
+            "json_schema": { "name": schema().name(), "strict": true, "schema": schema().value() }
+        })
+    );
+}
+
+#[test]
+fn a_schema_json_mode_could_not_meet_is_no_json_and_no_failure_on_its_side() {
+    let workers = Api::workers_ai().infer(&ask("m")).unwrap();
+    for thrown in [
+        "AiError: JSON Mode couldn't be met",
+        "InferenceUpstreamError: JSON Mode couldn't be met",
+        "json mode couldn't be met",
+    ] {
+        let error = workers.failed(thrown);
+        assert_eq!(error.reason(), Kind::NotJson, "{thrown}");
+        assert_eq!(error.status(), None, "{thrown}");
+    }
+    assert_eq!(
+        workers.failed("AiError: JSON Mode is down").reason(),
+        Kind::ServerError
     );
 }
 

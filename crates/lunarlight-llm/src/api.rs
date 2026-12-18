@@ -172,32 +172,24 @@ lunarlight_named::named!(Provider);
 /// hold the answer to the schema.
 ///
 /// Most compatible servers take a JSON Schema in `response_format`, as
-/// `OpenAI`'s own chat completions do, under a name, and so does Workers AI
-/// in `OpenAI`'s shape; the models its JSON Mode page lists take the
-/// schema alone in its place. Some servers take only JSON of any shape,
-/// and some nothing at all. Where
-/// the server cannot hold the answer to the schema, the model is told it,
-/// after the instructions, and the answer is checked against it all the
-/// same.
+/// `OpenAI`'s own chat completions do, under a name. Workers AI's JSON Mode
+/// takes the schema alone in its place. Some servers take only JSON of any
+/// shape, and some nothing at all. Where the server cannot hold the answer
+/// to the schema, the model is told it, after the instructions, and the
+/// answer is checked against it all the same.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum ChatFormat {
     /// `response_format` of `json_schema`, the schema under its name,
     /// strictly, as `OpenAI`'s chat completions take it. The default of a
-    /// chat server and of Workers AI, whose `OpenAI`-compatible endpoints
-    /// and the models in `OpenAI`'s shape it runs, such as `gpt-oss`, take
-    /// it so.
-    ///
-    /// <https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/>
+    /// chat server.
     #[default]
     JsonSchema,
     /// `response_format` of `json_schema`, the schema alone in
-    /// `json_schema`, as Workers AI's JSON Mode shows it for the models it
-    /// lists: `@cf/meta/llama-3.3-70b-instruct-fp8-fast`,
-    /// `@cf/meta/llama-3-8b-instruct`, `@cf/meta/llama-3.1-8b-instruct`,
-    /// `@hf/nousresearch/hermes-2-pro-mistral-7b`,
-    /// `@hf/thebloke/deepseek-coder-6.7b-instruct-awq` and
-    /// `@cf/deepseek-ai/deepseek-r1-distill-qwen-32b`.
+    /// `json_schema`: `{"type": "json_schema", "json_schema": <a JSON
+    /// Schema>}`, the shape Workers AI's JSON Mode page writes, with no
+    /// name and no `strict` around the schema. The default of Workers AI,
+    /// since that page is the one shape it documents for its binding.
     ///
     /// <https://developers.cloudflare.com/workers-ai/features/json-mode/>
     SchemaAlone,
@@ -417,13 +409,29 @@ impl Api {
 
     /// The models Cloudflare Workers AI runs, reached through a Worker's
     /// binding and asked by [`infer`](Self::infer): it has no base and no
-    /// key, and holds the answer to the schema in `OpenAI`'s shape,
-    /// [`ChatFormat::JsonSchema`], until [`chat_format`](Self::chat_format)
-    /// says otherwise, as [`ChatFormat::SchemaAlone`] does for the models
-    /// its JSON Mode page lists.
+    /// key.
+    ///
+    /// It holds the answer to the schema as Workers AI's JSON Mode page
+    /// writes it, [`ChatFormat::SchemaAlone`]: `response_format` of
+    /// `{"type": "json_schema", "json_schema": <a JSON Schema>}`, the
+    /// schema directly under `json_schema`. That page shows no other shape,
+    /// and nothing it says has a model take `OpenAI`'s, the schema under a
+    /// name; a caller whose model is known to take that one asks for it with
+    /// [`chat_format`](Self::chat_format).
+    ///
+    /// JSON Mode does not stream, which an inference never asks for. Where
+    /// the model cannot meet the schema, the binding throws `JSON Mode
+    /// couldn't be met`, which [`Inference::failed`](crate::Inference::failed)
+    /// tells as [`Kind::NotJson`], as it would tell an answer that is no
+    /// JSON.
+    ///
+    /// <https://developers.cloudflare.com/workers-ai/features/json-mode/>
     #[must_use]
     pub fn workers_ai() -> Self {
-        Self::public(Provider::WorkersAi, "")
+        Self {
+            chat: ChatFormat::SchemaAlone,
+            ..Self::public(Provider::WorkersAi, "")
+        }
     }
 
     /// The models Spin runs, reached through its `llm` interface and asked
