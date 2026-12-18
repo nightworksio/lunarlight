@@ -226,6 +226,17 @@ class Version(Train):
         (self.root / "outputs").unlink()
         self.assertEqual(self.version(VERSION_RULE="semver")[1]["version"], "1.0.0")
 
+    def test_a_version_below_the_first_after_tags_made_by_hand_is_the_first(self):
+        self.commit("feat: a start")
+        self.git("tag", "v0.0.2")
+        self.commit("fix(a)!: another shape")
+        run, found = self.version()
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertEqual(found, {"version": "0.1.0", "tag": "v0.1.0", "last": "v0.0.2"})
+        self.assertIn("before the first version, 0.1.0", run.stdout)
+        (self.root / "outputs").unlink()
+        self.assertEqual(self.version(VERSION="0.0.3")[1]["version"], "0.0.3", "a version asked for is taken")
+
     def test_another_tag_is_no_release(self):
         self.commit("feat: a start")
         self.git("tag", "v0.1.0")

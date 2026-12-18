@@ -64,7 +64,7 @@ on:
         type: string
         default: breaking-minor
       first-version:
-        description: The version of the first release
+        description: The version of the first release, and the least the train releases where git-cliff works out one below it, as after pre-releases tagged by hand
         type: string
         default: 0.1.0
       tag-prefix:

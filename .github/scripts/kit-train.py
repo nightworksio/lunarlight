@@ -282,6 +282,13 @@ def version() -> None:
             output(version="", tag="", last=last)
             return
         raise Stop(f"{found} is not after {last}")
+    # Tags made by hand before the first train, a pre-release for a
+    # consumer such as v0.0.2, are releases git-cliff bumps from, and the
+    # patch it bumps below 0.1 would leave the train under its first version.
+    first = env("FIRST_VERSION", "0.1.0")
+    if not asked and VERSION.fullmatch(first) and released(prefix() + found) < released(prefix() + first):
+        print(f"train: git-cliff worked out {found}, which is before the first version, {first}")
+        found = first
     output(version=found, tag=prefix() + found, last=last)
 
 
