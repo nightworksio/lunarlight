@@ -219,10 +219,8 @@ async fn the_work_whose_lease_lapsed_is_found_and_taken_up<K: Kv>(kv: &K) -> Res
         leases.lease("stopped").take("runner-3").await?,
         "the work whose lease lapsed was not taken up",
     )?;
-    ensure(
-        taken.lapses() == 1,
-        "the work that was taken up lost its count of lapses",
-    )?;
+    let kept = taken.lapses() == 1;
+    ensure(kept, "the work that was taken up lost its count of lapses")?;
     ensure(
         leases.lapsed().await?.is_empty(),
         "work that was taken up was found lapsed still",

@@ -45,10 +45,8 @@ async fn the_stores_of_its_table_keep_apart<S: Sql>(sql: &S) -> Result<(), Failu
     let listed = other.list(&key(&[])).await?;
     let unread = other.get(&at).await?.is_none();
     ensure(unread, "a key of one store was read from another")?;
-    ensure(
-        listed.is_empty(),
-        "a key of one store was listed in another",
-    )?;
+    let unlisted = listed.is_empty();
+    ensure(unlisted, "a key of one store was listed in another")?;
     let theirs = other.set_if(&at, b"other".to_vec(), None).await?;
     let theirs = theirs.ok_or_else(|| Failure::new("a key another store holds was not made"))?;
     let stayed = !other.delete_if(&at, made.clone()).await?;
