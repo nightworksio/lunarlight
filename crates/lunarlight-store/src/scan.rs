@@ -144,7 +144,14 @@ impl<'a> Tokens<'a> {
             '$' | '@' | ':' | '#' if !postgres => variable(self.rest),
             '?' if !postgres => question(self.rest),
             _ if starts_a_word(first) || first.is_ascii_digit() => {
-                let (word, after) = split_where(self.rest, |char| !goes_on_a_word(char));
+                // A word runs on from its first character, which it holds
+                // whatever that is, so it is never empty and the token
+                // always moves past it.
+                let (_, after) = split_where(after_first(self.rest), |char| !goes_on_a_word(char));
+                let word = self
+                    .rest
+                    .get(..self.rest.len().saturating_sub(after.len()))
+                    .unwrap_or_default();
                 // `E'…'` is a string of Postgres's in which a backslash
                 // takes the character after it as its own.
                 if postgres && word.eq_ignore_ascii_case("e") && after.starts_with('\'') {
