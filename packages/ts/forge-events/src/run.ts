@@ -66,7 +66,7 @@ export class WorkflowRun {
                 ...fields,
                 repository: labProject(found),
                 attempt: undefined,
-                state: Check.stateOfStatus('gitlab', status, false),
+                state: Check.stateOfStatus('gitlab', status),
                 said: status,
                 title: undefined,
             });
@@ -90,7 +90,7 @@ export class WorkflowRun {
                 ...fields,
                 repository: hubRepository(run),
                 attempt: undefined,
-                state: Check.stateOfRan('forgejo', fields.said, false),
+                state: Check.stateOfRan('forgejo', fields.said),
             });
         }
         const found = members(node);
