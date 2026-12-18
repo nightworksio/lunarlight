@@ -1,0 +1,19 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/answer/body-too-long",
+  "input": {
+    "provider": "resend",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": null
+  },
+  "expect": {
+    "error": "bad_answer",
+    "status": 200
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/request/id-of-two-dots",
+  "input": {
+    "provider": "resend",
+    "id": ".."
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

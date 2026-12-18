@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/answer/without-brackets",
+  "input": {
+    "provider": "resend",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"id\": \"x\", \"message_id\": \"a.b@example.org\"}"
+  },
+  "expect": {
+    "ok": {
+      "message_id": "<a.b@example.org>"
+    }
+  }
+}

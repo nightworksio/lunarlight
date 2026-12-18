@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/answer/message-id-left-out",
+  "input": {
+    "provider": "resend",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"id\": \"x\"}"
+  },
+  "expect": {
+    "ok": {
+      "message_id": null
+    }
+  }
+}

@@ -9,6 +9,10 @@ at the head of `crates/lunarlight-mail/tests/vectors.rs`, with the rest of
 `turn/` sends a message through a list of providers in turn: each request
 is one `request/` holds a case of, and each answer one `answer/` does.
 
+`message-id/` asks a provider for the `Message-ID` it wrote into a
+message it sent, which Resend alone answers: `request/` the request, and
+`answer/` the id its answer names or the refusal.
+
 `request/<provider>/documented-example` is the example the provider's own
 page sends, written as a message; `answer/<provider>/documented-success`
 is the answer that page shows. The refusals are the provider's own codes
@@ -23,7 +27,8 @@ of truth, and the vectors and every implementation follow it together.
 | Postmark | `Metadata`: 10 fields, keys of 20 characters, values of 80 | [Custom metadata FAQ](https://postmarkapp.com/support/article/1125-custom-metadata-faq) |
 | Resend | the request, its fields, `tags`, `attachments`, the `Idempotency-Key`, and its 50 addresses in `to` | [Send email](https://resend.com/docs/api-reference/emails/send-email) |
 | Resend | an inline image's `content_id` | [Embed inline images](https://resend.com/docs/dashboard/emails/embed-inline-images) |
-| Resend | the error names by status, `403 validation_error` among them | [Errors](https://resend.com/docs/api-reference/errors) |
+| Resend | the error names by status, `403 validation_error` among them, and `401 restricted_api_key`, a key that may only send | [Errors](https://resend.com/docs/api-reference/errors) |
+| Resend | `GET /emails/{id}` and the email it answers with, its `message_id` a string or `null` | [Retrieve email](https://resend.com/docs/api-reference/emails/retrieve-email) |
 | Mailgun | `POST /v3/{domain}/messages.mime`, its `to` and `message` fields, the options and their 16 KB | [Send an email in MIME format](https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages/post-v3--domain-name--messages-mime) |
 | Mailgun | the bases of its US, EU and AU regions, and `420` for the recipients' rate | [API overview](https://documentation.mailgun.com/docs/mailgun/api-reference/api-overview) |
 | Mailgun | three tags of 128 ASCII characters at most | [Tagging](https://documentation.mailgun.com/docs/mailgun/user-manual/tracking-messages/track-tagging) |

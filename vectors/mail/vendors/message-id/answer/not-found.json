@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/answer/not-found",
+  "input": {
+    "provider": "resend",
+    "status": 404,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"statusCode\": 404, \"name\": \"not_found\", \"message\": \"Email not found\"}"
+  },
+  "expect": {
+    "code": "not_found",
+    "error": "refused",
+    "status": 404
+  }
+}

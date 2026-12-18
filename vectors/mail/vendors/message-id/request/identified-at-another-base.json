@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/request/identified-at-another-base",
+  "input": {
+    "provider": "resend",
+    "base": "https://resend.test.example/",
+    "agent": "releases/2.0",
+    "id": "4ef9a417-02e9-4d39-ad75-9611e0fcc33c"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://resend.test.example/emails/4ef9a417-02e9-4d39-ad75-9611e0fcc33c",
+      "headers": [
+        "Accept: application/json",
+        "Authorization: Bearer test-key",
+        "User-Agent: releases/2.0"
+      ],
+      "body": "",
+      "repeatable": false
+    }
+  }
+}

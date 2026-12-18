@@ -1,0 +1,19 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/answer/message-id-after-a-space",
+  "input": {
+    "provider": "resend",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"message_id\": \" <a@example.org>\"}"
+  },
+  "expect": {
+    "error": "bad_answer",
+    "status": 200
+  }
+}

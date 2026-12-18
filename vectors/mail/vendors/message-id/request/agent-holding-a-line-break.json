@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/request/agent-holding-a-line-break",
+  "input": {
+    "provider": "resend",
+    "agent": "app/1.0\r\nX-Admin: 1",
+    "id": "4ef9a417-02e9-4d39-ad75-9611e0fcc33c"
+  },
+  "expect": {
+    "error": "value",
+    "at": 7
+  }
+}

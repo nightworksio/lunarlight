@@ -1,0 +1,19 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/answer/not-json",
+  "input": {
+    "provider": "resend",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "not json"
+  },
+  "expect": {
+    "error": "bad_answer",
+    "status": 200
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/answer/message-id-at-an-address-literal",
+  "input": {
+    "provider": "resend",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"message_id\": \"<a@[192.0.2.1]>\"}"
+  },
+  "expect": {
+    "error": "bad_answer",
+    "status": 200
+  }
+}

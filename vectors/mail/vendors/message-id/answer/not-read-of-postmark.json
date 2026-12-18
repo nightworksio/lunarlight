@@ -1,0 +1,18 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/answer/not-read-of-postmark",
+  "input": {
+    "provider": "postmark",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"MessageID\": \"x\"}"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

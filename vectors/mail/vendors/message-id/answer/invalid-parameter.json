@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/message-id/answer/invalid-parameter",
+  "input": {
+    "provider": "resend",
+    "status": 422,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"statusCode\": 422, \"name\": \"invalid_parameter\", \"message\": \"The `id` must be a valid UUID.\"}"
+  },
+  "expect": {
+    "code": "invalid_parameter",
+    "error": "refused",
+    "status": 422
+  }
+}
