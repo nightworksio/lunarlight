@@ -12,10 +12,11 @@ use crate::thrown::made_by_factories;
 use crate::{bridged, failure};
 
 /// How many lists and objects deep a value is read: as deep as the
-/// bridge's JSON reader reads a document, which refuses one more. A value
-/// is dropped by a call for each level, so a deeper one is refused before
-/// it is read.
+/// bridge's JSON reader reads a document. Each level is a call, so a
+/// deeper value is refused before it is read, with `DEEPER`.
 const DEEPEST: usize = 127;
+/// What a value deeper than `DEEPEST` is refused with, apart from the rest.
+const DEEPER: &str = "the value is nested deeper than the engine reads";
 
 /// Which values are held to their shape alone.
 #[php_class]
@@ -46,8 +47,7 @@ impl Alike {
     ///
     /// A `TypeError` where a value is no JSON the engine reads: a text that
     /// is not UTF-8, a number that is not finite, an object that is no
-    /// `stdClass`, or lists and objects deeper than the engine reads, which
-    /// says so.
+    /// `stdClass`, or lists and objects nested deeper than it reads.
     #[php(sensitive(held, taken))]
     pub fn difference(
         &self,
@@ -56,9 +56,8 @@ impl Alike {
     ) -> Result<Option<Difference>, PhpException> {
         let held = self::json(held, 0)?.to_string();
         let taken = self::json(taken, 0)?.to_string();
-        // What is compared is JSON no deeper than the bridge reads, so it
-        // refuses none: the refusal is made before it is known to be needed,
-        // as a closure for it would be code no comparison runs.
+        // JSON no deeper than the bridge reads is refused by none, so the
+        // refusal is made first: a closure for it would be code nothing runs.
         let refused = unread();
         let pointers = self.0.difference(&held, &taken).or(Err(refused))?;
         let pointers: Option<Vec<String>> = bridged::typed(pointers)?;
@@ -118,7 +117,7 @@ fn json(value: &Zval, depth: usize) -> Result<Value, PhpException> {
         return Ok(scalar);
     }
     let fields = match (value.array(), value.object()) {
-        _ if depth == DEEPEST => return Err(too_deep()),
+        _ if depth == DEEPEST => return Err(failure::type_error(DEEPER)),
         (Some(array), _) if array.has_sequential_keys() => {
             return array
                 .values()
@@ -148,10 +147,4 @@ fn object(fields: &ZendHashTable, depth: usize) -> Result<Value, PhpException> {
 /// That a value is no JSON the engine reads.
 fn unread() -> PhpException {
     failure::type_error("the value is no JSON the engine reads")
-}
-
-/// That a value nests deeper than the engine reads, said apart from the
-/// rest, as it is refused before the value is read whole.
-fn too_deep() -> PhpException {
-    failure::type_error("the value is nested deeper than the engine reads")
 }
