@@ -4,6 +4,8 @@
 export const MOST_LOCAL = 64;
 /** The most bytes of a domain's label (RFC 1035 §2.3.4). */
 export const MOST_LABEL = 63;
+/** The most bytes of a domain (RFC 5321 §4.5.3.1.2). */
+export const MOST_DOMAIN = 255;
 /** The most bytes of an address: a path of at most 256 bytes less its angle brackets (RFC 5321 §4.5.3.1.3). */
 export const MOST_ADDRESS = 254;
 /** The most bytes of a display name. */

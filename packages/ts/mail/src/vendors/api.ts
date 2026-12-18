@@ -27,7 +27,7 @@ import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret
 
 import type { Mailbox } from '../address.ts';
 import type { Attachment } from '../attachment.ts';
-import { hostName } from '../characters.ts';
+import { isHostName } from '../characters.ts';
 import type { MailError } from '../error.ts';
 import { type Message, type Parts, type Written, partsOf } from '../message.ts';
 import { MOST_ANSWER_BYTES, type Sent, keptId, read } from './answer.ts';
@@ -232,7 +232,7 @@ export class Api {
      * holds a control character, which HTTP Basic cannot carry.
      */
     static mailgun(domain: string, key: Secret): Api {
-        if (!hostName(domain)) {
+        if (!isHostName(domain)) {
             throw new VendorError('bad_domain', 'mailgun');
         }
         // Mailgun's user is `api` and its password the key.

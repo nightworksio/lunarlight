@@ -40,7 +40,9 @@ let step = dialogue.receive(await read());
 - `Address` and `Mailbox` read what a person types: a dot-atom local part,
   in ASCII or, for SMTPUTF8, beyond it, and a domain of host-name labels.
   No address holds a space, comma, quote, bracket or control character, and
-  no name holds what ends a line or a quoted string.
+  no name holds what ends a line or a quoted string. `isHostName` tells
+  such a domain alone, as a configuration names an SMTP server's host or
+  the domain mail is sent as.
 - `Message` writes its date, sender, recipients, subject, plain text, an
   HTML alternative in the quoted-printable encoding, its `MessageId`, what
   it replies to, fields of the caller's own, and `Attachment`s: each with

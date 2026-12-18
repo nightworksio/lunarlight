@@ -14,6 +14,8 @@ import {
     Dialogue,
     Envelope,
     KINDS,
+    MOST_DOMAIN,
+    MOST_LABEL,
     MOST_RECIPIENTS,
     MOST_REPLY_LINE,
     MailError,
@@ -25,6 +27,7 @@ import {
     type Step,
     addressField,
     date,
+    isHostName,
     oneLine,
     port,
     quotedPrintable,
@@ -71,6 +74,48 @@ test('an error says its stage, its recipient, its codes and its sizes, and no wo
     expect(new MailError('too_large', { sizes: [10, 5] }).message).toBe(
         'the message is larger than it may be: it is 10 bytes, and may be 5',
     );
+});
+
+test('a host name is labels of letters, digits and hyphens within its bounds', () => {
+    const label = 'd'.repeat(MOST_LABEL);
+    // Four labels of 63 bytes and three dots make 255 bytes: the most.
+    const longest = [label, label, label, label].join('.');
+    expect(longest).toHaveLength(MOST_DOMAIN);
+    for (const host of [
+        'smtp.example.org',
+        'localhost',
+        'Example.ORG',
+        'a-1.b2',
+        'xn--bcher-kva.example',
+        '192.0.2.1',
+        'a',
+        label,
+        longest,
+    ]) {
+        expect(isHostName(host), host).toBe(true);
+    }
+    for (const host of [
+        '',
+        '.',
+        'example.org.',
+        '.example.org',
+        'a..b',
+        '-a.example',
+        'a-.example',
+        'a_b.example',
+        'bücher.example',
+        '[192.0.2.1]',
+        '[IPv6:2001:db8::1]',
+        '2001:db8::1',
+        'a b.example',
+        'example.org\n',
+        'smtp.example.org:587',
+        // Labels of 63, 63, 63, 62 and 1 bytes: one byte past the most, each label within its own.
+        `${longest.slice(0, -1)}.a`,
+        `${label}d.example`,
+    ]) {
+        expect(isHostName(host), JSON.stringify(host)).toBe(false);
+    }
 });
 
 test('an opening has its port', () => {

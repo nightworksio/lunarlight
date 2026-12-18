@@ -5,7 +5,7 @@ import { byteLength, upper } from '@nightworksio/lunarlight-bytes';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Auth, Mechanism } from './auth.ts';
-import { hostName, wellFormed } from './characters.ts';
+import { isHostName, wellFormed } from './characters.ts';
 import { MailError, type Stage } from './error.ts';
 import { stuffed } from './mail.ts';
 import type { Envelope } from './message.ts';
@@ -128,7 +128,7 @@ export class Dialogue {
      * is neither a host name nor an address literal.
      */
     static probing(hello: string, opening: Opening): Dialogue {
-        if (!hostName(hello) && !/^\[[A-Za-z0-9.:]+\]$/.test(hello)) {
+        if (!isHostName(hello) && !/^\[[A-Za-z0-9.:]+\]$/.test(hello)) {
             throw new MailError('bad_hello');
         }
         return new Dialogue(hello, opening);

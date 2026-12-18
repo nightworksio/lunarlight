@@ -26,6 +26,7 @@ import {
     type Step,
     addressField,
     date,
+    isHostName,
     quotedPrintable,
     stuffed,
     unstructuredField,
@@ -37,6 +38,10 @@ export function answer(input: Fields): unknown {
     switch (text(kind)) {
         case 'address':
             return address(rest);
+        case 'host': {
+            const { text: written } = fields(rest, ['text']);
+            return isHostName(text(written));
+        }
         case 'mailbox':
             return mailbox(rest);
         case 'message-id': {

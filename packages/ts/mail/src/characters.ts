@@ -4,6 +4,8 @@
 
 import { holdsControl, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
+import { MOST_DOMAIN } from './error.ts';
+
 /** The printable ASCII an atom holds besides letters and digits (RFC 5322 §3.2.3, `atext`). */
 export const ATEXT = "!#$%&'*+-/=?^_`{|}~";
 
@@ -53,11 +55,25 @@ export function plain(text: string): boolean {
 }
 
 /**
- * Whether `text` is a host name: labels of letters, digits and hyphens, none starting or ending
- * with a hyphen, joined by single dots (RFC 1123 §2.1, RFC 5321 §4.1.2 `Domain`).
+ * Whether `text` is a host name, as an SMTP server, a domain an address is at, the domain of a
+ * message id and the name a client greets with are written: labels of ASCII letters, digits and
+ * hyphens, each of at most `MOST_LABEL` bytes and none starting or ending with a hyphen, joined by
+ * single dots, at most {@link MOST_DOMAIN} bytes in all (RFC 1123 §2.1, RFC 5321 §4.1.2 `Domain`,
+ * §4.5.3.1.2).
+ *
+ * It reads the name as a configuration writes it and DNS looks it up, and nothing else: no trailing
+ * dot, which names the root and no host a message goes to; no `_`, which a service's record name
+ * holds and no host's; no character beyond ASCII, an international domain written in its `xn--`
+ * form (RFC 5890); and no address literal, `[192.0.2.1]` or `[IPv6:…]`, which names no host by
+ * name. A dotted IPv4 address is labels of digits, so it reads as one; an IPv6 address does not. A
+ * letter may be of either case, which names no other host (RFC 5321 §2.4).
  */
-export function hostName(text: string): boolean {
-    return text.split('.').every((label) => /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)$/.test(label));
+export function isHostName(text: string): boolean {
+    // A host name is ASCII alone, so its length in code units is its length in bytes.
+    return (
+        text.length <= MOST_DOMAIN &&
+        text.split('.').every((label) => /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)$/.test(label))
+    );
 }
 
 /**
