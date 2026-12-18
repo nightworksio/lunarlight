@@ -29,4 +29,12 @@ fn a_database_that_refuses_everything_fails_every_case() {
     for suite in ["kv_conformance", "lease_conformance", "limit_conformance"] {
         assert!(told.contains(&format!(": {suite}: ")), "{suite}: {told}");
     }
+    // Nothing was scripted, so each transaction it was sent strayed.
+    let strayed = sql.finish().unwrap_err().to_string();
+    assert_eq!(
+        strayed.matches("\n- asked, and not scripted: ").count(),
+        sql.sent().len(),
+        "{strayed}"
+    );
+    assert!(!strayed.contains("scripted, and not asked"), "{strayed}");
 }

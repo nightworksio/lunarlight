@@ -220,5 +220,6 @@ mod tests {
         assert_eq!(answer.value(), &json!({ "priority": "low" }));
         let shown = format!("{host:?}");
         assert!(!shown.contains("The site is down"), "{shown}");
+        host.finish().unwrap();
     }
 }

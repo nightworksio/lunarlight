@@ -183,5 +183,6 @@ mod tests {
             finished(sql.transaction(transaction())),
             Ok(vec![Answer::rows(both().rows), Answer::changed(1)])
         );
+        sql.finish().unwrap();
     }
 }
