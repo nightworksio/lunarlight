@@ -167,6 +167,22 @@ fn rust_writes_no_helper_it_does_not_call() {
 }
 
 #[test]
+fn rust_and_typescript_write_the_encoder_for_a_path_or_a_query_alone() {
+    let encoder = |language: Language, path: &str, encoder: &str| {
+        for operation in [
+            Operation::get("show", "/notes/{id}"),
+            Operation::get("find", "/notes").query("text", false),
+        ] {
+            let contract = Contract::new().with(operation).unwrap();
+            let files = Client::new(language).files(&contract).unwrap();
+            assert!(text(&files, path).contains(encoder), "{language:?}");
+        }
+    };
+    encoder(Language::Rust, "client.rs", "fn encoded_(");
+    encoder(Language::TypeScript, "client.ts", "function _encoded(");
+}
+
+#[test]
 fn typescript_sends_each_operation_with_fetch() {
     let files = written(Language::TypeScript);
     let client = text(&files, "client.ts");
