@@ -342,21 +342,10 @@ function requestTarget(request: Target): string {
         scheme === undefined ||
         authority === undefined ||
         !/^[a-zA-Z][a-zA-Z0-9+\-.]*$/.test(scheme) ||
-        authority.includes('@')
-    ) {
-        throw refusal('target');
-    }
-    // The port follows the last colon, where it is after the brackets of an IPv6 host.
-    const colon = authority.lastIndexOf(':');
-    const [host, port] =
-        colon > authority.lastIndexOf(']')
-            ? [authority.slice(0, colon), authority.slice(colon + 1)]
-            : [authority, ''];
-    if (
-        host === '' ||
-        !/^\d*$/.test(port) ||
-        Number(port) > LARGEST_PORT ||
-        !isHost(scheme, host)
+        authority.includes('@') ||
+        // An empty authority is an empty opaque host to the URL Standard, and names none here.
+        authority === '' ||
+        !isAuthority(scheme, authority)
     ) {
         throw refusal('target');
     }
@@ -365,22 +354,20 @@ function requestTarget(request: Target): string {
     return `${lower(request.method)} ${path}${query}`;
 }
 
-/** The largest number a port is. */
-const LARGEST_PORT = 65_535;
-
 /**
- * Whether `host`, a target's host without its port, is one the URL Standard reads where the scheme
+ * Whether `authority`, a target's host and its port, is one the URL Standard reads where the scheme
  * is `scheme`, as the crate reads it by `lunarlight-url`: a domain or an address where the scheme is
- * special, and an opaque host where it is not. `https://not a host/` names none.
+ * special, and an opaque host where it is not, then a port of digits up to 65535 where it names one.
+ * `https://not a host/` names none.
  */
-function isHost(scheme: string, host: string): boolean {
+function isAuthority(scheme: string, authority: string): boolean {
     // The platform drops a tab or a line break anywhere in a URL, where the host parser refuses one.
-    if (/[\t\n\r]/.test(host)) {
+    if (/[\t\n\r]/.test(authority)) {
         return false;
     }
     try {
         // A `\` ends a special URL's host as a `/` does, so a host that holds one leaves a path behind.
-        return Url.parse(`${scheme}://${host}/`).path() === '/';
+        return Url.parse(`${scheme}://${authority}/`).path() === '/';
     } catch {
         // `Url.parse` throws a `UrlError` alone, for what is no URL.
         return false;
