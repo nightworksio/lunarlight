@@ -144,8 +144,10 @@ impl Vendor {
     ///   target after its text, headings of up to three `#`, code fenced
     ///   with its language.
     /// - Teams' card Markdown, as a card's text block reads it: punctuation
-    ///   behind backslashes, a link under its own target, a heading in
-    ///   strong text, no struck text and no code
+    ///   behind backslashes, a link under its own target, which Teams shows
+    ///   as it is written, with a backslash only before a mark, as it shows
+    ///   a backslash in a link's text, a heading in strong text, no struck
+    ///   text and no code
     ///   (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format>).
     /// - Matrix: plain text with HTML beside it, a link to `matrix.to`,
     ///   which a client shows as a mention, kept as its text alone.
@@ -180,7 +182,8 @@ impl Vendor {
             Self::Teams => Profile::new(Escape::Backslash, Links::Shown)
                 .heading(Heading::Wrapped("**"))
                 .emphasis("_")
-                .strong("**"),
+                .strong("**")
+                .targets_as_written(),
             Self::Matrix => Profile::new(Escape::Neutral, Links::Spelled)
                 .html()
                 .mentions(&[MATRIX_TO]),
