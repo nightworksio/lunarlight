@@ -153,6 +153,40 @@ async fn a_connection_that_ends_in_an_error_is_noted() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_client_that_never_finishes_its_request_s_head_is_let_go_of_after_thirty_seconds() {
+    let (client, server) = connected(b"GET /hello HTTP/1.1\r\nHost: notes").await;
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let (notes, mut said) = sent();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let stop_told = async {
+        stopped.await.ok();
+    };
+    let serving = serve(
+        Arc::new(hello()),
+        listener,
+        stop_told,
+        idle(),
+        SECOND,
+        &notes,
+    );
+    let asking = async {
+        let began = tokio::time::Instant::now();
+        let answered = tokio::time::timeout(Duration::from_secs(60), answer(client)).await;
+        let waited = began.elapsed();
+        let line = said.recv().await.unwrap();
+        stop.send(()).ok();
+        (answered, waited, line)
+    };
+    let ((), (answered, waited, line)) = tokio::join!(serving, asking);
+    assert_eq!(answered.as_deref(), Ok(""));
+    assert_eq!(waited, Duration::from_secs(30));
+    assert_eq!(
+        line,
+        "debug a connection ended in an error: read header from client timeout"
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn work_still_under_way_after_the_grace_is_cut() {
     let (entered, mut entering) = mpsc::unbounded_channel();
     let app = App::new(())

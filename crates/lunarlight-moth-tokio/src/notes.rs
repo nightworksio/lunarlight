@@ -76,11 +76,43 @@ mod tests {
         assert!(!line.text().contains("127.0.0.1"));
     }
 
+    /// The standard error is the process's own, so this test runs itself
+    /// again in a process whose standard error it reads.
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        clippy::disallowed_types,
+        reason = "the test runs itself again, in a process whose standard error it reads"
+    )]
     fn the_host_writes_on_standard_error_through_every_rule_that_ships() {
-        let notes = Notes::new();
-        assert!(notes.redactor.is_some());
-        notes.write(Level::Debug, "a line of the host's own tests");
-        standard_error(&host_line(None, Level::Info, "written as it is"));
+        const NAME: &str =
+            "notes::tests::the_host_writes_on_standard_error_through_every_rule_that_ships";
+        const INSIDE: &str = "LUNARLIGHT_TEST_STANDARD_ERROR";
+        if std::env::var_os(INSIDE).is_some() {
+            let notes = Notes::new();
+            assert!(notes.redactor.is_some());
+            notes.write(Level::Debug, "the job failed: password=hunter2");
+            standard_error(&host_line(None, Level::Info, "written as it is"));
+            return;
+        }
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", NAME, "--nocapture"])
+            .env(INSIDE, "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let written = String::from_utf8(output.stderr).unwrap();
+        let lines: Vec<&str> = written
+            .lines()
+            .filter(|line| line.starts_with("debug ") || line.starts_with("error "))
+            .collect();
+        let withheld = host_line(None, Level::Info, "written as it is").to_string();
+        assert_eq!(lines.len(), 2, "{written}");
+        assert!(
+            lines[0].starts_with("debug the job failed: password="),
+            "{written}"
+        );
+        assert!(!written.contains("hunter2"), "{written}");
+        assert_eq!(lines[1], withheld);
     }
 }
