@@ -5,7 +5,7 @@ use std::fmt;
 
 use jiff::Timestamp;
 
-use crate::address::{Address, Characters, Mailbox, dot_atom, host_name};
+use crate::address::{Address, Characters, Mailbox, dot_atom, is_host_name};
 use crate::attachment::{Attachment, MIXED_BOUNDARY, MOST_ATTACHMENTS, RELATED_BOUNDARY};
 use crate::body::quoted_printable;
 use crate::error::{Error, Kind};
@@ -278,7 +278,7 @@ impl fmt::Display for MessageId {
 /// and a content id alike.
 fn identity(left: &str, domain: &str) -> Option<String> {
     let id = format!("{left}@{domain}");
-    (dot_atom(left, Characters::Ascii) && host_name(domain) && id.len() <= MOST_MESSAGE_ID)
+    (dot_atom(left, Characters::Ascii) && is_host_name(domain) && id.len() <= MOST_MESSAGE_ID)
         .then_some(id)
 }
 

@@ -4,7 +4,7 @@
 
 use lunarlight_secret::SecretText;
 
-use crate::address::host_name;
+use crate::address::is_host_name;
 use crate::auth::{Auth, Mechanism};
 use crate::error::{Error, Kind, Stage};
 use crate::message::Envelope;
@@ -164,7 +164,7 @@ impl Dialogue {
     /// [`Kind::BadHello`] where `hello` is neither a host name nor an
     /// address literal.
     pub fn probing(hello: &str, opening: Opening) -> Result<Self, Error> {
-        if !host_name(hello) && !literal(hello) {
+        if !is_host_name(hello) && !literal(hello) {
             return Err(Error::new(Kind::BadHello));
         }
         Ok(Self {

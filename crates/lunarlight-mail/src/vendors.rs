@@ -55,7 +55,7 @@ pub use error::{Error, Kind};
 pub use raw::FORM_BOUNDARY;
 pub use turn::{InTurn, Next, Outcome, Waiting};
 
-use crate::address::host_name;
+use crate::address::is_host_name;
 use crate::message::Message;
 
 /// Postmark's API (<https://postmarkapp.com/developer/api/overview>,
@@ -444,7 +444,7 @@ impl Api {
     /// written into the request's path, and [`Kind::BadCredentials`] where
     /// `key` holds a control character, which HTTP Basic cannot carry.
     pub fn mailgun(domain: &str, key: &Secret<String>) -> Result<Self, Error> {
-        if !host_name(domain) {
+        if !is_host_name(domain) {
             return Err(Error::new(Kind::BadDomain, Provider::Mailgun));
         }
         // Mailgun's user is `api` and its password the key

@@ -31,7 +31,9 @@ What is here:
 - `Address`, `local@domain` as a header and an envelope write it, and
   `Mailbox`, an address with the name it is shown by, each read from
   what a person types: a dot-atom local part, in ASCII or, for SMTPUTF8,
-  beyond it, and a domain of host-name labels.
+  beyond it, and a domain of host-name labels. `is_host_name` tells
+  such a domain alone, as a configuration names an SMTP server's host
+  or the domain mail is sent as.
 - `Message`, written with its date, its sender, its recipients
   (`Recipients`), a subject, a plain-text body and an HTML alternative
   in the quoted-printable encoding, its `MessageId`, what it replies

@@ -9,6 +9,8 @@
 //! - `address/…`: `input` is `{ "text" }`, and may have `utf8`, whether a
 //!   local part beyond ASCII is read, as SMTPUTF8 writes one. `expect` is
 //!   `{ "ok": { "local", "domain", "ascii" } }`.
+//! - `host/…`: `input` is `{ "text" }`. `expect` is `{ "ok": … }`,
+//!   whether the text is a host name, as an address's domain is one.
 //! - `mailbox/…`: `input` is `{ "text" }`, and may have `utf8`. `expect` is
 //!   `{ "ok": { "name", "address", "written" } }`, `name` `null` where it
 //!   has none, and `written` the mailbox as a person writes it.
@@ -133,8 +135,8 @@ mod runner {
     use lunarlight_http::UnansweredKind;
     use lunarlight_mail::{
         Address, Attachment, Auth, Dialogue, Envelope, Error, Mailbox, Message, MessageId, Opening,
-        Recipients, Replies, Stage, Step, Waits, address_field, date, deliver, quoted_printable,
-        stuffed, unstructured_field,
+        Recipients, Replies, Stage, Step, Waits, address_field, date, deliver, is_host_name,
+        quoted_printable, stuffed, unstructured_field,
     };
     use lunarlight_secret::Secret;
     use lunarlight_socket::Dial;
@@ -149,6 +151,12 @@ mod runner {
         text: String,
         #[serde(default)]
         utf8: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Host {
+        text: String,
     }
 
     #[derive(Deserialize)]
@@ -681,6 +689,7 @@ mod runner {
         }
         let answer = match case.split('/').next() {
             Some("address") => address(input),
+            Some("host") => Ok(json!(is_host_name(&parsed::<Host>(input).text))),
             Some("mailbox") => mailbox(input),
             Some("message-id") => message_id(input),
             Some("header") => header(input),

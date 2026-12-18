@@ -9,6 +9,8 @@ use crate::error::{Error, Kind};
 pub const MOST_LOCAL: usize = 64;
 /// The most bytes of a domain's label (RFC 1035 §2.3.4).
 pub const MOST_LABEL: usize = 63;
+/// The most bytes of a domain (RFC 5321 §4.5.3.1.2).
+pub const MOST_DOMAIN: usize = 255;
 /// The most bytes of an address: a path of at most 256 bytes less its angle
 /// brackets (RFC 5321 §4.5.3.1.3).
 pub const MOST_ADDRESS: usize = 254;
@@ -77,7 +79,7 @@ impl Address {
         if !dot_atom(local, characters) || local.len() > MOST_LOCAL {
             return Err(Error::new(Kind::BadLocal));
         }
-        if !host_name(domain) {
+        if !is_host_name(domain) {
             return Err(Error::new(Kind::BadDomain));
         }
         Ok(Self {
@@ -160,20 +162,48 @@ pub(crate) const fn hides(character: char) -> bool {
     )
 }
 
-/// Whether `text` is a host name: labels of letters, digits and hyphens, none
-/// starting or ending with a hyphen, joined by single dots (RFC 1123 §2.1,
-/// RFC 5321 §4.1.2 `Domain`). An address of at most [`MOST_ADDRESS`] bytes
-/// holds a domain shorter than the 255 bytes RFC 5321 §4.5.3.1.2 allows.
-pub(crate) fn host_name(text: &str) -> bool {
-    text.split('.').all(|label| {
-        !label.is_empty()
-            && label.len() <= MOST_LABEL
-            && !label.starts_with('-')
-            && !label.ends_with('-')
-            && label
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-    })
+/// Whether `text` is a host name, as an SMTP server, a domain an address
+/// is at, the domain of a message id and the name a client greets with are
+/// written: labels of ASCII letters, digits and hyphens, each of at most
+/// [`MOST_LABEL`] bytes and none starting or ending with a hyphen, joined
+/// by single dots, at most [`MOST_DOMAIN`] bytes in all (RFC 1123 §2.1,
+/// RFC 5321 §4.1.2 `Domain`, §4.5.3.1.2).
+///
+/// It reads the name as a configuration writes it and DNS looks it up, and
+/// nothing else:
+///
+/// - no trailing dot, which names the root and no host a message goes to;
+/// - no `_`, which a service's record name holds and no host's;
+/// - no character beyond ASCII: an international domain is written in its
+///   `xn--` form (RFC 5890), which this reads as any other label;
+/// - no address literal, `[192.0.2.1]` or `[IPv6:…]`, which RFC 5321
+///   §4.1.3 writes where a domain stands but which names no host by name.
+///
+/// A dotted IPv4 address is labels of digits, so it reads as one; an IPv6
+/// address, holding colons, does not. A letter may be of either case,
+/// which names no other host: `Example.org` is `example.org` (RFC 5321
+/// §2.4).
+///
+/// ```
+/// use lunarlight_mail::is_host_name;
+///
+/// assert!(is_host_name("smtp.example.org"));
+/// assert!(is_host_name("xn--bcher-kva.example"));
+/// assert!(!is_host_name("smtp.example.org:587"));
+/// assert!(!is_host_name("[192.0.2.1]"));
+/// ```
+#[must_use]
+pub fn is_host_name(text: &str) -> bool {
+    text.len() <= MOST_DOMAIN
+        && text.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= MOST_LABEL
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
 }
 
 /// A mailbox: an address and the display name it is shown by, if any.

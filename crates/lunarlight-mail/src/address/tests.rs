@@ -258,3 +258,50 @@ fn no_address_or_display_name_carrying_a_line_break_or_a_second_address_is_taken
         assert!(Mailbox::parse(attack).is_err(), "{attack:?}");
     }
 }
+
+#[test]
+fn a_host_name_is_labels_of_letters_digits_and_hyphens_within_its_bounds() {
+    let label = "d".repeat(MOST_LABEL);
+    // Four labels of 63 bytes and three dots make 255 bytes: the most.
+    let longest = [label.as_str(); 4].join(".");
+    assert_eq!(longest.len(), MOST_DOMAIN);
+    for host in [
+        "smtp.example.org",
+        "localhost",
+        "Example.ORG",
+        "a-1.b2",
+        "xn--bcher-kva.example",
+        "192.0.2.1",
+        "a",
+        label.as_str(),
+        longest.as_str(),
+    ] {
+        assert!(is_host_name(host), "{host}");
+    }
+    // Labels of 63, 63, 63, 62 and 1 bytes: one byte past the most, each
+    // label within its own.
+    let too_long = format!("{}.a", &longest[..MOST_DOMAIN - 1]);
+    assert_eq!(too_long.len(), MOST_DOMAIN + 1);
+    let label_too_long = format!("{label}d.example");
+    for host in [
+        "",
+        ".",
+        "example.org.",
+        ".example.org",
+        "a..b",
+        "-a.example",
+        "a-.example",
+        "a_b.example",
+        "bücher.example",
+        "[192.0.2.1]",
+        "[IPv6:2001:db8::1]",
+        "2001:db8::1",
+        "a b.example",
+        "example.org\n",
+        "smtp.example.org:587",
+        too_long.as_str(),
+        label_too_long.as_str(),
+    ] {
+        assert!(!is_host_name(host), "{host:?}");
+    }
+}
