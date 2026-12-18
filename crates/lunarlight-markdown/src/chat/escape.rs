@@ -225,7 +225,7 @@ mod tests {
         // either edge of a word, or beside punctuation, could be.
         assert_eq!(unmarked("a__1"), "a__1");
         assert_eq!(unmarked("_a_"), "\\_a\\_");
-        assert_eq!(unmarked("/__a"), "\\_\\_a");
+        assert_eq!(unmarked("/__a"), "/\\_\\_a");
         assert_eq!(unmarked("a__/"), "a\\_\\_/");
         assert_eq!(unmarked("a_b_"), "a_b\\_");
         assert_eq!(unmarked("\\&lt;"), "\\&lt;");
