@@ -23,11 +23,15 @@ const AI = {
   async run(model, inputs) {
     switch (model) {
       case "@cf/answers": {
-        const handed = inputs.max_tokens === 16 && inputs.response_format?.type === "json_schema";
+        // The schema alone under json_schema, as Workers AI's JSON Mode takes it.
+        const format = inputs.response_format;
+        const handed = inputs.max_tokens === 16 && format?.type === "json_schema" && format.json_schema?.type === "object";
         return { response: { priority: handed ? "high" : "low" }, usage: { prompt_tokens: 4, completion_tokens: 2 } };
       }
       case "@cf/busy":
         throw new Error("3040: Capacity temporarily exceeded, please try again.");
+      case "@cf/unmet":
+        throw new Error("JSON Mode couldn't be met");
       case "@cf/rambles":
         return { response: "Sure, here it is." };
       case "@cf/throws-text":

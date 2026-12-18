@@ -1,7 +1,8 @@
 //! The checks of the adapter, as a module for a Worker, which `workerd.rs`
 //! runs inside workerd over a binding of the test's own: a model that
 //! answers within the schema, one out of capacity, one that answers no
-//! JSON, and one that throws what is no error.
+//! JSON, one whose JSON Mode could not meet the schema, and one that throws
+//! what is no error.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -41,8 +42,9 @@ mod worker {
         }
     }
 
-    /// What the binding is handed is the inference's, and what it resolves
-    /// to is read within the schema, with what it counted.
+    /// What the binding is handed is the inference's, the schema alone in
+    /// its `response_format`, and what it resolves to is read within the
+    /// schema, with what it counted.
     async fn answers(ai: &WorkersAi) -> Result<(), String> {
         let inference = inference(&Api::workers_ai(), "@cf/answers")?;
         let answer = ai
@@ -77,6 +79,7 @@ mod worker {
             answers(&ai).await,
             refused(&ai, "@cf/busy", Kind::Overloaded).await,
             refused(&ai, "@cf/rambles", Kind::NotJson).await,
+            refused(&ai, "@cf/unmet", Kind::NotJson).await,
             refused(&ai, "@cf/throws-text", Kind::Rejected).await,
             refused(&ai, "@cf/throws-anything", Kind::ServerError).await,
             elsewhere(&ai).await,
