@@ -927,13 +927,19 @@ jobs:
       # cargo-mutants reads the workspace's metadata, which names every
       # crate's manifest, so the registry the mutant shards keep is restored.
       # flags.py builds lunarlight-arch, which names the workspaces under
-      # standalone/ it asks cargo-mutants in.
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      # standalone/ it asks cargo-mutants in. flags.py runs where a unit
+      # test failed, so its tools are installed there too: without them
+      # `cargo mutants` is a command cargo does not know, and it fails as
+      # though the flags were refused.
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: mutants
           target: ""
-      - run: .github/scripts/install-tool.sh cargo-mutants
-      - run: .github/scripts/install-tool.sh cargo-hack
+      - if: ${{ !cancelled() }}
+        run: .github/scripts/install-tool.sh cargo-mutants
+      - if: ${{ !cancelled() }}
+        run: .github/scripts/install-tool.sh cargo-hack
       - if: ${{ !cancelled() }}
         run: python3 .github/scripts/flags.py
 
