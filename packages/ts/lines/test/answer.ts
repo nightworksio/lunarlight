@@ -19,6 +19,7 @@ import {
     fits,
     lineOf,
     measured,
+    shortened,
     split,
 } from '../src/index.ts';
 
@@ -37,6 +38,7 @@ const KNOWN = [
     'first',
     'windows_1252',
     'at',
+    'ellipsis',
 ];
 
 /** What this package answers for `input`, by its kind. */
@@ -77,6 +79,8 @@ export function answer(input: Fields): unknown {
                     return [measure, length];
                 }),
             );
+        case 'shorten':
+            return short(source, number(read['most']), text(read['ellipsis']));
         case 'decode':
             return decoded(read, ends);
         case 'refusal':
@@ -84,6 +88,19 @@ export function answer(input: Fields): unknown {
         default:
             throw new TypeError(`no kind of case ${String(read['kind'])}`);
     }
+}
+
+/** `source` held to `most` in each measure, each answer fitting it, or `null` where none can be. */
+function short(source: string, most: number, ellipsis: string): unknown {
+    return Object.fromEntries(
+        MEASURES.map((measure) => {
+            const cut = shortened(source, measure, most, ellipsis);
+            if (cut !== undefined) {
+                agree(fits(cut, measure, most), true, `${measure} within ${most}`);
+            }
+            return [measure, cut ?? null];
+        }),
+    );
 }
 
 /** What a refusal names beside its kind: where bytes are not text, the byte and its line. */

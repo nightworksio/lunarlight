@@ -21,7 +21,8 @@
  *   exports, within a bound of bytes, into a {@link Decoded} text that knows the bytes each part was
  *   read from.
  * - {@link measured} says how long a whole text is, and {@link fits} whether it fits a limit, in the
- *   {@link Measure} the limit counts in: bytes, UTF-16 code units, code points or graphemes.
+ *   {@link Measure} the limit counts in: bytes, UTF-16 code units, code points or graphemes; and
+ *   {@link shortened} holds a text to a limit, cut between graphemes with an ellipsis.
  *
  * `\n` and `\r\n` end a line, and `\r\n` is one line end. Whether a lone `\r` ends one too is the
  * caller's choice, as {@link Ends}. A column is counted from 1 in the {@link Unit} the caller asks
@@ -41,7 +42,7 @@ export {
 } from './decode.ts';
 export { LinesError, type LinesKind } from './error.ts';
 export { Lines } from './lines.ts';
-export { MEASURES, type Measure, fits, measured } from './measure.ts';
+export { MEASURES, type Measure, fits, measured, shortened } from './measure.ts';
 export { Place } from './place.ts';
 export { Position, type Unit } from './position.ts';
 export { type Ends, type Line, type Range, lineOf, linesIn, split } from './split.ts';

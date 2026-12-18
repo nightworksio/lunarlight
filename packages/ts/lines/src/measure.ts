@@ -1,6 +1,6 @@
-// How long a whole text is, as a limit counts it.
+// How long a whole text is, as a limit counts it, and a text shortened to one.
 
-import { byteLength, longerThan } from '@nightworksio/lunarlight-bytes';
+import { byteLength, longerThan, trimmedWhiteEnd } from '@nightworksio/lunarlight-bytes';
 
 /**
  * What a limit on a text's length counts, as each system that sets one picks its own.
@@ -84,4 +84,38 @@ export function fits(text: string, measure: Measure, most: number): boolean {
         default:
             return within(parts(measure, text), most);
     }
+}
+
+/**
+ * `text` within `most` in `measure`: as it is where it fits, and otherwise cut between graphemes
+ * with `ellipsis` after what is kept, to say that more was cut off, the ellipsis counted in `most`.
+ *
+ * A cut between graphemes never takes an accent from its letter or a person from a family joined
+ * into one picture. White space before the cut is left out, as Rust's `trim_end` takes it, so a
+ * text cut after a word ends at the word. Nothing where the ellipsis alone is longer than `most`,
+ * or where no grapheme but white space fits beside it: what is shown in its place is the caller's
+ * to choose.
+ */
+export function shortened(
+    text: string,
+    measure: Measure,
+    most: number,
+    ellipsis: string,
+): string | undefined {
+    if (fits(text, measure, most)) {
+        return text;
+    }
+    // Below nothing where the ellipsis is longer than `most`, and every grapheme is at least one.
+    const room = most - measured(ellipsis, measure);
+    let kept = 0;
+    let end = 0;
+    for (const { segment, index } of GRAPHEMES.segment(text)) {
+        kept += measured(segment, measure);
+        if (kept > room) {
+            break;
+        }
+        end = index + segment.length;
+    }
+    const cut = trimmedWhiteEnd(text.slice(0, end));
+    return cut === '' ? undefined : cut + ellipsis;
 }

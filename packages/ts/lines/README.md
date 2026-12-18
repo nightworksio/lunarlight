@@ -65,6 +65,9 @@ fits(name, 'utf16', 255);
   which `Intl.Segmenter` finds. `fits` stops counting once a text is past
   the limit. A half of a character, which a string may hold and UTF-8
   cannot, counts as the U+FFFD that UTF-8 holds in its place.
+- `shortened` holds a text to a limit, cut between graphemes with the
+  ellipsis it is given counted in the limit, or `undefined` where not one
+  grapheme fits beside the ellipsis.
 - `Limits` and `Refusal`, the bounds a reader works within and the error
   it refuses with at a place, are the bytes package's, re-exported.
 
