@@ -433,7 +433,7 @@ pub(crate) fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<T
             TokenTree::Group(inner) if inner.delimiter() == Delimiter::Brace => {
                 let owner = match sides.as_slice() {
                     [Some(named)] => named.clone(),
-                    [Some(implemented), Some(of_type)] if is_ident(Some(keyword), "impl") => {
+                    [Some(implemented), Some(of_type)] => {
                         format!("<{of_type} as {implemented}>")
                     }
                     _ => return None,
@@ -455,6 +455,9 @@ pub(crate) fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<T
                     && let Some(side) = sides.last_mut()
                 {
                     *side = Some(word);
+                    // What follows a trait's name is its bounds, which name
+                    // no owner, `for<'a>` among them.
+                    bounds = is_ident(Some(keyword), "trait");
                 }
             }
             _ => {}

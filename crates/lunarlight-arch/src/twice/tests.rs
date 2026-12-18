@@ -58,6 +58,20 @@ fn the_parameters_swapped_are_another_body() {
 }
 
 #[test]
+fn the_parameters_are_read_past_a_bracket_in_the_generics() {
+    let one = "fn first<T: AsRef<[u8]>>(a: T, b: T) -> usize { a.as_ref().len() * 2 + b.as_ref().len() * 3 + a.as_ref().len() }";
+    let other = "fn second<T: AsRef<[u8]>>(a: T, b: T) -> usize { b.as_ref().len() * 2 + a.as_ref().len() * 3 + b.as_ref().len() }";
+    assert_eq!(pairs(one, other), Vec::<String>::new());
+}
+
+#[test]
+fn a_local_after_a_field_s_colon_is_a_name_it_binds() {
+    let one = "fn first(a: u32) -> Pair { let b = a.saturating_add(1); Pair { left: b, right: a.min(b) } }";
+    let other = "fn second(x: u32) -> Pair { let y = x.saturating_add(1); Pair { left: y, right: x.min(y) } }";
+    assert_eq!(pairs(one, other), ["one.rs:first ~ other.rs:second"]);
+}
+
+#[test]
 fn a_one_liner_under_the_floor_is_passed_over() {
     let accessor = "struct A(Vec<u8>);\nimpl A { fn len(&self) -> usize { self.0.len() } }";
     assert_eq!(pairs(accessor, accessor), Vec::<String>::new());
@@ -320,6 +334,8 @@ fn free() {}
 impl<T: Clone> Wrapper<T> where T: Default { fn new() {} }
 impl fmt::Display for Quoted<'_> { fn fmt(&self) {} }
 trait Shown { fn shown(&self) -> u8 { 1 } fn bare(&self); }
+trait Bounded: Clone { fn bounded(&self) {} }
+trait Called: for<'a> Fn(&'a u8) { fn called(&self) {} }
 mod inner { fn helper() { fn nested() {} } }
 #[cfg(a)] fn twice() {}
 #[cfg(not(a))] fn twice() {}
@@ -337,6 +353,8 @@ fn takes(f: impl Fn() -> u8) {}
             "f.rs:Wrapper::new",
             "f.rs:<Quoted as Display>::fmt",
             "f.rs:Shown::shown",
+            "f.rs:Bounded::bounded",
+            "f.rs:Called::called",
             "f.rs:inner::helper",
             "f.rs:inner::helper::nested",
             "f.rs:twice",
