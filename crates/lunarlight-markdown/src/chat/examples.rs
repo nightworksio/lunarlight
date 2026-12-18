@@ -6,7 +6,7 @@ use super::{Escape, Fences, Heading, Links, Profile};
 
 /// A Markdown dialect: backslashes, links in angle brackets after their
 /// text, headings of up to three hashes, labelled fences.
-pub(crate) fn backslash() -> Profile {
+pub(crate) fn backslash() -> Profile<'static> {
     Profile::new(Escape::Backslash, Links::Bracketed)
         .heading(Heading::Hashes(3))
         .emphasis("*")
@@ -18,9 +18,9 @@ pub(crate) fn backslash() -> Profile {
 /// A markup whose links and mentions are written in angle brackets:
 /// entities, piped links, strong text for a heading, bare fences, a bullet
 /// that is no list marker, and no sigil in text.
-pub(crate) fn piped() -> Profile {
+pub(crate) fn piped() -> Profile<'static> {
     Profile::new(Escape::Entities, Links::Piped)
-        .heading(Heading::Wrapped("*".to_owned()))
+        .heading(Heading::Wrapped("*"))
         .emphasis("_")
         .strong("*")
         .strike("~")
@@ -31,26 +31,26 @@ pub(crate) fn piped() -> Profile {
 
 /// Plain text, which a target shows as it is but for its mentions, tags and
 /// addresses.
-pub(crate) fn plain() -> Profile {
+pub(crate) fn plain() -> Profile<'static> {
     Profile::new(Escape::Neutral, Links::Spelled)
 }
 
 /// Plain text with HTML beside it, on a target that reads a link to
 /// `https://mention.example/` as a mention.
-pub(crate) fn html() -> Profile {
-    plain().html().mentions("https://mention.example/")
+pub(crate) fn html() -> Profile<'static> {
+    plain().html().mentions(&["https://mention.example/"])
 }
 
 /// A Markdown dialect that shows each link's target as the link's text:
 /// backslashes, strong text for a heading, no struck text and no fences.
-pub(crate) fn shown() -> Profile {
+pub(crate) fn shown() -> Profile<'static> {
     Profile::new(Escape::Backslash, Links::Shown)
-        .heading(Heading::Wrapped("**".to_owned()))
+        .heading(Heading::Wrapped("**"))
         .emphasis("_")
         .strong("**")
 }
 
 /// Every example.
-pub(crate) fn all() -> [Profile; 5] {
+pub(crate) fn all() -> [Profile<'static>; 5] {
     [backslash(), piped(), plain(), html(), shown()]
 }

@@ -455,7 +455,7 @@ fn literal_text_is_escaped_for_each_markup() {
 #[test]
 fn a_profile_s_symbols_mark_tasks_draw_rules_and_bullet_its_lists() {
     let markdown = "- [x] done\n- [ ] open\n\n---\n\n- one";
-    let symbols = |profile: Profile| profile.tasks("v", "o").rule("===");
+    let symbols = |profile: Profile<'static>| profile.tasks("v", "o").rule("===");
     assert_eq!(
         body(markdown, &symbols(plain().bullet("* "))),
         "* v done\n* o open\n\n===\n\n* one"

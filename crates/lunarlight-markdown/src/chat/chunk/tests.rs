@@ -478,7 +478,7 @@ fn the_profile_s_own_test_is_its_lengths() {
 }
 
 fn cut_anyway(markdown: &str, profile: &Profile) -> Vec<String> {
-    let profile = profile.clone().last_resort(LastResort::Cut);
+    let profile = profile.last_resort(LastResort::Cut);
     let parts = profile.chunk(markdown).unwrap();
     for (index, part) in parts.iter().enumerate() {
         assert_eq!(
@@ -663,7 +663,7 @@ fn a_link_of_no_text_that_starts_a_part_keeps_the_space_after_it() {
     let shown = crate::chat::examples::shown();
     let markdown = "abc **[](https://x.org/n)** b";
     assert_eq!(
-        cut_anyway(markdown, &room(shown.clone(), 41, 41)),
+        cut_anyway(markdown, &room(shown, 41, 41)),
         ["abc", "[https\\:\\/\\/x\\.org\\/n](https://x.org/n) b"]
     );
     assert_eq!(

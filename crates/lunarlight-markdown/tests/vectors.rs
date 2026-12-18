@@ -333,8 +333,9 @@ mod runner {
     }
 
     impl Shape {
-        /// The profile it describes, reading Markdown within `limits`.
-        fn profile(&self, limits: Limits) -> Profile {
+        /// The profile it describes, reading Markdown within `limits`, with
+        /// `prefixes`, its `mentions`, kept as mentions.
+        fn profile<'s>(&'s self, limits: Limits, prefixes: &'s [&'s str]) -> Profile<'s> {
             let escape = match self.escape {
                 Some(Escaping::Backslash) => Escape::Backslash,
                 Some(Escaping::Entities) => Escape::Entities,
@@ -350,7 +351,7 @@ mod runner {
             profile = match &self.heading {
                 Some(Headed::Bare) => profile.heading(Heading::Bare),
                 Some(Headed::Hashes(most)) => profile.heading(Heading::Hashes(*most)),
-                Some(Headed::Wrapped(mark)) => profile.heading(Heading::Wrapped(mark.clone())),
+                Some(Headed::Wrapped(mark)) => profile.heading(Heading::Wrapped(mark)),
                 None => profile,
             };
             profile = match self.fences {
@@ -383,8 +384,8 @@ mod runner {
             if let Some(sigils) = &self.sigils {
                 profile = profile.sigils(sigils);
             }
-            for prefix in &self.mentions {
-                profile = profile.mentions(prefix);
+            if !prefixes.is_empty() {
+                profile = profile.mentions(prefixes);
             }
             if let Some(length) = &self.length {
                 profile = profile.length(length.measure.measure(), length.most);
@@ -457,17 +458,28 @@ mod runner {
             }
         }
 
-        /// The profile a vector of `chat/` writes for.
-        fn profile(&self) -> Profile {
+        /// The profile a vector of `chat/` writes for, with `prefixes`, its
+        /// `mentions`, kept as mentions.
+        fn profile<'s>(&'s self, prefixes: &'s [&'s str]) -> Profile<'s> {
             self.profile
                 .as_ref()
                 .expect("a vector of chat has a profile")
-                .profile(self.limits())
+                .profile(self.limits(), prefixes)
+        }
+
+        /// The prefixes of the targets the profile keeps as mentions.
+        fn prefixes(&self) -> Vec<&str> {
+            self.profile
+                .iter()
+                .flat_map(|shape| shape.mentions.iter().map(String::as_str))
+                .collect()
         }
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
+        let prefixes = input.prefixes();
+        let profile = || input.profile(&prefixes);
         let answered = if case.starts_with("parse/") {
             parsed(input)
         } else if case.starts_with("front/read/") {
@@ -475,14 +487,11 @@ mod runner {
         } else if case.starts_with("front/write/") {
             written(input)
         } else if case.starts_with("chat/convert/") {
-            input
-                .profile()
-                .convert(&input.text)
-                .map(|one| message(&one))
+            profile().convert(&input.text).map(|one| message(&one))
         } else if case.starts_with("chat/literal/") {
-            Ok(message(&input.profile().literal(&input.text)))
+            Ok(message(&profile().literal(&input.text)))
         } else if case.starts_with("chat/chunk/") {
-            let profile = input.profile();
+            let profile = profile();
             let parts = match input.fits {
                 Some(fits) => {
                     profile.chunk_fitting(&input.text, |message, part| fits.holds(message, part))
@@ -491,10 +500,10 @@ mod runner {
             };
             parts.map(|parts| parts.iter().map(message).collect())
         } else if case.starts_with("chat/lenient/convert/") {
-            let written = input.profile().convert_or_literal(&input.text);
+            let written = profile().convert_or_literal(&input.text);
             Ok(lenient(&written, message))
         } else if case.starts_with("chat/lenient/chunk/") {
-            let profile = input.profile();
+            let profile = profile();
             let written = match input.fits {
                 Some(fits) => profile.chunk_fitting_or_literal(&input.text, |message, part| {
                     fits.holds(message, part)

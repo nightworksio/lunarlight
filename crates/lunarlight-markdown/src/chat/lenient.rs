@@ -83,7 +83,7 @@ pub(crate) fn convert(profile: &Profile, markdown: &str) -> Written<Message> {
 /// piece no part holds cut as a last resort, or, where it is refused,
 /// written as itself and cut as text.
 pub(crate) fn chunk(profile: &Profile, markdown: &str, fits: Fits<'_>) -> Written<Vec<Message>> {
-    let cutting = profile.clone().last_resort(LastResort::Cut);
+    let cutting = profile.last_resort(LastResort::Cut);
     match chunk::chunk(&cutting, markdown, fits, None) {
         Ok(written) => Written {
             written,

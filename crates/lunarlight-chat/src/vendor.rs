@@ -160,10 +160,10 @@ impl Vendor {
     /// Every sigil, `@` and `#` among them, is broken from what follows on
     /// each of them, so that no text names a person or a channel.
     #[must_use]
-    pub fn profile(self) -> Profile {
+    pub fn profile(self) -> Profile<'static> {
         match self {
             Self::Slack => Profile::new(Escape::Entities, Links::Piped)
-                .heading(Heading::Wrapped("*".to_owned()))
+                .heading(Heading::Wrapped("*"))
                 .emphasis("_")
                 .strong("*")
                 .strike("~")
@@ -176,12 +176,12 @@ impl Vendor {
                 .strike("~~")
                 .fences(Fences::Labelled),
             Self::Teams => Profile::new(Escape::Backslash, Links::Shown)
-                .heading(Heading::Wrapped("**".to_owned()))
+                .heading(Heading::Wrapped("**"))
                 .emphasis("_")
                 .strong("**"),
             Self::Matrix => Profile::new(Escape::Neutral, Links::Spelled)
                 .html()
-                .mentions(MATRIX_TO),
+                .mentions(&[MATRIX_TO]),
             Self::Mastodon | Self::Ntfy => Profile::new(Escape::Neutral, Links::Spelled),
             Self::Gotify => Profile::new(Escape::Backslash, Links::Bracketed)
                 .heading(Heading::Hashes(3))

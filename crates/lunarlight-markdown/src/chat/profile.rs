@@ -87,15 +87,15 @@ pub enum Links {
 }
 
 /// How a heading is written.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Heading {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Heading<'a> {
     /// As plain text, on a line of its own.
     Bare,
     /// Behind as many `#` as its level, at most this many.
     Hashes(u8),
     /// Between two of this mark, as a target with no headings writes
     /// strong text.
-    Wrapped(String),
+    Wrapped(&'a str),
 }
 
 /// How a code block is fenced.
@@ -169,11 +169,11 @@ pub enum Part {
 /// The marks a target writes around emphasis, strong and struck text. A
 /// mark the target has none of is `None`, and the text is written without
 /// one.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub(crate) struct Marks {
-    pub(crate) emphasis: Option<String>,
-    pub(crate) strong: Option<String>,
-    pub(crate) strike: Option<String>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct Marks<'a> {
+    pub(crate) emphasis: Option<&'a str>,
+    pub(crate) strong: Option<&'a str>,
+    pub(crate) strike: Option<&'a str>,
 }
 
 /// The markup a target reads, as its caller describes it, and how long one
@@ -188,6 +188,10 @@ pub(crate) struct Marks {
 /// zero-width space. Each of those holds for a profile whose description
 /// matches its target: the marks, the bullet and the symbols are written as
 /// they are given, so they are the caller's to get right.
+///
+/// Every part of a profile is borrowed and every setting is a `const fn`,
+/// so a profile known when the program is written is a constant, and one
+/// read from a configuration borrows the text it was read from.
 ///
 /// ```
 /// use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Measure, Profile};
@@ -205,20 +209,33 @@ pub(crate) struct Marks {
 /// );
 /// # Ok::<(), lunarlight_markdown::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Profile {
+///
+/// A profile as a constant:
+///
+/// ```
+/// use lunarlight_markdown::chat::{Escape, Heading, Links, Measure, Profile};
+///
+/// const PLAIN: Profile = Profile::new(Escape::Neutral, Links::Spelled)
+///     .heading(Heading::Wrapped("*"))
+///     .mentions(&["https://chat.example/@"])
+///     .length(Measure::Utf16, 500);
+/// assert_eq!(PLAIN.convert("# Hi")?.body(), "*Hi*");
+/// # Ok::<(), lunarlight_markdown::Error>(())
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Profile<'a> {
     pub(crate) escape: Escape,
     pub(crate) links: Links,
-    pub(crate) heading: Heading,
-    pub(crate) marks: Marks,
+    pub(crate) heading: Heading<'a>,
+    pub(crate) marks: Marks<'a>,
     pub(crate) fences: Fences,
-    pub(crate) bullet: String,
-    pub(crate) done: String,
-    pub(crate) todo: String,
-    pub(crate) rule: String,
+    pub(crate) bullet: &'a str,
+    pub(crate) done: &'a str,
+    pub(crate) todo: &'a str,
+    pub(crate) rule: &'a str,
     pub(crate) html: bool,
-    pub(crate) sigils: Vec<char>,
-    pub(crate) mentions: Vec<String>,
+    pub(crate) sigils: &'a [char],
+    pub(crate) mentions: &'a [&'a str],
     pub(crate) measure: Measure,
     pub(crate) first: usize,
     pub(crate) rest: usize,
@@ -231,95 +248,98 @@ pub struct Profile {
 /// `@`, and `#`.
 const SIGILS: [char; 4] = ['@', '\u{FF20}', '\u{FE6B}', '#'];
 
-impl Profile {
+impl<'a> Profile<'a> {
     /// A target that escapes as `escape` says and writes links as `links`
     /// says, with no marks, headings as plain text, code unfenced, `- `
     /// before a list item, `☑` and `☐` for a task done and to do, `───`
     /// for a rule, every sigil broken, no limit on a message's length, and
     /// a text refused where a piece that is never cut is longer than a part.
     #[must_use]
-    pub fn new(escape: Escape, links: Links) -> Self {
+    pub const fn new(escape: Escape, links: Links) -> Self {
         Self {
             escape,
             links,
             heading: Heading::Bare,
-            marks: Marks::default(),
+            marks: Marks {
+                emphasis: None,
+                strong: None,
+                strike: None,
+            },
             fences: Fences::None,
-            bullet: "- ".to_owned(),
-            done: "\u{2611}".to_owned(),
-            todo: "\u{2610}".to_owned(),
-            rule: "\u{2500}".repeat(3),
+            bullet: "- ",
+            done: "\u{2611}",
+            todo: "\u{2610}",
+            rule: "\u{2500}\u{2500}\u{2500}",
             html: false,
-            sigils: SIGILS.to_vec(),
-            mentions: Vec::new(),
+            sigils: &SIGILS,
+            mentions: &[],
             measure: Measure::Chars,
             first: usize::MAX,
             rest: usize::MAX,
             last: LastResort::Refuse,
-            limits: Limits::default(),
+            limits: Limits::new(),
         }
     }
 
     /// With headings written as `heading` says.
     #[must_use]
-    pub fn heading(self, heading: Heading) -> Self {
+    pub const fn heading(self, heading: Heading<'a>) -> Self {
         Self { heading, ..self }
     }
 
     /// With emphasis between two of `mark`.
     #[must_use]
-    pub fn emphasis(mut self, mark: &str) -> Self {
-        self.marks.emphasis = Some(mark.to_owned());
-        self
+    pub const fn emphasis(self, mark: &'a str) -> Self {
+        let marks = Marks {
+            emphasis: Some(mark),
+            ..self.marks
+        };
+        Self { marks, ..self }
     }
 
     /// With strong text between two of `mark`.
     #[must_use]
-    pub fn strong(mut self, mark: &str) -> Self {
-        self.marks.strong = Some(mark.to_owned());
-        self
+    pub const fn strong(self, mark: &'a str) -> Self {
+        let marks = Marks {
+            strong: Some(mark),
+            ..self.marks
+        };
+        Self { marks, ..self }
     }
 
     /// With struck text between two of `mark`.
     #[must_use]
-    pub fn strike(mut self, mark: &str) -> Self {
-        self.marks.strike = Some(mark.to_owned());
-        self
+    pub const fn strike(self, mark: &'a str) -> Self {
+        let marks = Marks {
+            strike: Some(mark),
+            ..self.marks
+        };
+        Self { marks, ..self }
     }
 
     /// With code blocks fenced as `fences` says.
     #[must_use]
-    pub fn fences(self, fences: Fences) -> Self {
+    pub const fn fences(self, fences: Fences) -> Self {
         Self { fences, ..self }
     }
 
     /// With `bullet` before a list item that has no number, space and all:
     /// `"- "`, or `"• "` where a `-` is not read as a list.
     #[must_use]
-    pub fn bullet(self, bullet: &str) -> Self {
-        Self {
-            bullet: bullet.to_owned(),
-            ..self
-        }
+    pub const fn bullet(self, bullet: &'a str) -> Self {
+        Self { bullet, ..self }
     }
 
     /// With `done` and `todo` before a task done and a task to do.
     #[must_use]
-    pub fn tasks(self, done: &str, todo: &str) -> Self {
-        Self {
-            done: done.to_owned(),
-            todo: todo.to_owned(),
-            ..self
-        }
+    pub const fn tasks(self, done: &'a str, todo: &'a str) -> Self {
+        Self { done, todo, ..self }
     }
 
     /// With `rule` on a line of its own for a thematic break.
     #[must_use]
-    pub fn rule(self, rule: &str) -> Self {
-        Self {
-            rule: rule.to_owned(),
-            ..self
-        }
+    pub const fn rule(self, rule: &'a str) -> Self {
+        Self { rule, ..self }
     }
 
     /// With HTML written beside the body, for a target that shows the HTML
@@ -327,7 +347,7 @@ impl Profile {
     /// paragraphs, headings, emphasis, strong and struck text, code, lists,
     /// quotes, rules, line breaks and links.
     #[must_use]
-    pub fn html(self) -> Self {
+    pub const fn html(self) -> Self {
         Self { html: true, ..self }
     }
 
@@ -336,26 +356,26 @@ impl Profile {
     /// no mention in text, because its mentions are written in markup that
     /// is escaped, can set none.
     #[must_use]
-    pub fn sigils(self, sigils: &[char]) -> Self {
-        Self {
-            sigils: sigils.to_vec(),
-            ..self
-        }
+    pub const fn sigils(self, sigils: &'a [char]) -> Self {
+        Self { sigils, ..self }
     }
 
-    /// With a link whose target starts with `prefix` kept as its text
-    /// alone: a target that reads such a link as a mention, rather than as
-    /// a place to go, names its prefix here.
+    /// With a link whose target starts with any of `prefixes` kept as its
+    /// text alone, in place of those set before: a target that reads such
+    /// a link as a mention, rather than as a place to go, names its
+    /// prefixes here. None unless set.
     #[must_use]
-    pub fn mentions(mut self, prefix: &str) -> Self {
-        self.mentions.push(prefix.to_owned());
-        self
+    pub const fn mentions(self, prefixes: &'a [&'a str]) -> Self {
+        Self {
+            mentions: prefixes,
+            ..self
+        }
     }
 
     /// With a message at most `most` long, as `measure` counts it: a text
     /// that is longer is cut into parts by [`chunk`](Self::chunk).
     #[must_use]
-    pub fn length(self, measure: Measure, most: usize) -> Self {
+    pub const fn length(self, measure: Measure, most: usize) -> Self {
         Self {
             measure,
             first: most,
@@ -368,7 +388,7 @@ impl Profile {
     /// later part as [`length`](Self::length) says: for a first message
     /// that shares its room with something else, or has more of it.
     #[must_use]
-    pub fn first(self, most: usize) -> Self {
+    pub const fn first(self, most: usize) -> Self {
         Self {
             first: most,
             ..self
@@ -378,13 +398,13 @@ impl Profile {
     /// With a piece that is never cut, where it is longer than a part may
     /// be, dealt with as `last` says.
     #[must_use]
-    pub fn last_resort(self, last: LastResort) -> Self {
+    pub const fn last_resort(self, last: LastResort) -> Self {
         Self { last, ..self }
     }
 
     /// With `limits` on the Markdown read in place of the default ones.
     #[must_use]
-    pub fn limits(self, limits: Limits) -> Self {
+    pub const fn limits(self, limits: Limits) -> Self {
         Self { limits, ..self }
     }
 
@@ -408,14 +428,14 @@ impl Profile {
 
     /// The sigils it breaks from what follows.
     #[must_use]
-    pub fn broken_sigils(&self) -> &[char] {
-        &self.sigils
+    pub const fn broken_sigils(&self) -> &'a [char] {
+        self.sigils
     }
 
     /// The prefixes of the targets of links it keeps as their text alone.
     #[must_use]
-    pub fn mention_prefixes(&self) -> &[String] {
-        &self.mentions
+    pub const fn mention_prefixes(&self) -> &'a [&'a str] {
+        self.mentions
     }
 
     /// How it counts a message's length.

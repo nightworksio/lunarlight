@@ -33,7 +33,7 @@ enum Held {
 }
 
 struct Writer<'p> {
-    profile: &'p Profile,
+    profile: &'p Profile<'p>,
     root: String,
     /// What a quote or a link holds, written into its own buffer and put
     /// in place when it ends.
@@ -111,17 +111,16 @@ impl Writer<'_> {
             Event::Break => self.push("\n"),
             Event::Rule => {
                 self.block();
-                let rule = self.profile.rule.clone();
-                self.push(&rule);
+                let rule = self.profile.rule;
+                self.push(rule);
                 self.block();
             }
         }
     }
 
-    fn mark(&mut self, mark: Option<&String>) {
+    fn mark(&mut self, mark: Option<&str>) {
         if let Some(mark) = mark {
-            let mark = mark.clone();
-            self.push(&mark);
+            self.push(mark);
         }
     }
 
@@ -131,9 +130,9 @@ impl Writer<'_> {
             Tag::Paragraph => {}
             Tag::Heading(level) => {
                 self.block();
-                match &profile.heading {
+                match profile.heading {
                     Heading::Hashes(most) => {
-                        let depth = (*level).min(*most);
+                        let depth = (*level).min(most);
                         if depth > 0 {
                             self.push(&format!("{} ", "#".repeat(usize::from(depth))));
                         }
@@ -174,7 +173,7 @@ impl Writer<'_> {
                         *number = number.saturating_add(1);
                         marker
                     }
-                    _ => profile.bullet.clone(),
+                    _ => profile.bullet.to_owned(),
                 };
                 self.push(&format!("{}{marker}", "  ".repeat(depth)));
                 match task {
@@ -183,9 +182,9 @@ impl Writer<'_> {
                     None => {}
                 }
             }
-            Tag::Emphasis => self.mark(profile.marks.emphasis.as_ref()),
-            Tag::Strong => self.mark(profile.marks.strong.as_ref()),
-            Tag::Strike => self.mark(profile.marks.strike.as_ref()),
+            Tag::Emphasis => self.mark(profile.marks.emphasis),
+            Tag::Strong => self.mark(profile.marks.strong),
+            Tag::Strike => self.mark(profile.marks.strike),
             Tag::Link(url) => {
                 self.links.push(url.clone());
                 self.buffers.push(String::new());
@@ -198,7 +197,7 @@ impl Writer<'_> {
         match end {
             End::Paragraph => self.block(),
             End::Heading => {
-                if let Heading::Wrapped(mark) = &profile.heading {
+                if let Heading::Wrapped(mark) = profile.heading {
                     self.push(mark);
                 }
                 self.block();
@@ -226,16 +225,16 @@ impl Writer<'_> {
                 self.block();
             }
             End::Item => {}
-            End::Emphasis => self.mark(profile.marks.emphasis.as_ref()),
-            End::Strong => self.mark(profile.marks.strong.as_ref()),
-            End::Strike => self.mark(profile.marks.strike.as_ref()),
+            End::Emphasis => self.mark(profile.marks.emphasis),
+            End::Strong => self.mark(profile.marks.strong),
+            End::Strike => self.mark(profile.marks.strike),
             End::Link => self.close_link(),
         }
     }
 
     fn inline_code(&mut self, code: &str) {
         let profile = self.profile;
-        let code = neutralised(code, &profile.sigils);
+        let code = neutralised(code, profile.sigils);
         match profile.escape {
             Escape::Neutral => self.push(&code),
             Escape::Entities if code.contains('`') => self.push(&entities(&code)),
@@ -307,7 +306,7 @@ impl Writer<'_> {
 
     fn escape(&self, text: &str) -> String {
         let profile = self.profile;
-        let sigils = &profile.sigils;
+        let sigils = profile.sigils;
         match profile.escape {
             Escape::Entities if self.code => entities(&unfenced(&neutralised(text, sigils))),
             Escape::Entities => entities(&neutralised(text, sigils)),

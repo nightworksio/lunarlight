@@ -52,7 +52,7 @@ enum Open {
 }
 
 struct Writer<'p> {
-    profile: &'p Profile,
+    profile: &'p Profile<'p>,
     out: String,
     open: Vec<Open>,
     links: Vec<Link>,
@@ -63,7 +63,7 @@ impl Writer<'_> {
         for link in &mut self.links {
             link.plain.push_str(text);
         }
-        let shown = html(&neutralised(text, &self.profile.sigils));
+        let shown = html(&neutralised(text, self.profile.sigils));
         self.out.push_str(&shown);
     }
 
@@ -114,8 +114,8 @@ impl Writer<'_> {
             Tag::Item(task) => {
                 self.out.push_str("<li>");
                 let symbol = match task {
-                    Some(true) => Some(self.profile.done.clone()),
-                    Some(false) => Some(self.profile.todo.clone()),
+                    Some(true) => Some(self.profile.done),
+                    Some(false) => Some(self.profile.todo),
                     None => None,
                 };
                 if let Some(symbol) = symbol {
@@ -178,7 +178,7 @@ impl Writer<'_> {
         let link = self.links.pop().unwrap_or_default();
         let text = self.out.split_off(link.from.min(self.out.len()));
         let bare = link.plain.is_empty() || link.plain == link.url;
-        let shown = html(&neutralised(&link.url, &self.profile.sigils));
+        let shown = html(&neutralised(&link.url, self.profile.sigils));
         let anchor = format!("<a href=\"{}\">{shown}</a>", html(&link.url));
         if bare {
             self.out.push_str(&anchor);

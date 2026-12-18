@@ -63,7 +63,7 @@ fn write<'e>(profile: &Profile, events: impl Iterator<Item = &'e Event> + Clone)
 
 /// `text` shown as it is for `profile`.
 fn literal(profile: &Profile, text: &str) -> Message {
-    let sigils = &profile.sigils;
+    let sigils = profile.sigils;
     let body = match profile.escape {
         Escape::Backslash => backslashed(text, sigils),
         Escape::Entities => entities(&neutralised(text, sigils)),

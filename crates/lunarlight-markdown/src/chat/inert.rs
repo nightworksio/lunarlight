@@ -382,7 +382,7 @@ fn html(markup: &str, profile: &Profile) -> Result<(), String> {
                             && !profile
                                 .mention_prefixes()
                                 .iter()
-                                .any(|prefix| href.starts_with(prefix.as_str()))
+                                .any(|prefix| href.starts_with(prefix))
                     }))
             }
             "code" => tag == "code" || tag == "/code" || tag.starts_with("code class=\"language-"),

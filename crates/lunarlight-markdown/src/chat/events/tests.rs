@@ -190,7 +190,7 @@ fn a_link_is_kept_only_to_the_web_or_mail_and_never_within_another() {
 
 #[test]
 fn an_image_is_a_link_to_it_or_its_description_alone() {
-    let profile = Profile::new(Escape::Neutral, Links::Spelled).mentions("https://m.example/");
+    let profile = Profile::new(Escape::Neutral, Links::Spelled).mentions(&["https://m.example/"]);
     assert_eq!(
         read_one(
             "![a](https://i.example) ![](https://i.example) ![b](https://m.example/x) ![](javascript:x)",

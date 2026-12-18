@@ -15,7 +15,7 @@ pub(crate) fn linkable(url: &str, profile: &Profile) -> bool {
         && !profile
             .mentions
             .iter()
-            .any(|prefix| url.starts_with(prefix.as_str()))
+            .any(|prefix| url.starts_with(prefix))
 }
 
 /// `url` with a backslash before each `&` that could start a character
@@ -164,7 +164,7 @@ mod tests {
     #[test]
     fn only_the_web_and_mail_are_linked_and_never_a_mention() {
         let profile =
-            Profile::new(Escape::Neutral, Links::Spelled).mentions("https://chat.example/@");
+            Profile::new(Escape::Neutral, Links::Spelled).mentions(&["https://chat.example/@"]);
         for kept in [
             "https://a.example",
             "http://a.example",

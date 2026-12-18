@@ -62,7 +62,6 @@ fn markdown_that_is_read_is_cut_with_every_piece_cut_as_a_last_resort() {
     assert_eq!(
         written.written(),
         &profile
-            .clone()
             .last_resort(LastResort::Cut)
             .chunk(markdown)
             .unwrap()

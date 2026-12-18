@@ -125,6 +125,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   is a part of its own. The `_or_literal` forms never fail, writing
   refused Markdown as its text, cut at line ends, words, then graphemes,
   and saying why.
+  A profile borrows every part of it and each of its settings is a
+  `const fn`, so a profile known when a program is written is a constant,
+  and one read from a configuration borrows the text it was read from.
 - `escaped` writes any text as Markdown that shows it as it is, a
   backslash before each ASCII punctuation character, in every build, and
   `unescaped` reads CommonMark's backslash escapes the other way: a

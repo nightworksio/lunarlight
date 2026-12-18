@@ -9,11 +9,11 @@ fn a_new_profile_writes_plainly_with_every_sigil_broken_and_no_limit() {
     assert_eq!(profile.marks, Marks::default());
     assert_eq!(profile.fences, Fences::None);
     assert_eq!(profile.bullet, "- ");
-    assert_eq!((profile.done.as_str(), profile.todo.as_str()), ("☑", "☐"));
+    assert_eq!((profile.done, profile.todo), ("☑", "☐"));
     assert_eq!(profile.rule, "───");
     assert!(!profile.writes_html());
     assert_eq!(profile.broken_sigils(), ['@', '＠', '﹫', '#']);
-    assert_eq!(profile.mention_prefixes(), Vec::<String>::new());
+    assert_eq!(profile.mention_prefixes(), Vec::<&str>::new());
     assert_eq!(profile.measure(), Measure::Chars);
     assert_eq!((profile.first, profile.rest), (usize::MAX, usize::MAX));
     assert_eq!(profile.cuts(), LastResort::Refuse);
@@ -34,8 +34,8 @@ fn each_setting_changes_its_own_and_keeps_the_rest() {
         .rule("***")
         .html()
         .sigils(&['@'])
-        .mentions("https://a.example/")
-        .mentions("https://b.example/")
+        .mentions(&["https://c.example/"])
+        .mentions(&["https://a.example/", "https://b.example/"])
         .length(Measure::Bytes, 100)
         .first(40)
         .last_resort(LastResort::Cut)
@@ -44,14 +44,14 @@ fn each_setting_changes_its_own_and_keeps_the_rest() {
     assert_eq!(
         profile.marks,
         Marks {
-            emphasis: Some("_".to_owned()),
-            strong: Some("**".to_owned()),
-            strike: Some("~".to_owned()),
+            emphasis: Some("_"),
+            strong: Some("**"),
+            strike: Some("~"),
         }
     );
     assert_eq!(profile.fences, Fences::Labelled);
     assert_eq!(profile.bullet, "• ");
-    assert_eq!((profile.done.as_str(), profile.todo.as_str()), ("x", "o"));
+    assert_eq!((profile.done, profile.todo), ("x", "o"));
     assert_eq!(profile.rule, "***");
     assert!(profile.writes_html());
     assert_eq!(profile.broken_sigils(), ['@']);
@@ -69,6 +69,50 @@ fn each_setting_changes_its_own_and_keeps_the_rest() {
     assert_eq!(
         (later.first, later.rest, later.measure),
         (7, 7, Measure::Utf16)
+    );
+}
+
+/// A profile built where the program is written, as a caller's constant.
+const CONSTANT: Profile<'static> = Profile::new(Escape::Backslash, Links::Shown)
+    .heading(Heading::Wrapped("**"))
+    .emphasis("_")
+    .strong("**")
+    .strike("~~")
+    .fences(Fences::Bare)
+    .bullet("* ")
+    .tasks("x", "o")
+    .rule("***")
+    .html()
+    .sigils(&['@'])
+    .mentions(&["https://a.example/"])
+    .length(Measure::Utf16, 100)
+    .first(40)
+    .last_resort(LastResort::Cut)
+    .limits(Limits::new().depth(8));
+
+#[test]
+fn a_profile_is_a_constant_and_reads_as_one_built_at_run_time() {
+    let mark = String::from("**");
+    let built = Profile::new(Escape::Backslash, Links::Shown)
+        .heading(Heading::Wrapped(&mark))
+        .emphasis("_")
+        .strong(&mark)
+        .strike("~~")
+        .fences(Fences::Bare)
+        .bullet("* ")
+        .tasks("x", "o")
+        .rule("***")
+        .html()
+        .sigils(&['@'])
+        .mentions(&["https://a.example/"])
+        .length(Measure::Utf16, 100)
+        .first(40)
+        .last_resort(LastResort::Cut)
+        .limits(Limits::default().depth(8));
+    assert_eq!(built, CONSTANT);
+    assert_eq!(
+        CONSTANT.convert("# A *b*").unwrap().body(),
+        built.convert("# A *b*").unwrap().body()
     );
 }
 
