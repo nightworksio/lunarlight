@@ -292,6 +292,12 @@ fn metadata_with_no_sorted_form_is_refused() {
     for (value, kind) in [
         (twice, "repeated"),
         (New::Raw(r#"{"a": 1, "a": 2}"#), "repeated"),
+        // A key twice is refused first, wherever a number past what is
+        // written sorted is.
+        (
+            New::Raw(r#"{"a": 1e400, "z": {"b": 1, "b": 2}}"#),
+            "repeated",
+        ),
         (New::Number("1e400"), "shape"),
         (New::Number("9007199254740993"), "shape"),
         (New::Raw("{"), "not_json"),

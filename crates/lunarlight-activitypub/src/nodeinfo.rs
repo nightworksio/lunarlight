@@ -7,7 +7,7 @@
 
 use lunarlight_http::media::JSON;
 use lunarlight_http::{Method, Request};
-use lunarlight_json::{Integers, New, Node, Options, Value, parse};
+use lunarlight_json::{Integers, New, Node, Options, Value, parse_unique};
 use lunarlight_secret::SecretText;
 
 use crate::error::{Error, Kind};
@@ -382,7 +382,9 @@ impl NodeInfo {
                 .bytes(usize::MAX)
                 .depth(usize::MAX),
         );
-        parse(&written, &options)
+        // A key written twice is refused before any number is read, so a
+        // document with both faults is refused as repeated in every language.
+        parse_unique(&written, &options)
             .and_then(|document| document.canonical(Integers::Exact))
             .map_err(|error| unsorted(error.reason()))
     }
