@@ -195,7 +195,7 @@
       "url": "https://github.com/spinframework/spin/releases/download/v{version}/spin-v{version}-linux-amd64.tar.gz",
       "sha256": "85b092600424a874d5ec2e603e56c8264e84ae2f4d8848a350c0dfe7dd0b850b",
       "member": "spin",
-      "why": "Exactly this one: it is the Spin that lunarlight-store-spin's suite is served by, and its key-value store is the one the adapter is held to."
+      "why": "Exactly this one: it is the Spin that lunarlight-store-spin's suite is served by, and its key-value store is the one the adapter is held to; lunarlight-llm-spin's checks hold the requests its remote_http LLM compute sends at this version."
     },
     "spin-trigger-cron": {
       "version": "0.6.8",

@@ -331,11 +331,13 @@ wasmtime *ARGS:
 # store without the swap the adapter's conditional writes are made of, so
 # this suite is served by Spin itself.
 
-# The Spin adapter's suites as a component, and Moth's example application
-# with its cron trigger, served by Spin.
+# The Spin store adapter's suites as a component, Moth's example application
+# with its cron trigger, and the language-model adapter's checks over a model
+# server of their own, served by Spin.
 spin ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable':
     LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-spin --run-ignored only
     LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-moth-spin --run-ignored only
+    cargo nextest run --locked -p lunarlight-llm-spin --run-ignored only
 
 # It needs deno and the wasm-bindgen of the version in Cargo.lock, which
 # `just deno-kv --install` builds.
