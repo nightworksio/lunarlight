@@ -301,6 +301,14 @@ test('a check is built where its configuration holds', () => {
     expect(loose({ appIds: [APP], roots: ['MIIB'] })).toBe('configuration');
     const json = (written: string) => thrown(() => AppAttest.fromJson(written));
     expect(json(`{"app_ids":["${'a'.repeat(MOST_CONFIGURATION_BYTES)}"]}`)).toBe('configuration');
+    // A configuration of the most bytes is read, and one a byte longer is not.
+    const longest = `{"app_ids":["${APP}"]}`.padEnd(MOST_CONFIGURATION_BYTES, ' ');
+    expect(AppAttest.fromJson(longest).appIds()).toEqual([APP]);
+    expect(json(`${longest} `)).toBe('configuration');
+    const both = AppAttest.fromJson(
+        `{"app_ids":["${APP}"],"environments":["development","production"]}`,
+    );
+    expect(both.environments()).toEqual(['development', 'production']);
     expect(json(`{"app_ids":["${APP}"],"roots":["AAAA"]}`)).toBe('roots');
     expect(json(`{"app_ids":["${APP}"],"roots":["A"]}`)).toBe('roots');
     expect(json(`{"app_ids":["${APP}"],"more":1}`)).toBe('configuration');

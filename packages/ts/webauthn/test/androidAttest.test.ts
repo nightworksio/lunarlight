@@ -10,6 +10,7 @@ import {
     ANDROID_ATTESTATION_ROOTS,
     type AndroidApp,
     AndroidAttest,
+    MOST_CONFIGURATION_BYTES,
     SECURITY_LEVELS,
     StatusList,
     WebAuthnError,
@@ -131,6 +132,11 @@ test('a check is built where its configuration holds', () => {
         `{"apps":[{"package":"com.example.app","signatures":["${SIGNER}"]}],"trust_unlocked_or_unverified_devices":true}`,
     );
     expect(trusting.trustsUnlockedOrUnverifiedDevices()).toBe(true);
+    // A configuration of the most bytes is read, and one a byte longer is not.
+    const written = `{"apps":[{"package":"com.example.app","signatures":["${SIGNER}"]}]}`;
+    const longest = written.padEnd(MOST_CONFIGURATION_BYTES, ' ');
+    expect(AndroidAttest.fromJson(longest).apps()).toEqual([APP]);
+    expect(thrown(() => AndroidAttest.fromJson(`${longest} `))).toBe('configuration');
 });
 
 test('a check that could not hold is refused', () => {
