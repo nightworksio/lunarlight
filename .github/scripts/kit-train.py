@@ -53,6 +53,14 @@ MERGES = {"fast-forward", "rebase", "squash", "merge"}
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 SHA = re.compile(r"[0-9a-f]{40}")
 GATED = re.compile(r"^Train-Gated: ([0-9a-f]{40})$", re.M)
+# Each path the release commit changes, as the plan wrote it.
+WRITES = re.compile(r"^Train-Writes: (.+)$", re.M)
+# Who commits what createCommitOnBranch makes: GitHub itself, whose key
+# signs it. A commit pushed by a person is committed by that person.
+GITHUB_COMMITTER = ("web-flow", "noreply@github.com")
+# The most files GitHub's compare lists; a release that changes more
+# cannot be checked whole.
+COMPARED = 300
 # Where the release notes sit in the pull request's body, which a
 # maintainer may edit before merging and the release takes as they are.
 NOTES = re.compile(r"<!-- notes -->\n(.*?)\n<!-- /notes -->", re.S)
@@ -533,6 +541,12 @@ def changed(root: pathlib.Path) -> tuple[list[str], list[str]]:
     return sorted(written), sorted(deleted)
 
 
+def workflows(path: str) -> bool:
+    """Whether `path` is under .github/, which holds what runs with the
+    repository's tokens."""
+    return path == ".github" or path.startswith(".github/")
+
+
 def collect() -> None:
     root = top()
     plan = pathlib.Path(env("PLAN"))
@@ -542,13 +556,17 @@ def collect() -> None:
     written, deleted = changed(root)
     if not written and not deleted:
         raise Stop("the release changes no file")
+    for path in [*written, *deleted]:
+        if workflows(path):
+            raise Stop(f"the release would change {path}, under .github/, which a release never changes")
     for path in written:
         target = plan / "files" / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((root / path).read_bytes())
     message = (f"chore(release): {tag}\n\n"
                f"Every package of the repository at {tag.removeprefix(prefix())}, with the CHANGELOG of each\n"
-               f"directory the train writes one for.\n\nTrain-Gated: {sha}\n")
+               f"directory the train writes one for.\n\nTrain-Gated: {sha}\n"
+               + "".join(f"Train-Writes: {path}\n" for path in [*written, *deleted]))
     (plan / "plan.json").write_text(json.dumps({"tag": tag, "sha": sha, "written": written, "deleted": deleted}))
     (plan / "message").write_text(message)
     for path in written:
@@ -690,6 +708,13 @@ def tag() -> None:
         raise Stop(f"the release commit was not made by {bot}, which the train makes it as")
     if not ((made["commit"].get("verification") or {}).get("verified")):
         raise Stop("the release commit carries no signature GitHub verified, as the train's does")
+    # An author is only an address, which anyone may write, and a verified
+    # signature vouches for the committer alone; the train's commit is
+    # committed, and signed, by GitHub.
+    committer = ((made.get("committer") or {}).get("login"), (made["commit"].get("committer") or {}).get("email"))
+    if committer != GITHUB_COMMITTER:
+        raise Stop("the release commit was not committed by GitHub, which commits what the train makes through "
+                   "its API")
     subject = made["commit"]["message"].split("\n", 1)[0]
     found = re.fullmatch(r"chore\(release\): (\S+)", subject)
     if not found or not released(found.group(1)):
@@ -705,6 +730,19 @@ def tag() -> None:
     failed = problems(gated.group(1), held)
     if failed:
         raise Stop(f"the gated commit {gated.group(1)} did not pass every gate: {'; '.join(failed)}")
+    # What the release commit changes is what the plan wrote, and never
+    # anything that runs with the repository's tokens.
+    listed = set(WRITES.findall(made["commit"]["message"]))
+    compared = api("GET", f"repos/{name}/compare/{gated.group(1)}...{made['sha']}") or {}
+    files = compared.get("files") or []
+    if not files or len(files) >= COMPARED:
+        raise Stop(f"the release commit changes {len(files)} files, which the train cannot check whole")
+    for file in files:
+        for path in {file.get("filename"), file.get("previous_filename")} - {None}:
+            if workflows(path):
+                raise Stop(f"the release commit changes {path}, under .github/, which a release never changes")
+            if path not in listed:
+                raise Stop(f"the release commit changes {path}, which its plan does not write")
     landed_sha = pull.get("merge_commit_sha") or ""
     if not SHA.fullmatch(landed_sha):
         raise Stop("the pull request names no merged commit")

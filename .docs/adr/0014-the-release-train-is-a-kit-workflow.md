@@ -131,10 +131,11 @@ that calls it grants, whichever of them runs.
    train points the branch at the gated commit and adds the release
    commit, `chore(release): <tag>`, through the GraphQL
    `createCommitOnBranch`, which GitHub signs. Its body names the gated
-   commit in a `Train-Gated:` trailer and is signed off by the bot. The
-   pull request shows the version, the gated commit and the release notes.
-   To change the version, the train is started again with `version`, which
-   rewrites the branch and the pull request.
+   commit in a `Train-Gated:` trailer, each path it changes in a
+   `Train-Writes:` one, and is signed off by the bot. The pull request
+   shows the version, the gated commit and the release notes. To change
+   the version, the train is started again with `version`, which rewrites
+   the branch and the pull request.
 
 9. **A pull request lands by fast-forward, and that makes CI tag it.**
    GitHub's rebase-merge writes every commit anew and drops its
@@ -149,12 +150,18 @@ that calls it grants, whichever of them runs.
    and it landed as `merge` expects. Anything else, such as a main that
    moved under it, is refused, and the train is started again.
 
-   Its subject and trailer prove nothing alone, as anyone who may push
-   the release branch can write them. So the release commit's author must
-   be the train's bot, the App's or `github-actions[bot]`, and GitHub must
-   have verified its signature. The gated commit is held to every gate
-   again, through the API, with the gate `plan` used. The release branch
-   is pushed to by the App alone, which a ruleset holds it to.
+   Its subject, trailers and author prove nothing alone: anyone who may
+   push the release branch can write them, and a verified signature
+   vouches for the committer alone. So the release commit must be
+   committed and signed by GitHub, as `createCommitOnBranch` commits, and
+   authored by the train's bot, the App's or `github-actions[bot]`. The
+   release branch is pushed to by the App alone, which a ruleset holds.
+
+   The commit names each path it changes in a `Train-Writes:` trailer,
+   from the plan. GitHub's compare of it against the gated commit must
+   change those paths alone, and none under `.github/`, which `collect`
+   refuses to write too. The gated commit is held to every gate again,
+   through the API, with the gate `plan` used.
 
    A fast-forward lands the release commit itself. Each other merge lands
    a commit with the release commit's tree: one parent for `rebase` and

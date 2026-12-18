@@ -535,8 +535,17 @@ class Collect(Train):
         self.assertEqual((plan / "files/one/a.txt").read_text(), "0.1.0\n")
         message = (plan / "message").read_text()
         self.assertTrue(message.startswith("chore(release): v0.1.0\n\n"))
-        self.assertIn(f"\nTrain-Gated: {gated}\n", message)
+        self.assertTrue(message.endswith(f"\nTrain-Gated: {gated}\nTrain-Writes: one/CHANGELOG.md\n"
+                                         "Train-Writes: one/a.txt\nTrain-Writes: gone.txt\n"))
         self.assertEqual(self.outputs(), {"files": "3"})
+
+    def test_a_release_that_would_change_github_s_directory_is_refused(self):
+        gated = self.commit("feat: a start")
+        (self.repo / ".github").mkdir()
+        (self.repo / ".github/new.yml").write_text("on: push\n")
+        run = self.train("collect", PLAN=str(self.root / "plan"), TAG="v0.1.0", GATED=gated)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("the release would change .github/new.yml, under .github/", run.stdout)
 
     def test_a_release_that_changes_nothing_is_refused(self):
         gated = self.commit("feat: a start")
@@ -654,7 +663,8 @@ class Propose(Train):
 
 class Tag(Train):
     GATED, MADE, LANDED, TREE = sha(1), sha(2), sha(3), sha(4)
-    MESSAGE = f"chore(release): v0.2.0\n\nEvery package.\n\nTrain-Gated: {sha(1)}\nSigned-off-by: bot <b@b>"
+    MESSAGE = (f"chore(release): v0.2.0\n\nEvery package.\n\nTrain-Gated: {sha(1)}\n"
+               "Train-Writes: one/CHANGELOG.md\nTrain-Writes: Cargo.toml\nSigned-off-by: bot <b@b>")
 
     def event(self, **pull) -> str:
         given = {"number": 5, "merged": True, "merge_commit_sha": self.LANDED,
@@ -671,11 +681,21 @@ class Tag(Train):
                 f"GET repos/{REPOSITORY}/git/matching-refs/tags/v0.2.0": [],
                 f"GET repos/{REPOSITORY}/releases/tags/v0.2.0": {"missing": True},
                 f"POST repos/{REPOSITORY}/releases": {}, f"POST repos/{REPOSITORY}/git/refs": {},
-                f"POST repos/{REPOSITORY}/actions/workflows/release.yml/dispatches": {}, **more}
+                f"POST repos/{REPOSITORY}/actions/workflows/release.yml/dispatches": {},
+                f"GET repos/{REPOSITORY}/compare/{self.GATED}...{self.MADE}": self.compared(
+                    "one/CHANGELOG.md", "Cargo.toml"), **more}
+
+    def compared(self, *paths: str, renamed: dict[str, str] | None = None) -> dict:
+        """What GitHub's compare answers of a release commit that changes `paths`."""
+        return {"files": [{"filename": path, "status": "modified"} for path in paths]
+                + [{"filename": new, "previous_filename": old, "status": "renamed"}
+                   for old, new in (renamed or {}).items()]}
 
     def made(self, **more) -> dict:
         return {"sha": self.MADE, "parents": [{"sha": self.GATED}], "author": {"login": "github-actions[bot]"},
-                "commit": {"message": self.MESSAGE, "tree": {"sha": self.TREE}, "verification": {"verified": True}},
+                "committer": {"login": "web-flow"},
+                "commit": {"message": self.MESSAGE, "tree": {"sha": self.TREE}, "verification": {"verified": True},
+                           "committer": {"name": "GitHub", "email": "noreply@github.com"}},
                 **more}
 
     def train(self, command: str, answers: dict | None = None, **env: str) -> subprocess.CompletedProcess:
@@ -789,6 +809,44 @@ class Tag(Train):
         self.assertEqual(self.tag(self.answers(landed=landed), MERGE="squash").returncode, 0)
         landed = dict(landed, parents=[{"sha": self.GATED}, {"sha": self.MADE}])
         self.assertEqual(self.tag(self.answers(landed=landed), MERGE="merge").returncode, 0)
+
+    def test_a_commit_forged_as_the_train_s_is_refused_before_anything_is_written(self):
+        made = self.made()
+        compare = f"GET repos/{REPOSITORY}/compare/{self.GATED}...{self.MADE}"
+        cases = [
+            # Authored as the bot and signed with a person's own key.
+            ({"commits": [dict(made, committer={"login": "someone"},
+                               commit=dict(made["commit"], committer={"name": "s", "email": "s@s"}))]},
+             "was not committed by GitHub"),
+            ({"commits": [dict(made, committer={"login": "web-flow"},
+                               commit=dict(made["commit"], committer={"name": "s", "email": "s@s"}))]},
+             "was not committed by GitHub"),
+            ({"commits": [dict(made, committer=None)]}, "was not committed by GitHub"),
+            ({compare: self.compared("one/CHANGELOG.md", "Cargo.toml", "src/lib.rs")},
+             "changes src/lib.rs, which its plan does not write"),
+            ({compare: self.compared("one/CHANGELOG.md", renamed={"src/lib.rs": "Cargo.toml"})},
+             "changes src/lib.rs, which its plan does not write"),
+            ({compare: self.compared(".github/workflows/release.yml")}, "changes .github/workflows/release.yml, under"),
+            ({compare: {"files": []}}, "changes 0 files, which the train cannot check whole"),
+            ({compare: self.compared(*[f"f{n}" for n in range(300)])}, "changes 300 files"),
+        ]
+        for given, said in cases:
+            with self.subTest(said=said):
+                self.log.write_text("")
+                run = self.tag(self.answers(**given))
+                self.assertEqual(run.returncode, 1, run.stdout)
+                self.assertIn(said, run.stdout)
+                self.assertFalse([call for call in self.calls() if call["method"] == "POST"])
+
+    def test_a_listed_path_under_github_s_directory_is_refused_too(self):
+        message = self.MESSAGE.replace("Train-Writes: Cargo.toml", "Train-Writes: .github/x.yml")
+        made = self.made(commit=dict(self.made()["commit"], message=message))
+        compare = f"GET repos/{REPOSITORY}/compare/{self.GATED}...{self.MADE}"
+        landed = {"tree": {"sha": self.TREE}, "parents": [{"sha": self.GATED}], "message": message}
+        run = self.tag(self.answers(commits=[made], landed=landed,
+                                    **{compare: self.compared("one/CHANGELOG.md", ".github/x.yml")}))
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertIn("changes .github/x.yml, under .github/", run.stdout)
 
     def test_the_app_s_bot_makes_the_release_commit_where_an_app_is_given(self):
         answers = self.answers(commits=[self.made(author={"login": "train-app[bot]"})])
