@@ -67,6 +67,11 @@ function fake(short = false) {
     };
 }
 
+/** The bytes the fake signer was last asked to sign, where it was asked. */
+function signedLength(): number | undefined {
+    return asked?.message.length;
+}
+
 /** The public half of each key the tests hold. */
 function publicOf(key: PrivateKey): Promise<PublicKey> {
     const half = key === ED ? ED_PUBLIC : key === EC ? EC_PUBLIC : RSA_PUBLIC;
@@ -266,6 +271,26 @@ test('a signature cut short, or a certificate too large, is refused', async () =
     asked = undefined;
     await expect(SelfSigned.of(names).sign(fake(), publicOf, ED)).rejects.toThrow(X509Error);
     expect(asked).toBeUndefined();
+});
+
+test('a signed part of the most bytes read is signed, and one a byte past it is not', async () => {
+    // 81 names and one more, of 64 bytes and `last`, make a signed part of 16,324 bytes and `last`.
+    const named = (last: number) => [
+        ...Array.from({ length: 81 }, (_, at) =>
+            Named.dns(`${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.n${at}`),
+        ),
+        Named.dns(`${'y'.repeat(63)}.${'x'.repeat(last)}`),
+    ];
+    for (const [last, signed] of [
+        [60, true],
+        [61, false],
+    ] as const) {
+        asked = undefined;
+        await expect(SelfSigned.of(named(last)).sign(fake(), publicOf, ED)).rejects.toThrow(
+            X509Error,
+        );
+        expect(signedLength(), String(last)).toBe(signed ? 16_384 : undefined);
+    }
 });
 
 test('a refusal is named and says why', () => {

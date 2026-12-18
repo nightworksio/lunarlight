@@ -30,6 +30,9 @@ export interface Coded {
     readonly records: Bytes;
 }
 
+/** What the reader of a header throws where it is cut short, which is caught where it is read. */
+class CutShort extends Error {}
+
 /**
  * The coded body `sealed`, read from its header: nothing where the header is cut short or names a
  * record size below {@link FEWEST_RECORD_BYTES}. Whether the records open is the implementation's to
@@ -38,7 +41,7 @@ export interface Coded {
  */
 export function readCoded(sealed: Bytes): Coded | undefined {
     const reader = new ByteReader(sealed.slice(), () => {
-        throw new RangeError('no header of a coded body');
+        throw new CutShort();
     });
     try {
         const salt = reader.take(SALT_LENGTH);

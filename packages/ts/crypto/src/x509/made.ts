@@ -183,7 +183,7 @@ export class Named {
 
 /** Whether `name` is a host's name as {@link Named.dns} takes it. */
 function hostName(name: string): boolean {
-    if (name === '' || name.length > MOST_DNS_BYTES) {
+    if (name.length > MOST_DNS_BYTES) {
         return false;
     }
     const labels = name.split('.');
@@ -194,9 +194,9 @@ function hostName(name: string): boolean {
             return false;
         }
     }
+    // A label starts with a letter or a digit, so an empty name, and an empty label, are none.
     return labels.every(
         (label) =>
-            label.length > 0 &&
             label.length <= MOST_LABEL_BYTES &&
             /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label),
     );
