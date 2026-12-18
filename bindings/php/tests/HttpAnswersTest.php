@@ -79,6 +79,7 @@ final class HttpAnswersTest extends TestCase
         $keyed = $post->idempotent(IdempotencyKey::of('order-7731'));
 
         self::assertSame([false, true, true], [$post->repeats(), $post->repeatable()->repeats(), $keyed->repeats()]);
+        self::assertSame([false, true], [$post->repeatable, $post->repeatable()->repeatable]);
         self::assertSame('order-7731', $keyed->headers()->get('Idempotency-Key')?->expose());
         self::assertTrue(new Request(Method::Head, 'https://api.example/')->repeats());
     }
@@ -202,6 +203,13 @@ final class HttpAnswersTest extends TestCase
             $response->rateLimited(),
             $response->rateLimitWait(),
         ]);
+        self::assertSame(
+            [17, null],
+            [
+                new Response(200, Headers::received([['RateLimit-Remaining', '17']]))->rateLimitRemaining(),
+                new Response(200)->rateLimitRemaining(),
+            ],
+        );
     }
 
     public function testACallSaysWhyItsAnswerIsNotTheJsonItShouldBe(): void
