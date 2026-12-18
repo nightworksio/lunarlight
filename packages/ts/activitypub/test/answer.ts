@@ -239,6 +239,22 @@ function node(sort: string, input: Fields): unknown {
         const { href } = fields(input, ['href']);
         return nodeinfo.links(text(href));
     }
+    if (sort === 'ordered') {
+        const { body, order, metadata } = fields(input, ['body', 'order', 'metadata']);
+        const own = list(metadata).map((entry): [string, NewValue] => {
+            const [name, value] = list(entry);
+            return [text(name), NewValue.raw(text(value))];
+        });
+        const info = nodeinfo.NodeInfo.read(text(body));
+        switch (order) {
+            case 'schema':
+                return info.toJson(own);
+            case 'sorted':
+                return info.toJsonSorted(own);
+            default:
+                throw new TypeError(`no such order as ${String(order)}`);
+        }
+    }
     const { body, metadata } = fields(input, ['body', 'resource', 'rules', 'metadata']);
     if (sort === 'written') {
         const own = list(metadata).map((entry): [string, NewValue] => {
