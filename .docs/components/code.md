@@ -1,0 +1,136 @@
+# Code and repositories
+
+What a tool that works in a repository needs: facts about the source,
+who owns a path, the CI it runs in, versions, and one command for a
+project's quality gate.
+
+| Component | What it is for | Rust | PHP | TypeScript |
+|---|---|---|---|---|
+| [`facts`](#facts) | facts about source code, read by a real parser per language | yes | | |
+| [`codeowners`](#codeowners) | a CODEOWNERS file read as each forge reads it | yes | | |
+| [`ci`](#ci) | the CI a job runs in, its log commands, its ID token | yes | | yes |
+| [`version`](#version) | versions of four systems read, ordered and stepped | yes | | yes |
+| [`check`](#check) | `lunarlight-check`, a project's quality gate as one command | yes | | |
+
+## `facts`
+
+Text nobody translated, calls a layer may not make, strings that look
+like secrets: each found by a real parser of the language, in one model
+of facts.
+
+<!-- from: crates/lunarlight-facts/src/lib.rs -->
+
+```rust
+use lunarlight_facts::{Position, php};
+
+let facts = php::read("<h1>Cart</h1>\n<?= __('cart.title') ?> <?= 'Pay' ?>");
+
+// Text that reaches the reader and that no call has translated.
+let shown = facts.strings.iter().filter(|text| text.position == Position::Output);
+let found: Vec<_> = shown.map(|text| (text.text.value(), text.at.position.line)).collect();
+assert_eq!(found, [(Some("<h1>Cart</h1>\n"), 1), (Some("Pay"), 2)]);
+```
+
+See the [crate README](../../crates/lunarlight-facts/README.md),
+[the spec](../spec/l2-text.md) and
+[ADR-0005](../adr/0005-parsers-for-source-code-facts.md).
+
+## `codeowners`
+
+The owners of a path, as GitHub, GitLab or Forgejo reads the file, and
+each line the forge skips, with why:
+
+<!-- from: crates/lunarlight-codeowners/src/lib.rs -->
+
+```rust
+let read = Codeowners::read(Forge::GitHub, file)?;
+let owners = |path| -> Result<Vec<String>, lunarlight_codeowners::Error> {
+    let ownership = read.owners(path)?;
+    Ok(ownership.owners().iter().map(|owner| owner.to_string()).collect())
+};
+assert_eq!(owners("src/app.js")?, ["@js-owner"]);
+assert_eq!(owners("README.md")?, ["@global-owner1", "@global-owner2"]);
+assert_eq!(owners("build/logs/today.log")?, ["@doctocat"]);
+assert_eq!(read.skipped()[0].line(), 4);
+assert_eq!(read.skipped()[0].reason().kind(), "negated");
+```
+
+See the [crate README](../../crates/lunarlight-codeowners/README.md) and
+[the spec](../spec/l2-text.md).
+
+## `ci`
+
+Which CI a job runs in, from its variables; what it writes to the log
+with nothing in it read as a command; and the run's ID token:
+
+<!-- from: crates/lunarlight-ci/src/command.rs -->
+
+```rust
+use lunarlight_ci::{Annotation, Level};
+
+let annotation = Annotation::new(Level::Error, "50% left\n::error::forged")
+    .title("lint: a, b")
+    .file("src/app.rs")
+    .line(3);
+assert_eq!(
+    annotation.to_string(),
+    "::error title=lint%3A a%2C b,file=src/app.rs,line=3::50%25 left%0A::error::forged"
+);
+```
+
+A secret is masked line by line, as the runner reads a mask:
+
+<!-- from: crates/lunarlight-ci/src/command.rs -->
+
+```rust
+use lunarlight_ci::masks;
+use lunarlight_secret::Secret;
+
+let key = Secret::new("first line\nsecond line".to_owned());
+let masks: Vec<String> = masks(&key).iter().map(|mask| mask.expose().clone()).collect();
+assert_eq!(
+    masks,
+    ["::add-mask::first line%0Asecond line", "::add-mask::first line", "::add-mask::second line"]
+);
+```
+
+Also here: GitHub Actions' cache and artifacts, and a workflow file
+read. See the [crate README](../../crates/lunarlight-ci/README.md) and
+[the spec](../spec/l2.md).
+
+## `version`
+
+SemVer, Composer, PEP 440 and a container tag's versions, ordered, with
+an answer for two that cannot be told apart:
+
+<!-- from: crates/lunarlight-version/src/lib.rs -->
+
+```rust
+use lunarlight_version::{Limits, Scheme, Standing, Step, Version};
+
+let read = |scheme, text| Version::read(scheme, text, &Limits::default());
+let candidate = read(Scheme::SemVer, "1.0.0-rc.1")?;
+let release = read(Scheme::SemVer, "1.0.0")?;
+assert_eq!(candidate.against(&release), Standing::Earlier);
+assert_eq!(candidate.step(&release), Step::PreRelease);
+```
+
+It also reads the bump a dependency bot's title proposes. See the
+[crate README](../../crates/lunarlight-version/README.md),
+[the spec](../spec/l1-formats.md) and [`vectors/version`](../../vectors/version).
+
+## `check`
+
+The quality baseline of a project that builds on Lunarlight, as one
+command, each tier the kit's reusable workflow of the same name:
+
+```text
+lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [<option>...]
+```
+
+The tiers are `smoke`, `test`, `coverage`, `mutants`, `fuzz`,
+`supply-chain`, `secrets` and `vectors`, and `install` sets up the tools
+they need. [The CI guide](../guides/ci-baseline.md) shows a project's
+workflows calling them, and [the release train](../guides/release-train.md)
+how a release is cut from the newest green commit. See the
+[crate README](../../crates/lunarlight-check/README.md).

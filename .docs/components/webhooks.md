@@ -1,0 +1,159 @@
+# Webhooks and signed messages
+
+Proof that a delivery came from who it says, and the bytes a signature
+that travels with a message is made over.
+
+| Component | What it is for | Rust | PHP | TypeScript |
+|---|---|---|---|---|
+| [`webhook`](#webhook) | verifying a vendor's delivery, and signing one as a vendor would | yes | yes | yes |
+| [`signature`](#signature) | HTTP message signatures, digests and Data Integrity proofs | yes | | |
+
+## `webhook`
+
+A vendor is a row in a catalogue, and one verifier reads the row: a
+comparison in constant time, a signed time held to a tolerance, and a
+replay refused where you remember what you verified. A refusal says why,
+never which byte was wrong.
+
+<!-- from: crates/lunarlight-webhook/src/lib.rs -->
+
+```rust
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
+use lunarlight_testkit::vectors::hex;
+use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_webhook::{Key, Keys, ProofKind, Refused, vendors, verify};
+use sha2::Sha256;
+
+const SIGNING: &str = "an invented signing secret";
+
+// What the vendor sent: a body, and a signature over its time and the body.
+let body = br#"{"type":"invoice.paid"}"#;
+let mac = <Hmac<Sha256> as KeyInit>::new_from_slice(SIGNING.as_bytes())?;
+let signature = mac.chain_update(b"1800000000.").chain_update(body).finalize();
+let signed = format!("t=1800000000,v1={}", hex(&signature.into_bytes()));
+let headers = Headers::received([("Stripe-Signature", signed)]);
+
+// The keys that are active now, the host's verifier, and its clock.
+let keys: Keys = [Key::new(Secret::new(SIGNING))].into_iter().collect();
+let verifier = RustCrypto::verifying();
+let clock = FakeClock::at(Timestamp::from_second(1_800_000_060)?);
+
+let verified = answered(verify(&verifier, &vendors::STRIPE, &headers, body, &keys, &clock))??;
+assert_eq!(verified.scheme(), "stripe");
+assert_eq!(verified.proof(), ProofKind::Signed);
+
+let other = answered(verify(&verifier, &vendors::STRIPE, &headers, b"{}", &keys, &clock))?;
+assert_eq!(other.unwrap_err(), Refused::WrongSignature);
+```
+
+In PHP a `Verifier` takes a vendor and its key, and `verify` takes the
+headers and the body:
+
+<!-- from: bindings/php/tests/WebhookSeenTest.php -->
+
+```php
+return (new Verifier(Vendor::Shopify, 'key'))->verify(
+    [
+        'X-Shopify-Hmac-Sha256' => base64_encode(hash_hmac('sha256', 'body', 'key', true)),
+        'X-Shopify-Webhook-Id' => 'b54557e4',
+    ],
+    'body',
+);
+```
+
+A scheme of your own, signed and verified with the same key:
+
+<!-- from: bindings/php/tests/WebhookClassesTest.php -->
+
+```php
+$scheme = Scheme::body('X-Sig', 'sha1=', Hash::Sha1, Encoding::Base64);
+$at = new DateTimeImmutable(self::AT);
+$headers = new Signer($scheme, 'key')->sign('a', $at);
+self::assertSame(['X-Sig' => 'sha1=' . base64_encode(hash_hmac('sha1', 'a', 'key', true))], $headers);
+$verified = new Verifier($scheme, 'key')->verify($headers, 'a', null, new Stopped($at));
+self::assertSame(Proof::Signed, $verified->proof);
+```
+
+`nightworksio/lunarlight` carries `VerifyWebhook`, a PSR-15 middleware
+that lets a verified delivery through and answers every other request
+with the same empty `401`.
+
+In TypeScript `verify` takes a scheme and a delivery, and runs on
+WebCrypto or on the WebAssembly module:
+
+<!-- from: packages/ts/webhook/test/verify.test.ts -->
+
+```ts
+const headers = new Headers({ 'x-sig': await signature(body) });
+expect(await verify(github, await delivery({ headers }))).toEqual({
+    scheme: 'X-Sig',
+    proof: 'signed',
+    id: expect.stringMatching(/^X-Sig:[0-9a-f]{64}$/) as string,
+    until: null,
+});
+```
+
+What is here:
+
+- `verify` and `verify_sent`, the latter for vendors that sign the
+  address as well; the rows of `vendors`, and `Scheme` for a vendor
+  that has none.
+- `Verified`, what was proven: `ProofKind::Signed`, or `Presented`
+  where the vendor only sends a token both sides know.
+- `Seen`, the port `Verified::once` refuses a replay through, and
+  `Verified::release` for a delivery whose handling failed.
+- `openid`, for vendors that send a signed token; with the `id-token`
+  feature, any OpenID Connect ID token held to your rules, and the Bot
+  Framework's.
+- With the `sign` feature, `sign`: a delivery signed as its vendor signs
+  one.
+
+Limits and errors: `Scheme::tolerance` narrows the signed time's window
+within `MOST_TOLERANCE` (1200 s), and `Scheme::most_signatures` the
+signatures read within `MOST_SIGNATURES` (16). Each `Refused` is a kind:
+`missing`, `malformed`, `wrong_signature`, `outside_tolerance`,
+`replayed` and the rest. See the
+[crate README](../../crates/lunarlight-webhook/README.md),
+[how each vendor proves a delivery](../webhook-vendors.md),
+[the spec](../spec/l2.md) and [`vectors/webhook`](../../vectors/webhook).
+
+A Moth application verifies a delivery before its handler with
+`App::webhook`: [routing](../moth/routing.md#inbound-webhooks).
+
+## `signature`
+
+The bytes a signature is made over, built alike on both sides, and the
+fields a signature travels in. It holds no key: you sign and check the
+bytes through `lunarlight-crypto`'s ports.
+
+- `message`: HTTP message signatures (RFC 9421), the signature base,
+  `Signature-Input` and `Signature`, and what a receiver demands.
+- `cavage`: the draft HTTP signatures many servers still send.
+- `digest`: `Content-Digest` and `Repr-Digest` (RFC 9530).
+- `proof`: Data Integrity proofs by `eddsa-jcs-2022`.
+- `multibase`: base58btc and Multikeys.
+
+A field a signature covers is the field's values joined, as RFC 9421
+reads them:
+
+<!-- from: crates/lunarlight-signature/src/message/component.rs -->
+
+```rust
+use lunarlight_http::Headers;
+use lunarlight_signature::message::combined;
+
+let headers = Headers::received([("Cache-Control", "max-age=60"), ("cache-control", " no-store ")]);
+let value = combined(&headers, "cache-control").expect("it was sent");
+assert_eq!(value.expose().as_str(), "max-age=60, no-store");
+assert!(combined(&headers, "etag").is_none());
+```
+
+`activitypub` checks an inbox's deliveries through it:
+[the web page](web.md#activitypub). See the
+[crate README](../../crates/lunarlight-signature/README.md),
+[the spec](../spec/l2.md) and
+[`vectors/signature`](../../vectors/signature).

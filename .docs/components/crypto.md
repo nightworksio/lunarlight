@@ -1,0 +1,174 @@
+# Keys, tokens, passkeys and push
+
+Signatures, keys, sealed values and the formats around them, and the
+engines built on them: short signed tokens, passkeys and Web Push.
+
+| Component | What it is for | Rust | PHP | TypeScript |
+|---|---|---|---|---|
+| [`crypto`](#crypto) | the ports a signature is made and checked through, and the keys they take | yes | yes | yes |
+| [`crypto-rustcrypto`, `-native`, `-webcrypto`](#the-adapters) | the libraries behind the ports | yes | `rustcrypto` | `rustcrypto` |
+| [`token`](#token) | short signed tokens for a purpose, with an expiry | yes | | yes |
+| [`webauthn`](#webauthn) | passkeys on the server | yes | | yes |
+| [`webpush`](#webpush) | a Web Push message as the request a push service takes | yes | | yes |
+
+## `crypto`
+
+Signing, verifying and sealing are ports, so the host picks the library.
+What every library needs alike is here once: the algorithms by their
+JWS, HTTP Message Signatures and COSE names, and the keys, read from every
+form they come in and checked before any library is asked to use them.
+
+An HMAC needs no library:
+
+<!-- from: crates/lunarlight-crypto/src/mac.rs -->
+
+```rust
+use lunarlight_crypto::{Hash, SharedKey, hmac, hmac_holds};
+use lunarlight_secret::Secret;
+
+let key = SharedKey::new(Secret::named("RECORD_KEY", b"key".to_vec())).unwrap();
+let tag = hmac(&key, Hash::Sha256, b"a record");
+assert_eq!(tag.len(), 32);
+assert!(hmac_holds(&key, Hash::Sha256, b"a record", &tag));
+assert!(!hmac_holds(&key, Hash::Sha256, b"another record", &tag));
+```
+
+A JWS signed and read back in PHP, its algorithm held to the ones you
+take:
+
+<!-- from: bindings/php/tests/CryptoJwsTest.php -->
+
+```php
+$header = Jws::jwtHeader(Algorithm::Ed25519, 'one') ?? self::fail('EdDSA has a JWS name');
+$signed = Jws::sign(Algorithm::Ed25519, self::key(), $header, self::PAYLOAD);
+$token = Compact::read($signed->expose());
+$keys = JwkSet::of([self::public()->withId('one')]);
+$algorithm = $token->algorithm([Algorithm::HmacSha256, Algorithm::Ed25519]);
+$key = $token->key($keys, $algorithm);
+$token->verify($algorithm, $key);
+```
+
+A password hash checked in TypeScript, whatever form it was written in:
+
+<!-- from: packages/ts/crypto/test/password.test.ts -->
+
+```ts
+for (const written of [ARGON2ID, BCRYPT]) {
+    const read = PasswordHash.read(written);
+    expect(await read.verifies(PASSWORD), written).toBe(true);
+    expect(await read.verifies(Secret.of('correct horse battery staple.'))).toBe(false);
+}
+```
+
+What is here:
+
+- `Algorithm`, `KeyKind` and `Curve`: ECDSA, Ed25519, RSA (PKCS#1 v1.5
+  and PSS), HMAC and ML-DSA, the last checked and never made.
+- `PublicKey` and `PrivateKey`, read from SPKI, PKCS#8, PKCS#1, SEC1, PEM,
+  JWK and COSE, and `SharedKey`. Neither private kind prints its key, and
+  both are zeroed when dropped.
+- `Signer`, `Verifier`, `Sealer`, `BoxSealer` and `KeyAgreement`, the ports.
+- JWS and JWT, X.509 certificates and chains, DER and PEM, VAPID, and
+  password hashes (Argon2id, bcrypt, PBKDF2).
+
+An RSA key is taken from `FEWEST_RSA_BITS` to `MOST_RSA_BITS`. Each
+refusal is a kind, such as `KeyError` or `JwsError`, that names the
+reason and never the key. See the
+[crate README](../../crates/lunarlight-crypto/README.md),
+[the spec](../spec/l1-crypto.md) and [`vectors/crypto`](../../vectors/crypto).
+
+## The adapters
+
+| Adapter | Where it runs | What it uses |
+|---|---|---|
+| [`crypto-rustcrypto`](../../crates/lunarlight-crypto-rustcrypto/README.md) | everywhere, wasm32 included | pure Rust |
+| [`crypto-native`](../../crates/lunarlight-crypto-native/README.md) | native hosts | ring or aws-lc |
+| [`crypto-webcrypto`](../../crates/lunarlight-crypto-webcrypto/README.md) | Workers and browsers | the host's WebCrypto |
+
+The pure-Rust one draws keys and signs a certificate, from the random
+source you hand it:
+
+<!-- from: crates/lunarlight-crypto-rustcrypto/src/drawing.rs -->
+
+```rust
+// An application hands it the host's source; a test, bytes it chose.
+let crypto = RustCrypto::new(FakeRandom::seeded(7));
+let key = crypto.drawn(KeyKind::Ed25519).unwrap();
+let asked = SelfSigned::new([Named::dns("localhost").unwrap()]).unwrap();
+let certificate = answered(asked.sign(&crypto, &key)).unwrap().unwrap();
+assert_eq!(certificate.key(), &crypto.public_half(&key).unwrap());
+```
+
+## `token`
+
+Short signed tokens for a purpose, such as an invite or a reset link,
+each with an expiry. The issuer keeps a token's hash, never the token.
+
+<!-- from: crates/lunarlight-token/src/lib.rs -->
+
+```rust
+// The host's signer and verifier, its random bytes and its clock.
+let crypto = RustCrypto::new(FakeRandom::seeded(1));
+let random = FakeRandom::seeded(2);
+let clock = FakeClock::at(Timestamp::from_second(1_800_000_000)?);
+
+let key = SharedKey::new(Secret::named("TOKEN_KEY", vec![7; 32]))?;
+let signing = Signing::hmac("2026-12", key.clone())?;
+let keys = Keys::new().hmac("2026-12", key)?;
+
+let invite = Mint::new("invite", Duration::from_hours(24)).subject("project-7");
+let minted = signing.mint(&crypto, &random, &clock, &invite).await?;
+// The link carries the token; the issuer keeps its hash, never the token.
+let link = format!("https://example.test/join?token={}", minted.token().expose());
+let kept = minted.hash().to_string();
+assert!(kept.starts_with("sha256:"));
+
+let presented = link.split_once("token=").map_or("", |(_, token)| token);
+let claims = keys.read(&crypto, &clock, presented, &Expect::new("invite")).await?;
+assert_eq!(claims.subject(), Some("project-7"));
+assert_eq!(claims.hash().to_string(), kept);
+```
+
+<!-- from: packages/ts/token/test/token.test.ts -->
+
+```ts
+const signing = Signing.ed25519('e1', private_);
+const minted = await signing.mint(clock(), { purpose: 'invite', lasts: 60 }, zeros);
+const claims = await Keys.none()
+    .ed25519('e1', public_)
+    .read(clock(), minted.token.expose(), { purpose: 'invite' });
+expect(signing.algorithm()).toBe('Ed25519');
+expect(claims.hash().equals(minted.hash)).toBe(true);
+```
+
+A token is `llt1.` and dotted parts, so a scanner knows it. It is
+refused as `expired`, `wrong_purpose`, `bad_signature`, `already_used`
+and the rest, each a kind of `TokenError`. Keys rotate by id. See the
+[crate README](../../crates/lunarlight-token/README.md),
+[the spec](../spec/l2.md) and
+[`vectors/token`](../../vectors/token).
+
+## `webauthn`
+
+Passkeys on the server: a registration's attestation and a sign-in's
+assertion checked, as Web Authentication Level 3 has a relying party
+check them, with Apple's App Attest and Android's key attestation
+beside. The challenge and the stored credential are yours to keep;
+`lunarlight-moth-auth`'s `Passkeys` keeps them in the store.
+
+See the [crate README](../../crates/lunarlight-webauthn/README.md),
+[the spec](../spec/l2.md), the
+[TypeScript package](../../packages/ts/webauthn/README.md) and
+[`vectors/webauthn`](../../vectors/webauthn).
+
+## `webpush`
+
+A Web Push message as the whole request a push service takes: the body
+encrypted as RFC 8291 says, signed with VAPID, and the service's answer
+read, an expired subscription among them. You send the request with your
+own client.
+
+See the [crate README](../../crates/lunarlight-webpush/README.md),
+[the spec](../spec/l2-services.md), the
+[TypeScript package](../../packages/ts/webpush/README.md) and
+[`vectors/webpush`](../../vectors/webpush).

@@ -1,0 +1,139 @@
+# Errors, health and traces
+
+What an application says when something is wrong, whether its setup is
+sound, and where its time went, each with no secret in it.
+
+| Component | What it is for | Rust | PHP | TypeScript |
+|---|---|---|---|---|
+| [`problem`](#problem) | errors that say what happened, what it means, and what to do | yes | yes | yes |
+| [`doctor`](#doctor) | a report of checks, written as text, JSON, SARIF or CI annotations | yes | | yes |
+| [`trace`](#trace) | OpenTelemetry traces, metrics and logs, scrubbed and sent over OTLP/HTTP | yes | yes | yes |
+| [`trace-grpc`](#trace) | the same, over OTLP/gRPC, for native hosts | yes | | |
+
+## `problem`
+
+A `Problem` cannot be built without its three explanations, so an error
+that explains nothing does not exist. It is written as an RFC 9457
+document. Its code comes from a registry your project declares;
+Lunarlight declares none of its own.
+
+<!-- from: crates/lunarlight-problem/src/code.rs -->
+
+```rust
+lunarlight_problem::codes! {
+    index: "https://acme.example/errors",
+    ACME_E0001 = {
+        status: 409,
+        title: "The order has already shipped",
+        docs: "An order can be changed until it ships. Return it instead.",
+    },
+    ACME_E0002 = {
+        status: 503,
+        severity: Warning,
+        exit: 3,
+        title: "The warehouse is closed",
+        docs: "It opens at eight.",
+        retired: "2.0",
+    },
+}
+assert_eq!(ACME_E0001.as_str(), "ACME_E0001");
+assert_eq!(CODES.len(), 2);
+```
+
+The same problem said many times is said once, with its count:
+
+<!-- from: crates/lunarlight-problem/src/folded.rs -->
+
+```rust
+let closed = Problem::new(ACME_E0001, "The warehouse is closed.", "Nothing ships.", "Wait.");
+let once = folded([closed.clone()]);
+assert_eq!(once[0].said(), None);
+let twice = folded([closed.clone(), closed]);
+assert_eq!(twice[0].said().as_deref(), Some("this happened 2 times"));
+```
+
+In PHP, an application's exception implements `Explain`:
+
+<!-- from: bindings/php/tests/ProblemClassesTest.php -->
+
+```php
+$error = new class ('the ledger is locked') extends LogicException implements Explain {
+    public function explain(Code $code): Problem
+    {
+        return new Problem($code, 'The ledger is locked.', 'Nothing was booked.', 'Unlock it.')
+            ->withDetail($this->getMessage());
+    }
+};
+```
+
+<!-- from: packages/ts/problem/test/code.test.ts -->
+
+```ts
+expect(acme.ACME_E0001.toString()).toBe('ACME_E0001');
+expect(String(acme.EMPTY_CART)).toBe('CART-1');
+```
+
+A component's own error becomes a problem through `Explain`, behind a
+feature that is off by default. Moth answers every refusal as one:
+[refusals](../moth/routing.md#refusals). See the
+[crate README](../../crates/lunarlight-problem/README.md),
+[the spec](../spec/l1.md) and [`vectors/problem`](../../vectors/problem).
+
+## `doctor`
+
+A program's `doctor` command: checks run, each a `Finding` with a
+`Status`, and one report written for a person, a machine or a CI system.
+
+<!-- from: crates/lunarlight-doctor/src/finding.rs -->
+
+```rust
+use lunarlight_doctor::{Finding, Report, Status};
+
+let mut report = Report::new("acme doctor");
+report.push(
+    "bounds",
+    "Soundness bounds",
+    Finding::said(
+        Status::Warn,
+        "render.fuel is set above its default, so a template may run longer; set it back where nothing needs it.",
+    ),
+);
+```
+
+A report is written as text, JSON, Markdown, SARIF, GitLab Code Quality
+or GitHub annotations, and its exit code is chosen by `ExitCodes`. See
+the [crate README](../../crates/lunarlight-doctor/README.md) and
+[the spec](../spec/l4.md).
+
+## `trace`
+
+Traces, metrics and logs as OpenTelemetry has them, every attribute run
+through a `Scrub` before it leaves, sent over OTLP/HTTP through any `Http`:
+
+<!-- from: crates/lunarlight-trace/src/lib.rs -->
+
+```rust
+const COLLECTOR: &str = "https://collector.example/v1/traces";
+let tracing = Tracing::new("notes", Endpoint::json(COLLECTOR), Knowing);
+let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+let tracer = tracing.start(clock, FakeRandom::seeded(7));
+
+let mut span = tracer.begin("read the note", Kind::Internal, None).ok_or("no bytes")?;
+span.set("note.owner", "hunter2");
+span.end();
+assert_eq!(tracer.pending(), 1);
+
+let took = Response::new(200, Headers::new(), "{}");
+let collector = ScriptedHttp::default().answering(Method::Post, COLLECTOR, took);
+assert_eq!(answered(tracer.flush(&collector))??, 1);
+let sent = String::from_utf8(collector.sent()[0].body.clone())?;
+assert!(sent.contains(r#""name":"read the note""#));
+assert!(!sent.contains("hunter2"));
+```
+
+`traceparent` is read and written as W3C Trace Context has it.
+[`trace-grpc`](../../crates/lunarlight-trace-grpc/README.md) sends the
+same over gRPC. Moth's [observing page](../moth/observing.md) shows a
+whole application traced. See the
+[crate README](../../crates/lunarlight-trace/README.md),
+[the spec](../spec/l1.md) and [`vectors/trace`](../../vectors/trace).

@@ -1,0 +1,128 @@
+# Queues
+
+[`lunarlight-moth-queue`](../../crates/lunarlight-moth-queue/README.md)
+sends work to be done later: a webhook answered at once and acted on
+after, a mail sent, a page fetched again. A queue carries one type of
+message, and its handler says whether the work was done.
+
+| Host | The queue it gives |
+|---|---|
+| a native process, Spin | `SqlQueue`, a table in the SQL database |
+| Cloudflare Workers | Workers Queues |
+| AWS Lambda | SQS |
+| Fastly Compute | none: an application with a queue does not build there |
+
+## A message
+
+A message is a type of yours, written and read back as JSON through
+`lunarlight-json`. `Unfit` says why a value read is no such message:
+
+<!-- from: crates/lunarlight-moth-queue/src/message.rs -->
+
+```rust
+use lunarlight_json::{New, Node, Step};
+use lunarlight_moth_queue::{Message, Unfit};
+
+/// A page to fetch again.
+struct Refetch {
+    url: String,
+}
+
+impl Message for Refetch {
+    fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
+        write(&New::Object(vec![("url", New::String(&self.url))]))
+    }
+
+    fn read(node: Node<'_>) -> Result<Self, Unfit> {
+        let url = node.get(Step::Key("url")).and_then(|url| url.as_str());
+        let url = url.ok_or_else(|| Unfit::new("it has no url"))?;
+        Ok(Self { url: url.to_owned() })
+    }
+}
+```
+
+## A consumer
+
+A `Consumer` is a queue and its handler, an async closure over a
+`Received` message. `app.queue(consumer)` adds it, and the host delivers
+to it:
+
+<!-- from: crates/lunarlight-moth-queue/src/app.rs -->
+
+```rust
+let mail = QueueName::new("mail")?;
+let send = |_: Received<Refetch>| async { Ok::<(), Failure>(()) };
+let app = App::new(()).queue(Consumer::new(Queue::new(mail.clone()), send, Undrawn))?;
+let queues = app.queues().ok_or("the application consumes its queue")?;
+assert_eq!(queues.names().collect::<Vec<_>>(), [&mail]);
+```
+
+A handler answers how its try went with a `Failure`:
+
+| It answers | What happens |
+|---|---|
+| `Ok(())` | the message is done |
+| `Failure::again(error)` | tried again after a doubling wait, spread at random |
+| `Failure::after(why, wait)` | tried again after that wait, as a `Retry-After` says |
+| `Failure::never(why)` | set aside at once, with its reason |
+
+<!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
+
+```rust
+move |received: Received<Word>| {
+    let db = Arc::clone(&db);
+    async move {
+        let attempt = received.attempt();
+        let word = received.into_message().0;
+        match word.as_str() {
+            "never" => return Err(Failure::never("gone")),
+            "again" if attempt == 1 => {
+                return Err(Failure::after("busy", Duration::from_secs(1)));
+            }
+            _ => {}
+        }
+        kept_said(&db, format!("{word}:{attempt}"))
+            .await
+            .map_err(Failure::again)
+    }
+}
+```
+
+`Tries` says how many tries a message has in all; after the last it is
+set aside, whatever it came to, and keeps its reason.
+
+## Sending
+
+A handler sends through the `Sender` port its host gives. `Queue::outgoing`
+makes a message with an id, and `after` holds it back:
+
+<!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
+
+```rust
+let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
+let queue = QueueName::new("work").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+let queue = Queue::new(queue);
+let outgoing = queue.outgoing(id, &Word(word.clone()));
+```
+
+<!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
+
+```rust
+notes
+    .queues
+    .send(queue.name(), vec![outgoing])
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+Ok(StatusCode::ACCEPTED)
+```
+
+## At least once
+
+A message may arrive twice: a host whose consumer stopped half way
+delivers it again. `Once` keeps a mark in the store for each message that
+was done, so its work is done once.
+
+Nothing prints a message: a delivery's `Debug` shows its length, and a
+reason a handler gives has every credential withheld before it is kept.
+
+The specification is [moth.md](../spec/moth.md#queues).

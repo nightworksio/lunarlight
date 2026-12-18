@@ -1,0 +1,236 @@
+# Time, chance and waiting
+
+The time, random bytes and waiting handed in through ports, so a
+component runs where there is no operating system and a test picks the
+instant. Beside them: retries, dates, cron and calendars.
+
+| Component | What it is for | Rust | PHP | TypeScript |
+|---|---|---|---|---|
+| [`clock`](#clock) | the ports the time is read and a wait is made through | yes | yes | yes |
+| [`rand`](#rand) | the port random bytes are drawn through | yes | | |
+| [`port`](#port) | the macro every port is written with | yes | | |
+| [`backoff`](#backoff) | waits that double, jitter, a breaker, a token bucket | yes | yes | yes |
+| [`calendar`](#calendar) | the Gregorian calendar as numbers | yes | | yes |
+| [`schedule`](#schedule) | cron and quiet hours in a time zone | yes | yes | yes |
+| [`ical`](#ical) | iCalendar files read, expanded and written | yes | | yes |
+
+## `clock`
+
+`Clock` reads the time and `Timer` waits, as two ports, since most
+components only read. `SystemClock` is the host's. `Timeout` is a wait
+that is more than no time, checked as the program is built:
+
+<!-- from: crates/lunarlight-clock/src/timeout.rs -->
+
+```rust
+use lunarlight_clock::Timeout;
+
+const CONNECT: Timeout = Timeout::seconds::<10>();
+assert_eq!(CONNECT.get().as_secs(), 10);
+```
+
+A test hands in `FakeClock` and `FakeTimer` from
+[`testkit`](testing.md#testkit). In PHP, `StoppedClock` is a PSR-20 clock
+that stands still until it is moved:
+
+<!-- from: bindings/php/tests/ClockClassesTest.php -->
+
+```php
+$clock = new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00.999Z'));
+$clock->advance(2);
+self::assertSame('2027-01-15T08:00:01.001000', $clock->now()->format('Y-m-d\TH:i:s.u'));
+```
+
+See the [crate README](../../crates/lunarlight-clock/README.md) and
+[the spec](../spec/l0.md).
+
+## `rand`
+
+`Random` is the port, `SystemRandom` the host's source through
+`getrandom`, and `draw` the two bytes every jittered wait takes. A test
+hands in `FakeRandom::seeded`. See the
+[crate README](../../crates/lunarlight-rand/README.md) and
+[the spec](../spec/l0.md).
+
+## `port`
+
+Every port is written with `port!`: a trait whose methods return
+`impl Future + Send`, and a twin trait object a caller picks at run time.
+No runtime, no `async-trait`.
+
+<!-- from: crates/lunarlight-port/src/lib.rs -->
+
+```rust
+lunarlight_port::port! {
+    /// What waits for a while to pass.
+    pub trait Timer: Sync {
+        /// Completes once `duration` has passed.
+        fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send => sleep_boxed;
+    }
+    /// [`Timer`] as a trait object: every `Timer` is one.
+    pub trait DynTimer;
+}
+```
+
+See the [crate README](../../crates/lunarlight-port/README.md) and
+[the spec](../spec/l0.md).
+
+## `backoff`
+
+A wait that doubles from a first to a longest, spread at random between
+half and all of it so clients that failed together do not ask again
+together.
+
+<!-- from: crates/lunarlight-backoff/src/lib.rs -->
+
+```rust
+use std::time::Duration;
+
+use lunarlight_backoff::{Backoff, Jitter};
+
+assert_eq!(Backoff::STANDARD.wait(2, Some(32_768)), Duration::from_secs(3));
+assert_eq!(Backoff::STANDARD.wait(2, None), Duration::from_secs(4));
+assert_eq!(Jitter::TENTH.spread(Duration::from_secs(4), 0), Duration::from_millis(3_600));
+```
+
+<!-- from: bindings/php/tests/BackoffClassesTest.php -->
+
+```php
+$backoff = new Backoff(1000, 60_000);
+// Made with no jitter named, it is not jittered: a draw does not move its wait.
+self::assertSame([1000, 60_000, false], [$backoff->first, $backoff->longest, $backoff->jitter]);
+self::assertSame([1000, 8000, 60_000], [$backoff->wait(0), $backoff->wait(3), $backoff->wait(9)]);
+```
+
+<!-- from: packages/ts/backoff/test/backoff.test.ts -->
+
+```ts
+expect(Backoff.STANDARD.wait(1, 32_768)).toBe(1500);
+expect(Backoff.STANDARD.wait(2, 32_768)).toBe(3000);
+expect(Backoff.STANDARD.wait(2)).toBe(4000);
+```
+
+Beside it, as plain values a store can hold: `Breaker`, a circuit breaker
+opened by a `Trip`'s failures, and `Bucket`, a token bucket of a `Rate`.
+[`pace`](egress.md#pace) runs them in front of an `Http`. See the
+[crate README](../../crates/lunarlight-backoff/README.md),
+[the spec](../spec/l0.md) and [`vectors/backoff`](../../vectors/backoff).
+
+## `calendar`
+
+A date as the days from 1 January 1970, and back, with leap years, the
+days of a month and the day of the week.
+
+<!-- from: crates/lunarlight-calendar/src/lib.rs -->
+
+```rust
+use lunarlight_calendar::{civil, days, days_in, leap, weekday};
+
+assert_eq!(days(2000, 3, 1), 11_017);
+assert_eq!(civil(11_017), (2000, 3, 1));
+assert_eq!(days_in(2100, 2), 28);
+assert_eq!(days_in(2000, 2), 29);
+assert!(leap(2000) && !leap(2100));
+assert_eq!(weekday(days(2000, 3, 1)), 2);
+```
+
+See the [crate README](../../crates/lunarlight-calendar/README.md) and
+[the spec](../spec/l0.md).
+
+## `schedule`
+
+Cron and quiet hours, read on the wall clock of a zone. A time the
+clocks skip happens at the jump; a time they repeat happens the first
+time it is reached.
+
+<!-- from: crates/lunarlight-schedule/src/lib.rs -->
+
+```rust
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use lunarlight_schedule::{Cron, Schedule};
+
+let zone = TimeZone::get("Europe/Amsterdam")?;
+let nightly = Schedule::new(Cron::parse("30 2 * * *")?, zone);
+
+// On 29 March 2026 the clocks go from two to three, at 01:00 UTC.
+let spring: Timestamp = "2026-03-28T12:00:00Z".parse()?;
+assert_eq!(nightly.next_after(spring), Some("2026-03-29T01:00:00Z".parse()?));
+```
+
+<!-- from: bindings/php/tests/ScheduleClassesTest.php -->
+
+```php
+$schedule = new Schedule(Cron::parse('@daily'), 'Europe/Amsterdam');
+$fires = $schedule->fires(new DateTimeImmutable('2026-01-01T12:00:00Z'));
+```
+
+<!-- from: packages/ts/schedule/test/schedule.test.ts -->
+
+```ts
+const daily = new Schedule(Cron.parse('@daily'), 'UTC');
+expect(daily.next(new StoppedClock(utc('2026-01-15T00:00:00Z')))).toEqual(
+    utc('2026-01-16T00:00:00Z'),
+);
+```
+
+What is here:
+
+- `Cron`: five fields or `@hourly`, `@daily`, `@weekly`, `@monthly`,
+  read within `MOST_BYTES`. Names, `L`, `W`, `#`, `?` and a sixth field
+  are refused, each with its own `Error`.
+- `Schedule`: the next instant after another or after a clock's now,
+  and `fires`, every one in order.
+- `Quiet` (`22:00-07:00`) and `Weekly` (`Mon-Fri 22:00-07:00; Sat-Sun`):
+  whether an instant is inside, and the `Stretch` it is in.
+- `instant`, a wall-clock time placed in a zone with the `Gap` rule you
+  pick.
+
+A Moth application runs a cron job with `App::schedule`:
+[scheduled jobs](../moth/routing.md#scheduled-jobs). See the
+[crate README](../../crates/lunarlight-schedule/README.md),
+[the spec](../spec/l1-formats.md) and [`vectors/schedule`](../../vectors/schedule).
+
+## `ical`
+
+iCalendar (RFC 5545) read within bounds, recurrences expanded in their
+zone, and written so nothing in a value starts a property of its own.
+
+<!-- from: crates/lunarlight-ical/src/lib.rs -->
+
+```rust
+let stamp: Timestamp = "2026-12-03T10:00:00Z".parse().unwrap();
+let event = Event::new("a@example.com", stamp)
+    .with_start(When::Date(date(2026, 12, 24)))
+    .with_summary("Closed; back\non the 27th");
+let written = Calendar::new("-//Example//Shop//EN")
+    .with_event(&event)
+    .unwrap()
+    .write()
+    .unwrap();
+assert!(written.contains("\r\nSUMMARY:Closed\\; back\\non the 27th\r\n"));
+
+let read = Calendar::read(written.as_bytes(), Limits::new()).unwrap();
+let events = read.events().unwrap();
+assert_eq!(events[0].summary(), Some("Closed; back\non the 27th"));
+```
+
+A weekly meeting stays at nine across the change of the clocks:
+
+<!-- from: packages/ts/ical/test/expand.test.ts -->
+
+```ts
+const file = event(
+    'DTSTART;TZID=Europe/Amsterdam:20261019T090000',
+    'DURATION:PT1H',
+    'RRULE:FREQ=WEEKLY',
+);
+expect(starts(file, '2026-10-19T00:00:00Z', '2026-11-03T00:00:00Z')).toEqual([
+    '2026-10-19T07:00:00.000Z',
+    '2026-10-26T08:00:00.000Z',
+    '2026-11-02T08:00:00.000Z',
+]);
+```
+
+See the [crate README](../../crates/lunarlight-ical/README.md),
+[the spec](../spec/l2.md) and [`vectors/ical`](../../vectors/ical).

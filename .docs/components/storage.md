@@ -1,0 +1,118 @@
+# Keeping state
+
+The ports a program keeps its state behind, so the same code runs beside
+Postgres, over one SQLite file, in a Worker whose database is a binding,
+and in a test.
+
+| Component | What it is for | Rust | PHP | TypeScript |
+|---|---|---|---|---|
+| [`store`](#store) | `Kv` and `Sql` ports, records, migrations, rate limits | yes | | |
+| [`store-*` backends](#the-backends) | each port over one database | yes | | |
+| [`files`](#files) | files below a directory, written whole or not at all | yes | | |
+| [`files-*` backends](#the-backends) | the files port over a disk or a bucket | yes | | |
+
+## `store`
+
+What a program asks of a database is small: write this only if nobody
+else has, and run these statements together or not at all. These are the
+two ports:
+
+- `Kv`, a key-value store whose versionstamps make a write conditional
+  on what was read;
+- `Sql`, a database that runs `Statement`s in one transaction and
+  answers each.
+
+On them stand `SqlKv` (a `Kv` in one table of any `Sql`), `Records`
+(typed values, each change made at the version it read, and tried again
+where another writer came first), and `migrate`, which brings a
+database to the layout a program knows once, however many copies start
+together.
+
+A rate limit is kept in any `Kv`, as a token bucket or a window:
+
+<!-- from: crates/lunarlight-store/src/limit.rs -->
+
+```rust
+use std::time::Duration;
+
+use lunarlight_store::{Limit, Mode, Rate, Window};
+
+let per_address = Limit::new("per-address", Rate::every(Duration::from_millis(100)).burst(20));
+assert_eq!(per_address.name(), "per-address");
+let sign_in = Limit::new("sign-in", Window::of(Duration::from_secs(60)).holds(5));
+assert!(matches!(sign_in.mode(), Mode::Window(_)));
+```
+
+<!-- from: crates/lunarlight-store/src/limit/window.rs -->
+
+```rust
+let window = Window::of(Duration::from_secs(60)).holds(2).starting(Starts::AtFirst);
+let now = Timestamp::from_second(1_800_000_030).unwrap();
+let mut tally = Tally::NONE;
+assert!(tally.take(window, now, 1).admitted());
+assert_eq!((tally.start(), tally.count()), (now, 1));
+assert!(tally.take(window, now, 1).admitted());
+let refused = tally.take(window, now, 1);
+assert!(!refused.admitted() && refused.first());
+assert_eq!(refused.wait(), Some(Duration::from_secs(60)));
+```
+
+A `StoreError` says why a port did not do what it was asked, and whether
+it may work the next time, by SQLite's and Postgres's own codes, never
+quoting a row. Moth's [SQL page](../moth/sql.md) shows statements,
+migrations and a test database at work. See the
+[crate README](../../crates/lunarlight-store/README.md) and
+[the spec](../spec/l3-storage.md).
+
+## `files`
+
+A path that never climbs out of its directory, nothing followed through
+a link, and a write that is whole or not at all:
+
+<!-- from: crates/lunarlight-files/src/lib.rs -->
+
+```rust
+use lunarlight_files::{Below, Names, Separators};
+
+let state = Below::new("state/./session.json")?;
+assert_eq!(state.as_str(), "state/session.json");
+assert_eq!(state.name(), "session.json");
+
+assert_eq!(Below::new("../etc/passwd").unwrap_err().kind(), "parent");
+assert_eq!(Below::with("CON.txt", Names::Portable).unwrap_err().kind(), "unportable");
+```
+
+`Files` is the port, and `Kept` the mode a write gives its file, such
+as `Kept::OWNER`. See the
+[crate README](../../crates/lunarlight-files/README.md) and
+[the spec](../spec/l3-storage.md).
+
+## The backends
+
+| Backend | Port | Where it runs |
+|---|---|---|
+| [`store-postgres`](../../crates/lunarlight-store-postgres/README.md) | `Sql` | native |
+| [`store-sqlite`](../../crates/lunarlight-store-sqlite/README.md) | `Sql` | native |
+| [`store-d1`](../../crates/lunarlight-store-d1/README.md) | `Sql` | Cloudflare D1 |
+| [`store-durable-object`](../../crates/lunarlight-store-durable-object/README.md) | `Sql` | a Durable Object's storage |
+| [`store-js`](../../crates/lunarlight-store-js/README.md) | `Sql` | what every SQLite behind a JavaScript binding shares |
+| [`store-spin`](../../crates/lunarlight-store-spin/README.md) | `Kv`, `Sql` | Spin's key-value store, SQLite and Postgres |
+| [`store-deno-kv`](../../crates/lunarlight-store-deno-kv/README.md) | `Kv` | Deno KV |
+| [`store-dynamodb`](../../crates/lunarlight-store-dynamodb/README.md) | `Kv` | a DynamoDB table |
+| [`store-forge`](../../crates/lunarlight-store-forge/README.md) | `Kv` | a branch on GitHub, GitLab or Forgejo |
+| [`files-std`](../../crates/lunarlight-files-std/README.md) | `Files` | the host's file system |
+| [`files-s3`](../../crates/lunarlight-files-s3/README.md) | `Files` | S3, or any service that speaks its API |
+| [`files-r2`](../../crates/lunarlight-files-r2/README.md) | `Files` | a Cloudflare R2 bucket |
+
+On Spin, the key-value store is opened by its name:
+
+<!-- from: crates/lunarlight-store-spin/src/lib.rs -->
+
+```rust
+let store = Spin::open("default")?;
+let kv = SpinKv::new(store, SystemRandom);
+```
+
+Each backend passes its port's conformance suite from
+[`testkit`](testing.md#testkit), and a test uses `FakeKv`, `FakeFiles` or
+`ScriptedSql` in place of any of them.

@@ -1,0 +1,289 @@
+# Talking to services
+
+Each service as requests and answers, and nothing sent: an engine writes
+the `Request`, you send it through any `Http` (with the egress policy in
+front), and hand the `Response` back to be read. So the same code runs
+natively, in a Worker and in a test, and a test needs no network.
+
+| Component | What it is for | Rust | PHP | TypeScript |
+|---|---|---|---|---|
+| [`oauth`](#oauth) | OAuth 2.0 token requests, answers read, tokens held | yes | | yes |
+| [`aws`](#aws) | Signature Version 4, endpoints, and a few services' calls | yes | | |
+| [`aws-lambda`](#aws) | a function run under Lambda's runtime API | yes | | |
+| [`llm`](#llm) | a language model asked for JSON within a schema | yes | | |
+| [`mail`](#mail) | a message written as RFC 5322, and an SMTP dialogue | yes | | yes |
+| [`chat`](#chat) | one post to Slack, Discord, Teams, Matrix, Mastodon, ntfy or Gotify | yes | | |
+| [`slack`](#chat) | Slack's address and error codes | yes | | |
+| [`gateway`](#gateway) | Discord's Gateway and Slack's Socket Mode as state machines | yes | | yes |
+| [`forge`](#forge) | GitHub, GitLab and Forgejo REST calls and webhook events | yes | | yes |
+| [`registry`](#registry) | versions of a package on npm, crates.io, Packagist, a Python index and Docker Hub | yes | | |
+| [`oci`](#oci) | pulling and pushing images in a container registry | yes | | |
+
+## OAuth
+
+Every grant is a form posted to a token endpoint and a JSON object
+answered. The engine writes the form, reads the answer with a refusal
+named, and holds the token until shortly before it ends.
+
+<!-- from: crates/lunarlight-oauth/src/device.rs -->
+
+```rust
+use lunarlight_oauth::{Client, DeviceAuthorization};
+
+// RFC 8628, section 3.1.
+let request = DeviceAuthorization::new()
+    .scope("example_scope")
+    .request("https://server.example.com/device_authorization", &Client::public("1406020730"))?;
+assert_eq!(request.body, b"client_id=1406020730&scope=example_scope");
+```
+
+`preview` writes the same request with every credential left empty, to
+show what would be sent:
+
+<!-- from: crates/lunarlight-oauth/src/preview.rs -->
+
+```rust
+use lunarlight_oauth::{Client, Grant};
+use lunarlight_secret::Secret;
+
+// No refresh token is held, so none is shown.
+let grant = Grant::refresh(Secret::new(String::new()));
+let client = Client::post("app", Secret::named("CLIENT_SECRET", "s3cr3t"));
+let preview = grant.preview("https://login.example/token", &client)?;
+assert_eq!(
+    preview.body(),
+    "grant_type=refresh_token&refresh_token=&client_id=app&client_secret="
+);
+```
+
+<!-- from: packages/ts/oauth/test/device.test.ts -->
+
+```ts
+const request = DeviceAuthorization.of()
+    .scope('example_scope')
+    .request(ENDPOINT, Client.public('1406020730'));
+expect(request.method).toBe('POST');
+expect(request.url.expose()).toBe(ENDPOINT);
+expect(exposedBody(request)).toBe('client_id=1406020730&scope=example_scope');
+```
+
+The grants: client credentials, refresh, a JWT as the grant (RFC 7523),
+token exchange (RFC 8693), the authorization code with PKCE, and the
+device code. A client proves itself with a secret in Basic or the body,
+or with a signed JWT. Revocation (RFC 7009) is here too. Moth's [sign-in](../moth/auth.md) is built on it. See the
+[crate README](../../crates/lunarlight-oauth/README.md),
+[the spec](../spec/l2-services.md) and [`vectors/oauth`](../../vectors/oauth).
+
+## `aws`
+
+A request signed with Signature Version 4, sent to the endpoint a
+region and the environment give, and the answer read:
+
+<!-- from: crates/lunarlight-aws/src/lib.rs -->
+
+```rust
+let vars = |_: &str| None::<String>;
+let given = configured(secrets::SERVICE_ID, vars);
+let endpoint = Endpoint::resolved(secrets::SERVICE, "eu-west-1", given.as_deref())?;
+let keys = Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("key"));
+let signer = Signer::new(keys, "eu-west-1", secrets::SERVICE)?;
+let asked = GetSecretValue::new("app").expect("a name AWS takes");
+let request = signer.sign(asked.request(&endpoint), "2026-12-10T12:00:00Z".parse()?)?;
+```
+
+<!-- from: crates/lunarlight-aws/src/lib.rs -->
+
+```rust
+// What the client answered:
+let answer = Response::new(200, Headers::new(), r#"{"Name":"app","SecretString":"{\"TOKEN\":\"t\"}"}"#);
+let values = SecretValue::read(answer).expect("a secret's value").values().expect("an object");
+assert_eq!(values["TOKEN"].expose(), "t");
+assert_eq!(format!("{:?}", values["TOKEN"]), "[REDACTED:TOKEN]");
+```
+
+`aws-lambda` runs a function under Lambda's runtime API with any `Http`;
+Moth's Lambda host is built on it. See the
+[crate README](../../crates/lunarlight-aws/README.md), the
+[Lambda README](../../crates/lunarlight-aws-lambda/README.md) and
+[the spec](../spec/l2-services.md).
+
+## `llm`
+
+A model asked for an answer within a JSON schema, for Anthropic, OpenAI,
+chat-completions servers, Gemini and more, and the answer held to the
+schema:
+
+<!-- from: crates/lunarlight-llm/src/lib.rs -->
+
+```rust
+let schema = Schema::new(json!({
+    "type": "object",
+    "properties": { "priority": { "type": "string", "enum": ["high", "low"] } },
+    "required": ["priority"],
+    "additionalProperties": false
+}))?;
+let ask = Ask::new("claude-opus-5-5", schema, 256)
+    .system("Say how urgent the issue the user sends is.")
+    .message(Message::user("The site is down."));
+let call = Api::anthropic()
+    .key(Secret::new("test-key".to_owned()))?
+    .call(&ask)?;
+assert_eq!(
+    call.request().url.expose().as_str(),
+    "https://api.anthropic.com/v1/messages"
+);
+// `lunarlight_llm::run(call, &client).await?.value()` is the answer.
+```
+
+The `Infer` port runs a model the host serves:
+[`llm-workers`](../../crates/lunarlight-llm-workers/README.md) over Workers
+AI, [`llm-spin`](../../crates/lunarlight-llm-spin/README.md) over Spin's.
+[`pace`](egress.md#pace)'s `Allowance` holds a run to a budget of tokens.
+See the [crate README](../../crates/lunarlight-llm/README.md) and
+[the spec](../spec/l2-services.md).
+
+## `mail`
+
+A message written as RFC 5322 writes one, and an SMTP dialogue that
+hands out the bytes to send and reads each reply, over any connection:
+
+<!-- from: crates/lunarlight-mail/src/lib.rs -->
+
+```rust
+let from = Mailbox::parse("Releases <releases@example.org>")?;
+let to = Recipients::new(vec![Mailbox::parse("ops@example.org")?], vec![], vec![])?;
+let id = MessageId::new("1a2b3c", "example.org")?;
+let written = Message::new(from, to, id, Timestamp::UNIX_EPOCH)
+    .subject("Version 2.0 is out")
+    .text("Read all about it.")
+    .written(256 * 1024)?;
+assert!(written.text().contains("\r\nSubject: Version 2.0 is out\r\n"));
+
+let (message, envelope) = written.into_parts();
+let mut dialogue = Dialogue::sending("client.example.org", Opening::Tls, envelope, &message)?;
+let step = dialogue.receive(b"220 smtp.example.org ESMTP\r\n")?;
+assert!(matches!(&step, Step::Send(line) if line.expose().as_str() == "EHLO client.example.org\r\n"));
+// Write each line a `Step::Send` holds, and hand each reply to
+// `receive`, until `Step::Quit`.
+```
+
+The connection is a [`socket`](http.md#socket) `Stream`, held to the
+egress policy. See the [crate README](../../crates/lunarlight-mail/README.md),
+[the spec](../spec/l2-services.md) and [`vectors/mail`](../../vectors/mail).
+
+## `chat`
+
+One post, written as each vendor takes it within its limits, its
+Markdown in the vendor's markup:
+
+<!-- from: crates/lunarlight-chat/src/button.rs -->
+
+```rust
+use lunarlight_chat::{Button, Post, Style};
+
+let post = Post::new("Release 2.0", "It is out.")?
+    .button(Button::link("Notes", "https://example.org/2.0")?)
+    .button(Button::action("Subscribe", "subscribe", Style::Primary)?);
+assert_eq!(post.buttons().len(), 2);
+```
+
+`slack` is where Slack's Web API is and what its error codes mean:
+
+<!-- from: crates/lunarlight-slack/src/lib.rs -->
+
+```rust
+use lunarlight_slack::{Refusal, is_code};
+
+assert_eq!(Refusal::of("token_revoked"), Some(Refusal::Token));
+assert_eq!(Refusal::of("ratelimited"), Some(Refusal::RateLimited));
+```
+
+See the [crate README](../../crates/lunarlight-chat/README.md),
+[`slack`](../../crates/lunarlight-slack/README.md) and
+[the spec](../spec/l3.md).
+
+## `gateway`
+
+Discord's Gateway and Slack's Socket Mode as state machines that do no
+I/O: you hand in what arrived and the time, and they hand back what to
+send, when to beat, and when to reconnect.
+
+<!-- from: crates/lunarlight-gateway/src/lib.rs -->
+
+```rust
+let token = Secret::new("bot-token");
+let identify = Identify::new(1 << 9).properties("linux", "my-bot", "my-bot");
+let mut session = Session::new(token, identify, Settings::new(), FakeRandom::of([128, 0]));
+let at = |seconds| Timestamp::from_second(seconds).unwrap();
+
+assert_eq!(
+    session.start(at(0)),
+    [Effect::Connect("wss://gateway.discord.gg/?v=10&encoding=json".to_owned())]
+);
+let greeted = session.received(at(0), r#"{"op":10,"d":{"heartbeat_interval":40000}}"#)?;
+let [Effect::Send(identify)] = greeted.as_slice() else { unreachable!() };
+assert!(identify.to_string().contains("\"token\":[REDACTED]"));
+```
+
+See the [crate README](../../crates/lunarlight-gateway/README.md) and
+[the spec](../spec/l2-services.md).
+
+## `forge`
+
+The issues, pull requests, commits, releases and more of GitHub, GitLab
+and Forgejo, as requests paged through a `Flow`, and their webhook events
+read:
+
+<!-- from: crates/lunarlight-forge/src/lib.rs -->
+
+```rust
+let api = Api::at(Forge::GitLab, "https://git.example/api/v4")?
+    .token(Token::Access(Secret::new("glpat-example".to_owned())))?;
+let repository = api.repository("group/subgroup/app")?;
+let mut issues = repository.issues(Which::Open);
+let first = issues.start();
+assert_eq!(
+    first.url.expose().as_str(),
+    "https://git.example/api/v4/projects/group%2Fsubgroup%2Fapp/issues\
+     ?state=opened&order_by=updated_at&sort=desc&per_page=100"
+);
+// `lunarlight_forge::run(issues, &client).await` reads them, page by page.
+```
+
+The TypeScript twin is split into a package per family of calls. See the
+[crate README](../../crates/lunarlight-forge/README.md),
+[the spec](../spec/l2-services.md) and [`vectors/forge`](../../vectors/forge).
+
+## `registry`
+
+<!-- from: crates/lunarlight-registry/src/lib.rs -->
+
+```rust
+let api = Api::public(Registry::CratesIo).identified("my-bot (help@my-bot.example)");
+let mut versions = api.package("jiff")?.versions();
+let first = versions.start();
+assert_eq!(
+    first.url.expose().as_str(),
+    "https://crates.io/api/v1/crates/jiff/versions?per_page=100&sort=date"
+);
+```
+
+See the [crate README](../../crates/lunarlight-registry/README.md) and
+[the spec](../spec/l2-services.md).
+
+## `oci`
+
+<!-- from: crates/lunarlight-oci/src/lib.rs -->
+
+```rust
+let reference = Reference::parse("alpine:3.20")?;
+assert_eq!(reference.to_string(), "docker.io/library/alpine:3.20");
+let registry = Registry::of(&reference);
+let mut session = Session::pull(&registry, reference.repository())?;
+let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?;
+// `lunarlight_oci::run(image, &client).await` reads the image of the
+// platform: the index the tag names, then the manifest it lists.
+```
+
+See the [crate README](../../crates/lunarlight-oci/README.md) and
+[the spec](../spec/l2-services.md).

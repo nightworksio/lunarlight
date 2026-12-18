@@ -1,0 +1,220 @@
+# Languages, messages and text
+
+Language tags, translated messages, Markdown, places in a text, globs
+and names, each read the same in every language that ships it.
+
+| Component | What it is for | Rust | PHP | TypeScript |
+|---|---|---|---|---|
+| [`locale`](#locale) | language tags, `Accept-Language` and the best match | yes | yes | yes |
+| [`messageformat`](#messageformat) | ICU MessageFormat 1 and 2, CLDR plurals, gettext | yes | yes | yes |
+| [`markdown`](#markdown) | Markdown and MDX with spans, front matter edited in place | yes | | |
+| [`lines`](#lines) | a byte offset as a line and a column, and back | yes | | yes |
+| [`glob`](#glob) | `*`, `?` and `**` matched in bounded time | yes | yes | yes |
+| [`named`](#named) | an enum written as one name, and the name a typo meant | yes | yes | yes |
+
+## `locale`
+
+A tag read as BCP 47 defines it, written in its one canonical form,
+and matched against the ones you have:
+
+<!-- from: crates/lunarlight-locale/src/accept.rs -->
+
+```rust
+use lunarlight_locale::{AcceptLanguage, Tag};
+
+let available: [Tag; 2] = ["en".parse()?, "nl".parse()?];
+let accept = AcceptLanguage::read("nl-BE, en;q=0.5");
+assert_eq!(accept.lookup(&available), Some(&available[1]));
+```
+
+A tag as each platform spells it, POSIX, Android and BCP 47:
+
+<!-- from: crates/lunarlight-locale/src/spelling.rs -->
+
+```rust
+use lunarlight_locale::{Spelling, Tag};
+
+let tag = Spelling::Posix.read("sr_RS@latin")?;
+assert_eq!(tag.as_str(), "sr-Latn-RS");
+assert_eq!(Spelling::Android.write(&tag)?, "b+sr+Latn+RS");
+```
+
+<!-- from: bindings/php/tests/LocaleAnswersTest.php -->
+
+```php
+$dutch = Tag::parse('nl');
+
+self::assertSame(['Dutch', 'Nederlands'], [$dutch->englishName(), $dutch->ownName()]);
+self::assertSame('nl', (string) Tag::named('nederlands'));
+self::assertSame([Direction::Ltr, Direction::Rtl], [$dutch->direction(), Tag::parse('he')->direction()]);
+self::assertSame('pt_BR', Spelling::Posix->write(Tag::parse('pt-BR')));
+```
+
+Also here: `maximize` and `minimize` by CLDR's likely subtags, the
+English and own names, the direction a script is written in, and
+`shortened`, the tags a lookup falls back through. See the
+[crate README](../../crates/lunarlight-locale/README.md),
+[the spec](../spec/l1.md) and [`vectors/locale`](../../vectors/locale).
+
+## `messageformat`
+
+MF1 and MF2 through one syntax tree, written with CLDR's plural rules:
+
+<!-- from: crates/lunarlight-messageformat/src/format.rs -->
+
+```rust
+use lunarlight_messageformat::{Arguments, Formatter, Message, Syntax};
+
+let text = "{n, plural, one {# bestand} other {# bestanden}}";
+let message = Message::parse(text, Syntax::One).unwrap();
+let formatter = Formatter::new("nl".parse()?);
+let written = formatter.format(&message, &Arguments::new().with("n", 2));
+assert_eq!(written.to_string(), "2 bestanden");
+```
+
+A translation checked against its source, so `%s` in place of `%d` is
+found before it ships:
+
+<!-- from: crates/lunarlight-messageformat/src/placeholder/compare.rs -->
+
+```rust
+use lunarlight_messageformat::placeholder::{self, MismatchKind};
+
+let source = placeholder::printf("%s has %d files")?;
+let translation = placeholder::printf("%2$d bestanden van %1$s")?;
+assert!(placeholder::compare(&source, &translation).is_empty());
+
+let wrong = placeholder::printf("%s heeft %s bestanden")?;
+let found = placeholder::compare(&source, &wrong);
+assert_eq!(found[0].kind, MismatchKind::OtherConversion);
+assert_eq!(found[0].span, 9..11);
+```
+
+<!-- from: bindings/php/tests/MessageFormatAnswersTest.php -->
+
+```php
+$formatted = new Formatter('en', false)->format(Message::parse('Hello {$name}, {$count} left'), [
+    'name' => 'Ada',
+    'count' => 42,
+]);
+
+self::assertSame(['Hello Ada, 42 left', []], [(string) $formatted, $formatted->errors()]);
+```
+
+A value the message did not get is written as its fallback, and said as
+an error with its place:
+
+<!-- from: packages/ts/messageformat/test/formatter.test.ts -->
+
+```ts
+const formatted = new Formatter('en').format(Message.parse('Hi {$name} {#b}{$gone}{/b}'), {
+    name: 'Ana',
+});
+expect(formatted.toString()).toBe(`Hi ${FSI}Ana${PDI} ${FSI}{$gone}${PDI}`);
+```
+
+Also here: `PluralRules` with CLDR's samples, gettext's `Plural-Forms`
+read and mapped to CLDR's categories, and, in Rust alone, the
+placeholders of `printf`, Python, Android, Apple, i18next and others
+compared. See the
+[crate README](../../crates/lunarlight-messageformat/README.md),
+[the spec](../spec/l2-text.md) and
+[`vectors/messageformat`](../../vectors/messageformat).
+
+## `markdown`
+
+Markdown and MDX read with the bytes every node is written in, so a tool
+that translates or fixes a link replaces one part and leaves the rest:
+
+<!-- from: crates/lunarlight-markdown/src/lib.rs -->
+
+```rust
+use lunarlight_markdown::{Options, parse};
+
+let text = "---\ntitle: Hello\n---\n# Hello *world*\n";
+let options = Options::new().gfm().front_matter();
+let document = parse(text, &options)?;
+let heading = document.tree().children().and_then(|blocks| blocks.first());
+let at = heading.and_then(|heading| heading.position()).map(|at| at.start.offset);
+assert_eq!(at, Some(21));
+
+let front = document.front_matter().expect("it has front matter");
+let fields = front.fields(text, &options)?;
+assert_eq!(fields[0].value(), "Hello");
+let changed = front.set(text, &["title"], "Hallo: wereld", &options)?;
+assert_eq!(changed, "---\ntitle: 'Hallo: wereld'\n---\n# Hello *world*\n");
+```
+
+Its `chat` module writes Markdown in the markup a chat service reads.
+See the
+[crate README](../../crates/lunarlight-markdown/README.md) and
+[the spec](../spec/l2-text.md).
+
+## `lines`
+
+A place as a line and a column, in characters, bytes or UTF-16 units,
+with `\r\n` one line end:
+
+<!-- from: crates/lunarlight-lines/src/lib.rs -->
+
+```rust
+use lunarlight_lines::{Lines, Position, Unit};
+
+let lines = Lines::new("first\r\nsecond é line\rthird");
+let at = lines.text().find("line").unwrap_or_default();
+assert_eq!(lines.line_of(at), 2);
+assert_eq!(lines.position(at, Unit::Char), Ok(Position::new(2, 10)));
+assert_eq!(lines.position(at, Unit::Byte), Ok(Position::new(2, 11)));
+assert_eq!(lines.offset(Position::new(2, 10), Unit::Char), Ok(at));
+assert_eq!(lines.line(3).map(|line| line.content), Some(22..27));
+```
+
+See the [crate README](../../crates/lunarlight-lines/README.md) and
+[the spec](../spec/l0.md).
+
+## `glob`
+
+`*`, `?` and `**` over paths, matched in time bounded by the path, with
+named slots a caller fills:
+
+<!-- from: crates/lunarlight-glob/src/lib.rs -->
+
+```rust
+use lunarlight_glob::{Candidate, Glob, Options};
+
+let rust = Glob::new("src/**/*.rs")?;
+assert!(rust.matches("src/lib.rs"));
+assert!(rust.matches("src/glob/tests.rs"));
+assert!(!rust.matches("tests/vectors.rs"));
+assert_eq!(rust.base(), "src");
+```
+
+<!-- from: bindings/php/tests/GlobClassesTest.php -->
+
+```php
+$rust = new Glob('src/**/*.rs');
+self::assertSame('src/**/*.rs', (string) $rust);
+self::assertSame('src', $rust->base());
+```
+
+See the [crate README](../../crates/lunarlight-glob/README.md),
+[the spec](../spec/l0.md) and [`vectors/glob`](../../vectors/glob).
+
+## `named`
+
+A closed set of values written as one name each, the same in every
+language, and the known name a misspelt one most likely meant:
+
+<!-- from: crates/lunarlight-named/src/lib.rs -->
+
+```rust
+use lunarlight_named::{Budget, nearest};
+
+let known = ["newCode", "trees", "uncovered"];
+assert_eq!(nearest("newcode", known, Budget::STANDARD), Some("newCode"));
+assert_eq!(nearest("tress", known, Budget::STANDARD), Some("trees"));
+assert_eq!(nearest("workers", known, Budget::STANDARD), None);
+```
+
+See the [crate README](../../crates/lunarlight-named/README.md),
+[the spec](../spec/l0.md) and [`vectors/named`](../../vectors/named).

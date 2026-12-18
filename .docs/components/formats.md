@@ -1,0 +1,293 @@
+# Formats
+
+Readers that know where each value sits in the text, so a file kept by
+hand is changed by replacing a value's bytes and leaving every other byte,
+comments included. Every reader is bounded, and its errors say where,
+never what.
+
+| Component | What it is for | Rust | PHP | TypeScript |
+|---|---|---|---|---|
+| [`json`](#json) | JSON read with spans, edited in place, canonical, JSON Pointer, JSON-RPC | yes | yes | yes |
+| [`yaml`](#yaml) | YAML read with spans and edited in place, alias bombs refused | yes | yes | yes |
+| [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | |
+| [`csv`](#csv) | CSV read and written, with the spreadsheet guard | yes | yes | yes |
+| [`config`](#config) | `.env`, INI and TOML edited in place, regions of others' files | yes | | yes |
+| [`gitconfig`](#gitconfig) | git's config read as git reads it | yes | | |
+| [`schema`](#schema) | JSON Schema 2020-12 checks and a model of its types | yes | | yes |
+| [`codegen`](#codegen) | names, literals and code written for each language | yes | yes | yes |
+| [`cbor`](#cbor) | CBOR in the one form CTAP2 writes | yes | yes | yes |
+| [`units`](#units) | sizes and lengths of time, read and written | yes | yes | yes |
+| [`bytes`](#bytes) | a bounded reader of binary fields | yes | | yes |
+
+## `json`
+
+<!-- from: crates/lunarlight-json/src/lib.rs -->
+
+```rust
+use lunarlight_json::{New, Options, Step, parse};
+
+let text = "{\n  \"greeting\": \"Hello\",\n  \"farewell\": \"Bye\"\n}\n";
+let document = parse(text, &Options::new())?;
+let greeting = document.find(&[Step::Key("greeting")]).expect("it is there");
+assert_eq!(greeting.span(), 16..23);
+assert_eq!(greeting.as_str(), Some("Hello"));
+
+let edits = document.set(&[Step::Key("greeting")], &New::String("Hallo"))?;
+assert_eq!(
+    edits.apply(text)?,
+    "{\n  \"greeting\": \"Hallo\",\n  \"farewell\": \"Bye\"\n}\n"
+);
+```
+
+A `Session` makes several edits on one text, each planned on what the
+one before left:
+
+<!-- from: bindings/php/tests/JsonClassesTest.php -->
+
+```php
+$session = new Session('{}', null, new Layout(4));
+self::assertTrue($session->edits()->isEmpty());
+$session->put(['a', 'b'], NewValue::string('c'));
+self::assertSame('{}', $session->original());
+self::assertSame("{\n    \"a\": {\n        \"b\": \"c\"\n    }\n}", $session->text());
+```
+
+Also here: `canonical` (RFC 8785), `Pointer` (RFC 6901), `quoted`, a
+number read as a `duration`, and `rpc`, JSON-RPC calls and answers. A
+key given twice is refused, and so is a text past its depth or its
+bytes. See the [crate README](../../crates/lunarlight-json/README.md),
+[the spec](../spec/l1-formats.md) and [`vectors/json`](../../vectors/json).
+
+## `yaml`
+
+YAML 1.2 for configuration: `on` is a key, not a boolean, and anchors
+that grow past a bound are refused before they are expanded.
+
+<!-- from: crates/lunarlight-yaml/src/lib.rs -->
+
+```rust
+use lunarlight_yaml::Options;
+use lunarlight_yaml::edit::{Scalar, put, set};
+
+let text = "# Where the service is reached.\nservice:\n  url: http://a:80 # inside\n";
+let options = Options::new();
+let changed = set(text, &["service", "url"], Scalar::Text("http://b:80"), &options)?;
+assert_eq!(changed, "# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n");
+let added = put(&changed, &["service", "port"], Scalar::Integer(80), &options)?;
+assert!(added.ends_with("  url: http://b:80 # inside\n  port: 80\n"));
+```
+
+<!-- from: packages/ts/yaml/test/edit.test.ts -->
+
+```ts
+expect(set(KEPT, ['app-x', 'main', 'base_url'], 'http://other:8001')).toBe(
+    KEPT.replace('http://app-x:8001 #', 'http://other:8001 #'),
+);
+const other = ['app-y', 'main', 'base_url'];
+expect(set(KEPT, other, "http://it's:1")).toContain("base_url: 'http://it''s:1'\n");
+```
+
+See the [crate README](../../crates/lunarlight-yaml/README.md),
+[the spec](../spec/l1-formats.md) and [`vectors/yaml`](../../vectors/yaml).
+
+## `xml`
+
+XML a stranger wrote, and HTML, read into a tree or an event at a time,
+with where each part is. No entity is expanded but the five XML has, so
+no file reaches outside itself. The bytes are decoded as the document
+says:
+
+<!-- from: crates/lunarlight-xml/src/encoding.rs -->
+
+```rust
+use lunarlight_xml::{Options, decoding, parse};
+
+let bytes = b"\xFF\xFE<\x00a\x00/\x00>\x00";
+let decoded = decoding(1024 * 1024).decode(bytes).unwrap();
+let document = parse(decoded.text(), Options::new(128)).unwrap();
+assert_eq!(document.root().local(), "a");
+```
+
+`Escape` and `HtmlEscape` write text and attribute values. See the
+[crate README](../../crates/lunarlight-xml/README.md) and
+[the spec](../spec/l1-formats.md).
+
+## `csv`
+
+A cell that starts with `=`, `+`, `-` or `@` is written behind a `'`, so
+a spreadsheet does not run it. A file is read with its delimiter and its
+encoding found.
+
+<!-- from: crates/lunarlight-csv/src/lib.rs -->
+
+```rust
+use lunarlight_csv::{Delimiter, Reading, Writer, unguarded};
+
+let written = Writer::new().row(["name", "=1+1", "a;b"]);
+assert_eq!(written, "name,'=1+1,\"a;b\"\r\n");
+
+let table = Reading::new().read(b"\xEF\xBB\xBFname;amount\r\nCaf\xC3\xA9;-5\r\n").unwrap();
+assert_eq!(table.delimiter(), Delimiter::Semicolon);
+assert_eq!(table.rows()[1].cells(), ["Café", "-5"]);
+assert_eq!(unguarded("'=1+1"), "=1+1");
+```
+
+<!-- from: bindings/php/tests/CsvClassesTest.php -->
+
+```php
+$table = new Reading()->text("name;city\nAda;\n ; \n");
+[$head, $short, $blank] = $table->rows();
+```
+
+See the [crate README](../../crates/lunarlight-csv/README.md),
+[the spec](../spec/l1-formats.md) and [`vectors/csv`](../../vectors/csv).
+
+## `config`
+
+`.env` as Compose reads it, INI as Qt's settings do, and TOML, each
+edited in place; a dotted path into any of them, YAML included; and
+`Regions`, the blocks of another program's file that are yours.
+
+<!-- from: crates/lunarlight-config/src/lib.rs -->
+
+```rust
+let mut manifest = Toml::read("[package]\nversion = \"1.0.0\" # bumped by CI\n", Limits::new())?;
+manifest.set(&["package", "version"], &toml::Value::Text("1.1.0".to_owned()))?;
+manifest.put(&["tool", "app", "strict"], &toml::Value::Bool(true))?;
+assert_eq!(
+    manifest.text(),
+    "[package]\nversion = \"1.1.0\" # bumped by CI\n\n[tool.app]\nstrict = true\n",
+);
+```
+
+<!-- from: crates/lunarlight-config/src/lib.rs -->
+
+```rust
+let regions = Regions::new("# >>> app: ", "# <<< app: ")?;
+let wired = regions.put("other: settings\n", "proxy", "route: /app\n")?;
+assert_eq!(regions.within(&wired, "proxy"), Some("route: /app\n"));
+assert_eq!(regions.without(&wired, "proxy").as_deref(), Some("other: settings\n"));
+```
+
+See the [crate README](../../crates/lunarlight-config/README.md),
+[the spec](../spec/l2.md) and [`vectors/config`](../../vectors/config).
+
+## `gitconfig`
+
+Where `origin` points and who commits, with no `git` to run:
+
+<!-- from: crates/lunarlight-gitconfig/src/lib.rs -->
+
+```rust
+use lunarlight_gitconfig::{GitConfig, Limits};
+
+let text = "[remote \"origin\"]\n\turl = git@github.com:owner/app.git\n[user]\n\tname = Ada\n";
+let config = GitConfig::read(text, Limits::new())?;
+let origin = config.remote("origin").expect("a remote");
+assert_eq!((origin.host(), origin.path()), ("github.com", "owner/app"));
+assert_eq!(config.author().name.as_deref(), Some("Ada"));
+```
+
+See the [crate README](../../crates/lunarlight-gitconfig/README.md) and
+[the spec](../spec/l1-formats.md).
+
+## `schema`
+
+JSON Schema 2020-12. A failure names its keyword, its place in the
+schema and its span in the document, and a misspelt keyword is refused:
+
+<!-- from: crates/lunarlight-schema/src/lib.rs -->
+
+```rust
+use lunarlight_schema::Schema;
+
+let schema = Schema::read(r#"{
+    "type": "object",
+    "properties": { "age": { "type": "integer", "minimum": 0 } },
+    "required": ["age"]
+}"#)?;
+assert!(schema.check(r#"{"age": 42}"#)?.is_none());
+
+let failure = schema.check(r#"{"age": -1}"#)?.expect("it is off");
+assert_eq!(failure.keyword(), "minimum");
+assert_eq!(failure.at(), "/properties/age/minimum");
+assert_eq!(failure.span(), 8..10);
+
+let refused = Schema::read(r#"{"minimun": 0}"#).expect_err("not a keyword");
+assert_eq!(refused.kind(), "untaken");
+```
+
+`Schema::model` reads the schema's types, and `compare` says what changed
+between two and whether a client breaks. See the
+[crate README](../../crates/lunarlight-schema/README.md) and
+[the spec](../spec/l1-formats.md).
+
+## `codegen`
+
+What every code generator gets wrong once: a field called `type`, a class
+called `List` in PHP, a `*/` in a description, a `$` in a PHP string.
+
+<!-- from: crates/lunarlight-codegen/src/lib.rs -->
+
+```rust
+use lunarlight_codegen::{Casing, Language, Place, Style, Writer};
+
+let field = "type";
+let name = Language::Rust.identifier(field, Casing::Snake, Place::Member);
+assert_eq!(name.as_deref(), Some("r#type"));
+```
+
+`Generator` writes a client's types from a `schema` model; Moth's
+[contracts](../moth/contracts.md) use it. See the
+[crate README](../../crates/lunarlight-codegen/README.md),
+[the spec](../spec/l1-formats.md) and [`vectors/codegen`](../../vectors/codegen).
+
+## `cbor`
+
+The form CTAP2 writes and nothing else: shortest heads, map keys in
+order, no tags or floats, so one value has one spelling. Passkeys read
+through it. See the [crate README](../../crates/lunarlight-cbor/README.md),
+[the spec](../spec/l0.md) and [`vectors/cbor`](../../vectors/cbor).
+
+## `units`
+
+<!-- from: crates/lunarlight-units/src/lib.rs -->
+
+```rust
+use lunarlight_units::{Bare, Error, Places, System, read, write};
+
+assert_eq!(write(1_500_000_000, System::Decimal, Places::ONE), "1.5 GB");
+assert_eq!(write(1_500_000_000, System::Binary, Places::ONE), "1.4 GiB");
+assert_eq!(read("1.5 GB", Bare::Refused), Ok(1_500_000_000));
+assert_eq!(read("1.5 GiB", Bare::Refused), Ok(1_610_612_736));
+assert_eq!(read("1.5 KB", Bare::Refused), Err(Error::Ambiguous));
+assert_eq!(read("10G", Bare::Binary), Ok(10_737_418_240));
+```
+
+<!-- from: bindings/php/tests/UnitsClassesTest.php -->
+
+```php
+$written = Written::of(1_500_000_000, System::Decimal);
+```
+
+`time` reads lengths and rates, `30m`, `14d` and `120/m`. See the
+[crate README](../../crates/lunarlight-units/README.md),
+[the spec](../spec/l0.md) and [`vectors/units`](../../vectors/units).
+
+## `bytes`
+
+<!-- from: crates/lunarlight-bytes/src/lib.rs -->
+
+```rust
+use lunarlight_bytes::{Error, Reader};
+
+let mut reader = Reader::new(&[7, 0, 1, 0, 2, 0xaa, 0xbb]);
+assert_eq!(reader.byte(), Ok(7));
+assert_eq!(reader.u16(), Ok(1));
+assert_eq!(reader.counted_u16(), Ok(&[0xaa, 0xbb][..]));
+assert_eq!(reader.end(), Ok(()));
+assert_eq!(reader.u32(), Err(Error::Short));
+```
+
+See the [crate README](../../crates/lunarlight-bytes/README.md) and
+[the spec](../spec/l0.md).

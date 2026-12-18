@@ -1,0 +1,93 @@
+# Workflows
+
+[`lunarlight-moth-workflow`](../../crates/lunarlight-moth-workflow/README.md)
+runs work in steps that survives a restart: an order charged, its goods
+reserved, its receipt sent an hour later. What a step answered is
+recorded before the next runs, so a restart does not charge twice.
+
+| Host | How it runs a workflow |
+|---|---|
+| Cloudflare Workers | Cloudflare's Workflows record each step |
+| a native process, Spin, AWS Lambda | `Engine`, over the host's key-value store, run from a scheduled job |
+| Fastly Compute | none: it has no scheduled job to run one from |
+
+## A workflow
+
+A body is an async closure of the `Steps` and its input. Each step has a
+name, is tried as `Tries` says, and answers a value that is recorded.
+`steps.sleep` waits, and a restart waits only what is left:
+
+<!-- from: crates/lunarlight-moth-workflow/src/app.rs -->
+
+```rust
+/// An order: charged, and its receipt sent a minute later.
+let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
+let body = |steps: Steps, order: String| async move {
+    let charge = move |_: Attempt| {
+        let order = order.clone();
+        async move { Ok::<String, Failure>(format!("charged {order}")) }
+    };
+    let receipt: String = steps.run("charge", Tries::STANDARD, charge).await?;
+    steps.sleep("cool off", Duration::from_secs(60)).await?;
+    let send = move |_: Attempt| {
+        let receipt = receipt.clone();
+        async move { Ok::<String, Failure>(receipt) }
+    };
+    steps.run("send the receipt", Tries::STANDARD, send).await?;
+    Ok::<(), Stop>(())
+};
+let workflows = Workflows::new().with(Workflow::new(orders, body))?;
+let (kv, clock, random) = (FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1));
+let engine = Engine::new(kv, clock, random, "one", LIFETIME)?;
+let app = App::new(()).run_workflows(workflows, engine, utc("* * * * *")?)?;
+assert_eq!(app.jobs().map(|(name, _)| name).collect::<Vec<_>>(), ["workflows"]);
+assert!(app.workflows().is_some());
+```
+
+`run_workflows` adds the job that runs them over an `Engine`. On Workers,
+`keep_workflows` hands them to Cloudflare's Workflows instead.
+
+## Starting one, and where it stands
+
+A `Flow` starts an instance under an id of yours, once: a second start
+under the same id answers `Started::Already`. `status` says where it
+stands:
+
+<!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
+
+```rust
+let id = instance(&path)?;
+let started = notes.orders.start(&notes.flows, &id, &word).await;
+match started.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)? {
+    Started::Created => Ok(StatusCode::CREATED),
+    Started::Already => Ok(StatusCode::OK),
+}
+```
+
+<!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
+
+```rust
+let status = notes.orders.status(&notes.flows, &id).await;
+let status = status.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+match status.ok_or(StatusCode::NOT_FOUND)? {
+    Status::Failed(why) => Ok(format!("failed: {why}")),
+    status => Ok(status.name().to_owned()),
+}
+```
+
+## Rules a body keeps
+
+- **Do everything through steps**, and ask for them in the same order on
+  every run. A run after a restart calls the body again from the start;
+  each recorded step answers its value and does no work.
+- **A step's work runs at least once.** A runner that stops after the
+  work and before its record does it again, so key work that must not
+  happen twice by `Attempt::key`, as an `Idempotency-Key`.
+- **A failure says what comes next**, as a queue's does:
+  `Failure::again`, `Failure::after` with a wait, or `Failure::never`.
+  A step that fails for good fails its instance, which keeps why.
+
+Nothing prints an input or a step's value: the `Debug` of a workflow and
+its steps shows their names alone.
+
+The specification is [moth.md](../spec/moth.md#workflows).
