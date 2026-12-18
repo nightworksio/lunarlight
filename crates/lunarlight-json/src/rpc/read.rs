@@ -363,14 +363,14 @@ fn fault(node: Node<'_>, version: Version) -> Option<Fault<'_>> {
 
 /// `node` as a code: an integer written without a fraction or an exponent,
 /// within ±(2⁵³ − 1), which every language reads as the same number.
+///
+/// A number of JSON is a `-` at most and then digits, but where it has a
+/// fraction or an exponent, whose `.`, `e` or `E` an integer's reading
+/// refuses, so the reading alone tells an integer as written.
 fn code_of(node: Node<'_>) -> Option<i64> {
     let Value::Number(written) = node.value() else {
         return None;
     };
-    let digits = written.strip_prefix('-').unwrap_or(written);
-    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
     written
         .parse::<i64>()
         .ok()
