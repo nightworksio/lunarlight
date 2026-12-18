@@ -90,7 +90,7 @@ export function readBump(title: string, patterns: readonly BumpPattern[] = []): 
     const pkg = requirement ? named.slice(0, -REQUIREMENT.length) : topicLeftOut(named);
     // A collapsed title has no space before its name, nor two together, so a name is never empty:
     // the shortest it is, after the topic's words or the requirement's, is a character.
-    if (pkg.includes(' ') || pkg.includes(',')) {
+    if (!namedPackage(pkg)) {
         return undefined;
     }
     const words = VERSION_BEFORE.find((before) => starts(to, before));
@@ -198,6 +198,14 @@ function topicLeftOut(named: string): string {
 function suffixLeftOut(to: string): string {
     const at = SUFFIXES.map((suffix) => find(to, suffix)).filter((found) => found !== undefined);
     return to.slice(0, Math.min(...at));
+}
+
+/**
+ * Whether `name` is a package's name: one word, with no comma. No registry's name holds a space or a
+ * comma, and a list of packages is written with both, so a name that holds one is a list or no name.
+ */
+export function namedPackage(name: string): boolean {
+    return name !== '' && !name.includes(' ') && !name.includes(',');
 }
 
 /**

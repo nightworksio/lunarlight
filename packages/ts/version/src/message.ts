@@ -9,7 +9,16 @@ import {
     trimmedWhiteStart,
 } from '@nightworksio/lunarlight-bytes';
 
-import { type Bump, collapsed, find, opened, readBump, starts, version } from './bump.ts';
+import {
+    type Bump,
+    collapsed,
+    find,
+    namedPackage,
+    opened,
+    readBump,
+    starts,
+    version,
+} from './bump.ts';
 
 /**
  * The most bytes of a message that are read, in UTF-8. A bigger text is no commit of a bot's.
@@ -264,10 +273,8 @@ function sentence(line: string): Bump | undefined {
     }
     const { named, rest } = said;
     if (
-        named === '' ||
+        !namedPackage(named) ||
         longerThan(named, MOST_FIELD_BYTES) ||
-        named.includes(' ') ||
-        named.includes(',') ||
         longerThan(rest, MOST_FIELD_BYTES * 2)
     ) {
         return undefined;
@@ -356,7 +363,7 @@ function block(next: () => string | undefined): Entry[] {
         }
         filled(entry, opens ? line.slice(2) : trimmedWhiteStart(line));
     }
-    return entries.filter((entry) => entry.name !== '');
+    return entries.filter((entry) => namedPackage(entry.name));
 }
 
 /** `entry` with what `field`, a line of the block without its indent, says of it, where it is read. */
