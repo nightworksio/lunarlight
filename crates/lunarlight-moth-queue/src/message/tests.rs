@@ -38,11 +38,16 @@ fn what_is_no_json_or_no_such_message_is_unreadable_and_says_why() {
 fn an_unfit_value_keeps_its_reason_without_a_credential() {
     let unfit = Unfit::new("postgres://app:hunter2@db/app password=hunter2 is not a note");
     assert_eq!(unfit.kind(), "unfit");
-    assert!(!unfit.reason().contains("hunter2"));
-    assert!(
-        unfit
-            .to_string()
-            .starts_with("the value is not a message its queue takes: ")
+    assert_eq!(
+        unfit.reason(),
+        "postgres://[REDACTED]@db/app password=[REDACTED] is not a note"
+    );
+    assert_eq!(
+        unfit.to_string(),
+        format!(
+            "the value is not a message its queue takes: {}",
+            unfit.reason()
+        )
     );
 }
 

@@ -216,6 +216,27 @@ fn a_listing_whose_mark_was_never_written_is_let_go_of_with_its_day() {
     assert_eq!(now(kv.list(&day)).unwrap(), Vec::<Pair>::new());
 }
 
+#[test]
+fn a_mark_written_again_at_the_last_instant_kept_outlives_its_old_listing() {
+    let kv = FakeKv::default();
+    let clock = FakeClock::default();
+    let once = Once::new(&kv, &clock, prefix());
+    clock.advance(DAY);
+    now(once.mark(&mail(), &id("again"))).unwrap();
+    let key = vec!["once".to_owned(), "mail".to_owned(), "again".to_owned()];
+    let stamped = now(kv.get(&key)).unwrap().unwrap();
+    assert!(now(kv.delete_if(&key, stamped.versionstamp)).unwrap());
+    // Marked again two days on, it is listed under day 1 still, and under
+    // day 3.
+    clock.advance(DAY.saturating_mul(2));
+    now(once.mark(&mail(), &id("again"))).unwrap();
+    // A day later, the mark is exactly as old as what is let go of: it is
+    // kept, though day 1 is walked.
+    clock.advance(DAY);
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    assert_eq!(now(once.done(&mail(), &id("again"))), Ok(true));
+}
+
 /// The key of the first day of `mail`'s marks not yet let go of.
 fn first_of_mail() -> Vec<String> {
     vec![
