@@ -20,7 +20,7 @@ import { get, numbered, queried, segment } from '@nightworksio/lunarlight-forge/
 import {
     type Polling,
     type Weighed,
-    changed,
+    changedAt,
     pageSize,
 } from '@nightworksio/lunarlight-forge/family/listing';
 import {
@@ -56,8 +56,7 @@ interface Dated {
  * one whose time cannot be read is weighed by its id alone.
  */
 function stamped<T extends Dated>(item: T): Weighed<T> {
-    const at = changed(item.id(), item.created()?.toString() ?? '', item.updated()?.toString());
-    return [at, item];
+    return [changedAt(item.id(), item.updated() ?? item.created()), item];
 }
 
 /**
@@ -189,7 +188,7 @@ export class Run {
         }
         if (forge === 'gitlab') {
             const said = text(found, 'status');
-            const state = Check.stateOfRan(forge, said, false);
+            const state = Check.stateOfRan(forge, said);
             const stopped = momentOf(found, 'finished_at');
             return new Run({
                 id: number(found, 'id'),
@@ -210,7 +209,7 @@ export class Run {
             });
         }
         const said = text(found, 'status');
-        const state = Check.stateOfRan(forge, said, false);
+        const state = Check.stateOfRan(forge, said);
         const stopped = momentOf(found, 'stopped');
         return new Run({
             id: number(found, 'id'),
@@ -248,7 +247,7 @@ export class Run {
             event: maybeText(found, 'event'),
             reference: maybeText(found, 'head_branch'),
             sha: maybeText(found, 'head_sha'),
-            state: Check.stateOfRan('forgejo', said, false),
+            state: Check.stateOfRan('forgejo', said),
             said,
             actor: undefined,
             url: maybeText(found, 'url'),
@@ -540,7 +539,7 @@ export class Job {
         return new Job({
             id,
             name,
-            state: Check.stateOfRan(forge, said, false),
+            state: Check.stateOfRan(forge, said),
             said,
             run: maybeNumber(found, 'run_id'),
             sha: undefined,
@@ -843,7 +842,7 @@ export class CommitStatus {
         return new CommitStatus({
             id,
             context: text(found, 'context'),
-            state: Check.stateOfStatus(forge, said, false),
+            state: Check.stateOfStatus(forge, said),
             said,
             description: maybeText(found, 'description'),
             url: maybeText(found, 'target_url'),

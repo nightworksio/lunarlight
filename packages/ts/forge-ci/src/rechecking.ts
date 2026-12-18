@@ -111,8 +111,8 @@ export class Rechecking implements Flow<Rechecked | undefined> {
         if (step.act === 'send') {
             return step;
         }
-        const first =
-            this.#asking === 'runs' || (this.#asking === 'statuses' && this.#runs === undefined);
+        // Where the forge lists no check runs, the statuses alone are asked, by their validators.
+        const first = this.#asking === 'runs' || this.#runs === undefined;
         if (step.found === undefined) {
             // The first listing says whether there is such a commit; one after it that answers
             // there is none lists nothing.
@@ -155,7 +155,8 @@ export class Rechecking implements Flow<Rechecked | undefined> {
                 this.#ran = found;
                 return this.#done();
             default:
-                if (this.#asking === 'statuses' && unchanged) {
+                // The statuses read whole are never unchanged, as they are asked by no validators.
+                if (unchanged) {
                     return { act: 'done', found: 'unchanged' };
                 }
                 this.#listed = found;

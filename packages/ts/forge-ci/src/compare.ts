@@ -127,8 +127,7 @@ function named(forge: Forge, said: string): FileStatus {
     if (said === 'changed' && forge === 'forgejo') {
         return 'modified';
     }
-    const status = FILE_STATUSES.find((one) => one === said);
-    return status === undefined || status === 'other' ? 'other' : status;
+    return FILE_STATUSES.find((one) => one === said) ?? 'other';
 }
 
 /** One file a pull request changes. */
