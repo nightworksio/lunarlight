@@ -376,6 +376,8 @@ fn front_matter_is_written_in_its_own_style() {
         ("b'''", "\"b'''\""),
         ("a\u{1}", "\"a\\u0001\""),
         ("c\nd", "'''c\nd'''"),
+        // A line end right after `'''` is no part of the value.
+        ("\nc", "\"\\nc\""),
     ] {
         assert_eq!(
             set(toml, &["raw"], value).expect("it is written"),

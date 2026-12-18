@@ -119,6 +119,22 @@ fn a_link_is_never_cut() {
 }
 
 #[test]
+fn a_cut_may_fall_right_after_a_link() {
+    assert_eq!(
+        cut("[ab](https://x.example)cd", &room(plain(), 22, 22)),
+        ["ab (https://x.example)", "cd"]
+    );
+}
+
+#[test]
+fn the_end_of_a_mark_is_no_block_s_end() {
+    assert_eq!(
+        cut("**aaaa**bbbb cccc", &room(plain(), 8, 8)),
+        ["aaaabbbb", "cccc"]
+    );
+}
+
+#[test]
 fn a_mark_cut_in_two_is_closed_and_opened_again() {
     assert_eq!(
         cut("**one two three four**", &room(backslash(), 13, 13)),
