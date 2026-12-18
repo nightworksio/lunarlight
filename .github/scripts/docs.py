@@ -44,10 +44,21 @@ way, or is found:
 An example shown on purpose without being run, a sketch, says so and why
 in place of a marker: `<!-- not run: it names types of your own -->`.
 
+With `--types`, it type-checks instead: each TypeScript or JavaScript
+example with no marker, on any page, is written as a module of its own in
+a directory of its own and checked by the workspace's `tsc` against the
+packages' sources, so a method a README calls that is gone fails. A name
+the example leaves to its reader, such as `env` or `chunk`, is not asked
+for; everything else is held to the packages' types. The `types` script
+of packages/ts runs it, in CI's ts job and in `just ts`.
+
 It prints each finding as `path:line: what` and exits 1, or exits 0."""
+import json
 import pathlib
 import re
+import subprocess
 import sys
+import tempfile
 import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -412,8 +423,125 @@ def findings(root: pathlib.Path = ROOT) -> list[str]:
     return found
 
 
+# What tsc says of a name an example leaves to its reader: that it cannot
+# find it. Anything else is a finding.
+LEFT_TO_THE_READER = {"TS2304", "TS2552", "TS2582", "TS2580", "TS18004"}
+# The module a release builds with wasm-bindgen, which has no source to
+# check against: an example takes it as it is.
+BUILT = "declare module '@nightworksio/lunarlight-wasm';\n"
+DIAGNOSTIC = re.compile(r"^(?P<file>[^(\s]+)\((?P<line>\d+),(?P<column>\d+)\): error (?P<code>TS\d+): (?P<text>.*)$")
+
+
+def typescript_examples(root: pathlib.Path = ROOT) -> list[tuple[str, int, list[str]]]:
+    """Each TypeScript or JavaScript example with no marker, with its page
+    and the line its fence opens on."""
+    found = []
+    for page in pages(root):
+        shown = page.relative_to(root).as_posix()
+        for number, language, body, marker in blocks(page.read_text()):
+            if marker is None and language in ("ts", "js"):
+                found.append((shown, number, body))
+    return found
+
+
+def module_name(shown: str, number: int) -> str:
+    """The file an example is written into: its page and its line."""
+    return re.sub(r"[^A-Za-z0-9]+", "-", shown).strip("-") + f"-{number}.mts"
+
+
+def subpaths(root: pathlib.Path) -> dict[str, list[str]]:
+    """Each subpath a package exports, such as `/vendors`, by its name, with
+    the source it is built from; one with none, its `package.json`, is not
+    code."""
+    found = {}
+    for name, directory in packages(root).items():
+        manifest = json.loads((directory / "package.json").read_text())
+        exports = manifest.get("exports")
+        for key in exports if isinstance(exports, dict) else []:
+            source = entry(directory, key[2:])
+            if key.startswith("./") and "*" not in key and source.is_file():
+                found[f"{name}/{key[2:]}"] = [str(source)]
+    return found
+
+
+def types_config(root: pathlib.Path, modules: list[str]) -> dict:
+    """A tsconfig for the examples: the workspace's, with its packages'
+    sources by their names, and without what only a package's own source
+    is held to."""
+    workspace = root / "packages" / "ts"
+    return {
+        "extends": str(workspace / "tsconfig.json"),
+        "compilerOptions": {
+            "noUnusedLocals": False,
+            "noUnusedParameters": False,
+            "declaration": False,
+            # A reader's code reads `process.env.NAME` as Node's own docs do.
+            "noPropertyAccessFromIndexSignature": False,
+            "isolatedDeclarations": False,
+            "typeRoots": [str(workspace / "node_modules" / "@types")],
+            "paths": {
+                **subpaths(root),
+                "@nightworksio/lunarlight-forge/family/*": [str(workspace / "forge/src/family/*.ts")],
+                "@nightworksio/lunarlight-*": [str(workspace / "*/src/index.ts")],
+            },
+        },
+        "files": modules,
+        "include": [],
+    }
+
+
+def type_findings(root: pathlib.Path = ROOT, tsc: pathlib.Path | None = None) -> list[str]:
+    """Each thing tsc finds wrong in an example, at its page's line."""
+    examples = typescript_examples(root)
+    if not examples:
+        return []
+    tsc = tsc or root / "packages" / "ts" / "node_modules" / ".bin" / "tsc"
+    if not tsc.is_file():
+        return [f"{tsc.relative_to(root) if tsc.is_relative_to(root) else tsc} is no tsc: install packages/ts first"]
+    with tempfile.TemporaryDirectory(prefix="docs-examples-") as directory:
+        place = pathlib.Path(directory)
+        at: dict[str, tuple[str, int]] = {}
+        for shown, number, body in examples:
+            name = module_name(shown, number)
+            at[name] = (shown, number)
+            (place / name).write_text("\n".join(body) + "\nexport {};\n")
+        (place / "built.d.ts").write_text(BUILT)
+        (place / "tsconfig.json").write_text(json.dumps(types_config(root, [*sorted(at), "built.d.ts"])))
+        ran = subprocess.run([str(tsc), "--noEmit", "--pretty", "false", "-p", str(place)],
+                             cwd=place, capture_output=True, text=True, check=False)
+    return read_tsc(ran.stdout + ran.stderr, ran.returncode, at)
+
+
+def read_tsc(output: str, code: int, at: dict[str, tuple[str, int]]) -> list[str]:
+    """What tsc said, each at the page and line of the example it is of."""
+    findings, left, said_any = [], False, False
+    for line in output.splitlines():
+        said = DIAGNOSTIC.match(line.strip())
+        if not said:
+            # tsc says why on the lines after, indented: they go with
+            # what they explain, unless that was left to the reader.
+            if line.startswith(" ") and findings and not left:
+                findings[-1] += f" {line.strip()}"
+            elif line.strip() and not line.startswith(" "):
+                findings.append(f"tsc: {line.strip()}")
+            continue
+        said_any = True
+        left = said["code"] in LEFT_TO_THE_READER
+        if left:
+            continue
+        name = pathlib.Path(said["file"]).name
+        if name not in at:
+            findings.append(f"{said['file']}:{said['line']}: {said['code']} {said['text']}")
+            continue
+        shown, number = at[name]
+        findings.append(f"{shown}:{number + int(said['line'])}: {said['code']} {said['text']}")
+    if code != 0 and not said_any and not findings:
+        findings.append(f"tsc ended with {code} and said nothing of an example")
+    return findings
+
+
 def main() -> int:
-    found = findings()
+    found = type_findings() if sys.argv[1:] == ["--types"] else findings()
     for finding in found:
         print(f"::error::{finding}")
     return 1 if found else 0

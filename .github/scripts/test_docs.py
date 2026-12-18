@@ -1,6 +1,8 @@
 """The docs' links resolve and their examples are run code (docs.py):
 python3 -m unittest discover .github/scripts"""
+import contextlib
 import importlib.util
+import json
 import pathlib
 import tempfile
 import unittest
@@ -195,6 +197,113 @@ class Examples(unittest.TestCase):
             "packages/ts/acme/README.md:1: @nightworksio/lunarlight-other is no package of the repository",
             "packages/ts/acme/README.md:9: an example that imports nothing of a package names no file it is taken from",
         ])
+
+
+# A tsc of a test's own: it keeps what it was handed beside itself, and says
+# what the test tells it to, as tsc does, of the first example module.
+FAKE_TSC = """#!/usr/bin/env python3
+import pathlib, shutil, sys
+place = pathlib.Path(sys.argv[sys.argv.index("-p") + 1])
+here = pathlib.Path(__file__).parent
+shutil.copytree(place, here / "handed")
+said = (here / "says").read_text()
+first = sorted(p.name for p in place.glob("*.mts"))[0]
+print(said.replace("MODULE", first), end="")
+sys.exit(2 if said else 0)
+"""
+
+PACKAGE = """# acme
+
+```ts
+import { Thing } from '@nightworksio/lunarlight-acme';
+
+new Thing().gone();
+```
+
+<!-- from: packages/ts/acme/test/thing.test.ts -->
+
+```ts
+new Thing();
+```
+
+```rust
+let not = "checked here";
+```
+"""
+
+
+@contextlib.contextmanager
+def typed(files: dict[str, str], says: str):
+    """What docs.py finds of the examples' types, with a fake tsc saying
+    `says`, and the directory it handed tsc, as tsc saw it."""
+    with Repository(files) as root:
+        tsc = root / "tsc" / "tsc"
+        tsc.parent.mkdir()
+        tsc.write_text(FAKE_TSC)
+        tsc.chmod(0o755)
+        (tsc.parent / "says").write_text(says)
+        yield docs.type_findings(root, tsc), tsc.parent / "handed"
+
+
+ACME = {
+    "packages/ts/acme/package.json": json.dumps({
+        "name": "@nightworksio/lunarlight-acme",
+        "exports": {".": "./dist/index.js", "./extra": "./dist/extra.js", "./package.json": "./package.json"},
+    }),
+    "packages/ts/acme/src/index.ts": "export class Thing {}\n",
+    "packages/ts/acme/src/extra.ts": "export const extra = 1;\n",
+    "packages/ts/acme/test/thing.test.ts": "new Thing();\n",
+    "packages/ts/acme/README.md": PACKAGE,
+}
+
+
+class Types(unittest.TestCase):
+    def test_each_unmarked_example_is_handed_to_tsc_as_a_module_of_its_own(self):
+        with typed(ACME, "") as (found, handed):
+            self.assertEqual(found, [])
+            modules = sorted(p.name for p in handed.glob("*.mts"))
+            self.assertEqual(modules, ["packages-ts-acme-README-md-3.mts"])
+            module = (handed / modules[0]).read_text()
+            self.assertIn("new Thing().gone();", module)
+            self.assertTrue(module.endswith("export {};\n"), "a module, so its names are its own")
+
+    def test_tsc_reads_the_packages_by_their_names_from_their_source(self):
+        with typed(ACME, "") as (_, handed):
+            config = json.loads((handed / "tsconfig.json").read_text())
+            self.assertTrue(config["extends"].endswith("packages/ts/tsconfig.json"))
+            paths = config["compilerOptions"]["paths"]
+            self.assertTrue(paths["@nightworksio/lunarlight-acme/extra"][0].endswith("packages/ts/acme/src/extra.ts"))
+            self.assertTrue(paths["@nightworksio/lunarlight-*"][0].endswith("packages/ts/*/src/index.ts"))
+            self.assertNotIn("@nightworksio/lunarlight-acme/package.json", paths)
+            self.assertIn("built.d.ts", config["files"])
+            self.assertEqual(config["include"], [], "the workspace's own files are its own tsc's")
+
+    def test_a_method_that_is_gone_fails_at_the_line_of_the_page(self):
+        says = ("MODULE(3,13): error TS2339: Property 'gone' does not exist on type 'Thing'.\n"
+                "  It was never there.\n")
+        with typed(ACME, says) as (found, _):
+            self.assertEqual(found, ["packages/ts/acme/README.md:6: TS2339 Property 'gone' does not exist "
+                                     "on type 'Thing'. It was never there."])
+
+    def test_a_name_left_to_the_reader_is_not_asked_for(self):
+        says = ("MODULE(1,1): error TS2304: Cannot find name 'env'.\n"
+                "  Did you mean 'event'?\n"
+                "MODULE(2,3): error TS18004: No value exists in scope for the shorthand property 'body'.\n")
+        with typed(ACME, says) as (found, _):
+            self.assertEqual(found, [])
+
+    def test_tsc_failing_with_nothing_of_an_example_is_found(self):
+        with typed(ACME, "error TS5058: The specified path does not exist.\n") as (found, _):
+            self.assertEqual(found, ["tsc: error TS5058: The specified path does not exist."])
+
+    def test_no_tsc_is_found(self):
+        with Repository(ACME) as root:
+            self.assertEqual(docs.type_findings(root),
+                             ["packages/ts/node_modules/.bin/tsc is no tsc: install packages/ts first"])
+
+    def test_no_example_asks_for_no_tsc(self):
+        with Repository({"README.md": "# acme\n"}) as root:
+            self.assertEqual(docs.type_findings(root), [])
 
 
 class TheRepository(unittest.TestCase):
