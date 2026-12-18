@@ -142,7 +142,7 @@ impl Judged<'_> {
                 };
                 for turned in turns {
                     found.push(turned.clone());
-                    on.extend(self.turned_on(turned).map(str::to_owned));
+                    on.extend(turned_on(turned).map(str::to_owned));
                     let Some((carrier, its)) = turned.split_once('/') else {
                         // Another feature of the same crate, which turns on
                         // what it turns on; no feature is named `dep:…`.
@@ -167,18 +167,6 @@ impl Judged<'_> {
             }
             next = ready;
         }
-    }
-
-    /// The carrier a feature's entry turns on, where it turns one on:
-    /// `dep:<carrier>`, `<carrier>` and `<carrier>/<feature>` do, and
-    /// `<carrier>?/…` does not.
-    fn turned_on<'t>(&self, turned: &'t str) -> Option<&'t str> {
-        let carrier = turned.strip_prefix("dep:").unwrap_or(turned);
-        let carrier = carrier
-            .split_once('/')
-            .map_or(carrier, |(carrier, _)| carrier);
-        (!carrier.ends_with('?') && self.carriers.iter().any(|listed| listed.name == carrier))
-            .then_some(carrier)
     }
 
     fn short<'n>(&self, name: &'n str) -> &'n str {
@@ -435,6 +423,18 @@ impl Judged<'_> {
             })
             .collect())
     }
+}
+
+/// What a feature's entry turns on, where it turns something on:
+/// `dep:<name>`, `<name>` and `<name>/<feature>` do, and `<name>?/…` does
+/// not. A weak entry is waited on only for a carrier, so what else is
+/// turned on is kept beside the carriers and never asked about.
+fn turned_on(turned: &str) -> Option<&str> {
+    let carrier = turned.strip_prefix("dep:").unwrap_or(turned);
+    let carrier = carrier
+        .split_once('/')
+        .map_or(carrier, |(carrier, _)| carrier);
+    (!carrier.ends_with('?')).then_some(carrier)
 }
 
 /// Every feature `default` turns on, itself among them, through the

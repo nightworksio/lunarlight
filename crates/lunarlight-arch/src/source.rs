@@ -241,17 +241,17 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
     Ok(found)
 }
 
-/// Every source file of a package, sorted: all of its `src/`, and for a
-/// crate root outside it, the directory the root is in. A root that lies
-/// directly in the package's directory is read alone, because its tests and
-/// its build script lie there too.
+/// Every source file of a package, sorted: all of its `src/`, and for each
+/// crate root the directory the root is in. A root that lies directly in
+/// the package's directory is read alone, because its tests and its build
+/// script lie there too. A root within `src/` reads files `src/` holds,
+/// and each is kept once.
 fn sources(package: &Package) -> Result<Vec<PathBuf>, ReadError> {
     let src = package.directory.join("src");
     let mut paths = Vec::new();
     collect(&src, &mut paths)?;
     for root in &package.roots {
         match root.parent() {
-            Some(beside) if beside.starts_with(&src) => {}
             Some(beside) if beside != package.directory => collect(beside, &mut paths)?,
             _ => paths.push(root.clone()),
         }
