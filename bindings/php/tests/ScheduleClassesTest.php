@@ -153,6 +153,10 @@ final class ScheduleClassesTest extends TestCase
 
         self::assertNull($schedule->nextAfter(new DateTimeImmutable('9999-12-30T00:00:00Z')));
         self::assertSame(
+            '9999-12-30T00:00:00+00:00',
+            $schedule->nextAfter(new DateTimeImmutable('9999-12-29T12:00:00Z'))?->format(DATE_ATOM),
+        );
+        self::assertSame(
             [0, true, '9999-12-30'],
             [$fires->key(), $fires->valid(), $fires->current()?->format('Y-m-d')],
         );
@@ -237,6 +241,7 @@ final class ScheduleClassesTest extends TestCase
             ?->setTimezone(new DateTimeZone('Europe/Amsterdam'))->format(DATE_ATOM));
         self::assertNull($weekly->ends(new DateTimeImmutable('2026-01-12T12:00:00+01:00')));
         self::assertTrue($weekly->holdsNow(Stopped::at('2026-01-10T12:00:00Z')));
+        self::assertFalse($weekly->holdsNow(Stopped::at('2026-01-12T12:00:00Z')));
         self::assertNull(Weekly::of([], 'UTC')->stretch(new DateTimeImmutable('2026-01-01T00:00:00Z')));
     }
 
