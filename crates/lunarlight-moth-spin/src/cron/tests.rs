@@ -5,11 +5,8 @@ use std::error::Error;
 use std::sync::{Arc, Mutex};
 
 use jiff::Timestamp;
-use lunarlight_json::{New, Node};
 use lunarlight_moth::Fired;
-use lunarlight_moth_queue::{
-    Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
-};
+use lunarlight_moth_queue::{Consumer, Failure, MessageId, Received};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::Schedule;
 use lunarlight_store::{Dialect, FailedKind};
@@ -18,6 +15,7 @@ use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeClock, ScriptedSql};
 
 use super::*;
+use crate::testing::{Nudge, nudges};
 
 /// Each run of a job: its name and the instant it was due at.
 #[derive(Debug, Default)]
@@ -329,23 +327,6 @@ async fn a_row_that_cannot_be_written_is_said_and_its_job_does_not_run() {
         app.context().runs(),
         Vec::<(String, std::time::SystemTime)>::new()
     );
-}
-
-/// A message that holds nothing.
-struct Nudge;
-
-impl Message for Nudge {
-    fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
-        write(&New::Object(vec![]))
-    }
-
-    fn read(_: Node<'_>) -> Result<Self, Unfit> {
-        Ok(Self)
-    }
-}
-
-fn nudges() -> Queue<Nudge> {
-    Queue::new(QueueName::new("nudges").unwrap())
 }
 
 /// An application that consumes the queue `nudges`, each message done.

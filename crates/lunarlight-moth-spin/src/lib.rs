@@ -149,6 +149,8 @@ mod run;
 mod sent;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
 mod start;
+#[cfg(test)]
+mod testing;
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component;

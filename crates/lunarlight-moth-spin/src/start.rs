@@ -31,42 +31,22 @@ where
 mod tests {
     use std::sync::Arc;
 
-    use lunarlight_json::{New, Node};
-    use lunarlight_moth_queue::{Consumer, Failure, Message, Queue, QueueName, Received, Unfit};
+    use lunarlight_moth_queue::{Consumer, Failure, Received};
     use lunarlight_rand::Undrawn;
-    use lunarlight_store::{Answer, Statement, Value};
+    use lunarlight_store::{Answer, Statement};
     use lunarlight_store_sqlite::Sqlite;
 
     use super::*;
+    use crate::testing::{Nudge, nudges};
 
-    /// A message that holds nothing.
-    struct Nudge;
-
-    impl Message for Nudge {
-        fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
-            write(&New::Object(vec![]))
-        }
-
-        fn read(_: Node<'_>) -> Result<Self, Unfit> {
-            Ok(Self)
-        }
-    }
-
-    /// The names of the tables of `sqlite`.
-    async fn tables(sqlite: &Sqlite) -> Vec<String> {
+    /// Whether `sqlite` holds a table of the queues.
+    async fn laid(sqlite: &Sqlite) -> bool {
         let read = Statement::query(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'lunarlight_queue%' ORDER BY name",
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'lunarlight_queue%'",
             vec![],
         );
         let answers = sqlite.transaction(vec![read]).await.unwrap();
-        Answer::first(answers)
-            .rows
-            .into_iter()
-            .filter_map(|row| match row.as_slice() {
-                [Value::Text(name)] => Some(name.clone()),
-                _ => None,
-            })
-            .collect()
+        !Answer::first(answers).rows.is_empty()
     }
 
     /// Whether the start of an application that `consumes` a queue, or
@@ -77,14 +57,14 @@ mod tests {
         let app = App::new(());
         let app = if consumes {
             let handler = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
-            let nudges = Queue::new(QueueName::new("nudges").unwrap());
-            app.queue(Consumer::new(nudges, handler, Undrawn)).unwrap()
+            app.queue(Consumer::new(nudges(), handler, Undrawn))
+                .unwrap()
         } else {
             app
         };
         let app = laid_out(app, sends, Arc::clone(&sqlite), visibility);
         assert!(app.start().await.is_ok());
-        !tables(&sqlite).await.is_empty()
+        laid(&sqlite).await
     }
 
     #[tokio::test]
