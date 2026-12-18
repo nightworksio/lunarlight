@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use super::*;
 use crate::chat::examples::{all, backslash, html, plain};
-use crate::chat::inert::literal_inert;
+use crate::chat::inert::check_literal as literal_inert;
 use crate::chat::{Measure, Profile};
 use crate::{Kind, Limits};
 

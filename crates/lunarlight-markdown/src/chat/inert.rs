@@ -1,11 +1,36 @@
-//! The oracle the chat tests and fuzz targets share: whether a message,
-//! written for a profile, could mention anyone or lead anywhere it does not
-//! show. It reads the message as a target of the profile's kind would, and
+//! An oracle for tests and fuzz targets: whether a message, written for a
+//! profile, could mention anyone or lead anywhere it does not show.
+//!
+//! [`check`] judges a message [`Profile::convert`] or
+//! [`Profile::chunk`] wrote: every sigil is broken from what follows it,
+//! every link is one the profile's kind of target reads as a link to the
+//! web or mail and shows its target, a shown target's text reads as the
+//! target does and holds no mark, no `&` could start a character reference
+//! where the target decodes one, no `<`, `[` or code span is left open,
+//! and HTML is written exactly where the profile writes it, holding only
+//! the tags the writer uses, each link in it shown in the plain body.
+//! [`check_literal`] judges a text [`Profile::literal`] wrote, which holds
+//! no markup at all. Each says why a message fails, quoting it, so it is
+//! for tests alone.
+//!
+//! It reads the message as a target of the profile's kind would, and
 //! shares no code with the writers, so a mistake in one is not made again
 //! in the other, but for which `&` could start a character reference:
-//! that is the one cautious rule, [`starts_a_reference`], of every dialect.
-//! A link's target is read as Markdown reads its escapes, by
-//! [`unescaped`](crate::unescaped), which no writer uses.
+//! that is the one cautious rule of every dialect. A link's target is read
+//! as Markdown reads its escapes, by [`unescaped`](crate::unescaped), which
+//! no writer uses.
+//!
+//! ```
+//! use lunarlight_markdown::chat::{Escape, Links, Message, Profile, inert};
+//!
+//! let profile = Profile::new(Escape::Backslash, Links::Shown);
+//! let message = profile.convert("Hi @all, see <https://example.org>")?;
+//! assert_eq!(inert::check(&message, &profile), Ok(()));
+//! // A message written by hand that mentions everyone is not inert.
+//! let forged = Message::from_parts("Hi @all".to_owned(), None);
+//! assert!(inert::check(&forged, &profile).is_err());
+//! # Ok::<(), lunarlight_markdown::Error>(())
+//! ```
 
 use super::escape::starts_a_reference;
 use super::{Escape, Links, Message, Profile};
@@ -13,8 +38,14 @@ use super::{Escape, Links, Message, Profile};
 const BREAK: char = '\u{200B}';
 const SCHEMES: [&str; 3] = ["https://", "http://", "mailto:"];
 
-/// Why `message`, written for `profile`, is not inert.
-pub(crate) fn inert(message: &Message, profile: &Profile) -> Result<(), String> {
+/// Whether `message`, written for `profile` by [`Profile::convert`] or
+/// [`Profile::chunk`], is inert.
+///
+/// # Errors
+///
+/// Why it is not: the first thing in it that a target of the profile's
+/// kind could read as a mention, a hidden link or markup left open.
+pub fn check(message: &Message, profile: &Profile) -> Result<(), String> {
     let body = message.body();
     let sigils = profile.broken_sigils();
     match profile.escape() {
@@ -35,10 +66,15 @@ pub(crate) fn inert(message: &Message, profile: &Profile) -> Result<(), String> 
     Ok(())
 }
 
-/// Why `message`, a text shown as it is for `profile`, could be read as
-/// anything but its letters.
-pub(crate) fn literal_inert(message: &Message, profile: &Profile) -> Result<(), String> {
-    inert(message, profile)?;
+/// Whether `message`, a text [`Profile::literal`] wrote for `profile`, reads
+/// as nothing but its letters.
+///
+/// # Errors
+///
+/// Why it does not: what [`check`] finds, or anything in it a target of
+/// the profile's kind could read as markup.
+pub fn check_literal(message: &Message, profile: &Profile) -> Result<(), String> {
+    check(message, profile)?;
     let body = message.body();
     match profile.escape() {
         Escape::Backslash => {

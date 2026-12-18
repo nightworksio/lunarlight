@@ -25,6 +25,10 @@
 //! reads no entity into it, every sigil is broken from what follows by a
 //! zero-width space, and code cannot close its own fence.
 //!
+//! With the `testing` feature, which is off by default, `inert` judges
+//! whether a message a profile wrote is inert, for a caller's tests and
+//! fuzz targets.
+//!
 //! The Markdown is read as [`parse`](crate::parse) reads it, within the
 //! profile's [`Limits`](crate::Limits), as `CommonMark` with GitHub's
 //! struck text and task lists. Its other additions are left out: a table
@@ -37,8 +41,8 @@ mod events;
 #[cfg(test)]
 pub(crate) mod examples;
 mod html;
-#[cfg(test)]
-pub(crate) mod inert;
+#[cfg(any(test, feature = "testing"))]
+pub mod inert;
 mod lenient;
 mod profile;
 

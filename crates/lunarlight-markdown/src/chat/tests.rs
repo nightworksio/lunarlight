@@ -1,7 +1,7 @@
 use lunarlight_testkit::Seeded;
 
 use super::examples::{all, backslash, html, piped, plain, shown};
-use super::inert::{inert, literal_inert};
+use super::inert::{check as inert, check_literal as literal_inert};
 use super::*;
 use crate::{Kind, Limits};
 

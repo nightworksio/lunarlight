@@ -4,7 +4,7 @@ use lunarlight_testkit::Seeded;
 
 use super::*;
 use crate::chat::examples::{all, backslash, html, piped, plain};
-use crate::chat::inert::inert;
+use crate::chat::inert::check as inert;
 use crate::chat::{Fences, Measure};
 
 fn room(profile: Profile, first: usize, rest: usize) -> Profile {

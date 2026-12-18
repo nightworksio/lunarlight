@@ -129,6 +129,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   target may keep that target as written (`targets_as_written`), a
   backslash only before what the text could read as a mark, for a target
   that shows a backslash in a link's text.
+  `chat::inert`, behind the `testing` feature, which is off by default,
+  is the oracle that judges whether a message a profile wrote is inert,
+  sharing no code with the writers, for a caller's tests and fuzz
+  targets.
   A profile borrows every part of it and each of its settings is a
   `const fn`, so a profile known when a program is written is a constant,
   and one read from a configuration borrows the text it was read from.
