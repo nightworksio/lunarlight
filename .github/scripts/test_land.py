@@ -50,8 +50,11 @@ class Land(unittest.TestCase):
 
     def land(self, runs: list | None = None, statuses: list | None = None, **more) -> subprocess.CompletedProcess:
         pull = {"state": "open", "base": {"ref": "main"}, "head": {"sha": self.head}, **more.pop("pull", {})}
+        rules = more.pop("rules", [{"type": "deletion"}, {"type": "required_status_checks", "parameters": {
+            "required_status_checks": [{"context": "test"}], "strict_required_status_checks_policy": False}}])
         answers = {
             f"repos/{REPOSITORY}/pulls/5": pull,
+            f"repos/{REPOSITORY}/rules/branches/main?per_page=100": rules,
             f"repos/{REPOSITORY}/commits/{self.head}/check-runs?per_page=100": {"check_runs": [
                 {"name": "test", "status": "completed", "conclusion": "success"},
                 {"name": "docs", "status": "completed", "conclusion": "skipped"}] if runs is None else runs},
@@ -79,12 +82,43 @@ class Land(unittest.TestCase):
             ([{"name": "test", "status": "completed", "conclusion": "failure"}], [], "test is failure"),
             ([{"name": "test", "status": "in_progress", "conclusion": None}], [], "test is in_progress"),
             ([], [{"context": "sonar", "state": "pending"}], "sonar is pending"),
-            ([], [], "no check has run on it"),
+            ([], [], "test, which main requires, has not run on it"),
+            ([{"name": "docs", "status": "completed", "conclusion": "success"}], [],
+             "test, which main requires, has not run on it"),
+            ([{"name": "test", "status": "completed", "conclusion": "neutral"}], [], "test is neutral"),
+            ([{"name": "test", "status": "completed", "conclusion": "skipped"}], [], "test is skipped"),
         ]:
             with self.subTest(said=said):
                 run = self.land(runs, statuses)
                 self.assertEqual(run.returncode, 1)
                 self.assertIn(said, run.stderr)
+                self.assertEqual(self.remote_main(), self.base)
+
+    def test_a_check_main_does_not_require_may_end_neutral_or_skipped(self):
+        run = self.land([{"name": "test", "status": "completed", "conclusion": "success"},
+                         {"name": "lint", "status": "completed", "conclusion": "neutral"},
+                         {"name": "docs", "status": "completed", "conclusion": "skipped"}])
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.remote_main(), self.head)
+
+    def test_the_checks_required_are_required_s_lines_where_it_is_given(self):
+        run = self.land(REQUIRED="test\nreport\n")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("report, which main requires, has not run on it", run.stderr)
+        self.assertEqual(self.remote_main(), self.base)
+        run = self.land([{"name": "report", "status": "completed", "conclusion": "success"}], rules=[],
+                        REQUIRED="report")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.remote_main(), self.head)
+
+    def test_a_main_that_requires_no_check_lands_nothing(self):
+        for rules, env in [([], {}), ([{"type": "required_status_checks", "parameters": {}}], {}),
+                           ([{"type": "required_status_checks", "parameters": {
+                               "required_status_checks": [{"context": "test"}]}}], {"REQUIRED": "\n"})]:
+            with self.subTest(rules=rules, env=env):
+                run = self.land(rules=rules, **env)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("main requires no check", run.stderr)
                 self.assertEqual(self.remote_main(), self.base)
 
     def test_a_head_that_does_not_stand_on_main_is_never_pushed(self):

@@ -127,11 +127,12 @@ A tag and a release made with a run's own token start no workflow, so a
   one, the setting that lets GitHub Actions create pull requests must be
   on, and the release pull request's checks start when it is closed and
   reopened.
-- **A ruleset** on the default branch that requires linear history and
-  signed commits, with no merge button needed: a pull request lands by
+- **A ruleset** on the default branch that requires linear history,
+  signed commits and the checks a pull request must pass, with no merge
+  button needed. A pull request lands by
   `.github/scripts/land.py <number>`, which pushes main to its head once
-  every check on it passed and the head stands on main. The ruleset lets
-  the `tag` job make tags.
+  each required check succeeded, every other passed, and the head stands
+  on main. The ruleset lets the `tag` job make tags.
 - **A ruleset on the release branch** that lets the App alone push to it,
   or `github-actions[bot]` where there is no App. The `tag` job takes a
   release commit only from that bot, signed as GitHub signs the train's.

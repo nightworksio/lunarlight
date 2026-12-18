@@ -7,9 +7,15 @@ with a plain `git push`, so GitHub marks the pull request merged and no
 commit is written anew. This refuses to push where
 
 - the pull request is not open, or its base is not main;
-- a check run or a status on its head has not passed, or none has run;
+- a check main requires is missing from its head or has not succeeded;
+- any other check run or status on its head has not passed;
 - its head is not a descendant of main as the remote has it, so the push
   would not be a fast-forward.
+
+The checks main requires are those its rulesets name, or the lines of
+REQUIRED where it is set; Lunarlight's is `report`, ci.yml's gate, which
+fails where any job of it failed. Where none is required it lands
+nothing, as every check that happened to run could then be all of them.
 
 It asks the API through `gh api`, or the command LAND_API names, with
 GITHUB_REPOSITORY (owner/name), fetches from and pushes to REMOTE (origin
@@ -24,8 +30,9 @@ import subprocess
 import sys
 
 BRANCH = "main"
-# What a check may have ended as and still be green: a skipped job, and a
-# neutral one, ran nothing that failed.
+# What a check main does not require may have ended as and still be green:
+# a skipped job, and a neutral one, ran nothing that failed. A required one
+# must have succeeded.
 GREEN = {"success", "skipped", "neutral"}
 
 
@@ -45,16 +52,30 @@ def git(*arguments: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *arguments], capture_output=True, text=True, check=False)
 
 
-def unchecked(repository: str, head: str) -> list[str]:
-    """Each check run or status on `head` that has not passed."""
+def required(repository: str) -> list[str]:
+    """The checks main requires: REQUIRED's lines, or its rulesets'."""
+    given = os.environ.get("REQUIRED")
+    if given is not None:
+        return sorted({line.strip() for line in given.splitlines() if line.strip()})
+    pages = api(f"repos/{repository}/rules/branches/{BRANCH}?per_page=100", pages=True)
+    rules = [rule for page in pages for rule in page if rule.get("type") == "required_status_checks"]
+    return sorted({check["context"] for rule in rules
+                   for check in rule.get("parameters", {}).get("required_status_checks", [])})
+
+
+def unchecked(repository: str, head: str, wanted: list[str]) -> list[str]:
+    """Each check `head` lacks of `wanted`, and each check run or status on
+    it that has not passed."""
     pages = api(f"repos/{repository}/commits/{head}/check-runs?per_page=100", pages=True)
     runs = [run for page in pages for run in page.get("check_runs", [])]
     status = api(f"repos/{repository}/commits/{head}/status")
     statuses = status.get("statuses", [])
-    if not runs and not statuses:
-        return ["no check has run on it"]
-    found = [f"{run['name']} is {run.get('conclusion') or run.get('status')}" for run in runs
-             if run.get("status") != "completed" or run.get("conclusion") not in GREEN]
+    ran = {run["name"] for run in runs} | {item["context"] for item in statuses}
+    found = [f"{name}, which main requires, has not run on it" for name in wanted if name not in ran]
+    for run in runs:
+        ended = run.get("conclusion") or run.get("status")
+        if run.get("status") != "completed" or ended not in ({"success"} if run["name"] in wanted else GREEN):
+            found.append(f"{run['name']} is {ended}")
     found += [f"{item['context']} is {item.get('state')}" for item in statuses if item.get("state") != "success"]
     return found
 
@@ -72,7 +93,11 @@ def land(number: str) -> str:
         raise Stop(f"#{number} is to {pull['base']['ref']}, not {BRANCH}")
     if not re.fullmatch(r"[0-9a-f]{40}", head):
         raise Stop(f"#{number} names no head commit")
-    failed = unchecked(repository, head)
+    wanted = required(repository)
+    if not wanted:
+        raise Stop(f"{BRANCH} requires no check, so nothing says #{number} passed; "
+                   "name them in its ruleset, or in REQUIRED")
+    failed = unchecked(repository, head, wanted)
     if failed:
         raise Stop(f"the checks on {head[:12]} have not all passed: {'; '.join(failed)}")
     for ref in [f"refs/heads/{BRANCH}", f"refs/pull/{number}/head"]:
