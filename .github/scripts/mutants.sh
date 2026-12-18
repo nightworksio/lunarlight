@@ -201,10 +201,16 @@ if [[ "$side" != host ]]; then
         needs deno
         ;;
       wasmtime) needs wasmtime ;;
+      # Spin's pooling allocator maps a pool of a thousand writable stacks,
+      # 2 GiB, as it starts. The Spin a test starts holds the test's bound
+      # of memory (bounded.sh), which that pool alone exceeds, so it would
+      # end before it serves; without the pool it maps each stack as it
+      # needs one.
       spin)
         needs spin
         cron
         postgres
+        export SPIN_WASMTIME_POOLING=0
         ;;
       vectors)
         "${here}/wasm-bindgen.sh" --install

@@ -193,8 +193,8 @@ class Fakes(unittest.TestCase):
         self.bin.mkdir()
         self.log = self.root / "cargo.log"
         self.tool("cargo", f"""printf '%s{SEPARATOR}' "$@" >> "$LOG"
-printf 'runner=%s miniflare=%s postgres=%s\\n' "${{CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER:-}}" \
-  "${{LUNARLIGHT_MINIFLARE:-}}" "${{LUNARLIGHT_TEST_POSTGRES:-}}" >> "$LOG"
+printf 'runner=%s miniflare=%s postgres=%s pooling=%s\\n' "${{CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER:-}}" \
+  "${{LUNARLIGHT_MINIFLARE:-}}" "${{LUNARLIGHT_TEST_POSTGRES:-}}" "${{SPIN_WASMTIME_POOLING:-}}" >> "$LOG"
 case " $* " in
   *" --list "*) [ -z "$TAKEN" ] || echo "$TAKEN" ;;
   *" --workspace "*) exit "${{HOST_EXIT:-0}}" ;;
@@ -211,7 +211,7 @@ esac""")
     def run_mutants(self, *argv: str, **variables: str) -> tuple[subprocess.CompletedProcess, list[tuple]]:
         environment = {**{key: value for key, value in os.environ.items()
                           if key not in {"MUTANTS_SELECTED", "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER",
-                                         "LUNARLIGHT_TEST_POSTGRES"}},
+                                         "LUNARLIGHT_TEST_POSTGRES", "SPIN_WASMTIME_POOLING"}},
                        "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "LOG": str(self.log),
                        "EVENT": "everything", "TAKEN": "", "LUNARLIGHT_MINIFLARE": "/miniflare", **variables}
         run = subprocess.run(["bash", str(self.root / ".github/scripts/mutants.sh"), *argv], capture_output=True,
@@ -401,6 +401,15 @@ class MutantsShHosts(Fakes):
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("postgres=postgres://given", calls[-1][1])
         self.assertEqual(self.said(), ["spin plugins list --installed"])
+
+    def test_a_spin_crate_s_spin_starts_with_no_pool_that_outgrows_the_bound(self):
+        run, calls = self.run_mutants("--wasm", "--in-place", TAKEN=self.TAKEN,
+                                      LUNARLIGHT_TEST_POSTGRES="postgres://given")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        pooling = {argv[argv.index("--package") + 1]: after.split("pooling=")[1]
+                   for argv, after in calls if "--list" not in argv}
+        self.assertEqual(pooling["c-deno"], "")
+        self.assertEqual(pooling["c-spin"], "0")
 
     def test_a_spin_crate_starts_a_postgres_of_its_own_and_stops_it(self):
         run, calls = self.run_mutants("--wasm", "c-spin", "--in-place", TAKEN=self.TAKEN)
