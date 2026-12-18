@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "cookie/jar/prefix-host-with-a-domain-of-a-dot",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/x/y",
+        "set": [
+          "__Host-a=1; Secure; Path=/; Domain=.",
+          "__Host-b=1; Secure; Path=/; Domain=a.example"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept",
+        "prefix"
+      ],
+      "__Host-a=1"
+    ]
+  }
+}
