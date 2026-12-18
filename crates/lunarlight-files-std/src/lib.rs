@@ -65,7 +65,9 @@ mod unix;
 #[cfg(unix)]
 use unix as platform;
 
-#[cfg(not(unix))]
+// Built for the tests on Unix too, which hold it to what it answers on the
+// platforms it serves.
+#[cfg(any(not(unix), test))]
 mod looked;
 #[cfg(not(unix))]
 use looked as platform;

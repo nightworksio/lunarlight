@@ -5,7 +5,7 @@
 //! Windows the file a read opens is opened as the link itself where one
 //! stands at its name, and refused, so the last step has no such moment.
 
-use std::fs::{File, OpenOptions};
+use std::fs::{File, Metadata, OpenOptions};
 use std::io::{ErrorKind, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
@@ -18,6 +18,31 @@ use crate::{ATTEMPTS, Directory, failed, found, larger, staging};
 #[cfg(windows)]
 const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 
+/// The calls of the file system that a test cannot bring a moment between
+/// to on every platform, or have refused: looking at what stands at a
+/// path, opening a file to read, making a directory and making the hidden
+/// file a write starts with. A run makes them as [`SYSTEM`] does, and a
+/// test through calls that answer as it asks.
+struct Calls<'a> {
+    /// What stands at a path, a link as itself.
+    look: &'a dyn Fn(&Path) -> std::io::Result<Metadata>,
+    /// Opens a file to read, as [`unfollowed`] says.
+    open: &'a dyn Fn(&Path) -> std::io::Result<File>,
+    /// Makes a directory, refusing where something stands at its name.
+    make: &'a dyn Fn(&Path) -> std::io::Result<()>,
+    /// Makes a new file to write, refusing where something stands at its
+    /// name.
+    create: &'a dyn Fn(&Path) -> std::io::Result<File>,
+}
+
+/// The calls as the platform makes them.
+const SYSTEM: Calls<'static> = Calls {
+    look: &|at| std::fs::symlink_metadata(at),
+    open: &|at| unfollowed().open(at),
+    make: &|at| std::fs::create_dir(at),
+    create: &|at| OpenOptions::new().write(true).create_new(true).open(at),
+};
+
 /// What `path` holds below `directory`, as `Files::read` says, with
 /// `meanwhile` run between reaching its directory and opening it.
 pub(crate) fn read(
@@ -26,12 +51,23 @@ pub(crate) fn read(
     most: u64,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<Vec<u8>>, FilesError> {
-    let Some(here) = found(walked(directory, path, None))? else {
+    reading(directory, path, most, meanwhile, &SYSTEM)
+}
+
+/// [`read`], through `calls`.
+fn reading(
+    directory: &Directory,
+    path: &Below,
+    most: u64,
+    meanwhile: &dyn Fn(),
+    calls: &Calls<'_>,
+) -> Result<Option<Vec<u8>>, FilesError> {
+    let Some(here) = found(walked(directory, path, None, calls))? else {
         return Ok(None);
     };
     meanwhile();
     let at = here.join(path.name());
-    match std::fs::symlink_metadata(&at) {
+    match (calls.look)(&at) {
         Ok(looked) if !looked.is_file() => {
             return Err(failed(
                 FilesErrorKind::Escaped,
@@ -43,7 +79,7 @@ pub(crate) fn read(
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(failed(FilesErrorKind::Refused, path, error)),
     }
-    let file = match unfollowed().open(&at) {
+    let file = match (calls.open)(&at) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(failed(FilesErrorKind::Refused, path, error)),
@@ -89,9 +125,21 @@ pub(crate) fn write(
     kept: Kept,
     meanwhile: &dyn Fn(),
 ) -> Result<(), FilesError> {
-    let here = walked(directory, path, Some(kept))?;
+    written(directory, path, contents, kept, meanwhile, &SYSTEM)
+}
+
+/// [`write`], through `calls`.
+fn written(
+    directory: &Directory,
+    path: &Below,
+    contents: &[u8],
+    kept: Kept,
+    meanwhile: &dyn Fn(),
+    calls: &Calls<'_>,
+) -> Result<(), FilesError> {
+    let here = walked(directory, path, Some(kept), calls)?;
     meanwhile();
-    let (staged, file) = created(&here, path)?;
+    let (staged, file) = created(&here, path, calls)?;
     let written =
         synced(file, contents).and_then(|()| std::fs::rename(&staged, here.join(path.name())));
     written.map_err(|error| {
@@ -109,23 +157,19 @@ fn synced(mut file: File, contents: &[u8]) -> std::io::Result<()> {
 }
 
 /// The file `path` is written to first, made new under a hidden name in
-/// `here`, and where it is.
-fn created(here: &Path, path: &Below) -> Result<(PathBuf, File), FilesError> {
-    let mut attempt = 0;
-    loop {
+/// `here`, and where it is. A name something stands at is passed over for
+/// the next, [`ATTEMPTS`] times at most.
+fn created(here: &Path, path: &Below, calls: &Calls<'_>) -> Result<(PathBuf, File), FilesError> {
+    let mut taken = std::io::Error::from(ErrorKind::AlreadyExists);
+    for _ in 0..=ATTEMPTS {
         let staged = here.join(staging(path.name()));
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&staged)
-        {
+        match (calls.create)(&staged) {
             Ok(file) => return Ok((staged, file)),
-            Err(error) if error.kind() == ErrorKind::AlreadyExists && attempt < ATTEMPTS => {
-                attempt = attempt.saturating_add(1);
-            }
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => taken = error,
             Err(error) => return Err(failed(FilesErrorKind::Refused, path, error)),
         }
     }
+    Err(failed(FilesErrorKind::Refused, path, taken))
 }
 
 /// Takes away the file `path` below `directory`, as `Files::remove` says.
@@ -134,7 +178,7 @@ pub(crate) fn remove(
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
-    let Some(here) = found(walked(directory, path, None))? else {
+    let Some(here) = found(walked(directory, path, None, &SYSTEM))? else {
         return Ok(false);
     };
     meanwhile();
@@ -153,6 +197,7 @@ fn walked(
     directory: &Directory,
     path: &Below,
     making: Option<Kept>,
+    calls: &Calls<'_>,
 ) -> Result<PathBuf, FilesError> {
     let mut here = directory.root().to_path_buf();
     match std::fs::metadata(&here) {
@@ -168,7 +213,7 @@ fn walked(
     }
     for name in path.parents() {
         here.push(name);
-        match std::fs::symlink_metadata(&here) {
+        match (calls.look)(&here) {
             Ok(looked) if looked.is_dir() => {}
             Ok(_) => {
                 return Err(failed(
@@ -178,7 +223,7 @@ fn walked(
                 ));
             }
             Err(error) if error.kind() == ErrorKind::NotFound => match making {
-                Some(kept) if kept.makes() => match std::fs::create_dir(&here) {
+                Some(kept) if kept.makes() => match (calls.make)(&here) {
                     Ok(()) => {}
                     Err(error) if error.kind() == ErrorKind::AlreadyExists => {
                         return Err(failed(
@@ -206,3 +251,6 @@ fn io(path: &Below, error: &std::io::Error) -> FilesError {
     };
     failed(reason, path, error)
 }
+
+#[cfg(test)]
+mod tests;
