@@ -13,6 +13,7 @@ import {
     TooMany,
     shapes,
 } from '../src/index.ts';
+import { held } from '../src/json.ts';
 import { READINGS, Rules } from '../src/rules.ts';
 import { Spared } from '../src/spared.ts';
 import { joined, known, utf8 } from './texts.ts';
@@ -213,6 +214,21 @@ test('what JSON cannot write is judged under a key by what stands in for it', ()
         call_pass: '[REDACTED]',
         null_pass: null,
     });
+});
+
+// Before the test below: where the reading does not count, it reads all two to the power of forty
+// values of that test's value, and this one fails first, by what it reads alone.
+test('a value is counted as it is read, before an engine is handed it', () => {
+    const none = () => false;
+    const numbers = (times: number) => Array.from({ length: times }, () => 7);
+    expect(held(numbers(MOST_VALUES - 1), none).as).toBe('list');
+    expect(() => held(numbers(MOST_VALUES), none)).toThrow(TooMany);
+    // Each object holds the next twice: two to the power of 21 values, less one.
+    let doubled: unknown = 7;
+    for (let level = 0; level < 20; level++) {
+        doubled = { one: doubled, two: doubled };
+    }
+    expect(() => held(doubled, none)).toThrow(TooMany);
 });
 
 test('a value of more than a million values is refused, each place an object is in counted', () => {
