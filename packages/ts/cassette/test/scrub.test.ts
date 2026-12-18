@@ -210,6 +210,10 @@ test('JSON stays JSON and every other byte stays', () => {
             'data: {"token":"[REDACTED]","a":2}\n\ndata: {"a":[REDACTED]\n',
         ],
         [
+            'data: [{"name":"Authorization","value":"abc"}]\nid: [{"key":"db_password","value":1}]\n',
+            'data: [{"name":"Authorization","value":"[REDACTED]"}]\nid: [{"key":"db_password","value":"[REDACTED]"}]\n',
+        ],
+        [
             '[{"name":"Authorization","value":"abc"},{"key":"db_password","value":1}]',
             '[{"name":"Authorization","value":"[REDACTED]"},{"key":"db_password","value":"[REDACTED]"}]',
         ],
