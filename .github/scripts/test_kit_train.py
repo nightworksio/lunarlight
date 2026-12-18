@@ -92,6 +92,17 @@ def nights(runs: dict[str, tuple[str, str]]) -> dict:
                               for at, (commit, (status, conclusion)) in enumerate(runs.items())]}
 
 
+def swept(name: str, runs: dict, by_hand: dict | None = None) -> dict:
+    """A sweep's runs on main as the API lists them: `runs` on a schedule
+    and `by_hand` started by hand, each a commit to its status and
+    conclusion."""
+    path = f"GET repos/{REPOSITORY}/actions/workflows/{name}/runs?event={{}}&branch=main&per_page=100"
+    found = {path.format("schedule"): nights(runs), path.format("workflow_dispatch"): nights(by_hand or {})}
+    for item in found[path.format("workflow_dispatch")]["workflow_runs"]:
+        item["id"] += 1000
+    return found
+
+
 def pushes(runs: dict[str, str]) -> dict:
     """The push runs of a commit, a workflow file to its conclusion."""
     return {"workflow_runs": [{"id": at, "path": f".github/workflows/{name}", "status": "completed",
@@ -103,9 +114,8 @@ class Pick(Train):
         super().setUp()
         self.a, self.b, self.c = (self.commit(f"fix: {name}") for name in "abc")
 
-    def night(self, name: str, runs: dict) -> dict:
-        return {f"GET repos/{REPOSITORY}/actions/workflows/{name}/runs?event=schedule&branch=main&per_page=100":
-                nights(runs)}
+    def night(self, name: str, runs: dict, by_hand: dict | None = None) -> dict:
+        return swept(name, runs, by_hand)
 
     def push(self, commit: str, runs: dict[str, str]) -> dict:
         return {f"GET repos/{REPOSITORY}/actions/runs?head_sha={commit}&event=push&per_page=100": pushes(runs)}
@@ -165,8 +175,19 @@ class Pick(Train):
         run = self.train("pick", self.night("nightly.yml", {self.c: ("completed", "success")}), PUSH_RUNS="none")
         self.assertEqual(run.returncode, 0, run.stdout)
         self.assertEqual([call["path"] for call in self.calls()],
-                         [f"repos/{REPOSITORY}/actions/workflows/nightly.yml/runs?event=schedule&branch=main"
-                          "&per_page=100"])
+                         [f"repos/{REPOSITORY}/actions/workflows/nightly.yml/runs?event={event}&branch=main"
+                          "&per_page=100" for event in ["schedule", "workflow_dispatch"]])
+
+    def test_a_sweep_started_by_hand_answers_for_its_commit_as_a_night_does(self):
+        done = ("completed", "success")
+        answers = self.night("ci.yml", {self.b: done}, by_hand={self.c: done})
+        run = self.train("pick", answers, SWEEPS="ci.yml", PUSH_RUNS="none")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertEqual(self.outputs(), {"sha": self.c})
+        answers = self.night("ci.yml", {self.c: done}, by_hand={self.c: ("completed", "failure")})
+        run = self.train("pick", answers, SWEEPS="ci.yml", PUSH_RUNS="none", SHA=self.c)
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertIn("its night of ci.yml ended failure", run.stdout)
 
     def test_a_commit_asked_for_must_be_on_the_branch_and_green(self):
         self.git("checkout", "-q", "-b", "side", self.a)
@@ -235,6 +256,74 @@ class Pick(Train):
         run = self.train("pick", {}, SWEEPS="ci", PUSH_RUNS="none")
         self.assertEqual(run.returncode, 1)
         self.assertIn("ci is no workflow's file", run.stdout)
+
+
+class Fill(Train):
+    HEAD, OLD = sha(11), sha(12)
+
+    def answers(self, **more) -> dict:
+        done = ("completed", "success")
+        return {f"GET repos/{REPOSITORY}/branches/main": {"commit": {"sha": self.HEAD}},
+                f"GET repos/{REPOSITORY}/actions/runs?head_sha={self.HEAD}&event=push&per_page=100":
+                    pushes({"ci.yml": "success"}),
+                **swept("ci.yml", {self.OLD: done}),
+                **swept("fuzz.yml", {self.HEAD: ("completed", "failure")}),
+                **swept("whole.yml", {}),
+                f"POST repos/{REPOSITORY}/actions/workflows/ci.yml/dispatches": {},
+                f"POST repos/{REPOSITORY}/actions/workflows/whole.yml/dispatches": {}, **more}
+
+    def whole(self, runs: list[tuple[str, str, str]]) -> dict:
+        """whole's runs, each its event, its name and its conclusion, all on
+        the head, the newest first."""
+        found = {}
+        for event in ["schedule", "workflow_dispatch"]:
+            found[f"GET repos/{REPOSITORY}/actions/workflows/whole.yml/runs?event={event}&branch=main&per_page=100"] = {
+                "workflow_runs": [{"id": 100 - at, "display_title": title, "head_sha": self.HEAD,
+                                   "status": "completed" if conclusion else "in_progress", "conclusion": conclusion}
+                                  for at, (kind, title, conclusion) in enumerate(runs) if kind == event]}
+        return found
+
+    def dispatched(self) -> list[tuple[str, dict]]:
+        return [(call["path"].split("/")[-2], call["body"]) for call in self.calls() if call["method"] == "POST"]
+
+    def test_the_head_is_given_exactly_the_sweeps_and_shares_it_lacks(self):
+        runs = [("schedule", "whole, day 3", "success"), ("workflow_dispatch", "whole, day 1", "failure"),
+                ("workflow_dispatch", "whole, day 0", None), ("workflow_dispatch", "whole, day 2", "cancelled")]
+        run = self.train("fill", self.answers(**self.whole(runs)), SWEEPS="ci.yml fuzz.yml whole.yml[day=0..4]")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual(self.dispatched(), [
+            ("ci.yml", {"ref": "main"}),
+            ("whole.yml", {"ref": "main", "inputs": {"day": "2"}}),
+            ("whole.yml", {"ref": "main", "inputs": {"day": "4"}})])
+        self.assertEqual(self.outputs(), {"sha": self.HEAD, "filled": "3"})
+
+    def test_a_head_whose_push_runs_did_not_pass_is_given_nothing(self):
+        answers = self.answers(**{f"GET repos/{REPOSITORY}/actions/runs?head_sha={self.HEAD}&event=push&per_page=100":
+                                  pushes({"ci.yml": "failure"})})
+        run = self.train("fill", answers, SWEEPS="ci.yml")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn("is not green on push, so no sweep is started on it", run.stdout)
+        self.assertEqual(self.dispatched(), [])
+        self.assertEqual(self.outputs(), {"sha": self.HEAD, "filled": "0"})
+
+    def test_a_head_every_sweep_ran_on_is_given_nothing(self):
+        answers = self.answers(**swept("ci.yml", {}, by_hand={self.HEAD: ("in_progress", None)}))
+        run = self.train("fill", answers, SWEEPS="ci.yml fuzz.yml", PUSH_RUNS="none")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn("every sweep has run on", run.stdout)
+        self.assertEqual(self.dispatched(), [])
+
+    def test_the_sweeps_by_default_are_the_head_s_scheduled_workflows(self):
+        listing = f"GET repos/{REPOSITORY}/contents/.github/workflows?ref={self.HEAD}"
+        nightly = base64.b64encode(b"on:\n  schedule:\n    - cron: '0 3 * * *'\n").decode()
+        answers = self.answers(**{listing: [{"name": "nightly.yml", "type": "file"}],
+                                  f"GET repos/{REPOSITORY}/contents/.github/workflows/nightly.yml?ref={self.HEAD}":
+                                      {"content": nightly},
+                                  **swept("nightly.yml", {}),
+                                  f"POST repos/{REPOSITORY}/actions/workflows/nightly.yml/dispatches": {}})
+        run = self.train("fill", answers, PUSH_RUNS="none")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual(self.dispatched(), [("nightly.yml", {"ref": "main"})])
 
 
 @unittest.skipIf(CLIFF is None, "git-cliff, which install-tool.sh installs, works out the version")
@@ -686,7 +775,7 @@ class Tag(Train):
     def test_the_gated_commit_is_held_to_every_gate_again_before_anything_is_written(self):
         night = f"GET repos/{REPOSITORY}/actions/workflows/ci.yml/runs?event=schedule&branch=main&per_page=100"
         pushed = f"GET repos/{REPOSITORY}/actions/runs?head_sha={self.GATED}&event=push&per_page=100"
-        green = {night: nights({self.GATED: ("completed", "success")}), pushed: pushes({"ci.yml": "success"})}
+        green = {**swept("ci.yml", {self.GATED: ("completed", "success")}), pushed: pushes({"ci.yml": "success"})}
         for more, said in [({}, ""),
                            ({night: nights({self.GATED: ("completed", "failure")})}, "its night of ci.yml ended failure"),
                            ({night: nights({})}, "no night of ci.yml ran it"),
@@ -710,8 +799,7 @@ class Tag(Train):
                       {"name": "README.md", "type": "file"}, {"name": "parts", "type": "dir"}],
             **{f"GET repos/{REPOSITORY}/contents/.github/workflows/{name}?ref={self.GATED}": {"content": text}
                for name, text in content.items()},
-            f"GET repos/{REPOSITORY}/actions/workflows/nightly.yml/runs?event=schedule&branch=main&per_page=100":
-                nights({self.GATED: ("completed", "failure")})})
+            **swept("nightly.yml", {self.GATED: ("completed", "failure")})})
         run = self.tag(answers, SWEEPS="")
         self.assertEqual(run.returncode, 1, run.stdout)
         self.assertIn("its night of nightly.yml ended failure", run.stdout)
@@ -731,7 +819,7 @@ class Usage(Train):
     def test_a_command_it_does_not_know_is_refused(self):
         run = self.train("depart")
         self.assertEqual(run.returncode, 2)
-        self.assertIn("usage: kit-train.py <pick|version|changelogs|collect|propose|tag>", run.stderr)
+        self.assertIn("usage: kit-train.py <fill|pick|version|changelogs|collect|propose|tag>", run.stderr)
 
 
 def workflow(name: str) -> str:
@@ -753,6 +841,7 @@ class Workflows(unittest.TestCase):
     def test_each_job_holds_only_the_permissions_it_uses(self):
         text = workflow("kit-train.yml")
         wanted = {"kit": {"actions": "read"}, "plan": {"contents": "read", "actions": "read"},
+                  "fill": {"contents": "read", "actions": "write"},
                   "propose": {"contents": "write", "pull-requests": "write"},
                   "tag": {"contents": "write", "actions": "write", "pull-requests": "read"}}
         for name, permissions in wanted.items():
@@ -763,14 +852,14 @@ class Workflows(unittest.TestCase):
     def test_the_tag_job_holds_the_gated_commit_to_the_gate_the_plan_held_it_to(self):
         text = workflow("kit-train.yml")
         for name in ["SWEEPS: ${{ inputs.sweeps }}", "PUSH_RUNS: ${{ inputs.push-runs }}"]:
-            with self.subTest(env=name):
-                self.assertIn(f"          {name}\n", job(text, "plan"))
-                self.assertIn(f"          {name}\n", job(text, "tag"))
+            for held in ["plan", "fill", "tag"]:
+                with self.subTest(env=name, job=held):
+                    self.assertIn(f"          {name}\n", job(text, held))
         self.assertIn("          APP_SLUG: ${{ steps.app.outputs.app-slug }}\n", job(text, "tag"))
 
     def test_only_the_plan_runs_the_project_s_commands(self):
         text = workflow("kit-train.yml")
-        for name in ["propose", "tag"]:
+        for name in ["fill", "propose", "tag"]:
             with self.subTest(job=name):
                 self.assertNotIn("inputs.before", job(text, name))
                 self.assertNotIn("inputs.set-version", job(text, name))
@@ -796,6 +885,20 @@ class Workflows(unittest.TestCase):
         self.assertEqual(dict(re.findall(r"^      ([a-z-]+): (\w+)$", block, re.M)),
                          {"contents": "write", "pull-requests": "write", "actions": "write"})
         self.assertRegex(text, r"(?m)^    types: \[closed\]$")
+
+    def test_lunarlight_s_train_fills_main_s_head_each_night_after_the_sweeps_in_a_dry_run(self):
+        text = workflow("train.yml")
+        train = re.search(r'(?m)^  schedule:\n    - cron: "(\d+) (\d+) \* \* \*"$', text)
+        self.assertIsNotNone(train)
+        self.assertIn("      dry-run: ${{ github.event_name == 'schedule' || inputs.dry-run || false }}\n", text)
+        self.assertNotIn("      fill:", text)
+        swept = re.search(r"(?m)^      sweeps: (.*)$", text).group(1).split()
+        at = int(train.group(2)) * 60 + int(train.group(1))
+        for name in swept:
+            file = name.split("[")[0]
+            with self.subTest(sweep=file):
+                for minute, hour in re.findall(r'(?m)^    - cron: "(\d+) (\d+) ', workflow(file)):
+                    self.assertGreaterEqual(at - (int(hour) * 60 + int(minute)), 60)
 
     def test_no_run_can_cancel_the_run_that_tags_a_release(self):
         # A run waiting in a group is cancelled by the next to join it, so
@@ -840,7 +943,7 @@ class Workflows(unittest.TestCase):
                 called = job(text, f"train-{case}")
                 self.assertIn(f"        ../prepare.sh\n        ../train.sh {case}\n", called)
                 self.assertIn("      dry-run: true\n", called)
-                self.assertIn("      push-runs: none\n      sweeps: none\n", called)
+                self.assertIn("      push-runs: none\n      sweeps: none\n      fill: false\n", called)
         outcomes = job(text, "train-outcomes")
         self.assertIn(f"    needs: [{', '.join(calls)}]\n", outcomes)
         expected = re.search(r"EXPECTED: \|\n((?:            .*\n)+)", outcomes).group(1).split("\n")

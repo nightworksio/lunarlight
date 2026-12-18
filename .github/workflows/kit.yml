@@ -334,6 +334,7 @@ jobs:
       dry-run: true
       push-runs: none
       sweeps: none
+      fill: false
       set-version: printf '%s\n' "$VERSION" > VERSION
 
   train-patch:
@@ -350,6 +351,7 @@ jobs:
       dry-run: true
       push-runs: none
       sweeps: none
+      fill: false
       set-version: printf '%s\n' "$VERSION" > VERSION
 
   train-minor:
@@ -366,6 +368,7 @@ jobs:
       dry-run: true
       push-runs: none
       sweeps: none
+      fill: false
       set-version: printf '%s\n' "$VERSION" > VERSION
 
   train-nothing:
@@ -382,6 +385,7 @@ jobs:
       dry-run: true
       push-runs: none
       sweeps: none
+      fill: false
       set-version: printf '%s\n' "$VERSION" > VERSION
 
   # What each dry run of the train planned: its version, its tag and how

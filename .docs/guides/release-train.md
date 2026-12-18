@@ -11,16 +11,18 @@ to the Rust project in `examples/ci`, in a dry run over four histories.
 
 ## How a train runs
 
-1. **Started by hand**, it walks the default branch from its head and takes
+1. **Each sweep the head lacks** is started on the head of the default
+   branch, once the head passed its push runs, so it gathers every gate.
+2. **Started by hand**, it walks the default branch from its head and takes
    the newest commit that passed every gate.
-2. **git-cliff** works out the version from the conventional commits since
+3. **git-cliff** works out the version from the conventional commits since
    the last tag, and writes each CHANGELOG from the commits that touched
    its directory.
-3. **The project's `set-version` commands** write the version into its
+4. **The project's `set-version` commands** write the version into its
    manifests and lockfiles.
-4. **The release pull request** holds one commit on the gated commit, with
+5. **The release pull request** holds one commit on the gated commit, with
    the version, the gated commit and the release notes in its body.
-5. **Landing it** by fast-forward, main pushed to its head once its checks
+6. **Landing it** by fast-forward, main pushed to its head once its checks
    pass, tags that commit, publishes the GitHub release with the notes,
    and starts the release workflow for the tag.
 
@@ -32,14 +34,16 @@ them as they are.
 ## Calling it
 
 Pin the kit by a commit of Lunarlight, as for the tiers, and grant the
-permissions its four jobs, `kit`, `plan`, `propose` and `tag`, ask for
-between them:
+permissions its five jobs, `kit`, `fill`, `plan`, `propose` and `tag`, ask
+for between them:
 
 ```yaml
 name: train
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "30 5 * * *"
   pull_request:
     types: [closed]
     branches: [main]
@@ -53,17 +57,20 @@ jobs:
       actions: write
     uses: nightworksio/lunarlight/.github/workflows/kit-train.yml@<commit>
     with:
+      dry-run: ${{ github.event_name == 'schedule' }}
       set-version: ./scripts/set-version "$VERSION"
 ```
 
 The `pull_request` trigger is what tags a merged release pull request; the
-`if` keeps every other closed pull request from starting a run. A
-`schedule` in place of `workflow_dispatch` makes the train leave on a
-cadence.
+`if` keeps every other closed pull request from starting a run.
+
+The `schedule`, after the sweeps start, fills the head each night in a dry
+run. Without `dry-run` on it, the train leaves on that cadence.
 
 Only `plan` runs the project's commands, and its token only reads.
-`propose` writes the branch and the pull request, and `tag` the tag, the
-release and the dispatch; neither runs code of the project's.
+`fill` starts workflows, `propose` writes the branch and the pull request,
+and `tag` the tag, the release and the dispatch; none of them runs code of
+the project's.
 
 ## Inputs
 
@@ -74,6 +81,7 @@ release and the dispatch; neither runs code of the project's.
 | `setup` | none | what `plan` sets up, of `php`, `composer`, `node` and `node-modules` |
 | `tools` | none | tools `plan` installs beside git-cliff, of those `.github/tools.json` pins |
 | `dry-run` | `false` | plan alone, say what would be proposed, write nothing |
+| `fill` | `true` | start each sweep, or share of one, the head of the default branch lacks, a dry run's too |
 | `sha` | none | the commit to leave from; it must pass every gate |
 | `version` | none | the version released, in place of git-cliff's |
 | `push-runs` | `all` | the push runs a commit must have passed: `all`, workflow files, or `none` |
@@ -99,13 +107,16 @@ The secret `app-key` is that App's private key.
 
 A commit passed its push runs when every workflow a push ran for it
 ended `success` or `skipped`, the newest run of each, and at least one
-ran. It passed a sweep when the newest scheduled run of that workflow on
-the default branch, for that very commit, ended `success`.
+ran. It passed a sweep when the newest run of that workflow on the
+default branch, on a schedule or started by hand, for that very commit,
+ended `success`. A sweep started by hand must sweep as its night does.
 
 A sweep that runs a share each night, as `whole.yml[day=0..6]`, passed
 when every share's newest run on that commit, scheduled or started by
 hand, ended `success`. A run says its share in its `run-name`, as
-`whole, day 3`; the shares a night missed are started by hand.
+`whole, day 3`. `fill` starts the shares a night missed, so the sweep
+lets shares of different values run at once: in one concurrency group, a
+share left waiting is cancelled by the next.
 
 A run still going is not green. Where no commit of the newest 100 is
 green, the train says which gate each failed and proposes nothing.

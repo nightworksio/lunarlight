@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The release train's steps (ADR-0014), each a command kit-train.yml runs:
 
+  kit-train.py fill        each sweep, or share of one, the head of the
+                           default branch lacks, started on it
   kit-train.py pick        the commit the train leaves from, the newest that
                            passed every gate, checked out
   kit-train.py version     the version git-cliff works out since the last tag
@@ -21,7 +23,7 @@ the command CLIFF names, `git-cliff` by default.
 
 pick, version, changelogs and collect run the project's history alone and
 write nothing outside the checkout and PLAN, so the plan job holds no token
-that can write. propose and tag run no code of the project's."""
+that can write. fill, propose and tag run no code of the project's."""
 import base64
 import json
 import os
@@ -224,22 +226,28 @@ def runs_of(name: str, branch: str, event: str) -> list[dict]:
     return answer.get("workflow_runs", [])
 
 
+def label(sweep: tuple[str, str, list[str]], value: str) -> str:
+    """How a part of a sweep is named: its file, and its shard's value."""
+    name, given, _ = sweep
+    return f"{name}[{given}={value}]" if given else name
+
+
 def nights(sweep: tuple[str, str, list[str]], branch: str) -> dict[str, dict[str, dict]]:
-    """The newest run of each commit, for each part of a sweep: the
-    workflow's scheduled runs where one run sweeps it all, or for each
-    shard its runs on a schedule or by hand whose name says `<input>
-    <value>`, as its run-name gives them."""
+    """The newest run of each commit, for each part of a sweep, of its runs
+    on the default branch on a schedule or started by hand, which sweep
+    alike: every run where one run sweeps it all, or for each shard those
+    whose name says `<input> <value>`, as its run-name gives them."""
     name, given, shards = sweep
-    if not given:
-        return {name: newest(runs_of(name, branch, "schedule"), "head_sha")}
     runs = runs_of(name, branch, "schedule") + runs_of(name, branch, "workflow_dispatch")
+    if not given:
+        return {name: newest(runs, "head_sha")}
     said = re.compile(rf"(?<![\w-]){re.escape(given)} ([\w.-]+?)(?![\w.-])")
     parts: dict[str, list[dict]] = {value: [] for value in shards}
     for item in runs:
         found = said.search(item.get("display_title") or "")
         if found and found.group(1) in parts:
             parts[found.group(1)].append(item)
-    return {f"{name}[{given}={value}]": newest(items, "head_sha") for value, items in parts.items()}
+    return {label(sweep, value): newest(items, "head_sha") for value, items in parts.items()}
 
 
 def ended(item: dict) -> str:
@@ -289,6 +297,44 @@ def problems(sha: str, held: tuple[dict[str, dict[str, dict]], list[str] | None]
     if not found and pushes != []:
         found = push_problems(sha, pushes)
     return found
+
+
+def fill() -> None:
+    """Each sweep, or share of one, the head of the default branch lacks,
+    started on it by dispatch. A run started so runs on the branch's head,
+    so the head is the commit filled, once its push runs passed; a commit
+    behind it can never be. A part that ran and failed is not started
+    again, as it is red; one that was cancelled never ran, and is."""
+    name = repository()
+    branch = env("DEFAULT_BRANCH", "main")
+    head = api("GET", f"repos/{name}/branches/{branch}")["commit"]["sha"]
+    if not SHA.fullmatch(head):
+        raise Stop(f"{branch} names no head commit")
+    pushes = listed(env("PUSH_RUNS"), "all")
+    failed = push_problems(head, pushes) if pushes != [] else []
+    if failed:
+        print(f"train: {head[:12]}, the head of {branch}, is not green on push, so no sweep is started on it: "
+              f"{'; '.join(failed)}")
+        output(sha=head, filled="0")
+        return
+    named = sweeps(env("SWEEPS"))
+    if named is None:
+        named = [(file, "", []) for file in scheduled_at(head)]
+    started = 0
+    for sweep in named:
+        ran = nights(sweep, branch)
+        for value in sweep[2] or [""]:
+            part = label(sweep, value)
+            if head in ran[part] and ended(ran[part][head]) != "cancelled":
+                continue
+            file, given, _ = sweep
+            body = {"ref": branch, "inputs": {given: value}} if given else {"ref": branch}
+            api("POST", f"repos/{name}/actions/workflows/{file}/dispatches", body)
+            print(f"train: started {part} on {head[:12]}, the head of {branch}")
+            started += 1
+    if not started:
+        print(f"train: every sweep has run on {head[:12]}, the head of {branch}")
+    output(sha=head, filled=str(started))
 
 
 def pick() -> None:
@@ -673,7 +719,7 @@ def tag() -> None:
     output(tag=tag_name, sha=landed_sha)
 
 
-COMMANDS = {"pick": pick, "version": version, "changelogs": changelogs, "collect": collect, "propose": propose,
+COMMANDS = {"fill": fill, "pick": pick, "version": version, "changelogs": changelogs, "collect": collect, "propose": propose,
             "tag": tag}
 
 

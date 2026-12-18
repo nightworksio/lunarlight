@@ -7,12 +7,13 @@
 # `dry-run`; .docs/guides/release-train.md says how a project calls it.
 #
 # Each thing the train does is a job of its own, holding only the
-# permissions it uses: `plan` runs the project's own commands with a token
+# permissions it uses: `fill` starts the sweeps the head of the default
+# branch lacks, `plan` runs the project's own commands with a token
 # that reads, `propose` writes the release branch and the pull request and
 # runs nothing of the project's, and `tag` writes the tag and the release
 # and starts the release workflow. Which runs is told by the event: a
 # merged pull request from the release branch tags, and any other event
-# plans. The job that calls this workflow grants the three together.
+# fills and plans. The job that calls this workflow grants them together.
 #
 # A tag, a release or a pull request made with the run's own token starts
 # no workflow, so `tag` starts the release workflow by dispatch, and
@@ -43,6 +44,10 @@ on:
         description: Whether the train plans alone, says what it would propose, and writes nothing
         type: boolean
         default: false
+      fill:
+        description: Whether each sweep, or share of one, the head of the default branch lacks is started on it, a dry run's too
+        type: boolean
+        default: true
       sha:
         description: The commit the train leaves from, which must pass every gate; empty for the newest that does
         type: string
@@ -138,6 +143,9 @@ on:
       tagged:
         description: The tag the merged release pull request's commit was given
         value: ${{ jobs.tag.outputs.tag }}
+      filled:
+        description: How many sweeps, or shares of one, were started on the head of the default branch
+        value: ${{ jobs.fill.outputs.filled }}
 
 permissions:
   contents: read
@@ -273,6 +281,31 @@ jobs:
 
   # The release commit, on the release branch pointed at the gated commit,
   # and the release pull request, opened or brought up to date.
+  # Each sweep, or share of one, the head of the default branch lacks,
+  # started on it by dispatch, so a commit gathers every gate without a
+  # person. A dispatched run runs on the branch's head, so the head is the
+  # commit filled. It runs nothing of the project's, and its token may
+  # start workflows and read alone.
+  fill:
+    needs: kit
+    if: ${{ inputs.fill && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      filled: ${{ steps.fill.outputs.filled }}
+    steps:
+      - *kit
+      - id: fill
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SWEEPS: ${{ inputs.sweeps }}
+          PUSH_RUNS: ${{ inputs.push-runs }}
+        run: python3 "${KIT}/.github/scripts/kit-train.py" fill
+
   propose:
     needs: [kit, plan]
     if: ${{ !inputs.dry-run && needs.plan.outputs.version != '' }}

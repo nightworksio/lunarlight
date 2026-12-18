@@ -31,7 +31,10 @@ that calls it grants, whichever of them runs.
    `.github/scripts/kit-train.py`, and git-cliff is pinned in
    `.github/tools.json`. Lunarlight calls it from `train.yml`.
 
-2. **It has three jobs, one for each thing it may do.**
+2. **It has four jobs, one for each thing it may do.**
+   - `fill`, with `contents: read` and `actions: write`, starts each
+     sweep, or share of one, that the head of the default branch lacks.
+     It runs no code of the project's.
    - `plan`, with `contents: read` and `actions: read`, picks the commit,
      works out the version and writes the CHANGELOGs and the versions in a
      checkout. It runs the project's own commands, so it holds no write
@@ -45,7 +48,7 @@ that calls it grants, whichever of them runs.
      starts the release workflow.
 
    Which job runs is told by the event: a merged pull request from the
-   release branch tags, and any other event plans.
+   release branch tags, and any other event fills and plans.
 
 3. **Every answer of the owner is a default, and each is an input.**
 
@@ -54,6 +57,7 @@ that calls it grants, whichever of them runs.
    | the caller's `on:` | `workflow_dispatch` | when a train leaves; a `schedule` works as well |
    | `push-runs` | `all` | the push runs a commit must have passed: `all` that ran for it, a list of workflow files, or `none` |
    | `sweeps` | `scheduled` | the scheduled runs it must have passed: each workflow that has a `schedule`, a list, or `none`; `file[input=0..6]` is a sweep in shards |
+   | `fill` | `true` | whether the sweeps the head of the default branch lacks are started on it |
    | `version-rule` | `breaking-minor` | during 0.x a breaking change bumps the minor and anything else the patch; `semver`; or `cliff`, the project's own `[bump]` |
    | `first-version` | `0.1.0` | the first release's version, and the least one after tags made by hand |
    | `tag-prefix` | `v` | a tag is `<prefix>X.Y.Z` |
@@ -76,25 +80,39 @@ that calls it grants, whichever of them runs.
    are the workflow runs of event `push` whose head is the commit, read
    from `actions/runs?head_sha=`. With `all`, every one of them, the
    newest of each workflow, ended `success` or `skipped`, and at least one
-   ran. A sweep is green for a commit when its newest scheduled run on the
-   default branch whose head is that commit ended `success`. A run still
-   going is not green.
+   ran. A sweep is green for a commit when its newest run on the default
+   branch, on a schedule or started by hand, whose head is that commit
+   ended `success`. A run still going is not green. A sweep started by
+   hand must sweep as its scheduled run does, as ci, whole and fuzz do.
 
    A sweep too big for one night runs in shards, a share each night, and
    is named `whole.yml[day=0..6]`: the input that picks a share, and its
    values. It is green for a commit when, for every value, the newest run
    on the default branch, scheduled or started by hand, whose head is that
-   commit and whose run-name says `day <value>`, ended `success`. A share
-   a night has not run on the commit is started by hand on it.
+   commit and whose run-name says `day <value>`, ended `success`.
 
-5. **The commit is the newest green one.** Without a `sha`, the train
+5. **The head gathers its gates without a person.** A night sweeps
+   the head it finds, a share of a sharded sweep each night, so a commit
+   would rarely hold every gate. With `fill`, the train starts by
+   dispatch each sweep, or share, that the head of the default branch
+   lacks, once the head passed its push runs. A dispatched run runs on
+   the branch's head, so the head is the commit it fills.
+
+   A part that ran and failed is red, and is not started again; one that
+   was cancelled is. The caller runs the train on a schedule after its
+   sweeps start, in a dry run, so the head is filled each night;
+   Lunarlight's runs at 05:30 UTC. A sharded sweep lets its shares run at
+   once, as a share left waiting in one concurrency group is cancelled by
+   the next.
+
+6. **The commit is the newest green one.** Without a `sha`, the train
    walks the default branch's first parents from its head, the newest 100,
    and takes the first that is green in every gate. A commit is only ever
    one a push or a night ran on as it was; nothing is inferred from a
    commit before or after it. Where none is green, the train says which
    gate each candidate failed, and proposes nothing.
 
-6. **git-cliff works out the version, and writes each CHANGELOG.** The
+7. **git-cliff works out the version, and writes each CHANGELOG.** The
    last release is the newest tag `^<prefix>X.Y.Z$` reachable from the
    commit, so another tag, as `check-v` is, is never read as one. The
    version is git-cliff's `--bumped-version` over the commits since it,
@@ -105,7 +123,7 @@ that calls it grants, whichever of them runs.
    from it by `--from-context`, with only the commits that touched its
    directory.
 
-7. **The release pull request is one commit on the gated commit.** The
+8. **The release pull request is one commit on the gated commit.** The
    train points the branch at the gated commit and adds the release
    commit, `chore(release): <tag>`, through the GraphQL
    `createCommitOnBranch`, which GitHub signs. Its body names the gated
@@ -114,7 +132,7 @@ that calls it grants, whichever of them runs.
    To change the version, the train is started again with `version`, which
    rewrites the branch and the pull request.
 
-8. **A pull request lands by fast-forward, and that makes CI tag it.**
+9. **A pull request lands by fast-forward, and that makes CI tag it.**
    GitHub's rebase-merge writes every commit anew and drops its
    signature, which a ruleset that requires signed commits refuses. So a
    pull request's branch is rebased onto main and signed again by its
@@ -139,7 +157,7 @@ that calls it grants, whichever of them runs.
    `squash`, with the release commit's message for `rebase`, and two for
    `merge`.
 
-9. **The release workflow is started by dispatch.** The tag and the
+10. **The release workflow is started by dispatch.** The tag and the
    release are made with the run's `GITHUB_TOKEN`, so no `release`
    event follows them. The `tag` job dispatches `release-workflow` at the
    tag with the inputs `tag`, `registries` and `credentials`, which a
@@ -148,7 +166,7 @@ that calls it grants, whichever of them runs.
    OIDC asks. A project that publishes its releases by hand sets `tag` to
    `false`; its release workflow then runs on `release: published`.
 
-10. **Least privilege, and one token that can open a pull request.**
+11. **Least privilege, and one token that can open a pull request.**
     Each job asks only for what it uses, and the caller grants the union.
     A pull request opened with `GITHUB_TOKEN` starts none of its checks,
     so a ruleset that requires them would never let it merge. Given a
