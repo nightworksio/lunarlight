@@ -227,3 +227,98 @@ fn a_server_s_own_metadata_follows_its_name_in_the_order_given() {
     );
     assert_eq!(unnamed.to_json_with(&[]), unnamed.to_json());
 }
+
+#[test]
+fn a_document_written_sorted_sorts_every_object_the_metadata_s_included() {
+    let info = NodeInfo {
+        version: "2.1".to_owned(),
+        software: Software {
+            name: "relay".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            repository: None,
+            homepage: Some("https://relay.example".to_owned()),
+        },
+        protocols: vec!["activitypub".to_owned()],
+        open_registrations: Some(true),
+        usage: Usage {
+            users: Some(3),
+            active_half_year: Some(2),
+            active_month: Some(1),
+            local_posts: Some(9),
+        },
+        node_name: Some("Relay".to_owned()),
+    };
+    let metadata = [
+        ("zone", New::String("eu")),
+        (
+            "limits",
+            New::Object(vec![
+                ("posts", New::Number("1.50")),
+                ("bytes", New::Raw(r#"{"z": [{"b": 1, "a": 2}], "a": null}"#)),
+            ]),
+        ),
+        ("about", New::Array(vec![New::Bool(true), New::Null])),
+    ];
+    assert_eq!(
+        info.to_json_sorted_with(&metadata),
+        Ok(r#"{"metadata":{"about":[true,null],"limits":{"bytes":{"a":null,"z":[{"a":2,"b":1}]},"posts":1.5},"nodeName":"Relay","zone":"eu"},"openRegistrations":true,"protocols":["activitypub"],"services":{"inbound":[],"outbound":[]},"software":{"homepage":"https://relay.example","name":"relay","version":"1.0.0"},"usage":{"localPosts":9,"users":{"activeHalfyear":2,"activeMonth":1,"total":3}},"version":"2.1"}"#.to_owned())
+    );
+    // The order is the only change: it reads back as itself, and the
+    // schema's order is the one written where none is asked for.
+    let sorted = info.to_json_sorted_with(&[]).unwrap();
+    assert_eq!(
+        NodeInfo::read(sorted.as_bytes(), Limits::default()),
+        Ok(info.clone())
+    );
+    assert_ne!(sorted, info.to_json());
+    // No depth of metadata is too deep to write sorted.
+    let deep = format!("{}{{\"b\":1,\"a\":2}}{}", "[".repeat(300), "]".repeat(300));
+    let written = info
+        .to_json_sorted_with(&[("deep", New::Raw(&deep))])
+        .unwrap();
+    assert!(written.contains(r#"{"a":2,"b":1}"#), "{written}");
+}
+
+#[test]
+fn metadata_with_no_sorted_form_is_refused() {
+    let info = NodeInfo {
+        software: Software {
+            name: "x".to_owned(),
+            ..Software::default()
+        },
+        ..NodeInfo::default()
+    };
+    let twice = New::Object(vec![("a", New::Null), ("a", New::Bool(true))]);
+    for (value, kind) in [
+        (twice, "repeated"),
+        (New::Raw(r#"{"a": 1, "a": 2}"#), "repeated"),
+        (New::Number("1e400"), "shape"),
+        (New::Number("9007199254740993"), "shape"),
+        (New::Raw("{"), "not_json"),
+        (New::Number("01"), "not_json"),
+    ] {
+        assert_eq!(
+            info.to_json_sorted_with(&[("x", value)])
+                .map_err(|error| error.kind()),
+            Err(kind)
+        );
+    }
+    // A count no double holds is refused as a metadata number is, and one
+    // that a double holds is written.
+    for (posts, written) in [(9_007_199_254_740_993, None), (1 << 53, Some(()))] {
+        let counted = NodeInfo {
+            usage: Usage {
+                local_posts: Some(posts),
+                ..Usage::default()
+            },
+            ..info.clone()
+        };
+        assert_eq!(
+            counted
+                .to_json_sorted_with(&[])
+                .map(drop)
+                .map_err(|error| error.kind()),
+            written.ok_or("shape")
+        );
+    }
+}

@@ -7,7 +7,7 @@
 
 use lunarlight_http::media::JSON;
 use lunarlight_http::{Method, Request};
-use lunarlight_json::{New, Node, Value};
+use lunarlight_json::{Integers, New, Node, Options, Value, parse};
 use lunarlight_secret::SecretText;
 
 use crate::error::{Error, Kind};
@@ -334,6 +334,59 @@ impl NodeInfo {
         .compact()
     }
 
+    /// The document as [`to_json_with`](Self::to_json_with) writes it, with
+    /// the members of every object sorted by key, the metadata given and
+    /// the objects within it included: for a server whose document is
+    /// compared byte for byte with one a writer of sorted maps made.
+    ///
+    /// It is written as RFC 8785 writes a value, as
+    /// [`Document::canonical`](lunarlight_json::Document::canonical) does:
+    /// keys in the order of their UTF-16 code units, which is the order of
+    /// their bytes but for a key past U+FFFF against one from U+E000 to
+    /// U+FFFF, and every number as ECMAScript writes the double it reads
+    /// as, so a metadata number given as `1.50` is written `1.5`. A raw
+    /// value is read, and its objects sorted too.
+    ///
+    /// ```
+    /// use lunarlight_activitypub::nodeinfo::{NodeInfo, Software};
+    /// use lunarlight_json::New;
+    ///
+    /// let info = NodeInfo {
+    ///     version: "2.1".to_owned(),
+    ///     software: Software { name: "relay".to_owned(), ..Software::default() },
+    ///     node_name: Some("Relay".to_owned()),
+    ///     ..NodeInfo::default()
+    /// };
+    /// let limits = New::Object(vec![("posts", New::Number("5")), ("bytes", New::Number("1.50"))]);
+    /// let written = info.to_json_sorted_with(&[("limits", limits)]).unwrap();
+    /// assert!(written.starts_with(
+    ///     r#"{"metadata":{"limits":{"bytes":1.5,"posts":5},"nodeName":"Relay"},"openRegistrations""#
+    /// ));
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// A value of the metadata that has no form so written: [`Kind::Repeated`]
+    /// for an object in it with a key more than once, which RFC 8785 has
+    /// no order for and readers differ on; [`Kind::Shape`] for a number
+    /// past the largest double, or an integer that no double holds, as a
+    /// count past [`MOST_COUNT`](crate::MOST_COUNT) may be; and
+    /// [`Kind::NotJson`] for a raw value or a number that is not JSON.
+    pub fn to_json_sorted_with(&self, metadata: &[(&str, New<'_>)]) -> Result<String, Error> {
+        let written = self.to_json_with(metadata);
+        // The text is this document's own, and is read whole however long
+        // and deep its metadata makes it: neither reading nor writing it
+        // calls itself for each level, so no depth overflows the stack.
+        let options = Options::new().limits(
+            lunarlight_json::Limits::default()
+                .bytes(usize::MAX)
+                .depth(usize::MAX),
+        );
+        parse(&written, &options)
+            .and_then(|document| document.canonical(Integers::Exact))
+            .map_err(|error| unsorted(error.reason()))
+    }
+
     /// Its `nodeName`, where it has one, and then each of `metadata` whose
     /// name is not one of those before it.
     fn metadata<'v>(&'v self, metadata: &[(&'v str, New<'v>)]) -> Vec<(&'v str, New<'v>)> {
@@ -350,6 +403,17 @@ impl NodeInfo {
         }
         written
     }
+}
+
+/// Why a document could not be written sorted, by why `lunarlight-json`
+/// gave it no canonical form.
+fn unsorted(kind: lunarlight_json::Kind) -> Error {
+    match kind {
+        lunarlight_json::Kind::Repeated => Kind::Repeated,
+        lunarlight_json::Kind::Overflow | lunarlight_json::Kind::Inexact => Kind::Shape,
+        _ => Kind::NotJson,
+    }
+    .into()
 }
 
 /// The strings `node`, a list, holds.

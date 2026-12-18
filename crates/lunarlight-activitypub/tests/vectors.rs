@@ -60,6 +60,11 @@
 //!   written back in schema 2.1, and may have `metadata`, a list of
 //!   `[name, value]` the server's own metadata is written with, each value
 //!   any JSON. `expect` is `{ "ok": <the JSON text written> }`.
+//! - `nodeinfo/ordered/…`: `input` is `{ "body", "order", "metadata" }`,
+//!   a document read and written back in schema 2.1 in `order`, `schema`
+//!   or `sorted`, with `metadata`, a list of `[name, text]`, each text a
+//!   value written as JSON already, written in as it is or, sorted, read
+//!   and sorted. `expect` is `{ "ok": <the JSON text written> }`.
 //! - `nodeinfo/links/…`: `input` is `{ "href" }`. `expect` is `{ "ok":
 //!   <the discovery document written> }`.
 //! - `outbox/deliver/…`: `body` delivered to `inbox` by `agent`, signed
@@ -184,6 +189,14 @@ mod runner {
         rules: Ruled,
         #[serde(default)]
         metadata: Vec<(String, Json)>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Ordered {
+        body: String,
+        order: String,
+        metadata: Vec<(String, String)>,
     }
 
     #[derive(Deserialize)]
@@ -437,6 +450,20 @@ mod runner {
         if case.split('/').nth(1) == Some("links") {
             let input: Linked = serde_json::from_value(input).unwrap();
             return Ok(json!(nodeinfo::links(&input.href)));
+        }
+        if case.split('/').nth(1) == Some("ordered") {
+            let input: Ordered = serde_json::from_value(input).unwrap();
+            let metadata: Vec<(&str, New<'_>)> = input
+                .metadata
+                .iter()
+                .map(|(name, text)| (name.as_str(), New::Raw(text)))
+                .collect();
+            let info = NodeInfo::read(input.body.as_bytes(), Limits::default())?;
+            return match input.order.as_str() {
+                "schema" => Ok(json!(info.to_json_with(&metadata))),
+                "sorted" => Ok(json!(info.to_json_sorted_with(&metadata)?)),
+                other => panic!("{case}: no such order as {other}"),
+            };
         }
         let input: Bodied = serde_json::from_value(input).unwrap();
         match case.split('/').nth(1) {
