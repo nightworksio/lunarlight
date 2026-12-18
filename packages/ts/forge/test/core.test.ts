@@ -126,6 +126,34 @@ describe('a listing asked again by its validators', () => {
         ).toEqual([['v2', 'v1', 'v4', 'v3', 'v0'], true, ['"6"', '"5"', '"7"']]);
     });
 
+    test('a third page that changed has the two before it read again, each once', () => {
+        const releases = Api.github().limits(new Limits().page(2)).repository('a/b').releases();
+        const known = ['"1"', '"2"', '"3"'].map((etag) => new Validators(etag));
+        const ran = driven(
+            releases.relisted(known),
+            [
+                UNCHANGED,
+                UNCHANGED,
+                released('"7"', 'v2', 'v1'),
+                released('"5"', 'v6', 'v5'),
+                released('"6"', 'v4', 'v3'),
+                released('"8"', 'v0'),
+            ][Symbol.iterator](),
+        );
+        expect(ran.sent.map((request) => request.url.expose().split('?')[1])).toEqual([
+            'per_page=2',
+            'per_page=2&page=2',
+            'per_page=2&page=3',
+            'per_page=2',
+            'per_page=2&page=2',
+            'per_page=2&page=4',
+        ]);
+        const found = (ran.came as { readonly found: Relisted<Release> }).found;
+        expect(
+            found === 'unchanged' ? found : found.listed.items().map((one) => one.tag()),
+        ).toEqual(['v6', 'v5', 'v4', 'v3', 'v2', 'v1', 'v0']);
+    });
+
     test('a page that is not full, or is the last, ends it whole within its items', () => {
         const three = new Limits().page(3);
         const both = released('"2"', 'v2', 'v1');

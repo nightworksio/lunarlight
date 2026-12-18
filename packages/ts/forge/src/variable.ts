@@ -51,10 +51,8 @@ export class Making extends Acting {
      * @throws {ForgeError} `conflict` where it is there, and as `Acting` throws otherwise
      */
     override answer(response: HttpResponse): Step<undefined> {
-        const taken =
-            this.#forge === 'gitlab' &&
-            response.status === 400 &&
-            (saidIn(response)?.includes(TAKEN) ?? false);
+        // What is written refuses GitLab's `400` alone as a conflict, whatever else says it.
+        const taken = this.#forge === 'gitlab' && (saidIn(response)?.includes(TAKEN) ?? false);
         if (response.status === 409 || taken) {
             written(this.#forge, response);
         }
