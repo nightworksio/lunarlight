@@ -58,10 +58,12 @@ pub(super) fn resolved(body: &[String], marks: &Marks<'_, '_>) -> Vec<String> {
             let on_self = (back(1) == Some(".") && back(2) == Some("self"))
                 || (back(1) == Some(":") && back(3) == Some("Self"));
             // `owner::name`, where the file has a function of that path.
-            let owned = (back(1) == Some(":") && back(2) == Some(":"))
-                .then(|| back(3))
-                .flatten()
-                .and_then(|owner| marks.named.get(format!("{owner}::{token}").as_str()));
+            let owned = match (back(3), back(2), back(1)) {
+                (Some(owner), Some(":"), Some(":")) => {
+                    marks.named.get(format!("{owner}::{token}").as_str())
+                }
+                _ => None,
+            };
             let mark = match body.get(at + 1).map(String::as_str) {
                 Some("(") if on_self => marks.methods.get(token.as_str()),
                 Some("(") if owned.is_some() => owned,
