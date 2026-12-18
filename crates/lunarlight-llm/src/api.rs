@@ -154,6 +154,10 @@ impl Provider {
     }
 }
 
+// `Provider::named`, the provider whose name a caller or a file wrote, and
+// `Provider::nearest`, the one a misspelt name most likely meant.
+lunarlight_named::named!(Provider);
+
 /// How a chat-completions server, or a model Workers AI runs, is asked to
 /// hold the answer to the schema.
 ///
@@ -220,6 +224,10 @@ impl ChatFormat {
         matches!(self, Self::JsonSchema | Self::SchemaAlone)
     }
 }
+
+// `ChatFormat::named`, the format whose name a caller or a file wrote, and
+// `ChatFormat::nearest`, the one a misspelt name most likely meant.
+lunarlight_named::named!(ChatFormat);
 
 /// How much of an answer is read, and how much of what was said an error
 /// quotes.

@@ -68,6 +68,10 @@ impl QuestionType {
     }
 }
 
+// `QuestionType::named`, the kind whose name a caller or a file wrote, and
+// `QuestionType::nearest`, the one a misspelt name most likely meant.
+lunarlight_named::named!(QuestionType);
+
 /// One question: its kind, its instructions, and what its options or
 /// levels mean.
 ///

@@ -51,6 +51,30 @@ fn a_public_api_is_at_its_provider_s_base() {
 }
 
 #[test]
+fn a_provider_and_a_format_are_found_by_their_names_alone() {
+    for provider in Provider::ALL {
+        assert_eq!(Provider::named(provider.name()), Some(provider));
+    }
+    for format in ChatFormat::ALL {
+        assert_eq!(ChatFormat::named(format.name()), Some(format));
+    }
+    for other in ["", "Chat", "openai ", "workers_ai", "workersai"] {
+        assert_eq!(Provider::named(other), None, "{other:?}");
+    }
+    for other in ["", "JSON_SCHEMA", "json-schema", "json_schema ", "schema"] {
+        assert_eq!(ChatFormat::named(other), None, "{other:?}");
+    }
+    assert_eq!(Provider::nearest("workers_ai"), Some(Provider::WorkersAi));
+    assert_eq!(Provider::nearest("open-ai"), Some(Provider::OpenAi));
+    assert_eq!(
+        ChatFormat::nearest("json-schema"),
+        Some(ChatFormat::JsonSchema)
+    );
+    assert_eq!(ChatFormat::nearest("Told"), Some(ChatFormat::Told));
+    assert_eq!(ChatFormat::nearest("xml"), None);
+}
+
+#[test]
 fn a_model_a_host_runs_has_no_base_and_takes_no_url_or_key() {
     for (api, provider) in [
         (Api::workers_ai(), Provider::WorkersAi),

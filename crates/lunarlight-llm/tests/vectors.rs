@@ -159,20 +159,14 @@ mod runner {
     }
 
     fn image(kind: &str, base64: &str) -> Image {
-        let kind = ImageType::ALL
-            .into_iter()
-            .find(|known| known.name() == kind)
-            .unwrap();
+        let kind = ImageType::named(kind).unwrap();
         Image::new(kind, STANDARD.decode(base64).unwrap())
     }
 
     fn questions(polled: Polled) -> Questions {
         let mut questions = Questions::new(polled.model, polled.state);
         for posed in polled.questions {
-            let kind = QuestionType::ALL
-                .into_iter()
-                .find(|known| known.name() == posed.kind)
-                .unwrap();
+            let kind = QuestionType::named(&posed.kind).unwrap();
             let mut question = match kind {
                 QuestionType::Noul => Question::noul(posed.instructions),
                 QuestionType::Choice => Question::choice(posed.instructions),
@@ -305,10 +299,7 @@ mod runner {
 
     fn api(input: &Input) -> Result<Api, Error> {
         let provider = input.provider.as_deref().unwrap();
-        let provider = Provider::ALL
-            .into_iter()
-            .find(|known| known.name() == provider)
-            .unwrap();
+        let provider = Provider::named(provider).unwrap();
         let mut api = match provider {
             Provider::Anthropic => Api::anthropic(),
             Provider::OpenAi => Api::openai(),
@@ -349,10 +340,7 @@ mod runner {
             api = api.key_header(header);
         }
         if let Some(format) = &input.chat_format {
-            let format = ChatFormat::ALL
-                .into_iter()
-                .find(|known| known.name() == format)
-                .unwrap();
+            let format = ChatFormat::named(format).unwrap();
             api = api.chat_format(format);
         }
         if let Some(told) = &input.schema_told {

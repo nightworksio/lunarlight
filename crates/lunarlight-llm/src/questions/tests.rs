@@ -27,6 +27,11 @@ fn every_kind_is_named_as_typesafe_names_it() {
     ];
     let kinds: Vec<QuestionType> = made.iter().map(Question::kind).collect();
     assert_eq!(kinds, QuestionType::ALL);
+    for kind in QuestionType::ALL {
+        assert_eq!(QuestionType::named(kind.name()), Some(kind));
+    }
+    assert_eq!(QuestionType::named("Box"), None);
+    assert_eq!(QuestionType::nearest("Box"), Some(QuestionType::Box));
 }
 
 #[test]

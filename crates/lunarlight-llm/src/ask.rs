@@ -88,6 +88,10 @@ impl ImageType {
     }
 }
 
+// `ImageType::named`, the kind whose name a caller or a file wrote, and
+// `ImageType::nearest`, the one a misspelt name most likely meant.
+lunarlight_named::named!(ImageType);
+
 /// An image a message carries, by its bytes.
 ///
 /// Its `Debug` shows its kind and its length alone: a screenshot may hold

@@ -254,6 +254,11 @@ fn an_image_is_written_each_provider_s_way() {
     );
     let names: Vec<&str> = ImageType::ALL.iter().map(|kind| kind.name()).collect();
     assert_eq!(names, ["png", "jpeg", "gif", "webp"]);
+    for kind in ImageType::ALL {
+        assert_eq!(ImageType::named(kind.name()), Some(kind));
+    }
+    assert_eq!(ImageType::named("image/png"), None);
+    assert_eq!(ImageType::nearest("jpg"), Some(ImageType::Jpeg));
 }
 
 #[test]

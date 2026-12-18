@@ -25,6 +25,9 @@ lunarlight-http.workspace = true
 # by its JSON Pointer; and the shape a provider writes is read from it with
 # each struct from an object alone.
 lunarlight-json = { workspace = true, features = ["serde"] }
+# A provider and a chat format are found again by the name each is written
+# as, the same way every closed set is.
+lunarlight-named.workspace = true
 # The plumbing of the port a model a host runs is asked through.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
