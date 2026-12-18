@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-close-with-a-code",
+  "input": {
+    "side": "server",
+    "hex": "880203e8"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "close": 1000
+        }
+      ],
+      "fault": null
+    }
+  }
+}

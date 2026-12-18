@@ -1,0 +1,13 @@
+{
+  "component": "socket",
+  "case": "close/the-largest",
+  "input": {
+    "code": 65535
+  },
+  "expect": {
+    "ok": {
+      "sendable": false,
+      "payload": ""
+    }
+  }
+}

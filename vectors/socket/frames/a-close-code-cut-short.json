@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-close-code-cut-short",
+  "input": {
+    "side": "server",
+    "hex": "880103"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a close's code is cut short"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-pong-with-a-payload",
+  "input": {
+    "side": "server",
+    "hex": "8a0101"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "pong": null
+        }
+      ],
+      "fault": null
+    }
+  }
+}

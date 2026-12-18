@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-continuation-of-nothing",
+  "input": {
+    "side": "server",
+    "hex": "8000"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a frame goes on with a message that was never begun"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-close-with-a-reason",
+  "input": {
+    "side": "server",
+    "hex": "880403e86f6b"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "close": 1000
+        }
+      ],
+      "fault": null
+    }
+  }
+}

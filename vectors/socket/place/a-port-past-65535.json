@@ -1,0 +1,10 @@
+{
+  "component": "socket",
+  "case": "place/a-port-past-65535",
+  "input": {
+    "url": "ws://example.com:65536/"
+  },
+  "expect": {
+    "error": "port"
+  }
+}

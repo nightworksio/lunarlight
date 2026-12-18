@@ -1,0 +1,17 @@
+{
+  "component": "socket",
+  "case": "place/a-scheme-in-capitals",
+  "input": {
+    "url": "WSS://example.com/"
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "host": "example.com",
+      "port": 443,
+      "authority": "example.com",
+      "target": "/",
+      "web": "https://example.com/"
+    }
+  }
+}

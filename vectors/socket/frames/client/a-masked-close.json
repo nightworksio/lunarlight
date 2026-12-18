@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/client/a-masked-close",
+  "input": {
+    "side": "client",
+    "hex": "88820102030402ea"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "close": 1000
+        }
+      ],
+      "fault": null
+    }
+  }
+}

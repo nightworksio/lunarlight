@@ -1,0 +1,13 @@
+{
+  "component": "socket",
+  "case": "close/zero",
+  "input": {
+    "code": 0
+  },
+  "expect": {
+    "ok": {
+      "sendable": false,
+      "payload": ""
+    }
+  }
+}

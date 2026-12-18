@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-length-in-two-bytes",
+  "input": {
+    "side": "server",
+    "hex": "827e007eabababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "binary": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

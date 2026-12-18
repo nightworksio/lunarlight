@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "dial/a-name-over-tls",
+  "input": {
+    "host": "smtp.example.com",
+    "port": 465,
+    "tls": true
+  },
+  "expect": {
+    "ok": {
+      "host": "smtp.example.com",
+      "port": 465,
+      "address": null,
+      "secured": true,
+      "place": "smtp.example.com:465"
+    }
+  }
+}

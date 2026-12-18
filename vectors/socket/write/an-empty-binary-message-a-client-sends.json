@@ -1,0 +1,12 @@
+{
+  "component": "socket",
+  "case": "write/an-empty-binary-message-a-client-sends",
+  "input": {
+    "opcode": "binary",
+    "payload": "",
+    "key": "01020304"
+  },
+  "expect": {
+    "ok": "828001020304"
+  }
+}

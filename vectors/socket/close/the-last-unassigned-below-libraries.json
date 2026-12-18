@@ -1,0 +1,13 @@
+{
+  "component": "socket",
+  "case": "close/the-last-unassigned-below-libraries",
+  "input": {
+    "code": 2999
+  },
+  "expect": {
+    "ok": {
+      "sendable": false,
+      "payload": ""
+    }
+  }
+}

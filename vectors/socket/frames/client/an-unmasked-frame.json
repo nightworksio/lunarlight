@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/client/an-unmasked-frame",
+  "input": {
+    "side": "client",
+    "hex": "81026869"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a frame from the client is not masked"
+      }
+    }
+  }
+}

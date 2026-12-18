@@ -1,0 +1,11 @@
+{
+  "component": "socket",
+  "case": "at-web/a-web-url-with-a-user",
+  "input": {
+    "url": "wss://example.com/",
+    "web": "https://user@example.net/"
+  },
+  "expect": {
+    "error": "user"
+  }
+}

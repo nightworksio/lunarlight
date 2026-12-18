@@ -1,0 +1,17 @@
+{
+  "component": "socket",
+  "case": "place/a-secured-url-with-a-path-and-query",
+  "input": {
+    "url": "wss://example.com/chat?room=1#top"
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "host": "example.com",
+      "port": 443,
+      "authority": "example.com",
+      "target": "/chat?room=1",
+      "web": "https://example.com/chat?room=1#top"
+    }
+  }
+}

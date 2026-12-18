@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "dial/a-name-in-the-clear",
+  "input": {
+    "host": "smtp.example.com",
+    "port": 587,
+    "tls": false
+  },
+  "expect": {
+    "ok": {
+      "host": "smtp.example.com",
+      "port": 587,
+      "address": null,
+      "secured": false,
+      "place": "smtp.example.com:587"
+    }
+  }
+}

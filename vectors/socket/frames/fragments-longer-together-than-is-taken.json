@@ -1,0 +1,19 @@
+{
+  "component": "socket",
+  "case": "frames/fragments-longer-together-than-is-taken",
+  "input": {
+    "side": "server",
+    "most": 4,
+    "hex": "020361626380026465"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "too_long",
+        "code": 1009,
+        "why": null
+      }
+    }
+  }
+}

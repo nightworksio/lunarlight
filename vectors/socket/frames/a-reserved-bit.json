@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-reserved-bit",
+  "input": {
+    "side": "server",
+    "hex": "c100"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a frame has a bit set that no extension agreed on"
+      }
+    }
+  }
+}

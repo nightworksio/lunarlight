@@ -1,0 +1,13 @@
+{
+  "component": "socket",
+  "case": "close/a-tls-handshake-failure",
+  "input": {
+    "code": 1015
+  },
+  "expect": {
+    "ok": {
+      "sendable": false,
+      "payload": ""
+    }
+  }
+}

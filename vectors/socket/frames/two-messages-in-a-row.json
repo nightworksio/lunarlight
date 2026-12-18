@@ -1,0 +1,21 @@
+{
+  "component": "socket",
+  "case": "frames/two-messages-in-a-row",
+  "input": {
+    "side": "server",
+    "hex": "810161820102"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "text": "a"
+        },
+        {
+          "binary": "02"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

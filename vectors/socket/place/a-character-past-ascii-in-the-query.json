@@ -1,0 +1,10 @@
+{
+  "component": "socket",
+  "case": "place/a-character-past-ascii-in-the-query",
+  "input": {
+    "url": "ws://example.com/?q=\u00e9"
+  },
+  "expect": {
+    "error": "target"
+  }
+}

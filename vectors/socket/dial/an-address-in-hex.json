@@ -1,0 +1,12 @@
+{
+  "component": "socket",
+  "case": "dial/an-address-in-hex",
+  "input": {
+    "host": "0x7f000001",
+    "port": 25,
+    "tls": false
+  },
+  "expect": {
+    "error": "host"
+  }
+}

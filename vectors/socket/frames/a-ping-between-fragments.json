@@ -1,0 +1,21 @@
+{
+  "component": "socket",
+  "case": "frames/a-ping-between-fragments",
+  "input": {
+    "side": "server",
+    "hex": "01016189026f6b800162"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "ping": "6f6b"
+        },
+        {
+          "text": "ab"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

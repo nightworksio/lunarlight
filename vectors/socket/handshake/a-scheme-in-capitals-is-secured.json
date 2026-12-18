@@ -1,0 +1,25 @@
+{
+  "component": "socket",
+  "case": "handshake/a-scheme-in-capitals-is-secured",
+  "input": {
+    "url": "WSS://example.com/",
+    "url_secret": false,
+    "headers": [
+      {
+        "name": "Authorization",
+        "value": "Bearer tok-4f9a",
+        "secret": true
+      }
+    ],
+    "protocols": [],
+    "cleartext": false
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "holds_secret": true,
+      "exposes_secret": false,
+      "unsendable": null
+    }
+  }
+}

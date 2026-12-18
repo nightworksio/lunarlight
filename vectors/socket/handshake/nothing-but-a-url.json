@@ -1,0 +1,19 @@
+{
+  "component": "socket",
+  "case": "handshake/nothing-but-a-url",
+  "input": {
+    "url": "wss://example.com/",
+    "url_secret": false,
+    "headers": [],
+    "protocols": [],
+    "cleartext": false
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "holds_secret": false,
+      "exposes_secret": false,
+      "unsendable": null
+    }
+  }
+}

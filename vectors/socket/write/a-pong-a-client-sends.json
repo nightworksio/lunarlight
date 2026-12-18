@@ -1,0 +1,12 @@
+{
+  "component": "socket",
+  "case": "write/a-pong-a-client-sends",
+  "input": {
+    "opcode": "pong",
+    "payload": "",
+    "key": "01020304"
+  },
+  "expect": {
+    "ok": "8a8001020304"
+  }
+}

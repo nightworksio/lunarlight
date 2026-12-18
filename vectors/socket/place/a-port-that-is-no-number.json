@@ -1,0 +1,10 @@
+{
+  "component": "socket",
+  "case": "place/a-port-that-is-no-number",
+  "input": {
+    "url": "ws://example.com:http/"
+  },
+  "expect": {
+    "error": "port"
+  }
+}

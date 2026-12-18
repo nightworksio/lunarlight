@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/nothing-is-read-after-a-close",
+  "input": {
+    "side": "server",
+    "hex": "880203e8810161"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "close": 1000
+        }
+      ],
+      "fault": null
+    }
+  }
+}

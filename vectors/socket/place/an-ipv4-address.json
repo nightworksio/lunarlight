@@ -1,0 +1,17 @@
+{
+  "component": "socket",
+  "case": "place/an-ipv4-address",
+  "input": {
+    "url": "ws://192.0.2.7/"
+  },
+  "expect": {
+    "ok": {
+      "secured": false,
+      "host": "192.0.2.7",
+      "port": 80,
+      "authority": "192.0.2.7",
+      "target": "/",
+      "web": "http://192.0.2.7/"
+    }
+  }
+}

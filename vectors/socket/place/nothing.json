@@ -1,0 +1,10 @@
+{
+  "component": "socket",
+  "case": "place/nothing",
+  "input": {
+    "url": ""
+  },
+  "expect": {
+    "error": "scheme"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "socket",
+  "case": "frames/nothing-is-read-after-a-fault",
+  "input": {
+    "side": "server",
+    "hex": "810161c100810162"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "text": "a"
+        }
+      ],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a frame has a bit set that no extension agreed on"
+      }
+    }
+  }
+}

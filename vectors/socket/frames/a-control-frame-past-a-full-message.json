@@ -1,0 +1,22 @@
+{
+  "component": "socket",
+  "case": "frames/a-control-frame-past-a-full-message",
+  "input": {
+    "side": "server",
+    "most": 2,
+    "hex": "89030102038202abcd"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "ping": "010203"
+        },
+        {
+          "binary": "abcd"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

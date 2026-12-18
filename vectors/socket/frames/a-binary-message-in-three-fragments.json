@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-binary-message-in-three-fragments",
+  "input": {
+    "side": "server",
+    "hex": "020101000102800103"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "binary": "010203"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

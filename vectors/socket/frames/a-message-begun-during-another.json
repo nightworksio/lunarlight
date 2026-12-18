@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-message-begun-during-another",
+  "input": {
+    "side": "server",
+    "hex": "010161810162"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a message is begun before the one going on has ended"
+      }
+    }
+  }
+}

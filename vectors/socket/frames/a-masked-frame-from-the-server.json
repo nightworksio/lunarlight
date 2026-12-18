@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-masked-frame-from-the-server",
+  "input": {
+    "side": "server",
+    "hex": "818201020304696b"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a frame from the server is masked"
+      }
+    }
+  }
+}

@@ -67,6 +67,8 @@ mod port;
 #[cfg(feature = "problem")]
 mod problem;
 mod received;
+#[cfg(test)]
+mod tables;
 
 pub use dial::{Dial, NotADial};
 pub use guard::Guarded;

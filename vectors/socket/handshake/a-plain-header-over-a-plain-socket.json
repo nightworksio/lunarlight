@@ -1,0 +1,25 @@
+{
+  "component": "socket",
+  "case": "handshake/a-plain-header-over-a-plain-socket",
+  "input": {
+    "url": "ws://example.com/",
+    "url_secret": false,
+    "headers": [
+      {
+        "name": "X-Client",
+        "value": "lunarlight",
+        "secret": false
+      }
+    ],
+    "protocols": [],
+    "cleartext": false
+  },
+  "expect": {
+    "ok": {
+      "secured": false,
+      "holds_secret": false,
+      "exposes_secret": false,
+      "unsendable": null
+    }
+  }
+}

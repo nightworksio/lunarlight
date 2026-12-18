@@ -1,0 +1,10 @@
+{
+  "component": "socket",
+  "case": "place/a-web-url",
+  "input": {
+    "url": "https://example.com/"
+  },
+  "expect": {
+    "error": "scheme"
+  }
+}

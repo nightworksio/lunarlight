@@ -1,0 +1,19 @@
+{
+  "component": "socket",
+  "case": "frames/a-message-as-long-as-is-taken",
+  "input": {
+    "side": "server",
+    "most": 4,
+    "hex": "820401020304"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "binary": "01020304"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

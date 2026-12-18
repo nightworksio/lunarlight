@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "dial/the-highest-port",
+  "input": {
+    "host": "example.com",
+    "port": 65535,
+    "tls": true
+  },
+  "expect": {
+    "ok": {
+      "host": "example.com",
+      "port": 65535,
+      "address": null,
+      "secured": true,
+      "place": "example.com:65535"
+    }
+  }
+}

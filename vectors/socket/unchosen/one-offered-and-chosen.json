@@ -1,0 +1,16 @@
+{
+  "component": "socket",
+  "case": "unchosen/one-offered-and-chosen",
+  "input": {
+    "offered": [
+      "chat.v2",
+      "chat"
+    ],
+    "chosen": [
+      "chat"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

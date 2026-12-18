@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-length-with-its-highest-bit-set",
+  "input": {
+    "side": "server",
+    "hex": "827f8000000000000000"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a frame's length has its highest bit set"
+      }
+    }
+  }
+}

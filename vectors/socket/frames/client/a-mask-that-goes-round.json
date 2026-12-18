@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/client/a-mask-that-goes-round",
+  "input": {
+    "side": "client",
+    "hex": "818601020304606060606464"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "text": "abcdef"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

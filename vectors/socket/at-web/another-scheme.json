@@ -1,0 +1,11 @@
+{
+  "component": "socket",
+  "case": "at-web/another-scheme",
+  "input": {
+    "url": "wss://example.com/",
+    "web": "ftp://example.net/"
+  },
+  "expect": {
+    "error": "scheme"
+  }
+}

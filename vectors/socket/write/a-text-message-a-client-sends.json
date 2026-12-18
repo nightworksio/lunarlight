@@ -1,0 +1,12 @@
+{
+  "component": "socket",
+  "case": "write/a-text-message-a-client-sends",
+  "input": {
+    "opcode": "text",
+    "payload": "6869",
+    "key": "01020304"
+  },
+  "expect": {
+    "ok": "818201020304696b"
+  }
+}

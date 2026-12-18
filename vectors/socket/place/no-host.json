@@ -1,0 +1,10 @@
+{
+  "component": "socket",
+  "case": "place/no-host",
+  "input": {
+    "url": "ws:///chat"
+  },
+  "expect": {
+    "error": "host"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "socket",
+  "case": "handshake/a-header-value-with-a-line-break",
+  "input": {
+    "url": "wss://example.com/",
+    "url_secret": false,
+    "headers": [
+      {
+        "name": "X-Client",
+        "value": "a\r\nInjected: b",
+        "secret": false
+      }
+    ],
+    "protocols": [],
+    "cleartext": false
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "holds_secret": false,
+      "exposes_secret": false,
+      "unsendable": "a header cannot be sent: a header's value is ASCII, with no control byte but a tab and no white space at either end, at byte 1"
+    }
+  }
+}

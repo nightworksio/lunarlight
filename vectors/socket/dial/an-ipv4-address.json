@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "dial/an-ipv4-address",
+  "input": {
+    "host": "192.0.2.7",
+    "port": 25,
+    "tls": false
+  },
+  "expect": {
+    "ok": {
+      "host": "192.0.2.7",
+      "port": 25,
+      "address": "192.0.2.7",
+      "secured": false,
+      "place": "192.0.2.7:25"
+    }
+  }
+}

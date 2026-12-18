@@ -27,5 +27,12 @@ lunarlight-secret.workspace = true
 # What a WebSocket's frames held is wiped when they are done with.
 zeroize.workspace = true
 
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once, its bytes
+# written as hex; and the constants the twins read, kept in `tables.json`.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
 [lints]
 workspace = true

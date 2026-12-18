@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-control-frame-in-fragments",
+  "input": {
+    "side": "server",
+    "hex": "0900"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a control frame is cut into fragments"
+      }
+    }
+  }
+}

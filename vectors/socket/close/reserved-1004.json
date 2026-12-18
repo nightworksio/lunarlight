@@ -1,0 +1,13 @@
+{
+  "component": "socket",
+  "case": "close/reserved-1004",
+  "input": {
+    "code": 1004
+  },
+  "expect": {
+    "ok": {
+      "sendable": false,
+      "payload": ""
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "socket",
+  "case": "handshake/a-header-name-with-a-space",
+  "input": {
+    "url": "wss://example.com/",
+    "url_secret": false,
+    "headers": [
+      {
+        "name": "X Client",
+        "value": "a",
+        "secret": false
+      }
+    ],
+    "protocols": [],
+    "cleartext": false
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "holds_secret": false,
+      "exposes_secret": false,
+      "unsendable": "a header cannot be sent: a header's name is a token of RFC 9110, at byte 1"
+    }
+  }
+}

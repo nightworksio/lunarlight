@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-text-message-whole",
+  "input": {
+    "side": "server",
+    "hex": "81026869"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "text": "hi"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

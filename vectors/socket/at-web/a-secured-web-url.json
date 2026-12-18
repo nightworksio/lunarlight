@@ -1,0 +1,11 @@
+{
+  "component": "socket",
+  "case": "at-web/a-secured-web-url",
+  "input": {
+    "url": "ws://example.com/",
+    "web": "https://example.net/chat?t=1"
+  },
+  "expect": {
+    "ok": "wss://example.net/chat?t=1"
+  }
+}

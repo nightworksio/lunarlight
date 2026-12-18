@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/client/fragments-each-masked-with-its-own-key",
+  "input": {
+    "side": "client",
+    "hex": "018201020304696780830a0b0c0d666763"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "text": "hello"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

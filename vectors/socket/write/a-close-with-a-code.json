@@ -1,0 +1,12 @@
+{
+  "component": "socket",
+  "case": "write/a-close-with-a-code",
+  "input": {
+    "opcode": "close",
+    "payload": "03e8",
+    "key": "01020304"
+  },
+  "expect": {
+    "ok": "88820102030402ea"
+  }
+}

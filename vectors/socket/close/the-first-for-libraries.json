@@ -1,0 +1,13 @@
+{
+  "component": "socket",
+  "case": "close/the-first-for-libraries",
+  "input": {
+    "code": 3000
+  },
+  "expect": {
+    "ok": {
+      "sendable": true,
+      "payload": "0bb8"
+    }
+  }
+}

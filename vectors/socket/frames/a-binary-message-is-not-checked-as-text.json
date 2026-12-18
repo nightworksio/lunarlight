@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-binary-message-is-not-checked-as-text",
+  "input": {
+    "side": "server",
+    "hex": "8202c328"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "binary": "c328"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

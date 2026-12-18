@@ -1,0 +1,17 @@
+{
+  "component": "socket",
+  "case": "place/a-fragment-is-never-sent",
+  "input": {
+    "url": "ws://example.com#only"
+  },
+  "expect": {
+    "ok": {
+      "secured": false,
+      "host": "example.com",
+      "port": 80,
+      "authority": "example.com",
+      "target": "/",
+      "web": "http://example.com#only"
+    }
+  }
+}

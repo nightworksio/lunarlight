@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/client/an-empty-binary-message",
+  "input": {
+    "side": "client",
+    "hex": "828001020304"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "binary": ""
+        }
+      ],
+      "fault": null
+    }
+  }
+}

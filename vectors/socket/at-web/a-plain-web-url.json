@@ -1,0 +1,11 @@
+{
+  "component": "socket",
+  "case": "at-web/a-plain-web-url",
+  "input": {
+    "url": "wss://example.com/",
+    "web": "http://192.0.2.7:8080/"
+  },
+  "expect": {
+    "ok": "ws://192.0.2.7:8080/"
+  }
+}

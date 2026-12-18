@@ -1,0 +1,13 @@
+{
+  "component": "socket",
+  "case": "close/abnormal-closure",
+  "input": {
+    "code": 1006
+  },
+  "expect": {
+    "ok": {
+      "sendable": false,
+      "payload": ""
+    }
+  }
+}

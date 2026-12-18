@@ -1,0 +1,10 @@
+{
+  "component": "socket",
+  "case": "place/a-space-in-the-path",
+  "input": {
+    "url": "ws://example.com/a b"
+  },
+  "expect": {
+    "error": "target"
+  }
+}

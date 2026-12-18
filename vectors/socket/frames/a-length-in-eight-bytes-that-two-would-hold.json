@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-length-in-eight-bytes-that-two-would-hold",
+  "input": {
+    "side": "server",
+    "hex": "827f000000000000ffff"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a frame's length is written longer than it needs"
+      }
+    }
+  }
+}

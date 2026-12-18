@@ -1,0 +1,15 @@
+{
+  "component": "socket",
+  "case": "unchosen/one-chosen-that-was-not-offered",
+  "input": {
+    "offered": [
+      "chat"
+    ],
+    "chosen": [
+      "other"
+    ]
+  },
+  "expect": {
+    "ok": "it chose a sub-protocol that was not offered"
+  }
+}

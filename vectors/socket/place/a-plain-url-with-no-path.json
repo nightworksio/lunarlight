@@ -1,0 +1,17 @@
+{
+  "component": "socket",
+  "case": "place/a-plain-url-with-no-path",
+  "input": {
+    "url": "ws://example.com"
+  },
+  "expect": {
+    "ok": {
+      "secured": false,
+      "host": "example.com",
+      "port": 80,
+      "authority": "example.com",
+      "target": "/",
+      "web": "http://example.com"
+    }
+  }
+}

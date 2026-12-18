@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/an-opcode-kept-for-later",
+  "input": {
+    "side": "server",
+    "hex": "8300"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a frame's opcode is one kept for later"
+      }
+    }
+  }
+}

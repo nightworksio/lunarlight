@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-character-cut-short-at-the-end",
+  "input": {
+    "side": "server",
+    "hex": "8101c3"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "not_text",
+        "code": 1007,
+        "why": null
+      }
+    }
+  }
+}

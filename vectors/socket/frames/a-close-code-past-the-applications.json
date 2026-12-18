@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-close-code-past-the-applications",
+  "input": {
+    "side": "server",
+    "hex": "88021388"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a close carries a code that is never sent"
+      }
+    }
+  }
+}

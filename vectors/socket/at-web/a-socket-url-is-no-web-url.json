@@ -1,0 +1,11 @@
+{
+  "component": "socket",
+  "case": "at-web/a-socket-url-is-no-web-url",
+  "input": {
+    "url": "wss://example.com/",
+    "web": "wss://example.net/"
+  },
+  "expect": {
+    "error": "scheme"
+  }
+}

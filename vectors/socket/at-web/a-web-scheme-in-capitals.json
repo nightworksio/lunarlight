@@ -1,0 +1,11 @@
+{
+  "component": "socket",
+  "case": "at-web/a-web-scheme-in-capitals",
+  "input": {
+    "url": "wss://example.com/",
+    "web": "HTTPS://example.net/"
+  },
+  "expect": {
+    "ok": "wss://example.net/"
+  }
+}

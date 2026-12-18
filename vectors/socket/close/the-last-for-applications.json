@@ -1,0 +1,13 @@
+{
+  "component": "socket",
+  "case": "close/the-last-for-applications",
+  "input": {
+    "code": 4999
+  },
+  "expect": {
+    "ok": {
+      "sendable": true,
+      "payload": "1387"
+    }
+  }
+}

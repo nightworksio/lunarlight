@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-character-cut-between-fragments",
+  "input": {
+    "side": "server",
+    "hex": "0101c38001a9"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "text": "\u00e9"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

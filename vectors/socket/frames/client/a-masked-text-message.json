@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/client/a-masked-text-message",
+  "input": {
+    "side": "client",
+    "hex": "818201020304696b"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [
+        {
+          "text": "hi"
+        }
+      ],
+      "fault": null
+    }
+  }
+}

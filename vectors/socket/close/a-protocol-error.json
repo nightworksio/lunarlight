@@ -1,0 +1,13 @@
+{
+  "component": "socket",
+  "case": "close/a-protocol-error",
+  "input": {
+    "code": 1002
+  },
+  "expect": {
+    "ok": {
+      "sendable": true,
+      "payload": "03ea"
+    }
+  }
+}

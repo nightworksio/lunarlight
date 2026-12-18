@@ -1,0 +1,13 @@
+{
+  "component": "socket",
+  "case": "close/unsupported-data",
+  "input": {
+    "code": 1003
+  },
+  "expect": {
+    "ok": {
+      "sendable": true,
+      "payload": "03eb"
+    }
+  }
+}

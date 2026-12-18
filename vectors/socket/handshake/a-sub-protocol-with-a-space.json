@@ -1,0 +1,21 @@
+{
+  "component": "socket",
+  "case": "handshake/a-sub-protocol-with-a-space",
+  "input": {
+    "url": "wss://example.com/",
+    "url_secret": false,
+    "headers": [],
+    "protocols": [
+      "chat v2"
+    ],
+    "cleartext": false
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "holds_secret": false,
+      "exposes_secret": false,
+      "unsendable": "its sub-protocols cannot be sent"
+    }
+  }
+}

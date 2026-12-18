@@ -1,0 +1,17 @@
+{
+  "component": "socket",
+  "case": "place/a-port-of-its-own",
+  "input": {
+    "url": "ws://example.com:8080/x"
+  },
+  "expect": {
+    "ok": {
+      "secured": false,
+      "host": "example.com",
+      "port": 8080,
+      "authority": "example.com:8080",
+      "target": "/x",
+      "web": "http://example.com:8080/x"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "frames/a-control-frame-longer-than-125-bytes",
+  "input": {
+    "side": "server",
+    "hex": "897e007e"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "protocol",
+        "code": 1002,
+        "why": "a control frame is longer than 125 bytes"
+      }
+    }
+  }
+}

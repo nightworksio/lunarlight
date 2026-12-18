@@ -1,0 +1,18 @@
+{
+  "component": "socket",
+  "case": "dial/an-ipv6-address-written-long",
+  "input": {
+    "host": "2001:0db8:0000:0000:0000:0000:0000:0001",
+    "port": 993,
+    "tls": true
+  },
+  "expect": {
+    "ok": {
+      "host": "2001:db8::1",
+      "port": 993,
+      "address": "2001:db8::1",
+      "secured": true,
+      "place": "[2001:db8::1]:993"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "socket",
+  "case": "dial/port-zero",
+  "input": {
+    "host": "example.com",
+    "port": 0,
+    "tls": true
+  },
+  "expect": {
+    "error": "port"
+  }
+}

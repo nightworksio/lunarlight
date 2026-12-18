@@ -1,0 +1,19 @@
+{
+  "component": "socket",
+  "case": "frames/a-message-longer-than-is-taken",
+  "input": {
+    "side": "server",
+    "most": 4,
+    "hex": "82050102030405"
+  },
+  "expect": {
+    "ok": {
+      "arrived": [],
+      "fault": {
+        "kind": "too_long",
+        "code": 1009,
+        "why": null
+      }
+    }
+  }
+}

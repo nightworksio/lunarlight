@@ -1,0 +1,12 @@
+{
+  "component": "socket",
+  "case": "write/a-ping",
+  "input": {
+    "opcode": "ping",
+    "payload": "6f6b",
+    "key": null
+  },
+  "expect": {
+    "ok": "89026f6b"
+  }
+}
