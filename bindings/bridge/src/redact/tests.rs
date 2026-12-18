@@ -303,6 +303,10 @@ fn a_value_is_cut_where_the_redactor_stops_and_nowhere_else() {
     let kept = cut(&past);
     assert_eq!(kept, nested(OPAQUE, "[]"));
     assert!(within(&kept, OPAQUE) && !within(&past, OPAQUE));
+    // A list closed within one left unclosed is left out with it, so the
+    // text is still unfinished.
+    let unclosed = format!("{}[1]", "[".repeat(OPAQUE));
+    assert_eq!(cut(&unclosed), "[".repeat(OPAQUE));
     // Brackets within a string are text, and an escaped quote or an escaped
     // backslash ends no string and is ended by none.
     let quoted = format!(
