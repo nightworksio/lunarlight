@@ -26,7 +26,7 @@ fn github_reads_each_file_by_an_expression_under_an_alias() {
         json!({ "owner": "acme", "name": "app", "f0": "state:a/value", "f1": "c0ffee:b/value" })
     );
     let blob = |text: Value, binary: bool, truncated: bool, size: Value| json!({ "text": text, "isBinary": binary, "isTruncated": truncated, "byteSize": size });
-    let files = asked(&[("s", "a"); 6]);
+    let files = asked(&[("s", "a"); 8]);
     let data = json!({ "repository": {
         "f0": blob(json!("héllo"), false, false, json!(6)),
         "f1": blob(Value::Null, true, false, json!(2)),
@@ -34,10 +34,14 @@ fn github_reads_each_file_by_an_expression_under_an_alias() {
         "f3": blob(json!("short"), false, false, json!(9)),
         "f4": {},
         "f5": null,
+        // A blob that is binary, or cut, is not read whole, whatever its
+        // text and size say.
+        "f6": blob(json!("ab"), true, false, json!(2)),
+        "f7": blob(json!("cut"), false, true, json!(3)),
     }});
     let read = read(Forge::GitHub, &data, &files);
     assert_eq!(read[0].as_deref(), Some("héllo".as_bytes()));
-    assert_eq!(read[1..], [None, None, None, None, None]);
+    assert_eq!(read[1..], [None, None, None, None, None, None, None]);
     assert_eq!(
         read_none(Forge::GitHub, &json!({ "repository": null }), 2),
         2
