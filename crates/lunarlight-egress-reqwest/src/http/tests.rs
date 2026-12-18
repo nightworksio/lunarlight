@@ -481,6 +481,23 @@ fn a_proxy_that_is_no_url_is_refused_without_being_shown() {
     assert!(!error.to_string().contains("hunter"), "{error}");
 }
 
+/// The policy reads the proxy's host `xn--a` as a name, as the URL Standard
+/// does, and reqwest's reader refuses it: a proxy reqwest cannot read as
+/// it was read is refused, as a request's URL is not sent.
+#[test]
+fn a_proxy_the_client_cannot_read_is_refused() {
+    for proxy in ["http://xn--a:3128", "http://xn--a.example:3128"] {
+        let policy = through(Proxy::At(SecretText::plain(proxy)));
+        assert_eq!(
+            ReqwestHttp::new(policy).err(),
+            Some(BuildError::Proxy {
+                reason: "the client cannot read its URL".to_owned()
+            }),
+            "{proxy}"
+        );
+    }
+}
+
 #[test]
 fn a_user_is_told_to_a_proxy_over_https_alone() {
     let clear = SecretText::plain("http://ana:")
