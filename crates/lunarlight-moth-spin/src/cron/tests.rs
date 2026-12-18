@@ -238,8 +238,16 @@ async fn an_application_of_no_job_and_no_queue_asks_nothing_of_the_database() {
 
 #[tokio::test]
 async fn a_table_that_cannot_be_made_is_said_and_runs_nothing() {
-    // The script answers nothing, so the first statement of the layout fails.
-    let sql = ScriptedSql::new(Dialect::Sqlite);
+    // The database is down: the list of migrations can be neither read nor
+    // made, so the layout fails before its first statement.
+    const READ: &str =
+        "SELECT number, name FROM lunarlight_migrations WHERE history = ?1 ORDER BY number";
+    const MADE: &str = "CREATE TABLE IF NOT EXISTS lunarlight_migrations (history TEXT NOT NULL, number BIGINT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (history, number))";
+    let down = || StoreError::unavailable("no answer in 5s");
+    let sql = ScriptedSql::new(Dialect::Sqlite)
+        .failing([READ], down())
+        .failing([MADE], down())
+        .failing([READ], down());
     let ticked = tick(&sql, &FakeClock::at(at(0)), &sweeping(), Polling::new()).await;
     assert!(matches!(ticked.broke.as_slice(), [Broke::Layout(_)]));
     let said = "the table of the scheduled jobs could not be made".to_owned();
@@ -248,6 +256,7 @@ async fn a_table_that_cannot_be_made_is_said_and_runs_nothing() {
     assert_eq!(lines.len(), 1);
     assert!(lines[0].0);
     assert!(lines[0].1.starts_with(&format!("{said}: ")));
+    sql.finish().unwrap();
 }
 
 #[tokio::test]
