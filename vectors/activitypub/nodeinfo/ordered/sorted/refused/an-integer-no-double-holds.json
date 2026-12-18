@@ -1,0 +1,17 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/sorted/refused/an-integer-no-double-holds",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}}",
+    "order": "sorted",
+    "metadata": [
+      [
+        "n",
+        "9007199254740993"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

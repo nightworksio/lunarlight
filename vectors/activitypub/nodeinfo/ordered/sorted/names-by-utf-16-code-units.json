@@ -1,0 +1,33 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/sorted/names-by-utf-16-code-units",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}}",
+    "order": "sorted",
+    "metadata": [
+      [
+        "｡",
+        "1"
+      ],
+      [
+        "𐀀",
+        "2"
+      ],
+      [
+        "10",
+        "3"
+      ],
+      [
+        "2",
+        "4"
+      ],
+      [
+        "a",
+        "5"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "{\"metadata\":{\"10\":3,\"2\":4,\"a\":5,\"𐀀\":2,\"｡\":1},\"openRegistrations\":false,\"protocols\":[],\"services\":{\"inbound\":[],\"outbound\":[]},\"software\":{\"name\":\"x\"},\"usage\":{\"users\":{}},\"version\":\"2.1\"}"
+  }
+}

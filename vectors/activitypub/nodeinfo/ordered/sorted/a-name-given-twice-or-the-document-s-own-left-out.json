@@ -1,0 +1,25 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/sorted/a-name-given-twice-or-the-document-s-own-left-out",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"relay\", \"version\": \"1.0.0\", \"homepage\": \"https://relay.example\"}, \"protocols\": [\"activitypub\"], \"openRegistrations\": true, \"usage\": {\"users\": {\"total\": 3, \"activeHalfyear\": 2, \"activeMonth\": 1}, \"localPosts\": 9}, \"metadata\": {\"nodeName\": \"Relay\"}}",
+    "order": "sorted",
+    "metadata": [
+      [
+        "nodeName",
+        "\"Another\""
+      ],
+      [
+        "b",
+        "1"
+      ],
+      [
+        "b",
+        "2"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "{\"metadata\":{\"b\":1,\"nodeName\":\"Relay\"},\"openRegistrations\":true,\"protocols\":[\"activitypub\"],\"services\":{\"inbound\":[],\"outbound\":[]},\"software\":{\"homepage\":\"https://relay.example\",\"name\":\"relay\",\"version\":\"1.0.0\"},\"usage\":{\"localPosts\":9,\"users\":{\"activeHalfyear\":2,\"activeMonth\":1,\"total\":3}},\"version\":\"2.1\"}"
+  }
+}

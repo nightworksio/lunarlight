@@ -1,0 +1,17 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/sorted/refused/a-number-past-the-largest-double",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}}",
+    "order": "sorted",
+    "metadata": [
+      [
+        "n",
+        "1e400"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

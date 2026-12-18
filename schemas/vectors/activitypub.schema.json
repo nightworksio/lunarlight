@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:id/|media/|actor/|key/|activity/|inbox/|webfinger/request/|webfinger/asked/|webfinger/read/|webfinger/written/|nodeinfo/links/|nodeinfo/located/|nodeinfo/read/|nodeinfo/written/|outbox/deliver/|outbox/fetch/|outbox/sign/|outbox/outcome/)"
+      "pattern": "^(?:id/|media/|actor/|key/|activity/|inbox/|webfinger/request/|webfinger/asked/|webfinger/read/|webfinger/written/|nodeinfo/links/|nodeinfo/located/|nodeinfo/read/|nodeinfo/written/|nodeinfo/ordered/|outbox/deliver/|outbox/fetch/|outbox/sign/|outbox/outcome/)"
     },
     "component": {
       "const": "activitypub"

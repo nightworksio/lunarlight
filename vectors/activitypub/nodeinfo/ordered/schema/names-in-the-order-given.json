@@ -1,0 +1,33 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/schema/names-in-the-order-given",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}}",
+    "order": "schema",
+    "metadata": [
+      [
+        "｡",
+        "1"
+      ],
+      [
+        "𐀀",
+        "2"
+      ],
+      [
+        "10",
+        "3"
+      ],
+      [
+        "2",
+        "4"
+      ],
+      [
+        "a",
+        "5"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "{\"version\":\"2.1\",\"software\":{\"name\":\"x\"},\"protocols\":[],\"services\":{\"inbound\":[],\"outbound\":[]},\"openRegistrations\":false,\"usage\":{\"users\":{}},\"metadata\":{\"｡\":1,\"𐀀\":2,\"10\":3,\"2\":4,\"a\":5}}"
+  }
+}

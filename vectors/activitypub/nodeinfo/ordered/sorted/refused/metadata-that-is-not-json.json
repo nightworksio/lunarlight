@@ -1,0 +1,17 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/sorted/refused/metadata-that-is-not-json",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}}",
+    "order": "sorted",
+    "metadata": [
+      [
+        "n",
+        "{\"a\": "
+      ]
+    ]
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

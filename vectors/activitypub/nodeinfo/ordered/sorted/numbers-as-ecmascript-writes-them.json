@@ -1,0 +1,17 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/sorted/numbers-as-ecmascript-writes-them",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}}",
+    "order": "sorted",
+    "metadata": [
+      [
+        "n",
+        "[1.50, 1e2, -0, 1E21, 0.0000001, 9007199254740992, -12, 100000000000000000000000]"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "{\"metadata\":{\"n\":[1.5,100,0,1e+21,1e-7,9007199254740992,-12,1e+23]},\"openRegistrations\":false,\"protocols\":[],\"services\":{\"inbound\":[],\"outbound\":[]},\"software\":{\"name\":\"x\"},\"usage\":{\"users\":{}},\"version\":\"2.1\"}"
+  }
+}

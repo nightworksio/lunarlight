@@ -1,0 +1,25 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/sorted/every-object-sorted-the-metadata-s-included",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"relay\", \"version\": \"1.0.0\", \"homepage\": \"https://relay.example\"}, \"protocols\": [\"activitypub\"], \"openRegistrations\": true, \"usage\": {\"users\": {\"total\": 3, \"activeHalfyear\": 2, \"activeMonth\": 1}, \"localPosts\": 9}, \"metadata\": {\"nodeName\": \"Relay\"}}",
+    "order": "sorted",
+    "metadata": [
+      [
+        "zone",
+        "\"eu\""
+      ],
+      [
+        "limits",
+        "{\"posts\": 1.50, \"bytes\": {\"z\": [{\"b\": 1, \"a\": 2}], \"a\": null}}"
+      ],
+      [
+        "about",
+        "[true, null]"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "{\"metadata\":{\"about\":[true,null],\"limits\":{\"bytes\":{\"a\":null,\"z\":[{\"a\":2,\"b\":1}]},\"posts\":1.5},\"nodeName\":\"Relay\",\"zone\":\"eu\"},\"openRegistrations\":true,\"protocols\":[\"activitypub\"],\"services\":{\"inbound\":[],\"outbound\":[]},\"software\":{\"homepage\":\"https://relay.example\",\"name\":\"relay\",\"version\":\"1.0.0\"},\"usage\":{\"localPosts\":9,\"users\":{\"activeHalfyear\":2,\"activeMonth\":1,\"total\":3}},\"version\":\"2.1\"}"
+  }
+}

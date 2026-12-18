@@ -1,0 +1,12 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/sorted/with-nothing-but-what-it-must-have",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}}",
+    "order": "sorted",
+    "metadata": []
+  },
+  "expect": {
+    "ok": "{\"metadata\":{},\"openRegistrations\":false,\"protocols\":[],\"services\":{\"inbound\":[],\"outbound\":[]},\"software\":{\"name\":\"x\"},\"usage\":{\"users\":{}},\"version\":\"2.1\"}"
+  }
+}

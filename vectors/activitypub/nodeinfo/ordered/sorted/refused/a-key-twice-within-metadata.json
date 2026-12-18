@@ -1,0 +1,17 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/sorted/refused/a-key-twice-within-metadata",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}}",
+    "order": "sorted",
+    "metadata": [
+      [
+        "limits",
+        "{\"a\": 1, \"b\": {\"c\": 1, \"c\": 2}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}
