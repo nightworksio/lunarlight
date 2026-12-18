@@ -44,6 +44,9 @@ with the alternatives and why they lost.
 
 - [guides/ci-baseline.md](guides/ci-baseline.md): the CI baseline for a
   project that builds on Lunarlight.
+- [guides/release-train.md](guides/release-train.md): the release train,
+  which cuts a release from the newest green commit, for Lunarlight and
+  for a project that calls the kit.
 - [webhook-vendors.md](webhook-vendors.md): how each vendor proves that a
   delivery is its own.
 - [nativephp.md](nativephp.md): whether a NativePHP application can load

@@ -70,6 +70,8 @@ or by path from a clone, and build the rest from a clone as each page says.
   implementation passes.
 - [The ADRs](.docs/adr/README.md): why it is shaped this way.
 - [The CI guide](.docs/guides/ci-baseline.md): the gate, for your own project.
+- [The release train](.docs/guides/release-train.md): a release from the
+  newest green commit, for your own project too.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Contributing
 

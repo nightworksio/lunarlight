@@ -589,6 +589,19 @@ class Workflows(unittest.TestCase):
                 self.assertNotIn("inputs.set-version", job(text, name))
                 self.assertNotIn("ref: ${{ github.sha }}", job(text, name))
 
+    def test_every_input_the_guide_names_is_the_workflow_s_with_its_default(self):
+        text = workflow("kit-train.yml")
+        inputs = dict(re.findall(r"(?m)^      ([a-z-]+):\n        description: .*\n        type: \w+\n"
+                                 r"        default: (.*)$", text))
+        guide = (ROOT / ".docs/guides/release-train.md").read_text()
+        rows = re.findall(r"(?m)^\| `([a-z-]+)` \| (.*?) \|", guide)
+        self.assertTrue(rows)
+        for name, default in rows:
+            with self.subTest(input=name):
+                self.assertIn(name, inputs)
+                self.assertEqual("" if default == "none" else default.strip("`"), inputs[name].strip('"'))
+        self.assertEqual({name for name, _ in rows}, set(inputs))
+
     def test_lunarlight_s_train_grants_what_the_jobs_ask_and_runs_for_a_release_pull_request_alone(self):
         text = workflow("train.yml")
         self.assertIn("uses: ./.github/workflows/kit-train.yml", text)
