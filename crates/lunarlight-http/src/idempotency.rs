@@ -72,11 +72,13 @@ impl IdempotencyKey {
     #[must_use]
     pub fn from_random(bytes: [u8; 16]) -> Self {
         let mut bytes = bytes;
+        // Each byte's marked bits are set, and then those of them the mark
+        // leaves clear are cleared: the version is `0100`, the variant `10`.
         if let Some(version) = bytes.get_mut(6) {
-            *version = (*version & 0x0F) | 0x40;
+            *version = (*version | 0xF0) & 0x4F;
         }
         if let Some(variant) = bytes.get_mut(8) {
-            *variant = (*variant & 0x3F) | 0x80;
+            *variant = (*variant | 0xC0) & 0xBF;
         }
         Self(uuid_text(&bytes))
     }
