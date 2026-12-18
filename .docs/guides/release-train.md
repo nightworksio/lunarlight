@@ -32,7 +32,8 @@ them as they are.
 ## Calling it
 
 Pin the kit by a commit of Lunarlight, as for the tiers, and grant the
-permissions its three jobs ask for between them:
+permissions its four jobs, `kit`, `plan`, `propose` and `tag`, ask for
+between them:
 
 ```yaml
 name: train
