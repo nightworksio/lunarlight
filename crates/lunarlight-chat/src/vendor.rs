@@ -158,9 +158,11 @@ impl Vendor {
     ///   headings of up to three `#`, code fenced with its language.
     ///
     /// Every sigil, `@` and `#` among them, is broken from what follows on
-    /// each of them, so that no text names a person or a channel.
+    /// each of them, so that no text names a person or a channel. Each is a
+    /// constant, so a caller that writes for one vendor in a way of its own
+    /// starts from it: `const MINE: Profile = Vendor::Teams.profile()`.
     #[must_use]
-    pub fn profile(self) -> Profile<'static> {
+    pub const fn profile(self) -> Profile<'static> {
         match self {
             Self::Slack => Profile::new(Escape::Entities, Links::Piped)
                 .heading(Heading::Wrapped("*"))

@@ -5,7 +5,6 @@ use jiff::Timestamp;
 use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::IdempotencyKey;
 use lunarlight_markdown::chat::{Measure, Message, Part, Profile};
-use unicode_segmentation::UnicodeSegmentation;
 
 use crate::button::Button;
 use crate::error::{Error, Kind};
@@ -568,21 +567,9 @@ impl Target {
 /// ended with `…` where it was cut; nothing where no grapheme fits beside
 /// the `…`.
 fn shortened(title: &str, most: usize, measure: Measure) -> Option<String> {
-    if measure.count(title) <= most {
-        return Some(title.to_owned());
-    }
-    let room = most.checked_sub(measure.count(ELLIPSIS))?;
-    let mut kept = 0_usize;
-    let mut end = 0_usize;
-    for (at, grapheme) in title.grapheme_indices(true) {
-        kept = kept.saturating_add(measure.count(grapheme));
-        if kept > room {
-            break;
-        }
-        end = at.saturating_add(grapheme.len());
-    }
-    let kept = title.get(..end)?.trim_end();
-    (!kept.is_empty()).then(|| format!("{kept}{ELLIPSIS}"))
+    measure
+        .shortened(title, most, ELLIPSIS)
+        .map(std::borrow::Cow::into_owned)
 }
 
 #[cfg(test)]
