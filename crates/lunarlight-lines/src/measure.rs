@@ -1,4 +1,6 @@
-//! How long a text is, as a limit counts it.
+//! How long a text is, as a limit counts it, and a text shortened to one.
+
+use std::borrow::Cow;
 
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -23,6 +25,10 @@ use unicode_segmentation::UnicodeSegmentation;
 /// assert_eq!(Measure::Utf16.count(text), 8);
 /// assert_eq!(Measure::Chars.count(text), 6);
 /// assert_eq!(Measure::Graphemes.count(text), 3);
+/// assert_eq!(
+///     Measure::Chars.shortened("A long title", 7, "\u{2026}").as_deref(),
+///     Some("A long\u{2026}")
+/// );
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Measure {
@@ -69,6 +75,35 @@ impl Measure {
         }
     }
 
+    /// `text` within `most` as this counts it: as it is where it fits, and
+    /// otherwise cut between graphemes with `ellipsis` after what is kept,
+    /// to say that more was cut off, the ellipsis counted in `most`.
+    ///
+    /// A cut between graphemes never takes an accent from its letter or a
+    /// person from a family joined into one picture. White space before
+    /// the cut is left out, so a text cut after a word ends at the word.
+    /// Nothing where the ellipsis alone is longer than `most`, or where no
+    /// grapheme but white space fits beside it: what is shown in its place
+    /// is the caller's to choose.
+    #[must_use]
+    pub fn shortened<'t>(self, text: &'t str, most: usize, ellipsis: &str) -> Option<Cow<'t, str>> {
+        if self.fits(text, most) {
+            return Some(Cow::Borrowed(text));
+        }
+        let room = most.checked_sub(self.count(ellipsis))?;
+        let mut kept = 0_usize;
+        let mut end = 0_usize;
+        for (at, grapheme) in text.grapheme_indices(true) {
+            kept = kept.saturating_add(self.count(grapheme));
+            if kept > room {
+                break;
+            }
+            end = at.saturating_add(grapheme.len());
+        }
+        let kept = text.get(..end)?.trim_end();
+        (!kept.is_empty()).then(|| Cow::Owned(format!("{kept}{ellipsis}")))
+    }
+
     /// The measure's name, in `snake_case`: the same in every language.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -111,6 +146,58 @@ mod tests {
             assert!(measure.fits("", 0), "{name}");
             assert!(!measure.fits("a", 0), "{name}");
         }
+    }
+
+    #[test]
+    fn a_text_is_shortened_between_graphemes_with_an_ellipsis() {
+        const ELLIPSIS: &str = "\u{2026}";
+        let short = |text, most, measure: Measure| measure.shortened(text, most, ELLIPSIS);
+        assert_eq!(
+            short("short", 5, Measure::Chars),
+            Some(Cow::Borrowed("short"))
+        );
+        assert_eq!(
+            short("a long title", 7, Measure::Chars).as_deref(),
+            Some("a long\u{2026}")
+        );
+        assert_eq!(
+            short("\u{e9}\u{e9}\u{e9}\u{e9}", 5, Measure::Bytes).as_deref(),
+            Some("\u{e9}\u{2026}")
+        );
+        assert_eq!(
+            short("e\u{301}e\u{301}e\u{301}", 2, Measure::Graphemes).as_deref(),
+            Some("e\u{301}\u{2026}")
+        );
+        assert_eq!(
+            short(
+                "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} family",
+                4,
+                Measure::Chars
+            ),
+            None
+        );
+        assert_eq!(short("long", 0, Measure::Chars), None);
+        assert_eq!(short("long", 2, Measure::Bytes), None);
+        assert_eq!(
+            short("a  b", 3, Measure::Chars).as_deref(),
+            Some("a\u{2026}")
+        );
+        assert_eq!(short("   abc", 2, Measure::Chars), None);
+        assert_eq!(short("", 0, Measure::Chars), Some(Cow::Borrowed("")));
+        // The graphemes kept are counted up to and at the room beside the
+        // ellipsis, and not past it.
+        assert_eq!(
+            short("abcdef", 4, Measure::Chars).as_deref(),
+            Some("abc\u{2026}")
+        );
+        assert_eq!(
+            Measure::Utf16.shortened("abcdef", 5, "...").as_deref(),
+            Some("ab...")
+        );
+        assert_eq!(
+            Measure::Chars.shortened("abcdef", 3, "").as_deref(),
+            Some("abc")
+        );
     }
 
     #[test]

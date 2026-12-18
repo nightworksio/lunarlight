@@ -27,6 +27,13 @@
 //!   each measure, a grapheme being Unicode's extended grapheme cluster.
 //!   An implementation also holds the text to each length, which it fits,
 //!   and to one less, which it does not.
+//! - `shorten/…`: `input` adds `most` and `ellipsis`. `expect` is
+//!   `{ "ok": { "bytes", "utf16", "chars", "graphemes" } }`: the text held
+//!   to `most` in each measure, as it is where it fits and otherwise cut
+//!   between graphemes, the white space before the cut left out and the
+//!   ellipsis after it, or `null` where the ellipsis is longer than `most`
+//!   or no grapheme but white space fits beside it. An implementation
+//!   also holds each text it answers to `most`.
 //! - `decode/…`: `input` is `hex`, the bytes, and `most`, the most bytes
 //!   read, with `ends`, and what the bytes may be besides UTF-8: `utf16`,
 //!   `true` for UTF-16 told by its byte order mark; `first`, the one ASCII
@@ -84,6 +91,7 @@ mod runner {
         #[serde(default)]
         windows_1252: bool,
         at: Option<usize>,
+        ellipsis: Option<String>,
     }
 
     #[derive(Deserialize, Default, Clone, Copy)]
@@ -153,6 +161,8 @@ mod runner {
             Ok(Json::from(line(input)))
         } else if case.starts_with("measure/") {
             Ok(measured(&input.text))
+        } else if case.starts_with("shorten/") {
+            Ok(shortened(input))
         } else if case.starts_with("decode/") {
             return decoded(input);
         } else if case.starts_with("refusal/") {
@@ -263,6 +273,27 @@ mod runner {
             (measure.name().to_owned(), Json::from(length))
         });
         Json::Object(lengths.into_iter().collect())
+    }
+
+    /// The text held to the vector's `most` in each measure, each answer
+    /// fitting it.
+    fn shortened(input: &Input) -> Json {
+        let most = input.most.expect("the vector names the most");
+        let ellipsis = input
+            .ellipsis
+            .as_deref()
+            .expect("the vector names an ellipsis");
+        let texts = Measure::ALL.map(|measure| {
+            let short = measure.shortened(&input.text, most, ellipsis);
+            if let Some(short) = &short {
+                assert!(measure.fits(short, most), "{} {short}", measure.name());
+            }
+            (
+                measure.name().to_owned(),
+                Json::from(short.map(std::borrow::Cow::into_owned)),
+            )
+        });
+        Json::Object(texts.into_iter().collect())
     }
 
     /// The line of the vector's offset, which the index and the walk agree

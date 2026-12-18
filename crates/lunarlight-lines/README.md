@@ -24,7 +24,9 @@ past the end. They are answered here once.
   or Windows-1252 for old exports, within a bound of bytes, into a
   `Decoded` text that knows the bytes each part was read from.
 - `Measure` is how long a whole text is, as a limit counts it: in
-  bytes, UTF-16 code units, code points or graphemes.
+  bytes, UTF-16 code units, code points or graphemes, and
+  `Measure::shortened` holds a text to a limit, cut between graphemes
+  with an ellipsis.
 
 ## Line ends
 
