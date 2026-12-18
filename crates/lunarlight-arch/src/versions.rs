@@ -185,42 +185,90 @@ fn of_extensions(text: &str, built: &BTreeSet<String>) -> Vec<(usize, String)> {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
         return Vec::new();
     };
+    let lines = key_lines(text);
     let required = value.get("require");
     let platform = value
         .get("config")
         .and_then(|config| config.get("platform"));
-    [("require", required), ("platform", platform)]
-        .into_iter()
-        .filter_map(|(section, table)| Some((section, table?.as_object()?)))
-        .flat_map(|(section, table)| {
-            table
-                .iter()
-                .filter(|(key, _)| {
-                    key.strip_prefix("ext-")
-                        .is_some_and(|name| built.contains(name))
-                })
-                .filter_map(move |(key, version)| {
-                    Some((line_of(text, section, key), version.as_str()?.to_owned()))
-                })
-        })
-        .collect()
+    [
+        (&["require"][..], required),
+        (&["config", "platform"][..], platform),
+    ]
+    .into_iter()
+    .filter_map(|(section, table)| Some((section, table?.as_object()?)))
+    .flat_map(|(section, table)| {
+        let lines = &lines;
+        table
+            .iter()
+            .filter(|(key, _)| {
+                key.strip_prefix("ext-")
+                    .is_some_and(|name| built.contains(name))
+            })
+            .filter_map(move |(key, version)| {
+                let line = lines
+                    .iter()
+                    .rev()
+                    .find(|(path, _)| {
+                        path.split_last().is_some_and(|(last, before)| {
+                            last == key && before.iter().eq(section.iter())
+                        })
+                    })
+                    .map_or(1, |(_, line)| *line);
+                Some((line, version.as_str()?.to_owned()))
+            })
+    })
+    .collect()
 }
 
-/// The line `"key"` is written on in the object `"section"` opens: the
-/// first that names it after the line that names the section, so a key
-/// written in two objects is found in each.
-fn line_of(text: &str, section: &str, key: &str) -> usize {
-    let section = format!("\"{section}\"");
-    let key = format!("\"{key}\"");
-    let opened = text
-        .lines()
-        .position(|line| line.trim_start().starts_with(&section))
-        .unwrap_or(0);
-    text.lines()
-        .enumerate()
-        .skip(opened)
-        .find(|(_, line)| line.trim_start().starts_with(&key))
-        .map_or(1, |(index, _)| index + 1)
+/// Each key of a JSON document with the line it is written on, by the
+/// keys that lead to it from the top, an array's members under `[]`.
+/// `serde_json` keeps a value and not where it was written, so this follows
+/// the text's brackets and strings, each string read by `serde_json`, so a
+/// key written with an escape is the key it reads as. Of a key written
+/// twice in one object `serde_json` keeps the last, which is listed last.
+fn key_lines(text: &str) -> Vec<(Vec<String>, usize)> {
+    // Each open container: whether it is an object, and the key of the
+    // member it is reading.
+    let mut open: Vec<(bool, String)> = Vec::new();
+    let mut found = Vec::new();
+    let mut line = 1;
+    let mut wants_key = false;
+    let mut chars = text.char_indices();
+    while let Some((at, symbol)) = chars.next() {
+        match symbol {
+            '\n' => line += 1,
+            '{' | '[' => {
+                wants_key = symbol == '{';
+                open.push((wants_key, "[]".to_owned()));
+            }
+            '}' | ']' => {
+                open.pop();
+                wants_key = false;
+            }
+            ',' => wants_key = open.last().is_some_and(|(object, _)| *object),
+            '"' => {
+                let mut escaped = false;
+                let end = chars
+                    .by_ref()
+                    .find(|(_, next)| {
+                        let closes = *next == '"' && !escaped;
+                        escaped = *next == '\\' && !escaped;
+                        closes
+                    })
+                    .map_or(text.len(), |(end, _)| end + 1);
+                let read = text
+                    .get(at..end)
+                    .and_then(|quoted| serde_json::from_str::<String>(quoted).ok());
+                if let (true, Some(key), Some((_, member))) = (wants_key, read, open.last_mut()) {
+                    *member = key;
+                    found.push((open.iter().map(|(_, key)| key.clone()).collect(), line));
+                    wants_key = false;
+                }
+            }
+            _ => {}
+        }
+    }
+    found
 }
 
 /// Every engine version a TypeScript source holds: a constant named
@@ -458,6 +506,34 @@ mod tests {
         ] {
             assert_eq!(of_extensions(nothing, &built), [], "{nothing}");
         }
+    }
+
+    #[test]
+    fn a_version_is_found_on_its_line_however_its_object_is_written() {
+        let built: BTreeSet<String> = ["a".to_owned()].into();
+        let json = concat!(
+            "{\n",
+            "  \"description\": \"a \\\"{\\\" in \\\"require\\\"\",\n",
+            "  \"extra\": { \"require\": { \"ext-a\": \"9\" } },\n",
+            "  \"require\": { \"php\": \"^8.4\", \"ext-a\": \"1.2.3\" },\n",
+            "  \"config\": { \"platform\": [1, {\"ext-a\": \"8\"}],\n",
+            "    \"platform\": {\n",
+            "      \"ext-\\u0061\": \"1.2.4\" } }\n",
+            "}\n",
+        );
+        assert_eq!(
+            of_extensions(json, &built),
+            [(4, "1.2.3".to_owned()), (7, "1.2.4".to_owned())]
+        );
+        assert_eq!(
+            key_lines("{\"a\": [{\"b\": 1}],\n\"a\": {\"b\": 2}}"),
+            [
+                (vec!["a".to_owned()], 1),
+                (vec!["a".to_owned(), "[]".to_owned(), "b".to_owned()], 1),
+                (vec!["a".to_owned()], 2),
+                (vec!["a".to_owned(), "b".to_owned()], 2),
+            ]
+        );
     }
 
     #[test]
