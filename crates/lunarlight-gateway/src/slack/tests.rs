@@ -634,6 +634,21 @@ fn the_next_connection_is_asked_for_before_slack_ends_the_one_held() {
 }
 
 #[test]
+fn a_greeting_while_the_next_is_asked_for_asks_for_no_more() {
+    let mut session = connected();
+    session.received(at(0), FIRST, &lasting(3_600)).unwrap();
+    let renew = 3_300_000;
+    session.tick(at(renew));
+    // Slack greets the one held again, saying how long it lasts, while the
+    // session waits on the answer.
+    session
+        .received(at(renew + 10), FIRST, &lasting(3_600))
+        .unwrap();
+    assert_eq!(session.deadline(), None, "asking, it waits on the answer");
+    assert_eq!(session.tick(at(renew + 10 + 3_300_000)), []);
+}
+
+#[test]
 fn a_short_or_unsaid_lifetime_is_left_for_slack_to_end() {
     for (greeting, deadline) in [
         (lasting(599), None),

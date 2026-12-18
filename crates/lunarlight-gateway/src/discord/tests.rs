@@ -110,9 +110,9 @@ fn a_session_connects_to_the_gateway_and_identifies_on_hello() {
 
 #[test]
 fn a_session_identifies_as_the_caller_says_and_in_its_shard() {
-    let identify = Identify::new(0).shard(1, 4).unwrap();
+    let identify = Identify::new(513).shard(1, 4).unwrap();
     assert_eq!(identify.os, std::env::consts::OS);
-    assert_eq!(identify.intents(), 0);
+    assert_eq!(identify.intents(), 513);
     assert_eq!(Identify::new(0).shard(4, 4), None);
     let mut session = Session::new(
         Secret::new(TOKEN),
@@ -124,6 +124,7 @@ fn a_session_identifies_as_the_caller_says_and_in_its_shard() {
     let effects = hello(&mut session, 0);
     let identified = sent(&effects[0]);
     assert_eq!(identified["d"]["shard"], serde_json::json!([1, 4]));
+    assert_eq!(identified["d"]["intents"], 513);
     assert_eq!(identified["d"]["properties"]["browser"], "lunarlight");
 }
 
