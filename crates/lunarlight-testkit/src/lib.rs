@@ -20,10 +20,10 @@
 //!   stands around a signature, a sealed value or a push message.
 //!   [`FakeScrub`] takes a credential out of a trace's attributes as the
 //!   rules a redactor ships with do.
-//!   [`ScriptedHttp`] and
-//!   [`ScriptedSql`] stand in for what cannot be done there: each is told what it
-//!   will be asked and what to answer, and its `finish` says where the two
-//!   differed. [`ScriptedDatabase`] and [`ScriptedServer`] answer each
+//!   [`ScriptedHttp`],
+//!   [`ScriptedSql`] and [`ScriptedInfer`] stand in for what cannot be done
+//!   there: each is told what it will be asked and what to answer, and its
+//!   `finish` says where the two differed. [`ScriptedDatabase`] and [`ScriptedServer`] answer each
 //!   statement as a test's script says, and keep each call they were
 //!   asked. [`ScriptedHttp`] and [`FakeResolver`] can also answer late, on a
 //!   [`FakeTimer`], or never, and [`ScriptedHttp`] can be a host that is never
@@ -137,6 +137,7 @@ pub mod golden;
     feature = "egress",
     feature = "files",
     feature = "http",
+    feature = "llm",
     feature = "pace",
     feature = "rand",
     feature = "socket",
@@ -146,6 +147,8 @@ mod held;
 pub mod hosted;
 #[cfg(feature = "http")]
 mod http;
+#[cfg(feature = "llm")]
+mod infer;
 #[cfg(feature = "pace")]
 mod kept;
 mod key;
@@ -168,7 +171,7 @@ mod round_trip;
 #[cfg(feature = "schedule")]
 pub mod schedule;
 mod scratch;
-#[cfg(any(feature = "http", feature = "store"))]
+#[cfg(any(feature = "http", feature = "llm", feature = "store"))]
 mod script;
 #[cfg(feature = "trace")]
 mod scrub;
@@ -206,6 +209,8 @@ pub use dialer::{ScriptedDialer, ScriptedStream};
 pub use files::FakeFiles;
 #[cfg(feature = "http")]
 pub use http::ScriptedHttp;
+#[cfg(feature = "llm")]
+pub use infer::ScriptedInfer;
 #[cfg(feature = "pace")]
 pub use kept::FakeKept;
 pub use key::{key, pairs};
@@ -224,7 +229,7 @@ pub use resolver::FakeResolver;
 pub use room::fits;
 pub use round_trip::{RoundTrip, round_trip};
 pub use scratch::Scratch;
-#[cfg(any(feature = "http", feature = "store"))]
+#[cfg(any(feature = "http", feature = "llm", feature = "store"))]
 pub use script::Strayed;
 #[cfg(feature = "trace")]
 pub use scrub::FakeScrub;

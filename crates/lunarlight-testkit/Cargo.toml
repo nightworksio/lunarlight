@@ -25,6 +25,7 @@ default = [
     "http",
     "lease",
     "limit",
+    "llm",
     "pace",
     "rand",
     "schedule",
@@ -65,6 +66,9 @@ lease = ["clock", "store", "lunarlight-store/lease"]
 # The suite limits on requests coming in are held to over each store, on
 # the fake clock.
 limit = ["clock", "store", "lunarlight-store/limit"]
+# A host that runs models beside its caller, its binding's replies read as
+# a real host's are.
+llm = ["dep:lunarlight-llm"]
 # A breaker kept in a store; its tests hand the breaker the time.
 pace = ["dep:jiff", "dep:lunarlight-pace"]
 rand = ["dep:lunarlight-rand"]
@@ -100,6 +104,7 @@ lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-files = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
+lunarlight-llm = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
 # How a test polls a future once, which every fake answers within.
 lunarlight-port.workspace = true
@@ -124,6 +129,8 @@ lunarlight-rand = { workspace = true, features = ["system"] }
 # The SQL suite is proved on a real database, which no fake of one can stand in
 # for.
 lunarlight-store-sqlite.workspace = true
+# The schema a scripted host's answer is held to is written as JSON.
+serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 # Each test that reads what a feature brings is built where it is on, so a

@@ -22,10 +22,10 @@ What is here:
   stands around a signature, a sealed value or a push message.
   `FakeScrub` takes a credential out of a trace's attributes as the
   rules a redactor ships with do.
-  `ScriptedHttp` and
-  `ScriptedSql` stand in for what cannot be done there: each is told what it
-  will be asked and what to answer, and its `finish` says where the two
-  differed. `ScriptedDatabase` and `ScriptedServer` answer each
+  `ScriptedHttp`,
+  `ScriptedSql` and `ScriptedInfer` stand in for what cannot be done
+  there: each is told what it will be asked and what to answer, and its
+  `finish` says where the two differed. `ScriptedDatabase` and `ScriptedServer` answer each
   statement as a test's script says, and keep each call they were
   asked. `ScriptedHttp` and `FakeResolver` can also answer late, on a
   `FakeTimer`, or never, and `ScriptedHttp` can be a host that is never
