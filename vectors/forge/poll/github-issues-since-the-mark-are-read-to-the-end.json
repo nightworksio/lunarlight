@@ -1,0 +1,72 @@
+{
+  "component": "forge",
+  "case": "poll/github-issues-since-the-mark-are-read-to-the-end",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issues": {}
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": [
+        "7"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ],
+          [
+            "Link",
+            "<https://api.github.com/repositories/1/issues?page=2>; rel=\"next\""
+          ]
+        ],
+        "body": "[{\"number\": 10, \"title\": \"t\", \"html_url\": \"https://github.com/acme/app/issues/10\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-06T00:00:00Z\"}, {\"number\": 9, \"title\": \"t\", \"html_url\": \"https://github.com/acme/app/issues/9\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-05T00:00:00Z\"}, {\"number\": 7, \"title\": \"t\", \"html_url\": \"https://github.com/acme/app/issues/7\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-03T00:00:00Z\"}]"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"number\": 8, \"title\": \"t\", \"html_url\": \"https://github.com/acme/app/issues/8\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-04T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        10,
+        9,
+        8
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": "1767657600000000000",
+        "seen": [
+          "10",
+          "9",
+          "7",
+          "8"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/repos/acme/app/issues?state=all&sort=updated&direction=desc&per_page=100&since=2026-01-03T00:00:00Z",
+        "https://api.github.com/repositories/1/issues?page=2"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ]
+    }
+  }
+}
