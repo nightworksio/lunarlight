@@ -126,6 +126,22 @@ assert_eq!(refused.kind(), "unsigned");
 ```
 
 A signed delivery names its key; the signature is checked through
-[`signature`](webhooks.md#signature) and `crypto`'s ports. See the
+[`signature`](webhooks.md#signature) and `crypto`'s ports.
+
+A `NodeInfo` document is written in the schema's order, or opted into
+sorted order: every object's keys, the server's own metadata included.
+
+<!-- from: crates/lunarlight-activitypub/src/nodeinfo.rs -->
+
+```rust
+let limits = New::Object(vec![("posts", New::Number("5")), ("bytes", New::Number("1.50"))]);
+let written = info.to_json_sorted_with(&[("limits", limits)]).unwrap();
+assert!(written.starts_with(
+    r#"{"metadata":{"limits":{"bytes":1.5,"posts":5},"nodeName":"Relay"},"openRegistrations""#
+));
+```
+
+Sorted is RFC 8785's form, so numbers are written as ECMAScript writes
+them. See the
 [crate README](../../crates/lunarlight-activitypub/README.md),
 [the spec](../spec/l3.md) and [`vectors/activitypub`](../../vectors/activitypub).
