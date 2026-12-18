@@ -1,0 +1,565 @@
+#!/usr/bin/env python3
+"""The release train's steps (ADR-0014), each a command kit-train.yml runs:
+
+  kit-train.py pick        the commit the train leaves from, the newest that
+                           passed every gate, checked out
+  kit-train.py version     the version git-cliff works out since the last tag
+  kit-train.py changelogs  each CHANGELOG, written whole by git-cliff, and
+                           the release notes, into PLAN
+  kit-train.py collect     what the release commit holds and its message,
+                           into PLAN
+  kit-train.py propose     the release commit on the release branch, and the
+                           release pull request, from PLAN
+  kit-train.py tag         the merged release pull request's commit tagged,
+                           released and handed to the release workflow
+
+Each reads what it is asked from the environment, as the workflow sets it
+from its inputs, writes its answers to GITHUB_OUTPUT, and exits 1 saying
+why where it cannot go on. The API is asked through `gh api`, or the
+command TRAIN_API names, with GH_TOKEN and GITHUB_REPOSITORY; git-cliff is
+the command CLIFF names, `git-cliff` by default.
+
+pick, version, changelogs and collect run the project's history alone and
+write nothing outside the checkout and PLAN, so the plan job holds no token
+that can write. propose and tag run no code of the project's."""
+import base64
+import json
+import os
+import pathlib
+import re
+import shlex
+import subprocess
+import sys
+
+# How far back from the head of the default branch a train looks for a
+# commit that passed every gate.
+CANDIDATES = 100
+# What a push run may have ended as and still be green: a workflow whose
+# every job was skipped ran nothing that failed.
+GREEN = {"success", "skipped"}
+# The bot whose token is a run's own, and its address GitHub gives it.
+ACTIONS_BOT = "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+# The rules a version is worked out by, as git-cliff's `[bump]` keys:
+# whether a feature bumps the minor and a breaking change the major even
+# below 1.0. `cliff` sets neither and leaves them to the project's file.
+RULES = {
+    "breaking-minor": {"FEATURES_ALWAYS_BUMP_MINOR": "false", "BREAKING_ALWAYS_BUMP_MAJOR": "false"},
+    "semver": {"FEATURES_ALWAYS_BUMP_MINOR": "true", "BREAKING_ALWAYS_BUMP_MAJOR": "true"},
+    "cliff": {},
+}
+MERGES = {"rebase", "squash", "merge"}
+VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+SHA = re.compile(r"[0-9a-f]{40}")
+GATED = re.compile(r"^Train-Gated: ([0-9a-f]{40})$", re.M)
+# Where the release notes sit in the pull request's body, which a
+# maintainer may edit before merging and the release takes as they are.
+NOTES = re.compile(r"<!-- notes -->\n(.*?)\n<!-- /notes -->", re.S)
+# The most a pull request's body may hold, and what is left for the notes.
+BODY = 65536
+TRIMMED = "\n\nThe notes are cut short here; each CHANGELOG holds them whole."
+
+
+class Stop(Exception):
+    """The train cannot go on, and says why."""
+
+
+def env(name: str, default: str = "") -> str:
+    return os.environ.get(name, default).strip()
+
+
+def output(**values: str) -> None:
+    """Each value written to the step's outputs, and said."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    for name, value in values.items():
+        print(f"train: {name} = {value}")
+        if path:
+            with open(path, "a", encoding="utf-8") as file:
+                file.write(f"{name}={value}\n")
+
+
+def run(*command: str, cwd: pathlib.Path | None = None, extra: dict[str, str] | None = None) -> str:
+    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False,
+                          env={**os.environ, **(extra or {})})
+    if done.returncode != 0:
+        raise Stop(f"{shlex.join(command)} failed: {done.stderr.strip() or done.stdout.strip()}")
+    return done.stdout
+
+
+def git(*arguments: str) -> str:
+    return run("git", *arguments).strip()
+
+
+def top() -> pathlib.Path:
+    return pathlib.Path(git("rev-parse", "--show-toplevel"))
+
+
+def api(method: str, path: str, body: object = None, missing: bool = False) -> object:
+    """What the API answers `method` on `path`, the JSON `body` sent. Where
+    `missing` is set, a path the API does not know is None, not a stop."""
+    command = [*shlex.split(env("TRAIN_API", "gh api")), "--method", method, path]
+    if body is not None:
+        command += ["--input", "-"]
+    done = subprocess.run(command, input=json.dumps(body) if body is not None else None, capture_output=True,
+                          text=True, check=False)
+    if done.returncode != 0:
+        said = done.stderr.strip() or done.stdout.strip()
+        if missing and "404" in said:
+            return None
+        raise Stop(f"the API answered {method} {path} with: {said}")
+    return json.loads(done.stdout) if done.stdout.strip() else None
+
+
+def repository() -> str:
+    name = env("GITHUB_REPOSITORY")
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", name):
+        raise Stop("GITHUB_REPOSITORY names no repository")
+    return name
+
+
+def prefix() -> str:
+    found = env("TAG_PREFIX", "v")
+    if not re.fullmatch(r"[\w./-]*", found):
+        raise Stop(f"the tag prefix {found!r} is no part of a tag")
+    return found
+
+
+def released(tag: str) -> tuple[int, int, int] | None:
+    """The version a tag of the train's is, or None for any other tag."""
+    found = VERSION.fullmatch(tag.removeprefix(prefix())) if tag.startswith(prefix()) else None
+    return tuple(int(part) for part in found.groups()) if found else None
+
+
+def last_tag() -> str:
+    """The newest tag of the train's that HEAD holds, or nothing."""
+    tags = [tag for tag in git("tag", "--merged", "HEAD").splitlines() if released(tag)]
+    return max(tags, key=released, default="")
+
+
+# pick
+
+
+def scheduled(root: pathlib.Path) -> list[str]:
+    """Each workflow of the repository that runs on a schedule."""
+    directory = root / ".github/workflows"
+    files = sorted([*directory.glob("*.yml"), *directory.glob("*.yaml")]) if directory.is_dir() else []
+    return [path.name for path in files if re.search(r"(?m)^\s+schedule:\s*$", path.read_text())]
+
+
+def listed(value: str, default: str) -> list[str] | None:
+    """The workflows a gate names: None for every one there is, an empty
+    list for none."""
+    value = value or default
+    if value in {"all", "scheduled"}:
+        return None
+    if value == "none":
+        return []
+    names = value.split()
+    for name in names:
+        if not re.fullmatch(r"[\w.-]+\.ya?ml", name):
+            raise Stop(f"{name} is no workflow's file")
+    return names
+
+
+def newest(runs: list[dict], key: str) -> dict[str, dict]:
+    """The newest run of each `key`, the API listing the newest first."""
+    found: dict[str, dict] = {}
+    for item in sorted(runs, key=lambda item: item.get("id", 0), reverse=True):
+        found.setdefault(item[key], item)
+    return found
+
+
+def sweep_runs(name: str, branch: str) -> dict[str, dict]:
+    """The newest scheduled run of workflow `name` on `branch` for each commit."""
+    answer = api("GET", f"repos/{repository()}/actions/workflows/{name}/runs?event=schedule&branch={branch}"
+                        "&per_page=100")
+    return newest(answer.get("workflow_runs", []), "head_sha")
+
+
+def ended(item: dict) -> str:
+    return item.get("conclusion") or item.get("status") or "nothing"
+
+
+def push_problems(sha: str, wanted: list[str] | None) -> list[str]:
+    """Why the push runs of `sha` are not green, or nothing where they are."""
+    answer = api("GET", f"repos/{repository()}/actions/runs?head_sha={sha}&event=push&per_page=100")
+    runs = [dict(item, file=pathlib.PurePosixPath(item.get("path", "")).name)
+            for item in answer.get("workflow_runs", [])]
+    found = newest(runs, "file")
+    if wanted is None:
+        if not found:
+            return ["no push ran it"]
+        wanted = sorted(found)
+    problems = []
+    for name in wanted:
+        if name not in found:
+            problems.append(f"no push run of {name}")
+        elif found[name].get("status") != "completed" or found[name].get("conclusion") not in GREEN:
+            problems.append(f"its push run of {name} ended {ended(found[name])}")
+    return problems
+
+
+def pick() -> None:
+    root = top()
+    branch = env("DEFAULT_BRANCH", "main")
+    ref = env("REF_NAME")
+    if env("DRY_RUN") != "true" and ref and ref != branch:
+        raise Stop(f"a train leaves from {branch}, and this run is on {ref}; start it there, or ask for a dry run")
+    asked = env("SHA")
+    if asked:
+        if not re.fullmatch(r"[0-9a-f]{7,40}", asked):
+            raise Stop(f"{asked} is no commit")
+        sha = git("rev-parse", "--verify", f"{asked}^{{commit}}")
+        if subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], check=False).returncode != 0:
+            raise Stop(f"{sha} is not on {branch}")
+        candidates = [sha]
+    else:
+        candidates = git("rev-list", "--first-parent", f"--max-count={CANDIDATES}", "HEAD").splitlines()
+    sweeps = listed(env("SWEEPS"), "scheduled")
+    if sweeps is None:
+        sweeps = scheduled(root)
+    nights = {name: sweep_runs(name, branch) for name in sweeps}
+    pushes = listed(env("PUSH_RUNS"), "all")
+    for sha in candidates:
+        problems = []
+        for name, runs in nights.items():
+            if sha not in runs:
+                problems.append(f"no night of {name} ran it")
+            elif runs[sha].get("status") != "completed" or runs[sha].get("conclusion") != "success":
+                problems.append(f"its night of {name} ended {ended(runs[sha])}")
+        if not problems and pushes != []:
+            problems = push_problems(sha, pushes)
+        if not problems:
+            git("checkout", "--quiet", "--detach", sha)
+            output(sha=sha)
+            return
+        print(f"train: {sha[:12]} is not green: {'; '.join(problems)}")
+    raise Stop(f"no commit of the newest {len(candidates)} on {branch} passed every gate, so no train leaves")
+
+
+# version
+
+
+def cliff(*arguments: str) -> str:
+    """What git-cliff answers, with the configuration, the tags and the
+    rule the train is given."""
+    root = top()
+    rule = env("VERSION_RULE", "breaking-minor")
+    if rule not in RULES:
+        raise Stop(f"{rule} is no version rule; name one of {', '.join(sorted(RULES))}")
+    first = env("FIRST_VERSION", "0.1.0")
+    if not VERSION.fullmatch(first):
+        raise Stop(f"{first} is no first version X.Y.Z")
+    config = env("CLIFF_CONFIG")
+    if config and not pathlib.Path(config).is_file():
+        raise Stop(f"there is no git-cliff configuration {config}")
+    if not config:
+        own = root / "cliff.toml"
+        config = str(own if own.is_file() else pathlib.Path(env("KIT", ".")) / ".github/scripts/kit-train.toml")
+    pattern = f"^{re.escape(prefix())}[0-9]+\\.[0-9]+\\.[0-9]+$"
+    extra = {f"GIT_CLIFF__BUMP__{key}": value for key, value in RULES[rule].items()}
+    extra["GIT_CLIFF__BUMP__INITIAL_TAG"] = prefix() + first
+    return run(*shlex.split(env("CLIFF", "git-cliff")), "--config", config, "--repository", str(root),
+               "--tag-pattern", pattern, *arguments, cwd=root, extra=extra)
+
+
+def version() -> None:
+    last = last_tag()
+    asked = env("VERSION").removeprefix(prefix())
+    if asked:
+        if not VERSION.fullmatch(asked):
+            raise Stop(f"{asked} is no version X.Y.Z")
+        found = asked
+    else:
+        found = cliff("--bumped-version").strip().removeprefix(prefix())
+        if not VERSION.fullmatch(found):
+            raise Stop(f"git-cliff worked out {found!r}, which is no version X.Y.Z")
+    if last and released(prefix() + found) <= released(last):
+        if not asked:
+            print(f"train: nothing git-cliff keeps has landed since {last}, so there is nothing to release")
+            output(version="", tag="", last=last)
+            return
+        raise Stop(f"{found} is not after {last}")
+    output(version=found, tag=prefix() + found, last=last)
+
+
+# changelogs
+
+
+def directories(lines: str, here: pathlib.Path) -> list[pathlib.Path]:
+    """Each directory the globs of `lines` name below `here`, less those a
+    line that starts with `!` names."""
+    taken: dict[pathlib.Path, None] = {}
+    left: set[pathlib.Path] = set()
+    for line in lines.split():
+        exclude = line.startswith("!")
+        pattern = line.removeprefix("!")
+        if pattern.startswith("/") or ".." in pathlib.PurePosixPath(pattern).parts:
+            raise Stop(f"{pattern} is not below the project")
+        found = [here] if pattern in {".", ""} else sorted(path for path in here.glob(pattern) if path.is_dir())
+        for path in found:
+            (left.add(path) if exclude else taken.setdefault(path, None))
+    return [path for path in taken if path not in left]
+
+
+def touched(root: pathlib.Path, within: list[str]) -> dict[str, set[str]]:
+    """The commits that touched each directory of `within`, from one walk of
+    the history: `.` is touched by every commit."""
+    found: dict[str, set[str]] = {directory: set() for directory in within}
+    for entry in run("git", "log", "--format=%x00%H", "--name-only", "HEAD", cwd=root).split("\0"):
+        lines = [line for line in entry.splitlines() if line]
+        if not lines:
+            continue
+        commit, files = lines[0], lines[1:]
+        for directory in within:
+            if directory == "." or any(file.startswith(f"{directory}/") for file in files):
+                found[directory].add(commit)
+    return found
+
+
+def tidy(text: str) -> str:
+    """Markdown as linters ask for it: no run of blank lines, and one line
+    end at the end, whatever a template leaves."""
+    return re.sub(r"\n{3,}", "\n\n", text).strip("\n") + "\n"
+
+
+def render(releases: list[dict], scratch: pathlib.Path, *arguments: str) -> str:
+    """What git-cliff writes of `releases`, a context it made."""
+    path = scratch / "context.json"
+    path.write_text(json.dumps(releases))
+    return tidy(cliff("--from-context", str(path), *arguments))
+
+
+def changelogs() -> None:
+    """Each CHANGELOG, and the release notes. git-cliff walks the history
+    once, for every release and its commits, and each CHANGELOG is written
+    from that walk with the commits that touched its directory alone:
+    walking it again for each directory takes a minute each over a long
+    history."""
+    root = top()
+    here = pathlib.Path.cwd()
+    tag = env("TAG")
+    plan = pathlib.Path(env("PLAN"))
+    if not released(tag):
+        raise Stop(f"{tag!r} is no tag of the train's")
+    found = directories(env("CHANGELOGS", "."), here)
+    if not found:
+        raise Stop("the changelogs input names no directory")
+    plan.mkdir(parents=True, exist_ok=True)
+    releases = json.loads(cliff("--tag", tag, "--context"))
+    scratch = pathlib.Path(env("RUNNER_TEMP", str(plan.parent)))
+    within = {directory: directory.resolve().relative_to(root.resolve()).as_posix() for directory in found}
+    commits = touched(root, sorted(set(within.values())))
+    for directory, path in within.items():
+        own = [dict(release, commits=[commit for commit in release.get("commits", [])
+                                      if commit.get("id") in commits[path]]) for release in releases]
+        (directory / "CHANGELOG.md").write_text(render([release for release in own if release["commits"]], scratch))
+        print(f"train: wrote {(directory / 'CHANGELOG.md').resolve().relative_to(root.resolve())}")
+    this = [release for release in releases if release.get("version") == tag]
+    notes = render(this, scratch, "--strip", "all") if this and this[0].get("commits") else ""
+    (plan / "notes.md").write_text(notes)
+
+
+# collect
+
+
+def changed(root: pathlib.Path) -> tuple[list[str], list[str]]:
+    """The files the checkout changed or added, and those it deleted."""
+    status = run("git", "status", "--porcelain=v1", "-z", "--untracked-files=all", cwd=root)
+    written, deleted = [], []
+    entries = iter(status.split("\0"))
+    for entry in entries:
+        if not entry:
+            continue
+        code, path = entry[:2], entry[3:]
+        if "R" in code or "C" in code:
+            deleted.append(next(entries))
+        (deleted if "D" in code else written).append(path)
+    return sorted(written), sorted(deleted)
+
+
+def collect() -> None:
+    root = top()
+    plan = pathlib.Path(env("PLAN"))
+    tag, sha = env("TAG"), env("GATED")
+    if not released(tag) or not SHA.fullmatch(sha):
+        raise Stop("collect needs the TAG and the GATED commit pick and version found")
+    written, deleted = changed(root)
+    if not written and not deleted:
+        raise Stop("the release changes no file")
+    for path in written:
+        target = plan / "files" / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((root / path).read_bytes())
+    message = (f"chore(release): {tag}\n\n"
+               f"Every package of the repository at {tag.removeprefix(prefix())}, with the CHANGELOG of each\n"
+               f"directory the train writes one for.\n\nTrain-Gated: {sha}\n")
+    (plan / "plan.json").write_text(json.dumps({"tag": tag, "sha": sha, "written": written, "deleted": deleted}))
+    (plan / "message").write_text(message)
+    for path in written:
+        print(f"train: the release writes {path}")
+    for path in deleted:
+        print(f"train: the release deletes {path}")
+    output(files=str(len(written) + len(deleted)))
+
+
+# propose
+
+
+def body(plan: dict, notes: str, app: bool) -> str:
+    sha, tag = plan["sha"], plan["tag"]
+    checks = "" if app else (
+        "\nThis pull request was opened with the run's own token, which starts no workflow: "
+        "close and reopen it to start its checks.\n")
+    head = (f"The release {tag}, from {sha}, which passed every gate the train holds a commit to.\n\n"
+            "Merging it by the merge the train expects tags the merged commit and starts the release. To "
+            "release another version, start the train again with `version`; to change the notes, edit them "
+            f"below.\n{checks}\n## Release notes\n\n<!-- notes -->\n")
+    tail = "\n<!-- /notes -->\n"
+    room = BODY - len(head) - len(tail)
+    if len(notes) > room:
+        notes = notes[:room - len(TRIMMED)] + TRIMMED
+    return head + notes + tail
+
+
+def propose() -> None:
+    plan_dir = pathlib.Path(env("PLAN"))
+    plan = json.loads((plan_dir / "plan.json").read_text())
+    tag, sha = plan["tag"], plan["sha"]
+    if not released(tag) or not SHA.fullmatch(sha):
+        raise Stop("the plan names no tag or no gated commit")
+    branch = env("BRANCH", "release")
+    if not re.fullmatch(r"[\w./-]+", branch) or branch == env("DEFAULT_BRANCH", "main"):
+        raise Stop(f"{branch} cannot be the release branch")
+    name = repository()
+    slug = env("APP_SLUG")
+    if slug and not re.fullmatch(r"[\w-]+", slug):
+        raise Stop(f"{slug} is no App's name")
+    signer = ACTIONS_BOT
+    if slug:
+        user = api("GET", f"users/{slug}[bot]")
+        signer = f"{slug}[bot] <{user['id']}+{slug}[bot]@users.noreply.github.com>"
+    refs = api("GET", f"repos/{name}/git/matching-refs/heads/{branch}") or []
+    if any(ref.get("ref") == f"refs/heads/{branch}" for ref in refs):
+        api("PATCH", f"repos/{name}/git/refs/heads/{branch}", {"sha": sha, "force": True})
+    else:
+        api("POST", f"repos/{name}/git/refs", {"ref": f"refs/heads/{branch}", "sha": sha})
+    message = (plan_dir / "message").read_text().rstrip("\n") + f"\nSigned-off-by: {signer}\n"
+    headline, _, rest = message.partition("\n\n")
+    additions = [{"path": path, "contents": base64.b64encode((plan_dir / "files" / path).read_bytes()).decode()}
+                 for path in plan["written"]]
+    query = ("mutation($input: CreateCommitOnBranchInput!) "
+             "{ createCommitOnBranch(input: $input) { commit { oid } } }")
+    answer = api("POST", "graphql", {"query": query, "variables": {"input": {
+        "branch": {"repositoryNameWithOwner": name, "branchName": branch},
+        "expectedHeadOid": sha,
+        "message": {"headline": headline, "body": rest},
+        "fileChanges": {"additions": additions, "deletions": [{"path": path} for path in plan["deleted"]]},
+    }}})
+    if not isinstance(answer, dict) or answer.get("errors") or not answer.get("data"):
+        raise Stop(f"the release commit was not made: {json.dumps(answer)}")
+    commit = answer["data"]["createCommitOnBranch"]["commit"]["oid"]
+    text = body(plan, (plan_dir / "notes.md").read_text().strip(), bool(slug))
+    title = f"chore(release): {tag}"
+    owner = name.split("/")[0]
+    open_ = api("GET", f"repos/{name}/pulls?head={owner}:{branch}&state=open") or []
+    if open_:
+        number = open_[0]["number"]
+        api("PATCH", f"repos/{name}/pulls/{number}", {"title": title, "body": text})
+    else:
+        number = api("POST", f"repos/{name}/pulls", {"title": title, "head": branch,
+                                                      "base": env("DEFAULT_BRANCH", "main"), "body": text})["number"]
+    output(commit=commit, pull=str(number))
+
+
+# tag
+
+
+def merged_as(merge: str, landed: dict, made: dict) -> str:
+    """Why the commit that landed is not the release commit merged by
+    `merge`, or nothing where it is."""
+    parents = len(landed.get("parents", []))
+    if landed.get("tree", {}).get("sha") != made["commit"]["tree"]["sha"]:
+        return "the merged commit holds another tree than the release commit, so more than the release landed"
+    if merge == "merge" and parents != 2:
+        return f"it was expected to be merged by a merge commit, and the merged commit has {parents} parents"
+    if merge != "merge" and parents != 1:
+        return f"it was expected to be merged by {merge}, and the merged commit has {parents} parents"
+    if merge == "rebase" and landed.get("message") != made["commit"]["message"]:
+        return "it was expected to be rebased, and the merged commit has another message than the release commit"
+    return ""
+
+
+def tag() -> None:
+    name = repository()
+    merge = env("MERGE", "rebase")
+    if merge not in MERGES:
+        raise Stop(f"{merge} is no merge; name one of {', '.join(sorted(MERGES))}")
+    event = json.loads(pathlib.Path(env("GITHUB_EVENT_PATH")).read_text())
+    pull = event.get("pull_request") or {}
+    branch = env("BRANCH", "release")
+    if not (pull.get("merged") and pull["head"]["ref"] == branch and pull["head"]["repo"]["full_name"] == name
+            and pull["base"]["ref"] == env("DEFAULT_BRANCH", "main")):
+        raise Stop(f"the event is no release pull request from {branch} merged into the default branch")
+    commits = api("GET", f"repos/{name}/pulls/{pull['number']}/commits?per_page=100") or []
+    if len(commits) != 1:
+        raise Stop(f"the release pull request holds {len(commits)} commits, and the train makes one; "
+                   "start the train again")
+    made = commits[0]
+    subject = made["commit"]["message"].split("\n", 1)[0]
+    found = re.fullmatch(r"chore\(release\): (\S+)", subject)
+    if not found or not released(found.group(1)):
+        raise Stop(f"the release commit's subject {subject!r} names no tag of the train's")
+    tag_name = found.group(1)
+    gated = GATED.search(made["commit"]["message"])
+    parents = [parent["sha"] for parent in made.get("parents", [])]
+    if not gated or parents != [gated.group(1)]:
+        raise Stop("the release commit does not stand on the commit the train gated")
+    landed_sha = pull.get("merge_commit_sha") or ""
+    if not SHA.fullmatch(landed_sha):
+        raise Stop("the pull request names no merged commit")
+    landed = api("GET", f"repos/{name}/git/commits/{landed_sha}")
+    why = merged_as(merge, landed, made)
+    if why:
+        raise Stop(f"{why}; start the train again")
+    refs = api("GET", f"repos/{name}/git/matching-refs/tags/{tag_name}") or []
+    existing = [ref for ref in refs if ref.get("ref") == f"refs/tags/{tag_name}"]
+    if existing and existing[0]["object"]["sha"] != landed_sha:
+        raise Stop(f"{tag_name} is a tag of {existing[0]['object']['sha']} already")
+    notes = NOTES.search(pull.get("body") or "")
+    if env("GITHUB_RELEASE", "true") == "true":
+        if api("GET", f"repos/{name}/releases/tags/{tag_name}", missing=True) is None:
+            api("POST", f"repos/{name}/releases", {"tag_name": tag_name, "target_commitish": landed_sha,
+                                                   "name": tag_name, "body": notes.group(1) if notes else "",
+                                                   "make_latest": "true"})
+            print(f"train: released {tag_name} at {landed_sha}")
+    elif not existing:
+        api("POST", f"repos/{name}/git/refs", {"ref": f"refs/tags/{tag_name}", "sha": landed_sha})
+        print(f"train: tagged {landed_sha} {tag_name}")
+    workflow = env("RELEASE_WORKFLOW")
+    if workflow:
+        if not re.fullmatch(r"[\w.-]+\.ya?ml", workflow):
+            raise Stop(f"{workflow} is no workflow's file")
+        api("POST", f"repos/{name}/actions/workflows/{workflow}/dispatches", {"ref": tag_name, "inputs": {
+            "tag": tag_name, "registries": env("REGISTRIES"), "credentials": env("CREDENTIALS", "oidc")}})
+        print(f"train: started {workflow} for {tag_name}")
+    output(tag=tag_name, sha=landed_sha)
+
+
+COMMANDS = {"pick": pick, "version": version, "changelogs": changelogs, "collect": collect, "propose": propose,
+            "tag": tag}
+
+
+def main(arguments: list[str]) -> int:
+    if len(arguments) != 1 or arguments[0] not in COMMANDS:
+        print(f"usage: kit-train.py <{'|'.join(COMMANDS)}>", file=sys.stderr)
+        return 2
+    try:
+        COMMANDS[arguments[0]]()
+    except Stop as stop:
+        print(f"::error::train: {stop}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

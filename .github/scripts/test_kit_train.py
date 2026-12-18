@@ -1,0 +1,599 @@
+"""kit-train.py, the release train's steps, over histories made for the test,
+git-cliff as .github/tools.json pins it, and an API answered from JSON:
+python3 -m unittest discover .github/scripts"""
+import base64
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+SCRIPT = HERE / "kit-train.py"
+REPOSITORY = "acme/app"
+# The history is the test's own, so the person running it is not asked for
+# what their git configuration asks of a commit.
+ISOLATED = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# `gh api`, answered from FAKE_ANSWERS by `<method> <path>`, each call and
+# the body it sent kept in FAKE_LOG. An answer of {"missing": true} is the
+# API's 404.
+FAKE = """import json, os, sys
+arguments = sys.argv[1:]
+method, path = arguments[arguments.index("--method") + 1], arguments[-1] if "--input" not in arguments else arguments[-3]
+body = json.loads(sys.stdin.read()) if "--input" in arguments else None
+with open(os.environ["FAKE_LOG"], "a") as log:
+    log.write(json.dumps({"method": method, "path": path, "body": body}) + "\\n")
+answers = json.loads(os.environ["FAKE_ANSWERS"])
+answer = answers.get(f"{method} {path}", answers.get(f"{method} *"))
+if isinstance(answer, dict) and answer.get("missing"):
+    print("gh: Not Found (HTTP 404)", file=sys.stderr)
+    sys.exit(1)
+if answer is None:
+    print(f"no answer for {method} {path}", file=sys.stderr)
+    sys.exit(3)
+print(json.dumps(answer))
+"""
+CLIFF = shutil.which("git-cliff")
+
+
+def sha(number: int) -> str:
+    return f"{number:040x}"
+
+
+class Train(unittest.TestCase):
+    def setUp(self):
+        self.root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.git("init", "-q", "-b", "main")
+        (self.root / "fake.py").write_text(FAKE)
+        self.log = self.root / "log"
+        self.log.touch()
+
+    def git(self, *arguments: str) -> str:
+        return subprocess.run(["git", *arguments], cwd=self.repo, capture_output=True, text=True, check=True,
+                              env={**os.environ, **ISOLATED}).stdout.strip()
+
+    def commit(self, subject: str, path: str = "a.txt") -> str:
+        file = self.repo / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(file.read_text() + subject + "\n" if file.exists() else subject + "\n")
+        self.git("add", "--all")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", subject)
+        return self.git("rev-parse", "HEAD")
+
+    def train(self, command: str, answers: dict | None = None, **env: str) -> subprocess.CompletedProcess:
+        environment = {**os.environ, **ISOLATED, "GITHUB_REPOSITORY": REPOSITORY,
+                       "TRAIN_API": f"{sys.executable} {self.root / 'fake.py'}",
+                       "FAKE_ANSWERS": json.dumps(answers or {}), "FAKE_LOG": str(self.log),
+                       "GITHUB_OUTPUT": str(self.root / "outputs"), "KIT": str(ROOT), **env}
+        for name in ["GH_TOKEN", "SHA", "VERSION", "TAG", "REF_NAME", "DRY_RUN", "APP_SLUG"]:
+            if name not in env:
+                environment.pop(name, None)
+        return subprocess.run([sys.executable, str(SCRIPT), command], cwd=env.get("CWD", self.repo),
+                              capture_output=True, text=True, check=False, env=environment)
+
+    def outputs(self) -> dict[str, str]:
+        path = self.root / "outputs"
+        return dict(line.split("=", 1) for line in path.read_text().splitlines()) if path.exists() else {}
+
+    def calls(self) -> list[dict]:
+        return [json.loads(line) for line in self.log.read_text().splitlines()]
+
+
+def nights(runs: dict[str, tuple[str, str]]) -> dict:
+    """The scheduled runs of a workflow, a commit to its status and conclusion."""
+    return {"workflow_runs": [{"id": 100 - at, "head_sha": commit, "status": status, "conclusion": conclusion}
+                              for at, (commit, (status, conclusion)) in enumerate(runs.items())]}
+
+
+def pushes(runs: dict[str, str]) -> dict:
+    """The push runs of a commit, a workflow file to its conclusion."""
+    return {"workflow_runs": [{"id": at, "path": f".github/workflows/{name}", "status": "completed",
+                               "conclusion": conclusion} for at, (name, conclusion) in enumerate(runs.items())]}
+
+
+class Pick(Train):
+    def setUp(self):
+        super().setUp()
+        self.a, self.b, self.c = (self.commit(f"fix: {name}") for name in "abc")
+
+    def night(self, name: str, runs: dict) -> dict:
+        return {f"GET repos/{REPOSITORY}/actions/workflows/{name}/runs?event=schedule&branch=main&per_page=100":
+                nights(runs)}
+
+    def push(self, commit: str, runs: dict[str, str]) -> dict:
+        return {f"GET repos/{REPOSITORY}/actions/runs?head_sha={commit}&event=push&per_page=100": pushes(runs)}
+
+    def test_the_newest_commit_every_night_and_push_passed_is_taken_and_checked_out(self):
+        done = ("completed", "success")
+        answers = {**self.night("ci.yml", {self.c: ("completed", "failure"), self.b: done, self.a: done}),
+                   **self.night("fuzz.yml", {self.c: done, self.b: done}),
+                   **self.push(self.b, {"ci.yml": "success", "php.yml": "skipped"})}
+        run = self.train("pick", answers, SWEEPS="ci.yml fuzz.yml")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual(self.outputs(), {"sha": self.b})
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.b)
+        self.assertIn(f"{self.c[:12]} is not green: its night of ci.yml ended failure", run.stdout)
+
+    def test_a_night_still_running_or_missing_is_not_green(self):
+        answers = {**self.night("ci.yml", {self.c: ("in_progress", None)})}
+        run = self.train("pick", answers, SWEEPS="ci.yml", PUSH_RUNS="none")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("its night of ci.yml ended in_progress", run.stdout)
+        self.assertIn(f"{self.b[:12]} is not green: no night of ci.yml ran it", run.stdout)
+        self.assertIn("no commit of the newest 3 on main passed every gate, so no train leaves", run.stdout)
+
+    def test_every_push_run_must_have_passed_and_one_must_have_run(self):
+        for runs, said in [({"ci.yml": "success", "php.yml": "failure"}, "its push run of php.yml ended failure"),
+                           ({}, "no push ran it")]:
+            with self.subTest(runs=runs):
+                run = self.train("pick", self.push(self.c, runs), SWEEPS="none", SHA=self.c)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn(said, run.stdout)
+
+    def test_the_newest_push_run_of_a_workflow_answers_for_it(self):
+        answer = {"workflow_runs": [
+            {"id": 1, "path": ".github/workflows/ci.yml", "status": "completed", "conclusion": "failure"},
+            {"id": 2, "path": ".github/workflows/ci.yml", "status": "completed", "conclusion": "success"}]}
+        run = self.train("pick", {f"GET repos/{REPOSITORY}/actions/runs?head_sha={self.c}&event=push&per_page=100":
+                                  answer}, SWEEPS="none")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertEqual(self.outputs(), {"sha": self.c})
+
+    def test_the_push_runs_named_must_each_have_passed(self):
+        run = self.train("pick", self.push(self.c, {"ci.yml": "success"}), SWEEPS="none", PUSH_RUNS="ci.yml php.yml")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("no push run of php.yml", run.stdout)
+
+    def test_with_no_gate_the_head_is_taken(self):
+        run = self.train("pick", {}, SWEEPS="none", PUSH_RUNS="none")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertEqual(self.outputs(), {"sha": self.c})
+        self.assertEqual(self.calls(), [])
+
+    def test_the_sweeps_by_default_are_the_workflows_with_a_schedule(self):
+        workflows = self.repo / ".github/workflows"
+        workflows.mkdir(parents=True)
+        (workflows / "nightly.yml").write_text("on:\n  schedule:\n    - cron: '0 3 * * *'\n")
+        (workflows / "pushed.yml").write_text("on:\n  push:\n")
+        run = self.train("pick", self.night("nightly.yml", {self.c: ("completed", "success")}), PUSH_RUNS="none")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertEqual([call["path"] for call in self.calls()],
+                         [f"repos/{REPOSITORY}/actions/workflows/nightly.yml/runs?event=schedule&branch=main"
+                          "&per_page=100"])
+
+    def test_a_commit_asked_for_must_be_on_the_branch_and_green(self):
+        self.git("checkout", "-q", "-b", "side", self.a)
+        side = self.commit("fix: side", "b.txt")
+        self.git("checkout", "-q", "main")
+        run = self.train("pick", {}, SWEEPS="none", PUSH_RUNS="none", SHA=side)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn(f"{side} is not on main", run.stdout)
+        run = self.train("pick", {}, SWEEPS="none", PUSH_RUNS="none", SHA=self.a)
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertEqual(self.outputs(), {"sha": self.a})
+        self.assertEqual(self.train("pick", {}, SWEEPS="none", SHA="--all").returncode, 1)
+
+    def test_a_train_leaves_from_the_default_branch_alone_unless_it_is_a_dry_run(self):
+        run = self.train("pick", {}, SWEEPS="none", PUSH_RUNS="none", REF_NAME="feature")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("a train leaves from main, and this run is on feature", run.stdout)
+        self.assertEqual(self.train("pick", {}, SWEEPS="none", PUSH_RUNS="none", REF_NAME="feature",
+                                    DRY_RUN="true").returncode, 0)
+
+    def test_a_gate_that_names_no_workflow_file_is_refused(self):
+        run = self.train("pick", {}, SWEEPS="ci", PUSH_RUNS="none")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("ci is no workflow's file", run.stdout)
+
+
+@unittest.skipIf(CLIFF is None, "git-cliff, which install-tool.sh installs, works out the version")
+class Version(Train):
+    def version(self, **env: str) -> tuple[subprocess.CompletedProcess, dict[str, str]]:
+        run = self.train("version", **env)
+        return run, self.outputs()
+
+    def test_the_first_release_is_the_first_version(self):
+        self.commit("feat: a start")
+        run, found = self.version()
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertEqual(found, {"version": "0.1.0", "tag": "v0.1.0", "last": ""})
+
+    def test_below_one_a_breaking_change_bumps_the_minor_and_anything_else_the_patch(self):
+        self.commit("feat: a start")
+        self.git("tag", "v0.1.0")
+        for subject, wanted in [("fix(a): a slip", "0.1.1"), ("feat(a): more", "0.1.1"),
+                                ("feat(a)!: another shape", "0.2.0")]:
+            with self.subTest(subject=subject):
+                self.commit(subject)
+                (self.root / "outputs").unlink(missing_ok=True)
+                run, found = self.version()
+                self.assertEqual(run.returncode, 0, run.stdout)
+                self.assertEqual(found, {"version": wanted, "tag": f"v{wanted}", "last": "v0.1.0"})
+
+    def test_semver_bumps_the_minor_for_a_feature_and_the_major_for_a_breaking_change(self):
+        self.commit("feat: a start")
+        self.git("tag", "v0.1.0")
+        self.commit("feat(a): more")
+        self.assertEqual(self.version(VERSION_RULE="semver")[1]["version"], "0.2.0")
+        self.commit("fix(a)!: another shape")
+        (self.root / "outputs").unlink()
+        self.assertEqual(self.version(VERSION_RULE="semver")[1]["version"], "1.0.0")
+
+    def test_another_tag_is_no_release(self):
+        self.commit("feat: a start")
+        self.git("tag", "v0.1.0")
+        self.commit("fix(a): a slip")
+        self.git("tag", "check-v0.9.0")
+        self.commit("fix(a): another")
+        self.git("tag", "v0.1.0-rc.1")
+        self.assertEqual(self.version()[1], {"version": "0.1.1", "tag": "v0.1.1", "last": "v0.1.0"})
+
+    def test_a_prefix_of_its_own_names_the_tags(self):
+        self.commit("feat: a start")
+        self.git("tag", "release-0.3.0")
+        self.commit("fix: a slip")
+        self.assertEqual(self.version(TAG_PREFIX="release-")[1],
+                         {"version": "0.3.1", "tag": "release-0.3.1", "last": "release-0.3.0"})
+
+    def test_nothing_git_cliff_keeps_since_the_last_tag_is_nothing_to_release(self):
+        self.commit("feat: a start")
+        self.git("tag", "v0.1.0")
+        self.commit("test(a): one more case")
+        self.commit("ci: a faster job")
+        run, found = self.version()
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertEqual(found, {"version": "", "tag": "", "last": "v0.1.0"})
+        self.assertIn("nothing git-cliff keeps has landed since v0.1.0", run.stdout)
+
+    def test_a_version_asked_for_is_taken_where_it_comes_after_the_last(self):
+        self.commit("feat: a start")
+        self.git("tag", "v0.1.0")
+        self.commit("test(a): one more case")
+        self.assertEqual(self.version(VERSION="v0.3.0")[1]["version"], "0.3.0")
+        for asked, said in [("0.1.0", "0.1.0 is not after v0.1.0"), ("0.3", "0.3 is no version X.Y.Z"),
+                            ("01.2.3", "01.2.3 is no version X.Y.Z")]:
+            with self.subTest(asked=asked):
+                run, _ = self.version(VERSION=asked)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn(said, run.stdout)
+
+    def test_an_unknown_rule_a_bad_first_version_or_a_missing_configuration_is_refused(self):
+        self.commit("feat: a start")
+        for env, said in [({"VERSION_RULE": "calver"}, "calver is no version rule"),
+                          ({"FIRST_VERSION": "1"}, "1 is no first version"),
+                          ({"CLIFF_CONFIG": "nowhere.toml"}, "there is no git-cliff configuration nowhere.toml")]:
+            with self.subTest(env=env):
+                run, _ = self.version(**env)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn(said, run.stdout)
+
+
+@unittest.skipIf(CLIFF is None, "git-cliff, which install-tool.sh installs, writes each CHANGELOG")
+class Changelogs(Train):
+    def setUp(self):
+        super().setUp()
+        self.commit("feat(one): the first", "crates/one/src.rs")
+        self.commit("fix(two): the second", "crates/two/src.rs")
+        self.commit("fix(tool): the third", "crates/tool/src.rs")
+
+    def changelogs(self, **env: str) -> subprocess.CompletedProcess:
+        return self.train("changelogs", PLAN=str(self.root / "plan"), **env)
+
+    def test_each_directory_s_changelog_holds_the_commits_that_touched_it(self):
+        run = self.changelogs(TAG="v0.1.0", CHANGELOGS="crates/*\n!crates/tool")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        one = (self.repo / "crates/one/CHANGELOG.md").read_text()
+        two = (self.repo / "crates/two/CHANGELOG.md").read_text()
+        self.assertIn("## [0.1.0]", one)
+        self.assertIn("The first", one)
+        self.assertNotIn("The second", one)
+        self.assertIn("The second", two)
+        self.assertFalse((self.repo / "crates/tool/CHANGELOG.md").exists())
+        self.assertIn("Keep a Changelog", one)
+        self.assertNotIn("\n\n\n", one)
+        self.assertTrue(one.endswith("The first\n"))
+        self.assertRegex(one, r"\.\n\n## \[0\.1\.0\] - ")
+
+    def test_the_release_notes_are_the_release_s_commits_without_the_header(self):
+        self.git("tag", "v0.1.0")
+        self.commit("feat(two)!: another shape", "crates/two/src.rs")
+        run = self.changelogs(TAG="v0.2.0", CHANGELOGS="crates/*")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        notes = (self.root / "plan/notes.md").read_text()
+        self.assertTrue(notes.startswith("## [0.2.0] - "), notes)
+        self.assertIn("Another shape", notes)
+        self.assertNotIn("The first", notes)
+        self.assertNotIn("# Changelog", notes)
+        two = (self.repo / "crates/two/CHANGELOG.md").read_text()
+        self.assertLess(two.index("## [0.2.0]"), two.index("## [0.1.0]"))
+        self.assertNotIn("## [0.2.0]", (self.repo / "crates/one/CHANGELOG.md").read_text())
+
+    def test_the_whole_repository_s_is_written_at_its_top(self):
+        run = self.changelogs(TAG="v0.1.0")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        text = (self.repo / "CHANGELOG.md").read_text()
+        for said in ["The first", "The second", "The third"]:
+            self.assertIn(said, text)
+
+    def test_a_directory_outside_the_project_or_none_at_all_is_refused(self):
+        for lines, said in [("../elsewhere", "is not below the project"), ("nothing/*", "names no directory")]:
+            with self.subTest(lines=lines):
+                run = self.changelogs(TAG="v0.1.0", CHANGELOGS=lines)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn(said, run.stdout)
+        self.assertIn("is no tag of the train's", self.changelogs(TAG="0.1.0").stdout)
+
+
+class Collect(Train):
+    def test_the_files_written_and_deleted_the_message_and_the_notes_are_kept(self):
+        self.commit("feat(one): the first", "one/a.txt")
+        self.commit("fix: gone soon", "gone.txt")
+        gated = self.git("rev-parse", "HEAD")
+        (self.repo / "one/CHANGELOG.md").write_text("changes\n")
+        (self.repo / "one/a.txt").write_text("0.1.0\n")
+        (self.repo / "gone.txt").unlink()
+        plan = self.root / "plan"
+        run = self.train("collect", PLAN=str(plan), TAG="v0.1.0", GATED=gated)
+        self.assertEqual(run.returncode, 0, run.stdout)
+        kept = json.loads((plan / "plan.json").read_text())
+        self.assertEqual(kept, {"tag": "v0.1.0", "sha": gated, "written": ["one/CHANGELOG.md", "one/a.txt"],
+                                "deleted": ["gone.txt"]})
+        self.assertEqual((plan / "files/one/a.txt").read_text(), "0.1.0\n")
+        message = (plan / "message").read_text()
+        self.assertTrue(message.startswith("chore(release): v0.1.0\n\n"))
+        self.assertIn(f"\nTrain-Gated: {gated}\n", message)
+        self.assertEqual(self.outputs(), {"files": "3"})
+
+    def test_a_release_that_changes_nothing_is_refused(self):
+        gated = self.commit("feat: a start")
+        run = self.train("collect", PLAN=str(self.root / "plan"), TAG="v0.1.0", GATED=gated)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("the release changes no file", run.stdout)
+
+
+class Propose(Train):
+    GATED = sha(7)
+
+    def setUp(self):
+        super().setUp()
+        self.plan = self.root / "plan"
+        (self.plan / "files/crates/one").mkdir(parents=True)
+        (self.plan / "files/crates/one/CHANGELOG.md").write_text("## [0.2.0]\n")
+        (self.plan / "plan.json").write_text(json.dumps({"tag": "v0.2.0", "sha": self.GATED,
+                                                         "written": ["crates/one/CHANGELOG.md"],
+                                                         "deleted": ["old.txt"]}))
+        (self.plan / "message").write_text(f"chore(release): v0.2.0\n\nEvery package.\n\nTrain-Gated: {self.GATED}\n")
+        (self.plan / "notes.md").write_text("### Added\n\n- **one:** More\n")
+
+    def answers(self, branch: bool = False, pull: bool = False, **more) -> dict:
+        return {f"GET repos/{REPOSITORY}/git/matching-refs/heads/release":
+                [{"ref": "refs/heads/release"}] if branch else [{"ref": "refs/heads/release-notes"}],
+                f"POST repos/{REPOSITORY}/git/refs": {}, f"PATCH repos/{REPOSITORY}/git/refs/heads/release": {},
+                "POST graphql": {"data": {"createCommitOnBranch": {"commit": {"oid": sha(8)}}}},
+                f"GET repos/{REPOSITORY}/pulls?head=acme:release&state=open": [{"number": 5}] if pull else [],
+                f"POST repos/{REPOSITORY}/pulls": {"number": 6}, f"PATCH repos/{REPOSITORY}/pulls/5": {}, **more}
+
+    def test_the_branch_is_made_at_the_gated_commit_and_the_release_commit_and_pull_request_on_it(self):
+        run = self.train("propose", self.answers(), PLAN=str(self.plan))
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        calls = self.calls()
+        self.assertEqual([(call["method"], call["path"]) for call in calls], [
+            ("GET", f"repos/{REPOSITORY}/git/matching-refs/heads/release"),
+            ("POST", f"repos/{REPOSITORY}/git/refs"), ("POST", "graphql"),
+            ("GET", f"repos/{REPOSITORY}/pulls?head=acme:release&state=open"), ("POST", f"repos/{REPOSITORY}/pulls")])
+        self.assertEqual(calls[1]["body"], {"ref": "refs/heads/release", "sha": self.GATED})
+        given = calls[2]["body"]["variables"]["input"]
+        self.assertEqual(given["expectedHeadOid"], self.GATED)
+        self.assertEqual(given["branch"], {"repositoryNameWithOwner": REPOSITORY, "branchName": "release"})
+        self.assertEqual(given["message"]["headline"], "chore(release): v0.2.0")
+        self.assertTrue(given["message"]["body"].endswith(
+            f"Train-Gated: {self.GATED}\nSigned-off-by: github-actions[bot] "
+            "<41898282+github-actions[bot]@users.noreply.github.com>\n"))
+        self.assertEqual(given["fileChanges"], {
+            "additions": [{"path": "crates/one/CHANGELOG.md", "contents": base64.b64encode(b"## [0.2.0]\n").decode()}],
+            "deletions": [{"path": "old.txt"}]})
+        pull = calls[4]["body"]
+        self.assertEqual((pull["title"], pull["head"], pull["base"]), ("chore(release): v0.2.0", "release", "main"))
+        self.assertIn("<!-- notes -->\n### Added\n\n- **one:** More\n<!-- /notes -->", pull["body"])
+        self.assertIn("close and reopen it to start its checks", pull["body"])
+        self.assertEqual(self.outputs(), {"commit": sha(8), "pull": "6"})
+
+    def test_a_branch_and_a_pull_request_there_already_are_brought_up_to_date(self):
+        run = self.train("propose", self.answers(branch=True, pull=True), PLAN=str(self.plan))
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        calls = self.calls()
+        self.assertEqual((calls[1]["method"], calls[1]["body"]), ("PATCH", {"sha": self.GATED, "force": True}))
+        self.assertEqual((calls[-1]["method"], calls[-1]["path"]), ("PATCH", f"repos/{REPOSITORY}/pulls/5"))
+        self.assertEqual(self.outputs()["pull"], "5")
+
+    def test_an_app_signs_off_as_its_bot_and_its_pull_request_needs_no_reopening(self):
+        answers = self.answers(**{"GET users/train-app[bot]": {"id": 99}})
+        run = self.train("propose", answers, PLAN=str(self.plan), APP_SLUG="train-app")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        calls = self.calls()
+        commit = next(call for call in calls if call["path"] == "graphql")
+        self.assertTrue(commit["body"]["variables"]["input"]["message"]["body"].endswith(
+            "Signed-off-by: train-app[bot] <99+train-app[bot]@users.noreply.github.com>\n"))
+        self.assertNotIn("reopen", calls[-1]["body"]["body"])
+
+    def test_a_commit_the_api_refused_stops_the_train(self):
+        run = self.train("propose", self.answers(**{"POST graphql": {"errors": [{"message": "expected head"}]}}),
+                         PLAN=str(self.plan))
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("the release commit was not made", run.stdout)
+
+    def test_the_default_branch_is_never_the_release_branch(self):
+        run = self.train("propose", self.answers(), PLAN=str(self.plan), BRANCH="main")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("main cannot be the release branch", run.stdout)
+        self.assertEqual(self.calls(), [])
+
+    def test_notes_too_long_for_a_pull_request_are_cut_short(self):
+        (self.plan / "notes.md").write_text("x" * 70000)
+        run = self.train("propose", self.answers(), PLAN=str(self.plan))
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        body = self.calls()[-1]["body"]["body"]
+        self.assertLessEqual(len(body), 65536)
+        self.assertIn("The notes are cut short here", body)
+
+
+class Tag(Train):
+    GATED, MADE, LANDED, TREE = sha(1), sha(2), sha(3), sha(4)
+    MESSAGE = f"chore(release): v0.2.0\n\nEvery package.\n\nTrain-Gated: {sha(1)}\nSigned-off-by: bot <b@b>"
+
+    def event(self, **pull) -> str:
+        given = {"number": 5, "merged": True, "merge_commit_sha": self.LANDED,
+                 "head": {"ref": "release", "repo": {"full_name": REPOSITORY}}, "base": {"ref": "main"},
+                 "body": "Release.\n\n<!-- notes -->\n### Fixed\n\n- A slip\n<!-- /notes -->\n", **pull}
+        path = self.root / "event.json"
+        path.write_text(json.dumps({"action": "closed", "pull_request": given}))
+        return str(path)
+
+    def answers(self, commits: list | None = None, landed: dict | None = None, **more) -> dict:
+        made = {"sha": self.MADE, "parents": [{"sha": self.GATED}],
+                "commit": {"message": self.MESSAGE, "tree": {"sha": self.TREE}}}
+        return {f"GET repos/{REPOSITORY}/pulls/5/commits?per_page=100": [made] if commits is None else commits,
+                f"GET repos/{REPOSITORY}/git/commits/{self.LANDED}": landed or {
+                    "tree": {"sha": self.TREE}, "parents": [{"sha": self.GATED}], "message": self.MESSAGE},
+                f"GET repos/{REPOSITORY}/git/matching-refs/tags/v0.2.0": [],
+                f"GET repos/{REPOSITORY}/releases/tags/v0.2.0": {"missing": True},
+                f"POST repos/{REPOSITORY}/releases": {}, f"POST repos/{REPOSITORY}/git/refs": {},
+                f"POST repos/{REPOSITORY}/actions/workflows/release.yml/dispatches": {}, **more}
+
+    def tag(self, answers: dict, **env: str) -> subprocess.CompletedProcess:
+        return self.train("tag", answers, GITHUB_EVENT_PATH=self.event(), **{"RELEASE_WORKFLOW": "release.yml", **env})
+
+    def test_the_merged_commit_is_released_with_the_notes_and_the_release_workflow_started(self):
+        run = self.tag(self.answers(), REGISTRIES="")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        calls = {(call["method"], call["path"]): call["body"] for call in self.calls()}
+        self.assertEqual(calls[("POST", f"repos/{REPOSITORY}/releases")], {
+            "tag_name": "v0.2.0", "target_commitish": self.LANDED, "name": "v0.2.0",
+            "body": "### Fixed\n\n- A slip", "make_latest": "true"})
+        self.assertEqual(calls[("POST", f"repos/{REPOSITORY}/actions/workflows/release.yml/dispatches")], {
+            "ref": "v0.2.0", "inputs": {"tag": "v0.2.0", "registries": "", "credentials": "oidc"}})
+        self.assertNotIn(("POST", f"repos/{REPOSITORY}/git/refs"), calls)
+        self.assertEqual(self.outputs(), {"tag": "v0.2.0", "sha": self.LANDED})
+
+    def test_without_a_github_release_the_tag_alone_is_made(self):
+        run = self.tag(self.answers(), GITHUB_RELEASE="false", RELEASE_WORKFLOW="")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        calls = {(call["method"], call["path"]): call["body"] for call in self.calls()}
+        self.assertEqual(calls[("POST", f"repos/{REPOSITORY}/git/refs")],
+                         {"ref": "refs/tags/v0.2.0", "sha": self.LANDED})
+        self.assertNotIn(("POST", f"repos/{REPOSITORY}/releases"), calls)
+        self.assertFalse(any("dispatches" in path for _, path in calls))
+
+    def test_a_train_tagged_and_released_already_only_starts_the_release_again(self):
+        answers = self.answers(**{
+            f"GET repos/{REPOSITORY}/git/matching-refs/tags/v0.2.0":
+                [{"ref": "refs/tags/v0.2.0", "object": {"sha": self.LANDED}}],
+            f"GET repos/{REPOSITORY}/releases/tags/v0.2.0": {"id": 1}})
+        run = self.tag(answers)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        posted = [call["path"] for call in self.calls() if call["method"] == "POST"]
+        self.assertEqual(posted, [f"repos/{REPOSITORY}/actions/workflows/release.yml/dispatches"])
+
+    def test_a_tag_of_another_commit_is_never_moved(self):
+        answers = self.answers(**{f"GET repos/{REPOSITORY}/git/matching-refs/tags/v0.2.0":
+                                  [{"ref": "refs/tags/v0.2.0", "object": {"sha": sha(9)}}]})
+        run = self.tag(answers)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn(f"v0.2.0 is a tag of {sha(9)} already", run.stdout)
+        self.assertFalse([call for call in self.calls() if call["method"] == "POST"])
+
+    def test_what_landed_must_be_the_release_commit_on_the_gated_commit_merged_as_expected(self):
+        made = {"sha": self.MADE, "parents": [{"sha": self.GATED}],
+                "commit": {"message": self.MESSAGE, "tree": {"sha": self.TREE}}}
+        landed = {"tree": {"sha": self.TREE}, "parents": [{"sha": self.GATED}], "message": self.MESSAGE}
+        cases = [
+            ({"commits": [made, made]}, {}, "holds 2 commits, and the train makes one"),
+            ({"commits": [dict(made, parents=[{"sha": sha(9)}])]}, {}, "does not stand on the commit the train gated"),
+            ({"commits": [dict(made, commit={"message": "fix: x", "tree": {"sha": self.TREE}})]}, {},
+             "names no tag of the train's"),
+            ({"landed": dict(landed, tree={"sha": sha(9)})}, {}, "holds another tree than the release commit"),
+            ({"landed": dict(landed, parents=[{"sha": "a"}, {"sha": "b"}])}, {}, "merged by rebase, and the merged"),
+            ({"landed": dict(landed, message="squashed (#5)")}, {}, "another message than the release commit"),
+            ({}, {"MERGE": "merge"}, "expected to be merged by a merge commit, and the merged commit has 1 parents"),
+            ({}, {"MERGE": "fast"}, "fast is no merge"),
+        ]
+        for given, env, said in cases:
+            with self.subTest(said=said):
+                self.log.write_text("")
+                run = self.tag(self.answers(**given), **env)
+                self.assertEqual(run.returncode, 1, run.stdout)
+                self.assertIn(said, run.stdout)
+                self.assertFalse([call for call in self.calls() if call["method"] == "POST"])
+
+    def test_a_squash_or_a_merge_is_taken_where_it_is_expected(self):
+        landed = {"tree": {"sha": self.TREE}, "parents": [{"sha": self.GATED}], "message": "squashed (#5)"}
+        self.assertEqual(self.tag(self.answers(landed=landed), MERGE="squash").returncode, 0)
+        landed = dict(landed, parents=[{"sha": self.GATED}, {"sha": self.MADE}])
+        self.assertEqual(self.tag(self.answers(landed=landed), MERGE="merge").returncode, 0)
+
+    def test_an_event_that_is_no_merged_release_pull_request_is_refused(self):
+        for pull in [{"merged": False}, {"head": {"ref": "feature", "repo": {"full_name": REPOSITORY}}},
+                     {"head": {"ref": "release", "repo": {"full_name": "fork/app"}}}, {"base": {"ref": "next"}}]:
+            with self.subTest(pull=pull):
+                run = self.train("tag", self.answers(), GITHUB_EVENT_PATH=self.event(**pull))
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("no release pull request from release merged into the default branch", run.stdout)
+                self.assertEqual(self.calls(), [])
+
+
+class Usage(Train):
+    def test_a_command_it_does_not_know_is_refused(self):
+        run = self.train("depart")
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("usage: kit-train.py <pick|version|changelogs|collect|propose|tag>", run.stderr)
+
+
+def workflow(name: str) -> str:
+    return (ROOT / ".github/workflows" / name).read_text()
+
+
+def job(text: str, name: str) -> str:
+    found = re.search(rf"(?ms)^  {name}:\n(.*?)(?=^  [a-z-]+:\n|\Z)", text.split("\njobs:\n", 1)[1])
+    assert found, name
+    return found.group(1)
+
+
+class Workflows(unittest.TestCase):
+    def test_the_train_finds_the_kit_as_every_kit_workflow_does(self):
+        from test_kit import kit_job
+        self.assertEqual(kit_job("kit-train.yml"), kit_job("kit-rust.yml"))
+        self.assertIn("          WORKFLOW: kit-train.yml\n", workflow("kit-train.yml"))
+
+    def test_each_job_holds_only_the_permissions_it_uses(self):
+        text = workflow("kit-train.yml")
+        wanted = {"kit": {"actions": "read"}, "plan": {"contents": "read", "actions": "read"},
+                  "propose": {"contents": "write", "pull-requests": "write"},
+                  "tag": {"contents": "write", "actions": "write"}}
+        for name, permissions in wanted.items():
+            with self.subTest(job=name):
+                block = re.search(r"(?m)^    permissions:\n((?:      .*\n)+)", job(text, name)).group(1)
+                self.assertEqual(dict(re.findall(r"^      ([a-z-]+): (\w+)$", block, re.M)), permissions)
+
+    def test_only_the_plan_runs_the_project_s_commands(self):
+        text = workflow("kit-train.yml")
+        for name in ["propose", "tag"]:
+            with self.subTest(job=name):
+                self.assertNotIn("inputs.before", job(text, name))
+                self.assertNotIn("inputs.set-version", job(text, name))
+                self.assertNotIn("ref: ${{ github.sha }}", job(text, name))
+
+    def test_git_cliff_is_pinned(self):
+        tools = json.loads((ROOT / ".github/tools.json").read_text())["tools"]
+        self.assertIn("git-cliff", tools)
+        self.assertIn("tools: git-cliff ${{ inputs.tools }}", workflow("kit-train.yml"))
+
+
+if __name__ == "__main__":
+    unittest.main()

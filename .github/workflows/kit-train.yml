@@ -1,0 +1,341 @@
+# The release train (ADR-0014): a project's whole repository released at
+# one version, from the newest commit that passed its push runs and its
+# nightly sweeps. A run that starts a train plans it and opens the release
+# pull request; the merge of that pull request tags the merged commit,
+# publishes the GitHub release and starts the release workflow. Lunarlight
+# calls it from train.yml, and kit.yml over a project in examples/ci with
+# `dry-run`; .docs/guides/release-train.md says how a project calls it.
+#
+# Each thing the train does is a job of its own, holding only the
+# permissions it uses: `plan` runs the project's own commands with a token
+# that reads, `propose` writes the release branch and the pull request and
+# runs nothing of the project's, and `tag` writes the tag and the release
+# and starts the release workflow. Which runs is told by the event: a
+# merged pull request from the release branch tags, and any other event
+# plans. The job that calls this workflow grants the three together.
+#
+# A tag, a release or a pull request made with the run's own token starts
+# no workflow, so `tag` starts the release workflow by dispatch, and
+# `propose` makes the pull request with a GitHub App's token where it is
+# given one, so its checks run.
+name: kit-train
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: The project's directory in the repository, where its commands run
+        type: string
+        default: "."
+      before:
+        description: Commands run in the project's directory before the train looks at the history, one to a line
+        type: string
+        default: ""
+      setup:
+        description: What the plan job sets up beside git-cliff, of php, composer, node and node-modules (kit-setup)
+        type: string
+        default: ""
+      tools:
+        description: The tools the plan job installs beside git-cliff, of those install-tool.sh pins
+        type: string
+        default: ""
+      dry-run:
+        description: Whether the train plans alone, says what it would propose, and writes nothing
+        type: boolean
+        default: false
+      sha:
+        description: The commit the train leaves from, which must pass every gate; empty for the newest that does
+        type: string
+        default: ""
+      version:
+        description: The version released, X.Y.Z, in place of the one git-cliff works out
+        type: string
+        default: ""
+      push-runs:
+        description: The push runs a commit must have passed, `all` that ran for it, workflow files space separated, or `none`
+        type: string
+        default: all
+      sweeps:
+        description: The scheduled runs on the default branch a commit must have passed, `scheduled` for each workflow with a schedule, workflow files space separated, or `none`
+        type: string
+        default: scheduled
+      version-rule:
+        description: How the version is bumped, `breaking-minor` (below 1.0 a breaking change bumps the minor and anything else the patch), `semver`, or `cliff` (the project's own [bump])
+        type: string
+        default: breaking-minor
+      first-version:
+        description: The version of the first release
+        type: string
+        default: 0.1.0
+      tag-prefix:
+        description: What a release's tag starts with before X.Y.Z
+        type: string
+        default: v
+      changelogs:
+        description: The directories a CHANGELOG.md is written in, by glob from the working directory, one to a line; one that starts with ! is left out
+        type: string
+        default: "."
+      cliff-config:
+        description: The git-cliff configuration, from the working directory; empty for the project's cliff.toml, or the kit's where it has none
+        type: string
+        default: ""
+      set-version:
+        description: Commands that write VERSION into the project's manifests and lockfiles, one to a line
+        type: string
+        default: ""
+      branch:
+        description: The release pull request's branch
+        type: string
+        default: release
+      merge:
+        description: How the release pull request is merged, `rebase`, `squash` or `merge`; the tag job refuses another
+        type: string
+        default: rebase
+      tag:
+        description: Whether CI tags the merged release pull request's commit; false leaves the tag to a person
+        type: boolean
+        default: true
+      github-release:
+        description: Whether the tag is published as a GitHub release, with the pull request's notes
+        type: boolean
+        default: true
+      release-workflow:
+        description: The workflow file started by dispatch at the tag, with the inputs tag, registries and credentials; empty for none
+        type: string
+        default: release.yml
+      registries:
+        description: Handed to the release workflow, the registries it publishes to; empty for the GitHub release alone
+        type: string
+        default: ""
+      credentials:
+        description: Handed to the release workflow, how it proves itself to a registry
+        type: string
+        default: oidc
+      app-id:
+        description: A GitHub App's id, whose token makes the release pull request so its checks run; empty for the run's own token
+        type: string
+        default: ""
+    secrets:
+      app-key:
+        description: The private key of the App app-id names
+        required: false
+    outputs:
+      sha:
+        description: The commit the train left from
+        value: ${{ jobs.plan.outputs.sha }}
+      version:
+        description: The version planned, or empty where nothing has landed to release
+        value: ${{ jobs.plan.outputs.version }}
+      planned:
+        description: The tag planned
+        value: ${{ jobs.plan.outputs.tag }}
+      files:
+        description: How many files the release commit writes or deletes
+        value: ${{ jobs.plan.outputs.files }}
+      pull:
+        description: The release pull request's number
+        value: ${{ jobs.propose.outputs.pull }}
+      tagged:
+        description: The tag the merged release pull request's commit was given
+        value: ${{ jobs.tag.outputs.tag }}
+
+permissions:
+  contents: read
+
+env:
+  KIT: ${{ github.workspace }}/.lunarlight-kit
+
+jobs:
+  # Where the kit is, as every kit workflow finds it (kit-rust.yml).
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      repository: ${{ steps.kit.outputs.repository }}
+      commit: ${{ steps.kit.outputs.commit }}
+    steps:
+      - id: kit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+          OWN: ${{ github.workflow_sha }}
+          WORKFLOW: kit-train.yml
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN}")"
+          found="$(jq -r --arg file "/.github/workflows/${WORKFLOW}@" \
+            '[.referenced_workflows[]? | select(.path | contains($file)) | "\(.path | split($file)[0]) \(.sha)"] | unique | .[]' <<<"$run")"
+          if [[ -z "$found" ]]; then
+            found="${GITHUB_REPOSITORY} ${OWN}"
+          elif [[ "$found" == *$'\n'* ]]; then
+            echo "::error::kit: this run calls ${WORKFLOW} at more than one commit, ${found//$'\n'/, }, and which is this one cannot be told"
+            exit 1
+          fi
+          read -r repository commit <<<"$found"
+          printf 'repository=%s\ncommit=%s\n' "$repository" "$commit" >> "$GITHUB_OUTPUT"
+          echo "kit: ${WORKFLOW} of ${repository} at ${commit}"
+
+  # The commit, the version, each CHANGELOG and the versions in the
+  # manifests, written in a checkout and kept as the artifact train-plan.
+  # It runs the project's commands, so its token only reads.
+  plan:
+    needs: kit
+    if: ${{ github.event_name != 'pull_request' || github.event.action != 'closed' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      files: ${{ steps.collect.outputs.files }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - &kit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ needs.kit.outputs.repository }}
+          ref: ${{ needs.kit.outputs.commit }}
+          path: .lunarlight-kit
+          sparse-checkout: .github
+          persist-credentials: false
+      - uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          setup: ${{ inputs.setup }}
+          tools: git-cliff ${{ inputs.tools }}
+          before: ${{ inputs.before }}
+          working-directory: ${{ inputs.working-directory }}
+      - id: pick
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha }}
+          PUSH_RUNS: ${{ inputs.push-runs }}
+          SWEEPS: ${{ inputs.sweeps }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REF_NAME: ${{ github.ref_name }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: python3 "${KIT}/.github/scripts/kit-train.py" pick
+      - id: version
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          VERSION: ${{ inputs.version }}
+          VERSION_RULE: ${{ inputs.version-rule }}
+          FIRST_VERSION: ${{ inputs.first-version }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+          CLIFF_CONFIG: ${{ inputs.cliff-config }}
+        run: python3 "${KIT}/.github/scripts/kit-train.py" version
+      - if: steps.version.outputs.version != ''
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION_RULE: ${{ inputs.version-rule }}
+          FIRST_VERSION: ${{ inputs.first-version }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+          CLIFF_CONFIG: ${{ inputs.cliff-config }}
+          CHANGELOGS: ${{ inputs.changelogs }}
+        run: python3 "${KIT}/.github/scripts/kit-train.py" changelogs
+      - if: steps.version.outputs.version != '' && inputs.set-version != ''
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          COMMANDS: ${{ inputs.set-version }}
+          TITLE: set-version
+          VARIABLES: VERSION=${{ steps.version.outputs.version }}
+        run: '"${KIT}/.github/scripts/kit-run.sh"'
+      - id: collect
+        if: steps.version.outputs.version != ''
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          PLAN: ${{ runner.temp }}/train-plan
+          TAG: ${{ steps.version.outputs.tag }}
+          GATED: ${{ steps.pick.outputs.sha }}
+          VERSION_RULE: ${{ inputs.version-rule }}
+          FIRST_VERSION: ${{ inputs.first-version }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+          CLIFF_CONFIG: ${{ inputs.cliff-config }}
+        run: python3 "${KIT}/.github/scripts/kit-train.py" collect
+      - if: steps.version.outputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: train-plan
+          path: ${{ runner.temp }}/train-plan
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  # The release commit, on the release branch pointed at the gated commit,
+  # and the release pull request, opened or brought up to date.
+  propose:
+    needs: [kit, plan]
+    if: ${{ !inputs.dry-run && needs.plan.outputs.version != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      pull: ${{ steps.propose.outputs.pull }}
+    steps:
+      - *kit
+      - id: app
+        if: inputs.app-id != ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ inputs.app-id }}
+          private-key: ${{ secrets.app-key }}
+          # The branch, the commit and the pull request, and nothing more of
+          # what the App may do.
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: train-plan
+          path: ${{ runner.temp }}/train-plan
+      - id: propose
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          PLAN: ${{ runner.temp }}/train-plan
+          BRANCH: ${{ inputs.branch }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+        run: python3 "${KIT}/.github/scripts/kit-train.py" propose
+
+  # The merged release pull request's commit, checked to be the gated
+  # commit and the release commit alone, tagged and released, and the
+  # release workflow started for the tag.
+  tag:
+    needs: kit
+    if: >-
+      ${{ github.event_name == 'pull_request' && github.event.action == 'closed'
+      && github.event.pull_request.merged && github.event.pull_request.head.ref == inputs.branch
+      && inputs.tag && !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - *kit
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch }}
+          MERGE: ${{ inputs.merge }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+          GITHUB_RELEASE: ${{ inputs.github-release }}
+          RELEASE_WORKFLOW: ${{ inputs.release-workflow }}
+          REGISTRIES: ${{ inputs.registries }}
+          CREDENTIALS: ${{ inputs.credentials }}
+        run: python3 "${KIT}/.github/scripts/kit-train.py" tag

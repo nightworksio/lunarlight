@@ -1,0 +1,46 @@
+# The git-cliff configuration the release train (kit-train.py) writes a
+# CHANGELOG by where a project keeps no cliff.toml of its own: the
+# conventional commits since each release, grouped by the kinds of change
+# of Keep a Changelog. A commit of any other type, `test` or `ci` among
+# them, is left out, and a release of nothing but those bumps nothing.
+# The train hands the tags' pattern and the version rule itself.
+
+[changelog]
+header = """
+# Changelog
+
+Every release, with what changed in it. The kinds of change are those of
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions
+are [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+"""
+body = """
+{% if version -%}
+## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else -%}
+## [Unreleased]
+{% endif -%}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | trim | upper_first }}
+{%- endfor %}
+{% endfor %}
+"""
+footer = ""
+# The train leaves no run of blank lines and one line end at the end, so
+# the template's own are kept as written.
+trim = false
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+protect_breaking_commits = true
+filter_commits = true
+sort_commits = "oldest"
+commit_parsers = [
+  { field = "breaking", pattern = "true", group = "<!-- 0 -->Breaking" },
+  { message = "^feat", group = "<!-- 1 -->Added" },
+  { message = "^fix", group = "<!-- 2 -->Fixed" },
+  { message = "^perf", group = "<!-- 3 -->Changed" },
+]

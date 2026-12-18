@@ -294,6 +294,13 @@
       "sha256": "5ccd1df155e92aa3eb055e60fba492afdebf424626a7983b13a39aa5c2b71616",
       "member": "",
       "why": "Lambda's runtime interface emulator, Amazon's own stand-in for the runtime API a function asks for each invocation, which lunarlight-moth-lambda's test of the shared suite of every host runs its function in. The release lists no checksums; the pin is the digest GitHub keeps of the asset."
+    },
+    "git-cliff": {
+      "version": "2.14.2",
+      "url": "https://github.com/orhun/git-cliff/releases/download/v{version}/git-cliff-{version}-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "24f397c733add5390fdceee3a2088588ab0d5f944ce00d34cb7029b888cf2db4",
+      "member": "git-cliff-{version}/git-cliff",
+      "why": "What the release train (kit-train.yml) works out a version and writes each CHANGELOG with. The release lists SHA-512 sums alone; the pin is the digest GitHub keeps of the asset."
     }
   }
 }
