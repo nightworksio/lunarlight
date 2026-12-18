@@ -112,7 +112,7 @@ async fn dialed(
         }
         Raced::Other(()) => {
             let _ = socket.close();
-            return Err(failed(UnansweredKind::TimedOut, "it did not open in time"));
+            return Err(failed(UnansweredKind::TimedOut, Policy::CONNECT_PASSED));
         }
     }
     let stream = WorkersStream::new(socket, &dial, within)?;

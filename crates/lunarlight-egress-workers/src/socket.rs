@@ -6,7 +6,7 @@ use std::future::{Future, poll_fn};
 use std::rc::Rc;
 
 use js_sys::{Array, ArrayBuffer, JsString, Object, Reflect, Uint8Array};
-use lunarlight_egress::as_judged;
+use lunarlight_egress::{Policy, as_judged};
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
@@ -96,7 +96,7 @@ pub(crate) async fn open(handshake: &Handshake, within: i32) -> Result<WorkersSo
         }
         Raced::Other(()) => {
             abort.abort();
-            return Err(failed(UnansweredKind::TimedOut, "it did not open in time"));
+            return Err(failed(UnansweredKind::TimedOut, Policy::CONNECT_PASSED));
         }
     };
     if let Some(why) = unanswered(answered.status()) {
