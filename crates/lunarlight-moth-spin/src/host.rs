@@ -13,7 +13,7 @@ use lunarlight_egress_spin::SpinHttp;
 use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
 use lunarlight_http::Http;
-use lunarlight_moth::{App, Log};
+use lunarlight_moth::{App, Line, Log};
 use lunarlight_moth_queue::{NoVisibility, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::EnvSecrets;
@@ -185,7 +185,7 @@ impl Host {
     /// passed through the application's redactor by then.
     #[must_use]
     pub fn log(&self) -> impl Log + 'static {
-        crate::notes::standard_error
+        |line: &Line| crate::notes::write(std::slice::from_ref(line))
     }
 
     /// `app`, with what the host adds before it starts: its randomness for

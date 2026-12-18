@@ -28,14 +28,6 @@ pub(crate) fn write(lines: &[Line]) {
     }
 }
 
-/// Writes `line`, one the application logged, as a line of the
-/// component's standard error. It passed through the application's
-/// redactor on its way.
-#[cfg(all(target_os = "wasi", target_env = "p2"))]
-pub(crate) fn standard_error(line: &Line) {
-    write(std::slice::from_ref(line));
-}
-
 #[cfg(test)]
 mod tests {
     use lunarlight_secret::Secret;
@@ -66,9 +58,41 @@ mod tests {
         assert!(!written.text().contains("hunter2"));
     }
 
+    /// The standard error is the process's own, so this test runs itself
+    /// again in a process whose standard error it reads.
     #[test]
-    fn nothing_to_write_writes_nothing() {
-        write(&[]);
-        write(&[shipped(Level::Info, "the job sync ran")]);
+    #[expect(
+        clippy::disallowed_methods,
+        clippy::disallowed_types,
+        reason = "the test runs itself again, in a process whose standard error it reads"
+    )]
+    fn each_line_is_written_on_standard_error_and_nothing_where_there_is_none() {
+        const NAME: &str =
+            "notes::tests::each_line_is_written_on_standard_error_and_nothing_where_there_is_none";
+        const INSIDE: &str = "LUNARLIGHT_TEST_STANDARD_ERROR";
+        if std::env::var_os(INSIDE).is_some() {
+            write(&[]);
+            write(&[
+                shipped(Level::Info, "the job sync ran"),
+                shipped(Level::Error, "the job mail failed"),
+            ]);
+            return;
+        }
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", NAME, "--nocapture"])
+            .env(INSIDE, "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let written = String::from_utf8(output.stderr).unwrap();
+        let lines: Vec<&str> = written
+            .lines()
+            .filter(|line| line.starts_with("info ") || line.starts_with("error "))
+            .collect();
+        assert_eq!(
+            lines,
+            ["info the job sync ran", "error the job mail failed"],
+            "{written}"
+        );
     }
 }
