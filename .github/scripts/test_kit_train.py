@@ -264,6 +264,26 @@ class Version(Train):
                 self.assertEqual(run.returncode, 1)
                 self.assertIn(said, run.stdout)
 
+    def test_the_configuration_is_the_project_s_own_named_from_its_directory(self):
+        project = self.repo / "app"
+        project.mkdir()
+        self.commit("feat: a start", "app/a.txt")
+        self.git("tag", "v0.1.0")
+        self.commit("feat(a): more", "app/a.txt")
+        rules = '[git]\nconventional_commits = true\n\n[bump]\nfeatures_always_bump_minor = false\n'
+        (project / "cliff.toml").write_text(rules)
+        (project / "other.toml").write_text(rules)
+        for config in ["", "other.toml"]:
+            with self.subTest(config=config):
+                (self.root / "outputs").unlink(missing_ok=True)
+                run = self.train("version", CWD=str(project), VERSION_RULE="cliff", CLIFF_CONFIG=config)
+                self.assertEqual(run.returncode, 0, run.stdout)
+                self.assertEqual(self.outputs()["version"], "0.1.1")
+        (project / "cliff.toml").unlink()
+        (self.root / "outputs").unlink()
+        self.assertEqual(self.train("version", CWD=str(project), VERSION_RULE="cliff").returncode, 0)
+        self.assertEqual(self.outputs()["version"], "0.2.0", "git-cliff's own rule, by the kit's configuration")
+
     def test_an_unknown_rule_a_bad_first_version_or_a_missing_configuration_is_refused(self):
         self.commit("feat: a start")
         for env, said in [({"VERSION_RULE": "calver"}, "calver is no version rule"),

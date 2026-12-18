@@ -249,12 +249,15 @@ def cliff(*arguments: str) -> str:
     first = env("FIRST_VERSION", "0.1.0")
     if not VERSION.fullmatch(first):
         raise Stop(f"{first} is no first version X.Y.Z")
+    # git-cliff runs at the top of the repository, so the configuration is
+    # named from where the project is before it is handed over.
     config = env("CLIFF_CONFIG")
     if config and not pathlib.Path(config).is_file():
         raise Stop(f"there is no git-cliff configuration {config}")
     if not config:
-        own = root / "cliff.toml"
+        own = pathlib.Path("cliff.toml")
         config = str(own if own.is_file() else pathlib.Path(env("KIT", ".")) / ".github/scripts/kit-train.toml")
+    config = str(pathlib.Path(config).resolve())
     pattern = f"^{re.escape(prefix())}[0-9]+\\.[0-9]+\\.[0-9]+$"
     extra = {f"GIT_CLIFF__BUMP__{key}": value for key, value in RULES[rule].items()}
     extra["GIT_CLIFF__BUMP__INITIAL_TAG"] = prefix() + first
