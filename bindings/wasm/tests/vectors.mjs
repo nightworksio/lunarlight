@@ -33,8 +33,9 @@ async function unvectored() {
   glue.initSync({ module: readFileSync(join(built, "engines_bg.wasm")) });
 
   const catalogue = await import(pathToFileURL(join(root, "packages/ts/webhook/dist/catalogue.js")).href);
-  const named = JSON.stringify([...JSON.parse(glue.vendors())].sort());
-  const expected = JSON.stringify([...catalogue.vendors].sort());
+  const inOrder = (names) => JSON.stringify([...names].sort((one, other) => one.localeCompare(other)));
+  const named = inOrder(JSON.parse(glue.vendors()));
+  const expected = inOrder(catalogue.vendors);
   if (named !== expected) failures.push(`the vendors are ${named}, not ${expected}`);
 
   const vector = JSON.parse(
