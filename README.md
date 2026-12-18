@@ -64,17 +64,20 @@ Nobody has to take it.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Install
 
-| Language | How | Page |
-|---|---|---|
-| Rust | `lunarlight-<name>`, or `lunarlight` with features, from git | [Rust](.docs/start/rust.md) |
-| PHP | `pie install nightworksio/ext-lunarlight` and `composer require nightworksio/lunarlight` | [PHP](.docs/start/php.md) |
-| TypeScript | `npm install @nightworksio/lunarlight-<name>` | [TypeScript](.docs/start/typescript.md) |
-| WebAssembly | `@nightworksio/lunarlight-wasm` | [others](.docs/start/other-languages.md#webassembly) |
-| C, Swift, Kotlin | `lunarlight-c` and `lunarlight.h` | [others](.docs/start/other-languages.md#c-swift-and-kotlin) |
-| Python | `lunarlight-native` and a package per component | [others](.docs/start/other-languages.md#python) |
-| Go | `go get github.com/nightworksio/lunarlight-go` | [others](.docs/start/other-languages.md#go) |
+Nothing is published yet. Until 0.1.0, take Rust from git and build the
+rest from a clone; the registry commands work once 0.1.0 is released.
 
-In Rust, before 0.1:
+| Language | Now, from source | Once 0.1.0 is published | Page |
+|---|---|---|---|
+| Rust | a git dependency, below | `cargo add lunarlight` | [Rust](.docs/start/rust.md) |
+| PHP | `just ext`, then load the library it prints | `pie install nightworksio/ext-lunarlight` | [PHP](.docs/start/php.md) |
+| TypeScript | `just ts types`, then depend by path | `npm install @nightworksio/lunarlight-<name>` | [TypeScript](.docs/start/typescript.md) |
+| WebAssembly | `just wasm <components>` | `@nightworksio/lunarlight-wasm` on npm | [others](.docs/start/other-languages.md#webassembly) |
+| C, Swift, Kotlin | `just c native`, with `lunarlight.h` | built from source as well | [others](.docs/start/other-languages.md#c-swift-and-kotlin) |
+| Python | `just python` | `lunarlight-native` and a package per component | [others](.docs/start/other-languages.md#python) |
+| Go | `just go wasm` | `go get github.com/nightworksio/lunarlight-go` | [others](.docs/start/other-languages.md#go) |
+
+In Rust, now:
 
 ```toml
 [dependencies]

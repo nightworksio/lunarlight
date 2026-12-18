@@ -17,7 +17,7 @@ the Rust crate's answers.
 per engine, so a Worker carries only what it uses. The TypeScript
 packages of those engines hand their work to it where it is loaded.
 
-Before 0.1, build it from a clone with the engines you name; it prints
+Nothing is published yet. Until 0.1.0, build it from a clone with the engines you name; it prints
 where it wrote the module:
 
 ```sh
@@ -62,7 +62,7 @@ def test_a_log_record_shows_the_redaction(caplog: pytest.LogCaptureFixture) -> N
     assert caplog.text.count("[REDACTED") == 2 * len(every())
 ```
 
-Before 0.1, `just python` builds the extension and runs every package's
+Until 0.1.0, `just python` builds the extension and runs every package's
 tests in the uv workspace. See
 [bindings/python](../../bindings/python/README.md) and each package's
 README, such as [redact](../../packages/python/redact/README.md).
@@ -71,13 +71,13 @@ README, such as [redact](../../packages/python/redact/README.md).
 
 One module, a package per component, over the engines built as one
 WebAssembly module that [wazero](https://wazero.io) runs. It builds with
-`CGO_ENABLED=0`, so it runs wherever Go runs.
+`CGO_ENABLED=0`, so it runs wherever Go runs. Once 0.1.0 is released:
 
 ```sh
 go get github.com/nightworksio/lunarlight-go
 ```
 
 `secret.Secret` is Go's own: `fmt`, `encoding/json` and `log/slog` write
-it as `[REDACTED]`, and `Expose` alone reads it. Before 0.1,
+it as `[REDACTED]`, and `Expose` alone reads it. Until 0.1.0,
 `just go wasm vectors` builds the engine and runs the tests. See
 [packages/go](../../packages/go/README.md).

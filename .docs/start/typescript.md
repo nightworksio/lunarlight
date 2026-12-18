@@ -6,18 +6,19 @@ run in Node, in a browser and in a Cloudflare Worker.
 
 ## Install
 
-From npm, once published:
-
-```sh
-npm install @nightworksio/lunarlight-redact @nightworksio/lunarlight-webhook
-```
-
-Before 0.1, build them from a clone, which writes each package's
-`dist/`, and depend on the package's directory by path:
+Nothing is published yet. Until 0.1.0, build them from a clone, which
+writes each package's `dist/`, and depend on the package's directory by
+path:
 
 ```sh
 pnpm --dir packages/ts install --frozen-lockfile
 pnpm --dir packages/ts run types
+```
+
+Once 0.1.0 is released, they come from npm:
+
+```sh
+npm install @nightworksio/lunarlight-redact @nightworksio/lunarlight-webhook
 ```
 
 ## A first module
@@ -62,12 +63,18 @@ and sized.
 
 ## What has a package
 
-`redact`, `webhook`, `statement`, `secret`, `clock`, `locale`,
-`messageformat`, `crypto`, `token`, `webauthn`, `webpush`, `oauth`,
-`http`, `url`, `ip`, `sse`, `json`, `yaml`, `csv`, `cbor`, `schema`,
-`codegen`, `config`, `units`, `bytes`, `glob`, `named`, `shown`,
-`lines`, `backoff`, `pace`, `calendar`, `schedule`, `ical`, `ident`,
-`problem`, `trace`, `doctor`, `cassette`, `crawl`, `jsonld`, `hls`,
-`activitypub`, `mail`, `gateway`, `forge`, `ci` and `version`. Each
-[component page](../components/README.md) shows its TypeScript beside its
-Rust.
+- Secrets and crypto: `secret`, `redact`, `shown`, `crypto`, `token`,
+  `webauthn`, `webpush`.
+- Webhooks and HTTP: `webhook`, `http`, `url`, `ip`, `sse`, `socket`,
+  `oauth`.
+- Formats: `json`, `yaml`, `csv`, `cbor`, `schema`, `codegen`, `config`,
+  `units`, `bytes`.
+- Text: `locale`, `messageformat`, `lines`, `glob`, `named`.
+- Time: `clock`, `backoff`, `pace`, `calendar`, `schedule`, `ical`.
+- Data and the web: `statement`, `ident`, `crawl`, `jsonld`, `hls`,
+  `activitypub`.
+- Services and tools: `mail`, `gateway`, `forge`, `ci`, `version`,
+  `problem`, `trace`, `doctor`, `cassette`.
+
+Each [component page](../components/README.md) shows its TypeScript
+beside its Rust.

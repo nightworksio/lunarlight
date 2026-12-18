@@ -5,7 +5,7 @@ The Rust crates are the engines. Each component is a crate of its own,
 
 ## Install
 
-Before 0.1 nothing is on crates.io: take the crates from git. One
+Nothing is on crates.io yet: until 0.1.0, take the crates from git. One
 component:
 
 ```toml

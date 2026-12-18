@@ -10,15 +10,9 @@ PHP 8.4 or later, on Linux or macOS.
 
 ## Install
 
-From a release, with [PIE](https://github.com/php/pie) and Composer:
-
-```sh
-pie install nightworksio/ext-lunarlight
-composer require nightworksio/lunarlight
-```
-
-Before 0.1 no release is cut: build the extension from a clone, with
-every component or the ones you name, and load what it prints:
+Nothing is published yet. Until 0.1.0, build the extension from a
+clone, with every component or the ones you name, and load what it
+prints:
 
 ```sh
 just ext                    # every component
@@ -27,7 +21,16 @@ php -d extension=<printed directory>/lunarlight.so -m
 ```
 
 [bindings/php](../../bindings/php/README.md) says what the build needs,
-and lists every class.
+and lists every class. The Composer package is taken by path from the
+clone, `packages/php/lunarlight`, until then.
+
+Once 0.1.0 is released, [PIE](https://github.com/php/pie) installs the
+extension from the release's built archives, and Composer the package:
+
+```sh
+pie install nightworksio/ext-lunarlight
+composer require nightworksio/lunarlight
+```
 
 ## A first script
 
