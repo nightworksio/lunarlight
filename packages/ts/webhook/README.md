@@ -45,6 +45,8 @@ forgets it, through the store's `release(id)`, and the next attempt is
 accepted:
 
 ```ts
+import { release } from '@nightworksio/lunarlight-webhook';
+
 try {
     await handle(verified);
 } catch (error) {

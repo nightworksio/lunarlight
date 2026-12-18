@@ -66,6 +66,9 @@ is none of them. A secret found where it is written plainly, as in a URL's
 path, is then known by its value where it is written otherwise.
 
 ```ts
+import { Redactor } from '@nightworksio/lunarlight-redact';
+
+const redactor = new Redactor();
 const found = redactor.taken('GET /password/reset/3f9ac2e1?email=a'); // [Secret]
 const everywhere = new Redactor({ known: found.map((secret) => ({ value: secret.expose() })) });
 ```

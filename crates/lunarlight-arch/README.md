@@ -64,6 +64,8 @@ lunarlight-arch.workspace = true
 Then write the table, with the workspace's own layers, and one test per
 rule:
 
+<!-- not run: it names the crates and layers of another workspace -->
+
 ```rust
 use std::path::Path;
 
