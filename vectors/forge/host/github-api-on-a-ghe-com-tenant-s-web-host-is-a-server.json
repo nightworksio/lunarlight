@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "host/github-api-on-a-ghe-com-tenant-s-web-host-is-a-server",
+  "input": {
+    "forge": "github",
+    "api": "https://acme.ghe.com"
+  },
+  "expect": {
+    "ok": {
+      "forge": null,
+      "api": null,
+      "server": true
+    }
+  }
+}

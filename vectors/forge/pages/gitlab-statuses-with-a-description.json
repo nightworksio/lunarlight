@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-statuses-with-a-description",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "statuses": "18f3e63d"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 93, \"sha\": \"18f3e63d\", \"ref\": \"main\", \"status\": \"failed\", \"name\": \"rspec\", \"target_url\": \"https://gitlab.com/acme/app/-/jobs/93\", \"description\": \"Tests failed.\", \"created_at\": \"2026-01-01T00:00:00Z\", \"started_at\": \"2026-01-01T00:05:00Z\", \"finished_at\": \"2026-01-02T00:00:00Z\", \"allow_failure\": true, \"coverage\": null, \"author\": {\"id\": 1, \"username\": \"ada\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 93,
+          "context": "rspec",
+          "state": "failed",
+          "said": "failed",
+          "description": "Tests failed.",
+          "url": "https://gitlab.com/acme/app/-/jobs/93",
+          "sha": "18f3e63d",
+          "creator": {
+            "login": "ada",
+            "bot": false
+          },
+          "allowed_to_fail": true,
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits/18f3e63d/statuses?all=true&per_page=100"
+      ]
+    }
+  }
+}

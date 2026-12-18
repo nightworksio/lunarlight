@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-permission-by-what-it-names-beside-what-the-user-is-allowed",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "permission": "octo"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"permission\": \"read\", \"user\": {\"login\": \"octo\", \"permissions\": {\"admin\": true, \"maintain\": false, \"push\": false, \"triage\": false, \"pull\": true}}}"
+  },
+  "expect": {
+    "ok": {
+      "level": "read",
+      "said": "read"
+    }
+  }
+}

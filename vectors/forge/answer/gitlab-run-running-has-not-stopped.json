@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-run-running-has-not-stopped",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "run": 47
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 47, \"iid\": 12, \"project_id\": 3, \"name\": \"Build pipeline\", \"sha\": \"a91957a858320c0e17f3a0eca7cfacbff50ea29a\", \"ref\": \"main\", \"status\": \"running\", \"source\": \"merge_request_event\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:05:00Z\", \"web_url\": \"https://gitlab.com/acme/app/-/pipelines/47\", \"user\": {\"id\": 1, \"username\": \"project_3_bot_1a2b\", \"name\": \"bot\"}, \"finished_at\": \"2026-01-01T00:05:00Z\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": 47,
+      "number": 12,
+      "attempt": null,
+      "workflow": "Build pipeline",
+      "title": null,
+      "event": "merge_request_event",
+      "reference": "main",
+      "sha": "a91957a858320c0e17f3a0eca7cfacbff50ea29a",
+      "state": "pending",
+      "said": "running",
+      "actor": {
+        "login": "project_3_bot_1a2b",
+        "bot": true
+      },
+      "url": "https://gitlab.com/acme/app/-/pipelines/47",
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-01T00:05:00Z",
+      "stopped": null
+    }
+  }
+}

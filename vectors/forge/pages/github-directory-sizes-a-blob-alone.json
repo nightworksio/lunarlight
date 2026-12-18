@@ -1,0 +1,47 @@
+{
+  "component": "forge",
+  "case": "pages/github-directory-sizes-a-blob-alone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "directory": {
+        "reference": "main",
+        "path": "d"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": [{\"path\": \"a\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"1\", \"size\": 12}, {\"path\": \"sub\", \"mode\": \"040000\", \"type\": \"tree\", \"sha\": \"4\", \"size\": 7}, {\"path\": \"mod\", \"mode\": \"160000\", \"type\": \"commit\", \"sha\": \"5\", \"size\": 9}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "d/a",
+          "sha": "1",
+          "kind": "file",
+          "size": 12
+        },
+        {
+          "path": "d/sub",
+          "sha": "4",
+          "kind": "directory",
+          "size": null
+        },
+        {
+          "path": "d/mod",
+          "sha": "5",
+          "kind": "submodule",
+          "size": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/git/trees/main:d"
+      ]
+    }
+  }
+}

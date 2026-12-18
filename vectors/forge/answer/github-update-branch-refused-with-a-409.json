@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/github-update-branch-refused-with-a-409",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 409,
+    "headers": [],
+    "body": "{\"message\": \"Is locked\"}"
+  },
+  "expect": {
+    "error": "answered",
+    "said": "Is locked"
+  }
+}

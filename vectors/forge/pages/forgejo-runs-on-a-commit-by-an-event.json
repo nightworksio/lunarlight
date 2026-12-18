@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-runs-on-a-commit-by-an-event",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "runs": {
+        "event": "push",
+        "head_sha": "c3"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 0, \"workflow_runs\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/actions/runs?limit=50&event=push&head_sha=c3"
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-actions-permissions-of-a-repository-and-an-organization",
+  "input": {
+    "forge": "github",
+    "call": {
+      "actions_permissions": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"enabled\": true, \"enabled_repositories\": \"all\", \"allowed_actions\": \"all\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

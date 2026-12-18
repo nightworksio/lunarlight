@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-run",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "run": 47
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/pipelines/47",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

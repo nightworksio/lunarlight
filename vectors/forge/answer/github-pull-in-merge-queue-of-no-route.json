@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-pull-in-merge-queue-of-no-route",
+  "input": {
+    "forge": "github",
+    "call": {
+      "in_merge_queue": 5
+    },
+    "status": 404,
+    "headers": [],
+    "body": "Not Found"
+  },
+  "expect": {
+    "ok": null
+  }
+}

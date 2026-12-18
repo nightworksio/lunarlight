@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-permission-allowed-to-read",
+  "input": {
+    "forge": "github",
+    "call": {
+      "permission": "octo"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"permission\": \"write\", \"role_name\": \"custom\", \"user\": {\"login\": \"octo\", \"permissions\": {\"admin\": false, \"maintain\": false, \"push\": false, \"triage\": false, \"pull\": true}}}"
+  },
+  "expect": {
+    "ok": {
+      "level": "read",
+      "said": "custom"
+    }
+  }
+}

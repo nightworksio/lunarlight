@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-merge-forbidden",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "merge": {
+        "number": 5,
+        "method": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\": \"token has no rights\"}"
+  },
+  "expect": {
+    "error": "forbidden",
+    "said": "token has no rights"
+  }
+}

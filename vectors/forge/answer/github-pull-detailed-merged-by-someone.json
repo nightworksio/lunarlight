@@ -1,0 +1,61 @@
+{
+  "component": "forge",
+  "case": "answer/github-pull-detailed-merged-by-someone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pull_detailed": 5
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"number\": 5, \"title\": \"Fix the thing\", \"body\": \"Fixes it.\", \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/pull/5\", \"user\": {\"login\": \"ana\", \"id\": 11, \"type\": \"User\"}, \"draft\": false, \"merged_at\": null, \"closed_at\": null, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"base\": {\"ref\": \"main\", \"sha\": \"aaa\", \"repo\": {\"full_name\": \"acme/app\", \"private\": true}}, \"head\": {\"ref\": \"fix/one\", \"sha\": \"bbb\", \"repo\": {\"full_name\": \"ACME/app\"}}, \"labels\": [{\"name\": \"bug\"}], \"requested_reviewers\": [], \"milestone\": null, \"author_association\": \"MEMBER\", \"mergeable\": true, \"mergeable_state\": \"clean\", \"auto_merge\": {\"merge_method\": \"squash\"}, \"merged_by\": {\"login\": \"lead\", \"id\": 12, \"type\": \"User\"}}"
+  },
+  "expect": {
+    "ok": {
+      "number": 5,
+      "title": "Fix the thing",
+      "body": "Fixes it.",
+      "state": "open",
+      "draft": false,
+      "author": {
+        "login": "ana",
+        "bot": false,
+        "id": 11
+      },
+      "base": "main",
+      "head": "fix/one",
+      "head_sha": "bbb",
+      "merged_by": {
+        "login": "lead",
+        "bot": false,
+        "id": 12
+      },
+      "labels": [
+        "bug"
+      ],
+      "url": "https://github.com/acme/app/pull/5",
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-02T00:00:00Z",
+      "merged": null,
+      "closed": null,
+      "node_id": null,
+      "head_repository": "ACME/app",
+      "source_project": null,
+      "target_project": null,
+      "fork": false,
+      "reviewers": [],
+      "milestone": null,
+      "association": "MEMBER",
+      "mergeable": true,
+      "merge_state": "clean",
+      "conflicts": null,
+      "auto_merge": true,
+      "head_pipeline": null,
+      "diverged": null,
+      "merge_base": null,
+      "repository_id": null,
+      "base_visibility": "private",
+      "locked": false
+    }
+  }
+}

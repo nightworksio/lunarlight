@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-update-branch-saying-conflict-in-a-422",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "rebase",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 422,
+    "headers": [],
+    "body": "{\"message\": \"merge conflict between base and head\", \"documentation_url\": \"https://docs.github.com/rest\"}"
+  },
+  "expect": {
+    "error": "answered",
+    "said": "merge conflict between base and head"
+  }
+}

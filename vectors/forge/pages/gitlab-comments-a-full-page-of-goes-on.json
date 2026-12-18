@@ -1,0 +1,73 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-comments-a-full-page-of-goes-on",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "comments": {
+        "pull": 5
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 41, \"body\": \"Please rebase\", \"author\": {\"username\": \"lead\", \"id\": 12}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:00:00Z\", \"system\": false}, {\"id\": 42, \"body\": \"added 1 commit\", \"author\": {\"username\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-02T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"system\": true}, {\"id\": 43, \"body\": \"Done\", \"author\": {\"username\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-03T00:00:00Z\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ],
+    "page": 3
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 41,
+          "body": "Please rebase",
+          "author": {
+            "login": "lead",
+            "bot": false,
+            "id": 12
+          },
+          "url": null,
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-01T00:00:00Z",
+          "system": false
+        },
+        {
+          "id": 42,
+          "body": "added 1 commit",
+          "author": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          },
+          "url": null,
+          "created": "2026-01-02T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "system": true
+        },
+        {
+          "id": 43,
+          "body": "Done",
+          "author": {
+            "login": "ana",
+            "bot": false,
+            "id": 11
+          },
+          "url": null,
+          "created": "2026-01-03T00:00:00Z",
+          "updated": null,
+          "system": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/notes?sort=asc&order_by=created_at&per_page=3",
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/notes?sort=asc&order_by=created_at&per_page=3&page=2"
+      ]
+    }
+  }
+}

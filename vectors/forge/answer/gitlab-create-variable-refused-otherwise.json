@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-create-variable-refused-otherwise",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_variable": {
+        "name": "REGION",
+        "value": "eu"
+      }
+    },
+    "status": 400,
+    "headers": [],
+    "body": "{\"message\": {\"value\": [\"is invalid\"]}}"
+  },
+  "expect": {
+    "error": "answered",
+    "said": "{\"value\":[\"is invalid\"]}"
+  }
+}

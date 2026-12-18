@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-job",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "job": 47
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/jobs/47",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

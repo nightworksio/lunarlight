@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-integrations-not-said-to-be-active",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "integrations": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 76, \"slug\": \"jira\", \"title\": \"Jira\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 76,
+          "slug": "jira",
+          "title": "Jira",
+          "active": false,
+          "events": []
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/integrations?per_page=100"
+      ]
+    }
+  }
+}

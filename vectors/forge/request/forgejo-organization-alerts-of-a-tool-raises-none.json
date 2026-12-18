@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-organization-alerts-of-a-tool-raises-none",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "owner_alerts": {
+        "organization": "acme",
+        "tool": "code_scanning",
+        "which": "open"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

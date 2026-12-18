@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/github-update-branch-saying-conflict-in-a-403",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_branch": {
+        "number": 5,
+        "update": "merge",
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\": \"merge conflict between base and head\", \"documentation_url\": \"https://docs.github.com/rest\"}"
+  },
+  "expect": {
+    "error": "forbidden",
+    "said": "merge conflict between base and head"
+  }
+}

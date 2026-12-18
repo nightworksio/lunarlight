@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-workflow-permissions-that-write",
+  "input": {
+    "forge": "github",
+    "call": {
+      "workflow_permissions": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"default_workflow_permissions\": \"write\", \"can_approve_pull_request_reviews\": false}"
+  },
+  "expect": {
+    "ok": {
+      "writes": true,
+      "approves": false
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-permission-allowed-to-admin",
+  "input": {
+    "forge": "github",
+    "call": {
+      "permission": "octo"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"permission\": \"write\", \"role_name\": \"custom\", \"user\": {\"login\": \"octo\", \"permissions\": {\"admin\": true, \"maintain\": false, \"push\": false, \"triage\": false, \"pull\": false}}}"
+  },
+  "expect": {
+    "ok": {
+      "level": "admin",
+      "said": "custom"
+    }
+  }
+}

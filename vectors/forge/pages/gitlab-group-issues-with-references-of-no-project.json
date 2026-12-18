@@ -1,0 +1,88 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-group-issues-with-references-of-no-project",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group_issues": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 904, \"iid\": 4, \"title\": \"Crash\", \"description\": null, \"state\": \"opened\", \"web_url\": \"https://gitlab.com/acme/app/-/issues/4\", \"author\": {\"username\": \"octo\"}, \"labels\": [\"bug\"], \"confidential\": false, \"references\": {\"short\": \"#4\", \"full\": \"#4\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"closed_at\": null}, {\"id\": 905, \"iid\": 5, \"title\": \"Crash\", \"description\": null, \"state\": \"opened\", \"web_url\": \"https://gitlab.com/acme/app/-/issues/5\", \"author\": {\"username\": \"octo\"}, \"labels\": [\"bug\"], \"confidential\": false, \"references\": {\"short\": \"#5\", \"full\": \"app\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"closed_at\": null}, {\"id\": 906, \"iid\": 6, \"title\": \"Crash\", \"description\": null, \"state\": \"opened\", \"web_url\": \"https://gitlab.com/acme/app/-/issues/6\", \"author\": {\"username\": \"octo\"}, \"labels\": [\"bug\"], \"confidential\": false, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"closed_at\": null}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "number": 4,
+          "title": "Crash",
+          "body": null,
+          "state": "open",
+          "author": {
+            "login": "octo",
+            "bot": false
+          },
+          "labels": [
+            "bug"
+          ],
+          "url": "https://gitlab.com/acme/app/-/issues/4",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null,
+          "confidential": false,
+          "reason": null,
+          "project": ""
+        },
+        {
+          "number": 5,
+          "title": "Crash",
+          "body": null,
+          "state": "open",
+          "author": {
+            "login": "octo",
+            "bot": false
+          },
+          "labels": [
+            "bug"
+          ],
+          "url": "https://gitlab.com/acme/app/-/issues/5",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null,
+          "confidential": false,
+          "reason": null,
+          "project": null
+        },
+        {
+          "number": 6,
+          "title": "Crash",
+          "body": null,
+          "state": "open",
+          "author": {
+            "login": "octo",
+            "bot": false
+          },
+          "labels": [
+            "bug"
+          ],
+          "url": "https://gitlab.com/acme/app/-/issues/6",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null,
+          "confidential": false,
+          "reason": null,
+          "project": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/groups/acme/issues?state=all&order_by=updated_at&sort=desc&per_page=100"
+      ]
+    }
+  }
+}

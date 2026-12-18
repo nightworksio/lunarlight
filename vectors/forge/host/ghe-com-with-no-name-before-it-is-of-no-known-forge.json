@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "host/ghe-com-with-no-name-before-it-is-of-no-known-forge",
+  "input": {
+    "host": ".ghe.com"
+  },
+  "expect": {
+    "ok": {
+      "forge": null,
+      "api": null,
+      "server": null
+    }
+  }
+}

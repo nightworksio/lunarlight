@@ -1,0 +1,59 @@
+{
+  "component": "forge",
+  "case": "poll/gitlab-packages-unchanged",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "packages": {
+        "organization": "acme"
+      }
+    },
+    "cursor": {
+      "etag": "\"2\"",
+      "last_modified": null,
+      "mark": "2026-01-04T00:00:00Z",
+      "seen": [
+        "4",
+        "3"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 304,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "cut": false,
+      "changed": false,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": "1767484800000000000",
+        "seen": [
+          "4",
+          "3"
+        ]
+      },
+      "asked": [
+        "https://gitlab.com/api/v4/groups/acme/packages?order_by=created_at&sort=desc&per_page=100"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"2\""
+        ]
+      ]
+    }
+  }
+}
