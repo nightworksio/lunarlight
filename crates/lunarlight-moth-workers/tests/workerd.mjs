@@ -60,6 +60,9 @@ const minted = ({ key = tokenKey, purpose = "operator", subject = "operator", ag
 // seconds.
 const within = (promise) => Promise.race([promise, sleep(5000).then(() => undefined)]);
 
+// Each line the Worker wrote to its console, with the console's level.
+const logged = [];
+
 const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
 try {
   execFileSync("wasm-bindgen", ["--target", "web", "--out-dir", out, "--out-name", "app", JSON.parse(wasm)]);
@@ -103,6 +106,7 @@ try {
       stderr.pipe(process.stderr);
     },
     handleStructuredLogs({ level, message }) {
+      logged.push({ level, message });
       process.stderr.write(`${level} ${message}\n`);
     },
     workers: [
@@ -133,6 +137,12 @@ try {
     let answer = await ask("/hello");
     check("a request is answered by the application", answer.status === 200 && (await answer.text()) === "hello from a Worker");
     check("a request is answered with its id", answer.headers.has("x-request-id"));
+    // Each line of the application's is written at the console's level of its own.
+    await sleep(100);
+    for (const [level, console] of [["debug", "debug"], ["info", "info"], ["warning", "warn"], ["error", "error"]]) {
+      const line = logged.find(({ message }) => message.includes(`hello, at ${level}`));
+      check(`a line at ${level} is written at the console's ${console}, not ${line?.level}`, line?.level === console);
+    }
 
     // A counter's points, written to Analytics Engine once each request is
     // answered, through waitUntil: the second request reads what the
@@ -143,8 +153,9 @@ try {
     answer = await ask("/counted");
     check("a counter's point is written to Analytics Engine", (await answer.text()) === "Analytics { written: Written { written: 1, refused: 0, failed: 0 }, .. }");
 
-    // How the Worker's glue shows itself: its Env, the Worker, its queues
-    // and its workflows, none with a binding.
+    // How the Worker's glue shows itself: its Env, the Worker, what a
+    // binding it lacks says, its queues and its workflows, none with a
+    // binding.
     answer = await ask("/shown");
     const shown = await answer.text();
     check(
@@ -153,6 +164,7 @@ try {
         [
           "Env { .. }",
           'Worker { every: 60s, dead_letters: Some("DEAD"), .. }',
+          'Some("the Worker has no binding `NOWHERE`")',
           'WorkersQueues { queues: [QueueName("work")] }',
           "WorkersWorkflows { .. }",
         ].join("\n"),
@@ -243,18 +255,27 @@ try {
     check("the job due at a firing ran once, for the instant it was due at", (await answer.text()) === `tick ${due}`);
 
     // A queue: a message done, one tried again after the wait its handler
-    // named, and one set aside, whose letter the dead-letter queue takes.
-    for (const word of ["done", "again", "never"]) {
+    // named, one set aside, whose letter the dead-letter queue takes, one
+    // held back two seconds before it is first delivered, and one of bytes,
+    // which no message is read from, set aside with no text.
+    const sent = Date.now();
+    for (const word of ["done", "again", "never", "later"]) {
       answer = await ask(`/queue/${word}`, { method: "POST" });
       check(`the message ${word} is sent`, answer.status === 202);
       await answer.arrayBuffer();
     }
+    const producer = await worker.getQueueProducer("WORK", "app");
+    await producer.send(new Uint8Array([1, 2, 3]), { contentType: "bytes" });
+    const all = "again:2,dead:never,dead:unread,done:1,later:1";
     let queued = "";
-    for (let tries = 0; tries < 60 && queued !== "again:2,dead:never,done:1"; tries += 1) {
-      await sleep(500);
+    let later;
+    for (let tries = 0; tries < 60 && queued !== all; tries += 1) {
+      await sleep(250);
       queued = await (await ask("/queued")).text();
+      if (later === undefined && queued.includes("later:1")) later = Date.now() - sent;
     }
-    check(`the messages are done, tried again and set aside, not ${JSON.stringify(queued)}`, queued === "again:2,dead:never,done:1");
+    check(`the messages are done, tried again and set aside, not ${JSON.stringify(queued)}`, queued === all);
+    check(`the message held back is delivered two seconds on at least, not ${later} ms`, later >= 2000);
 
     // A workflow: an order whose charge is busy at its first try and done at
     // its second, a second later, and which cools off three seconds before it

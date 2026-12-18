@@ -27,12 +27,13 @@ mod worker {
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        App, EventStream, Events, Fired, Health, Held, Limits, Path, Refusal, Response, RouteError,
-        Text, Upgrade, Upgraded,
+        App, EventStream, Events, Fired, Health, Held, Limits, Logger, Path, Refusal, Response,
+        RouteError, Text, Upgrade, Upgraded,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer, Bearers, Session, Sessions};
     use lunarlight_moth_queue::{
-        AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Tries, Unfit,
+        AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Sender as _,
+        Tries, Unfit,
     };
     use lunarlight_moth_workers::d1::D1;
     use lunarlight_moth_workers::durable_object::Reached;
@@ -91,6 +92,27 @@ mod worker {
             let word = node.get(Step::Key("word")).and_then(|word| word.as_str());
             let word = word.ok_or_else(|| Unfit::new("it has no word"))?;
             Ok(Self(word.to_owned()))
+        }
+    }
+
+    /// A letter of the dead-letter queue: the word of the message set
+    /// aside, the text its body was where it held no message, or `unread`
+    /// where it was no text.
+    struct Dead(String);
+
+    impl Message for Dead {
+        fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
+            write(&New::Object(vec![("word", New::String(&self.0))]))
+        }
+
+        fn read(node: Node<'_>) -> Result<Self, Unfit> {
+            let word = node.get(Step::Key("word")).and_then(|word| word.as_str());
+            let said = match (word, node.as_str()) {
+                (Some(word), _) => word.to_owned(),
+                (None, Some(text)) => format!("text {text}"),
+                (None, None) => "unread".to_owned(),
+            };
+            Ok(Self(said))
         }
     }
 
@@ -211,7 +233,13 @@ mod worker {
         format!("{built}\n{:?}\n{:?}", notes.queues, notes.flows)
     }
 
-    async fn hello() -> &'static str {
+    /// Answers, having written a line at each level, which the console
+    /// writes at a level of its own.
+    async fn hello(logger: Logger) -> &'static str {
+        logger.debug("hello, at debug");
+        logger.info("hello, at info");
+        logger.warning("hello, at warning");
+        logger.error("hello, at error");
         "hello from a Worker"
     }
 
@@ -340,8 +368,17 @@ mod worker {
         let word: String = path.parse("word").map_err(|_| StatusCode::BAD_REQUEST)?;
         let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
         let queue = QueueName::new("work").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        Queue::new(queue)
-            .send(&notes.queues, id, &Word(word))
+        let queue = Queue::new(queue);
+        let outgoing = queue.outgoing(id, &Word(word.clone()));
+        // `later` is held back two seconds before it is first delivered.
+        let outgoing = if word == "later" {
+            outgoing.after(Duration::from_secs(2))
+        } else {
+            outgoing
+        };
+        notes
+            .queues
+            .send(queue.name(), vec![outgoing])
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         Ok(StatusCode::ACCEPTED)
@@ -615,7 +652,7 @@ mod worker {
         };
         let buried = {
             let db = Arc::clone(&db);
-            move |received: Received<Word>| {
+            move |received: Received<Dead>| {
                 let db = Arc::clone(&db);
                 async move {
                     let word = received.into_message().0;
@@ -667,8 +704,13 @@ mod worker {
             .dead_letters("DEAD")
             .forward("HELD", room_of)
             .connections(Rooms);
-        // Set once, as the Worker is built once each isolate.
-        let _set = shown.set(format!("{env:?}\n{served:?}"));
+        // What a binding the Worker lacks says, beside how the glue shows
+        // itself, set once, as the Worker is built once each isolate.
+        let unbound = env
+            .binding("NOWHERE")
+            .err()
+            .map(|unbound| unbound.to_string());
+        let _set = shown.set(format!("{env:?}\n{served:?}\n{unbound:?}"));
         Ok(served)
     }
 
