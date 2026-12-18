@@ -589,6 +589,11 @@ class Workflows(unittest.TestCase):
                 self.assertNotIn("inputs.set-version", job(text, name))
                 self.assertNotIn("ref: ${{ github.sha }}", job(text, name))
 
+    def test_the_release_workflow_takes_the_inputs_the_train_hands_it(self):
+        text = workflow("release.yml")
+        dispatch = re.search(r"(?ms)^  workflow_dispatch:\n    inputs:\n(.*?)(?=^  \S|^\S)", text).group(1)
+        self.assertEqual(re.findall(r"(?m)^      ([a-z-]+):$", dispatch), ["tag", "registries", "credentials"])
+
     def test_kit_yml_holds_the_train_to_each_history_train_sh_makes(self):
         text = workflow("kit.yml")
         usage = re.search(r"usage: train\.sh <([a-z|]+)>", (ROOT / "examples/ci/train.sh").read_text()).group(1)

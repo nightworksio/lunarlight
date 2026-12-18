@@ -17,9 +17,16 @@
 # hand, so a release of the command never builds what the components'
 # releases attach.
 #
-# Every night, and when started by hand, the same is built from main and
-# packed, and nothing is attached (release.sh's DRY_RUN), so a build a
-# release needs is known to work before a release is cut.
+# The release train (train.yml, ADR-0014) publishes the release and then
+# starts this workflow by dispatch, naming the tag: a release the train's
+# own token publishes starts no workflow. A run so started builds and
+# attaches as a published release's does, and publishes to the registries
+# the train names alone, by trusted publishing; a release published by hand
+# publishes to none.
+#
+# Every night, and when started by hand with no tag, the same is built from
+# main and packed, and nothing is attached (release.sh's DRY_RUN), so a
+# build a release needs is known to work before a release is cut.
 name: release
 
 on:
@@ -28,12 +35,25 @@ on:
   schedule:
     - cron: "53 4 * * *"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, which the train names; empty for a dry run of main
+        required: false
+        default: ""
+      registries:
+        description: The registries published to, of pypi and go, space separated; empty for none
+        required: false
+        default: ""
+      credentials:
+        description: How a registry is published to; oidc, trusted publishing, alone
+        required: false
+        default: oidc
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.release.tag_name || github.run_id }}
+  group: ${{ github.workflow }}-${{ inputs.tag || github.event.release.tag_name || github.run_id }}
   cancel-in-progress: false
 
 env:
@@ -41,12 +61,12 @@ env:
   CARGO_INCREMENTAL: "0"
   # What a run that is no release names its archives by, and that it attaches
   # nothing.
-  TAG: ${{ github.event.release.tag_name || format('nightly-{0}', github.sha) }}
-  DRY_RUN: ${{ github.event_name != 'release' && '1' || '' }}
+  TAG: ${{ inputs.tag || github.event.release.tag_name || format('nightly-{0}', github.sha) }}
+  DRY_RUN: ${{ github.event_name != 'release' && !inputs.tag && '1' || '' }}
 
 jobs:
   ext:
-    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') }}
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
     name: ext-lunarlight ${{ matrix.php }} ${{ matrix.ts }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -69,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
           persist-credentials: false
       # PHP with php-config, and on Linux libclang, which ext-php-rs reads
       # PHP's headers through and the runner image does not carry; no
@@ -84,13 +104,13 @@ jobs:
         run: .github/scripts/release.sh ext
         env:
           GH_TOKEN: ${{ github.token }}
-      - if: github.event_name == 'release'
+      - if: env.DRY_RUN != '1'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ steps.built.outputs.archive }}
 
   wasm:
-    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') }}
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -100,7 +120,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
           persist-credentials: false
       # What bindings/wasm/build.sh builds the module with: the wasm-bindgen
       # of the version in Cargo.lock, and the wasm-opt its budgets are
@@ -111,7 +131,7 @@ jobs:
         run: .github/scripts/release.sh wasm
         env:
           GH_TOKEN: ${{ github.token }}
-      - if: github.event_name == 'release'
+      - if: env.DRY_RUN != '1'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ steps.built.outputs.archive }}
@@ -119,7 +139,7 @@ jobs:
   # The dependencies of every manifest and lockfile, as GitHub's dependency
   # graph reads them, in SPDX, attached as lunarlight-<tag>.spdx.json.
   sbom:
-    if: ${{ github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'check-v') }}
+    if: ${{ (github.event_name == 'release' || inputs.tag) && !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -139,7 +159,7 @@ jobs:
   # on x64, each against the stable ABI of Python 3.11, by the maturin
   # .github/tools.json pins (python-wheel.sh).
   python-wheels:
-    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') }}
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
     name: wheel ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -161,7 +181,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -171,7 +191,7 @@ jobs:
           TARGET: ${{ matrix.target }}
           COMPATIBILITY: ${{ matrix.compatibility }}
         run: .github/scripts/python-wheel.sh "$TARGET" "$COMPATIBILITY"
-      - if: github.event_name == 'release'
+      - if: env.DRY_RUN != '1'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: bindings/python/dist/*.whl
@@ -184,7 +204,7 @@ jobs:
   # The extension's source distribution, by maturin, and each package's
   # wheel and source distribution, by uv, which are Python alone.
   python-packages:
-    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') }}
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -194,7 +214,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
           persist-credentials: false
       - run: .github/scripts/install-tool.sh uv
       - run: .github/scripts/install-tool.sh maturin
@@ -205,7 +225,7 @@ jobs:
           .github/scripts/python.sh list | while IFS= read -r package; do
             uv build --project "packages/python/${package}" --out-dir dist
           done
-      - if: github.event_name == 'release'
+      - if: env.DRY_RUN != '1'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
@@ -221,7 +241,7 @@ jobs:
   # says `Private :: Do Not Upload`, which PyPI refuses to take, and this
   # job uploads only where none says it.
   pypi:
-    if: ${{ github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'check-v') }}
+    if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' pypi ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
     needs: [python-wheels, python-packages]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -232,7 +252,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ inputs.tag }}
           persist-credentials: false
       - id: gate
         run: |
@@ -257,7 +277,7 @@ jobs:
   # their tests, the engine built from the tag, which the tests answer the
   # vectors with first, and the licence, kept as an artifact.
   go-module:
-    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') }}
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -267,14 +287,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: packages/go/go.mod
           cache: false
       - run: .github/scripts/go.sh wasm vectors module "${RUNNER_TEMP}/lunarlight-go"
-      - if: github.event_name == 'release'
+      - if: env.DRY_RUN != '1'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/lunarlight-go/internal/native/lunarlight.wasm
@@ -292,7 +312,7 @@ jobs:
   # no crate is published before it: version.go says 0.0, and this job
   # pushes only where it says another.
   go-publish:
-    if: ${{ github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'check-v') }}
+    if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' go ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
     needs: go-module
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -302,7 +322,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ inputs.tag }}
           persist-credentials: false
       - id: gate
         run: |
