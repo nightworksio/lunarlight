@@ -692,6 +692,17 @@ class Workflows(unittest.TestCase):
                          {"contents": "write", "pull-requests": "write", "actions": "write"})
         self.assertRegex(text, r"(?m)^    types: \[closed\]$")
 
+    def test_no_run_can_cancel_the_run_that_tags_a_release(self):
+        # A run waiting in a group is cancelled by the next to join it, so
+        # only runs started by hand share one.
+        text = workflow("train.yml")
+        group = re.search(r"(?m)^concurrency:\n  group: (.*)\n  cancel-in-progress: false$", text).group(1)
+        self.assertEqual(group, "${{ github.event_name == 'workflow_dispatch' && github.workflow || "
+                                "format('{0}-{1}', github.workflow, github.run_id) }}")
+        for name in ["kit-train.yml", "train.yml"]:
+            with self.subTest(workflow=name):
+                self.assertEqual(workflow(name).count("concurrency:"), 0 if name == "kit-train.yml" else 1)
+
     def test_the_release_workflow_takes_the_inputs_the_train_hands_it(self):
         text = workflow("release.yml")
         dispatch = re.search(r"(?ms)^  workflow_dispatch:\n    inputs:\n(.*?)(?=^  \S|^\S)", text).group(1)

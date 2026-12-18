@@ -40,9 +40,12 @@ on:
 permissions:
   contents: read
 
-# One train at a time, and none cancelled halfway.
+# One train started by hand at a time, and none cancelled halfway; a newer
+# one waiting takes an older one's place. A closed pull request's run has a
+# group of its own, so the run that tags a merged release pull request is
+# never the waiting one another run replaces.
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.event_name == 'workflow_dispatch' && github.workflow || format('{0}-{1}', github.workflow, github.run_id) }}
   cancel-in-progress: false
 
 jobs:
