@@ -14,6 +14,9 @@
  *   is what an answer, a delivery or a record is.
  * - {@link read} and {@link Document.value} give what a text says, as a {@link Json}, and refuse
  *   one with a key twice as `repeated`.
+ * - {@link Document.canonical} writes a document's value as RFC 8785 writes it, as the Rust
+ *   crate's `Document::canonical` does, for a hash or a signature over it, and refuses one with
+ *   no canonical form, an integer no double holds among them unless {@link Integers} says so.
  * - {@link JsonError} names its reason by the word every language uses, with the byte and the
  *   line it is at, and never quotes the text.
  * - {@link NewValue} is a value a caller writes, and {@link NewValue.compact} writes it as compact
@@ -52,6 +55,7 @@ export {
     type Kind,
     type Node,
 } from './document.ts';
+export type { Integers } from './canonical.ts';
 export type { Step } from './edit.ts';
 export { Edits, Replacement } from './edits.ts';
 export { JsonError, type Reason } from './error.ts';

@@ -1,7 +1,8 @@
-// What this package answers for a vector of `vectors/json/parse/`, `edit/`, `session/`, `number/`,
-// `quoted/`, `pointer/`, `compact/`, `indented/`, `where/`, `duration/` and `rpc/`, here and inside
-// workerd, as the Rust crate's `tests/vectors.rs` describes them. A `where/` case reads as a
-// `parse/` one does, or its bytes as one object where it asks so, and an `rpc/requests/` or
+// What this package answers for a vector of `vectors/json/parse/`, `edit/`, `session/`,
+// `canonical/`, `number/`, `quoted/`, `pointer/`, `compact/`, `indented/`, `where/`, `duration/`
+// and `rpc/`, here and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. A
+// `canonical/` case is read as a `parse/` one is and written canonically. A `where/` case reads as
+// a `parse/` one does, or its bytes as one object where it asks so, and an `rpc/requests/` or
 // `rpc/answers/` case holds a text alone, so `workerd.ts` hands each over with its kind.
 
 import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
@@ -57,6 +58,14 @@ export function answer(input: Fields): unknown {
         }
         const once = flagOf(input, 'unique');
         return refusedAt(() => (once ? parseUnique : parse)(text(input['text']), limits));
+    }
+    if (input['kind'] === 'canonical') {
+        fields(input, ['kind', 'text', 'limits', 'integers']);
+        const integers = optional(input['integers']) ?? 'exact';
+        if (integers !== 'exact' && integers !== 'rounded') {
+            throw new TypeError(`no such integers as ${integers}`);
+        }
+        return parse(text(input['text']), limitsOf(input)).canonical(integers);
     }
     if (input['kind'] === 'requests' || input['kind'] === 'answers') {
         fields(input, ['kind', 'text']);

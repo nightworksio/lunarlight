@@ -159,8 +159,9 @@ others are in [L1 values](l1.md).
   bytes, a key written twice noticed and the same refusals by the same
   kinds, writes `quoted`, `compact` and `indented` as `quoted`,
   `New::compact` and `New::indented` do, and edits as the crate does, half
-  a surrogate pair written as U+FFFD, and writes and reads JSON-RPC as
-  `rpc` does; the canonical form is Rust's.
+  a surrogate pair written as U+FFFD, writes and reads JSON-RPC as
+  `rpc` does, and writes a document's canonical form as
+  `Document::canonical` does, refusing it by the same kinds.
   The packages that read a stranger's JSON (`oauth`, `gateway`,
   `activitypub`, `forge`) read it with it. `Node::duration` reads a
   number as a span of time in seconds or milliseconds, in decimal as it

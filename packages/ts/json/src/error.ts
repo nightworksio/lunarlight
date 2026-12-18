@@ -5,8 +5,9 @@ import { RefusedOnLine, numbered } from '@nightworksio/lunarlight-bytes';
 /**
  * Why a text is not read, or an edit not made, by the name it has in every language: `end`,
  * `unexpected`, `number`, `escape`, `surrogate`, `control`, `trailing`, `too_large`, `too_deep`,
- * `repeated` where the value of a text with a key written twice is asked for, `not_an_object` for
- * bytes read as one object whose value is none, and for an edit `no_path`, `mismatch`,
+ * `repeated` where the value or the canonical form of a text with a key written twice is asked for,
+ * `overflow` and `inexact` for a number that has no canonical form, `not_an_object` for bytes read
+ * as one object whose value is none, and for an edit `no_path`, `mismatch`,
  * `key_exists`, `duplicate_key`, `spelling` and `range`.
  */
 export type Reason =
@@ -20,6 +21,8 @@ export type Reason =
     | 'too_large'
     | 'too_deep'
     | 'repeated'
+    | 'overflow'
+    | 'inexact'
     | 'not_an_object'
     | 'no_path'
     | 'mismatch'
@@ -40,6 +43,8 @@ const SAYS: Readonly<Record<Reason, (limit: number) => string>> = {
     too_large: (limit) => `the text is longer than ${numbered(limit, 'byte', 'bytes')}`,
     too_deep: (limit) => `the text nests deeper than ${limit}`,
     repeated: () => 'an object has a key more than once',
+    overflow: () => 'a number is past the largest double',
+    inexact: () => 'an integer reads as a double written otherwise',
     not_an_object: () => 'the value is no object',
     no_path: () => 'the path names no value',
     mismatch: () => 'the path steps into a value of another kind',

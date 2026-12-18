@@ -3,6 +3,7 @@
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { readDecimalDuration, type TimeUnit } from '@nightworksio/lunarlight-units';
 
+import { canonical, type Integers } from './canonical.ts';
 import { Planner, type Step } from './edit.ts';
 import type { Edits } from './edits.ts';
 import { JsonError } from './error.ts';
@@ -351,6 +352,21 @@ export class Document {
      */
     value(): Json {
         return valueOf(unique(this).root());
+    }
+
+    /**
+     * Its value written as RFC 8785 writes it, as the Rust crate's `Document::canonical` writes
+     * it: members sorted by their keys' UTF-16 code units, no space, strings escaped only where
+     * JSON must, and every number as ECMAScript writes the double it reads as. An integer that no
+     * double holds is refused unless `integers` is `rounded`.
+     *
+     * @throws {JsonError} `repeated` for an object with a key more than once, since RFC 8785 asks
+     * for each key once and readers differ on which value of two they keep; `overflow` for a number
+     * past the largest double; and `inexact` for an integer that `integers` refuses. Each is at the
+     * value that has no canonical form.
+     */
+    canonical(integers: Integers = 'exact'): string {
+        return canonical(this.source, this.source.root, integers);
     }
 
     /** How long the text is and how many values it has, and not what they say. */

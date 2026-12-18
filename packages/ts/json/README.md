@@ -66,6 +66,11 @@ settings.text(); // "editor" made, then filled, each line indented by four as "t
   characters escaped, the rest as it is. `number` writes a double as
   ECMAScript writes it, as the Rust crate's `number` does, and `undefined`
   for one that is no number or is infinite.
+- `Document.canonical` writes the value as RFC 8785 writes it, as the Rust
+  crate's `Document::canonical` does: keys sorted by their UTF-16 code
+  units, numbers as ECMAScript writes them. A key twice is `repeated`, a
+  number past the largest double `overflow`, and an integer no double holds
+  `inexact`, unless `integers` is `rounded`.
 - `NewValue` is a value a caller writes, as the Rust crate's `New` is, and
   `compact` writes it as compact JSON: no space, an object's members in the
   order given, strings as `quoted` writes them, and a number and a raw value
@@ -97,8 +102,8 @@ own. Only JSON is read: no comments, no comma after the last member, no quotes
 but `"`.
 
 The answers are those of `vectors/json/parse/`, `edit/`, `session/`,
-`number/`, `quoted/`, `pointer/`, `compact/`, `indented/`, `where/`,
-`duration/` and `rpc/`. A document's canonical form is the Rust crate's alone.
+`canonical/`, `number/`, `quoted/`, `pointer/`, `compact/`, `indented/`,
+`where/`, `duration/` and `rpc/`.
 
 ## Lunarlight
 
