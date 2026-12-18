@@ -1,0 +1,68 @@
+# Lunarlight's release train (ADR-0014), the kit's kit-train.yml with the
+# owner's answers, which are its defaults: started by hand, it takes the
+# newest commit of main that passed its push runs and the nightly sweeps of
+# ci, whole and fuzz, works out the version from the commits since the last
+# tag, and opens the release pull request with the versions and each
+# component's CHANGELOG. Merging that pull request by rebase tags the
+# merged commit, publishes the GitHub release and starts release.yml for
+# it, which builds, attests and attaches what the release holds.
+#
+# Every crate of the workspace has a CHANGELOG of its own, but
+# lunarlight-arch, which is tooling, and lunarlight-check, which
+# check-release.yml releases under tags of its own. set_version.py writes the
+# version wherever lunarlight-arch's versions rule reads one.
+#
+# A GitHub App named by the variable TRAIN_APP_ID and the secret
+# TRAIN_APP_KEY makes the release pull request, so its checks run; without
+# one, they start when it is closed and reopened.
+name: train
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: The commit of main the train leaves from, which must pass every gate; empty for the newest that does
+        required: false
+        default: ""
+      version:
+        description: The version released, X.Y.Z, in place of the one git-cliff works out
+        required: false
+        default: ""
+      dry-run:
+        description: Plan alone, and say what would be proposed
+        type: boolean
+        default: false
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One train at a time, and none cancelled halfway.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  train:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.ref == 'release'
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: ./.github/workflows/kit-train.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      sha: ${{ inputs.sha }}
+      version: ${{ inputs.version }}
+      dry-run: ${{ inputs.dry-run || false }}
+      sweeps: ci.yml whole.yml fuzz.yml
+      tools: uv
+      changelogs: |
+        crates/*
+        !crates/lunarlight-arch
+        !crates/lunarlight-check
+      set-version: python3 .github/scripts/set_version.py "$VERSION"
+      app-id: ${{ vars.TRAIN_APP_ID }}
+    secrets:
+      app-key: ${{ secrets.TRAIN_APP_KEY }}

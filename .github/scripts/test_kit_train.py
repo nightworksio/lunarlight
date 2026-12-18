@@ -589,6 +589,14 @@ class Workflows(unittest.TestCase):
                 self.assertNotIn("inputs.set-version", job(text, name))
                 self.assertNotIn("ref: ${{ github.sha }}", job(text, name))
 
+    def test_lunarlight_s_train_grants_what_the_jobs_ask_and_runs_for_a_release_pull_request_alone(self):
+        text = workflow("train.yml")
+        self.assertIn("uses: ./.github/workflows/kit-train.yml", text)
+        block = re.search(r"(?m)^    permissions:\n((?:      .*\n)+)", text).group(1)
+        self.assertEqual(dict(re.findall(r"^      ([a-z-]+): (\w+)$", block, re.M)),
+                         {"contents": "write", "pull-requests": "write", "actions": "write"})
+        self.assertRegex(text, r"(?m)^    types: \[closed\]$")
+
     def test_the_release_workflow_takes_the_inputs_the_train_hands_it(self):
         text = workflow("release.yml")
         dispatch = re.search(r"(?ms)^  workflow_dispatch:\n    inputs:\n(.*?)(?=^  \S|^\S)", text).group(1)
