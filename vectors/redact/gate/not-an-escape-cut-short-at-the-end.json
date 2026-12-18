@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-an-escape-cut-short-at-the-end",
+  "input": {
+    "gate": [
+      "xA"
+    ],
+    "finds": "x\\u41"
+  },
+  "expect": {
+    "ok": false
+  }
+}

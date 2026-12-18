@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/hexadecimal-read-across-a-space",
+  "input": {
+    "gate": [
+      "abcdefghijkl"
+    ],
+    "finds": "616263646566 6768696a6b6c"
+  },
+  "expect": {
+    "ok": true
+  }
+}

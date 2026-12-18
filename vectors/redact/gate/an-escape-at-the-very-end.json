@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/an-escape-at-the-very-end",
+  "input": {
+    "gate": [
+      "xA"
+    ],
+    "finds": "x\\u0041"
+  },
+  "expect": {
+    "ok": true
+  }
+}

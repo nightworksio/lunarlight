@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/base64-read-across-a-space",
+  "input": {
+    "gate": [
+      "abcdefghijkl"
+    ],
+    "finds": "enp6YWJjZGVmZ2hp amtsenp6enp6enp6"
+  },
+  "expect": {
+    "ok": true
+  }
+}

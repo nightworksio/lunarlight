@@ -225,15 +225,20 @@ A blank secret is left out. The gate reads the text as it is, and in each of
 these readings, and each reading again, three deep. A reading that is the
 text again is not read.
 
-- JSON's escapes: `\u` and four digits, `\n`, `\r`, `\t`, and any other
-  sign after `\` as itself.
+- JSON's escapes: `\u` and four hexadecimal digits, `\n`, `\r`, `\t`, and
+  any other sign after `\` as itself.
 - `%` and two digits.
-- XML's `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and a numbered character.
+- XML's `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and a numbered character,
+  `&#` and digits or `&#x` and hexadecimal ones, a name of seven signs at most.
 - `+` as a space.
 - The runs of Base64 in either alphabet, line breaks left out, of at least
   the shortest secret's length, from each of their first four characters.
 - The runs of hexadecimal digits of at least that length, from each of their
   first two.
+
+A surrogate is no character, and its escape is read as written. What the
+runs of Base64, or of hexadecimal digits, say is read as one text, so a
+secret broken by a space or a shorter run between is found.
 
 ### `alike`
 

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/a-line-break-escaped-in-json",
+  "input": {
+    "gate": [
+      "a\nb"
+    ],
+    "finds": "a\\nb"
+  },
+  "expect": {
+    "ok": true
+  }
+}

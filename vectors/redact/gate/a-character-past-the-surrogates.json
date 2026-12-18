@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/a-character-past-the-surrogates",
+  "input": {
+    "gate": [
+      "ab"
+    ],
+    "finds": "a&#xE000;b"
+  },
+  "expect": {
+    "ok": true
+  }
+}

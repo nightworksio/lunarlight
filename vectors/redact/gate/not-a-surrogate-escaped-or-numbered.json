@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-a-surrogate-escaped-or-numbered",
+  "input": {
+    "gate": [
+      "a�b"
+    ],
+    "finds": "a\\ud800b a&#xD800;b a\\udfffb a&#xDFFF;b"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/an-entity-of-seven-signs",
+  "input": {
+    "gate": [
+      "a󿿿b"
+    ],
+    "finds": "a&#xFFFFF;b"
+  },
+  "expect": {
+    "ok": true
+  }
+}

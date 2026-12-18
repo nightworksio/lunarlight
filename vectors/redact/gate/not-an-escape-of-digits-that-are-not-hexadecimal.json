@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-an-escape-of-digits-that-are-not-hexadecimal",
+  "input": {
+    "gate": [
+      "xAy"
+    ],
+    "finds": "x\\u41zzy"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-an-entity-that-is-more-than-a-number",
+  "input": {
+    "gate": [
+      "xAy"
+    ],
+    "finds": "x&a#x41;y x&#x41zz;y x&a#65;y x&#65zz;y"
+  },
+  "expect": {
+    "ok": false
+  }
+}

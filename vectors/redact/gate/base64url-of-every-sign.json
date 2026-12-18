@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/base64url-of-every-sign",
+  "input": {
+    "gate": [
+      ">>>???>>>"
+    ],
+    "finds": "token=Pj4-Pz8_Pj4-"
+  },
+  "expect": {
+    "ok": true
+  }
+}

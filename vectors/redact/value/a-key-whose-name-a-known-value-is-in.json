@@ -1,0 +1,34 @@
+{
+  "component": "redact",
+  "case": "value/a-key-whose-name-a-known-value-is-in",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "pass"
+        }
+      ]
+    },
+    "value": {
+      "password": [
+        "a",
+        {
+          "b": 1
+        }
+      ],
+      "said": "a"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:password": 1,
+        "known": 1
+      },
+      "value": {
+        "[REDACTED]word": "[REDACTED]",
+        "said": "a"
+      }
+    }
+  }
+}
