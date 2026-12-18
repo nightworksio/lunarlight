@@ -661,7 +661,7 @@ The owner's answers of 2026-12-18 (Q-release):
   can be configured: cadence, version rule, registries, credentials,
   merge style, who tags, and which runs gate a train.
 
-- [ ] The train in the kit: an ADR, then the configurable workflow and
+- [x] The train in the kit: an ADR, then the configurable workflow and
       script with the defaults above, its tests, and a page in `.docs`.
 - [ ] Main's ruleset: PRs only, push checks required, linear history,
       rebase-merge.
