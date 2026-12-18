@@ -40,6 +40,8 @@ fn counts_alternatives_and_groups_match_as_ecma_262_matches() {
         ("^(ab)+$", "abab", "aba"),
         ("^(?:a|bc)$", "bc", "b"),
         ("^(?<word>x)y$", "xy", "x"),
+        ("^(?<_1>x)$", "x", "y"),
+        ("^(?<$a>x)$", "x", "y"),
         ("^cat|dog$", "doggo dog", "hotdogs"),
         ("^a*?b+?$", "aab", "aa"),
         ("[0-9]{2,}", "x12", "x1y2"),
@@ -63,6 +65,12 @@ fn a_character_is_a_code_point() {
     // escape after it is read as its own character.
     assert!(found("^\\uD83D?\\u0041$", "A"));
     assert!(!found("\\uD83D\\u0041", "A"));
+    assert!(found("^[\\uD83D\\u0041]$", "A"));
+    // A low surrogate is joined only to a high one before it, and only as
+    // the `\u` escape right after it.
+    assert!(found("^[\\u0041\\uDC32]$", "A"));
+    assert!(found("^\\u0041xuDC32$", "AxuDC32"));
+    assert!(found("^\\u{10FFFF}$", "\u{10FFFF}"));
 }
 
 #[test]
@@ -94,6 +102,7 @@ fn a_class_holds_its_characters_ranges_and_sets() {
     assert!(found("^[^abc]$", "d"));
     assert!(!found("^[^abc]$", "a"));
     assert!(found("^[a-z]+$", "hello"));
+    assert!(found("^[a-a]$", "a"));
     assert!(found("^[a-]$", "-"));
     assert!(found("^[-a]$", "-"));
     assert!(found("^[a-c-e]$", "-"));
@@ -218,6 +227,10 @@ fn a_pattern_compiles_to_no_more_instructions_than_the_limit() {
     assert_eq!(regex("\\w").cost(), 5);
     assert_eq!(regex("[ace]{2}").cost(), 7);
     assert!(Regex::new("a{9}", 10).is_ok());
+    // An empty part costs a repetition each time it is written, up to the
+    // limit and no further.
+    assert!(Regex::new("(){10}", 10).is_ok());
+    assert_eq!(Regex::new("(){11}", 10), Err(Refused::TooLarge));
     assert_eq!(Regex::new("a{10}", 10), Err(Refused::TooLarge));
     assert_eq!(Regex::new("a{1000000000}", 2_000), Err(Refused::TooLarge));
     assert_eq!(Regex::new("(){1000000000}", 2_000), Err(Refused::TooLarge));

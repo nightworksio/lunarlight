@@ -114,6 +114,8 @@ fn a_multiple_is_divided_exactly() {
         ("-6", "3"),
         ("1e18", "1e17"),
         ("123456789e9", "123456789"),
+        // Ten to an odd power: each bit of the power counts, the lowest too.
+        ("1e3", "8"),
     ] {
         assert!(
             number(value).is_multiple_of(&number(divisor)),
