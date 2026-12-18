@@ -356,6 +356,15 @@ fn a_target_kept_as_written_is_shown_with_only_its_marks_escaped() {
             .unwrap();
         assert_eq!(inert(&mail, &profile), Ok(()), "{mail:?}");
     }
+    // A link shown under its own target is one only where the profile
+    // writes links so: in a dialect that writes them in angle brackets, a
+    // bracket is a link masked by text the profile never wrote.
+    let under = Message::from_parts(
+        "[https\\:\\/\\/x\\.example\\/b](https://x.example/b)".to_owned(),
+        None,
+    );
+    assert_eq!(inert(&under, &shown()), Ok(()));
+    assert!(inert(&under, &backslash()).is_err());
     // Punctuation that is no mark stands unescaped only in a target kept
     // as written.
     let bare = Message::from_parts(
