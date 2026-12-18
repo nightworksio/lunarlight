@@ -477,9 +477,11 @@ fn swapped(sealed: &[u8]) -> Option<Vec<u8>> {
     let size: [u8; 4] = sealed.get(SALT_LENGTH..SALT_LENGTH + 4)?.try_into().ok()?;
     let size = usize::try_from(u32::from_be_bytes(size)).ok()?;
     let header = SALT_LENGTH + 5 + usize::from(*sealed.get(SALT_LENGTH + 4)?);
-    let first = sealed.get(header..header + size)?;
-    let second = sealed.get(header + size..header + 2 * size)?;
-    let rest = sealed.get(header + 2 * size..)?;
+    let middle = header.checked_add(size)?;
+    let end = middle.checked_add(size)?;
+    let first = sealed.get(header..middle)?;
+    let second = sealed.get(middle..end)?;
+    let rest = sealed.get(end..)?;
     Some([sealed.get(..header)?, second, first, rest].concat())
 }
 
