@@ -442,3 +442,45 @@ async fn what_broke_is_said_in_the_order_it_did() {
         )
     );
 }
+
+#[test]
+fn a_poll_is_told_of_where_it_handled_any_message_whatever_became_of_it() {
+    let told = |done: u32, again: u32, aside: u32, lost: u32| {
+        let ticked = Ticked {
+            polled: Polled {
+                done,
+                again,
+                aside,
+                lost,
+                more: false,
+            },
+            ..Ticked::default()
+        };
+        ticked.lines()
+    };
+    assert_eq!(told(0, 0, 0, 0), Vec::<(bool, String)>::new());
+    for (counts, said) in [
+        (
+            (1, 0, 0, 0),
+            "1 done, 0 to be tried again, 0 set aside, 0 lost",
+        ),
+        (
+            (0, 2, 0, 0),
+            "0 done, 2 to be tried again, 0 set aside, 0 lost",
+        ),
+        (
+            (0, 0, 3, 0),
+            "0 done, 0 to be tried again, 3 set aside, 0 lost",
+        ),
+        (
+            (0, 0, 0, 4),
+            "0 done, 0 to be tried again, 0 set aside, 4 lost",
+        ),
+    ] {
+        let (done, again, aside, lost) = counts;
+        assert_eq!(
+            told(done, again, aside, lost),
+            [(false, format!("the queues were polled: {said}"))]
+        );
+    }
+}

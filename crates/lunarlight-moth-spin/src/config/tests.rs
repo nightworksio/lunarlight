@@ -129,5 +129,13 @@ fn a_configuration_s_fields_are_set_after_it_is_made() {
 fn a_configuration_shows_no_address() {
     let url = "postgres://app:hunter2@db.example/app";
     let config = configured(&[("DATABASE_URL", url)]).unwrap();
-    assert!(!format!("{config:?}").contains("hunter2"));
+    assert_eq!(
+        format!("{config:?}"),
+        "Config { backend: Postgres { address: [REDACTED:DATABASE_URL], roots: None }, polling: Polling { visibility: 300s, batch: 10, rounds: 5 } }"
+    );
+    let config = configured(&[]).unwrap();
+    assert_eq!(
+        format!("{config:?}"),
+        "Config { backend: Sqlite { label: \"default\", busy: 5s }, polling: Polling { visibility: 300s, batch: 10, rounds: 5 } }"
+    );
 }

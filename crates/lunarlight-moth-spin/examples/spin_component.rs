@@ -4,7 +4,8 @@
 //! and a job each tick runs once a minute. Each of the last two adds to a
 //! mark in a table, which a request reads back. Its health: liveness,
 //! readiness over its database, and doctor's report to a bearer token of
-//! an operator's alone.
+//! an operator's alone. And how its host shows itself, which is nothing
+//! of a secret.
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component {
@@ -34,10 +35,12 @@ mod component {
     const MARKS: &str =
         "CREATE TABLE example_marks (name TEXT NOT NULL PRIMARY KEY, count BIGINT NOT NULL)";
 
-    /// What the handlers, the consumer and the job reach.
+    /// What the handlers, the consumer and the job reach, and how the
+    /// host the application was built over shows itself.
     struct Context {
         sql: HostSql,
         queue: HostQueue,
+        shown: String,
     }
 
     /// Whether the database answers: what the component cannot serve
@@ -108,6 +111,12 @@ mod component {
 
     async fn echo(body: Body) -> Vec<u8> {
         body.0
+    }
+
+    /// How the host shows itself: its configuration, and nothing of the
+    /// database's address or of a secret.
+    async fn shown(context: Arc<Context>) -> String {
+        context.shown.clone()
     }
 
     /// Sends a mark of the name in the path to the queue, under that name
@@ -181,7 +190,11 @@ mod component {
         let every = Schedule::new(every, jiff::tz::TimeZone::UTC);
         let laid = sql.clone();
         let health = Health::new("moth spin doctor").ready(Database(sql.clone()));
-        let context = Context { sql, queue };
+        let context = Context {
+            sql,
+            queue,
+            shown: format!("{host:?}"),
+        };
         let app = App::new(context);
         // Doctor's report opens to a bearer token of an operator's, made
         // under the key the secrets hold. Where they hold none, nothing
@@ -212,6 +225,7 @@ mod component {
             .map_err(|_| Unbuilt("the job"))?
             .get("/hello", hello)
             .and_then(|app| app.post("/echo", echo))
+            .and_then(|app| app.get("/shown", shown))
             .and_then(|app| app.post("/queue/{name}", send))
             .and_then(|app| app.get("/marks/{name}", read))
             .and_then(|app| app.liveness("/livez"))

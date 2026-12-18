@@ -7,10 +7,12 @@
 // does, refuses a body past its limit, consumes from its queue at a tick what a
 // request sent to it, and runs its job of each minute once a minute, however many
 // instances tick. It answers its liveness and its readiness as health checks, and
-// doctor's report to a bearer token of the operator's alone, whose key it never prints. With `postgres` after the directory, the database is the
-// Postgres server at the address `LUNARLIGHT_TEST_POSTGRES` holds, which the
-// component is given as its `DATABASE_URL`; otherwise it is Spin's SQLite, which
-// both instances open in the one directory.
+// doctor's report to a bearer token of the operator's alone, whose key it never
+// prints. It shows its host by its configuration, and nothing of the database's
+// address. With `postgres` after the directory, the database is the Postgres
+// server at the address `LUNARLIGHT_TEST_POSTGRES` holds, which the component is
+// given as its `DATABASE_URL`; otherwise it is Spin's SQLite, which both
+// instances open in the one directory.
 import { execFileSync, spawn } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -147,6 +149,16 @@ try {
   const over = await ask("/echo", { method: "POST", body: "x".repeat(2048) });
   checkEqual("the status of a body past the limit", over.status, 413);
   checkEqual("the status of a path of no route", (await ask("/nowhere")).status, 404);
+
+  // How the host shows itself: its configuration, and nothing of the
+  // database's address.
+  const backend =
+    MODE === "postgres" ? "Postgres { address: [REDACTED:DATABASE_URL], roots: None }" : 'Sqlite { label: "default", busy: 5s }';
+  checkEqual(
+    "how the host shows itself",
+    await (await ask("/shown")).text(),
+    `Host { config: Config { backend: ${backend}, polling: Polling { visibility: 300s, batch: 10, rounds: 5 } }, .. }`,
+  );
 
   // Liveness and readiness, as a health check answers, which no cache keeps;
   // doctor's report to a bearer token of the operator's alone.
