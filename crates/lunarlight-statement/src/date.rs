@@ -271,6 +271,9 @@ mod tests {
         assert_eq!(patterned("DD-MM-YYYY", "02-03-26"), Err(Flaw::Date));
         assert_eq!(patterned("DD-MM-YYYY", "02-03-2026 "), Err(Flaw::Date));
         assert_eq!(patterned("DD-MM-YYYY", "02/03/2026"), Err(Flaw::Date));
+        // A letter of the pattern stands for a digit, and never for itself.
+        assert_eq!(patterned("YYYY-MM-DD", "Y026-01-05"), Err(Flaw::Date));
+        assert_eq!(patterned("YYYY-MM-DD ##", "2026-01-05 #1"), Err(Flaw::Date));
         assert_eq!(patterned("DD-MM-YYYY", "31-02-2026"), Err(Flaw::Date));
         assert_eq!(patterned("DD-MM-YYYY", "aa-03-2026"), Err(Flaw::Date));
         assert_eq!(

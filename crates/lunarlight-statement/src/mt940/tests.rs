@@ -344,6 +344,19 @@ fn a_closing_balance_that_cannot_be_read_is_missing_and_said_to_be_unreadable() 
 }
 
 #[test]
+fn a_statement_whose_last_page_is_missing_closes_on_its_intermediate_balance() {
+    let text = format!(
+        ":20:S\n:25:{ACCOUNT}\n:60F:C260401EUR100,00\n:61:260402D10,00NTRFA\n\
+         :62M:C260402EUR90,00\n"
+    );
+    let statement = one(&text);
+    assert_eq!(
+        statement.closing.map(|closing| closing.amount),
+        Some(euros(9000))
+    );
+}
+
+#[test]
 fn a_final_balance_that_reads_follows_an_intermediate_one_that_did_not() {
     let text = format!(
         ":20:S\n:25:{ACCOUNT}\n:60F:C260401EUR100,00\n:62M:garbage\n:62F:D260402EUR90,00\n"

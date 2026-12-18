@@ -74,21 +74,17 @@ fn signed(raw: &str) -> (bool, &str) {
 /// `whole` without its group marks, when it is digits grouped in threes by
 /// `mark`: one to three digits, then at least one group of exactly three.
 fn ungrouped(whole: &str, mark: char) -> Option<String> {
-    let mut groups = whole.split(mark);
-    let first = groups
-        .next()
-        .filter(|first| (1..=3).contains(&first.len()))?;
+    let (first, groups) = whole
+        .split_once(mark)
+        .filter(|(first, _)| (1..=3).contains(&first.len()))?;
     let mut joined = String::from(first);
-    let mut count = 0_usize;
-    for group in groups {
+    for group in groups.split(mark) {
         if group.len() != 3 {
             return None;
         }
         joined.push_str(group);
-        // No more groups than the text has bytes.
-        count = count.saturating_add(1);
     }
-    (count > 0 && digits(&joined)).then_some(joined)
+    digits(&joined).then_some(joined)
 }
 
 /// An unsigned figure with exactly as many digits after `point` as the
