@@ -46,7 +46,8 @@ impl Alike {
     ///
     /// A `TypeError` where a value is no JSON the engine reads: a text that
     /// is not UTF-8, a number that is not finite, an object that is no
-    /// `stdClass`, or lists and objects deeper than the engine reads.
+    /// `stdClass`, or lists and objects deeper than the engine reads, which
+    /// says so.
     #[php(sensitive(held, taken))]
     pub fn difference(
         &self,
@@ -117,7 +118,7 @@ fn json(value: &Zval, depth: usize) -> Result<Value, PhpException> {
         return Ok(scalar);
     }
     let fields = match (value.array(), value.object()) {
-        _ if depth == DEEPEST => return Err(unread()),
+        _ if depth == DEEPEST => return Err(too_deep()),
         (Some(array), _) if array.has_sequential_keys() => {
             return array
                 .values()
@@ -147,4 +148,10 @@ fn object(fields: &ZendHashTable, depth: usize) -> Result<Value, PhpException> {
 /// That a value is no JSON the engine reads.
 fn unread() -> PhpException {
     failure::type_error("the value is no JSON the engine reads")
+}
+
+/// That a value nests deeper than the engine reads, said apart from the
+/// rest, as it is refused before the value is read whole.
+fn too_deep() -> PhpException {
+    failure::type_error("the value is nested deeper than the engine reads")
 }

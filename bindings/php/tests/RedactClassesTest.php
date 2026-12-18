@@ -231,20 +231,18 @@ final class RedactClassesTest extends TestCase
             $deepest = [$deepest];
         }
         self::assertNull($alike->difference($deepest, $deepest));
+        $deeper = 'the value is nested deeper than the engine reads';
+        $unreadable = 'the value is no JSON the engine reads';
         foreach ([
-            'a value deeper than the engine reads' => [$deepest],
-            'a name that is not UTF-8' => ["\xFF" => 1],
-            'an object of a class of its own' => [new ArrayObject()],
-        ] as $what => $unread) {
+            'a value deeper than the engine reads' => [[$deepest], $deeper],
+            'a name that is not UTF-8' => [["\xFF" => 1], $unreadable],
+            'an object of a class of its own' => [[new ArrayObject()], $unreadable],
+        ] as $what => [$unread, $message]) {
             try {
                 $alike->difference($unread, $unread);
                 self::fail("{$what} was compared");
             } catch (TypeError $refused) {
-                self::assertSame(
-                    'the value is no JSON the engine reads',
-                    $refused->getMessage(),
-                    $what,
-                );
+                self::assertSame($message, $refused->getMessage(), $what);
             }
         }
     }
