@@ -1,0 +1,50 @@
+{
+  "component": "glob",
+  "case": "word/ends-where-a-later-start-comes-to-it",
+  "input": {
+    "glob": "{a}{b}{w:word}",
+    "slots": true,
+    "accepts": {
+      "a": {
+        "texts": [
+          "",
+          "x"
+        ]
+      },
+      "b": {
+        "texts": [
+          "",
+          "xy"
+        ],
+        "after": [
+          "y",
+          ""
+        ]
+      }
+    },
+    "paths": [
+      "xy"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "xy": [
+        {
+          "wildcard": "slot",
+          "name": "a",
+          "text": "x"
+        },
+        {
+          "wildcard": "slot",
+          "name": "b",
+          "text": ""
+        },
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "y"
+        }
+      ]
+    }
+  }
+}
