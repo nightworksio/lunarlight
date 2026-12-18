@@ -466,6 +466,27 @@ class Propose(Train):
         self.assertIn("main cannot be the release branch", run.stdout)
         self.assertEqual(self.calls(), [])
 
+    def test_a_path_that_leaves_the_repository_stops_the_train_before_any_call(self):
+        for path in ["/etc/passwd", "../outside", "crates/../../outside", "./crates/one", "crates//one", ""]:
+            for key in ["written", "deleted"]:
+                with self.subTest(path=path, key=key):
+                    plan = {"tag": "v0.2.0", "sha": self.GATED, "written": [], "deleted": [], key: [path]}
+                    (self.plan / "plan.json").write_text(json.dumps(plan))
+                    self.log.write_text("")
+                    run = self.train("propose", self.answers(), PLAN=str(self.plan))
+                    self.assertEqual(run.returncode, 1)
+                    self.assertIn("the plan names", run.stdout)
+                    self.assertEqual(self.calls(), [])
+
+    def test_a_copy_linked_out_of_the_plan_stops_the_train(self):
+        (self.plan / "files/crates/one/CHANGELOG.md").unlink()
+        (self.plan / "files/crates/one/CHANGELOG.md").symlink_to(self.root / "secret")
+        (self.root / "secret").write_text("key")
+        run = self.train("propose", self.answers(), PLAN=str(self.plan))
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("leaves its files", run.stdout)
+        self.assertEqual(self.calls(), [])
+
     def test_notes_too_long_for_a_pull_request_are_cut_short(self):
         (self.plan / "notes.md").write_text("x" * 70000)
         run = self.train("propose", self.answers(), PLAN=str(self.plan))

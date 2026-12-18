@@ -431,12 +431,28 @@ def body(plan: dict, notes: str, app: bool) -> str:
     return head + notes + tail
 
 
+def relative(path: object) -> str:
+    """`path` as the plan names it, refused where it is not a path below
+    the repository's top: the plan comes from a job that ran the
+    project's commands, and the commit is made with a token that writes."""
+    if not isinstance(path, str) or not path or "\\" in path or "\0" in path:
+        raise Stop(f"the plan names {path!r}, which is no path in the repository")
+    parts = pathlib.PurePosixPath(path).parts
+    if path.startswith("/") or any(part in {"..", "."} for part in parts) or path != "/".join(parts):
+        raise Stop(f"the plan names {path}, which is no path below the repository's top")
+    return path
+
+
 def propose() -> None:
     plan_dir = pathlib.Path(env("PLAN"))
     plan = json.loads((plan_dir / "plan.json").read_text())
     tag, sha = plan["tag"], plan["sha"]
     if not released(tag) or not SHA.fullmatch(sha):
         raise Stop("the plan names no tag or no gated commit")
+    files = (plan_dir / "files").resolve()
+    for path in [*map(relative, plan["written"]), *map(relative, plan["deleted"])]:
+        if path in plan["written"] and not (files / path).resolve().is_relative_to(files):
+            raise Stop(f"the plan's copy of {path} leaves its files")
     branch = env("BRANCH", "release")
     if not re.fullmatch(r"[\w./-]+", branch) or branch == env("DEFAULT_BRANCH", "main"):
         raise Stop(f"{branch} cannot be the release branch")
