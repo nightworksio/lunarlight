@@ -100,9 +100,10 @@ that calls it grants, whichever of them runs.
    version is git-cliff's `--bumped-version` over the commits since it,
    with the rule set through git-cliff's own `[bump]` keys. Where no
    commit git-cliff keeps has landed since, there is nothing to release.
-   The version is one for the whole repository; each CHANGELOG is written
-   whole by `git cliff --include-path '<directory>/**'`, so it holds only
-   the commits that touched its directory.
+   The version is one for the whole repository. git-cliff walks the
+   history once into its `--context`, and each CHANGELOG is written whole
+   from it by `--from-context`, with only the commits that touched its
+   directory.
 
 7. **The release pull request is one commit on the gated commit.** The
    train points the branch at the gated commit and adds the release
