@@ -4,10 +4,10 @@
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
-    use lunarlight_store::Sql;
+    use lunarlight_store::{Sql, Statement};
     use lunarlight_store_durable_object::{DurableObject, Reached};
     use lunarlight_testkit::conformance::{sql_conformance, sql_kv_conformance};
-    use lunarlight_testkit::hosted::said;
+    use lunarlight_testkit::hosted::{CONFORMS, said};
     use wasm_bindgen::prelude::*;
 
     /// Runs the suites over `storage`, in the object, and answers what failed.
@@ -17,10 +17,22 @@ mod worker {
     }
 
     /// Runs the suites over the object `reached` of `namespace`, from the
-    /// Worker, and answers what failed.
+    /// Worker, and answers what failed; and that a stub calling a method
+    /// the object's class lacks is answered by none.
     #[wasm_bindgen]
     pub async fn reached(namespace: JsValue) -> String {
-        suites(&Reached::new(namespace, "reached")).await
+        let elsewhere = Reached::new(namespace.clone(), "reached").calling("elsewhere");
+        let select = vec![Statement::query("SELECT 1", Vec::new())];
+        let called = match elsewhere.transaction(select).await {
+            Ok(_) => Err("a stub calling a method its class lacks was answered".to_owned()),
+            Err(_) => Ok(()),
+        };
+        let ran = suites(&Reached::new(namespace, "reached")).await;
+        said(
+            [called]
+                .into_iter()
+                .chain((ran != CONFORMS).then_some(Err(ran))),
+        )
     }
 
     /// What the object answers a Worker's transaction with.
