@@ -14,7 +14,7 @@ use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
 use lunarlight_http::Http;
 use lunarlight_moth::{App, Log};
-use lunarlight_moth_queue::{AppQueues, NoVisibility, SqlQueue};
+use lunarlight_moth_queue::{NoVisibility, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::EnvSecrets;
 use lunarlight_store::{DynSql, StoreError};
@@ -22,6 +22,7 @@ use lunarlight_store_spin::{Spin, SpinKv, SpinPostgres, SpinPostgresSql, SpinSql
 
 use crate::config::{Backend, Config};
 use crate::run::run;
+use crate::start::laid_out;
 
 /// The database a component keeps its state in, whichever its
 /// configuration names: Spin's SQLite or a Postgres server.
@@ -191,14 +192,8 @@ impl Host {
     /// request ids, and the making of the queues' table where it consumes
     /// a queue or was handed one to send to.
     pub(crate) fn readied<C: Send + Sync + 'static>(&self, app: App<C>) -> App<C> {
-        let app = app.random(SystemRandom);
-        if app.queues().is_none() && !self.queued.load(Ordering::Relaxed) {
-            return app;
-        }
+        let queued = self.queued.load(Ordering::Relaxed);
         let visibility = self.config.polling.visibility;
-        let Ok(queue) = SqlQueue::new(self.sql(), SystemClock, visibility) else {
-            return app;
-        };
-        app.starting("the queues' table", async move { queue.lay_out().await })
+        laid_out(app.random(SystemRandom), queued, self.sql(), visibility)
     }
 }
