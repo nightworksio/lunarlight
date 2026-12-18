@@ -240,6 +240,7 @@ pub struct Profile<'a> {
     pub(crate) first: usize,
     pub(crate) rest: usize,
     pub(crate) last: LastResort,
+    pub(crate) as_written: bool,
     pub(crate) limits: Limits,
 }
 
@@ -277,6 +278,7 @@ impl<'a> Profile<'a> {
             first: usize::MAX,
             rest: usize::MAX,
             last: LastResort::Refuse,
+            as_written: false,
             limits: Limits::new(),
         }
     }
@@ -402,6 +404,27 @@ impl<'a> Profile<'a> {
         Self { last, ..self }
     }
 
+    /// With a link shown under its own target, [`Links::Shown`] with text
+    /// [`Escape::Backslash`] escapes, showing its target as it is written
+    /// between the parentheses: `[https://example.org/a_b](…)` in place of
+    /// `[https\:\/\/example\.org\/a\_b](…)`, for a target that shows a
+    /// backslash in a link's text rather than read it.
+    ///
+    /// The target is percent-encoded past whatever could end the link
+    /// either way, so only what the dialect could read as a mark in the
+    /// text is escaped: each `*` and `~`, each run of `_` that does not
+    /// stand between two letters or digits, and each `&` that could start
+    /// a character reference, as in the target. What the reader sees is
+    /// still where the link leads. Every other profile writes each target
+    /// as it is already, and is not changed by it. Off unless set.
+    #[must_use]
+    pub const fn targets_as_written(self) -> Self {
+        Self {
+            as_written: true,
+            ..self
+        }
+    }
+
     /// With `limits` on the Markdown read in place of the default ones.
     #[must_use]
     pub const fn limits(self, limits: Limits) -> Self {
@@ -418,6 +441,13 @@ impl<'a> Profile<'a> {
     #[must_use]
     pub const fn links(&self) -> Links {
         self.links
+    }
+
+    /// Whether it shows a link's target as it is written, as
+    /// [`targets_as_written`](Self::targets_as_written) says.
+    #[must_use]
+    pub const fn keeps_targets_as_written(&self) -> bool {
+        self.as_written
     }
 
     /// Whether it writes HTML beside the body.

@@ -1,7 +1,7 @@
 //! The body of a message: the steps of a document written in a target's
 //! markup.
 
-use super::escape::{backslashed, entities, neutralised, unfenced, unreferenced};
+use super::escape::{backslashed, entities, neutralised, unfenced, unmarked, unreferenced};
 use super::events::{End, Event, Tag};
 use super::profile::{Escape, Fences, Heading, Links, Profile};
 
@@ -297,8 +297,13 @@ impl Writer<'_> {
     /// backslash, and the text reads as the target does. Its sigils are
     /// left whole, as they are in the target: a break would show another
     /// address than the one the link opens.
+    ///
+    /// A profile that keeps targets as written shows the target as it is
+    /// written between the parentheses, a backslash before each mark alone:
+    /// a percent-encoded target holds nothing else that the text could read.
     fn shown(&self, url: &str) -> String {
         match self.profile.escape {
+            Escape::Backslash if self.profile.as_written => unmarked(&self.target(url)),
             Escape::Backslash => backslashed(url, &[]),
             Escape::Entities | Escape::Neutral => self.target(url),
         }

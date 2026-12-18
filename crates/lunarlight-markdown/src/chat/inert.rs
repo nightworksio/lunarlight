@@ -142,11 +142,13 @@ fn link_span(rest: &str) -> Option<usize> {
 
 /// The length of the link at the start of `rest` where it is one shown
 /// under its own target, `[text](url)`: its text, read as a Markdown dialect
-/// reads text, is the target as it reads that, and holds no mark.
-fn shown_link_span(rest: &str) -> Option<usize> {
+/// reads text, is the target as it reads that, and holds no mark. Where
+/// the profile keeps targets `written` as they are, the text may hold
+/// punctuation that no dialect reads as a mark.
+fn shown_link_span(rest: &str, written: bool) -> Option<usize> {
     let inner = rest.strip_prefix('[')?;
     let close = inner.find("](")?;
-    let text = read_text(inner.get(..close)?)?;
+    let text = read_text(inner.get(..close)?, written)?;
     let target = inner.get(close.saturating_add(2)..)?;
     let end = target.find(')')?;
     let url = target.get(..end)?;
@@ -163,19 +165,47 @@ fn shown_link_span(rest: &str) -> Option<usize> {
 /// `text` as a Markdown dialect reads a link's text, its escapes undone,
 /// or nothing where an ASCII punctuation mark but `@` stands with no
 /// backslash before it, which the dialect could read as a mark or a
-/// reference.
-fn read_text(text: &str) -> Option<String> {
+/// reference. Where the text is `written` as its target is, only what
+/// could be read so is refused: a mark of emphasis or struck text, a
+/// bracket, a backtick, an angle bracket, an `&` that starts a reference,
+/// and a `_` but in a run between two letters or digits.
+fn read_text(text: &str, written: bool) -> Option<String> {
+    if written && references(text) {
+        return None;
+    }
     let mut read = String::with_capacity(text.len());
-    let mut characters = text.chars();
-    while let Some(character) = characters.next() {
+    let mut characters = text.char_indices();
+    while let Some((at, character)) = characters.next() {
         match character {
-            '\\' => read.push(characters.next().filter(char::is_ascii_punctuation)?),
+            '\\' => read.push(
+                characters
+                    .next()
+                    .map(|(_, escaped)| escaped)
+                    .filter(char::is_ascii_punctuation)?,
+            ),
             '@' => read.push(character),
-            mark if mark.is_ascii_punctuation() => return None,
+            '_' if written && between_words(text, at) => read.push(character),
+            '*' | '~' | '_' | '[' | ']' | '`' | '<' | '>' if written => return None,
+            mark if mark.is_ascii_punctuation() && !written => return None,
             _ => read.push(character),
         }
     }
     Some(read)
+}
+
+/// Whether the run of `_` that the one at `at` of `text` is in stands
+/// between two letters or digits, where no dialect reads it as a mark.
+fn between_words(text: &str, at: usize) -> bool {
+    let before = text.get(..at).unwrap_or_default().trim_end_matches('_');
+    let after = text.get(at..).unwrap_or_default().trim_start_matches('_');
+    before
+        .chars()
+        .next_back()
+        .is_some_and(|character| character.is_ascii_alphanumeric())
+        && after
+            .chars()
+            .next()
+            .is_some_and(|character| character.is_ascii_alphanumeric())
 }
 
 /// Whether `url`, a link's target as a Markdown dialect reads it, holds a
@@ -241,7 +271,7 @@ fn backslashed(body: &str, profile: &Profile) -> Result<(), String> {
             }
             '[' if links == Links::Shown => {
                 index = index.saturating_add(
-                    shown_link_span(rest)
+                    shown_link_span(rest, profile.keeps_targets_as_written())
                         .ok_or_else(|| format!("a [ that is no shown link in {body:?}"))?,
                 );
             }

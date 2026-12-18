@@ -111,6 +111,9 @@
 //!   part may be.
 //! - `last_resort`: `"refuse"` or `"cut"`, what is done with a piece that
 //!   is never cut and fits no part, the first where it is left out.
+//! - `targets_as_written`: whether a link shown under its own target with
+//!   backslash escapes shows the target as it is written, a backslash
+//!   before each mark alone; `false` where it is left out.
 
 #[cfg(test)]
 mod runner {
@@ -256,6 +259,7 @@ mod runner {
         length: Option<Length>,
         first: Option<usize>,
         last_resort: Option<Resort>,
+        targets_as_written: bool,
     }
 
     #[derive(Deserialize, Clone, Copy)]
@@ -392,6 +396,9 @@ mod runner {
             }
             if let Some(most) = self.first {
                 profile = profile.first(most);
+            }
+            if self.targets_as_written {
+                profile = profile.targets_as_written();
             }
             match self.last_resort {
                 Some(Resort::Cut) => profile.last_resort(LastResort::Cut),

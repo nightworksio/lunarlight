@@ -96,6 +96,36 @@ pub(crate) fn backslashed(text: &str, sigils: &[char]) -> String {
     escaped
 }
 
+/// `text` with a backslash before each mark a Markdown dialect could read
+/// as emphasis or struck text: every `*` and `~`, which it reads as one
+/// inside a word too, and each run of `_` that does not stand between two
+/// letters or digits, which is the one place it reads none.
+pub(crate) fn unmarked(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    let mut before = None;
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        match character {
+            '*' | '~' => escaped.push('\\'),
+            '_' => {
+                let mut run = 1_usize;
+                while characters.next_if_eq(&'_').is_some() {
+                    run = run.saturating_add(1);
+                }
+                let inside = before.as_ref().is_some_and(char::is_ascii_alphanumeric)
+                    && characters.peek().is_some_and(char::is_ascii_alphanumeric);
+                let mark = if inside { "_" } else { "\\_" };
+                escaped.push_str(&mark.repeat(run));
+                continue;
+            }
+            _ => {}
+        }
+        escaped.push(character);
+        before = Some(character);
+    }
+    escaped
+}
+
 /// `text` with `&`, `<` and `>` written as entities.
 pub(crate) fn entities(text: &str) -> String {
     text.replace('&', "&amp;")
@@ -182,6 +212,24 @@ mod tests {
             assert!(!linkable(dropped, &profile), "{dropped}");
         }
         assert!(linkable("https://chat.example/other", &profile));
+    }
+
+    #[test]
+    fn only_what_could_be_read_as_a_mark_is_escaped() {
+        assert_eq!(
+            unmarked("https://example.org/a_b.c?d=1"),
+            "https://example.org/a_b.c?d=1"
+        );
+        assert_eq!(unmarked("a*b~c"), "a\\*b\\~c");
+        // A run of `_` between two letters or digits is no mark; one at
+        // either edge of a word, or beside punctuation, could be.
+        assert_eq!(unmarked("a__1"), "a__1");
+        assert_eq!(unmarked("_a_"), "\\_a\\_");
+        assert_eq!(unmarked("/__a"), "\\_\\_a");
+        assert_eq!(unmarked("a__/"), "a\\_\\_/");
+        assert_eq!(unmarked("a_b_"), "a_b\\_");
+        assert_eq!(unmarked("\\&lt;"), "\\&lt;");
+        assert_eq!(unmarked(""), "");
     }
 
     #[test]

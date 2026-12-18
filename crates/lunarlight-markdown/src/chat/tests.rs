@@ -288,6 +288,82 @@ fn a_link_shown_under_its_target_shows_the_target_as_its_text() {
 }
 
 #[test]
+fn a_target_kept_as_written_is_shown_with_only_its_marks_escaped() {
+    let written = shown().targets_as_written();
+    assert!(written.keeps_targets_as_written());
+    assert!(!shown().keeps_targets_as_written());
+    assert_eq!(
+        body(
+            "[a](https://example.org/a_b) <https://example.org/c>",
+            &written
+        ),
+        "a ([https://example.org/a_b](https://example.org/a_b)) [https://example.org/c](https://example.org/c)"
+    );
+    // A mark is escaped, and an `&` that could start a reference, as it
+    // is in the target; a run of `_` inside a word is not.
+    assert_eq!(
+        body(
+            "[x](https://x.example/*a*_b_~c~/d__e?f=1&amp;lt;g)",
+            &written
+        ),
+        "x ([https://x.example/\\*a\\*\\_b\\_\\~c\\~/d__e?f=1\\&lt;g](https://x.example/*a*_b_~c~/d__e?f=1\\&lt;g))"
+    );
+    // What could end the link is percent-encoded in the text as in the
+    // target.
+    assert_eq!(
+        body("[x](<https://x.example/a(b)[c] d>)", &written),
+        "x ([https://x.example/a%28b%29%5Bc%5D%20d](https://x.example/a%28b%29%5Bc%5D%20d))"
+    );
+    for url in [
+        "https://x.example/*a*/_b_/~~c~~/d",
+        "https://x.example/a_b*c~d!e#f$g%25h+i,j-k.l:m;n=o?p@q",
+        "https://x.example/?a=1&amp;b&#42;c&amp;lt;d",
+        "https://x.example/`[x](y)`",
+        "https://x.example/a__b_/__c",
+    ] {
+        let markdown = format!("[a]({url}) <{url}>");
+        let found = links(&body(&markdown, &written));
+        assert_eq!(found.len(), 2, "{url}");
+        for (target, text) in found {
+            assert_eq!(text, target, "{url}");
+        }
+        assert_eq!(
+            inert(&written.convert(&markdown).unwrap(), &written),
+            Ok(())
+        );
+    }
+    // The oracle refuses a text that shows a mark a dialect would read.
+    let marked = Message::from_parts(
+        "[https://x.example/*a*](https://x.example/*a*)".to_owned(),
+        None,
+    );
+    assert!(inert(&marked, &written).is_err());
+    let reference = Message::from_parts(
+        "[https://x.example/&lt;](https://x.example/\\&lt;)".to_owned(),
+        None,
+    );
+    assert!(inert(&reference, &written).is_err());
+    let edge = Message::from_parts(
+        "[https://x.example/_a](https://x.example/_a)".to_owned(),
+        None,
+    );
+    assert!(inert(&edge, &written).is_err());
+    let inside = Message::from_parts(
+        "[https://x.example/a_b](https://x.example/a_b)".to_owned(),
+        None,
+    );
+    assert_eq!(inert(&inside, &written), Ok(()));
+    assert!(inert(&inside, &shown()).is_err());
+    // Every other profile writes each target as it is already.
+    for profile in [backslash(), piped(), plain(), html()] {
+        assert_eq!(
+            profile.targets_as_written().convert(SAMPLE),
+            profile.convert(SAMPLE)
+        );
+    }
+}
+
+#[test]
 fn a_link_leads_where_its_markdown_says_in_a_markdown_dialect() {
     // `&amp;lt;` is read as `&lt;`, which a dialect would read as `<`.
     let source = "[a](https://x.example/?q=1&amp;lt;b=2&c=3)";
