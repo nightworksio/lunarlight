@@ -826,6 +826,21 @@ importers:
         specifier: workspace:^
         version: link:../bytes
 
+  socket:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
+      '@nightworksio/lunarlight-ip':
+        specifier: workspace:^
+        version: link:../ip
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   sse:
     dependencies:
       '@nightworksio/lunarlight-bytes':

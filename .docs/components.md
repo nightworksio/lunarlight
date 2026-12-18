@@ -28,7 +28,7 @@ how the extension, the module and the packages carry them.
 |---|---|---|
 | `redact` · `webhook` · `statement` | extension | package, module |
 | `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crypto-rustcrypto` · `crawl` · `jsonld` · `http` · `ident` · `trace` | extension | package |
-| `activitypub` · `cassette` · `config` · `doctor` · `forge` (+ its six families of calls) · `gateway` · `mail` · `oauth` · `token` · `webauthn` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` · `hls` · `bytes` (which the other packages share) | | package |
+| `activitypub` · `cassette` · `config` · `doctor` · `forge` (+ its six families of calls) · `gateway` · `mail` · `oauth` · `token` · `webauthn` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` · `hls` · `socket` · `bytes` (which the other packages share) | | package |
 
 No other component has a PHP class or a TypeScript package.
 [SPEC.md](../SPEC.md) 2.3 says why each row is as it is.

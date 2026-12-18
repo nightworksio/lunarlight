@@ -310,6 +310,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // known secrets taken out of a text, the longest first; its count is held to be one by `bytes`.
     secret: 3_000,
     shown: 600,
+    // A WebSocket's frames read and written as the Rust crate does, with UTF-8 checked as a text
+    // arrives, where a handshake's URL leads, a dial and what a handshake cannot send; a header is
+    // judged by `http`'s request, and addresses are `ip`'s.
+    socket: 4_200,
     // The parser fed in any chunks, the frame writer and the reconnect state.
     sse: 2_200,
     // Every format read by its own code, which answers where no module is, beside what it hands the

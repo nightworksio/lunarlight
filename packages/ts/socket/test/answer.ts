@@ -1,0 +1,194 @@
+// What this package answers for a vector of `vectors/socket/`, here and inside workerd, as the Rust
+// crate's `tests/vectors.rs` describes them: each case of frames fed whole, a byte at a time and cut
+// in two at each of its first 256 bytes, every way giving the one answer; and each frame of a text, a binary message
+// or a ping written, then read back as the other side reads it.
+
+import { hex } from '@nightworksio/lunarlight-bytes';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+
+import { type Fields, fields, hexBytes, list, number, sorted, text } from '../../tools/vectors.ts';
+import {
+    type Arrived,
+    Dial,
+    type FrameError,
+    Frames,
+    Handshake,
+    MESSAGE,
+    type Opcode,
+    closing,
+    frame,
+    sendable,
+    unmasked,
+} from '../src/index.ts';
+
+/** The places a case of frames is cut in two at: each of its first bytes, as many as this. */
+const CUT = 256;
+
+/** What this package answers for `input`, by its kind. */
+export function answer(input: Fields): unknown {
+    const { kind, ...rest } = input;
+    switch (text(kind)) {
+        case 'frames':
+            return read(rest);
+        case 'write':
+            return write(rest);
+        case 'close':
+            return close(rest);
+        case 'place':
+            return place(rest);
+        case 'at-web':
+            return atWeb(rest);
+        case 'dial':
+            return dial(rest);
+        case 'handshake':
+            return handshake(rest);
+        case 'unchosen':
+            return unchosen(rest);
+        default:
+            throw new TypeError(`no kind of case ${String(kind)}`);
+    }
+}
+
+/** What arrived, in the vectors' shape. */
+function arrival(arrived: Arrived): unknown {
+    switch (arrived.kind) {
+        case 'text':
+            return { text: arrived.text };
+        case 'binary':
+            return { binary: hex(arrived.bytes) };
+        case 'ping':
+            return { ping: hex(arrived.bytes) };
+        case 'pong':
+            return { pong: null };
+        case 'close':
+            return { close: arrived.code ?? null };
+    }
+}
+
+/** What `chunks` read as, fed one after another. */
+function fed(side: string, most: number, chunks: readonly Uint8Array[]): unknown {
+    const frames = side === 'client' ? Frames.fromClient(most) : new Frames(most);
+    const arrived: Arrived[] = [];
+    let fault: unknown = null;
+    try {
+        for (const chunk of chunks) {
+            frames.feed(chunk, arrived);
+        }
+    } catch (error) {
+        const refused = error as FrameError;
+        fault = { kind: refused.kind, code: refused.code, why: refused.why ?? null };
+    }
+    return { arrived: arrived.map(arrival), fault };
+}
+
+function read(input: Fields): unknown {
+    const { side, hex: written, most } = fields(input, ['side', 'hex', 'most']);
+    if (side !== 'server' && side !== 'client') {
+        throw new TypeError(`no side ${String(side)}`);
+    }
+    const bytes = hexBytes(written);
+    const bound = most === undefined ? MESSAGE : number(most);
+    const whole = fed(side, bound, [bytes]);
+    const splits: Uint8Array[][] = [Array.from(bytes, (byte) => Uint8Array.of(byte))];
+    for (let place = 0; place <= Math.min(bytes.length, CUT); place++) {
+        splits.push([bytes.subarray(0, place), bytes.subarray(place)]);
+    }
+    for (const chunks of splits) {
+        if (sorted(fed(side, bound, chunks)) !== sorted(whole)) {
+            throw new Error(`fed as ${String(chunks.length)} chunks`);
+        }
+    }
+    return whole;
+}
+
+function write(input: Fields): unknown {
+    const { opcode, payload, key } = fields(input, ['opcode', 'payload', 'key']);
+    const op = text(opcode) as Opcode;
+    const bytes = hexBytes(payload);
+    const keyed = key === null ? undefined : hexBytes(key);
+    const written = keyed === undefined ? unmasked(op, bytes) : frame(op, bytes, keyed);
+    if (written === undefined) {
+        throw Object.assign(new Error('control_too_long'), { kind: 'control_too_long' });
+    }
+    const expected =
+        op === 'text'
+            ? { text: new TextDecoder().decode(bytes) }
+            : op === 'binary'
+              ? { binary: hex(bytes) }
+              : op === 'ping'
+                ? { ping: hex(bytes) }
+                : undefined;
+    const back = fed(keyed === undefined ? 'server' : 'client', MESSAGE, [written]);
+    if (expected !== undefined && sorted(back) !== sorted({ arrived: [expected], fault: null })) {
+        throw new Error('read back as another');
+    }
+    return hex(written);
+}
+
+function close(input: Fields): unknown {
+    const code = number(fields(input, ['code'])['code']);
+    return { sendable: sendable(code), payload: hex(closing(code)) };
+}
+
+function place(input: Fields): unknown {
+    const handshake = new Handshake(text(fields(input, ['url'])['url']));
+    const at = handshake.place();
+    return {
+        secured: at.secured,
+        host: at.host,
+        port: at.port,
+        authority: at.authority,
+        target: at.target(),
+        web: handshake.web().expose(),
+    };
+}
+
+function atWeb(input: Fields): unknown {
+    const { url, web } = fields(input, ['url', 'web']);
+    return new Handshake(text(url)).atWeb(text(web)).url.expose();
+}
+
+function dial(input: Fields): unknown {
+    const { host, port, tls } = fields(input, ['host', 'port', 'tls']);
+    const made =
+        tls === true ? Dial.tls(text(host), number(port)) : Dial.plain(text(host), number(port));
+    return {
+        host: made.host,
+        port: made.port,
+        address: made.address?.toString() ?? null,
+        secured: made.opensSecured,
+        place: made.place(),
+    };
+}
+
+function handshake(input: Fields): unknown {
+    const given = fields(input, ['url', 'url_secret', 'headers', 'protocols', 'cleartext']);
+    const url = text(given['url']);
+    let made = new Handshake(given['url_secret'] === true ? new Secret(url) : url);
+    for (const header of list(given['headers'])) {
+        const { name, value, secret } = fields(header, ['name', 'value', 'secret']);
+        const held = secret === true ? SecretText.of(new Secret(text(value))) : text(value);
+        made = made.header(text(name), held);
+    }
+    for (const protocol of list(given['protocols'])) {
+        made = made.protocol(text(protocol));
+    }
+    if (given['cleartext'] === true) {
+        made = made.cleartextAllowed();
+    }
+    return {
+        secured: made.secured(),
+        holds_secret: made.holdsSecret(),
+        exposes_secret: made.exposesSecret(),
+        unsendable: made.unsendable() ?? null,
+    };
+}
+
+function unchosen(input: Fields): unknown {
+    const { offered, chosen } = fields(input, ['offered', 'chosen']);
+    let made = new Handshake('wss://example.com/');
+    for (const protocol of list(offered)) {
+        made = made.protocol(text(protocol));
+    }
+    return made.unchosen(list(chosen).map(text)) ?? null;
+}
