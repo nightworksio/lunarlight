@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/a-scheme-that-opens-with-a-digit-is-split-as-one",
+  "input": {
+    "url": "1a://user@h.example/x"
+  },
+  "expect": {
+    "ok": {
+      "login": true,
+      "without": "1a://h.example/x"
+    }
+  }
+}

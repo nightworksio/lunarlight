@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/one-slash-opens-no-authority",
+  "input": {
+    "url": "/user@h.example/x"
+  },
+  "expect": {
+    "ok": {
+      "login": false,
+      "without": "/user@h.example/x"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/a-path-with-a-colon-after-a-slash",
+  "input": {
+    "url": "a/b://user@h.example/x"
+  },
+  "expect": {
+    "ok": {
+      "login": false,
+      "without": "a/b://user@h.example/x"
+    }
+  }
+}
