@@ -38,6 +38,7 @@ test('a text that is no UUID reads as nothing, and bytes that are none are refus
         '8e03978e-40d5-43e8-bc93-6894a57f932g',
         '8e03978-e40d5-43e8-bc93-6894a57f9324',
         ' 8e03978e-40d5-43e8-bc93-6894a57f9324',
+        '008e03978e-40d5-43e8-bc93-6894a57f9324',
         '8e03978e-40d5-43e8-bc93-6894a57f9324\n',
     ]) {
         expect(uuidBytes(text), text).toBeUndefined();
