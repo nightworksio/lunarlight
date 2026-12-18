@@ -140,6 +140,19 @@ mod tests {
             answer.map(|answer| answer["levels"].clone()),
             Some(json!(1))
         );
+        // Only what its kind nests in, one item at a time, is counted.
+        let within = |given: &Value, answer: Value| {
+            described(given, &answer)
+                .map(|answer| (answer["levels"].clone(), answer["value"].clone()))
+        };
+        assert_eq!(
+            within(&objects, json!({ "a": [1] })),
+            Some((json!(1), json!([1])))
+        );
+        assert_eq!(
+            within(&given, json!({ "k": [[1, 2]] })),
+            Some((json!(1), json!([1, 2])))
+        );
         assert_eq!(described(&json!({ "within": "set" }), &json!(1)), None);
         assert_eq!(
             (in_lists(&given), in_lists(&objects)),

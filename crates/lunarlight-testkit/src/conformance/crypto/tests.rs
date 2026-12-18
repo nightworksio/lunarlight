@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use lunarlight_crypto::{AGREED_LENGTH, BoxPublicKey, PublicKey};
+use lunarlight_crypto::{AGREED_LENGTH, AGREEMENT_PUBLIC_LENGTH, BoxPublicKey, PublicKey};
 
 use super::*;
 use crate::FakeCrypto;
@@ -81,6 +81,8 @@ enum Flaw {
     PushSealsLonger,
     /// It writes another record size in a push message's header.
     NamesAnotherRecordSize,
+    /// It writes a key id that is no public key in a push message's header.
+    PushNamesNoKey,
     /// It pads a push message by a byte more than the padding asked for.
     PadsMore,
     /// It pads a push message only as far as the most a push holds.
@@ -102,6 +104,9 @@ enum Flaw {
     CodesUnderNoKeyId,
     /// It opens a coded body with a byte after it.
     CodedOpensLonger,
+    /// It opens a coded body whose first two records are in each other's
+    /// place.
+    OpensRecordsInAnyOrder,
     /// It leaves all but the first bytes off a coded body.
     CodesShort,
     /// It opens what it cannot open as nothing.
@@ -388,6 +393,9 @@ impl PushSealer for Flawed {
         if self.is(Flaw::NamesAnotherRecordSize) {
             sealed[SALT_LENGTH..SALT_LENGTH + 4].copy_from_slice(&4095_u32.to_be_bytes());
         }
+        if self.is(Flaw::PushNamesNoKey) {
+            sealed[SALT_LENGTH + 5..SALT_LENGTH + 5 + AGREEMENT_PUBLIC_LENGTH].fill(0);
+        }
         Ok(sealed)
     }
 
@@ -448,11 +456,31 @@ impl PushSealer for Flawed {
         key: &SharedKey,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        match self.0.open_coded(key, sealed).await {
+        let opened = self.0.open_coded(key, sealed).await;
+        if self.is(Flaw::OpensRecordsInAnyOrder)
+            && opened.is_err()
+            && let Some(back) = swapped(sealed)
+        {
+            return self.0.open_coded(key, &back).await;
+        }
+        match opened {
             Err(_) if self.is(Flaw::OpensAnything) => Ok(Secret::new(vec![])),
             opened => longer(opened, self.is(Flaw::CodedOpensLonger)),
         }
     }
+}
+
+/// `sealed`, a coded body, with its first two records in each other's
+/// place, where it holds two: its header read as RFC 8188 writes it, and
+/// not as the suite counts it.
+fn swapped(sealed: &[u8]) -> Option<Vec<u8>> {
+    let size: [u8; 4] = sealed.get(SALT_LENGTH..SALT_LENGTH + 4)?.try_into().ok()?;
+    let size = usize::try_from(u32::from_be_bytes(size)).ok()?;
+    let header = SALT_LENGTH + 5 + usize::from(*sealed.get(SALT_LENGTH + 4)?);
+    let first = sealed.get(header..header + size)?;
+    let second = sealed.get(header + size..header + 2 * size)?;
+    let rest = sealed.get(header + 2 * size..)?;
+    Some([sealed.get(..header)?, second, first, rest].concat())
 }
 
 /// What every suite fails for `flawed`.
@@ -626,6 +654,10 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
         &["a push message is one record under a header that names its key"],
     ),
     (
+        Flaw::PushNamesNoKey,
+        &["a push message is one record under a header that names its key"],
+    ),
+    (
         Flaw::PushOpensForAnyBrowser,
         &["a push message opens for its browser alone"],
     ),
@@ -670,6 +702,10 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
         &["a coded body opens under its keying material alone"],
     ),
     (Flaw::CodesShort, &["records swapped or cut do not open"]),
+    (
+        Flaw::OpensRecordsInAnyOrder,
+        &["records swapped or cut do not open"],
+    ),
     (
         Flaw::OpensAnything,
         &[
@@ -730,6 +766,10 @@ const SAID: &[(Flaw, &str)] = &[
     (
         Flaw::NamesAnotherRecordSize,
         "a push message's header names another record size",
+    ),
+    (
+        Flaw::PushNamesNoKey,
+        "a push message's key id is not the public half of a key made for it",
     ),
     (
         Flaw::PadsWhatFits,
