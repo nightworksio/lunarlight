@@ -236,6 +236,18 @@ fn what_is_joined_is_given_in_its_order() {
 }
 
 #[test]
+fn a_signed_number_is_a_number_and_nothing_else_signed_is() {
+    let kinds: Vec<Kind> = given("<?php f(-1, +2.5, -$a, !1);")
+        .into_iter()
+        .map(|value| value.kind)
+        .collect();
+    assert_eq!(
+        kinds,
+        [Kind::Number, Kind::Number, Kind::Other, Kind::Other]
+    );
+}
+
+#[test]
 fn what_may_be_there_is_a_choice() {
     let source = "<?php f($a ? 'x' : ($b ?: 'y'), $c ?? 'z', match ($d) { 1, 2 => 'p', default => 'q' . $r }, $s ? 't' . $u : 'v');";
     let shapes: Vec<_> = given(source)

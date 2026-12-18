@@ -21,6 +21,7 @@ const WEIGHTS: &[(&str, [usize; 3])] = &[
     ("0.5.a", [0, 0, 0]),
     ("07.\n(b)", [32, 32, 32]),
     ("08.\n(b)", [32, 32, 32]),
+    ("1e5.\nif (a) /\"/ (b)", [32, 32, 32]),
     ("1_0.\n(b)", [32, 32, 32]),
     ("a\u{a0}=\u{2028}(b)", [44, 44, 44]),
     ("a\u{2028}b = c", [12, 12, 12]),
@@ -37,6 +38,7 @@ const WEIGHTS: &[(&str, [usize; 3])] = &[
     ("{} ++ < (b)", [88, 88, 44]),
     ("a ++ < (b)", [76, 76, 32]),
     ("<a>\n<!--\n{(b)}</a>", [156, 96, 96]),
+    ("<a<b> c={(d)} />", [120, 96, 32]),
     ("<a>\n<!--\n-->\n{(b)}</a>", [156, 96, 96]),
     ("<a>b-->{(c)}</a>", [88, 32, 32]),
     ("namespace \\u0061.b.c {}", [56, 56, 56]),
@@ -208,4 +210,7 @@ fn a_source_with_too_many_readings_is_too_deep() {
     let source = |often| "a>/[(".repeat(often);
     assert_eq!(safe(&source(10), false, true, usize::MAX), Ok(50));
     assert_eq!(safe(&source(40), false, true, usize::MAX), Err(158));
+    // Readings that meet are one from there on, however often they part.
+    let meeting = "a>/1/1;\n".repeat(40);
+    assert_eq!(safe(&meeting, false, true, usize::MAX), Ok(320));
 }

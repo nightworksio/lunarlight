@@ -105,18 +105,23 @@ impl Reader<'_> {
 
     /// Keeps the names of the elements of a tuple or a slice that is
     /// assigned to. Those after the `..` are counted from the end, and the
-    /// `..` itself is given nothing.
+    /// `..` itself binds nothing, so it is passed over.
     fn targets(
         &mut self,
         elements: &Punctuated<Expr, Token![,]>,
         path: &mut Vec<Step>,
         value: &Value,
     ) {
-        let rest = elements.iter().position(everything);
+        let mut after = false;
         for (index, element) in elements.iter().enumerate() {
-            let step = match rest {
-                Some(rest) if index > rest => Step::Back(elements.len().saturating_sub(index)),
-                _ => Step::Index(index),
+            if everything(element) {
+                after = true;
+                continue;
+            }
+            let step = if after {
+                Step::Back(elements.len().saturating_sub(index))
+            } else {
+                Step::Index(index)
             };
             path.push(step);
             self.target(element, path, value);
