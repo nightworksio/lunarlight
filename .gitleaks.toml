@@ -343,3 +343,13 @@ regexes = [
     '''^q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94$''',
     '''^BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4$''',
 ]
+
+# The forge admin twin's test that a repository's secret key is handed out
+# as a copy: the key is the bytes 0 to 31 in order, in base64, which the
+# test reads back by its second byte.
+[[allowlists]]
+description = "the bytes 0 to 31 in order as a key in the forge admin twin's test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^packages/ts/forge-admin/test/calls\.test\.ts$''']
+regexes = ['''^AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=$''']
