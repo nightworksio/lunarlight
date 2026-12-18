@@ -1,0 +1,52 @@
+/// The part of Spin's `llm` interface that this crate calls: inferencing, and
+/// not the embeddings. A host that has the whole of it has this part, so what
+/// is not called is not written down.
+package fermyon:spin@2.0.0;
+
+interface llm {
+  /// A large language model, by the name the host gives it.
+  type inferencing-model = string;
+
+  /// What the model is asked with beside the prompt.
+  record inferencing-params {
+    /// The most tokens to infer; the host may infer fewer.
+    max-tokens: u32,
+    /// How much the model is kept from repeating tokens.
+    repeat-penalty: f32,
+    /// How many of the last tokens the repeat penalty is applied to.
+    repeat-penalty-last-n-token-count: u32,
+    /// The randomness with which the next token is drawn.
+    temperature: f32,
+    /// How many of the likeliest next tokens it is drawn from.
+    top-k: u32,
+    /// The total probability of the likeliest next tokens it is drawn from.
+    top-p: f32
+  }
+
+  /// Why the host inferred nothing.
+  variant error {
+    model-not-supported,
+    runtime-error(string),
+    invalid-input(string)
+  }
+
+  /// What the model wrote, and what it cost.
+  record inferencing-result {
+    /// The text the model generated.
+    text: string,
+    /// The tokens counted.
+    usage: inferencing-usage
+  }
+
+  /// The tokens of an inference.
+  record inferencing-usage {
+    /// The tokens of the prompt.
+    prompt-token-count: u32,
+    /// The tokens generated.
+    generated-token-count: u32
+  }
+
+  /// The text `model` generates for `prompt`, asked with `params`, or the
+  /// host's own where none are given.
+  infer: func(model: inferencing-model, prompt: string, params: option<inferencing-params>) -> result<inferencing-result, error>;
+}

@@ -25,6 +25,7 @@ default = [
   "crypto-webcrypto",
   "aws-lambda",
   "llm-workers",
+  "llm-spin",
   "egress-reqwest",
   "egress-tokio",
   "egress-fetch",
@@ -196,6 +197,7 @@ json = ["dep:lunarlight-json"]
 jsonld = ["dep:lunarlight-jsonld"]
 lines = ["dep:lunarlight-lines"]
 llm = ["dep:lunarlight-llm"]
+llm-spin = ["dep:lunarlight-llm-spin"]
 llm-workers = ["dep:lunarlight-llm-workers"]
 locale = ["dep:lunarlight-locale"]
 mail = [
@@ -375,6 +377,7 @@ lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }
 lunarlight-llm = { workspace = true, optional = true }
+lunarlight-llm-spin = { workspace = true, optional = true }
 lunarlight-llm-workers = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 lunarlight-mail = { workspace = true, optional = true }

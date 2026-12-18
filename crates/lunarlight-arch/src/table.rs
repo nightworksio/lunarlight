@@ -37,8 +37,9 @@ pub enum Layer {
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
     /// `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`,
     /// `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld`,
-    /// `aws-lambda`, the adapter of `aws`, and `llm-workers`, the adapter
-    /// of `llm`. These are the engines, and they answer the shared vectors.
+    /// `aws-lambda`, the adapter of `aws`, and `llm-workers` and `llm-spin`,
+    /// the adapters of `llm`. These are the engines, and they answer the
+    /// shared vectors.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`,
     /// the runtime adapters of `egress`, `store` and `files`, `trace-grpc`,

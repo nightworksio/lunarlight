@@ -1,0 +1,6 @@
+package lunarlight:llm-spin;
+
+/// What asking a model Spin runs asks of the host of a component.
+world llm {
+  import fermyon:spin/llm@2.0.0;
+}

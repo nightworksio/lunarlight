@@ -280,6 +280,9 @@ pub use lunarlight_aws_lambda as aws_lambda;
 #[cfg(feature = "llm-workers")]
 pub use lunarlight_llm_workers as llm_workers;
 
+#[cfg(feature = "llm-spin")]
+pub use lunarlight_llm_spin as llm_spin;
+
 #[cfg(all(feature = "egress-reqwest", not(target_family = "wasm")))]
 pub use lunarlight_egress_reqwest as egress_reqwest;
 

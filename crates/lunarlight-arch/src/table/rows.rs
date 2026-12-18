@@ -315,6 +315,8 @@ pub(super) const ROWS: &[Component] = &[
     // `llm`'s port over the models Workers AI runs, through a Worker's
     // binding.
     adapter("lunarlight-llm-workers", Layer::Engines, "lunarlight-llm"),
+    // `llm`'s port over the models Spin runs, through its `llm` interface.
+    adapter("lunarlight-llm-spin", Layer::Engines, "lunarlight-llm"),
     // Short signed tokens for a purpose, with an expiry, signed and checked
     // through `crypto`'s ports, with a nonce from `rand`, a time from
     // `clock`, and the token held as `secret`'s secret.

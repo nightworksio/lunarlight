@@ -1746,6 +1746,7 @@ dependencies = [
  "lunarlight-jsonld",
  "lunarlight-lines",
  "lunarlight-llm",
+ "lunarlight-llm-spin",
  "lunarlight-llm-workers",
  "lunarlight-locale",
  "lunarlight-mail",
@@ -2582,6 +2583,15 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-llm-spin"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-llm",
+ "serde_json",
+ "wit-bindgen 0.64.0",
 ]
 
 [[package]]

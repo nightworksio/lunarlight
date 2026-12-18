@@ -83,6 +83,7 @@ lunarlight-json = { path = "crates/lunarlight-json" }
 lunarlight-jsonld = { path = "crates/lunarlight-jsonld" }
 lunarlight-lines = { path = "crates/lunarlight-lines" }
 lunarlight-llm = { path = "crates/lunarlight-llm" }
+lunarlight-llm-spin = { path = "crates/lunarlight-llm-spin" }
 lunarlight-llm-workers = { path = "crates/lunarlight-llm-workers" }
 lunarlight-locale = { path = "crates/lunarlight-locale" }
 lunarlight-mail = { path = "crates/lunarlight-mail" }

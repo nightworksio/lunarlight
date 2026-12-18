@@ -697,7 +697,7 @@ whose work is another service's requests and answers; the others are in
   deliveries). Vectors under `vectors/forge/`, where a token or a JWT has
   a seam; each case is answered by the package its call is of.
 
-## L2 `lunarlight-llm` (+ `lunarlight-llm-workers`) (Rust only)
+## L2 `lunarlight-llm` (+ `lunarlight-llm-workers`, `lunarlight-llm-spin`) (Rust only)
 
 - Requests to language models that must answer within a JSON Schema:
   Anthropic's Messages API, OpenAI's Responses API, chat-completions
@@ -725,7 +725,12 @@ whose work is another service's requests and answers; the others are in
   read, with its twin `DynInfer`. `llm-workers` carries it out over the
   binding a Worker has to Workers AI, on `wasm32-unknown-unknown` alone:
   `WorkersAi` hands `env.AI.run` the model and the inputs, and reads what
-  it resolves to and what it throws as the `Inference` does.
+  it resolves to and what it throws as the `Inference` does. `llm-spin`
+  carries it out over Spin's `llm` interface, on `wasm32-wasip2` alone:
+  `SpinLlm` hands `infer` the model, the prompt, the most tokens and the
+  ask's temperature, the rest of what it takes a `Sampling`, Spin's own
+  unless the caller sets another, and reads the text with the tokens Spin
+  counts apart.
 - TypeSafe's decision models are asked `Questions`: a state of any JSON,
   sent apart from the questions, and named yes-or-no questions, choices,
   scores and boxes to find in an image, with images by reference.

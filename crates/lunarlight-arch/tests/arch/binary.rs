@@ -125,6 +125,7 @@ fn it_lists_the_engines_one_to_a_line() {
             "lunarlight-config",
             "lunarlight-llm",
             "lunarlight-llm-workers",
+            "lunarlight-llm-spin",
             "lunarlight-token",
             "lunarlight-webpush",
             "lunarlight-ical",
