@@ -283,6 +283,25 @@ mod tests {
     }
 
     #[test]
+    fn a_refusal_is_read_as_its_reason_and_an_answer_as_none() {
+        let url = SecretText::plain("https://a.example/");
+        let refused = HttpError::new(UnansweredKind::Refused, &url, "an internal address");
+        assert_eq!(
+            refusal::<()>(Err(refused)).as_deref(),
+            Some("an internal address")
+        );
+        assert_eq!(refusal(Ok::<u8, HttpError>(1)), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "Refused")]
+    fn an_error_of_another_kind_is_no_refusal() {
+        let url = SecretText::plain("https://a.example/");
+        let broken = HttpError::new(UnansweredKind::Broken, &url, "reset");
+        let _ = refusal::<()>(Err(broken));
+    }
+
+    #[test]
     fn a_step_is_taken_as_the_request_it_sends_or_what_it_found() {
         let request = || Request::new(Method::Get, "https://a.example/".into());
         let asking: Step<u8> = Step::Send(request());
