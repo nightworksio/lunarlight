@@ -51,7 +51,7 @@
 //! - [`scratch`] reads every test as tokens, so none names its scratch by
 //!   its process's id, which a fresh runner hands out again.
 //! - [`strays`] reads every test as tokens, so each that makes a scripted
-//!   HTTP fake ends it with `finish`, or says it lets a stray be refused.
+//!   fake ends it with `finish`, or says it lets a stray be refused.
 //! - [`twice`] reads every function's body in every crate, its locals
 //!   renamed, so no function is written twice but those its list knows
 //!   of, each with why, and the list only shrinks.

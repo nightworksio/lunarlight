@@ -74,6 +74,24 @@ fn makes_none() {
     let http = Echo;
     send(&http);
 }
+
+fn database() -> ScriptedSql {
+    ScriptedSql::new(Dialect::Sqlite)
+}
+
+#[test]
+fn stored_and_finished() {
+    let sql = database();
+    store(&sql);
+    assert_eq!(sql.finish(), Ok(()));
+}
+
+#[test]
+fn inferred_and_finished() {
+    let host = lunarlight_testkit::ScriptedInfer::default();
+    infer(&host);
+    host.finish().unwrap();
+}
 "#;
 
 const FAILING: &str = r#"
@@ -116,6 +134,22 @@ fn ended_as_a_method_only() {
     let http = ScriptedHttp::default();
     http.ended();
 }
+
+fn database() -> ScriptedSql {
+    ScriptedSql::new(Dialect::Sqlite)
+}
+
+#[test]
+fn stored() {
+    let sql = database();
+    store(&sql);
+}
+
+#[test]
+fn inferred() {
+    let host = ScriptedInfer::default();
+    infer(&host);
+}
 "#;
 
 #[test]
@@ -134,13 +168,15 @@ fn a_test_that_does_not_end_what_it_makes_is_named() {
             "unfinished",
             "through_a_helper",
             "played",
-            "ended_as_a_method_only"
+            "ended_as_a_method_only",
+            "stored",
+            "inferred"
         ]
     );
     let sentence = unended(&[test_file("tests/flows.rs", FAILING)]).remove(0);
     assert_eq!(
         sentence,
-        "tests/flows.rs:19: `unfinished` makes a scripted HTTP fake and does not end it, so a request it refused passes unseen; call its `finish()`, or build it with `.strays_answered()` where the refusal is what the test looks at"
+        "tests/flows.rs:19: `unfinished` makes a scripted fake and does not end it, so what it refused passes unseen; call its `finish()`, or build an HTTP fake with `.strays_answered()` where the refusal is what the test looks at"
     );
 }
 

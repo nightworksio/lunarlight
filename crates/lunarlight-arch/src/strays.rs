@@ -1,22 +1,22 @@
-//! Every test that makes a scripted HTTP fake ends it.
+//! Every test that makes a scripted fake ends it.
 //!
-//! testkit's `ScriptedHttp` and cassette's `Replay` refuse a request they
-//! hold no answer to, and the code under test may well carry on after
-//! that: it tries again, falls back, or answers with an error the test does
-//! not look at. Only `finish` says that a request strayed. So [`findings`]
-//! holds each function of test code that makes one to end it with
-//! `.finish()`, or to build it with `.strays_answered()`, which says that
-//! the test lets a stray be refused and looks at what comes of it.
+//! testkit's `ScriptedHttp`, `ScriptedSql` and `ScriptedInfer`, and
+//! cassette's `Replay`, refuse what they hold no answer to, and the code
+//! under test may well carry on after that: it tries again, falls back, or
+//! answers with an error the test does not look at. Only `finish` says that
+//! something strayed. So [`findings`] holds each function of test code that
+//! makes one to end it with `.finish()`, or to build it with
+//! `.strays_answered()`, which the HTTP fake offers to say that the test
+//! lets a stray be refused and looks at what comes of it.
 //!
 //! Test code is what [`scratch`](crate::scratch) reads as test code: every
 //! file of a package that is not shipped, and an item under `#[cfg(test)]`
-//! in a file that is. A function makes a fake where it names
-//! `ScriptedHttp::` or `Replay::`, or calls a helper of its package that
-//! hands one back: a function of test code whose return type names
-//! `ScriptedHttp` or `Replay`, or `Self` in an `impl`. A helper is not held
-//! itself; what calls it is. A function ends what it makes where it calls
-//! `.finish(` or `.strays_answered(`, or calls a function of its package
-//! that does. Whatever the `.finish(` is called on counts: a test that ends
+//! in a file that is. A function makes a fake where it names one's path,
+//! as `ScriptedSql::new` or `Replay::new`, or calls a helper of its package
+//! that hands one back: a function of test code whose return type names a
+//! fake, or `Self` in an `impl`. A helper is not held itself; what calls it
+//! is. A function ends what it makes where it calls `.finish(` or
+//! `.strays_answered(`, or calls a function of its package that does. Whatever the `.finish(` is called on counts: a test that ends
 //! another fake of testkit's and not its client is not told apart.
 //!
 //! A call is seen by its name, as `helper(…)`, `module::helper(…)`,
@@ -40,14 +40,14 @@ use crate::twice;
 use crate::workspace::{ReadError, Workspace};
 
 /// The fakes that refuse what they were not scripted to answer.
-const FAKES: &[&str] = &["ScriptedHttp", "Replay"];
+const FAKES: &[&str] = &["ScriptedHttp", "ScriptedSql", "ScriptedInfer", "Replay"];
 
 /// The calls that end a fake: the one that says what strayed, and the one
 /// that lets it.
 const ENDS: &[&str] = &["finish", "strays_answered"];
 
-/// Every function of the workspace's tests that makes a scripted HTTP fake
-/// and does not end it, a sentence each.
+/// Every function of the workspace's tests that makes a scripted fake and
+/// does not end it, a sentence each.
 ///
 /// # Errors
 ///
@@ -133,7 +133,7 @@ pub fn unended(sources: &[Source]) -> Vec<String> {
         .filter(|each| !each.calls.iter().any(|call| ending.contains(call)))
         .map(|each| {
             format!(
-                "{}:{}: `{}` makes a scripted HTTP fake and does not end it, so a request it refused passes unseen; call its `finish()`, or build it with `.strays_answered()` where the refusal is what the test looks at",
+                "{}:{}: `{}` makes a scripted fake and does not end it, so what it refused passes unseen; call its `finish()`, or build an HTTP fake with `.strays_answered()` where the refusal is what the test looks at",
                 each.file, each.line, each.key
             )
         })

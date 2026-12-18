@@ -325,13 +325,10 @@ fn the_php_extension_s_dependencies_are_held_to_the_same_rules() {
     }
 }
 
-/// A test that makes a scripted HTTP fake ends it: code that carries on
-/// past a refused request leaves no trace of it but what `finish` says.
+/// A test that makes a scripted fake ends it: code that carries on past
+/// what it refused leaves no trace of it but what `finish` says.
 #[test]
 fn every_test_ends_the_scripted_fake_it_makes() {
     let broken = strays::findings(&workspace()).expect("every source can be read");
-    held(
-        "a test makes a scripted HTTP fake and does not end it",
-        &broken,
-    );
+    held("a test makes a scripted fake and does not end it", &broken);
 }

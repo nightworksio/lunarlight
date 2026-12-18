@@ -20,7 +20,7 @@ empty, and names each place when it is not.
 | `readmes`   | A README for every crate with a library and every package that is installed, and a crate's is its crate doc as Markdown.                                                      |
 | `spec`      | SPEC's diagram of the layers, its table of twins and bindings, and each heading of a layer's file name exactly the table's crates, and say "(Rust only)" exactly where no other language has a package; the tables of `.docs/components.md` name every component of each layer, and say truly which PHP and TypeScript have. |
 | `scratch`   | No test names what it writes by `process::id`, which a fresh runner hands out again: no file of a package that is not shipped, and no item under `#[cfg(test)]`, names it. |
-| `strays`    | Every test that makes testkit's `ScriptedHttp` or cassette's `Replay`, itself or through a helper of its own, ends it with `finish()`, or builds it with `.strays_answered()`, which says the test lets a stray request be refused. |
+| `strays`    | Every test that makes testkit's `ScriptedHttp`, `ScriptedSql` or `ScriptedInfer`, or cassette's `Replay`, itself or through a helper of its own, ends it with `finish()`, or builds an HTTP fake with `.strays_answered()`, which says the test lets a stray request be refused. |
 | `twice`     | No function body, its locals renamed, written in two files of the workspace but those `twice.txt` knows of, each with why; and no line of `twice.txt` that is no copy any more. |
 | `versions`  | Every version written by hand, in a manifest, a `package.json`, a `composer.json`, a `pyproject.toml` and the pins of ours it requires, or a TypeScript, Python or Go constant, is the root manifest's. |
 
