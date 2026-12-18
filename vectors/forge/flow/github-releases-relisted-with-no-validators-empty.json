@@ -1,0 +1,47 @@
+{
+  "component": "forge",
+  "case": "flow/github-releases-relisted-with-no-validators-empty",
+  "input": {
+    "forge": "github",
+    "page": 2,
+    "call": {
+      "relisted": {
+        "of": "releases",
+        "validators": []
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"1\""
+          ]
+        ],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [],
+        "whole": true,
+        "validators": [
+          {
+            "etag": "\"1\"",
+            "last_modified": null
+          }
+        ]
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/releases?per_page=2",
+          "body": null
+        }
+      ]
+    }
+  }
+}

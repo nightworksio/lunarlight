@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/github-selected-actions-of-verified-creators",
+  "input": {
+    "forge": "github",
+    "call": {
+      "selected_actions": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"github_owned_allowed\": false, \"verified_allowed\": true, \"patterns_allowed\": []}"
+  },
+  "expect": {
+    "ok": {
+      "github_owned": false,
+      "verified": true,
+      "patterns": []
+    }
+  }
+}

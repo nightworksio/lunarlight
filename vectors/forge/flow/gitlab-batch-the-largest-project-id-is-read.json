@@ -1,0 +1,49 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-batch-the-largest-project-id-is-read",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "project": 9007199254740991
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"projects\": {\"nodes\": [{\"id\": \"gid://gitlab/Project/9007199254740991\", \"webUrl\": \"https://gitlab.com/acme/app\"}]}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 9007199254740991,
+          "url": "https://gitlab.com/acme/app",
+          "releases": [],
+          "tags": []
+        }
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/graphql",
+          "body": {
+            "query": "query($ids: [ID!]) { projects(ids: $ids, first: 1) { nodes { id webUrl } } }",
+            "variables": {
+              "ids": [
+                "gid://gitlab/Project/9007199254740991"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
