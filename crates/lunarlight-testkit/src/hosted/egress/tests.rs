@@ -5,25 +5,29 @@ use lunarlight_http::{Headers, UnansweredKind};
 use lunarlight_port::poll_once;
 
 use super::*;
-use crate::hosted::CONFORMS;
 
 /// The service the suite is run against, which nothing serves.
 const SERVICE: &str = "http://service.test";
 
-/// A host that answers every request with a `500`, as the service answers
-/// none, and nothing where nothing listens.
-struct Unlike;
+/// A host that answers every request with a `500` that names its method
+/// and the addresses it is held to, as the service answers none, and
+/// nothing where nothing listens, unless it `listens` everywhere.
+struct Unlike {
+    listens: bool,
+}
 
 impl Http for Unlike {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        std::future::ready(if request.url.expose().starts_with("http://127.0.0.1:1/") {
+        let nowhere = request.url.expose().starts_with("http://127.0.0.1:1/");
+        std::future::ready(if nowhere && !self.listens {
             Err(HttpError::new(
                 UnansweredKind::Unconnected,
                 &request.url,
                 "nothing listens",
             ))
         } else {
-            Ok(Response::new(500, Headers::new(), "unlike"))
+            let said = format!("unlike {} {:?}", request.method, request.addresses);
+            Ok(Response::new(500, Headers::new(), said))
         })
     }
 }
@@ -31,10 +35,16 @@ impl Http for Unlike {
 /// What the suite says of [`Unlike`] on a host that reads a header as
 /// `reads` says, and each policy it made a client under, in order.
 fn ran(reads: HeaderBytes) -> (String, Vec<Policy>) {
+    ran_where(reads, false)
+}
+
+/// What the suite says of [`Unlike`], which answers where nothing listens
+/// where it `listens`, and each policy it made a client under, in order.
+fn ran_where(reads: HeaderBytes, listens: bool) -> (String, Vec<Policy>) {
     let policies = Mutex::new(Vec::new());
     let client = |policy: Policy| {
         policies.lock().unwrap().push(policy);
-        Ok(Unlike)
+        Ok(Unlike { listens })
     };
     let Poll::Ready(said) = poll_once(egress_conformance(client, SERVICE, reads)) else {
         panic!("the suite waited for a host that answers at once");
@@ -74,37 +84,89 @@ fn the_suite_makes_a_client_under_each_policy_it_holds_a_host_to() {
     );
 }
 
+/// What the suite tells a host of the `requests` it was asked, each the
+/// request's method and path and what the service would have answered.
+fn told(requests: &[(&str, &str, &str)]) -> Vec<String> {
+    requests
+        .iter()
+        .map(|(method, path, service)| {
+            let held = match *path {
+                "echo held" => "Some([127.0.0.1])",
+                "echo nowhere" => "Some([])",
+                _ => "None",
+            };
+            let path = path.split(' ').next().unwrap_or_default();
+            format!("{method} {SERVICE}/{path}: 500 unlike {method} {held}, not {service}")
+        })
+        .collect()
+}
+
 #[test]
-fn a_host_that_answers_unlike_the_service_is_told_each_answer() {
+fn a_host_that_answers_unlike_the_service_is_told_each_answer_in_its_order() {
     let (said, _) = ran(HeaderBytes::Latin1);
-    assert_ne!(said, CONFORMS);
-    let failures: Vec<&str> = said.lines().collect();
-    assert!(
-        failures.contains(&"the standard policy: false, not true"),
-        "{said}"
-    );
-    assert!(
-        failures.contains(&"GET http://service.test/moved: 500 unlike, not 302 over there"),
-        "{said}"
-    );
-    assert!(
-        failures
-            .contains(&"GET http://service.test/moved: 500 unlike, not 201 GET /echo undefined 0 "),
-        "{said}"
-    );
-    assert!(
-        failures.contains(&"GET http://service.test/stalled: 500 unlike, not timed_out"),
-        "{said}"
-    );
-    assert!(
-        failures.contains(&"a header past ASCII: , not caf\u{e9}"),
-        "{said}"
-    );
-    // What nothing listens at is unanswered, and shows nothing of its URL's
-    // secret, so no failure is told of it.
-    assert!(!said.contains("two"), "{said}");
+    let mut expected = vec![
+        "the standard policy: false, not true".to_owned(),
+        "special-use names looked up: false, not true".to_owned(),
+    ];
+    for method in ["POST", "PUT", "PATCH", "DELETE"] {
+        expected.extend([
+            format!("a request as given: 500 unlike {method} None, not 201 {method} /echo?a=b%20c Bearer hunter2 2 {{}}"),
+            "a header: , not yes".to_owned(),
+            "a header past ASCII: , not caf\u{e9}".to_owned(),
+        ]);
+    }
+    let large = format!("201 POST /echo undefined 1048576 {}", "a".repeat(MEBIBYTE));
+    expected.extend([
+        format!("POST {SERVICE}/echo"),
+        String::new(),
+        format!("1048576 bytes: 500 unlike POST None, not {large:.200}"),
+    ]);
+    expected.extend(told(&[
+        ("GET", "empty", "204 "),
+        ("GET", "moved", "302 over there"),
+        ("GET", "moved", "201 GET /echo undefined 0 "),
+        ("GET", "said", "200 abcdefghijkl"),
+        ("GET", "said", "200 [too long]"),
+        ("GET", "unsaid", "200 abcdefghijkl"),
+        ("GET", "unsaid", "200 [too long]"),
+        ("GET", "cut", "200 [too long]"),
+        ("HEAD", "said", "200 "),
+        ("GET", "endless", "200 [too long]"),
+        ("GET", "silent", "timed_out"),
+        ("GET", "dripping", "timed_out"),
+        ("GET", "stalled", "timed_out"),
+        ("GET", "left", "200 1"),
+        ("GET", "torrent", "timed_out"),
+        ("GET", "silent", "timed_out"),
+        ("GET", "stalled", "timed_out"),
+        ("GET", "broken", "broken"),
+        // What nothing listens at is unanswered, and shows nothing of its
+        // URL's secret, so no failure is told of it.
+        ("GET", "echo held", "refused"),
+        ("GET", "echo nowhere", "unsendable"),
+        ("GET", "echo", "unsendable"),
+        ("GET", "echo", "refused"),
+    ]));
+    assert_eq!(said.lines().collect::<Vec<_>>(), expected);
     let (read_as_utf8, _) = ran(HeaderBytes::Utf8);
     assert!(read_as_utf8.contains("a header past ASCII: , not caf\u{fffd}"));
+}
+
+/// A host that answers where nothing listens is told so, with what it
+/// answered, which shows nothing of the URL's secret.
+#[test]
+fn a_host_that_answers_where_nothing_listens_is_told_so() {
+    let (said, _) = ran_where(HeaderBytes::Latin1, true);
+    let told: Vec<&str> = said
+        .lines()
+        .filter(|line| line.starts_with("Ok(Response {"))
+        .collect();
+    assert_eq!(told.len(), 1, "{said}");
+    assert!(
+        told.iter().all(|line| line.ends_with(": false, not true")),
+        "{said}"
+    );
+    assert!(!said.contains("two"), "{said}");
 }
 
 #[test]
@@ -113,7 +175,7 @@ fn a_client_that_cannot_be_made_is_the_suite_s_answer() {
         if policy.outward == Outward::InternalAllowed {
             Err(Unkept::SpecialUse)
         } else {
-            Ok(Unlike)
+            Ok(Unlike { listens: false })
         }
     };
     let said = poll_once(egress_conformance(client, SERVICE, HeaderBytes::Latin1));
