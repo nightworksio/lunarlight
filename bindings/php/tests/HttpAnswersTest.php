@@ -270,7 +270,11 @@ final class HttpAnswersTest extends TestCase
             ['status' => 201, 'headers' => ['X-Trace', 'Retry-After'], 'body' => 12],
             $response->__debugInfo(),
         );
-        self::assertSame(['status' => 204, 'headers' => [], 'body' => null], new Response(204)->__debugInfo());
+        self::assertSame(['status' => 204, 'headers' => [], 'body' => 0], new Response(204)->__debugInfo());
+        self::assertSame(
+            ['status' => 200, 'headers' => [], 'body' => null],
+            new Response(200, null, null, 2048)->__debugInfo(),
+        );
         $link = Link::parseAsWritten('</p/3?t=7>; rel="next last"; hreflang=nl')[0] ?? self::fail('no link');
         self::assertSame(['relations' => ['next', 'last'], 'parameters' => ['rel', 'hreflang']], $link->__debugInfo());
         self::assertSame(
