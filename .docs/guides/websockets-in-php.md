@@ -55,8 +55,8 @@ sends one, and its pong arrives as `Heard`.
 ## Blocking, and how long
 
 Every call blocks until it is done, as PHP waits where it calls. Opening
-is held to the policy's `connect`. A send, a ping and a close are held to
-its `idle`.
+is held to the policy's `connect`, once over the lookup of its name and
+all that follows. A send, a ping and a close are held to its `idle`.
 
 A receive waits as long as its caller says, or the policy's `idle`. A
 receive that gives up loses nothing, and the socket stays open.

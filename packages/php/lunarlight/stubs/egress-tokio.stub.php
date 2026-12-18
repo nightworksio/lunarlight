@@ -74,7 +74,8 @@ namespace Lunarlight\Egress {
     /**
      * A WebSocket opened through the egress policy: text and binary messages both ways, pings, and a
      * close with a code. Every call blocks until it is done. Opening is held to the policy's
-     * `connect`, and a send, a ping and a close to its `idle`; a receive waits for as long as its
+     * `connect`, once over the lookup of its name and all that follows, and a send, a ping and a
+     * close to its `idle`; a receive waits for as long as its
      * caller says. A ping from the other side is answered by the socket itself and received as
      * `heard`. A message received is behind `data()`, and a dump shows the URL withheld. A socket is
      * used in the process that opened it. Only the extension makes one.

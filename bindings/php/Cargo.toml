@@ -64,8 +64,6 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # What a secret of any value is zeroed with, which a key's dump and its
 # bytes are read from.
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
-# The runtime of one thread a WebSocket is driven on, a call at a time.
-tokio = { version = "1", default-features = false, features = ["rt", "time"] }
 
 [package]
 name = "lunarlight-php"
@@ -153,7 +151,7 @@ csv = ["dep:lunarlight-csv"]
 egress = ["dep:lunarlight-egress", "http", "ip"]
 # A WebSocket opened through the egress policy, which blocks each call on a
 # runtime of the thread PHP runs on (ADR-0013).
-egress-tokio = ["dep:lunarlight-egress-tokio", "dep:tokio", "egress", "socket"]
+egress-tokio = ["dep:lunarlight-egress-tokio", "egress", "socket"]
 # Globs, what their wildcards took of a path, and paths kept below their
 # root, matched and written as the crate matches and writes them.
 glob = ["dep:lunarlight-glob"]
@@ -304,7 +302,6 @@ lunarlight-units = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-tokio = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
 
 # The workspace's lints, but for `unsafe`: this is the one crate that may hold

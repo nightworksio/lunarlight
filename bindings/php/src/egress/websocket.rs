@@ -2,12 +2,12 @@
 //! through the egress policy, blocking each call until it is done, as a
 //! PHP script waits where it calls (ADR-0013).
 //!
-//! It opens through `lunarlight_egress_tokio::client`, the adapter a Rust
-//! program takes, so a URL is judged, a name looked up once, a private
-//! address refused, a proxy reached and TLS checked by that code. Each
-//! socket owns a tokio runtime of one thread, the thread PHP runs on, which
-//! its connection is registered with: every call drives one future to its
-//! end and returns, and between calls nothing runs.
+//! It is the adapter's `Blocking` socket, opened through
+//! `lunarlight_egress_tokio::client`, the adapter a Rust program takes, so a
+//! URL is judged, a name looked up once, a private address refused, a proxy
+//! reached and TLS checked by that code. Each socket owns a runtime on the
+//! thread PHP runs on, and neither a socket that did not open nor one PHP
+//! frees waits for a lookup the system is slow to answer.
 
 use std::time::Duration;
 
@@ -16,16 +16,10 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_http::UnansweredKind;
-use lunarlight_secret::SecretText;
-use lunarlight_socket::{DynWebSocket, WebSocket as _, WebSockets as _};
-use tokio::runtime::Runtime;
-use tokio::time::error::Elapsed;
-use tokio::time::timeout;
+use lunarlight_egress_tokio::Blocking;
 
 use super::Policy;
 use crate::entries::runtime_exception;
-use crate::failure;
 use crate::http::refusal::{Refusal, kinds, refusal};
 use crate::http::{HttpError, held, withheld_url};
 use crate::number::{count, whole};
@@ -67,7 +61,7 @@ refusal!(
 /// both ways, pings, and a close with a code.
 ///
 /// Every call blocks until it is done. Opening is held to the policy's
-/// `connect`, and a send, a ping and a close to its `idle`; a receive waits
+/// `connect`, once over the lookup of its name and all that follows, and a send, a ping and a close to its `idle`; a receive waits
 /// for as long as its caller says. A ping from the other side is answered
 /// by the socket itself and received as `heard`. A message received is
 /// behind `data()`, and a dump shows the URL withheld. A socket is used in
@@ -77,16 +71,7 @@ refusal!(
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
 #[derive(Default)]
-pub struct WebSocket(Option<Open>);
-
-/// What an open socket holds: its runtime, the connection registered with
-/// it, how long a send may wait, and its URL, which an error names withheld.
-struct Open {
-    runtime: Runtime,
-    socket: Box<dyn DynWebSocket>,
-    idle: Duration,
-    url: SecretText,
-}
+pub struct WebSocket(Option<Blocking>);
 
 #[php_impl]
 impl WebSocket {
@@ -105,26 +90,10 @@ impl WebSocket {
             Some(policy) => policy.held()?.clone(),
             None => lunarlight_egress::Policy::STANDARD,
         };
-        let idle = policy.idle.get();
-        let url = handshake.url.clone();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_io()
-            .enable_time()
-            .build()
-            .or(Err(failure::failed(
-                "a WebSocket's runtime",
-                "it could not be started",
-            )))?;
-        let socket = runtime.block_on(async {
-            let client = lunarlight_egress_tokio::client(policy).map_err(BuildError::thrown)?;
-            client.open(handshake).await.map_err(HttpError::thrown)
-        })?;
-        Ok(Self(Some(Open {
-            runtime,
-            socket,
-            idle,
-            url,
-        })))
+        let sockets =
+            lunarlight_egress_tokio::client(policy.clone()).map_err(BuildError::thrown)?;
+        let socket = Blocking::open(&sockets, handshake, &policy).map_err(HttpError::thrown)?;
+        Ok(Self(Some(socket)))
     }
 
     /// Sends `text`, a text, a `Secret` or a `SecretText`, as a text
@@ -138,9 +107,7 @@ impl WebSocket {
     #[php(sensitive(text))]
     pub fn send(&mut self, text: &Zval) -> Result<(), PhpException> {
         let text = crate::secret::SecretText::of(text)?.0;
-        let open = self.opened()?;
-        let sent = within(&open.runtime, open.idle, open.socket.send(text));
-        waited(sent, &open.url)
+        self.opened()?.send(text).map_err(HttpError::thrown)
     }
 
     /// Sends `bytes` as a binary message.
@@ -151,13 +118,10 @@ impl WebSocket {
     #[php(sensitive(bytes))]
     pub fn send_binary(&mut self, bytes: BinarySlice<u8>) -> Result<(), PhpException> {
         let bytes: &[u8] = bytes.into();
-        let open = self.opened()?;
-        let sent = within(
-            &open.runtime,
-            open.idle,
-            open.socket.send_binary(bytes.to_vec()),
-        );
-        waited(sent, &open.url)
+        let socket = self.opened()?;
+        socket
+            .send_binary(bytes.to_vec())
+            .map_err(HttpError::thrown)
     }
 
     /// Sends a ping, and answers whether it could. The pong that answers
@@ -167,9 +131,7 @@ impl WebSocket {
     ///
     /// As `send()`.
     pub fn ping(&mut self) -> Result<bool, PhpException> {
-        let open = self.opened()?;
-        let pinged = within(&open.runtime, open.idle, open.socket.ping());
-        waited(pinged, &open.url)
+        self.opened()?.ping().map_err(HttpError::thrown)
     }
 
     /// What arrived next, waiting at most `milliseconds`, or the policy's
@@ -186,14 +148,10 @@ impl WebSocket {
             .map(|milliseconds| count(milliseconds, "a wait in milliseconds"))
             .transpose()?
             .map(Duration::from_millis);
-        let open = self.opened()?;
-        let wait = wait.unwrap_or(open.idle);
-        let received = within(&open.runtime, wait, open.socket.receive());
-        received.map_or(Ok(None), |received| {
-            received
-                .map(|received| Some(Received::of(received)))
-                .map_err(HttpError::thrown)
-        })
+        let socket = self.opened()?;
+        let wait = wait.unwrap_or(socket.idle());
+        let received = socket.receive(wait).map_err(HttpError::thrown)?;
+        Ok(received.map(Received::of))
     }
 
     /// Closes it with `code`, `1000` where all is done, or one the protocol
@@ -208,9 +166,7 @@ impl WebSocket {
     #[php(defaults(code = 1000))]
     pub fn close(&mut self, code: i64) -> Result<(), PhpException> {
         let code = u16::try_from(code).unwrap_or_default();
-        let open = self.opened()?;
-        let closed = within(&open.runtime, open.idle, open.socket.close(code));
-        closed.unwrap_or_default();
+        self.opened()?.close(code);
         Ok(())
     }
 
@@ -221,10 +177,10 @@ impl WebSocket {
     ///
     /// As `close()`, and memory for the array.
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        let open = held(self.0.as_ref())?;
+        let socket = held(self.0.as_ref())?;
         let mut shown = ZendHashTable::new();
-        shown.insert("url", withheld_url(&open.url))?;
-        shown.insert("idle", whole(open.idle.as_millis()))?;
+        shown.insert("url", withheld_url(socket.url()))?;
+        shown.insert("idle", whole(socket.idle().as_millis()))?;
         Ok(shown)
     }
 }
@@ -235,32 +191,7 @@ impl WebSocket {
     /// # Errors
     ///
     /// An `Error` where PHP made it with no constructor.
-    fn opened(&mut self) -> Result<&mut Open, PhpException> {
+    fn opened(&mut self) -> Result<&mut Blocking, PhpException> {
         self.0.as_mut().ok_or_else(crate::thrown::unmade_object)
     }
-}
-
-/// What `future` came to within `wait`, driven to its end on `runtime`. A
-/// timer is registered with the runtime it is made in, so the timeout is made
-/// inside it, where the one PHP calls from has no runtime.
-fn within<F: Future>(runtime: &Runtime, wait: Duration, future: F) -> Result<F::Output, Elapsed> {
-    runtime.block_on(async { timeout(wait, future).await })
-}
-
-/// What a send, a ping or a close came to within the policy's `idle`: its
-/// answer, or the time it passed.
-///
-/// # Errors
-///
-/// An `HttpError` where it failed, or did not end in time.
-fn waited<T>(
-    done: Result<Result<T, lunarlight_http::HttpError>, Elapsed>,
-    url: &SecretText,
-) -> Result<T, PhpException> {
-    let passed = || {
-        let passed = lunarlight_egress::Policy::IDLE_PASSED;
-        lunarlight_http::HttpError::new(UnansweredKind::TimedOut, url, passed)
-    };
-    done.unwrap_or_else(|_| Err(passed()))
-        .map_err(HttpError::thrown)
 }

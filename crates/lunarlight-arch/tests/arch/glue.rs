@@ -109,7 +109,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/egress/errors.rs", 350),
     ("bindings/php/src/egress/mod.rs", 100),
     ("bindings/php/src/egress/policy.rs", 500),
-    ("bindings/php/src/egress/websocket.rs", 350),
+    ("bindings/php/src/egress/websocket.rs", 250),
     ("bindings/php/src/entries.rs", 150),
     ("bindings/php/src/enumeration.rs", 150),
     ("bindings/php/src/enumeration/declared.rs", 100),

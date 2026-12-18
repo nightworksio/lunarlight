@@ -193,6 +193,24 @@ final class EgressWebSocketTest extends TestCase
         self::assertSame(UnansweredKind::Unconnected, $refused->unanswered);
     }
 
+    public function testAnOpeningNobodyAnswersEndsWithinTheConnectTime(): void
+    {
+        // Accepted by the system, and never answered.
+        $silent = stream_socket_server('tcp://127.0.0.1:0');
+        self::assertIsResource($silent);
+        $port = parse_url('tcp://' . stream_socket_get_name($silent, false), PHP_URL_PORT);
+        $began = hrtime(true);
+        $url = "ws://127.0.0.1:{$port}/";
+        $refused = Printing::thrown(static fn() => self::opened(null, new Policy()->connect(300), $url));
+        $took = (hrtime(true) - $began) / 1e6;
+        fclose($silent);
+
+        self::assertInstanceOf(HttpError::class, $refused);
+        self::assertSame(UnansweredKind::TimedOut, $refused->unanswered);
+        self::assertStringContainsString('it did not open in time', $refused->getMessage());
+        self::assertLessThan(1_500, $took, 'it waited no longer than its connect time');
+    }
+
     public function testAPolicyNoSocketOpensUnderIsABuildError(): void
     {
         $refused = Printing::thrown(
