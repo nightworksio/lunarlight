@@ -153,16 +153,12 @@ impl HttpError {
     ///
     /// Memory for the object.
     pub(crate) fn object(error: lunarlight_http::HttpError) -> Result<Zval, PhpException> {
-        let message = error.to_string();
-        Ok(Made::new(Self(Some(error)), message)
-            .object()?
-            .into_zval(false)?)
+        Ok(Made::told(error, Self).object()?.into_zval(false)?)
     }
 
     /// `error`, to be thrown.
     pub(crate) fn thrown(error: lunarlight_http::HttpError) -> PhpException {
-        let message = error.to_string();
-        Made::new(Self(Some(error)), message).thrown()
+        Made::told(error, Self).thrown()
     }
 }
 

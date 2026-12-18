@@ -28,6 +28,7 @@ how the extension, the module and the packages carry them.
 |---|---|---|
 | `redact` · `webhook` · `statement` | extension | package, module |
 | `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crypto-rustcrypto` · `crawl` · `jsonld` · `http` · `ident` · `trace` · `socket` | extension | package |
+| `egress` · `egress-tokio` (its WebSocket) | extension | |
 | `activitypub` · `cassette` · `config` · `doctor` · `forge` (+ its six families of calls) · `gateway` · `mail` · `oauth` · `token` · `webauthn` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` · `hls` · `bytes` (which the other packages share) | | package |
 
 No other component has a PHP class or a TypeScript package.

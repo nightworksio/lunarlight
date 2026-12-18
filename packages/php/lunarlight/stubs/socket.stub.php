@@ -491,4 +491,50 @@ namespace Lunarlight\Socket {
         /** Where it goes, as an error names it: the host and the port, an IPv6 address in brackets. */
         public function place(): string {}
     }
+
+    /** What a WebSocket received. */
+    enum ReceivedKind: string
+    {
+        /** A text message, whole. */
+        case Text = 'text';
+
+        /** A binary message, whole. */
+        case Binary = 'binary';
+
+        /** A ping or a pong: the other side is there. A ping is answered by the socket itself. */
+        case Heard = 'heard';
+
+        /** The socket was closed. Nothing more is received. */
+        case Closed = 'closed';
+    }
+
+    /**
+     * What a WebSocket received next: a message, whole, a sign that the other side is there, or the
+     * close that ends it. A message may carry another service's token, so what it carried is behind
+     * `data()`, and a dump shows its length alone. Only the extension makes one, as
+     * `Lunarlight\Egress\WebSocket` receives it.
+     */
+    final class Received
+    {
+        /** What it is. */
+        public readonly ReceivedKind $kind;
+
+        /** The code the close carried, or `null` where it carried none or it is no close. */
+        public readonly ?int $code;
+
+        /** How many bytes the message carried, and 0 where it is none. */
+        public readonly int $length;
+
+        private function __construct() {}
+
+        /** What the message carried: a text's UTF-8 or a binary message's bytes, and nothing where it is no message. */
+        public function data(): string {}
+
+        /**
+         * What a dump shows: its kind, its length and a close's code.
+         *
+         * @return array<string, mixed>
+         */
+        public function __debugInfo(): array {}
+    }
 }

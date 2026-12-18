@@ -12,7 +12,7 @@ reads, and what it answers into PHP's, and names no engine.
 A component the extension alone carries, as `secret`, `clock`, `cbor`,
 `named`, `shown`, `backoff`, `glob`, `ip`, `units`, `csv`, `json`,
 `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
-`jsonld` or `http`, is glue over its crate instead.
+`jsonld`, `http`, `socket` or `egress`, is glue over its crate instead.
 
 Where an engine asks something only PHP can answer, the bridge asks it
 through its question loop: an application's functions as a message is
@@ -27,20 +27,18 @@ Each layer is one that turns on the components of that layer it carries:
 - `base` is `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`,
   `glob`, `ip` and `units`;
 - `values` is `codegen`, `crypto`, `csv`, `http`, `ident`, `json`,
-  `locale`, `problem`, `schedule`, `sse`, `trace` and `yaml`;
+  `locale`, `problem`, `schedule`, `socket`, `sse`, `trace` and `yaml`;
 - `engines` is `redact`, `webhook`, `statement`, `messageformat`, `crawl`
-  and `jsonld`.
+  and `jsonld`;
+- `edges` is `egress`.
 
 `crypto-rustcrypto`, an adapter and in no layer's feature, is `crypto` and
-its PKCS#12 bundles. The extension registers each component's version as
+its PKCS#12 bundles. `egress-tokio`, an adapter too, is `egress`, `socket`
+and a WebSocket opened through the policy. The extension registers each component's version as
 `LUNARLIGHT_<COMPONENT>_VERSION`.
 
-The classes of `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`,
-`glob`, `ip`, `units`, `csv`, `json`, `problem`, `sse`, `yaml`,
-`schedule`, `codegen`, `crypto`, `crawl`, `jsonld`, `http`, `ident`,
-`statement`, `locale`, `messageformat`, `redact` and `webhook`, and the
-interfaces an application implements, are under their final names,
-`Lunarlight\<Component>\`.
+Every class but those of `trace`, and the interfaces an application
+implements, are under their final names, `Lunarlight\<Component>\`.
 
 They are the extension's own: no package is loaded beside it. The other
 classes are under `Lunarlight\Native\<Component>\`.
@@ -68,6 +66,8 @@ is behind a method.
 | `csv` | `Limits`, `Reading`, `Table` (`$delimiter`, `$encoding`, `$marked`), `Row` (`$line`), `Writer`, `Guard`, `CsvError` (`$reason`, `$fileLine`, `$at`, `$most`), which implements `Problem\Explain` where the build carries `problem`, the enums `Delimiter` and `Reason` | |
 | `problem` | the interface `Explain`, `Code` (`$code`, `$status`, `$severity`, `$exit`, `$title`, `$docs`, `$index`, `$retired`), `Problem` (`$code`, `$what`, `$means`, `$todo`, `$retryAfter`, `$cause`, `$status`, `$severity`, `$exit`), `Repeated` (`$problem`, `$times`, `$said`), `Retry` (`$attempts`, `$backoff`), the enum `Severity` | |
 | `sse` | `Limits`, `Event` (`$name`, `$id`), `Parser`, `Reconnect` (`$lastEventId`, `$retry`), `Frame`, `SseError` (`$reason`, `$limit`), which implements `Problem\Explain` where the build carries `problem`, the enum `Reason` | |
+| `socket` | `Frames` (`$over`), which reads a server's frames or, made by `fromClient()`, a client's, `Arrived` (`$kind`, `$length`, `$code`), `Frame` and `Close`, of static members alone, `Handshake` (`$protocols`, `$most`, `$cleartext`), which hands its URL over as a `SecretText` and shows it withheld, `Place` (`$secured`, `$host`, `$port`, `$authority`), `Dial` (`$host`, `$address`, `$port`, `$opensSecured`, `$allowsCleartext`), `Received` (`$kind`, `$length`, `$code`), which shows its length alone, `FrameError` (`$reason`, `$closeCode`, `$why`), `NotASocket` and `NotADial` (`$reason`), each of which implements `Problem\Explain` where the build carries `problem`, the enums `Opcode`, `ReceivedKind`, `FrameFault`, `NotASocketKind` and `NotADialKind` | |
+| `egress` | `Policy` (`$outward`, `$connect`, `$idle`, `$pins`), each of whose settings answers a new policy and which shows no proxy URL or key, `ProxyAt` (`$host`, `$port`, `$secured`), which hands who asks over as a `SecretText`, `NotAHost` (`$place`, `$at`, `$fault`), `NotAPinList` (`$fault`, `$listLine`), `NotAProxy` (`$reason`), and with `egress-tokio`, `WebSocket`, which blocks each call and shows its URL withheld, and `BuildError` (`$reason`), each refusal implementing `Problem\Explain` where the build carries `problem`, the enums `Outward`, `ProxyFault` and `BuildKind` | |
 | `yaml` | `Yaml`, `Edit`, `Limits`, `Options` (`$limits`, `$values`, `$tags`, `$mergeKeys`), `Document`, `Node` (`$kind`, `$at`, `$tag`, `$style`), `Sequence`, `Mapping`, `Key` (`$at`), `YamlError` (`$reason`, `$at`, `$textLine`, `$limit`), which implements `Problem\Explain` where the build carries `problem`, the enums `Style`, `MergeKeys` and `Reason` | |
 | `schedule` | `Cron`, `Wall` (`$year`, `$month`, `$day`, `$hour`, `$minute`, `$second`), `Schedule` (`$cron`, `$zone`), `Fires`, an `Iterator`, `Stretch` (`$start`, `$end`), `Quiet` (`$from`, `$to`, `$zone`), `Days`, `Part` (`$days`, `$hours`), `Weekly` (`$parts`, `$zone`), `ScheduleError` (`$reason`, `$field`), which implements `Problem\Explain` where the build carries `problem`, the enums `Field`, `Gap` and `Reason` | |
 | `codegen` | `Style` (`$quote`, `$ascii`), `Indent` (`$spaces`), `Writer`, each of whose calls answers the writer itself, `Generator` (`$language`), `File` (`$path`), `Unread` (`$path`), which implements `Problem\Explain` where the build carries `problem`, the enums `Language` and `Casing`, whose cases have methods, `Place` and `Quote` | |
@@ -91,6 +91,14 @@ by `Parser::beforeRefusal()`, as the crate leaves them on its list.
 
 An event's data is behind `data()`, as a server may put a token in it, and
 a frame shows nothing it carries but by `write()`.
+
+The classes of `socket` follow the crate's. `Frames::feed()` answers what
+arrived whole, and where a frame is refused it throws a `FrameError`; what
+arrived before is handed once by `Frames::beforeFault()`.
+
+`Lunarlight\Egress\WebSocket` opens through `egress-tokio`, the adapter a
+Rust program takes, and blocks each call until it is done
+([websockets-in-php.md](../../.docs/guides/websockets-in-php.md)).
 
 The classes of `trace` follow the bridge's. A `Tracer`, a `Meter` and a
 `Logger` are each made with a `Redactor`, which every text they are told

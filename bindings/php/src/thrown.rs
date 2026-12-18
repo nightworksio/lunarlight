@@ -86,6 +86,14 @@ impl<T: RegisteredClass> Made<T> {
             previous: None,
         }
     }
+
+    /// `error` held by the object `hold` makes of it, saying what `error`
+    /// says: a crate's refusal, in its own words.
+    #[cfg(feature = "http")]
+    pub(crate) fn told<E: std::fmt::Display>(error: E, hold: impl FnOnce(Option<E>) -> T) -> Self {
+        let message = error.to_string();
+        Self::new(hold(Some(error)), message)
+    }
 }
 
 #[cfg(any(

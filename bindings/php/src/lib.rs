@@ -23,6 +23,8 @@
 //!   as a push message and as a coded body, and secrets agreed on P-256;
 //! - `crypto-rustcrypto`: `crypto`, and a certificate and its private key
 //!   written in a PKCS#12 bundle, as the adapter writes it in pure Rust;
+//! - `egress`: the policy every connection is held to;
+//! - `egress-tokio`: `egress`, `socket`, and a blocking WebSocket under it;
 //! - `glob`: globs over paths matched in bounded time, what each wildcard
 //!   took of a path and the path written back from it, and paths kept
 //!   below their root;
@@ -137,6 +139,8 @@ mod crawl;
 mod crypto;
 #[cfg(feature = "csv")]
 mod csv;
+#[cfg(feature = "egress")]
+mod egress;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",

@@ -33,7 +33,11 @@ final class StubTest extends TestCase
     private const string COMPONENT = '/^Lunarlight\\\\(?:Native\\\\)?(\\w+)\\\\/';
 
     /** The stubs of a part that a feature of its own adds, by the name the build registers it under. */
-    private const array PARTS = ['crypto-pkcs12' => 'CRYPTO_RUSTCRYPTO', 'webhook-sign' => 'WEBHOOK_SIGN'];
+    private const array PARTS = [
+        'crypto-pkcs12' => 'CRYPTO_RUSTCRYPTO',
+        'egress-tokio' => 'EGRESS_TOKIO',
+        'webhook-sign' => 'WEBHOOK_SIGN',
+    ];
 
     public function testTheStubsDeclareWhatTheExtensionRegisters(): void
     {

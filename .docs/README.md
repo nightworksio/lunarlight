@@ -141,6 +141,8 @@ application on any host.
   delivery is its own.
 - [nativephp.md](nativephp.md): whether a NativePHP application can load
   `ext-lunarlight`.
+- [guides/websockets-in-php.md](guides/websockets-in-php.md): a
+  WebSocket opened from PHP through the egress policy.
 - [layout.md](layout.md): where each crate, binding, package and tool
   lives in the repository.
 

@@ -12,6 +12,7 @@ mod dial;
 mod errors;
 mod frames;
 mod handshake;
+mod received;
 
 use ext_php_rs::builders::ModuleBuilder;
 
@@ -21,6 +22,7 @@ pub(crate) use errors::{
 };
 pub(crate) use frames::{Arrived, Close, Frame, Frames};
 pub(crate) use handshake::{Handshake, Place};
+pub(crate) use received::{Received, ReceivedKind};
 
 use crate::cases;
 
@@ -42,6 +44,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Place>()
         .class::<Handshake>()
         .class::<Dial>()
+        .class::<Received>()
 }
 
 /// Registers the component's enums, whose cases are named as every
@@ -56,6 +59,7 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         cases::plain::<NotASocketKind>,
         cases::plain::<NotADialKind>,
         cases::plain::<Opcode>,
+        cases::plain::<ReceivedKind>,
     ];
     steps.iter().try_for_each(|step| step())
 }

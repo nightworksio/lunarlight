@@ -229,7 +229,7 @@ pub(crate) fn held<T>(value: Option<&T>) -> Result<&T, PhpException> {
 /// # Errors
 ///
 /// As `held()`.
-#[cfg(feature = "socket")]
+#[cfg(any(feature = "egress", feature = "socket"))]
 pub(crate) fn changed<T: Clone>(
     value: Option<&T>,
     change: impl FnOnce(T) -> T,

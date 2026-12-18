@@ -27,6 +27,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::crypto::register(module);
     #[cfg(feature = "csv")]
     let module = crate::csv::register(module);
+    #[cfg(feature = "egress")]
+    let module = crate::egress::register(module);
     #[cfg(feature = "glob")]
     let module = crate::glob::register(module);
     #[cfg(feature = "http")]
@@ -109,6 +111,9 @@ fn started(kind: i32, module_number: i32) -> i32 {
         // `crypto`'s `Hash` has methods of its cases.
         #[cfg(feature = "crypto")]
         crate::crypto::startup,
+        // `egress`'s enums are made as `http`'s are.
+        #[cfg(feature = "egress")]
+        crate::egress::startup,
         // `glob`'s `Reason` has a case named `Parent`, as PHP names a class's
         // parent, `schedule`'s one named `Never`, one of PHP's types, and
         // `yaml`'s one named `Empty`, a word of PHP's, which `#[php_enum]`
