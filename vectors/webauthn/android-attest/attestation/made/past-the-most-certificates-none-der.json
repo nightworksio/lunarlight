@@ -1,0 +1,25 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/attestation/made/past-the-most-certificates-none-der",
+  "input": {
+    "configuration": "{\"apps\":[{\"package\":\"com.example.app\",\"signatures\":[\"gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0\"]}],\"roots\":[\"MIIBuzCCAWGgAwIBAgIBBzAKBggqhkjOPQQDAjBFMSYwJAYDVQQDDB1BbmRyb2lkIGtleSB2ZWN0b3JzIGxvbmcgcm9vdDEbMBkGA1UECgwSTHVuYXJsaWdodCB2ZWN0b3JzMB4XDTI2MDEwMTAwMDAwMFoXDTQ2MDEwMTAwMDAwMFowRTEmMCQGA1UEAwwdQW5kcm9pZCBrZXkgdmVjdG9ycyBsb25nIHJvb3QxGzAZBgNVBAoMEkx1bmFybGlnaHQgdmVjdG9yczBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABO62M+20hL/au/KP9GZ9QBninZebPFj+xMiMWpiOdXifmyJ3XIBQRF18JdK5GImPbjgss8k0tEJQ4BlakMp22jGjQjBAMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBRUzHxks4yjt/1vb/eam8lBc/ZrczAKBggqhkjOPQQDAgNIADBFAiADUv9/1e8LAemkLQELhHI3bsRTNk0AaDvBrUuAMhFKtwIhAPJ/JWZmtoroqQSDe7lN/Yd5DfngXLYvAfAxy/tIUgMe\"]}",
+    "chain": [
+      "MAA",
+      "MAA",
+      "MAA",
+      "MAA",
+      "MAA",
+      "MAA",
+      "MAA",
+      "MAA",
+      "MAA",
+      "MAA",
+      "MAA"
+    ],
+    "challenge": "dmVjdG9yIGNoYWxsZW5nZQ",
+    "now": 1800000000
+  },
+  "expect": {
+    "error": "chain"
+  }
+}
