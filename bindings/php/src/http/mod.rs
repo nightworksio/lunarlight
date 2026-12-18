@@ -223,6 +223,20 @@ pub(crate) fn held<T>(value: Option<&T>) -> Result<&T, PhpException> {
     value.ok_or_else(crate::thrown::unmade_object)
 }
 
+/// A copy of `value` that `change` made, for an object each of whose
+/// settings answers a new one.
+///
+/// # Errors
+///
+/// As `held()`.
+#[cfg(feature = "socket")]
+pub(crate) fn changed<T: Clone>(
+    value: Option<&T>,
+    change: impl FnOnce(T) -> T,
+) -> Result<Option<T>, PhpException> {
+    Ok(Some(change(held(value)?.clone())))
+}
+
 /// The value an object of the class `C` holds, read from it by `inner`,
 /// where `value` is one: a request or an answer a PHP callable hands back.
 ///

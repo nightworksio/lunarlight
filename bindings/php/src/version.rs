@@ -53,6 +53,8 @@ const COMPONENTS: &[&str] = &[
     "SECRET",
     #[cfg(feature = "shown")]
     "SHOWN",
+    #[cfg(feature = "socket")]
+    "SOCKET",
     #[cfg(feature = "sse")]
     "SSE",
     #[cfg(feature = "statement")]

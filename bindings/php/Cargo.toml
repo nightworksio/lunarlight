@@ -44,6 +44,7 @@ lunarlight-schema = { path = "../../crates/lunarlight-schema" }
 lunarlight-schedule = { path = "../../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
+lunarlight-socket = { path = "../../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../../crates/lunarlight-sse" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
 lunarlight-yaml = { path = "../../crates/lunarlight-yaml" }
@@ -95,7 +96,7 @@ doctest = false
 [features]
 default = ["base", "crypto-rustcrypto", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["codegen", "crypto", "csv", "http", "ident", "json", "locale", "problem", "schedule", "sse", "trace", "yaml"]
+values = ["codegen", "crypto", "csv", "http", "ident", "json", "locale", "problem", "schedule", "socket", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -197,6 +198,7 @@ problem = [
   "lunarlight-json?/problem",
   "lunarlight-jsonld?/problem",
   "lunarlight-schedule?/problem",
+  "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-yaml?/problem",
 ]
@@ -210,6 +212,10 @@ redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
 # A secret's expiry, read and written as PHP's dates.
 secret = ["dep:lunarlight-secret", "dep:jiff"]
 shown = ["dep:lunarlight-shown"]
+# A WebSocket's values as the crate reads and writes them: its frames,
+# wiped when they are done with, a handshake held as HTTP's values are, and
+# a dial whose address is `ip`'s.
+socket = ["dep:lunarlight-socket", "dep:zeroize", "http"]
 # Server-Sent Events read, written and resumed as the crate does, within
 # its bounds.
 sse = ["dep:lunarlight-sse"]
@@ -279,6 +285,7 @@ lunarlight-schema = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
+lunarlight-socket = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }

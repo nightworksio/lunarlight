@@ -4,7 +4,8 @@
 //! crate's error, which it is explained by.
 //!
 //! The crate has some thirty of them, alike but for their names, so they
-//! are written once here and named where each is declared. A refusal says
+//! are written once here and named where each is declared; `socket`, whose
+//! values are HTTP's, makes its own with them too. A refusal says
 //! what the crate's error says and nothing of the text it was read from:
 //! a header, a cookie, a target and a form may each carry a credential.
 
@@ -201,8 +202,8 @@ macro_rules! refusal {
         #[php(no_constructor, modifier = made_by_factories)]
         #[derive(Default)]
         pub struct $class {
-            pub(in crate::http) reason: $reason,
-            pub(in crate::http) refusal: Option<$error>,
+            pub(super) reason: $reason,
+            pub(super) refusal: Option<$error>,
         }
 
         #[::ext_php_rs::prelude::php_impl]

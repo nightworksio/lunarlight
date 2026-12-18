@@ -43,6 +43,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::named::register(module);
     #[cfg(feature = "shown")]
     let module = crate::shown::register(module);
+    #[cfg(feature = "socket")]
+    let module = crate::socket::register(module);
     #[cfg(feature = "sse")]
     let module = crate::sse::register(module);
     #[cfg(feature = "units")]
@@ -131,6 +133,9 @@ fn started(kind: i32, module_number: i32) -> i32 {
         crate::cases::plain::<crate::schedule::Reason>,
         #[cfg(feature = "secret")]
         crate::secret::startup,
+        // `socket`'s enums are made as `http`'s are.
+        #[cfg(feature = "socket")]
+        crate::socket::startup,
         // `statement`'s `Format` has static methods that name a format.
         #[cfg(feature = "statement")]
         crate::statement::startup,

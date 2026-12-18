@@ -1567,6 +1567,7 @@ dependencies = [
  "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-shown",
+ "lunarlight-socket",
  "lunarlight-sse",
  "lunarlight-units",
  "lunarlight-yaml",
@@ -1651,6 +1652,18 @@ name = "lunarlight-shown"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
+]
+
+[[package]]
+name = "lunarlight-socket"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-bytes",
+ "lunarlight-http",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "zeroize",
 ]
 
 [[package]]

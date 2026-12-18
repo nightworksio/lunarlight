@@ -4,8 +4,7 @@
 //!
 //! - `backoff`: how long to wait before trying again, a circuit breaker,
 //!   and a token bucket, each a value a store keeps;
-//! - `cbor`: CBOR read in the one canonical form CTAP2 writes it, within
-//!   bounds;
+//! - `cbor`: CBOR read within bounds, in the one canonical form CTAP2 writes;
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
 //! - `codegen`: what a code generator writes for each language: names
@@ -22,9 +21,8 @@
 //!   computes it, bytes written and read in base64 and hex, and values
 //!   sealed and opened, under a shared key with aws-lc, in a sealed box,
 //!   as a push message and as a coded body, and secrets agreed on P-256;
-//! - `crypto-rustcrypto`: `crypto`, and a certificate and its private
-//!   key written in a PKCS#12 bundle, as the adapter writes it in pure
-//!   Rust;
+//! - `crypto-rustcrypto`: `crypto`, and a certificate and its private key
+//!   written in a PKCS#12 bundle, as the adapter writes it in pure Rust;
 //! - `glob`: globs over paths matched in bounded time, what each wildcard
 //!   took of a path and the path written back from it, and paths kept
 //!   below their root;
@@ -46,6 +44,7 @@
 //! - `secret`: a secret, with when it expires where it is issued for a
 //!   time, a text with secrets in it, and the withholder that keeps
 //!   credentials out of another service's words;
+//! - `socket`: a WebSocket's frames, close codes, handshake and dial;
 //! - `sse`: Server-Sent Events read from a connection's chunks within
 //!   bounds, written so that nothing in an event starts a field, and the
 //!   state a reconnection resumes from;
@@ -68,35 +67,31 @@
 //!   text through a redactor, written as the request that sends them.
 //!
 //! The classes of `redact`, `webhook`, `statement`, `locale`,
-//! `messageformat` and `trace` are glue over `lunarlight-bridge`, the surface of JSON
-//! and bytes every binding is a layer over: each turns PHP's values into
-//! what the bridge reads and what the bridge answers into PHP's, and names
-//! no engine. A port only PHP can answer, an application's functions or the
-//! store a delivery is accepted once by, is asked through the bridge's
-//! question loop, and answered by the callable or the object PHP handed
-//! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `codegen`, `crawl`, `crypto`, `csv`, `glob`, `http`, `ident`, `ip`, `json`, `jsonld`, `named`,
-//! `problem`, `schedule`, `shown`, `sse`, `units` or `yaml`, is glue over its crate, which calls what PHP handed
-//! over as it calls its own port.
+//! `messageformat` and `trace` are glue over `lunarlight-bridge`, the
+//! surface of JSON and bytes every binding is a layer over: each turns PHP's
+//! values into what the bridge reads and what the bridge answers into PHP's,
+//! and names no engine. A port only PHP can answer, an application's
+//! functions or the store a delivery is accepted once by, is asked through
+//! the bridge's question loop, and answered by the callable or the object
+//! PHP handed over. Every other component is glue over its crate, which
+//! calls what PHP handed over as it calls its own port.
 //!
-//! Every class of `trace` is
-//! under `Lunarlight\Native\<Component>\`; every other class is under
-//! `Lunarlight\<Component>\`, as an application names, catches and
-//! implements it whichever build it runs, and the extension declares it
-//! itself: a refusal is a `Lunarlight\Webhook\Refused`, of the reason and
-//! in the words the engine gives it. Each takes and gives what the crate's
-//! API does, in PHP's values. Each component registers its version as
-//! `LUNARLIGHT_<COMPONENT>_VERSION`, and a part of one that a build may
-//! leave out its own beside it, as `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
+//! Every class of `trace` is under `Lunarlight\Native\<Component>\`; every
+//! other class is under `Lunarlight\<Component>\`, as an application names,
+//! catches and implements it whichever build it runs, and the extension
+//! declares it itself: a refusal is a `Lunarlight\Webhook\Refused`, of the
+//! reason and in the words the engine gives it. Each takes and gives what the
+//! crate's API does, in PHP's values. Each component registers its version as
+//! `LUNARLIGHT_<COMPONENT>_VERSION`, and a part of one that a build may leave
+//! out its own beside it, as `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
 //!
-//! Nothing the extension holds can be printed. Its objects have no
-//! properties but plain values, read-only, none of them can be
-//! serialised, and every parameter that may carry a credential is a
-//! `SensitiveParameter`, so no trace shows it. A panic, which none of its
-//! code makes on purpose, is thrown as an `Error` that quotes nothing the
-//! panic said, the bridge's fault, and the extension's panic hook writes
-//! nothing of it; a panic not the extension's it hands to the hook before
-//! it (`fault`).
+//! Nothing the extension holds can be printed. Its objects have no properties
+//! but plain values, read-only, none of them can be serialised, and every
+//! parameter that may carry a credential is a `SensitiveParameter`, so no
+//! trace shows it. A panic, which none of its code makes on purpose, is thrown
+//! as an `Error` that quotes nothing the panic said, the bridge's fault, and
+//! the extension's panic hook writes nothing of it; a panic not the
+//! extension's it hands to the hook before it (`fault`).
 //!
 //! This is the one crate of the workspace that may hold `unsafe` (SPEC 2.1,
 //! principle 6). It holds it only where PHP's memory is read or written
@@ -255,6 +250,8 @@ mod schedule;
 mod secret;
 #[cfg(feature = "shown")]
 mod shown;
+#[cfg(feature = "socket")]
+mod socket;
 #[cfg(feature = "sse")]
 mod sse;
 #[cfg(feature = "statement")]

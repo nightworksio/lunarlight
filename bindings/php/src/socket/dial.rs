@@ -1,0 +1,148 @@
+//! `Lunarlight\Socket\Dial`: where a connection goes, and how it is
+//! secured as it opens.
+
+use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::prelude::*;
+
+use super::NotADial;
+use crate::failure;
+use crate::http::held;
+use crate::http::refusal::Refusal;
+use crate::ip::Address;
+use crate::thrown::made_by_factories;
+
+/// Where a connection goes, and how it is secured as it opens: with TLS
+/// from its first byte, as SMTP's port 465 is, or plain, as port 587 is
+/// before `STARTTLS`. Either way the certificate is checked for the host
+/// named here, and a plain connection writes no secret until it is secured
+/// unless the dial allows cleartext. It is a value: nothing here connects.
+#[php_class]
+#[php(name = "Lunarlight\\Socket\\Dial")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[php(no_constructor, modifier = made_by_factories)]
+#[derive(Default)]
+pub struct Dial(Option<lunarlight_socket::Dial>);
+
+#[php_impl]
+impl Dial {
+    /// A connection to `host` on `port`, secured with TLS from its first
+    /// byte. `host` is a host name as DNS writes it, or an address written
+    /// as one is: four decimal numbers, or IPv6 text with or without its
+    /// brackets; `127.1` is neither.
+    ///
+    /// # Errors
+    ///
+    /// A `NotADial` where `host` is neither or `port` is 0, and a
+    /// `ValueError` where `port` is not from 0 to 65535.
+    pub fn tls(host: &str, port: i64) -> Result<Self, PhpException> {
+        let dialed = lunarlight_socket::Dial::tls(host, port_of(port)?);
+        Ok(Self(Some(dialed.map_err(NotADial::thrown)?)))
+    }
+
+    /// A connection to `host` on `port` that opens plain, and may be turned
+    /// to TLS in place by its protocol, or never is. `host` is read as
+    /// `tls()` reads it.
+    ///
+    /// # Errors
+    ///
+    /// As `tls()`.
+    pub fn plain(host: &str, port: i64) -> Result<Self, PhpException> {
+        let dialed = lunarlight_socket::Dial::plain(host, port_of(port)?);
+        Ok(Self(Some(dialed.map_err(NotADial::thrown)?)))
+    }
+
+    /// The same dial, which may write a secret over the connection before
+    /// it is secured, for a network nobody else is on.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where PHP made it with no constructor, which it never
+    /// does.
+    pub fn cleartext_allowed(&self) -> Result<Self, PhpException> {
+        let dial = self.at()?.clone();
+        Ok(Self(Some(dial.cleartext_allowed())))
+    }
+
+    /// The host, as a name is written or as an address is: IPv6 without
+    /// its brackets.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`.
+    #[php(getter)]
+    pub fn get_host(&self) -> Result<String, PhpException> {
+        Ok(self.at()?.host().to_owned())
+    }
+
+    /// The address the host is written as, or `null` where it is a name.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`.
+    #[php(getter)]
+    pub fn get_address(&self) -> Result<Option<Address>, PhpException> {
+        Ok(self.at()?.address().map(Address))
+    }
+
+    /// The port, never 0.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`.
+    #[php(getter)]
+    pub fn get_port(&self) -> Result<i64, PhpException> {
+        Ok(i64::from(self.at()?.port()))
+    }
+
+    /// Whether the connection is secured with TLS from its first byte.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`.
+    #[php(getter)]
+    pub fn get_opens_secured(&self) -> Result<bool, PhpException> {
+        Ok(self.at()?.opens_secured())
+    }
+
+    /// Whether a secret may be written over it before it is secured.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`.
+    #[php(getter)]
+    pub fn get_allows_cleartext(&self) -> Result<bool, PhpException> {
+        Ok(self.at()?.allows_cleartext())
+    }
+
+    /// Where it goes, as an error names it: the host and the port, an IPv6
+    /// address in brackets.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`.
+    pub fn place(&self) -> Result<String, PhpException> {
+        Ok(self.at()?.place().redacted())
+    }
+}
+
+/// `port` as a port.
+///
+/// # Errors
+///
+/// A `ValueError` where it is not from 0 to 65535.
+fn port_of(port: i64) -> Result<u16, PhpException> {
+    u16::try_from(port).or(Err(failure::value_error(
+        "a port is a whole number from 0 to 65535",
+    )))
+}
+
+impl Dial {
+    /// The crate's value it holds.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where PHP made it with no constructor.
+    fn at(&self) -> Result<&lunarlight_socket::Dial, PhpException> {
+        held(self.0.as_ref())
+    }
+}
