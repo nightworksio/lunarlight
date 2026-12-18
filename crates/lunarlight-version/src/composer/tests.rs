@@ -117,6 +117,8 @@ fn what_composer_does_not_read_is_refused() {
         "1.0é",
         "1.y-dev",
         "1.2.3.4.5-dev",
+        // A date takes no more than two short parts after its pairs.
+        "2010.01.02.3.4.5",
     ] {
         assert!(matches!(read(text), Err(Error::Syntax { .. })), "{text}");
     }
