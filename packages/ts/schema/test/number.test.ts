@@ -115,6 +115,8 @@ test('a multiple is divided exactly', () => {
         ['-6', '3'],
         ['1e18', '1e17'],
         ['123456789e9', '123456789'],
+        // Ten to an odd power: each bit of the power counts, the lowest too.
+        ['1e3', '8'],
     ] as const) {
         expect(number(value).isMultipleOf(number(divisor)), `${value} ${divisor}`).toBe(true);
     }
