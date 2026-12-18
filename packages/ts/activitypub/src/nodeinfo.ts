@@ -10,12 +10,9 @@ import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import {
     type Json,
     type JsonError,
-    JsonNumber,
     Limits as JsonLimits,
     NewValue,
-    number,
-    quoted,
-    read,
+    parseUnique,
 } from '@nightworksio/lunarlight-json';
 import {
     type Body,
@@ -271,94 +268,25 @@ export class NodeInfo {
     }
 }
 
-/** What is still to be written of a sorted document: text as it is, or a value. */
-type Pending = { readonly text: string } | { readonly value: Json };
-
 /**
- * `text`, a document written here, written again as RFC 8785 writes it.
- *
- * The text is read whole however long and deep its metadata makes it, and written from a list of
- * what is left rather than a call for each level, so no depth overflows the stack.
+ * `text`, a document written here, written again as RFC 8785 writes it, as the crate's
+ * `to_json_sorted_with` does. The text is read whole however long and deep its metadata makes it,
+ * and a key written twice is refused before any number is read.
  */
 function sorted(text: string): string {
-    let value: Json;
     try {
-        value = read(text, new JsonLimits(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER));
+        return parseUnique(
+            text,
+            new JsonLimits(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
+        ).canonical();
     } catch (error) {
-        // The JSON reader refuses a text with a `JsonError`, and nothing else.
-        throw refused((error as JsonError).kind === 'repeated' ? 'repeated' : 'not_json');
-    }
-    let out = '';
-    const pending: Pending[] = [{ value }];
-    for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-        if ('text' in next) {
-            out += next.text;
-            continue;
+        // The JSON reader and writer refuse with a `JsonError`, and nothing else.
+        const { kind } = error as JsonError;
+        if (kind === 'repeated') {
+            throw refused('repeated');
         }
-        const [open, close, children] = written(next.value);
-        out += open;
-        const parts = children.flatMap((child, at) =>
-            at === 0 ? child : [{ text: ',' }, ...child],
-        );
-        parts.push({ text: close });
-        // Pushed last first, so the first is taken next.
-        for (const part of parts.reverse()) {
-            pending.push(part);
-        }
+        throw refused(kind === 'overflow' || kind === 'inexact' ? 'shape' : 'not_json');
     }
-    return out;
-}
-
-/**
- * How `value` opens, how it closes, and what each of its items or members is written as, in order:
- * a member as its key and then its value. A value that is neither an array nor an object is all
- * opening.
- */
-function written(value: Json): readonly [string, string, readonly (readonly Pending[])[]] {
-    if (Array.isArray(value)) {
-        return ['[', ']', (value as readonly Json[]).map((item) => [{ value: item }])];
-    }
-    if (isObject(value)) {
-        // A key is in the object once, as the reader refuses one written twice, and `sort` orders
-        // strings by their UTF-16 code units.
-        const members = new Map(value.members());
-        const keys = [...members.keys()].sort();
-        return [
-            '{',
-            '}',
-            keys.map((key) => [{ text: `${quoted(key)}:` }, { value: members.get(key) as Json }]),
-        ];
-    }
-    if (value instanceof JsonNumber) {
-        return [canonical(value.written), '', []];
-    }
-    return [JSON.stringify(value), '', []];
-}
-
-/**
- * The number `raw`, as JSON writes one, as ECMAScript writes the double it reads as: refused as
- * `shape` where it is past the largest double, or is an integer the double writes as another
- * number, which RFC 8785 would change silently.
- */
-function canonical(raw: string): string {
-    const value = Number(raw);
-    const written = number(value);
-    if (written === undefined || (!/[.eE]/.test(raw) && !names(value, raw))) {
-        throw refused('shape');
-    }
-    return written;
-}
-
-/**
- * Whether the integer `raw` is the same decimal number as the double `value` it reads as: the
- * double's shortest digits with the zeros after them up to its decimal point, and its sign.
- */
-function names(value: number, raw: string): boolean {
-    const exponential = Math.abs(value).toExponential();
-    const at = exponential.indexOf('e');
-    const digits = exponential.slice(0, at).replace('.', '');
-    const whole = digits + '0'.repeat(Number(exponential.slice(at + 1)) + 1 - digits.length);
-    return raw === whole || raw === `-${whole}`;
 }
 
 /** The protocols `found` lists: a list, or an object of the ones taken in and sent out. */
