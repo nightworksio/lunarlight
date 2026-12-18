@@ -12,6 +12,13 @@ export default {
     thresholds: { high: 100, low: 100, break: 100 },
     // Each of them runs a type checker and a test runner, which is most of a machine.
     concurrency: 2,
+    // A mutant that reads without end, as one of a bound's count can, fills the heap of the worker
+    // the tests run in, which takes the test runner down with it: vitest's threads report a worker's
+    // death twice, and the second report crashes the runner, which Stryker starts again and runs the
+    // mutant in twice more. A worker thread takes the bound of its runner's heap, and 2 GiB, half of
+    // what a runner of CI takes otherwise, fills in about half the time. A test that needs more fails
+    // the first run, which says so.
+    testRunnerNodeArgs: ['--max-old-space-size=2048'],
     // The first run takes every test of every package, instrumented: some twenty minutes on a
     // workstation, past Stryker's own five. A test that never ends still fails it, by its own time
     // (vitest.config.js).
