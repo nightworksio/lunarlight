@@ -22,6 +22,10 @@ const OPENING: OFlags = OFlags::DIRECTORY
     .union(OFlags::NONBLOCK)
     .union(OFlags::CLOEXEC);
 
+/// How each step below the root is opened: as every directory on the way
+/// is, and never through a link at its name.
+const STEPPING: OFlags = OPENING.union(OFlags::NOFOLLOW);
+
 /// How a file is read: never through a link at its name, never waiting on a
 /// pipe put there, never taking a terminal for the program's own.
 const READING: OFlags = OFlags::RDONLY
@@ -224,13 +228,8 @@ fn walked(
             }
             _ => false,
         };
-        here = openat(
-            &here,
-            name.as_str(),
-            OPENING | OFlags::NOFOLLOW,
-            Mode::empty(),
-        )
-        .map_err(|error| refused(path, error))?;
+        here = openat(&here, name.as_str(), STEPPING, Mode::empty())
+            .map_err(|error| refused(path, error))?;
         if let Some(kept) = making {
             // What was made is given its mode exactly, as the file is.
             if made {
