@@ -138,11 +138,29 @@ def last_tag() -> str:
 # pick
 
 
+SCHEDULED = re.compile(r"(?m)^\s+schedule:\s*$")
+
+
 def scheduled(root: pathlib.Path) -> list[str]:
     """Each workflow of the repository that runs on a schedule."""
     directory = root / ".github/workflows"
     files = sorted([*directory.glob("*.yml"), *directory.glob("*.yaml")]) if directory.is_dir() else []
-    return [path.name for path in files if re.search(r"(?m)^\s+schedule:\s*$", path.read_text())]
+    return [path.name for path in files if SCHEDULED.search(path.read_text())]
+
+
+def scheduled_at(sha: str) -> list[str]:
+    """Each workflow that runs on a schedule in commit `sha`, read through
+    the API, for a job that checks nothing out."""
+    name = repository()
+    listing = api("GET", f"repos/{name}/contents/.github/workflows?ref={sha}", missing=True) or []
+    found = []
+    for entry in sorted(listing, key=lambda entry: entry.get("name", "")):
+        if entry.get("type") != "file" or not re.fullmatch(r"[\w.-]+\.ya?ml", entry.get("name", "")):
+            continue
+        file = api("GET", f"repos/{name}/contents/.github/workflows/{entry['name']}?ref={sha}")
+        if SCHEDULED.search(base64.b64decode(file.get("content", "")).decode("utf-8", "replace")):
+            found.append(entry["name"])
+    return found
 
 
 def listed(value: str, default: str) -> list[str] | None:
@@ -600,6 +618,14 @@ def tag() -> None:
         raise Stop(f"the release pull request holds {len(commits)} commits, and the train makes one; "
                    "start the train again")
     made = commits[0]
+    # Anyone who may push the release branch could write a commit that
+    # reads as the train's; the train's own is made by its bot through
+    # the API, and GitHub signs it.
+    bot = f"{env('APP_SLUG')}[bot]" if env("APP_SLUG") else "github-actions[bot]"
+    if (made.get("author") or {}).get("login") != bot:
+        raise Stop(f"the release commit was not made by {bot}, which the train makes it as")
+    if not ((made["commit"].get("verification") or {}).get("verified")):
+        raise Stop("the release commit carries no signature GitHub verified, as the train's does")
     subject = made["commit"]["message"].split("\n", 1)[0]
     found = re.fullmatch(r"chore\(release\): (\S+)", subject)
     if not found or not released(found.group(1)):
@@ -609,6 +635,12 @@ def tag() -> None:
     parents = [parent["sha"] for parent in made.get("parents", [])]
     if not gated or parents != [gated.group(1)]:
         raise Stop("the release commit does not stand on the commit the train gated")
+    # The gate is asked again, of the commit the release stands on, so a
+    # release never lands on a commit that is not green, whoever wrote it.
+    held = gate(env("DEFAULT_BRANCH", "main"), scheduled_at(gated.group(1)) if sweeps(env("SWEEPS")) is None else [])
+    failed = problems(gated.group(1), held)
+    if failed:
+        raise Stop(f"the gated commit {gated.group(1)} did not pass every gate: {'; '.join(failed)}")
     landed_sha = pull.get("merge_commit_sha") or ""
     if not SHA.fullmatch(landed_sha):
         raise Stop("the pull request names no merged commit")

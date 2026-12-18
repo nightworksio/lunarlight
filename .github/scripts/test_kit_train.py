@@ -553,15 +553,22 @@ class Tag(Train):
         return str(path)
 
     def answers(self, commits: list | None = None, landed: dict | None = None, **more) -> dict:
-        made = {"sha": self.MADE, "parents": [{"sha": self.GATED}],
-                "commit": {"message": self.MESSAGE, "tree": {"sha": self.TREE}}}
-        return {f"GET repos/{REPOSITORY}/pulls/5/commits?per_page=100": [made] if commits is None else commits,
+        return {f"GET repos/{REPOSITORY}/pulls/5/commits?per_page=100": [self.made()] if commits is None else commits,
                 f"GET repos/{REPOSITORY}/git/commits/{self.LANDED}": landed or {
                     "tree": {"sha": self.TREE}, "parents": [{"sha": self.GATED}], "message": self.MESSAGE},
                 f"GET repos/{REPOSITORY}/git/matching-refs/tags/v0.2.0": [],
                 f"GET repos/{REPOSITORY}/releases/tags/v0.2.0": {"missing": True},
                 f"POST repos/{REPOSITORY}/releases": {}, f"POST repos/{REPOSITORY}/git/refs": {},
                 f"POST repos/{REPOSITORY}/actions/workflows/release.yml/dispatches": {}, **more}
+
+    def made(self, **more) -> dict:
+        return {"sha": self.MADE, "parents": [{"sha": self.GATED}], "author": {"login": "github-actions[bot]"},
+                "commit": {"message": self.MESSAGE, "tree": {"sha": self.TREE}, "verification": {"verified": True}},
+                **more}
+
+    def train(self, command: str, answers: dict | None = None, **env: str) -> subprocess.CompletedProcess:
+        """A tag job held to no gate unless `env` names one."""
+        return super().train(command, answers, **{"SWEEPS": "none", "PUSH_RUNS": "none", **env})
 
     def tag(self, answers: dict, **env: str) -> subprocess.CompletedProcess:
         """The tag job over a pull request merged by a commit of its own,
@@ -636,14 +643,21 @@ class Tag(Train):
         self.assertFalse([call for call in self.calls() if call["method"] == "POST"])
 
     def test_what_landed_must_be_the_release_commit_on_the_gated_commit_merged_as_expected(self):
-        made = {"sha": self.MADE, "parents": [{"sha": self.GATED}],
-                "commit": {"message": self.MESSAGE, "tree": {"sha": self.TREE}}}
+        made = self.made()
         landed = {"tree": {"sha": self.TREE}, "parents": [{"sha": self.GATED}], "message": self.MESSAGE}
         cases = [
             ({"commits": [made, made]}, {}, "holds 2 commits, and the train makes one"),
             ({"commits": [dict(made, parents=[{"sha": sha(9)}])]}, {}, "does not stand on the commit the train gated"),
-            ({"commits": [dict(made, commit={"message": "fix: x", "tree": {"sha": self.TREE}})]}, {},
+            ({"commits": [dict(made, commit=dict(made["commit"], message="fix: x"))]}, {},
              "names no tag of the train's"),
+            ({"commits": [dict(made, author={"login": "someone"})]}, {},
+             "the release commit was not made by github-actions[bot]"),
+            ({"commits": [dict(made, author=None)]}, {}, "the release commit was not made by github-actions[bot]"),
+            ({}, {"APP_SLUG": "train-app"}, "the release commit was not made by train-app[bot]"),
+            ({"commits": [dict(made, commit=dict(made["commit"], verification={"verified": False}))]}, {},
+             "carries no signature GitHub verified"),
+            ({"commits": [dict(made, commit={"message": self.MESSAGE, "tree": {"sha": self.TREE}})]}, {},
+             "carries no signature GitHub verified"),
             ({"landed": dict(landed, tree={"sha": sha(9)})}, {}, "holds another tree than the release commit"),
             ({"landed": dict(landed, parents=[{"sha": "a"}, {"sha": "b"}])}, {}, "merged by rebase, and the merged"),
             ({"landed": dict(landed, message="squashed (#5)")}, {}, "another message than the release commit"),
@@ -663,6 +677,45 @@ class Tag(Train):
         self.assertEqual(self.tag(self.answers(landed=landed), MERGE="squash").returncode, 0)
         landed = dict(landed, parents=[{"sha": self.GATED}, {"sha": self.MADE}])
         self.assertEqual(self.tag(self.answers(landed=landed), MERGE="merge").returncode, 0)
+
+    def test_the_app_s_bot_makes_the_release_commit_where_an_app_is_given(self):
+        answers = self.answers(commits=[self.made(author={"login": "train-app[bot]"})])
+        run = self.tag(answers, APP_SLUG="train-app")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
+    def test_the_gated_commit_is_held_to_every_gate_again_before_anything_is_written(self):
+        night = f"GET repos/{REPOSITORY}/actions/workflows/ci.yml/runs?event=schedule&branch=main&per_page=100"
+        pushed = f"GET repos/{REPOSITORY}/actions/runs?head_sha={self.GATED}&event=push&per_page=100"
+        green = {night: nights({self.GATED: ("completed", "success")}), pushed: pushes({"ci.yml": "success"})}
+        for more, said in [({}, ""),
+                           ({night: nights({self.GATED: ("completed", "failure")})}, "its night of ci.yml ended failure"),
+                           ({night: nights({})}, "no night of ci.yml ran it"),
+                           ({pushed: pushes({"ci.yml": "failure"})}, "its push run of ci.yml ended failure")]:
+            with self.subTest(said=said):
+                self.log.write_text("")
+                run = self.tag(self.answers(**{**green, **more}), SWEEPS="ci.yml", PUSH_RUNS="all")
+                if not said:
+                    self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+                    continue
+                self.assertEqual(run.returncode, 1, run.stdout)
+                self.assertIn(f"the gated commit {self.GATED} did not pass every gate: {said}", run.stdout)
+                self.assertFalse([call for call in self.calls() if call["method"] == "POST"])
+
+    def test_the_sweeps_by_default_are_the_gated_commit_s_scheduled_workflows(self):
+        listing = f"GET repos/{REPOSITORY}/contents/.github/workflows?ref={self.GATED}"
+        content = {name: base64.b64encode(text.encode()).decode() for name, text in [
+            ("nightly.yml", "on:\n  schedule:\n    - cron: '0 3 * * *'\n"), ("pushed.yml", "on:\n  push:\n")]}
+        answers = self.answers(**{
+            listing: [{"name": "pushed.yml", "type": "file"}, {"name": "nightly.yml", "type": "file"},
+                      {"name": "README.md", "type": "file"}, {"name": "parts", "type": "dir"}],
+            **{f"GET repos/{REPOSITORY}/contents/.github/workflows/{name}?ref={self.GATED}": {"content": text}
+               for name, text in content.items()},
+            f"GET repos/{REPOSITORY}/actions/workflows/nightly.yml/runs?event=schedule&branch=main&per_page=100":
+                nights({self.GATED: ("completed", "failure")})})
+        run = self.tag(answers, SWEEPS="")
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertIn("its night of nightly.yml ended failure", run.stdout)
+        self.assertNotIn("pushed.yml", " ".join(call["path"] for call in self.calls() if "runs" in call["path"]))
 
     def test_an_event_that_is_no_merged_release_pull_request_is_refused(self):
         for pull in [{"merged": False}, {"head": {"ref": "feature", "repo": {"full_name": REPOSITORY}}},
@@ -706,6 +759,14 @@ class Workflows(unittest.TestCase):
             with self.subTest(job=name):
                 block = re.search(r"(?m)^    permissions:\n((?:      .*\n)+)", job(text, name)).group(1)
                 self.assertEqual(dict(re.findall(r"^      ([a-z-]+): (\w+)$", block, re.M)), permissions)
+
+    def test_the_tag_job_holds_the_gated_commit_to_the_gate_the_plan_held_it_to(self):
+        text = workflow("kit-train.yml")
+        for name in ["SWEEPS: ${{ inputs.sweeps }}", "PUSH_RUNS: ${{ inputs.push-runs }}"]:
+            with self.subTest(env=name):
+                self.assertIn(f"          {name}\n", job(text, "plan"))
+                self.assertIn(f"          {name}\n", job(text, "tag"))
+        self.assertIn("          APP_SLUG: ${{ steps.app.outputs.app-slug }}\n", job(text, "tag"))
 
     def test_only_the_plan_runs_the_project_s_commands(self):
         text = workflow("kit-train.yml")

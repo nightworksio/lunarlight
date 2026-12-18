@@ -309,9 +309,10 @@ jobs:
           TAG_PREFIX: ${{ inputs.tag-prefix }}
         run: python3 "${KIT}/.github/scripts/kit-train.py" propose
 
-  # The merged release pull request's commit, checked to be the gated
-  # commit and the release commit alone, tagged and released, and the
-  # release workflow started for the tag.
+  # The merged release pull request's commit, checked to be the release
+  # commit alone, made and signed as the train makes it, on the gated
+  # commit, which is held to every gate again; then tagged and released,
+  # and the release workflow started for the tag.
   tag:
     needs: kit
     if: >-
@@ -329,9 +330,21 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - *kit
+      # The App's name alone, which the release commit's author is; its
+      # token reads nothing but what every App may.
+      - id: app
+        if: inputs.app-id != ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ inputs.app-id }}
+          private-key: ${{ secrets.app-key }}
+          permission-metadata: read
       - id: tag
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          SWEEPS: ${{ inputs.sweeps }}
+          PUSH_RUNS: ${{ inputs.push-runs }}
           BRANCH: ${{ inputs.branch }}
           MERGE: ${{ inputs.merge }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}

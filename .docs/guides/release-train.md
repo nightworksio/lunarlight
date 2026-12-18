@@ -132,3 +132,6 @@ A tag and a release made with a run's own token start no workflow, so a
   `.github/scripts/land.py <number>`, which pushes main to its head once
   every check on it passed and the head stands on main. The ruleset lets
   the `tag` job make tags.
+- **A ruleset on the release branch** that lets the App alone push to it,
+  or `github-actions[bot]` where there is no App. The `tag` job takes a
+  release commit only from that bot, signed as GitHub signs the train's.

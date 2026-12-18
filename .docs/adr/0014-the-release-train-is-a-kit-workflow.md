@@ -126,6 +126,13 @@ that calls it grants, whichever of them runs.
    and it landed as `merge` expects. Anything else, such as a main that
    moved under it, is refused, and the train is started again.
 
+   Its subject and trailer prove nothing alone, as anyone who may push
+   the release branch can write them. So the release commit's author must
+   be the train's bot, the App's or `github-actions[bot]`, and GitHub must
+   have verified its signature. The gated commit is held to every gate
+   again, through the API, with the gate `plan` used. The release branch
+   is pushed to by the App alone, which a ruleset holds it to.
+
    A fast-forward lands the release commit itself. Each other merge lands
    a commit with the release commit's tree: one parent for `rebase` and
    `squash`, with the release commit's message for `rebase`, and two for

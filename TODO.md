@@ -672,6 +672,8 @@ The owner's answers of 2026-12-18 (Q-release):
       script with the defaults above, its tests, and a page in `.docs`.
 - [ ] Main's ruleset: linear history and signed commits required, PRs
       landed by fast-forward (`land.py`, admins bypass), no merge button.
+- [ ] The release branch's ruleset: the train's App alone pushes to it,
+      as the `tag` job takes a release commit from the App's bot alone.
 - [ ] Vectors green in every implementation (Rust, the bridge and the
       C ABI, the PHP extension, the Python packages, the Go module, the TS
       packages and the wasm build), and fuzzers run 1h each without a
