@@ -185,7 +185,7 @@ impl Host {
     /// passed through the application's redactor by then.
     #[must_use]
     pub fn log(&self) -> impl Log + 'static {
-        |line: &Line| crate::notes::write(std::slice::from_ref(line))
+        |line: &Line| crate::notes::write(std::io::stderr(), std::slice::from_ref(line))
     }
 
     /// `app`, with what the host adds before it starts: its randomness for

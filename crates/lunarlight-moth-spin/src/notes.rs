@@ -5,7 +5,7 @@
 //! connects to: the application's, by `App::host_line`, where the host
 //! holds it, and one of the rules that ship where it does not.
 
-use std::io::{self, Write as _};
+use std::io::Write;
 
 use lunarlight_moth::{Level, Line, host_line};
 use lunarlight_redact::Redactor;
@@ -18,13 +18,12 @@ pub(crate) fn shipped(level: Level, text: &str) -> Line {
     host_line(Redactor::builder().build().ok().as_ref(), level, text)
 }
 
-/// Writes each of `lines` as a line of the component's standard error,
-/// which Spin keeps in its log. A line that cannot be written is lost, as
-/// there is nowhere else to say so.
-pub(crate) fn write(lines: &[Line]) {
-    let mut written = io::stderr().lock();
+/// Writes each of `lines` as a line of `out`: the component's standard
+/// error, which Spin keeps in its log. A line that cannot be written is
+/// lost, as there is nowhere else to say so.
+pub(crate) fn write(mut out: impl Write, lines: &[Line]) {
     for line in lines {
-        writeln!(written, "{line}").ok();
+        writeln!(out, "{line}").ok();
     }
 }
 
@@ -58,41 +57,21 @@ mod tests {
         assert!(!written.text().contains("hunter2"));
     }
 
-    /// The standard error is the process's own, so this test runs itself
-    /// again in a process whose standard error it reads.
     #[test]
-    #[expect(
-        clippy::disallowed_methods,
-        clippy::disallowed_types,
-        reason = "the test runs itself again, in a process whose standard error it reads"
-    )]
-    fn each_line_is_written_on_standard_error_and_nothing_where_there_is_none() {
-        const NAME: &str =
-            "notes::tests::each_line_is_written_on_standard_error_and_nothing_where_there_is_none";
-        const INSIDE: &str = "LUNARLIGHT_TEST_STANDARD_ERROR";
-        if std::env::var_os(INSIDE).is_some() {
-            write(&[]);
-            write(&[
+    fn each_line_is_written_on_a_line_of_its_own_and_nothing_where_there_is_none() {
+        let mut written = Vec::new();
+        write(&mut written, &[]);
+        assert_eq!(written, b"");
+        write(
+            &mut written,
+            &[
                 shipped(Level::Info, "the job sync ran"),
                 shipped(Level::Error, "the job mail failed"),
-            ]);
-            return;
-        }
-        let output = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", NAME, "--nocapture"])
-            .env(INSIDE, "1")
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{output:?}");
-        let written = String::from_utf8(output.stderr).unwrap();
-        let lines: Vec<&str> = written
-            .lines()
-            .filter(|line| line.starts_with("info ") || line.starts_with("error "))
-            .collect();
+            ],
+        );
         assert_eq!(
-            lines,
-            ["info the job sync ran", "error the job mail failed"],
-            "{written}"
+            String::from_utf8(written).unwrap(),
+            "info the job sync ran\nerror the job mail failed\n"
         );
     }
 }

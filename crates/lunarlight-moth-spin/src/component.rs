@@ -87,7 +87,7 @@ pub fn serve<C, E>(
 {
     let mut notes = Vec::new();
     let (sent, after) = answered(configure, build, request, &mut notes);
-    notes::write(&notes);
+    notes::write(std::io::stderr(), &notes);
     send(out, &sent);
     // The answer is sent, and the component ends once this returns, so
     // the work no request waits for is done now, all that is held of it.
@@ -240,7 +240,7 @@ where
 {
     let mut notes = Vec::new();
     let said = ticked(configure, build, &mut notes);
-    notes::write(&notes);
+    notes::write(std::io::stderr(), &notes);
     said
 }
 
