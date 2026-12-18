@@ -107,15 +107,30 @@ export function shortened(
     }
     // Below nothing where the ellipsis is longer than `most`, and every grapheme is at least one.
     const room = most - measured(ellipsis, measure);
+    const cut = trimmedWhiteEnd(graphemesWithin(text, room, (piece) => measured(piece, measure)));
+    return cut === '' ? undefined : cut + ellipsis;
+}
+
+/**
+ * The longest start of `text` made of whole graphemes whose lengths, as `count` tells each, add up
+ * to at most `room`: where a text is cut to fit a limit, so that no accent is taken from its letter
+ * and no family of people is broken into its members. `count` is how the limit counts a piece: a
+ * {@link Measure}, as {@link shortened} counts, or the caller's own, such as the bytes a piece takes
+ * once it is escaped into JSON.
+ */
+export function graphemesWithin(
+    text: string,
+    room: number,
+    count: (piece: string) => number,
+): string {
     let kept = 0;
     let end = 0;
     for (const { segment, index } of GRAPHEMES.segment(text)) {
-        kept += measured(segment, measure);
+        kept += count(segment);
         if (kept > room) {
             break;
         }
         end = index + segment.length;
     }
-    const cut = trimmedWhiteEnd(text.slice(0, end));
-    return cut === '' ? undefined : cut + ellipsis;
+    return text.slice(0, end);
 }
