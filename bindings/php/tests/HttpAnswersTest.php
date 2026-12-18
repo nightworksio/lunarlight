@@ -256,6 +256,30 @@ final class HttpAnswersTest extends TestCase
             [null, null, 'https://api.example/v2/items?page=3'],
             [$taken?->untaken, $taken?->link(), $taken?->url()?->expose()],
         );
+        self::assertSame(
+            ['untaken' => Untaken::Elsewhere->value, 'origin' => 'https://cdn.example'],
+            $untaken?->__debugInfo(),
+        );
+        self::assertSame(['untaken' => null, 'origin' => null], $taken?->__debugInfo());
+    }
+
+    public function testADumpShowsWhatItIsAndNothingItHolds(): void
+    {
+        $response = new Response(201, Headers::received([['X-Trace', '7'], ['Retry-After', '5']]), 'twelve bytes');
+        self::assertSame(
+            ['status' => 201, 'headers' => ['X-Trace', 'Retry-After'], 'body' => 12],
+            $response->__debugInfo(),
+        );
+        self::assertSame(['status' => 204, 'headers' => [], 'body' => null], new Response(204)->__debugInfo());
+        $link = Link::parseAsWritten('</p/3?t=7>; rel="next last"; hreflang=nl')[0] ?? self::fail('no link');
+        self::assertSame(['relations' => ['next', 'last'], 'parameters' => ['rel', 'hreflang']], $link->__debugInfo());
+        self::assertSame(
+            ['at' => '2026-01-02T03:04:05Z'],
+            new Stamped('item-7', '2026-01-02T03:04:05Z')->__debugInfo(),
+        );
+        self::assertSame(['at' => null], new Stamped('item-8')->__debugInfo());
+        self::assertSame(['kept_by' => 'origin'], new Jar(null, Scope::Origin)->__debugInfo());
+        self::assertSame(['kept_by' => 'host'], new Jar(null, Scope::Host)->__debugInfo());
     }
 
     public function testThePartThatCameBackIsHeldToTheRangeAskedFor(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\Webhook\IdTokenRules;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\OpenId;
 use Lunarlight\Webhook\Proof;
@@ -45,6 +46,14 @@ final class WebhookAnswersTest extends TestCase
         self::assertSame(['PUT', 'https://hooks.example.test/in?a=b'], [$sent->method, $sent->expose()]);
         self::assertSame(['id' => 'key-7', 'secret' => '[REDACTED]'], $key->__debugInfo());
         self::assertSame(['method' => 'PUT', 'url' => '[REDACTED]'], $sent->__debugInfo());
+    }
+
+    public function testIdTokenRulesShowTheRedactionOfWhatTheyHold(): void
+    {
+        $rules = new IdTokenRules(['https://issuer.example'], ['us'], null, null, ['EdDSA'], [], []);
+        self::assertSame(['rules' => '[REDACTED]'], $rules->__debugInfo());
+        $nonced = new IdTokenRules(['https://issuer.example'], ['us'], null, 'n-0451', ['EdDSA'], [], []);
+        self::assertSame(['rules' => '[REDACTED]', 'nonce' => '[REDACTED]'], $nonced->__debugInfo());
     }
 
     public function testASignerWritesTheVendorsHeaders(): void
