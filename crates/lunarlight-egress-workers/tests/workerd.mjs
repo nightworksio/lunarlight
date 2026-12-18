@@ -30,15 +30,38 @@ const PAUSE = 100;
 // How long a server waits for its script, and then for a case to keep it.
 const PATIENCE = 10_000;
 
+// How long the Worker may go without beginning or ending a case before it is taken as stuck, and
+// the run as failed: longer than a case waits for its server.
+const STUCK = 3 * PATIENCE;
+
+// The Worker's `chunky` is `connect` with a chunk of nothing handed out before each chunk the socket
+// reads.
 const WORKER = `
 import { connect } from "cloudflare:sockets";
 import { conformance, initSync } from "./suite.js";
 import module from "./suite_bg.wasm";
 initSync({ module });
+function chunky(address, options) {
+  const socket = connect(address, options);
+  const nothingFirst = new TransformStream({
+    transform(chunk, controller) {
+      controller.enqueue(new Uint8Array(0));
+      controller.enqueue(chunk);
+    },
+  });
+  return {
+    readable: socket.readable.pipeThrough(nothingFirst),
+    writable: socket.writable,
+    opened: socket.opened,
+    closed: socket.closed,
+    close: () => socket.close(),
+    startTls: (options) => socket.startTls(options),
+  };
+}
 export default {
   async fetch(request) {
     const { control, ports } = await request.json();
-    return new Response(await conformance(control, ports, connect));
+    return new Response(await conformance(control, ports, connect, chunky));
   },
 };`;
 
@@ -58,6 +81,17 @@ function slot(port) {
     cases.set(port, told);
   }
   return cases.get(port);
+}
+
+/** Fails once the Worker went `STUCK` milliseconds without a case begun or ended, as `stirred` counts. */
+let fail;
+const stuck = new Promise((_, failed) => (fail = failed));
+stuck.catch(() => {});
+let quiet;
+function stirred() {
+  clearTimeout(quiet);
+  quiet = setTimeout(() => fail(new Error("the Worker began and ended no case in time")), STUCK);
+  quiet.unref();
 }
 
 /** `promise`, or a failure that says `why` once `milliseconds` have passed. */
@@ -251,12 +285,14 @@ async function listening(host, port, served) {
 // answered once the server kept it. A case that never connects, as one refused before it does, is
 // answered too, in time, so no request of the Worker's is left waiting.
 const control = createHttp(async (request, response) => {
+  stirred();
   let body = "";
   for await (const part of request) body += part;
   const told = slot(Number(request.url.slice(1)));
   told.tell(JSON.parse(body));
   const verdict = await within(told.verdict, 2 * PATIENCE, "no case connected").catch((error) => error.message);
   response.end(verdict);
+  stirred();
 });
 await new Promise((resolve) => control.listen(0, "127.0.0.1", resolve));
 
@@ -306,8 +342,9 @@ try {
   });
   try {
     const asked = { control: `http://127.0.0.1:${control.address().port}`, ports: ports.join(",") };
-    const answer = await worker.dispatchFetch("http://localhost/", { method: "POST", body: JSON.stringify(asked) });
-    console.log(await answer.text());
+    stirred();
+    const answering = worker.dispatchFetch("http://localhost/", { method: "POST", body: JSON.stringify(asked) });
+    console.log(await Promise.race([answering.then((answer) => answer.text()), stuck]));
   } finally {
     await worker.dispose();
   }

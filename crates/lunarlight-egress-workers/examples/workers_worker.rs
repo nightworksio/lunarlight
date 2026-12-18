@@ -303,10 +303,43 @@ mod worker {
         drop(served.await);
     }
 
+    /// What a stream reads where the socket hands out a chunk of nothing
+    /// before each chunk of bytes, as `chunky`'s does: a stream of the
+    /// Streams standard may, and `connect` is the caller's to hand over.
+    /// The bytes that came are read, and not an end. A line where they are
+    /// not.
+    async fn nothing_first(peer: &Peer, chunky: Function, failures: &mut Vec<String>) {
+        let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+        let workers = match client(policy, chunky) {
+            Ok(workers) => workers,
+            Err(unkept) => return failures.push(unkept.to_string()),
+        };
+        let (dial, served) = StreamPeer::serve(peer, vec![Said::Sends(b"hi".to_vec())], false);
+        match workers.dial(dial).await {
+            Ok(mut stream) => {
+                let mut buffer = [0; 8];
+                match stream.read(&mut buffer).await {
+                    Ok(2) if buffer.starts_with(b"hi") => {}
+                    read => failures.push(format!("a chunk of nothing first read {read:?}")),
+                }
+                stream.close().await;
+            }
+            Err(error) => failures.push(format!("a stream was not dialled: {error}")),
+        }
+        drop(served.await);
+    }
+
     /// Runs the suites against the servers at `ports`, told their scripts
-    /// at `control`, with `connect`, and answers what failed.
+    /// at `control`, with `connect`, and with `chunky`, a `connect` whose
+    /// sockets hand out a chunk of nothing before each chunk, and answers
+    /// what failed.
     #[wasm_bindgen]
-    pub async fn conformance(control: String, ports: String, connect: Function) -> String {
+    pub async fn conformance(
+        control: String,
+        ports: String,
+        connect: Function,
+        chunky: Function,
+    ) -> String {
         let mut servers = Vec::new();
         for port in ports.split(',').filter_map(|port| port.parse::<u16>().ok()) {
             let (Ok(plain), Ok(tls)) = (Dial::plain(HOST, port), Dial::tls(HOST, port)) else {
@@ -342,6 +375,7 @@ mod worker {
             failures.push(failed.to_string());
         }
         worded(&peer, &mut failures).await;
+        nothing_first(&peer, chunky, &mut failures).await;
         hosted::said(failures.into_iter().map(Err::<(), String>))
     }
 }
