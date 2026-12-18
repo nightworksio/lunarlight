@@ -667,6 +667,10 @@ The owner's answers of 2026-12-18 (Q-release):
   projects can use it. Every answer above is its default, and each one
   can be configured: cadence, version rule, registries, credentials,
   merge style, who tags, and which runs gate a train.
+- **Filling the head:** a train started by hand, a dry run's too, first
+  starts each sweep and each day of whole that main's head lacks; the
+  train has no schedule (owner, 2026-12-19). A dry run that waits for
+  them ends well; a real run with no green commit fails.
 
 - [x] The train in the kit: an ADR, then the configurable workflow and
       script with the defaults above, its tests, and a page in `.docs`.

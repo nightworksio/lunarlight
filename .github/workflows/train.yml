@@ -17,15 +17,13 @@
 # TRAIN_APP_KEY makes the release pull request, so its checks run; without
 # one, they start when it is closed and reopened.
 #
-# Every night, after the sweeps of ci, whole and fuzz have started, a dry
-# run starts each sweep and each day of whole that main's head lacks, so
-# the head gathers every gate by morning, and says what a train would
-# propose.
+# A train started by hand, a dry run's too, first starts each sweep and
+# each day of whole that main's head lacks, so the head gathers every
+# gate; a dry run that finds no green commit while they run says what it
+# waits for and ends well.
 name: train
 
 on:
-  schedule:
-    - cron: "30 5 * * *"
   workflow_dispatch:
     inputs:
       sha:
@@ -66,7 +64,7 @@ jobs:
     with:
       sha: ${{ inputs.sha }}
       version: ${{ inputs.version }}
-      dry-run: ${{ github.event_name == 'schedule' || inputs.dry-run || false }}
+      dry-run: ${{ inputs.dry-run || false }}
       # whole sweeps a seventh of the mutants each night, so a commit passed
       # it once each day's share passed on it: one share a night, and the
       # rest started by hand on it with their `day`.

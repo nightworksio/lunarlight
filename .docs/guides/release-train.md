@@ -42,8 +42,6 @@ name: train
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "30 5 * * *"
   pull_request:
     types: [closed]
     branches: [main]
@@ -57,15 +55,19 @@ jobs:
       actions: write
     uses: nightworksio/lunarlight/.github/workflows/kit-train.yml@<commit>
     with:
-      dry-run: ${{ github.event_name == 'schedule' }}
       set-version: ./scripts/set-version "$VERSION"
 ```
 
 The `pull_request` trigger is what tags a merged release pull request; the
 `if` keeps every other closed pull request from starting a run.
 
-The `schedule`, after the sweeps start, fills the head each night in a dry
-run. Without `dry-run` on it, the train leaves on that cadence.
+A `schedule` beside `workflow_dispatch` makes the train leave, or with
+`dry-run` fill the head, on a cadence; Lunarlight's has none, and fills
+only when someone starts it.
+
+A dry run that finds no green commit while sweeps run on the head ends
+well and says what it waits for, as `filled: …; waiting for N runs on
+<sha>`. Any other run that finds none fails.
 
 Only `plan` runs the project's commands, and its token only reads.
 `fill` starts workflows, `propose` writes the branch and the pull request,

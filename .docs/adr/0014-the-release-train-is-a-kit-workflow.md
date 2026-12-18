@@ -99,11 +99,15 @@ that calls it grants, whichever of them runs.
    the branch's head, so the head is the commit it fills.
 
    A part that ran and failed is red, and is not started again; one that
-   was cancelled is. The caller runs the train on a schedule after its
-   sweeps start, in a dry run, so the head is filled each night;
-   Lunarlight's runs at 05:30 UTC. A sharded sweep lets its shares run at
-   once, as a share left waiting in one concurrency group is cancelled by
-   the next.
+   was cancelled is. A sharded sweep lets its shares run at once, as a
+   share left waiting in one concurrency group is cancelled by the next.
+
+   Fill runs when someone starts a train, a dry run's too, and never on a
+   schedule of Lunarlight's, as the owner chose on 2026-12-19; a caller
+   may give the train a schedule of its own. `plan` runs after `fill`. A
+   dry run that finds no green commit while sweeps run on the head ends
+   well, saying what it started and how many runs it waits for on which
+   commit. Any other run that finds none fails.
 
 6. **The commit is the newest green one.** Without a `sha`, the train
    walks the default branch's first parents from its head, the newest 100,

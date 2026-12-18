@@ -252,6 +252,27 @@ class Pick(Train):
                 self.assertEqual(run.returncode, 1)
                 self.assertEqual(self.calls(), [])
 
+    def test_a_dry_run_with_sweeps_running_on_the_head_ends_well_and_says_what_it_waits_for(self):
+        summary = self.root / "summary"
+        answers = self.night("ci.yml", {})
+        waiting = {"WAITING": "2", "FILLED": "whole.yml[day=1]", "FILL_SHA": self.c}
+        run = self.train("pick", answers, SWEEPS="ci.yml", PUSH_RUNS="none", DRY_RUN="true",
+                         GITHUB_STEP_SUMMARY=str(summary), **waiting)
+        self.assertEqual(run.returncode, 0, run.stdout)
+        said = f"filled: whole.yml[day=1]; waiting for 2 runs on {self.c}"
+        self.assertIn(f"no commit of the newest 3 on main is green yet; {said}", run.stdout)
+        self.assertIn(said, summary.read_text())
+        self.assertEqual(self.outputs(), {"sha": ""})
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.c)
+
+    def test_a_run_with_no_green_commit_fails_unless_it_is_a_dry_run_that_waits(self):
+        answers = self.night("ci.yml", {})
+        for env in [{"WAITING": "2"}, {"WAITING": "0", "DRY_RUN": "true"}, {"DRY_RUN": "true"}]:
+            with self.subTest(env=env):
+                run = self.train("pick", answers, SWEEPS="ci.yml", PUSH_RUNS="none", **env)
+                self.assertEqual(run.returncode, 1, run.stdout)
+                self.assertIn("passed every gate, so no train leaves", run.stdout)
+
     def test_a_gate_that_names_no_workflow_file_is_refused(self):
         run = self.train("pick", {}, SWEEPS="ci", PUSH_RUNS="none")
         self.assertEqual(run.returncode, 1)
@@ -295,7 +316,8 @@ class Fill(Train):
             ("ci.yml", {"ref": "main"}),
             ("whole.yml", {"ref": "main", "inputs": {"day": "2"}}),
             ("whole.yml", {"ref": "main", "inputs": {"day": "4"}})])
-        self.assertEqual(self.outputs(), {"sha": self.HEAD, "filled": "3"})
+        self.assertEqual(self.outputs(), {"sha": self.HEAD, "filled": "3",
+                                          "started": "ci.yml whole.yml[day=2] whole.yml[day=4]", "waiting": "4"})
 
     def test_a_head_whose_push_runs_did_not_pass_is_given_nothing(self):
         answers = self.answers(**{f"GET repos/{REPOSITORY}/actions/runs?head_sha={self.HEAD}&event=push&per_page=100":
@@ -304,14 +326,15 @@ class Fill(Train):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertIn("is not green on push, so no sweep is started on it", run.stdout)
         self.assertEqual(self.dispatched(), [])
-        self.assertEqual(self.outputs(), {"sha": self.HEAD, "filled": "0"})
+        self.assertEqual(self.outputs(), {"sha": self.HEAD, "filled": "0", "started": "", "waiting": "0"})
 
     def test_a_head_every_sweep_ran_on_is_given_nothing(self):
         answers = self.answers(**swept("ci.yml", {}, by_hand={self.HEAD: ("in_progress", None)}))
         run = self.train("fill", answers, SWEEPS="ci.yml fuzz.yml", PUSH_RUNS="none")
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertIn("every sweep has run on", run.stdout)
+        self.assertIn("no sweep is missing on", run.stdout)
         self.assertEqual(self.dispatched(), [])
+        self.assertEqual(self.outputs()["waiting"], "1")
 
     def test_the_sweeps_by_default_are_the_head_s_scheduled_workflows(self):
         listing = f"GET repos/{REPOSITORY}/contents/.github/workflows?ref={self.HEAD}"
@@ -886,19 +909,23 @@ class Workflows(unittest.TestCase):
                          {"contents": "write", "pull-requests": "write", "actions": "write"})
         self.assertRegex(text, r"(?m)^    types: \[closed\]$")
 
-    def test_lunarlight_s_train_fills_main_s_head_each_night_after_the_sweeps_in_a_dry_run(self):
+    def test_lunarlight_s_train_fills_only_when_someone_starts_it(self):
+        # The owner's choice: sweeps are started for a train asked for,
+        # never on a schedule of the train's.
         text = workflow("train.yml")
-        train = re.search(r'(?m)^  schedule:\n    - cron: "(\d+) (\d+) \* \* \*"$', text)
-        self.assertIsNotNone(train)
-        self.assertIn("      dry-run: ${{ github.event_name == 'schedule' || inputs.dry-run || false }}\n", text)
+        self.assertNotRegex(text, r"(?m)^  schedule:")
+        self.assertIn("      dry-run: ${{ inputs.dry-run || false }}\n", text)
         self.assertNotIn("      fill:", text)
-        swept = re.search(r"(?m)^      sweeps: (.*)$", text).group(1).split()
-        at = int(train.group(2)) * 60 + int(train.group(1))
-        for name in swept:
-            file = name.split("[")[0]
-            with self.subTest(sweep=file):
-                for minute, hour in re.findall(r'(?m)^    - cron: "(\d+) (\d+) ', workflow(file)):
-                    self.assertGreaterEqual(at - (int(hour) * 60 + int(minute)), 60)
+
+    def test_the_plan_waits_for_fill_and_hears_what_it_waits_for(self):
+        text = workflow("kit-train.yml")
+        plan = job(text, "plan")
+        self.assertIn("    needs: [kit, fill]\n", plan)
+        self.assertIn("(needs.fill.result == 'success' || needs.fill.result == 'skipped')", plan)
+        for name in ["FILL_SHA: ${{ needs.fill.outputs.sha }}", "FILLED: ${{ needs.fill.outputs.started }}",
+                     "WAITING: ${{ needs.fill.outputs.waiting }}"]:
+            self.assertIn(f"          {name}\n", plan)
+        self.assertIn("      - id: version\n        if: steps.pick.outputs.sha != ''\n", plan)
 
     def test_no_run_can_cancel_the_run_that_tags_a_release(self):
         # A run waiting in a group is cancelled by the next to join it, so

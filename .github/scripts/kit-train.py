@@ -315,26 +315,30 @@ def fill() -> None:
     if failed:
         print(f"train: {head[:12]}, the head of {branch}, is not green on push, so no sweep is started on it: "
               f"{'; '.join(failed)}")
-        output(sha=head, filled="0")
+        output(sha=head, filled="0", started="", waiting="0")
         return
     named = sweeps(env("SWEEPS"))
     if named is None:
         named = [(file, "", []) for file in scheduled_at(head)]
-    started = 0
+    started: list[str] = []
+    waiting: list[str] = []
     for sweep in named:
         ran = nights(sweep, branch)
         for value in sweep[2] or [""]:
             part = label(sweep, value)
             if head in ran[part] and ended(ran[part][head]) != "cancelled":
+                if ran[part][head].get("status") != "completed":
+                    waiting.append(part)
                 continue
             file, given, _ = sweep
             body = {"ref": branch, "inputs": {given: value}} if given else {"ref": branch}
             api("POST", f"repos/{name}/actions/workflows/{file}/dispatches", body)
             print(f"train: started {part} on {head[:12]}, the head of {branch}")
-            started += 1
+            started.append(part)
+            waiting.append(part)
     if not started:
-        print(f"train: every sweep has run on {head[:12]}, the head of {branch}")
-    output(sha=head, filled=str(started))
+        print(f"train: no sweep is missing on {head[:12]}, the head of {branch}")
+    output(sha=head, filled=str(len(started)), started=" ".join(started), waiting=str(len(waiting)))
 
 
 def pick() -> None:
@@ -361,6 +365,20 @@ def pick() -> None:
             output(sha=sha)
             return
         print(f"train: {sha[:12]} is not green: {'; '.join(found)}")
+    waiting = env("WAITING")
+    if env("DRY_RUN") == "true" and waiting not in {"", "0"}:
+        # The head is on its way to green, which is what a dry run that
+        # fills is for; a train that would leave fails, as it has nothing
+        # to leave from.
+        said = (f"filled: {env('FILLED') or 'nothing new'}; waiting for {waiting} runs on "
+                f"{env('FILL_SHA')}")
+        print(f"train: no commit of the newest {len(candidates)} on {branch} is green yet; {said}")
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a", encoding="utf-8") as file:
+                file.write(f"No commit on {branch} is green yet; {said}.\n")
+        output(sha="")
+        return
     raise Stop(f"no commit of the newest {len(candidates)} on {branch} passed every gate, so no train leaves")
 
 
