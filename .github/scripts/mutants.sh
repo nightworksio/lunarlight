@@ -158,10 +158,16 @@ if [[ "$side" != host ]]; then
     while IFS= read -r file; do
       run+=(--file "$file")
     done < <(python3 "${here}/mutants-wasm.py" files "$crate")
+    # The crates whose tests are run for this one's mutants are named to
+    # cargo itself, for every build and test. cargo-mutants 27 runs the
+    # unmutated tree's tests in the mutated crate alone, whatever
+    # `--test-package` says, so a crate of glue with no ignored test of its
+    # own would fail that baseline with no test to run, and its mutants
+    # would go untested.
     if [[ -n "$others" ]]; then
       IFS=, read -r -a tested <<<"$others"
       for other in "${tested[@]}"; do
-        run+=(--test-package "$other")
+        run+=("--cargo-arg=--package=${other}")
       done
     fi
     case "$tests" in

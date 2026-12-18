@@ -387,8 +387,26 @@ class MutantsShHosts(Fakes):
                 self.assertEqual(argv[argv.index("--cargo-test-arg=--run-ignored") + 1], "--cargo-test-arg=only")
                 self.assertNotIn("--test-tool", argv)
         tested = calls[-1][0]
-        self.assertEqual([tested[at + 1] for at, flag in enumerate(tested) if flag == "--test-package"], ["e", "f"])
-        self.assertTrue(all("--test-package" not in argv for argv, _ in calls[:-1]))
+        self.assertEqual([flag for flag in tested if flag.startswith("--cargo-arg=--package=")],
+                         ["--cargo-arg=--package=e", "--cargo-arg=--package=f"])
+        self.assertTrue(all(not flag.startswith("--cargo-arg=--package=") for argv, _ in calls[:-1] for flag in argv))
+
+    def test_a_crate_s_test_packages_are_named_to_cargo_for_its_baseline_too(self):
+        # cargo-mutants 27 runs the unmutated tree's tests in the mutated
+        # crate alone, whatever `--test-package` names: a crate of glue with
+        # no ignored test of its own failed that baseline with no test to
+        # run, and none of its mutants was tested. Its listing and its run
+        # each name the crates to cargo, which every build and test takes.
+        run, calls = self.run_mutants("--wasm", "d-js", "--in-place", TAKEN=self.TAKEN)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(len(calls), 2)
+        for argv, _ in calls:
+            with self.subTest(argv=argv):
+                self.assertNotIn("--test-package", argv)
+                self.assertNotIn("--test-workspace", argv)
+                self.assertEqual([flag for flag in argv if flag.startswith("--cargo-arg=")],
+                                 ["--cargo-arg=--package=e", "--cargo-arg=--package=f"])
+                self.assertEqual(argv[argv.index("--package") + 1], "d-js")
 
     def test_a_host_s_tools_are_installed_only_where_a_mutant_is_taken(self):
         run, _ = self.run_mutants("--wasm", "--in-place")

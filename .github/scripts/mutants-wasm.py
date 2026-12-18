@@ -9,7 +9,7 @@ mutants.sh reads them:
 `files` writes every file the list names, one to a line, which the host's
 run leaves out, or the files of one crate, which that crate's run takes.
 `crates` writes each crate, what its mutants are tested by and the crates
-whose tests are run in place of its own, joined by commas, a crate to a
+whose tests are run beside its own, joined by commas, a crate to a
 line.
 
 It exits 2 when the list is not what it reads."""
@@ -31,8 +31,8 @@ class Unreadable(Exception):
 
 def crates(path: pathlib.Path = LIST) -> list[dict]:
     """Each crate the list names, with its package, its tests, its files,
-    each a source of a crate's `src/`, and the crates whose tests are run in
-    place of its own, where it names them."""
+    each a source of a crate's `src/`, and the crates whose tests are run
+    beside its own, where it names them."""
     try:
         listed = tomllib.loads(path.read_text()).get("crate")
     except (OSError, tomllib.TOMLDecodeError) as error:

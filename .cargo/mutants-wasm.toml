@@ -29,7 +29,9 @@
 #   through its vectors in Node (bindings/wasm/vectors.sh).
 #
 # `test-packages`, where it is given, names the crates whose tests are run
-# in place of the crate's own: a crate of glue that others build on.
+# beside the crate's own: a crate of glue that others build on, which may
+# hold no test of its own that is ignored unless asked for. mutants.sh
+# names them to cargo for the unmutated tree and every mutant alike.
 
 # Its calls into the host's WebCrypto. Node's `crypto.subtle` is one, so its
 # tests in Node run every suite of the ports and crypto's vectors of them,
