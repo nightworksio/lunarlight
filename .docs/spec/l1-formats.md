@@ -311,7 +311,8 @@ others are in [L1 values](l1.md).
   alone, where the block names no version of it (its other fields kept
   where it names the package), the block alone (no version it goes from),
   both, or both with different versions, where the text's stand. The block
-  is read as the few lines Dependabot writes, never as YAML. A message past
+  is read as the few lines Dependabot writes, never as YAML. A package name,
+  from a title, the text or the block, is one word with no comma. A message past
   `MOST_MESSAGE_BYTES`, 262144, is `None`, as is any that is no bot's; no
   more than `MOST_UPDATES`, 256, are kept. The TypeScript package carries
   `readBump`, `readBumps`, `BumpPattern` and `bumpSize` and answers
