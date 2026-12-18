@@ -29,10 +29,12 @@
 //! gives another version ([`Evidence::TextOverMetadata`]), and then the
 //! text's versions stand, as they are what the reader of the message sees.
 //! A block that names the package without a version it reads still gives
-//! its kind of dependency and of update. A
-//! package only the block names is [`Evidence::Metadata`], with no version
-//! it goes from. The block is read as the few lines of YAML Dependabot
-//! writes, never as YAML: no anchors, no nesting, nothing to run away with.
+//! its kind of dependency and of update. A package only the block names is
+//! [`Evidence::Metadata`], with no version it goes from. A name, in the
+//! block as in the text, is a package's only where it is one word with no
+//! comma, as a title's is. The block is read as the few lines of YAML
+//! Dependabot writes, never as YAML: no anchors, no nesting, nothing to run
+//! away with.
 //!
 //! The subject must be a dependency bot's too, so that a person's commit
 //! that happens to hold a line like these is none: a title [`Bump::read`]
@@ -44,7 +46,7 @@
 //! declares in [`Bumps::declared`] so that a caller sees a cut list.
 
 use crate::Bump;
-use crate::title::{find, opened, starts, version};
+use crate::title::{find, named_package, opened, starts, version};
 
 /// The most bytes of a message that are read. Release notes and changelogs
 /// make Dependabot's bodies long, and a group of dozens of updates longer; a
@@ -324,9 +326,8 @@ fn sentence(line: &str) -> Option<Bump> {
     } else {
         rest
     };
-    if named.is_empty()
+    if !named_package(named)
         || named.len() > MOST_FIELD_BYTES
-        || named.contains([' ', ','])
         || rest.len() > MOST_FIELD_BYTES.saturating_mul(2)
     {
         return None;
@@ -380,7 +381,7 @@ fn block<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Vec<Entry> {
             _ => {}
         }
     }
-    entries.retain(|entry| !entry.name.is_empty());
+    entries.retain(|entry| named_package(&entry.name));
     entries
 }
 

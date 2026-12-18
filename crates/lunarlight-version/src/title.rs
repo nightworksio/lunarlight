@@ -155,7 +155,7 @@ impl Bump {
         } else {
             topic_left_out(named)
         };
-        if package.is_empty() || package.contains(' ') || package.contains(',') {
+        if !named_package(package) {
             return None;
         }
         let to = VERSION_BEFORE
@@ -297,6 +297,13 @@ fn suffix_left_out(to: &str) -> &str {
         .min()
         .and_then(|at| to.get(..at))
         .unwrap_or(to)
+}
+
+/// Whether `name` is a package's name: one word, with no comma. No
+/// registry's name holds a space or a comma, and a list of packages is
+/// written with both, so a name that holds one is a list or no name at all.
+pub(crate) fn named_package(name: &str) -> bool {
+    !name.is_empty() && !name.contains([' ', ','])
 }
 
 /// `written` as a version, without a `v` before a digit, where it is one a

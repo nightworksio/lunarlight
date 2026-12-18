@@ -246,6 +246,21 @@ fn the_block_is_read_within_its_lines() {
     );
 }
 
+/// A block's name is a package's only where a title's would be: one word,
+/// with no comma. Quotes let a value hold what a bare one cannot, so `" "`
+/// and `','` are names of nothing.
+#[test]
+fn a_block_name_with_a_space_or_a_comma_names_no_package() {
+    for name in ["a b", "a,b", ",", "' '", "\" \"", "','"] {
+        let message = format!(
+            "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n- dependency-name: {name}\n  dependency-version: 2\n"
+        );
+        assert_eq!(Bumps::read(&message), None, "{name}");
+    }
+    let message = "Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n- dependency-name: b c\n  dependency-version: 3\n";
+    assert_eq!(packages(&read(message)), [("a", Some("1"), "2", "both")]);
+}
+
 #[test]
 fn a_message_and_its_updates_are_bounded() {
     let mut many = String::new();
