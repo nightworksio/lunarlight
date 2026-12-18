@@ -17,8 +17,10 @@ WebSocket's values: its handshake, the URL read once as every adapter
 reads it, the frames read and written as RFC 6455 has them, and the close
 codes. `egress` judges where a connection may lead, and `egress-tokio`
 opens a WebSocket held to that judgment, with `native`'s TLS and proxies.
-They are Rust only ([ADR-0007](0007-rust-only-components-and-twins.md)):
-until now no PHP or TypeScript application asked for them.
+
+[ADR-0007](0007-rust-only-components-and-twins.md) keeps a component in
+Rust until an application in another language asks for it. A PHP script
+that speaks to a chat service's gateway asks for these.
 
 A PHP script runs one request at a time, top to bottom, and waits where it
 calls. An extension that runs async Rust has to drive it to the end inside
@@ -30,10 +32,12 @@ the call.
    `socket` under `Lunarlight\Socket\`, and `@nightworksio/lunarlight-socket`
    is its twin in pure TypeScript. Both carry the values: `Dial`,
    `Handshake` and the `Place` its URL leads to, the frames read
-   (`Frames`, by a client or by a server) and written (`Frame`), the close
-   codes (`Close`), and the errors `NotADial`, `NotASocket` and
-   `FrameError`, each of a kind named as in Rust. The extension carries
-   `Received`, what its socket answers, besides. What
+   (`Frames`, by a client or by a server, each answering what `Arrived`)
+   and written (`Frame::masked` and `Frame::unmasked` in PHP, `frame` and
+   `unmasked` in TypeScript), the close codes (`Close::sendable` and
+   `Close::payload`, `sendable` and `closing`), and the errors `NotADial`,
+   `NotASocket` and `FrameError`, each of a kind named as in Rust. The
+   extension carries `Received`, what its socket answers, besides. What
    `egress` writes onto a dial or a handshake, the addresses it is held to,
    is not carried: no PHP or TypeScript code connects to them.
    `vectors/socket/` holds every language to the same frames, the same
@@ -93,7 +97,8 @@ the call.
      `proxy(url)`, `proxyFromEnvironment()`,
      `proxyCredentialsInTheClear()`, `roots(origin, pem)`, `pins(list)`
      and `identity(chain, key)`. `proxyAt(url)` reads a proxy's URL as
-     the policy would, a `ProxyAt`.
+     the policy would, a `ProxyAt`; a proxy set is judged so when a
+     socket opens, after every setting is made.
    - `WebSocket::open(Handshake, ?Policy)` opens one, under the standard
      policy where none is given. It has `send(text)`, `sendBinary(bytes)`,
      `ping()`, `receive(?ms)` and `close(code = 1000)`.
