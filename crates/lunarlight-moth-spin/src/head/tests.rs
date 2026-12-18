@@ -44,6 +44,16 @@ fn the_client_spin_names_is_put_beside_the_request() {
 }
 
 #[test]
+fn a_head_is_told_from_every_other_method() {
+    let mut sent = head(None, &[]);
+    assert!(!sent.is_head());
+    sent.method = "HEAD".to_owned();
+    assert!(sent.is_head());
+    sent.method = "head".to_owned();
+    assert!(!sent.is_head());
+}
+
+#[test]
 fn a_method_of_the_request_s_own_is_kept() {
     let mut sent = head(None, &[]);
     sent.method = "PURGE".to_owned();

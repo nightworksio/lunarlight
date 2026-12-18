@@ -69,6 +69,12 @@ impl fmt::Display for Unreceived {
 impl std::error::Error for Unreceived {}
 
 impl Head {
+    /// Whether it asks for a `HEAD`, whose answer is sent with no body and
+    /// with no length of the body its `GET` would have.
+    pub(crate) fn is_head(&self) -> bool {
+        self.method == "HEAD"
+    }
+
     /// The request of this head and `body`, as the `http` crate holds one.
     ///
     /// Its URI is whole, its scheme and its authority before its target,

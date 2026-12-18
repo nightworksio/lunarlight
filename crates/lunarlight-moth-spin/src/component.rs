@@ -117,7 +117,7 @@ where
         Err(unserved) => return (Sent::unserved(unserved), None),
     };
     let head = head_of(request);
-    let is_head = head.method == "HEAD";
+    let is_head = head.is_head();
     let mut asked_for = match head.request(Vec::new()) {
         Ok(asked_for) => asked_for,
         Err(unreceived) => {
