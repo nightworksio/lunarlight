@@ -9,13 +9,12 @@ import {
     type Visibility,
 } from '@nightworksio/lunarlight-forge';
 import { get } from '@nightworksio/lunarlight-forge/family/ask';
-import { utf8 } from '@nightworksio/lunarlight-forge/family/files';
 import {
     type Members,
+    byBytes,
     flag,
     given,
     items,
-    malformed,
     maybe,
     maybeFlag,
     maybeText,
@@ -270,18 +269,6 @@ export class Details {
     }
 }
 
-/** `name`'s UTF-8, each byte one code unit, so texts compare as their bytes do. */
-function bytesOf(name: string): string {
-    return String.fromCharCode(...utf8(name));
-}
-
-/** How `a` and `b` are ordered by their UTF-8 bytes, as the Rust crate orders names. */
-function byBytes(a: string, b: string): number {
-    const left = bytesOf(a);
-    const right = bytesOf(b);
-    return Number(left > right) - Number(left < right);
-}
-
 /**
  * Each custom property GitHub's `custom_properties` sets, with its values, by name: one text, or
  * several for a property of several choices; one GitHub leaves unset, `null`, is left out.
@@ -300,10 +287,8 @@ function propertiesOf(found: Members): (readonly [string, readonly string[]])[] 
         }
         if (value.kind === 'string') {
             set.push([name, [textIn(value)]]);
-        } else if (value.kind === 'array') {
-            set.push([name, items(value).map(textIn)]);
         } else {
-            throw malformed();
+            set.push([name, items(value).map(textIn)]);
         }
     }
     return set.sort(([a], [b]) => byBytes(a, b));

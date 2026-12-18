@@ -2,11 +2,11 @@
 // read whole leaves out or names that is none of those known, and a file's bytes shown and run.
 import { inspect } from 'node:util';
 
-import { Api, type HttpResponse, type Repository } from '@nightworksio/lunarlight-forge';
+import { Api, Cursor, type HttpResponse, type Repository } from '@nightworksio/lunarlight-forge';
 import { expect, test } from 'vitest';
 
 import { kindOf } from '../../forge/test/thrown.ts';
-import { type Details, details, raw } from '../src/index.ts';
+import { type Details, details, groupIssues, raw } from '../src/index.ts';
 
 /** `repository` read whole from `body`, as its forge answers it. */
 function read(repository: Repository, body: object): Details | undefined {
@@ -30,13 +30,18 @@ function lab(more: object): object {
 test('custom properties are ordered by their names, a shorter before one it starts', () => {
     const found = read(
         Api.github().repository('acme/app'),
-        hub({ custom_properties: { ab: 'x', a: ['y', 'z'], é: 'e', z: 'w' } }),
+        hub({
+            custom_properties: { '😀': 'f', ab: 'x', '｡': 'h', a: ['y', 'z'], é: 'e', z: 'w' },
+        }),
     );
+    // A character past U+FFFF comes after U+FF61 by its bytes, and before it by UTF-16's units.
     expect(found?.properties()).toEqual([
         ['a', ['y', 'z']],
         ['ab', ['x']],
         ['z', ['w']],
         ['é', ['e']],
+        ['｡', ['h']],
+        ['😀', ['f']],
     ]);
 });
 
@@ -146,4 +151,23 @@ test("a file's bytes answered as bytes are read as they are", () => {
     const step = reading.answer({ status: 200, headers: [], body: new Uint8Array([0, 255]) });
     const found = step.act === 'done' ? step.found : undefined;
     expect(found === 'unchanged' ? undefined : found?.content()).toEqual(new Uint8Array([0, 255]));
+});
+
+test("what a caller changes in a file's bytes, or in the bytes it was answered, is not the file's", () => {
+    const reading = raw(Api.codeberg().repository('acme/app'), 'a.bin');
+    reading.start();
+    const answered = new Uint8Array([1, 2]);
+    const step = reading.answer({ status: 200, headers: [], body: answered });
+    const found = step.act === 'done' && step.found !== 'unchanged' ? step.found : undefined;
+    answered.fill(0);
+    found?.content().fill(0);
+    expect(found?.content()).toEqual(new Uint8Array([1, 2]));
+});
+
+test("a group's issues are polled for those changed since the mark", () => {
+    const listing = groupIssues(Api.gitlab().organization('acme'), 'all');
+    const poll = listing.readBack(new Cursor(undefined, 1_767_398_400_000_000_000n), 1);
+    expect(poll.start().url.expose()).toBe(
+        'https://gitlab.com/api/v4/groups/acme/issues?state=all&order_by=updated_at&sort=desc&per_page=100&updated_after=2026-01-03T00:00:00Z',
+    );
 });
