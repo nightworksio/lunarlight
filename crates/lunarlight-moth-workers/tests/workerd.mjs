@@ -8,7 +8,8 @@
 // holds, each guarded as any request, a room whose socket and stream open to a
 // bearer token alone, a session kept in D1 until its lifetime is up; its health:
 // liveness, readiness over D1, and doctor's report to an operator's bearer
-// token alone; and a counter written to an Analytics Engine dataset.
+// token alone; a counter written to an Analytics Engine dataset; and how its
+// glue shows itself, none of it with a binding.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
@@ -123,6 +124,21 @@ try {
     await sleep(200);
     answer = await ask("/counted");
     check("a counter's point is written to Analytics Engine", (await answer.text()) === "Analytics { written: Written { written: 1, refused: 0, failed: 0 }, .. }");
+
+    // How the Worker's glue shows itself: its Env, the Worker, its queues
+    // and its workflows, none with a binding.
+    answer = await ask("/shown");
+    const shown = await answer.text();
+    check(
+      `the Worker's glue shows itself without its bindings, not ${JSON.stringify(shown)}`,
+      shown ===
+        [
+          "Env { .. }",
+          'Worker { every: 60s, dead_letters: Some("DEAD"), .. }',
+          'WorkersQueues { queues: [QueueName("work")] }',
+          "WorkersWorkflows { .. }",
+        ].join("\n"),
+    );
 
     // Liveness and readiness, as a health check answers, which no cache
     // keeps; doctor's report to a bearer token of the operator's alone,
@@ -316,6 +332,19 @@ try {
     check("a socket is opened", opened.status === 101 && socket);
     if (socket) {
       socket.accept();
+      // A frame answered to its socket alone with how the socket, the
+      // frame and the object show themselves: the room's tags, the
+      // frame's kind and length, and the one stream the object holds.
+      const shows = async (frame) => {
+        const answered = new Promise((resolve) => socket.addEventListener("message", (event) => resolve(event.data), { once: true }));
+        socket.send(frame);
+        return within(answered);
+      };
+      const object = "Object { streams: 1, .. }";
+      const text = await shows("shown");
+      check(`a socket, its text and its object show no more than their kind, not ${text}`, text === `Socket { tags: ["lobby"], .. } Text(5 bytes) ${object}`);
+      const bytes = await shows(new Uint8Array([1, 2, 3]));
+      check(`a socket's binary frame shows its length alone, not ${bytes}`, bytes === `Socket { tags: ["lobby"], .. } Bytes(3 bytes) ${object}`);
       const echoed = new Promise((resolve) => socket.addEventListener("message", (event) => resolve(event.data), { once: true }));
       socket.send("hi");
       check("a socket's text reaches the sockets of its room", (await within(echoed)) === "hi");

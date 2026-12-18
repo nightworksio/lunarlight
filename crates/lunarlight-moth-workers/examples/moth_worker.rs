@@ -7,13 +7,14 @@
 //! Object, a room of sockets and streams held there, a private room whose
 //! socket and stream open to a bearer token alone, a session kept in D1, and its
 //! health: liveness, readiness over D1, and doctor's report past an
-//! operator's bearer token; and a counter of its own, written to an
-//! Analytics Engine dataset once each request is answered.
+//! operator's bearer token; a counter of its own, written to an Analytics
+//! Engine dataset once each request is answered; and how its glue shows
+//! itself, none of it with a binding.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     use std::error::Error;
-    use std::sync::Arc;
+    use std::sync::{Arc, OnceLock};
     use std::time::{Duration, UNIX_EPOCH};
 
     use http::StatusCode;
@@ -60,8 +61,10 @@ mod worker {
     /// What the handlers use: the D1 database, the queue it sends to, the
     /// database of the Durable Object `kept`, the workflow of orders with
     /// the Workflow its instances run in, the files of an R2 bucket, and
-    /// the sessions it begins, kept in D1; and the counter of its requests
-    /// to `/counted`, whose points are written to Analytics Engine.
+    /// the sessions it begins, kept in D1; the counter of its requests to
+    /// `/counted`, whose points are written to Analytics Engine; and how
+    /// the Worker's `Env` and the `Worker` itself show themselves, which
+    /// is known once the Worker is built.
     struct Notes {
         db: Arc<D1>,
         files: R2Files,
@@ -73,6 +76,7 @@ mod worker {
         kv: SessionKv,
         counted: Counter,
         analytics: Analytics,
+        shown: Arc<OnceLock<String>>,
     }
 
     /// A word on a queue.
@@ -188,6 +192,13 @@ mod worker {
     async fn count(notes: Arc<Notes>) -> String {
         notes.counted.add(1, [("route", "/counted")]);
         format!("{:?}", notes.analytics)
+    }
+
+    /// How the Worker's glue shows itself, a line each: its `Env` and the
+    /// `Worker`, its queues and its workflows; none shows a binding.
+    async fn show(notes: Arc<Notes>) -> String {
+        let built = notes.shown.get().map_or("", String::as_str);
+        format!("{built}\n{:?}\n{:?}", notes.queues, notes.flows)
     }
 
     async fn hello() -> &'static str {
@@ -450,6 +461,12 @@ mod worker {
 
         fn said<'a>(&'a self, object: &'a Object, socket: Socket, said: Said) -> Handled<'a> {
             Box::pin(async move {
+                // A binary frame, or the text `shown`, is answered to its
+                // socket alone with how the three show themselves.
+                if matches!(said, Said::Bytes(_)) || said == Said::Text("shown".to_owned()) {
+                    let _sent = socket.send_text(&format!("{socket:?} {said:?} {object:?}"));
+                    return;
+                }
                 let Said::Text(text) = said else {
                     return;
                 };
@@ -551,6 +568,7 @@ mod worker {
         let orders_flow = Flow::new(WorkflowName::new("orders")?);
         let (bearers, sessions, kv) = signing(env, &db)?;
         let (counted, analytics) = metered(env)?;
+        let shown = Arc::new(OnceLock::new());
         let context = Notes {
             db: Arc::clone(&db),
             files: env.r2("FILES")?,
@@ -562,6 +580,7 @@ mod worker {
             kv: Arc::clone(&kv),
             counted,
             analytics: analytics.clone(),
+            shown: Arc::clone(&shown),
         };
         let made = laid_out(Arc::clone(&db));
         let worked = {
@@ -609,6 +628,7 @@ mod worker {
             .after(analytics)
             .get("/hello", hello)?
             .get("/counted", count)?
+            .get("/shown", show)?
             .get("/rooms/{room}/hello", room)?
             .post("/notes", note)?
             .get("/notes", notes)?
@@ -633,10 +653,13 @@ mod worker {
                 Undrawn,
             ))?
             .queue(Consumer::new(Queue::new(dead), buried, Undrawn))?;
-        Ok(Worker::new(app)
+        let served = Worker::new(app)
             .dead_letters("DEAD")
             .forward("HELD", room_of)
-            .connections(Rooms))
+            .connections(Rooms);
+        // Set once, as the Worker is built once each isolate.
+        let _set = shown.set(format!("{env:?}\n{served:?}"));
+        Ok(served)
     }
 
     serve!(build);
