@@ -284,6 +284,7 @@ mod sql_kv {
         let kv = SqlKv::new(&sql, "");
         assert_eq!(done(kv.list(&[])).unwrap(), []);
         assert_eq!(bound(&sql), [vec![text(""), text(""), text("\u{7f}")]]);
+        sql.finish().unwrap();
     }
 
     #[test]
@@ -316,6 +317,7 @@ mod sql_kv {
             assert_eq!(refused.failed(), FailedKind::Refused);
         }
         assert_eq!(sql.sent(), Vec::<Vec<Statement>>::new());
+        sql.finish().unwrap();
     }
 
     #[test]
@@ -341,6 +343,7 @@ mod sql_kv {
             done(kv.set_if(&key(), vec![], Some(stamp("9a8b.1")))).unwrap_err(),
             away
         );
+        replacing.finish().unwrap();
     }
 
     #[test]
@@ -382,5 +385,6 @@ mod sql_kv {
         let sql = ScriptedSql::new(Dialect::Sqlite);
         let shown = format!("{:?}", SqlKv::new(&sql, "sessions"));
         assert_eq!(shown, "SqlKv { store: \"sessions\", .. }");
+        sql.finish().unwrap();
     }
 }
