@@ -23,10 +23,11 @@ follows a marker naming the file it is taken from:
     <!-- from: crates/lunarlight-moth/src/lib.rs -->
 
 and its lines must be a run of that file's lines, compared without their
-indentation. In a Rust file a doc comment's `///` or `//!` is read past and
-a line rustdoc hides (`# …`) is left out, so a doctest is quoted as its page
-shows it. The file is a doctest, an example or a test that CI runs, so the
-page shows what is run. A marker is allowed on any page.
+indentation. In a Rust file a doc comment's `///` or `//!` may be read past
+and a line rustdoc hides (`# …`) is left out, so a doctest is quoted as its
+page shows it, and a comment in code as it is written. The file is a
+doctest, an example or a test that CI runs, so the page shows what is run.
+A marker is allowed on any page.
 
 It prints each finding as `path:line: what` and exits 1, or exits 0."""
 import pathlib
@@ -159,30 +160,30 @@ def link_findings(page: pathlib.Path, root: pathlib.Path = ROOT) -> list[str]:
     return findings
 
 
-def normal(line: str, rust: bool) -> str | None:
-    """A source line as an example is compared with it: without its
-    indentation and, in Rust, without a doc comment's mark. None where
-    rustdoc hides it."""
+def normal(line: str, rust: bool) -> set[str] | None:
+    """The ways a source line may be quoted, each without its indentation:
+    as it is, and in Rust also as the doc comment's text, without its
+    `///` or `//!`. None where rustdoc hides it."""
     text = line.strip()
     if rust:
         for mark in ("//!", "///"):
             if text.startswith(mark):
-                text = text[len(mark):]
-                text = text[1:] if text.startswith(" ") else text
-                if text == "#" or text.startswith("# "):
+                inner = text[len(mark):]
+                inner = inner[1:] if inner.startswith(" ") else inner
+                if inner == "#" or inner.startswith("# "):
                     return None
-                return text.strip()
-    return text
+                return {text, inner.strip()}
+    return {text}
 
 
-def source_lines(path: pathlib.Path) -> list[str]:
-    """The lines of `path` as an example is compared with them."""
+def source_lines(path: pathlib.Path) -> list[set[str]]:
+    """The lines of `path`, each as the ways it may be quoted."""
     rust = path.suffix == ".rs"
     read = (normal(line, rust) for line in path.read_text().splitlines())
     return [line for line in read if line is not None]
 
 
-def holds(block: list[str], source: list[str]) -> bool:
+def holds(block: list[str], source: list[set[str]]) -> bool:
     """Whether the lines of `block` are a run of the lines of `source`."""
     wanted = [line.strip() for line in block]
     while wanted and not wanted[-1]:
@@ -190,7 +191,8 @@ def holds(block: list[str], source: list[str]) -> bool:
     if not wanted:
         return False
     width = len(wanted)
-    return any(source[start:start + width] == wanted for start in range(len(source) - width + 1))
+    return any(all(line in source[start + at] for at, line in enumerate(wanted))
+               for start in range(len(source) - width + 1))
 
 
 def blocks(text: str) -> list[tuple[int, str, list[str], str | None]]:

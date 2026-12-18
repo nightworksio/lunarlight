@@ -93,6 +93,11 @@ class Examples(unittest.TestCase):
                 "let thing = Thing::new();\nassert_eq!(thing.answer(), 42);\n```\n")
         self.assertEqual(found({".docs/components/acme.md": page, "crates/acme/src/lib.rs": DOCTEST}), [])
 
+    def test_a_comment_in_rust_code_is_quoted_as_it_is_written(self):
+        source = "/// A helper.\nfn helper() {}\n"
+        page = "<!-- from: a.rs -->\n```rust\n/// A helper.\nfn helper() {}\n```\n"
+        self.assertEqual(found({".docs/moth/a.md": page, "a.rs": source}), [])
+
     def test_indentation_is_not_compared(self):
         source = "class T {\n    public function test(): void {\n        $a = new A();\n        $a->go();\n    }\n}\n"
         page = "<!-- from: tests/T.php -->\n```php\n$a = new A();\n$a->go();\n```\n"
