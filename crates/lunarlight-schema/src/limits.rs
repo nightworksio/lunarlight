@@ -74,11 +74,7 @@ impl Limits {
     /// never deeper than [`Limits::MOST_DEPTH`].
     #[must_use]
     pub const fn depth(mut self, depth: usize) -> Self {
-        self.depth = if depth < Self::MOST_DEPTH {
-            depth
-        } else {
-            Self::MOST_DEPTH
-        };
+        self.depth = Self::stacked(depth);
         self
     }
 
@@ -108,12 +104,17 @@ impl Limits {
     /// other, and never more than [`Limits::MOST_DEPTH`].
     #[must_use]
     pub const fn nesting(mut self, nesting: usize) -> Self {
-        self.nesting = if nesting < Self::MOST_DEPTH {
-            nesting
-        } else {
-            Self::MOST_DEPTH
-        };
+        self.nesting = Self::stacked(nesting);
         self
+    }
+
+    /// `levels`, or [`Limits::MOST_DEPTH`] where it is more: as deep as
+    /// the stack lets a schema be read or a value be checked.
+    const fn stacked(levels: usize) -> usize {
+        match levels {
+            ..=Self::MOST_DEPTH => levels,
+            _ => Self::MOST_DEPTH,
+        }
     }
 
     /// The same limits, doing at most `work` work in one check.
