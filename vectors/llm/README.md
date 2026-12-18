@@ -61,9 +61,10 @@ A case's kind is told by its first directory:
   goes in alone, in place of the provider's own way. A model a host runs
   is `unsupported` with a key.
 - `chat_format`: how a chat server or Workers AI holds the answer to the
-  schema: `json_schema`, the default, the schema under its name;
-  `schema_alone`, the schema alone in `json_schema`, as Workers AI's JSON
-  Mode shows it; `json_object`; or `told`.
+  schema: `json_schema`, a chat server's default, the schema under its
+  name; `schema_alone`, Workers AI's default, the schema alone in
+  `json_schema`, as Workers AI's JSON Mode writes it; `json_object`; or
+  `told`.
 - `schema_told`: what a model is told before the schema, in place of the
   default, `Answer with one JSON value, and nothing else, that meets this
   JSON Schema:`. The schema follows it on a line of its own, as RFC 8785

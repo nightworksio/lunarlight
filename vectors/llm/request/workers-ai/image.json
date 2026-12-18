@@ -82,40 +82,36 @@
         "response_format": {
           "type": "json_schema",
           "json_schema": {
-            "name": "answer",
-            "strict": true,
-            "schema": {
-              "type": "object",
-              "properties": {
-                "priority": {
-                  "type": "string",
-                  "enum": [
-                    "high",
-                    "normal",
-                    "low"
-                  ],
-                  "description": "How soon it is looked at."
-                },
-                "labels": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "duplicate_of": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
+            "type": "object",
+            "properties": {
+              "priority": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "normal",
+                  "low"
+                ],
+                "description": "How soon it is looked at."
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
                 }
               },
-              "required": [
-                "priority",
-                "labels",
-                "duplicate_of"
-              ],
-              "additionalProperties": false
-            }
+              "duplicate_of": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "priority",
+              "labels",
+              "duplicate_of"
+            ],
+            "additionalProperties": false
           }
         }
       }

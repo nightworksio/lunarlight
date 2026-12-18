@@ -3,7 +3,6 @@
   "case": "request/workers-ai/turns",
   "input": {
     "provider": "workers-ai",
-    "chat_format": "schema_alone",
     "ask": {
       "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       "system": "Triage the issue the user sends.",
