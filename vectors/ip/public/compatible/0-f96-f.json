@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/compatible/0-f96-f",
+  "input": {
+    "address": "::f96:f"
+  },
+  "expect": {
+    "ok": false
+  }
+}
