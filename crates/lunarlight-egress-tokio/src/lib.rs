@@ -11,7 +11,8 @@
 //! `lunarlight_socket` `Dialer` and `WebSockets`, every connection it
 //! makes held to a [`Policy`]. The halves it is made of are here as well,
 //! for an application that looks names up its own way: [`Native`], which
-//! connects, and [`SystemResolver`].
+//! connects, and [`SystemResolver`]. [`Blocking`] is a WebSocket for a
+//! caller with no runtime of its own, each call blocking until it is done.
 //!
 //! What a connection made here keeps:
 //!
@@ -67,12 +68,14 @@
 //!   a secret in the clear unasked, unless the policy sends proxy
 //!   credentials in the clear: then it is told who asks in the clear.
 //! - **One wait.** The dial, the proxy, TLS and a WebSocket's handshake
-//!   are within the policy's `connect`, together. A read waits as long as
-//!   its caller does: every read is cancel-safe, and a protocol races it
-//!   against its own clock.
+//!   are within the policy's `connect`, together, and a [`Blocking`]
+//!   socket holds the lookup of its name to it as well. A read waits as
+//!   long as its caller does: every read is cancel-safe, and a protocol
+//!   races it against its own clock.
 
 #![forbid(unsafe_code)]
 
+mod blocking;
 mod native;
 mod race;
 mod socket;
@@ -81,6 +84,7 @@ mod wire;
 
 use lunarlight_egress::{Egress, Policy};
 
+pub use blocking::Blocking;
 pub use lunarlight_native::{BuildError, SystemResolver};
 pub use native::Native;
 

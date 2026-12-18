@@ -2,6 +2,8 @@
 //! adapter keeps, and what this one keeps of a policy beside them.
 
 #[cfg(test)]
+mod blocking;
+#[cfg(test)]
 mod peer;
 #[cfg(test)]
 mod policy;

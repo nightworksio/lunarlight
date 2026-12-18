@@ -32,7 +32,8 @@ lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
 # The hash a server answers a WebSocket's key with (RFC 6455 §4.2.2).
 sha1.workspace = true
-tokio = { workspace = true, features = ["io-util", "net", "time"] }
+# `rt` is the runtime a `Blocking` socket owns.
+tokio = { workspace = true, features = ["io-util", "net", "rt", "time"] }
 tokio-rustls.workspace = true
 zeroize.workspace = true
 
