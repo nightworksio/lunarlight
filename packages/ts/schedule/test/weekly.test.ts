@@ -82,6 +82,8 @@ describe('Days', () => {
         expect(weekend.isEmpty()).toBe(false);
         expect(Days.NONE.isEmpty()).toBe(true);
         expect(Days.of([])).toEqual(Days.NONE);
+        // A day given twice is among them once, not taken back out.
+        expect(Days.of([1, 1])).toEqual(Days.of([1]));
     });
 
     test.each([-1, 7, 0.5, Number.NaN])('%d is no day of the week', (day) => {
