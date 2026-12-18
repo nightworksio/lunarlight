@@ -42,8 +42,8 @@ mod worker {
         WorkersQueues, WorkersWorkflows, serve,
     };
     use lunarlight_moth_workflow::{
-        self as workflow, AppWorkflows, Attempt, Flow, InstanceId, Started, Steps, Stop, Workflow,
-        WorkflowName, Workflows,
+        self as workflow, AppWorkflows, Attempt, Flow, InstanceId, Started, Status, Steps, Stop,
+        Workflow, WorkflowName, Workflows,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -115,18 +115,24 @@ mod worker {
             .map(drop)
     }
 
+    /// The bytes of the value of the charge of a `huge` order: past the
+    /// MiB the platform records of a step's value.
+    const HUGE: usize = 3 << 20;
+
     /// The workflow of an order of `word`: its charge, which is busy at its
-    /// first try and done at its second, or refused for good where the
-    /// word is `never`; a second's cool-off; and its word written down
-    /// with the try its charge took.
+    /// first try and done at its second, refused for good where the word
+    /// is `never`, or answers more than the platform records of a step
+    /// where it is `huge`; three seconds' cool-off; and its word written
+    /// down with the try its charge took and the key of its shipping's try.
     fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, workflow::Doubled> {
         let body = move |steps: Steps, word: String| {
             let db = Arc::clone(&db);
             async move {
-                let refused = word == "never";
+                let (refused, huge) = (word == "never", word == "huge");
                 let charge = move |attempt: Attempt| async move {
                     match attempt.number() {
                         _ if refused => Err(workflow::Failure::never("the card was refused")),
+                        _ if huge => Ok("x".repeat(HUGE)),
                         1 => Err(workflow::Failure::after("busy", Duration::from_secs(1))),
                         took => Ok(took.to_string()),
                     }
@@ -134,9 +140,10 @@ mod worker {
                 let took: String = steps
                     .run("charge", workflow::Tries::STANDARD, charge)
                     .await?;
-                steps.sleep("cool off", Duration::from_secs(1)).await?;
-                let ship = move |_: Attempt| {
-                    let (db, said) = (Arc::clone(&db), format!("{word}:{took}"));
+                steps.sleep("cool off", Duration::from_secs(3)).await?;
+                let ship = move |attempt: Attempt| {
+                    let db = Arc::clone(&db);
+                    let said = format!("{word}:{took}:{}", attempt.key());
                     async move {
                         let insert = "INSERT INTO flowed (said) VALUES (?1)";
                         let statement = Statement::change(insert, vec![Value::Text(said)]);
@@ -173,13 +180,16 @@ mod worker {
         }
     }
 
-    /// Where an order stands, by the name of its status.
+    /// Where an order stands, by the name of its status, and why where it
+    /// failed.
     async fn ordered(notes: Arc<Notes>, path: Path) -> Result<String, StatusCode> {
         let id = instance(&path)?;
         let status = notes.orders.status(&notes.flows, &id).await;
         let status = status.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        let status = status.ok_or(StatusCode::NOT_FOUND)?;
-        Ok(status.name().to_owned())
+        match status.ok_or(StatusCode::NOT_FOUND)? {
+            Status::Failed(why) => Ok(format!("failed: {why}")),
+            status => Ok(status.name().to_owned()),
+        }
     }
 
     async fn flowed(notes: Arc<Notes>) -> Result<String, StatusCode> {

@@ -79,24 +79,21 @@ try {
       server.close(() => resolve(port));
     });
   });
+  // The Analytics Engine dataset of the tests, which takes the one data point
+  // the counter writes and throws at any other, as the runtime throws at a
+  // point it does not keep: Miniflare's own takes every point and keeps none.
+  const point = JSON.stringify({ indexes: ["notes.counted"], blobs: ["route=/counted"], doubles: [1] });
+  const dataset = `export default function () {
+  return {
+    writeDataPoint(point) {
+      const written = JSON.stringify(point);
+      if (written !== ${JSON.stringify(point)}) throw new Error("no data point of the counter's: " + written);
+    },
+  };
+}`;
   const worker = new Miniflare({
     host: "127.0.0.1",
     port,
-    bindings: { PORT: String(port), TOKEN_KEY: tokenKey, SESSION_SECONDS: String(sessionSeconds) },
-    modules: [
-      { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
-      { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
-      { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
-      ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
-    ],
-    d1Databases: ["DB"],
-    analyticsEngineDatasets: { METRICS: { dataset: "metrics" } },
-    r2Buckets: ["FILES"],
-    durableObjects: { HELD: { className: "Held", useSQLite: true } },
-    workflows: { FLOWS: { name: "flows", className: "Flow" } },
-    queueProducers: { WORK: { queueName: "work" }, DEAD: { queueName: "dead" } },
-    queueConsumers: { work: { maxBatchTimeout: 1, maxRetries: 5 }, dead: { maxBatchTimeout: 1 } },
-    compatibilityDate: "2026-07-01",
     unsafeTriggerHandlers: true,
     cf: false,
     // What the Worker writes to its console goes to the standard error, so
@@ -108,6 +105,27 @@ try {
     handleStructuredLogs({ level, message }) {
       process.stderr.write(`${level} ${message}\n`);
     },
+    workers: [
+      {
+        name: "app",
+        bindings: { PORT: String(port), TOKEN_KEY: tokenKey, SESSION_SECONDS: String(sessionSeconds) },
+        modules: [
+          { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
+          { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
+          { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
+          ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
+        ],
+        d1Databases: ["DB"],
+        wrappedBindings: { METRICS: "metrics" },
+        r2Buckets: ["FILES"],
+        durableObjects: { HELD: { className: "Held", useSQLite: true } },
+        workflows: { FLOWS: { name: "flows", className: "Flow" } },
+        queueProducers: { WORK: { queueName: "work" }, DEAD: { queueName: "dead" } },
+        queueConsumers: { work: { maxBatchTimeout: 1, maxRetries: 5 }, dead: { maxBatchTimeout: 1 } },
+        compatibilityDate: "2026-07-01",
+      },
+      { name: "metrics", modules: true, script: dataset },
+    ],
   });
   const ask = (path, init) => worker.dispatchFetch(`http://127.0.0.1:${port}${path}`, init);
   try {
@@ -239,31 +257,43 @@ try {
     check(`the messages are done, tried again and set aside, not ${JSON.stringify(queued)}`, queued === "again:2,dead:never,done:1");
 
     // A workflow: an order whose charge is busy at its first try and done at
-    // its second, a second later, and which cools off a second before it is
-    // shipped; one whose charge is refused for good; and the first started
-    // again under its id, once the platform holds it.
+    // its second, a second later, and which cools off three seconds before it
+    // is shipped, under the key of its shipping's try; one whose charge is
+    // refused for good; one whose charge answers more than the platform
+    // records, which the platform tries once and fails with its own error;
+    // and the first started again under its id, once the platform holds it.
     const order = async (id, word, status) => {
       answer = await ask(`/flows/${id}`, { method: "POST", body: word });
       check(`the order ${id} of ${word} is answered ${status}, not ${answer.status}`, answer.status === status);
       await answer.arrayBuffer();
     };
+    const ordered = Date.now();
     await order("o-1", "milk", 201);
     await order("o-2", "never", 201);
-    const settled = async (id) => {
+    await order("o-4", "huge", 201);
+    const settled = async (id, tries = 60) => {
       let status = "";
-      for (let tries = 0; tries < 60 && status !== "done" && status !== "failed"; tries += 1) {
+      for (let tried = 0; tried < tries && status !== "done" && !status.startsWith("failed"); tried += 1) {
         await sleep(500);
         status = await (await ask(`/flows/${id}`)).text();
       }
       return status;
     };
     const done = await settled("o-1");
+    const took = Date.now() - ordered;
     check(`the order comes to its end, not ${JSON.stringify(done)}`, done === "done");
+    check(`the order cools off three seconds at least, not ${took} ms in all`, took >= 3000);
     const refused = await settled("o-2");
-    check(`the order whose charge is refused fails, not ${JSON.stringify(refused)}`, refused === "failed");
+    check(`the order whose charge is refused fails, not ${JSON.stringify(refused)}`, refused === "failed: lunarlight-moth-workers: the run stopped, failed: the step `charge` failed: the card was refused");
+    const huge = await settled("o-4", 10);
+    check(`the order whose charge the platform does not record fails at its first try, not ${JSON.stringify(huge)}`, huge === "failed: Step charge-1/1-1 output is too large. Maximum allowed size is 1MiB.");
     await order("o-1", "eggs", 200);
     answer = await ask("/flowed");
-    check("the order was shipped once, its charge done at its second try, of its first word", (await answer.text()) === "milk:2");
+    const flowed = await answer.text();
+    check(
+      `the order was shipped once, its charge done at its second try, of its first word, not ${JSON.stringify(flowed)}`,
+      /^milk:2:orders\/o-1\/[0-9]{13}\/ship-1\/1$/.test(flowed),
+    );
     answer = await ask("/flows/o-3");
     check("an order never started is not found", answer.status === 404);
     await answer.arrayBuffer();
