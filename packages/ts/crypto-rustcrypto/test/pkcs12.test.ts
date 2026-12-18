@@ -13,6 +13,7 @@ import {
     bundled,
 } from '../src/index.ts';
 import { macKeyOf } from '../src/pkcs12.ts';
+import { handed, wiped } from './handed.ts';
 
 const { OCTET_STRING, Reader, SEQUENCE, explicit, whole } = der;
 
@@ -136,6 +137,30 @@ test('a bundle holds the key under its password, named as the key is', async () 
         await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, key, encrypted),
     );
     expect(opened).toEqual(PKCS8);
+});
+
+test('the keys a bundle is encrypted under are wiped once it is written, and none can be exported', async () => {
+    const password = Secret.of('hunter2 é');
+    const seen = await handed(() => bundled(CERTIFICATE, KEY, { password }, counting()));
+    // The key, which its public half is worked out from; the certificate's PBKDF2 and AES-CBC, the
+    // key's, then the MAC's HMAC.
+    const derived = [
+        ['raw', 'PBKDF2', false, true],
+        ['raw', 'AES-CBC', false, true],
+    ];
+    expect(
+        seen.imported.map(({ format, algorithm, extractable, bytes }) => [
+            format,
+            algorithm,
+            extractable,
+            wiped(bytes),
+        ]),
+    ).toEqual([
+        ['pkcs8', 'Ed25519', true, true],
+        ...derived,
+        ...derived,
+        ['raw', 'HMAC', false, true],
+    ]);
 });
 
 test('what a bundle cannot hold is refused in its order', async () => {

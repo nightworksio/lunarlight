@@ -221,13 +221,10 @@ function bmp(name: string): Bytes {
 
 /** `text` as UTF-16, big-endian: a character past the first plane in two units, as OpenSSL writes a password. */
 function utf16(text: string): Bytes {
-    const written = new Uint8Array(text.length * 2);
-    for (let at = 0; at < text.length; at += 1) {
-        const unit = text.charCodeAt(at);
-        written[2 * at] = unit >> 8;
-        written[2 * at + 1] = unit & 0xff;
-    }
-    return written;
+    return Uint8Array.from({ length: text.length * 2 }, (_, at) => {
+        const unit = text.charCodeAt(at >> 1);
+        return at % 2 === 0 ? unit >> 8 : unit & 0xff;
+    });
 }
 
 /** `iterations` as a DER `INTEGER`. */
@@ -313,18 +310,18 @@ async function shrouded(
  * SHA-256: the hash of a block of the identifier 3, the salt and the password as a `BMPString`
  * ending in two zero bytes, each repeated to a whole number of blocks, hashed again `iterations`
  * less one times. A key of SHA-256's length takes one hash, so the derivation's later rounds are
- * never reached. Exported for the tests, which hold it to OpenSSL's.
+ * never reached. Every copy it writes of the password, and every key but the last, is wiped once
+ * it is hashed. Exported for the tests, which hold it to OpenSSL's.
  */
 export function macKeyOf(password: string, salt: Bytes, iterations: number): Bytes {
-    const unicode = joined([utf16(password), new Uint8Array(2)]);
-    const input = joined([
-        new Uint8Array(SHA256_BLOCK).fill(MAC_KEY),
-        filled(salt),
-        filled(unicode),
-    ]);
-    unicode.fill(0);
+    const written = utf16(password);
+    const unicode = joined([written, new Uint8Array(2)]);
+    const parts = [new Uint8Array(SHA256_BLOCK).fill(MAC_KEY), filled(salt), filled(unicode)];
+    const input = joined(parts);
     let key = sha256(input);
-    input.fill(0);
+    for (const copy of [written, unicode, ...parts, input]) {
+        copy.fill(0);
+    }
     for (let round = 1; round < iterations; round += 1) {
         const again = sha256(key);
         key.fill(0);

@@ -220,6 +220,13 @@ describe('the ports', () => {
             'APP_KEY',
             'no public key of the key APP_KEY, an Ed25519 key, is given here',
         ]);
+        // A runtime that carries the kind and refuses the bytes refuses the key.
+        const refusing = vi
+            .spyOn(crypto.subtle, 'importKey')
+            .mockRejectedValueOnce(new DOMException('no such key', 'DataError'));
+        const refused = await publicOf(ed).catch((error: unknown) => error);
+        refusing.mockRestore();
+        expect((refused as CryptoError).kind).toBe('refused');
         await expect(publicOf(ed)).resolves.toBeDefined();
     });
 

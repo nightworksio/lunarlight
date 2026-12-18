@@ -40,14 +40,19 @@ describe('Ed25519', () => {
         expect(new Uint8Array(given)).toEqual(decoded(PKCS8));
     });
 
-    test('the seed, and the PKCS#8 it is written into, are wiped once it has signed', async () => {
+    test('the key as it was read, the seed, and the PKCS#8 it is written into, are wiped once it has signed', async () => {
         const importKey = vi.spyOn(crypto.subtle, 'importKey');
         const key = PrivateKey.fromPkcs8(SecretBytes.of(decoded(PKCS8)));
+        const read = vi.spyOn(PrivateKey.prototype, 'exposePkcs8');
         const exposed = vi.spyOn(Ed25519Pkcs8.prototype, 'exposeSeed');
         expect(await ed25519Signed(key, new TextEncoder().encode('the message'))).toHaveLength(64);
         const written = importKey.mock.calls.map(([, data]) => new Uint8Array(data as Bytes));
         importKey.mockRestore();
         expect(written).toEqual([new Uint8Array(decoded(PKCS8).length)]);
+        expect(read.mock.results.map(({ value }) => value as unknown)).toEqual([
+            new Uint8Array(decoded(PKCS8).length),
+        ]);
+        read.mockRestore();
         expect(exposed.mock.results.map(({ value }) => value as unknown)).toEqual([
             new Uint8Array(32),
         ]);
