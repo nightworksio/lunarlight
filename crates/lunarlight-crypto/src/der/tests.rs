@@ -114,6 +114,11 @@ fn every_second_spelling_of_an_element_is_refused() {
     ] {
         assert_eq!(Reader::new(der).any(), None, "{der:02x?}");
     }
+    // A length in more bytes than are read, whose bytes past a `usize`
+    // would leave a length that fits.
+    let mut long = vec![0x04, 0x89, 0x01, 0, 0, 0, 0, 0, 0, 0, 0x80];
+    long.extend([0; 0x80]);
+    assert_eq!(Reader::new(&long).any(), None);
 }
 
 #[test]
