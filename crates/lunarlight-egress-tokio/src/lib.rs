@@ -68,10 +68,10 @@
 //!   a secret in the clear unasked, unless the policy sends proxy
 //!   credentials in the clear: then it is told who asks in the clear.
 //! - **One wait.** The dial, the proxy, TLS and a WebSocket's handshake
-//!   are within the policy's `connect`, together, and a [`Blocking`]
-//!   socket holds the lookup of its name to it as well. A read waits as
-//!   long as its caller does: every read is cancel-safe, and a protocol
-//!   races it against its own clock.
+//!   are within the policy's `connect`, together, and `client`'s holds
+//!   the lookup of the name within it as well, on [`SystemResolver`]'s
+//!   timer. A read waits as long as its caller does: every read is
+//!   cancel-safe, and a protocol races it against its own clock.
 
 #![forbid(unsafe_code)]
 

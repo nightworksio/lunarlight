@@ -23,10 +23,10 @@ use tokio::runtime::Runtime;
 /// A WebSocket each of whose calls blocks until it is done: text and
 /// binary messages both ways, pings, and a close with a code.
 ///
-/// Opening is held to the policy's `connect`, once over all of it: the
-/// lookup of its name, the dial, a proxy, TLS and the handshake. A send, a
-/// ping and a close are held to its `idle`, and a receive waits as long as
-/// its caller says. It shows its URL withheld whole: a token may be in
+/// Opening is held to the policy's `connect` by the sockets it is opened
+/// by, as `client`'s are, once over the lookup of its name and all that
+/// follows. A send, a ping and a close are held to its `idle`, and a
+/// receive waits as long as its caller says. It shows its URL withheld whole: a token may be in
 /// its query as plain text as well as in a secret.
 pub struct Blocking {
     // Let go of before the runtime it is registered with.
@@ -37,13 +37,15 @@ pub struct Blocking {
 }
 
 impl Blocking {
-    /// The socket `handshake` asks for, opened by `sockets` within
-    /// `policy`'s `connect` and then held to its `idle`.
+    /// The socket `handshake` asks for, opened by `sockets`, which hold its
+    /// opening to their policy's `connect`, and then held to `policy`'s
+    /// `idle`.
     ///
     /// # Errors
     ///
-    /// What `sockets` refused it with, or `TimedOut` where it did not
-    /// open in time.
+    /// What `sockets` refused it with, `TimedOut` where it did not open in
+    /// time among them, or `Unconnected` where no runtime could be started
+    /// for it.
     pub fn open<W: WebSockets>(
         sockets: &W,
         handshake: Handshake,
@@ -55,19 +57,11 @@ impl Blocking {
             &url,
             "no runtime could be started for it",
         );
-        let runtime = Background::started().or(Err(unstarted))?;
+        let runtime = Background::started();
         // Made inside the runtime, where a timer an adapter starts at once is
         // registered.
-        let opened = runtime.within(policy.connect.get(), async {
-            sockets.open(handshake).await
-        });
-        let socket = opened.unwrap_or_else(|| {
-            Err(HttpError::new(
-                UnansweredKind::TimedOut,
-                &url,
-                "it did not open in time",
-            ))
-        })?;
+        let opened = runtime.run(async { sockets.open(handshake).await });
+        let socket = opened.unwrap_or(Err(unstarted))?;
         Ok(Self {
             socket,
             runtime,
@@ -158,27 +152,33 @@ impl fmt::Debug for Blocking {
     }
 }
 
-/// A runtime of one thread, shut down without waiting for the blocking
-/// tasks it started when it is let go of.
+/// A runtime of one thread, or none where it could not be started, shut
+/// down without waiting for the blocking tasks it started when it is let
+/// go of.
 struct Background(Option<Runtime>);
 
 impl Background {
     /// A runtime on the caller's thread, with its clock and its I/O.
-    fn started() -> std::io::Result<Self> {
+    fn started() -> Self {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_io()
             .enable_time()
-            .build()?;
-        Ok(Self(Some(runtime)))
+            .build();
+        Self(runtime.ok())
     }
 
-    /// What `future` came to within `wait`, driven to its end, or nothing
-    /// where the time passed first. A timer is registered with the runtime
-    /// it is made in, so the timeout is made inside this one.
+    /// What `future` came to, driven to its end, or nothing where there is
+    /// no runtime.
+    fn run<F: Future>(&self, future: F) -> Option<F::Output> {
+        self.0.as_ref().map(|runtime| runtime.block_on(future))
+    }
+
+    /// What `future` came to within `wait`, or nothing where the time
+    /// passed first. A timer is registered with the runtime it is made in,
+    /// so the timeout is made inside this one.
     fn within<F: Future>(&self, wait: Duration, future: F) -> Option<F::Output> {
-        self.0.as_ref().and_then(|runtime| {
-            runtime.block_on(async { tokio::time::timeout(wait, future).await.ok() })
-        })
+        let waited = self.run(async { tokio::time::timeout(wait, future).await.ok() });
+        waited.flatten()
     }
 }
 
