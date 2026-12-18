@@ -6,8 +6,8 @@ gets them without knowing which client sends.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
-| [`egress`](#egress) | the policy every outbound request and connection must pass | yes | | |
-| [`egress-*` adapters](#the-adapters) | the policy carried out by a real client | yes | | |
+| [`egress`](#egress) | the policy every outbound request and connection must pass | yes | yes | |
+| [`egress-*` adapters](#the-adapters) | the policy carried out by a real client | yes | `egress-tokio`'s WebSocket | |
 | [`pace`](#pace) | rate, budget, retries and a breaker | yes | | yes |
 | [`native`](#native) | what the native adapters share: TLS roots, name lookup | yes | | |
 
@@ -100,6 +100,43 @@ the same checks as a request. See the
 
 Every adapter runs the same conformance suite from `lunarlight-testkit`,
 so a refusal is the same on every host.
+
+## In PHP
+
+The extension carries the policy as `Lunarlight\Egress\Policy`, and a
+WebSocket opened through it and `egress-tokio`, which blocks as PHP
+waits. The standard policy is the internet alone, directly:
+
+<!-- from: bindings/php/tests/EgressClassesTest.php -->
+
+```php
+$policy = new Policy();
+
+self::assertSame([Outward::Only, 10_000, 30_000, null], [
+    $policy->outward,
+    $policy->connect,
+    $policy->idle,
+    $policy->pins,
+]);
+```
+
+A socket opens to a `Handshake` under a policy, here one that lets a test
+reach its own server on loopback:
+
+<!-- from: bindings/php/tests/EgressWebSocketTest.php -->
+
+```php
+$handshake = new Handshake($server->url('/live'));
+$policy = new Policy()->outward(Outward::InternalAllowed)->idle(30_000);
+$socket = WebSocket::open($handshake, $policy);
+```
+
+An internal address is refused before anything is dialled, as an
+`HttpError` whose `unanswered` is `Refused`.
+[WebSockets in PHP](../guides/websockets-in-php.md) shows sending,
+receiving, timeouts and what is refused, and
+[ADR-0013](../adr/0013-a-blocking-websocket-in-the-extension.md) says
+why the extension blocks.
 
 ## `pace`
 

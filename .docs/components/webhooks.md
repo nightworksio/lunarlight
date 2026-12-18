@@ -116,8 +116,9 @@ Limits and errors: `Scheme::tolerance` narrows the signed time's window
 within `MOST_TOLERANCE` (1200 s), and `Scheme::most_signatures` the
 signatures read within `MOST_SIGNATURES` (16). Each `Refused` is a kind:
 `missing`, `malformed`, `wrong_signature`, `outside_tolerance`,
-`replayed` and the rest. See the
-[crate README](../../crates/lunarlight-webhook/README.md),
+`replayed` and the rest.
+
+See the [crate README](../../crates/lunarlight-webhook/README.md),
 [how each vendor proves a delivery](../webhook-vendors.md),
 [the spec](../spec/l2.md) and [`vectors/webhook`](../../vectors/webhook).
 

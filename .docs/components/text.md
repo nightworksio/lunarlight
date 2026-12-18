@@ -116,8 +116,9 @@ expect(formatted.toString()).toBe(`Hi ${FSI}Ana${PDI} ${FSI}{$gone}${PDI}`);
 Also here: `PluralRules` with CLDR's samples, gettext's `Plural-Forms`
 read and mapped to CLDR's categories, and, in Rust alone, the
 placeholders of `printf`, Python, Android, Apple, i18next and others
-compared. See the
-[crate README](../../crates/lunarlight-messageformat/README.md),
+compared.
+
+See the [crate README](../../crates/lunarlight-messageformat/README.md),
 [the spec](../spec/l2-text.md) and
 [`vectors/messageformat`](../../vectors/messageformat).
 

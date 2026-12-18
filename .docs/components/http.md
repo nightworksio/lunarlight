@@ -10,7 +10,7 @@ place a credential hides held as a secret.
 | [`ip`](#ip) | IP addresses and ranges, read and written one way | yes | yes | yes |
 | [`idna`](#idna) | a domain name in any script, as IDNA reads it | yes | | |
 | [`sse`](#sse) | server-sent events, written and read in any chunks | yes | yes | yes |
-| [`socket`](#socket) | the ports a connection and a WebSocket are made through | yes | | |
+| [`socket`](#socket) | the ports a connection and a WebSocket are made through, and a WebSocket's values | yes | yes | yes |
 
 ## `http`
 
@@ -248,5 +248,43 @@ connection, a chat gateway's WebSocket kept open for days.
   WebSocket over bytes of its own.
 
 `lunarlight-egress-tokio` and `-workers` are its adapters, held to the
-egress policy. See the [crate README](../../crates/lunarlight-socket/README.md),
+egress policy.
+
+PHP and TypeScript carry its values: a `Handshake`, a `Dial`, a `Place`
+and the frames. A handshake's URL and headers are secrets, and a dump
+shows neither:
+
+<!-- from: bindings/php/tests/SocketClassesTest.php -->
+
+```php
+$handshake = new Handshake(new Secret('wss://example.com/live?ticket=t'))
+    ->header('X-Client', 'a')
+    ->header('Authorization', new Secret('Bearer t'))
+    ->protocol('v1')
+    ->protocol('v2')
+    ->atMost(1_024)
+    ->cleartextAllowed();
+```
+
+In TypeScript a server that frames its own bytes, or a test, reads
+frames fed in any pieces:
+
+<!-- from: packages/ts/socket/test/socket.test.ts -->
+
+```ts
+const frames = Frames.fromClient();
+const arrived: Arrived[] = [];
+const written =
+    frame('binary', new Uint8Array(70_000), Uint8Array.of(9, 8, 7, 6)) ?? new Uint8Array(0);
+frames.feed(written.subarray(0, 100), arrived);
+frames.feed(written.subarray(100), arrived);
+expect(arrived).toEqual([{ kind: 'binary', bytes: new Uint8Array(70_000) }]);
+```
+
+The TypeScript package opens no connection: a Worker's `WebSocket` is the
+host's. PHP opens one with `Lunarlight\Egress\WebSocket`, through the
+egress policy: [the egress page](egress.md#in-php) and
+[WebSockets in PHP](../guides/websockets-in-php.md).
+
+See the [crate README](../../crates/lunarlight-socket/README.md),
 [the spec](../spec/l1.md) and [`vectors/socket`](../../vectors/socket).

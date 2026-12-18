@@ -70,7 +70,9 @@ expect(exposedBody(request)).toBe('client_id=1406020730&scope=example_scope');
 The grants: client credentials, refresh, a JWT as the grant (RFC 7523),
 token exchange (RFC 8693), the authorization code with PKCE, and the
 device code. A client proves itself with a secret in Basic or the body,
-or with a signed JWT. Revocation (RFC 7009) is here too. Moth's [sign-in](../moth/auth.md) is built on it. See the
+or with a signed JWT. Revocation (RFC 7009) is here too.
+
+Moth's [sign-in](../moth/auth.md) is built on it. See the
 [crate README](../../crates/lunarlight-oauth/README.md),
 [the spec](../spec/l2-services.md) and [`vectors/oauth`](../../vectors/oauth).
 
