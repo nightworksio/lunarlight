@@ -258,7 +258,6 @@ fn described(hashing: password::Hashing) -> Result<ZBox<ZendHashTable>, PhpExcep
 #[php_class]
 #[php(name = "Lunarlight\\Crypto\\PasswordLimits")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[derive(Default)]
 pub struct PasswordLimits(password::Limits);
 
 #[php_impl]
