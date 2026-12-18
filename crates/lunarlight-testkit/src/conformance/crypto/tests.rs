@@ -49,7 +49,7 @@ enum Flaw {
     SealsInTheClear,
     /// It opens a sealed value with a byte after it.
     OpensLonger,
-    /// It opens a sealed value too short to be one as nothing.
+    /// It opens a sealed value a byte too short to be one as nothing.
     OpensTheCut,
     /// It refuses to open without naming the key.
     NamesNoKey,
@@ -236,7 +236,7 @@ impl Sealer for Flawed {
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        if self.is(Flaw::OpensTheCut) && sealed.len() < NONCE_LENGTH + TAG_LENGTH {
+        if self.is(Flaw::OpensTheCut) && sealed.len() == NONCE_LENGTH + TAG_LENGTH - 1 {
             return Ok(Secret::new(vec![]));
         }
         let sealing = if self.is(Flaw::IgnoresTheSealing) {
