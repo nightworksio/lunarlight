@@ -127,6 +127,16 @@ fn a_check_is_built_where_its_configuration_holds() {
         AndroidAttest::from_json(long.as_bytes()).map_err(|error| error.reason()),
         Err(Kind::Configuration)
     );
+    // A configuration of the most bytes is read, and one a byte longer is not.
+    let longest = format!(
+        "{json}{}",
+        " ".repeat(MOST_CONFIGURATION_BYTES - json.len())
+    );
+    assert!(AndroidAttest::from_json(longest.as_bytes()).is_ok());
+    assert_eq!(
+        AndroidAttest::from_json(format!("{longest} ").as_bytes()).map_err(|error| error.reason()),
+        Err(Kind::Configuration)
+    );
     assert_eq!(strict.roots(), [root()]);
     assert_eq!(strict.status_list(), Some(&listed));
     let built = |builder: AndroidAttestBuilder| builder.build().map_err(|error| error.reason());
@@ -255,4 +265,27 @@ fn an_app_named_by_a_key_is_read_whole() {
 /// The bytes `written` writes in hex, spaces passed over.
 fn hex(written: &str) -> Vec<u8> {
     crate::testing::hex(&written.replace(' ', ""))
+}
+
+#[test]
+fn a_chain_of_the_most_certificates_is_checked_and_one_longer_is_not_read() {
+    let check = |path: &str| {
+        let input = input(path);
+        AndroidAttest::from_json(input["configuration"].as_str().unwrap().as_bytes()).unwrap()
+    };
+    let most = "attestation/made/of-the-most-certificates";
+    assert_eq!(
+        attested(&check(most), most).map(|taken| taken.version()),
+        Ok(42)
+    );
+    let past = "attestation/made/past-the-most-certificates";
+    let refused = attested(&check(past), past).unwrap_err();
+    assert_eq!(refused.chain_error(), Some(ChainError::TooLong));
+    // The count comes before any certificate is read.
+    let unread = "attestation/made/past-the-most-certificates-none-der";
+    let refused = attested(&check(unread), unread).unwrap_err();
+    assert_eq!(refused.chain_error(), Some(ChainError::TooLong));
+    let read = "attestation/made/of-the-most-certificates-none-der";
+    let refused = attested(&check(read), read).unwrap_err();
+    assert_eq!(refused.reason(), Kind::Certificate);
 }

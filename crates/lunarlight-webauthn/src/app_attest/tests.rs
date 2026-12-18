@@ -312,6 +312,25 @@ fn a_check_is_built_where_its_configuration_holds() {
         AppAttest::from_json(long.as_bytes()).map_err(|error| error.reason()),
         Err(Kind::Configuration)
     );
+    // A configuration of the most bytes is read, and one a byte longer is not.
+    let json = r#"{"app_ids":["1234567890.com.example.myapp"]}"#;
+    let longest = format!(
+        "{json}{}",
+        " ".repeat(MOST_CONFIGURATION_BYTES - json.len())
+    );
+    assert!(AppAttest::from_json(longest.as_bytes()).is_ok());
+    assert_eq!(
+        AppAttest::from_json(format!("{longest} ").as_bytes()).map_err(|error| error.reason()),
+        Err(Kind::Configuration)
+    );
+    let both = AppAttest::from_json(
+        br#"{"app_ids":["1234567890.com.example.myapp"],"environments":["development","production"]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        both.environments(),
+        [Environment::Development, Environment::Production]
+    );
 }
 
 /// The certificate `written` writes in base64.

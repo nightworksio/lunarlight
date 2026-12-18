@@ -102,7 +102,9 @@
 //!   checked trusting such a phone, and one is checked without and
 //!   refused. `android-attest/attestation/made/` are chains made for these
 //!   vectors under a root of their own, each with the key's description,
-//!   and in it the root of trust, a case needs.
+//!   and in it the root of trust, a case needs; those of the most
+//!   certificates and one past it are under a second root of their own,
+//!   through as many authorities as each needs.
 //! - `app-attest/attestation/made/` and `app-attest/assertion/` are made
 //!   for these vectors: a chain under a root of their own, which each
 //!   configuration gives, and a key that signs each assertion.
