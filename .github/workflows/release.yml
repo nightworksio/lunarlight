@@ -69,6 +69,7 @@ jobs:
   # the ref its attestations name is the ref it built. A dispatch from
   # another ref stops here, before any job builds.
   ref:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
