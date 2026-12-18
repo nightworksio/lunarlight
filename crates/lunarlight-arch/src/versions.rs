@@ -6,8 +6,8 @@
 //! hand on is written by hand: the manifests of the other workspaces, the
 //! `package.json`, `composer.json` and `pyproject.toml` files, the constant
 //! a TypeScript, a Python or a Go package holds the engine's answer against, the
-//! version of the PHP extension a Composer package requires, whose stubs
-//! describe that release of it, and the version of a Python package of
+//! version of the PHP extension a Composer package requires, or resolves
+//! against as its platform's, whose stubs describe that release of it, and the version of a Python package of
 //! ours another one requires. A release that misses one of them turns that package's
 //! hand-off off, or has the stubs describe another extension than the one
 //! loaded, and nothing fails.
@@ -176,32 +176,51 @@ fn extension_built(text: &str) -> Option<String> {
     Some(name.to_owned())
 }
 
-/// Every version a `composer.json` requires of an extension in `built`, as
-/// `"ext-<name>": "1.2.3"` in its `require`, with the line each is on. A
-/// requirement of any other extension, as `ext-json`, is not ours to hold.
+/// Every version a `composer.json` writes of an extension in `built`, with
+/// the line each is on: what its `require` asks for, as `"ext-<name>":
+/// "1.2.3"`, and what its `config.platform` says the extension is, which
+/// Composer resolves against in place of the one loaded. A pin of any
+/// other extension, as `ext-json`, is not ours to hold.
 fn of_extensions(text: &str, built: &BTreeSet<String>) -> Vec<(usize, String)> {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
         return Vec::new();
     };
-    let Some(required) = value.get("require").and_then(serde_json::Value::as_object) else {
-        return Vec::new();
-    };
-    required
-        .iter()
-        .filter(|(key, _)| {
-            key.strip_prefix("ext-")
-                .is_some_and(|name| built.contains(name))
-        })
-        .filter_map(|(key, version)| {
-            let version = version.as_str()?.to_owned();
-            let named = format!("\"{key}\"");
-            let line = text
-                .lines()
-                .position(|line| line.trim_start().starts_with(&named))
-                .map_or(1, |index| index + 1);
-            Some((line, version))
+    let required = value.get("require");
+    let platform = value
+        .get("config")
+        .and_then(|config| config.get("platform"));
+    [("require", required), ("platform", platform)]
+        .into_iter()
+        .filter_map(|(section, table)| Some((section, table?.as_object()?)))
+        .flat_map(|(section, table)| {
+            table
+                .iter()
+                .filter(|(key, _)| {
+                    key.strip_prefix("ext-")
+                        .is_some_and(|name| built.contains(name))
+                })
+                .filter_map(move |(key, version)| {
+                    Some((line_of(text, section, key), version.as_str()?.to_owned()))
+                })
         })
         .collect()
+}
+
+/// The line `"key"` is written on in the object `"section"` opens: the
+/// first that names it after the line that names the section, so a key
+/// written in two objects is found in each.
+fn line_of(text: &str, section: &str, key: &str) -> usize {
+    let section = format!("\"{section}\"");
+    let key = format!("\"{key}\"");
+    let opened = text
+        .lines()
+        .position(|line| line.trim_start().starts_with(&section))
+        .unwrap_or(0);
+    text.lines()
+        .enumerate()
+        .skip(opened)
+        .find(|(_, line)| line.trim_start().starts_with(&key))
+        .map_or(1, |(index, _)| index + 1)
 }
 
 /// Every engine version a TypeScript source holds: a constant named
@@ -436,6 +455,24 @@ mod tests {
             "{ \"require\": [] }",
             "{ \"require\": { \"a\": \"1\" } }",
             "not json",
+        ] {
+            assert_eq!(of_extensions(nothing, &built), [], "{nothing}");
+        }
+    }
+
+    #[test]
+    fn a_composer_package_states_the_version_its_platform_says_an_extension_built_here_is() {
+        let built: BTreeSet<String> = ["a".to_owned()].into();
+        let json = "{\n  \"require\": {\n    \"ext-a\": \"1.2.3\"\n  },\n  \"config\": {\n    \"platform\": {\n      \"php\": \"8.4.1\",\n      \"ext-json\": \"1\",\n      \"ext-a\": \"1.2.4\"\n    }\n  }\n}\n";
+        assert_eq!(
+            of_extensions(json, &built),
+            [(3, "1.2.3".to_owned()), (9, "1.2.4".to_owned())]
+        );
+        for nothing in [
+            "{ \"config\": { \"platform\": { \"ext-b\": \"1\" } } }",
+            "{ \"config\": { \"platform\": [] } }",
+            "{ \"config\": { \"sort-packages\": true } }",
+            "{ \"platform\": { \"ext-a\": \"1\" } }",
         ] {
             assert_eq!(of_extensions(nothing, &built), [], "{nothing}");
         }

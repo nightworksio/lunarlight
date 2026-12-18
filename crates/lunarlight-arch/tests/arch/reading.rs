@@ -657,7 +657,7 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
     );
     scratch.write(
         "packages/php/a/composer.json",
-        "{\n  \"name\": \"a/a\",\n  \"version\": \"1.2.3\",\n  \"require\": {\n    \"ext-json\": \"*\",\n    \"ext-a\": \"1.2.3\"\n  }\n}\n",
+        "{\n  \"name\": \"a/a\",\n  \"version\": \"1.2.3\",\n  \"require\": {\n    \"ext-json\": \"*\",\n    \"ext-a\": \"1.2.3\"\n  },\n  \"config\": {\n    \"platform\": {\n      \"php\": \"8.4.1\",\n      \"ext-a\": \"1.2.3\"\n    }\n  }\n}\n",
     );
     assert_eq!(
         versions::check(&scratch.0).expect("the tree is read"),
@@ -666,6 +666,7 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
             "packages/go/version.go:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:6: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/php/a/composer.json:11: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/python/a/pyproject.toml:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/python/a/pyproject.toml:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/python/a/src/lunarlight/a/__init__.py:1: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
