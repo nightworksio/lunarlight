@@ -52,11 +52,7 @@ inspectedAs(Layers, 'Layers', (one) => one.toJSON());
 
 /** `bytes` as a text of one character for each byte, which the searches of a text read fast. */
 function binary(bytes: Uint8Array): string {
-    let text = '';
-    for (let at = 0; at < bytes.length; at += 0x8000) {
-        text += String.fromCodePoint(...bytes.subarray(at, at + 0x8000));
-    }
-    return text;
+    return Array.from(bytes, (byte) => String.fromCodePoint(byte)).join('');
 }
 
 /** An escape's bytes, and how many it took. */
@@ -67,22 +63,23 @@ type Escaped = readonly [said: string, length: number] | undefined;
  * at least `shortest` long.
  */
 function readings(text: string, shortest: number): string[] {
-    const decoded = [
+    const found = new Set([
         decodedBy(text, '\\', escape),
         binary(percentDecode(Uint8Array.from(text, (one) => one.charCodeAt(0)))),
         decodedBy(text, '&', entity),
         text.replaceAll('+', ' '),
-    ].filter((reading) => reading !== text);
-    return [
-        ...decoded,
         ...[0, 1, 2, 3].map((skip) => fromBase64(text, shortest, skip)),
         ...[0, 1].map((skip) => fromHex(text, shortest, skip)),
-    ].filter((reading) => reading !== '');
+    ]);
+    // The text itself is read already, and nothing holds no secret: each is no other reading.
+    found.delete(text);
+    found.delete('');
+    return [...found];
 }
 
 /** `text` with what `one` reads in place of each escape it starts with at a `sign`. */
 function decodedBy(text: string, sign: string, one: (text: string, at: number) => Escaped): string {
-    let out = '';
+    const parts: string[] = [];
     let from = 0;
     let at = text.indexOf(sign);
     while (at >= 0) {
@@ -90,12 +87,13 @@ function decodedBy(text: string, sign: string, one: (text: string, at: number) =
         if (read === undefined) {
             at = text.indexOf(sign, at + 1);
         } else {
-            out += text.slice(from, at) + read[0];
+            parts.push(text.slice(from, at), read[0]);
             from = at + read[1];
             at = text.indexOf(sign, from);
         }
     }
-    return out + text.slice(from);
+    parts.push(text.slice(from));
+    return parts.join('');
 }
 
 /** The number the hexadecimal `digits` write, or nothing where one is none. */
@@ -103,10 +101,14 @@ function hex(digits: string): number | undefined {
     return /^[0-9A-Fa-f]*$/.test(digits) ? Number.parseInt(`0${digits}`, 16) : undefined;
 }
 
-/** The UTF-8 of the character `code` is, or nothing where it is none. */
+/**
+ * The UTF-8 of the character `code` is, or nothing where it is a surrogate, which is none. No code
+ * is past Unicode's last: an escape writes four hexadecimal digits, and an entity's name is no
+ * longer than seven, `#xFFFFF` or `#999999`.
+ */
 function character(code: number): string | undefined {
     const surrogate = code >= 0xd800 && code <= 0xdfff;
-    return surrogate || code > 0x10ffff ? undefined : binary(utf8(String.fromCodePoint(code)));
+    return surrogate ? undefined : binary(utf8(String.fromCodePoint(code)));
 }
 
 /** `\/` and `/`, as JSON writes a character. */
@@ -126,10 +128,8 @@ function escape(text: string, at: number): Escaped {
 /** `&amp;` and `&#x2F;`, as XML and HTML write a character. */
 function entity(text: string, at: number): Escaped {
     const LONGEST = 8;
+    // Where there is no `;`, the name is empty, and names nothing.
     const end = text.slice(at + 1, at + 1 + LONGEST).indexOf(';');
-    if (end < 0) {
-        return undefined;
-    }
     const name = text.slice(at + 1, at + 1 + end);
     const said = XML_ENTITIES.get(name) ?? numbered(name);
     return said === undefined ? undefined : [said, end + 2];
@@ -154,24 +154,20 @@ function fromBase64(text: string, shortest: number, skip: number): string {
         .replace(/[\r\n]/g, '')
         .replaceAll('-', '+')
         .replaceAll('_', '/');
-    let out = '';
-    for (const run of written.split(/[^A-Za-z0-9+/]/)) {
-        if (run.length >= shortest && run.length >= skip) {
-            out += binary(fromLenientBase64(run.slice(skip)));
-        }
-    }
-    return out;
+    // A run shorter than a secret says none whole, and what each run says is read as one text, as
+    // the lines of a mail are.
+    return written
+        .split(/[^A-Za-z0-9+/]/)
+        .filter((run) => run.length >= shortest)
+        .map((run) => binary(fromLenientBase64(run.slice(skip))))
+        .join('');
 }
 
 /** What the runs of hexadecimal digits in `text` say, read from the digit `skip` of each. */
 function fromHex(text: string, shortest: number, skip: number): string {
-    let out = '';
-    for (const run of text.split(/[^0-9A-Fa-f]/)) {
-        if (run.length >= shortest) {
-            for (let at = skip; at + 2 <= run.length; at += 2) {
-                out += String.fromCodePoint(Number.parseInt(run.slice(at, at + 2), 16));
-            }
-        }
-    }
-    return out;
+    const pairs = text
+        .split(/[^0-9A-Fa-f]/)
+        .filter((run) => run.length >= shortest)
+        .flatMap((run) => Array.from(run.slice(skip).matchAll(/../g), ([pair]) => pair));
+    return pairs.map((pair) => String.fromCodePoint(Number.parseInt(pair, 16))).join('');
 }

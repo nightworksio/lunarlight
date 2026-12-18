@@ -162,19 +162,16 @@ function another(reading: Reading): void {
 
 /**
  * What an engine is handed for a value that is no string, list or object. Under a key a number is
- * judged by whether it is a count, which is to say not below zero, and everything else by how it is
- * written: `true`, `false` and `null` the same in JSON, and the rest as no count, result or path.
+ * judged by whether it is a count, which is to say not below zero, and nothing else of it is read,
+ * so a number of any kind is handed over as `1` or `-1`: infinity is a count, and `NaN` none.
+ * Everything else is judged by how it is written: `true`, `false` and `null` the same in JSON, and
+ * the rest as no count, result or path.
  */
 function standIn(value: unknown): unknown {
     switch (typeof value) {
         case 'number':
-            if (Number.isFinite(value)) {
-                return value;
-            }
-            // Of what is not finite, only infinity is a count.
-            return value === Number.POSITIVE_INFINITY ? 1 : -1;
         case 'bigint':
-            return value >= 0n ? 1 : -1;
+            return value >= 0 ? 1 : -1;
         case 'boolean':
             return value;
         default:

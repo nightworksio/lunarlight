@@ -51,6 +51,23 @@ test('a leak says neither which secret nor where, and a gate shows none', () => 
     ]);
 });
 
+test('the layers of no secret read no byte of a text', () => {
+    // There is nothing to find, so nothing is decoded: a host that holds no secret still checks each
+    // line it writes, and each would be read in every layer for nothing.
+    const read: number[] = [];
+    class Watched extends Uint8Array {
+        override [Symbol.iterator](): ArrayIterator<number> {
+            read.push(this.length);
+            return super[Symbol.iterator]();
+        }
+    }
+    const text = new TextEncoder().encode(`a ${SECRET} b`);
+    expect(new Layers([]).finds(Watched.from(text))).toBe(false);
+    expect(read).toEqual([]);
+    expect(new Layers([SECRET]).finds(Watched.from(text))).toBe(true);
+    expect(read).toEqual([text.length]);
+});
+
 test('what a redactor writes is checked', () => {
     const known = new Redactor({ known: [{ value: SECRET }] });
     expect(gate.redacted(known, `a ${SECRET} b`).text).toBe('a [REDACTED] b');
