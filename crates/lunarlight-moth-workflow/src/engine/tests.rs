@@ -233,6 +233,65 @@ fn a_record_written_once_its_instance_came_to_its_end_is_let_go_of_and_not_run()
 }
 
 #[test]
+fn a_record_beside_its_own_failure_goes_and_leaves_the_steps_the_failure_keeps() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    let record = |start: &str, failed: Option<&str>| Kept {
+        failed: failed.map(str::to_owned),
+        wake: 0,
+        start: start.to_owned(),
+        input: b"input".to_vec(),
+    };
+    let write = |at: Vec<String>, value: Vec<u8>| {
+        answered(shared.kv.set_if(&at, value, None))
+            .unwrap()
+            .unwrap();
+    };
+    let step = |start: &str| {
+        let mut at = steps("orders", "o-1", start);
+        at.push(String::from("charge"));
+        at
+    };
+    let workflows = workflows(&log, Duration::ZERO, None);
+    // A runner wrote the failure of start `s` and stopped before it let
+    // go of the record: the steps are the failure's.
+    write(
+        key("orders", "failed", "o-1"),
+        record("s", Some("refused")).written(),
+    );
+    write(
+        key("orders", "instances", "o-1"),
+        record("s", None).written(),
+    );
+    write(step("s"), b"1".to_vec());
+    let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Idle));
+    assert_eq!(
+        shared.keys(),
+        [
+            "moth-workflow|orders|failed|o-1",
+            "moth-workflow|orders|steps|o-1|s|charge"
+        ]
+    );
+    // A record of another start beside the failure goes with its steps.
+    write(
+        key("orders", "instances", "o-1"),
+        record("t", None).written(),
+    );
+    write(step("t"), b"1".to_vec());
+    let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Idle));
+    assert_eq!(
+        shared.keys(),
+        [
+            "moth-workflow|orders|failed|o-1",
+            "moth-workflow|orders|steps|o-1|s|charge"
+        ]
+    );
+    assert!(log.lock().unwrap().is_empty());
+}
+
+#[test]
 fn a_run_that_stopped_goes_on_at_the_first_step_it_did_not_record() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");

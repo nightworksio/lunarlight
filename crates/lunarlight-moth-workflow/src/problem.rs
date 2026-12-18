@@ -138,6 +138,13 @@ mod tests {
         let asleep = Stop::asleep(SystemTime::UNIX_EPOCH).explain(FAILED);
         assert_eq!(failed.what(), "An instance failed.");
         assert_eq!(asleep.what(), "An instance sleeps.");
+        let lost = Stop::lost().explain(FAILED);
+        assert_eq!(lost.what(), "A runner lost an instance to another.");
+        let unreached = Stop::unreached("down").explain(FAILED);
+        assert_eq!(
+            unreached.what(),
+            "The steps of an instance could not be recorded or read."
+        );
         let unfit = InstanceError::unfit("deep").explain(FAILED);
         assert_eq!(unfit.what(), "An instance's input cannot be written.");
     }
