@@ -12,6 +12,27 @@ Every other component that carries a credential carries it in one of
 these types, which is why this crate is in the lowest layer and depends
 on no other component.
 
+A secret shows its name wherever it is printed, and its value only to
+a caller that asks for it by name:
+
+```rust
+use lunarlight_secret::{EnvSecrets, Secret, Secrets};
+use lunarlight_testkit::answered;
+
+let token: Secret<String> = Secret::named("API_TOKEN", "not-a-real-token");
+assert_eq!(format!("{token:?}"), "[REDACTED:API_TOKEN]");
+assert_eq!(format!("sent with {token}"), "sent with [REDACTED:API_TOKEN]");
+assert_eq!(serde_json::to_string(&token)?, r#""[REDACTED:API_TOKEN]""#);
+assert_eq!(token.expose(), "not-a-real-token");
+
+// A component asks the port for a secret by its name.
+let vars = [("API_TOKEN".to_owned(), "from-the-environment".to_owned())];
+let secrets = EnvSecrets::from_vars(vars);
+let read = answered(secrets.get("API_TOKEN"))??;
+assert_eq!(read.name(), Some("API_TOKEN"));
+assert_eq!(read.expose(), "from-the-environment");
+```
+
 What is here:
 
 - `Secret`, one value, and `SecretText`, a text with secrets in it,
