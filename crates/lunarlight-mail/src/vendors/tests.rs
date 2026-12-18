@@ -1,7 +1,7 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
-use lunarlight_http::{IdempotencyKey, Method, Request};
+use lunarlight_http::{Headers, IdempotencyKey, Method, Request, Response};
 use serde_json::{Value, json};
 
 use super::*;
@@ -39,6 +39,13 @@ fn message() -> Message {
 
 fn key() -> Secret<String> {
     Secret::named("PROVIDER_KEY", "k3y-value".to_owned())
+}
+
+/// An answer of `status` whose body is the JSON `body`, as a provider's
+/// API answers, for the tests of the answers and of a turn alike.
+pub(super) fn json(status: u16, body: &str) -> Response {
+    let headers = Headers::received([("Content-Type", "application/json")]);
+    Response::new(status, headers, body.as_bytes().to_vec())
 }
 
 fn header(request: &Request, name: &str) -> Option<String> {
@@ -892,3 +899,5 @@ mod answer;
 mod gmail;
 #[cfg(test)]
 mod mailgun;
+#[cfg(test)]
+mod message_id;

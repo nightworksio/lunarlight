@@ -13,6 +13,7 @@ use lunarlight_http::{MediaReading, Response};
 use lunarlight_json::{Document, Limits, Options, Step, Value, parse_object};
 
 use super::{Api, Error, Kind, MOST_ANSWER_BYTES, MOST_CODE, Provider, Sent, kept_id};
+use crate::MessageId;
 
 /// How deep an answer is read. An id is a member of the top object, and a
 /// code at most one object below it.
@@ -68,11 +69,7 @@ impl Api {
     ///   take, and a redirect, which is never followed with a credential.
     pub fn read(&self, response: &Response) -> Result<Sent, Error> {
         let provider = self.provider;
-        let document = response
-            .body
-            .as_deref()
-            .filter(|body| body.len() <= MOST_ANSWER_BYTES)
-            .and_then(object);
+        let document = read_within(response, MOST_ANSWER_BYTES);
         if response.succeeded() {
             let id = match provider {
                 Provider::Graph => None,
@@ -92,22 +89,89 @@ impl Api {
                 thread,
             });
         }
-        let code = coded(provider, document.as_ref(), response);
+        Err(self.refusal(response, document.as_ref()))
+    }
+
+    /// What `response`, the answer to a
+    /// [`message_id_request`](Self::message_id_request), says: the
+    /// `Message-ID` field Resend wrote into the message it sent, its
+    /// `message_id`, read as [`MessageId::parse`] reads one, so the next
+    /// message replies to it with
+    /// [`Message::in_reply_to`](crate::Message::in_reply_to). `None` where
+    /// the answer names none, its `message_id` `null` or left out, as
+    /// Resend's reference allows.
+    ///
+    /// # Errors
+    ///
+    /// Each [`read_back`](Error::read_back):
+    ///
+    /// - [`Kind::Unsupported`] where the provider is not Resend.
+    /// - [`Kind::BadAnswer`] where a success is no JSON object, is longer
+    ///   than the request asked to read, names a member twice, or has a
+    ///   `message_id` that is neither `null` nor a message id.
+    /// - For any other status, a refusal as [`read`](Self::read) names
+    ///   one: Resend's `not_found` for an id it sent nothing as is
+    ///   [`Kind::Refused`], and its `restricted_api_key`, a key made to
+    ///   send alone, is [`Kind::AuthFailed`].
+    pub fn read_message_id(&self, response: &Response) -> Result<Option<MessageId>, Error> {
+        let provider = self.provider;
+        if provider != Provider::Resend {
+            return Err(Error::new(Kind::Unsupported, provider).reading_back());
+        }
+        let document = read_within(response, self.most_read_back());
+        if !response.succeeded() {
+            return Err(self.refusal(response, document.as_ref()).reading_back());
+        }
+        let unread = || {
+            Error::new(Kind::BadAnswer, provider)
+                .answered(response.status, None, None, None)
+                .reading_back()
+        };
+        let read = document.ok_or_else(unread)?;
+        match read
+            .find(&[Step::Key("message_id")])
+            .map(|node| node.value())
+        {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(id)) => MessageId::parse(id).map(Some).map_err(|_| unread()),
+            Some(_) => Err(unread()),
+        }
+    }
+
+    /// The refusal `response` names, a status other than `2xx`, `document`
+    /// its body where it is a JSON object: its kind, with the status, the
+    /// provider's own code for it, the wait its `Retry-After` asks for and
+    /// an excerpt of what it said, withheld.
+    fn refusal(&self, response: &Response, document: Option<&Document<'_>>) -> Error {
+        let provider = self.provider;
+        let code = coded(provider, document, response);
         let kind = classified(provider, response.status, code.as_deref());
         let said = response
             .json_body(MediaReading::Strict)
             .err()
             .and_then(|refused| refused.said().cloned());
         let retry_after = waited(kind, response);
-        Err(Error::new(kind, provider).answered(response.status, code, retry_after, said))
+        Error::new(kind, provider).answered(response.status, code, retry_after, said)
     }
 }
 
-/// `body`, read as one JSON object in which no member is named twice, where
-/// it is one: a member named twice is read as the first by some readers and
-/// the last by others, so such an answer names nothing.
-fn object(body: &[u8]) -> Option<Document<'_>> {
-    let limits = Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH);
+/// The body of `response`, read as [`object`] reads one, where it is at
+/// most `most` bytes: a client that read more than the request asked for
+/// hands over nothing more that is read.
+fn read_within(response: &Response, most: usize) -> Option<Document<'_>> {
+    response
+        .body
+        .as_deref()
+        .filter(|body| body.len() <= most)
+        .and_then(|body| object(body, most))
+}
+
+/// `body`, read as one JSON object of at most `most` bytes in which no
+/// member is named twice, where it is one: a member named twice is read as
+/// the first by some readers and the last by others, so such an answer
+/// names nothing.
+fn object(body: &[u8], most: usize) -> Option<Document<'_>> {
+    let limits = Limits::default().bytes(most).depth(MOST_DEPTH);
     parse_object(body, &Options::new().limits(limits)).ok()
 }
 

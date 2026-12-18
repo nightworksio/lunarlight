@@ -111,6 +111,9 @@ id for it, or as a refusal of a known kind: a rejected recipient, a rate
 limit with the wait asked for, a message too large, a credential
 refused, a provider that is down.
 
+Resend writes each message's `Message-ID` itself, and is asked for it
+after, so the next message replies to it.
+
 A list of providers is asked in turn, the next where one refuses the
 message for a reason another may not share or leaves it unanswered. Each
 step hands out the request to send, and the outcome names each provider

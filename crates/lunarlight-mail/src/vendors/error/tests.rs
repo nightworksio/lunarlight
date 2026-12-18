@@ -16,6 +16,7 @@ pub(crate) const KINDS: &[(Kind, &str)] = &[
     (Kind::InlineWithoutHtml, "inline_without_html"),
     (Kind::BadTag, "bad_tag"),
     (Kind::BadThread, "bad_thread"),
+    (Kind::BadId, "bad_id"),
     (Kind::HoldsBoundary, "holds_boundary"),
     (Kind::Unsupported, "unsupported"),
     (Kind::RejectedRecipient, "rejected_recipient"),
@@ -24,6 +25,7 @@ pub(crate) const KINDS: &[(Kind, &str)] = &[
     (Kind::ProviderDown, "provider_down"),
     (Kind::Transient, "transient"),
     (Kind::Refused, "refused"),
+    (Kind::BadAnswer, "bad_answer"),
     (Kind::Unanswered, "unanswered"),
 ];
 

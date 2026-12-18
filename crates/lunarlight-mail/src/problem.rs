@@ -97,6 +97,12 @@ const UNASKED: &str = "Nothing was sent to the provider.";
 #[cfg(feature = "vendors")]
 const UNTAKEN: &str = "The provider did not take the message, which reached no one.";
 
+/// What it means that a message's `Message-ID` was not read: the message
+/// went out as it was.
+#[cfg(feature = "vendors")]
+const READ_BACK: &str =
+    "The message was sent all the same; only the Message-ID it went out with is unknown.";
+
 #[cfg(feature = "vendors")]
 impl Explain for crate::vendors::Error {
     fn explain(&self, code: Code) -> Problem {
@@ -106,6 +112,29 @@ impl Explain for crate::vendors::Error {
         let (what, means, todo) = match (self.reason(), self.status().is_some()) {
             // A credential is refused as every component refuses one.
             (Vendor::BadCredentials, _) => lunarlight_http::Credential::EXPLAINED,
+            // A message sent before, whose field was asked for, went out
+            // whatever the answer, so none of what follows, which is said
+            // of a message to send, holds.
+            (Vendor::Unsupported, _) if self.read_back() => (
+                "The provider does not say which Message-ID it wrote into a message it sent.",
+                READ_BACK,
+                "Thread the next message on the id this one was written with, or send through a provider that says it.",
+            ),
+            (Vendor::BadId, _) => (
+                "The id of the message is not one the provider gives.",
+                READ_BACK,
+                "Ask with the id the provider's answer gave when it took the message.",
+            ),
+            (Vendor::BadAnswer, _) => (
+                "The provider's answer names no Message-ID that can be read.",
+                READ_BACK,
+                "Thread the next message without it, or ask again later.",
+            ),
+            _ if self.read_back() => (
+                "The provider did not say which Message-ID it wrote into a message it sent.",
+                READ_BACK,
+                "Read the provider's code for the refusal: ask again once a wait it asked for has passed, and with a key that may read what was sent where it refused the key.",
+            ),
             (Vendor::BadUrl | Vendor::BadDomain | Vendor::BadUser, _) => (
                 "The provider's address, its sending domain or its sending user is not one a request is sent to.",
                 UNASKED,
@@ -265,6 +294,32 @@ mod tests {
             let problem = error.explain(MAIL);
             assert_eq!(problem.code(), MAIL);
             assert!(problem.what().starts_with(what), "{error:?}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[cfg(feature = "vendors")]
+    #[test]
+    fn a_message_id_not_read_back_says_the_message_went_out_all_the_same() {
+        use crate::vendors::{Error as Refusal, Kind as Vendor, Provider};
+
+        let unsent = |kind| Refusal::new(kind, Provider::Resend).reading_back();
+        let answered = |kind| {
+            Refusal::new(kind, Provider::Resend)
+                .answered(404, Some("not_found".to_owned()), None, None)
+                .reading_back()
+        };
+        for (error, what) in [
+            (unsent(Vendor::Unsupported), "The provider does not say"),
+            (unsent(Vendor::BadId), "The id of the message"),
+            (answered(Vendor::BadAnswer), "The provider's answer names"),
+            (answered(Vendor::Refused), "The provider did not say"),
+            (answered(Vendor::AuthFailed), "The provider did not say"),
+            (answered(Vendor::RateLimited), "The provider did not say"),
+        ] {
+            let problem = error.explain(MAIL);
+            assert!(problem.what().starts_with(what), "{error:?}");
+            assert_eq!(problem.means(), READ_BACK, "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
     }

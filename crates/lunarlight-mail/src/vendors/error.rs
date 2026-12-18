@@ -54,6 +54,10 @@ pub enum Kind {
     /// that is not printable ASCII, or holding
     /// [`FORM_BOUNDARY`](super::FORM_BOUNDARY).
     BadThread,
+    /// The id of a message sent, asked about, is not one the provider
+    /// gives: empty, `.` or `..`, longer than [`MOST_ID`](super::MOST_ID)
+    /// bytes, or holding a byte that is not printable ASCII.
+    BadId,
     /// The message holds [`FORM_BOUNDARY`](super::FORM_BOUNDARY), the
     /// boundary of the form Mailgun takes it in and of Gmail's upload with
     /// a thread, in a field of the caller's own, which would end the
@@ -76,6 +80,10 @@ pub enum Kind {
     Transient,
     /// The provider refused the request.
     Refused,
+    /// The provider answered with a success that is not what its reference
+    /// writes: no JSON object, one longer than is read, or a `Message-ID`
+    /// that is not one (RFC 5322 §3.6.4).
+    BadAnswer,
     /// The request got no answer: it was not sent, no connection was made,
     /// or the connection broke off or fell silent, as
     /// [`unanswered`](Error::unanswered) says.
@@ -99,6 +107,7 @@ impl Kind {
             Self::InlineWithoutHtml => "inline_without_html",
             Self::BadTag => "bad_tag",
             Self::BadThread => "bad_thread",
+            Self::BadId => "bad_id",
             Self::HoldsBoundary => "holds_boundary",
             Self::Unsupported => "unsupported",
             Self::RejectedRecipient => "rejected_recipient",
@@ -107,6 +116,7 @@ impl Kind {
             Self::ProviderDown => "provider_down",
             Self::Transient => "transient",
             Self::Refused => "refused",
+            Self::BadAnswer => "bad_answer",
             Self::Unanswered => "unanswered",
         }
     }
@@ -136,6 +146,7 @@ impl fmt::Display for Kind {
                  than it takes or names a key twice, or there are more of them than it takes"
             }
             Self::BadThread => "the thread is not an id the provider gives",
+            Self::BadId => "the message's id is not one the provider gives",
             Self::HoldsBoundary => "the message holds the boundary of the form it is sent in",
             Self::Unsupported => "the provider takes nothing of what is asked",
             Self::RejectedRecipient => "the provider refused a recipient",
@@ -144,6 +155,7 @@ impl fmt::Display for Kind {
             Self::ProviderDown => "the provider failed on its side",
             Self::Transient => "the provider asked to be asked again later",
             Self::Refused => "the provider refused the request",
+            Self::BadAnswer => "the provider answered with what its reference does not write",
             Self::Unanswered => "the request got no answer",
         })
     }
@@ -162,6 +174,10 @@ pub struct Error {
     said: Option<Quoted>,
     sizes: Option<(usize, usize)>,
     unanswered: Option<UnansweredKind>,
+    /// Whether it is about a message sent before, whose `Message-ID` was
+    /// asked for, rather than one to send: the message is sent all the
+    /// same.
+    read_back: bool,
 }
 
 impl Error {
@@ -176,7 +192,15 @@ impl Error {
             said: None,
             sizes: None,
             unanswered: None,
+            read_back: false,
         }
+    }
+
+    /// The same error, about a message sent before whose `Message-ID` was
+    /// asked for.
+    pub(crate) const fn reading_back(mut self) -> Self {
+        self.read_back = true;
+        self
     }
 
     /// That the request to `provider` went unanswered, as `how` says.
@@ -281,6 +305,15 @@ impl Error {
     #[must_use]
     pub const fn unanswered(&self) -> Option<UnansweredKind> {
         self.unanswered
+    }
+
+    /// Whether it is about a message sent before, whose `Message-ID` was
+    /// asked for with [`Api::message_id_request`](super::Api::message_id_request)
+    /// or read with [`Api::read_message_id`](super::Api::read_message_id):
+    /// that message went out all the same, and only its field is unknown.
+    #[must_use]
+    pub const fn read_back(&self) -> bool {
+        self.read_back
     }
 
     /// Whether the same request may pass if it is sent again later: the

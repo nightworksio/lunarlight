@@ -168,8 +168,12 @@ fn configured(setting: &Setting) -> Result<Api, Error> {
 }
 
 fn request(setting: &Setting, message: &Message, extras: &Extras) -> Result<Json, Refused> {
-    let api = configured(setting)?;
-    let request = Refused::sendable(api.request(message, extras)?)?;
+    written(configured(setting)?.request(message, extras)?)
+}
+
+/// `request` as a vector expects it, where a client sends it.
+fn written(request: Request) -> Result<Json, Refused> {
+    let request = Refused::sendable(request)?;
     let headers: Vec<String> = request
         .headers
         .iter()
@@ -303,6 +307,29 @@ pub(super) fn request_case(input: Json) -> Json {
 /// as.
 pub(super) fn answer_case(input: Json) -> Json {
     finished(read(input).map_err(Refused::Crate))
+}
+
+/// A `vendors/message-id/request/` case's answer: the request asking for
+/// the `Message-ID` of the message sent as `id`, or its refusal.
+pub(super) fn message_id_request_case(input: Json) -> Json {
+    let (id, setting) = split(input, &["id"]);
+    let id: String = parsed(id["id"].clone());
+    finished(
+        configured(&parsed(setting))
+            .and_then(|api| api.message_id_request(&id))
+            .map_err(Refused::Crate)
+            .and_then(written),
+    )
+}
+
+/// A `vendors/message-id/answer/` case's answer: the `Message-ID` the
+/// provider's answer names, or its refusal.
+pub(super) fn message_id_answer_case(input: Json) -> Json {
+    let (setting, rest) = split(input, &["provider", "most"]);
+    let read = configured(&parsed(setting))
+        .and_then(|api| api.read_message_id(&response(parsed(rest))))
+        .map(|id| json!({ "message_id": id.map(|id| id.to_string()) }));
+    finished(read.map_err(Refused::Crate))
 }
 
 /// A `vendors/turn/` case's answer: what came of the turn.

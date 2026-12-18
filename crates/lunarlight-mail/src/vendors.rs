@@ -30,6 +30,10 @@
 //!   message too large, a credential refused, a provider that is down and
 //!   any other refusal apart, with the provider's own code for it and an
 //!   excerpt of what it said, every credential withheld.
+//! - [`Api::message_id_request`] asks Resend, which writes each message's
+//!   `Message-ID` field itself, for the one it wrote into a message it
+//!   sent, and [`Api::read_message_id`] reads it from the answer as a
+//!   [`MessageId`](crate::MessageId), so the next message replies to it.
 //! - [`InTurn`] sends a message through a list of APIs in turn, the next
 //!   asked where one refuses it for a reason another may not share, each
 //!   step handing out the request to send and taking what came of it.
@@ -47,7 +51,8 @@ mod raw;
 mod turn;
 
 use lunarlight_http::{
-    Authorization, Base, Credential, IdempotencyKey, Method, Plain, Request, is_segment_value,
+    Authorization, Base, Credential, IdempotencyKey, Method, Plain, Request, encode_segment,
+    is_segment_value,
 };
 use lunarlight_secret::{Secret, SecretText};
 
@@ -674,6 +679,70 @@ impl Api {
         }
     }
 
+    /// The request asking Resend for the message it sent as `id`, the
+    /// [`Sent::id`] its answer to [`request`](Self::request) gave: its
+    /// `GET /emails/{id}`
+    /// (<https://resend.com/docs/api-reference/emails/retrieve-email>),
+    /// whose answer [`read_message_id`](Self::read_message_id) reads.
+    ///
+    /// Resend writes each message's `Message-ID` field itself, so the
+    /// [`MessageId`](crate::MessageId) a message was written with is not
+    /// the one its recipients hold, and the next message is threaded on
+    /// the one this asks for with [`Message::in_reply_to`]. A key made to
+    /// send alone may not ask: Resend refuses it as `restricted_api_key`.
+    ///
+    /// The answer repeats the message's HTML and text, so it is read up to
+    /// the bytes a message may be, [`most`](Self::most), and
+    /// [`MOST_ANSWER_BYTES`] more for the rest of it.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where the provider is not Resend, the one
+    /// whose answer names the field it wrote, and [`Kind::BadId`] where
+    /// `id` is not one it gives: empty, `.` or `..`, longer than
+    /// [`MOST_ID`] bytes, or holding a byte that is not printable ASCII.
+    /// Any other id is written into the path percent-encoded.
+    ///
+    /// ```
+    /// use lunarlight_http::{Headers, Response};
+    /// use lunarlight_mail::vendors::Api;
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let api = Api::resend(Secret::named("RESEND_KEY", "re_123".to_owned()))?;
+    /// // The id Resend's answer to the message sent gave.
+    /// let request = api.message_id_request("4ef9a417-02e9-4d39-ad75-9611e0fcc33c")?;
+    /// // Send it, and read what comes back.
+    /// let body = br#"{"object":"email","message_id":"<111-222-333@email.example.com>"}"#;
+    /// let headers = Headers::received([("Content-Type", "application/json")]);
+    /// let parent = api.read_message_id(&Response::new(200, headers, body.to_vec()))?;
+    /// assert_eq!(
+    ///     request.url.expose().as_str(),
+    ///     "https://api.resend.com/emails/4ef9a417-02e9-4d39-ad75-9611e0fcc33c"
+    /// );
+    /// assert_eq!(
+    ///     parent.map(|id| id.to_string()).as_deref(),
+    ///     Some("<111-222-333@email.example.com>")
+    /// );
+    /// // The next message replies to it with `Message::in_reply_to`.
+    /// # Ok::<(), lunarlight_mail::vendors::Error>(())
+    /// ```
+    pub fn message_id_request(&self, id: &str) -> Result<Request, Error> {
+        if self.provider != Provider::Resend {
+            return Err(Error::new(Kind::Unsupported, self.provider).reading_back());
+        }
+        if !kept_id(id) || !is_segment_value(id) {
+            return Err(Error::new(Kind::BadId, self.provider).reading_back());
+        }
+        let path = format!("/emails/{}", encode_segment(id));
+        Ok(self.asked(Method::Get, &path, None, self.most_read_back()))
+    }
+
+    /// The most bytes of an answer to a
+    /// [`message_id_request`](Self::message_id_request) that are read.
+    pub(crate) const fn most_read_back(&self) -> usize {
+        self.most.saturating_add(MOST_ANSWER_BYTES)
+    }
+
     /// Whether every option it holds and every extra is one its provider
     /// takes.
     fn unsupported(&self, extras: &Extras) -> Result<(), Error> {
@@ -720,13 +789,21 @@ impl Api {
     /// base, with the credential and the agent every request of it carries,
     /// reading at most [`MOST_ANSWER_BYTES`] bytes of the answer.
     fn post(&self, path: &str, kind: &str) -> Request {
-        let request = Request::new(
-            Method::Post,
-            SecretText::plain(format!("{}{path}", self.base)),
-        )
-        .header("Content-Type", SecretText::plain(kind))
+        self.asked(Method::Post, path, Some(kind), MOST_ANSWER_BYTES)
+    }
+
+    /// The request of `method` to `path` below its base, with a body of the
+    /// media type `kind` where it has one, asking for JSON, with the
+    /// credential and the agent every request of it carries, reading at
+    /// most `most` bytes of the answer.
+    fn asked(&self, method: Method, path: &str, kind: Option<&str>, most: usize) -> Request {
+        let request = Request::new(method, SecretText::plain(format!("{}{path}", self.base)));
+        let request = match kind {
+            Some(kind) => request.header("Content-Type", SecretText::plain(kind)),
+            None => request,
+        }
         .accepting(lunarlight_http::media::JSON)
-        .at_most(MOST_ANSWER_BYTES);
+        .at_most(most);
         let request = match &self.credential {
             Some((name, value)) => request.header(*name, value.clone()),
             None => request,

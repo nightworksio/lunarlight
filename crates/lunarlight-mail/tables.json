@@ -64,8 +64,10 @@
     "KINDS": {
       "ascii_only": "the provider takes addresses of ASCII alone",
       "auth_failed": "the provider did not take the credential, or it may not send",
+      "bad_answer": "the provider answered with what its reference does not write",
       "bad_credentials": "the credential is empty, or holds a character its header cannot carry as it is written",
       "bad_domain": "the sending domain is not labels of ASCII letters, digits and hyphens joined by single dots",
+      "bad_id": "the message's id is not one the provider gives",
       "bad_tag": "a tag or a metadata entry holds characters the provider does not take, is longer than it takes or names a key twice, or there are more of them than it takes",
       "bad_thread": "the thread is not an id the provider gives",
       "bad_url": "the base URL is not https, or plain http to this machine",

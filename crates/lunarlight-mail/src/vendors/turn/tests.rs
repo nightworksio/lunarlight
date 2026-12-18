@@ -1,8 +1,9 @@
 use jiff::Timestamp;
-use lunarlight_http::{Headers, Response, UnansweredKind};
+use lunarlight_http::{Response, UnansweredKind};
 use lunarlight_secret::Secret;
 
 use super::*;
+use crate::vendors::tests::json;
 use crate::vendors::{Kind, Provider};
 use crate::{Attachment, Mailbox, MessageId, Recipients};
 
@@ -40,13 +41,8 @@ fn apis() -> Vec<Api> {
     ]
 }
 
-fn response(status: u16, body: &str) -> Response {
-    let headers = Headers::received([("Content-Type", "application/json")]);
-    Response::new(status, headers, body.as_bytes().to_vec())
-}
-
 fn taken(id: &str) -> Response {
-    response(200, &format!(r#"{{"id":"{id}","MessageID":"{id}"}}"#))
+    json(200, &format!(r#"{{"id":"{id}","MessageID":"{id}"}}"#))
 }
 
 /// The turn carried out with `answers`, one for each request it hands out
@@ -130,7 +126,7 @@ fn a_refusal_of_the_provider_s_own_asks_the_next() {
         let (apis, message, extras) = (apis(), message(), Extras::new());
         let (asked, outcome) = turned(
             InTurn::new(&apis, &message, &extras),
-            vec![Ok(response(status, body)), Ok(taken("r-1"))],
+            vec![Ok(json(status, body)), Ok(taken("r-1"))],
         );
         assert_eq!(asked, [Provider::Postmark, Provider::Resend], "{status}");
         assert_eq!(outcome.sent().map(Sent::provider), Some(Provider::Resend));
@@ -145,7 +141,7 @@ fn a_refused_recipient_ends_the_turn_and_no_other_provider_is_asked() {
     let inactive = r#"{"ErrorCode":406,"Message":"You tried to send to a recipient that has been marked as inactive."}"#;
     let (asked, outcome) = turned(
         InTurn::new(&apis, &message, &extras),
-        vec![Ok(response(422, inactive))],
+        vec![Ok(json(422, inactive))],
     );
     assert_eq!(asked, [Provider::Postmark]);
     assert_eq!(outcome.sent(), None);
@@ -240,7 +236,7 @@ fn a_request_that_may_have_been_taken_asks_the_next_and_is_named() {
         assert_eq!(perhaps(&outcome), [Provider::Postmark]);
         let (asked, outcome) = turned(
             InTurn::new(&apis, &message, &extras),
-            vec![Err(how), Ok(response(503, "{}")), Err(how)],
+            vec![Err(how), Ok(json(503, "{}")), Err(how)],
         );
         assert_eq!(asked.len(), 3);
         assert_eq!(outcome.sent(), None);
@@ -274,8 +270,8 @@ fn where_every_provider_refuses_each_refusal_is_kept_in_turn() {
     let (asked, outcome) = turned(
         InTurn::new(&apis, &message, &extras),
         vec![
-            Ok(response(503, "{}")),
-            Ok(response(429, "{}")),
+            Ok(json(503, "{}")),
+            Ok(json(429, "{}")),
             Err(UnansweredKind::Unconnected),
         ],
     );
@@ -315,7 +311,7 @@ fn a_waiting_turn_names_its_api_and_the_refusals_before_it() {
         panic!("a request for the first provider");
     };
     assert_eq!(waiting.refusals(), []);
-    let Next::Send(request, waiting) = waiting.answered(&response(500, "{}")) else {
+    let Next::Send(request, waiting) = waiting.answered(&json(500, "{}")) else {
         panic!("a request for the second provider");
     };
     assert_eq!(
