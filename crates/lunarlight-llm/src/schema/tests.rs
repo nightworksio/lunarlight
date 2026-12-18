@@ -671,3 +671,18 @@ fn a_reference_takes_as_many_schemas_as_the_bound_and_no_more() {
         ("/properties/b/items".to_owned(), "$ref".to_owned())
     );
 }
+
+#[test]
+fn a_schema_shows_what_is_written_and_its_name_but_not_what_the_checker_read() {
+    let schema = Schema::new(object(json!({ "a": { "type": "string" } })))
+        .unwrap()
+        .named("triage")
+        .unwrap();
+    assert_eq!(
+        format!("{schema:?}"),
+        format!(
+            "Schema {{ value: {:?}, canonical: {:?}, name: \"triage\", .. }}",
+            schema.value, schema.canonical
+        )
+    );
+}

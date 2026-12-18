@@ -94,6 +94,21 @@ fn questions_show_no_state_and_no_question_s_words() {
 }
 
 #[test]
+fn a_question_shows_its_kind_and_how_much_it_holds() {
+    let question = Question::score("Rate it.").level("low").level("high");
+    // The instructions are shown as the length of their JSON, quotes and all.
+    assert_eq!(
+        format!("{question:?}"),
+        "Question { kind: Score, instructions: 10, options: 0, levels: 2 }"
+    );
+    let question = Question::choice(json!(["a", "b"])).option("a", "x");
+    assert_eq!(
+        format!("{question:?}"),
+        "Question { kind: Choice, instructions: 9, options: 1, levels: 0 }"
+    );
+}
+
+#[test]
 fn a_state_nests_no_deeper_than_typesafe_reads_in_objects_or_arrays() {
     let deepest = Questions::new("m", objects(MOST_STATE_DEPTH, json!(1))).question("a", billing());
     assert_eq!(reason(&deepest), None);
