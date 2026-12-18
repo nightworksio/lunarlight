@@ -1,0 +1,24 @@
+{
+  "component": "crypto",
+  "case": "x509/make/es384-by-default",
+  "input": {
+    "key": {
+      "kty": "EC",
+      "crv": "P-384",
+      "d": "a509rS4bjBwFsZh1tmWfTeI8O2Z78pe6mqR3QHhxN9iW1XJOTHCoJfhyyepg0u31",
+      "x": "7DpOQVtOGaRWhhgCn0J_pdqai8SukuAuBqrlKGswDGTe-PDqkFWGYGSiVFFUgLwT",
+      "y": "gBXZty19VyROqO-awMYhiWcIpZNn-d-59UyoSz8cnbEoiyMcOuDU_nNE_SUzJkcg"
+    },
+    "names": [
+      {
+        "dns": "example.org"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIIBX6ADAgECAhRmUi26/jGIt2tCTb63Mk5YaZE7vTAKBggqhkjOPQQDAzAWMRQwEgYDVQQDDAtleGFtcGxlLm9yZzAgFw03MDAxMDEwMDAwMDBaGA85OTk5MTIzMTIzNTk1OVowFjEUMBIGA1UEAwwLZXhhbXBsZS5vcmcwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAATsOk5BW04ZpFaGGAKfQn+l2pqLxK6S4C4GquUoazAMZN748OqQVYZgZKJUUVSAvBOAFdm3LX1XJE6o75rAxiGJZwilk2f537n1TKhLPxydsSiLIxw64NT+c0T9JTMmRyCjbDBqMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMBYGA1UdEQQPMA2CC2V4YW1wbGUub3JnMB0GA1UdDgQWBBTIuajn8WRRW+Llm86O940f4fXWBQ==",
+      "signature": null
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "crypto",
+  "case": "x509/make/a-name-of-64-characters-is-the-common-name",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "names": [
+      {
+        "dns": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIIBr6ADAgECAhRfo6mmGG0pgxm3KNcWaI8yD8IQfDAFBgMrZXAwSzFJMEcGA1UEAwxAYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEuZXhhbXBsZTAgFw03MDAxMDEwMDAwMDBaGA85OTk5MTIzMTIzNTk1OVowSzFJMEcGA1UEAwxAYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEuZXhhbXBsZTAqMAUGAytlcAMhANdamAGCsQq31Uv+08lkBzoO4XLz2qYjJa8CGmj3B1Eao4GiMIGfMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMEsGA1UdEQREMEKCQGFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhLmV4YW1wbGUwHQYDVR0OBBYEFCH+Md+hVKJhYmv4VARv0icbe+1L",
+      "signature": "sjCciUret3arJFsI1iq/RewQUwFqcfLceikSexaoYr518fEkJEd14ZtBHNBoi8yTrds+MVIUmog+cIHHUwXICA=="
+    }
+  }
+}
