@@ -112,9 +112,15 @@ impl Options {
     const VALUES: i64 = 100_000;
 
     /// The reader's own options: its limits, `VALUES` values, no tag taken
-    /// and a plain `<<` refused.
+    /// and a plain `<<` refused. They are made here alone, with no
+    /// `Default` beside them, so that no other value can stand for them.
     pub fn __construct() -> Self {
-        Self::default()
+        Self {
+            limits: Limits(lunarlight_yaml::Limits::default()),
+            values: lunarlight_yaml::Options::VALUES,
+            tags: false,
+            merge_keys: MergeKeys::Refused,
+        }
     }
 
     /// The same options, with `limits` in place of these.
@@ -184,22 +190,11 @@ impl Options {
 }
 
 /// The reader's own options, as the crate's are.
-impl Default for Options {
-    fn default() -> Self {
-        Self {
-            limits: Limits(lunarlight_yaml::Limits::default()),
-            values: lunarlight_yaml::Options::VALUES,
-            tags: false,
-            merge_keys: MergeKeys::Refused,
-        }
-    }
-}
-
 impl Options {
     /// The crate's options these are, or the reader's own where none are
     /// given.
     pub(super) fn read(options: Option<&Self>) -> lunarlight_yaml::Options {
-        let options = options.copied().unwrap_or_default();
+        let options = options.copied().unwrap_or_else(Self::__construct);
         lunarlight_yaml::Options::new()
             .limits(options.limits.0)
             .values(options.values)
