@@ -129,8 +129,13 @@ def main() -> int:
         env.pop("MUTANTS_SELECTED", None)
         mutants = str(ROOT / ".github/scripts/mutants.sh")
         plain = {**env, "CARGO_TERM_COLOR": "never"}
-        every = subprocess.run([mutants, "--list"], cwd=ROOT, env={**plain, "EVENT": "everything"},
-                               capture_output=True, text=True, check=True).stdout.splitlines()
+        listing = subprocess.run([mutants, "--list"], cwd=ROOT, env={**plain, "EVENT": "everything"},
+                                 capture_output=True, text=True, check=False)
+        if listing.returncode != 0:
+            # What cargo said is the one clue to why, so it is shown.
+            print(f"::error::mutants.sh --list fails, so no set can be asked of: {listing.stderr.strip()}")
+            return 1
+        every = listing.stdout.splitlines()
         selected = pathlib.Path(temp) / "selected.txt"
         selected.write_text("".join(f"{name}\n" for name in handed(every)))
         problems += sets_refused(mutants, env, selected)
