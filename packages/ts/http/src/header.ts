@@ -124,8 +124,7 @@ export function unwritableText(name: string, value: SecretText): HeaderError | u
     if (fault?.kind !== 'value') {
         return fault;
     }
-    const secret = secretAt(value, fault.at);
-    return secret === undefined ? fault : new HeaderError('value', fault.at, secret);
+    return new HeaderError('value', fault.at, secretAt(value, fault.at));
 }
 
 /** The name of the secret of `value` whose bytes hold the byte `at`, where that secret has one. */
