@@ -307,6 +307,14 @@ mod tests {
                 "host=db.example password='sslmode=disable' sslmode=require",
             ),
             ("", " sslmode=require"),
+            // A quote inside a value that does not open with one is a
+            // character of it, so the value runs on past it.
+            ("password=it's", "password=it's sslmode=require"),
+            // A URL's `host` is read by rules of its own.
+            (
+                "postgres:///notes?host=/run/postgresql",
+                "postgres:///notes?host=/run/postgresql&sslmode=require",
+            ),
             // The host decodes a key and a value before it reads them.
             (
                 "postgres://db.example/n?sslmode=pr%65fer",
@@ -348,6 +356,9 @@ mod tests {
             "postgres://ada@db.example/n?sslmode=disable",
             "postgres://ada:a@b@db.example/n?sslmode=disable",
             "postgres://db.example/n?a=@b?sslmode=disable",
+            // A `host` is not decoded as the other keys are, so one that
+            // would decode to no UTF-8 is not refused.
+            "postgres:///n?host=%FF&sslmode=disable",
             // A value in quotes may be empty.
             "host=db.example password='' sslmode=disable",
             // The pairs end at an empty key, so what follows it is not read.
