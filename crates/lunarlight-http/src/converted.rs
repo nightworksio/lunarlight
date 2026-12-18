@@ -31,7 +31,7 @@
 use std::fmt;
 
 use http::header::{HOST, HeaderMap, HeaderName, HeaderValue};
-use http::uri::Scheme;
+use http::uri::{PathAndQuery, Scheme};
 use http::{StatusCode, Uri};
 
 use crate::base::{agreed, has_login, led, origin_of};
@@ -223,12 +223,9 @@ fn target_url(uri: &Uri, headers: &HeaderMap, scheme: &Scheme) -> Result<String,
         .find(|known| named.eq_ignore_ascii_case(known))
         .ok_or(ConversionError::Target)?;
     // A target in absolute form with no path has the root's, as RFC 9112
-    // §3.2.2 has it; one in authority form or asterisk form names none.
-    let target = match uri.path_and_query() {
-        Some(target) => target.as_str(),
-        None if uri.scheme().is_some() => "/",
-        None => "",
-    };
+    // §3.2.2 has it, and the `http` crate answers it so; one in authority
+    // form or asterisk form names none.
+    let target = uri.path_and_query().map_or("", PathAndQuery::as_str);
     if !target.starts_with('/') {
         return Err(ConversionError::Target);
     }
