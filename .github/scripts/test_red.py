@@ -251,9 +251,13 @@ class Workflow(unittest.TestCase):
                 if not crons:
                     self.assertNotIn(workflow, red.WINDOWS)
                     continue
-                minute, hour, day, month, weekday = crons[0].split()
-                period = datetime.timedelta(days=1 if weekday == "*" else 7)
-                self.assertEqual((day, month), ("*", "*"))
+                # A workflow whose schedules between them take every day
+                # of the week runs daily.
+                fields = [cron.split() for cron in crons]
+                weekdays = {weekday for *_, weekday in fields}
+                period = datetime.timedelta(days=1 if "*" in weekdays or weekdays == set("0123456") else 7)
+                for minute, hour, day, month, weekday in fields:
+                    self.assertEqual((day, month), ("*", "*"))
                 self.assertGreater(red.WINDOWS[workflow], period)
 
 

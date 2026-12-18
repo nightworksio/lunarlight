@@ -33,6 +33,20 @@ def parallel(job: str) -> int:
     return int(found.group(1))
 
 
+class Days(unittest.TestCase):
+    def test_every_night_names_the_day_whose_share_it_runs(self):
+        # red.py and the release train (whole.yml[day=0..6]) read the day
+        # from a run's name, so the name and the share are one day.
+        crons = re.findall(r'(?m)^    - cron: "([^"]+)"$', WORKFLOW)
+        self.assertEqual(sorted(cron.split()[4] for cron in crons), list("0123456"))
+        days = re.findall(r"fromJSON\('(\{.*?\})'\)\[github\.event\.schedule\]", WORKFLOW)
+        self.assertEqual(len(days), 2)
+        self.assertEqual(days[0], days[1])
+        self.assertEqual(json.loads(days[0]), {cron: cron.split()[4] for cron in crons})
+        self.assertRegex(WORKFLOW, r"(?m)^run-name: .*format\('whole, day \{0\}', inputs\.day \|\| fromJSON")
+        self.assertIn("          DAY: ${{ inputs.day || fromJSON(", job("plan"))
+
+
 class Nights(unittest.TestCase):
     def test_a_week_covers_every_shard_exactly_once(self):
         shards = [shard for day in range(7) for shard in whole.plan(day)["shards"]]

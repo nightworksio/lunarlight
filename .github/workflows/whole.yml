@@ -10,12 +10,20 @@
 # night the shards whose index modulo 7 is the day of the week, and
 # max-parallel keeps a night to 27 runners at most.
 name: whole
-# A night started by hand says which, so red.py holds it to that night.
-run-name: ${{ inputs.day && format('whole, day {0}', inputs.day) || 'whole' }}
+# A night says which day's share it runs, so red.py and the release
+# train hold it to that day: one started by hand names it, and a scheduled
+# one is started by the schedule of its day of the week.
+run-name: ${{ (inputs.day || github.event.schedule) && format('whole, day {0}', inputs.day || fromJSON('{"41 3 * * 0":"0","41 3 * * 1":"1","41 3 * * 2":"2","41 3 * * 3":"3","41 3 * * 4":"4","41 3 * * 5":"5","41 3 * * 6":"6"}')[github.event.schedule]) || 'whole' }}
 
 on:
   schedule:
-    - cron: "41 3 * * *"
+    - cron: "41 3 * * 0"
+    - cron: "41 3 * * 1"
+    - cron: "41 3 * * 2"
+    - cron: "41 3 * * 3"
+    - cron: "41 3 * * 4"
+    - cron: "41 3 * * 5"
+    - cron: "41 3 * * 6"
   # A run started by hand takes the share of the day it is given, today's
   # when it is given none.
   workflow_dispatch:
@@ -58,7 +66,7 @@ jobs:
           persist-credentials: false
       - id: plan
         env:
-          DAY: ${{ inputs.day }}
+          DAY: ${{ inputs.day || fromJSON('{"41 3 * * 0":"0","41 3 * * 1":"1","41 3 * * 2":"2","41 3 * * 3":"3","41 3 * * 4":"4","41 3 * * 5":"5","41 3 * * 6":"6"}')[github.event.schedule] }}
         run: python3 .github/scripts/whole.py "${DAY:-$(date -u +%w)}"
 
   # Every mutant of the workspace, about seventeen thousand. One takes a

@@ -60,7 +60,10 @@ jobs:
       sha: ${{ inputs.sha }}
       version: ${{ inputs.version }}
       dry-run: ${{ inputs.dry-run || false }}
-      sweeps: ci.yml whole.yml fuzz.yml
+      # whole sweeps a seventh of the mutants each night, so a commit passed
+      # it once each day's share passed on it: one share a night, and the
+      # rest started by hand on it with their `day`.
+      sweeps: ci.yml whole.yml[day=0..6] fuzz.yml
       tools: uv
       changelogs: |
         crates/*

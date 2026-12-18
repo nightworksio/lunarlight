@@ -56,7 +56,7 @@ on:
         type: string
         default: all
       sweeps:
-        description: The scheduled runs on the default branch a commit must have passed, `scheduled` for each workflow with a schedule, workflow files space separated, or `none`
+        description: The scheduled runs on the default branch a commit must have passed, `scheduled` for each workflow with a schedule, workflow files space separated, or `none`; `file[input=0..6]` or `file[input=a,b]` is a sweep run in shards, each of which a run names in its run-name as `<input> <value>`
         type: string
         default: scheduled
       version-rule:

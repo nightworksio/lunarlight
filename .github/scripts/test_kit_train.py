@@ -187,6 +187,50 @@ class Pick(Train):
         self.assertEqual(self.train("pick", {}, SWEEPS="none", PUSH_RUNS="none", REF_NAME="feature",
                                     DRY_RUN="true").returncode, 0)
 
+    def shards(self, name: str, runs: list[tuple[str, str, str, str]]) -> dict:
+        """A sharded sweep's runs, each its event, its name, its commit and
+        its conclusion, the newest first."""
+        found = {}
+        for event in ["schedule", "workflow_dispatch"]:
+            found[f"GET repos/{REPOSITORY}/actions/workflows/{name}/runs?event={event}&branch=main&per_page=100"] = {
+                "workflow_runs": [{"id": 100 - at, "display_title": title, "head_sha": commit, "status": "completed",
+                                   "conclusion": conclusion}
+                                  for at, (kind, title, commit, conclusion) in enumerate(runs) if kind == event]}
+        return found
+
+    def test_a_sharded_sweep_is_green_where_the_newest_run_of_every_shard_passed(self):
+        runs = [("workflow_dispatch", "whole, day 2", self.c, "success"),
+                ("workflow_dispatch", "whole, day 1", self.c, "success"),
+                ("schedule", "whole, day 0", self.c, "success"),
+                ("schedule", "whole, day 1", self.c, "failure"),
+                ("schedule", "whole, day 2", self.b, "success")]
+        run = self.train("pick", self.shards("whole.yml", runs), SWEEPS="whole.yml[day=0..2]", PUSH_RUNS="none")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual(self.outputs(), {"sha": self.c})
+
+    def test_a_sharded_sweep_with_a_shard_missing_or_red_is_not_green(self):
+        runs = [("schedule", "whole, day 1", self.c, "failure"),
+                ("workflow_dispatch", "whole, day 1", self.c, "success"),
+                ("schedule", "whole, day 0", self.c, "success"),
+                ("schedule", "whole", self.c, "success"),
+                ("schedule", "whole, day 12", self.c, "success")]
+        answers = {**self.shards("whole.yml", runs), **self.night("ci.yml", {})}
+        run = self.train("pick", answers, SWEEPS="ci.yml whole.yml[day=0,1,2]",
+                         PUSH_RUNS="none", SHA=self.c)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("no night of ci.yml ran it", run.stdout)
+        self.assertIn("its night of whole.yml[day=1] ended failure", run.stdout)
+        self.assertIn("no night of whole.yml[day=2] ran it", run.stdout)
+        self.assertNotIn("whole.yml[day=0]", run.stdout)
+
+    def test_a_sharded_sweep_that_names_no_shards_is_refused(self):
+        for given in ["whole.yml[day=]", "whole.yml[day=6..0]", "whole.yml[day=a..b]", "whole.yml[=1]",
+                      "whole.yml[day=1;2]"]:
+            with self.subTest(sweeps=given):
+                run = self.train("pick", {}, SWEEPS=given, PUSH_RUNS="none")
+                self.assertEqual(run.returncode, 1)
+                self.assertEqual(self.calls(), [])
+
     def test_a_gate_that_names_no_workflow_file_is_refused(self):
         run = self.train("pick", {}, SWEEPS="ci", PUSH_RUNS="none")
         self.assertEqual(run.returncode, 1)

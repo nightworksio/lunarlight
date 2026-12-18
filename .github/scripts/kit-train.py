@@ -160,6 +160,38 @@ def listed(value: str, default: str) -> list[str] | None:
     return names
 
 
+def values(text: str) -> list[str]:
+    """The shards `a..b` or `a,b,c` names."""
+    span = re.fullmatch(r"(\d+)\.\.(\d+)", text)
+    if span and int(span.group(1)) <= int(span.group(2)):
+        return [str(value) for value in range(int(span.group(1)), int(span.group(2)) + 1)]
+    found = text.split(",")
+    if span or not all(re.fullmatch(r"[\w.-]+", value) and ".." not in value for value in found):
+        raise Stop(f"{text} names no shards: give a..b or a,b,c")
+    return found
+
+
+def sweeps(value: str) -> list[tuple[str, str, list[str]]] | None:
+    """The sweeps a gate names, each a workflow's file with the input its
+    shards are told apart by and their values, `whole.yml[day=0..6]`, or
+    no input where one run sweeps it all; None for every scheduled one."""
+    value = value or "scheduled"
+    if value in {"all", "scheduled"}:
+        return None
+    if value == "none":
+        return []
+    found = []
+    for name in value.split():
+        sharded = re.fullmatch(r"([\w.-]+\.ya?ml)\[([A-Za-z_][\w-]*)=([^]]+)\]", name)
+        if sharded:
+            found.append((sharded.group(1), sharded.group(2), values(sharded.group(3))))
+        elif re.fullmatch(r"[\w.-]+\.ya?ml", name):
+            found.append((name, "", []))
+        else:
+            raise Stop(f"{name} is no workflow's file")
+    return found
+
+
 def newest(runs: list[dict], key: str) -> dict[str, dict]:
     """The newest run of each `key`, the API listing the newest first."""
     found: dict[str, dict] = {}
@@ -168,11 +200,28 @@ def newest(runs: list[dict], key: str) -> dict[str, dict]:
     return found
 
 
-def sweep_runs(name: str, branch: str) -> dict[str, dict]:
-    """The newest scheduled run of workflow `name` on `branch` for each commit."""
-    answer = api("GET", f"repos/{repository()}/actions/workflows/{name}/runs?event=schedule&branch={branch}"
+def runs_of(name: str, branch: str, event: str) -> list[dict]:
+    answer = api("GET", f"repos/{repository()}/actions/workflows/{name}/runs?event={event}&branch={branch}"
                         "&per_page=100")
-    return newest(answer.get("workflow_runs", []), "head_sha")
+    return answer.get("workflow_runs", [])
+
+
+def nights(sweep: tuple[str, str, list[str]], branch: str) -> dict[str, dict[str, dict]]:
+    """The newest run of each commit, for each part of a sweep: the
+    workflow's scheduled runs where one run sweeps it all, or for each
+    shard its runs on a schedule or by hand whose name says `<input>
+    <value>`, as its run-name gives them."""
+    name, given, shards = sweep
+    if not given:
+        return {name: newest(runs_of(name, branch, "schedule"), "head_sha")}
+    runs = runs_of(name, branch, "schedule") + runs_of(name, branch, "workflow_dispatch")
+    said = re.compile(rf"(?<![\w-]){re.escape(given)} ([\w.-]+?)(?![\w.-])")
+    parts: dict[str, list[dict]] = {value: [] for value in shards}
+    for item in runs:
+        found = said.search(item.get("display_title") or "")
+        if found and found.group(1) in parts:
+            parts[found.group(1)].append(item)
+    return {f"{name}[{given}={value}]": newest(items, "head_sha") for value, items in parts.items()}
 
 
 def ended(item: dict) -> str:
@@ -198,6 +247,32 @@ def push_problems(sha: str, wanted: list[str] | None) -> list[str]:
     return problems
 
 
+def gate(branch: str, scheduled_ones: list[str]) -> tuple[dict[str, dict[str, dict]], list[str] | None]:
+    """What a commit is held to: the runs of each sweep, by the commit
+    they ran, and the push runs it must have passed."""
+    named = sweeps(env("SWEEPS"))
+    if named is None:
+        named = [(name, "", []) for name in scheduled_ones]
+    found: dict[str, dict[str, dict]] = {}
+    for sweep in named:
+        found.update(nights(sweep, branch))
+    return found, listed(env("PUSH_RUNS"), "all")
+
+
+def problems(sha: str, held: tuple[dict[str, dict[str, dict]], list[str] | None]) -> list[str]:
+    """Why `sha` did not pass every gate, or nothing where it did."""
+    runs, pushes = held
+    found = []
+    for name, ran in runs.items():
+        if sha not in ran:
+            found.append(f"no night of {name} ran it")
+        elif ran[sha].get("status") != "completed" or ran[sha].get("conclusion") != "success":
+            found.append(f"its night of {name} ended {ended(ran[sha])}")
+    if not found and pushes != []:
+        found = push_problems(sha, pushes)
+    return found
+
+
 def pick() -> None:
     root = top()
     branch = env("DEFAULT_BRANCH", "main")
@@ -214,25 +289,14 @@ def pick() -> None:
         candidates = [sha]
     else:
         candidates = git("rev-list", "--first-parent", f"--max-count={CANDIDATES}", "HEAD").splitlines()
-    sweeps = listed(env("SWEEPS"), "scheduled")
-    if sweeps is None:
-        sweeps = scheduled(root)
-    nights = {name: sweep_runs(name, branch) for name in sweeps}
-    pushes = listed(env("PUSH_RUNS"), "all")
+    held = gate(branch, scheduled(root) if sweeps(env("SWEEPS")) is None else [])
     for sha in candidates:
-        problems = []
-        for name, runs in nights.items():
-            if sha not in runs:
-                problems.append(f"no night of {name} ran it")
-            elif runs[sha].get("status") != "completed" or runs[sha].get("conclusion") != "success":
-                problems.append(f"its night of {name} ended {ended(runs[sha])}")
-        if not problems and pushes != []:
-            problems = push_problems(sha, pushes)
-        if not problems:
+        found = problems(sha, held)
+        if not found:
             git("checkout", "--quiet", "--detach", sha)
             output(sha=sha)
             return
-        print(f"train: {sha[:12]} is not green: {'; '.join(problems)}")
+        print(f"train: {sha[:12]} is not green: {'; '.join(found)}")
     raise Stop(f"no commit of the newest {len(candidates)} on {branch} passed every gate, so no train leaves")
 
 

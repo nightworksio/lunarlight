@@ -77,7 +77,7 @@ release and the dispatch; neither runs code of the project's.
 | `sha` | none | the commit to leave from; it must pass every gate |
 | `version` | none | the version released, in place of git-cliff's |
 | `push-runs` | `all` | the push runs a commit must have passed: `all`, workflow files, or `none` |
-| `sweeps` | `scheduled` | the scheduled runs it must have passed: each workflow with a `schedule`, workflow files, or `none` |
+| `sweeps` | `scheduled` | the scheduled runs it must have passed: each workflow with a `schedule`, workflow files, or `none`; `file[input=0..6]` is a sweep in shards |
 | `version-rule` | `breaking-minor` | below 1.0 a breaking change bumps the minor and anything else the patch; `semver`; or `cliff`, the project's own `[bump]` |
 | `first-version` | `0.1.0` | the first release's version, and the least the train releases |
 | `tag-prefix` | `v` | what a tag starts with before `X.Y.Z` |
@@ -101,6 +101,11 @@ A commit passed its push runs when every workflow a push ran for it
 ended `success` or `skipped`, the newest run of each, and at least one
 ran. It passed a sweep when the newest scheduled run of that workflow on
 the default branch, for that very commit, ended `success`.
+
+A sweep that runs a share each night, as `whole.yml[day=0..6]`, passed
+when every share's newest run on that commit, scheduled or started by
+hand, ended `success`. A run says its share in its `run-name`, as
+`whole, day 3`; the shares a night missed are started by hand.
 
 A run still going is not green. Where no commit of the newest 100 is
 green, the train says which gate each failed and proposes nothing.

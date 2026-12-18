@@ -53,7 +53,7 @@ that calls it grants, whichever of them runs.
    |---|---|---|
    | the caller's `on:` | `workflow_dispatch` | when a train leaves; a `schedule` works as well |
    | `push-runs` | `all` | the push runs a commit must have passed: `all` that ran for it, a list of workflow files, or `none` |
-   | `sweeps` | `scheduled` | the scheduled runs it must have passed: each workflow that has a `schedule`, a list, or `none` |
+   | `sweeps` | `scheduled` | the scheduled runs it must have passed: each workflow that has a `schedule`, a list, or `none`; `file[input=0..6]` is a sweep in shards |
    | `version-rule` | `breaking-minor` | during 0.x a breaking change bumps the minor and anything else the patch; `semver`; or `cliff`, the project's own `[bump]` |
    | `first-version` | `0.1.0` | the first release's version, and the least one after tags made by hand |
    | `tag-prefix` | `v` | a tag is `<prefix>X.Y.Z` |
@@ -79,6 +79,13 @@ that calls it grants, whichever of them runs.
    ran. A sweep is green for a commit when its newest scheduled run on the
    default branch whose head is that commit ended `success`. A run still
    going is not green.
+
+   A sweep too big for one night runs in shards, a share each night, and
+   is named `whole.yml[day=0..6]`: the input that picks a share, and its
+   values. It is green for a commit when, for every value, the newest run
+   on the default branch, scheduled or started by hand, whose head is that
+   commit and whose run-name says `day <value>`, ended `success`. A share
+   a night has not run on the commit is started by hand on it.
 
 5. **The commit is the newest green one.** Without a `sha`, the train
    walks the default branch's first parents from its head, the newest 100,
