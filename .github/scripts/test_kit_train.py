@@ -708,6 +708,22 @@ class Workflows(unittest.TestCase):
         dispatch = re.search(r"(?ms)^  workflow_dispatch:\n    inputs:\n(.*?)(?=^  \S|^\S)", text).group(1)
         self.assertEqual(re.findall(r"(?m)^      ([a-z-]+):$", dispatch), ["tag", "registries", "credentials"])
 
+    def test_a_release_run_for_a_tag_runs_that_tag_s_workflow_before_it_builds(self):
+        text = workflow("release.yml")
+        guard = job(text, "ref")
+        self.assertIn("      - if: inputs.tag != '' && github.ref != format('refs/tags/{0}', inputs.tag)\n", guard)
+        self.assertIn("          exit 1\n", guard)
+        names = re.findall(r"(?m)^  ([a-z-]+):\n    (?:if|runs-on|name|needs):", text)
+        for name in names:
+            if name == "ref":
+                continue
+            with self.subTest(job=name):
+                needs = re.search(r"(?m)^    needs: (.*)$", job(text, name))
+                self.assertIsNotNone(needs, f"{name} builds before the ref is checked")
+                first = needs.group(1).strip("[]").split(", ")
+                self.assertTrue("ref" in first or all("needs: ref\n" in job(text, need) for need in first),
+                                f"{name} builds before the ref is checked")
+
     def test_kit_yml_holds_the_train_to_each_history_train_sh_makes(self):
         text = workflow("kit.yml")
         usage = re.search(r"usage: train\.sh <([a-z|]+)>", (ROOT / "examples/ci/train.sh").read_text()).group(1)

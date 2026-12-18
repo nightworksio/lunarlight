@@ -65,8 +65,25 @@ env:
   DRY_RUN: ${{ github.event_name != 'release' && !inputs.tag && '1' || '' }}
 
 jobs:
+  # A run started for a tag runs that tag's workflow and nothing else, so
+  # the ref its attestations name is the ref it built. A dispatch from
+  # another ref stops here, before any job builds.
+  ref:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - if: inputs.tag != '' && github.ref != format('refs/tags/{0}', inputs.tag)
+        env:
+          WANTED: ${{ inputs.tag }}
+          REF: ${{ github.ref }}
+        run: |
+          echo "::error::release: a run for ${WANTED} is started at refs/tags/${WANTED}, and this one runs ${REF}"
+          exit 1
+
   ext:
     if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
     name: ext-lunarlight ${{ matrix.php }} ${{ matrix.ts }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -111,6 +128,7 @@ jobs:
 
   wasm:
     if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -140,6 +158,7 @@ jobs:
   # graph reads them, in SPDX, attached as lunarlight-<tag>.spdx.json.
   sbom:
     if: ${{ (github.event_name == 'release' || inputs.tag) && !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -160,6 +179,7 @@ jobs:
   # .github/tools.json pins (python-wheel.sh).
   python-wheels:
     if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
     name: wheel ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -205,6 +225,7 @@ jobs:
   # wheel and source distribution, by uv, which are Python alone.
   python-packages:
     if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -278,6 +299,7 @@ jobs:
   # vectors with first, and the licence, kept as an artifact.
   go-module:
     if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
