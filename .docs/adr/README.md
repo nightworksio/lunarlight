@@ -31,3 +31,4 @@ shaped that way.
 | [0010](0010-the-architecture-rules-read-a-table.md) | The architecture rules are functions of a table the caller hands them | Accepted |
 | [0011](0011-everything-by-default-a-variant-on-request.md) | Every build carries every component by default, and a variant of a few is one line | Accepted |
 | [0012](0012-moth-a-framework-above-the-kit.md) | Moth is a framework above the kit, one application on any host, that no component names | Accepted |
+| [0013](0013-a-blocking-websocket-in-the-extension.md) | The extension opens a blocking WebSocket through the egress policy, on a runtime of its own | Accepted |
