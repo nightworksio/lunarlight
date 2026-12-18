@@ -101,7 +101,7 @@ pub trait Params {
 
 impl Params for () {
     fn values(self) -> Vec<Value> {
-        Vec::new()
+        vec![]
     }
 }
 
