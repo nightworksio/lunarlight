@@ -5,10 +5,14 @@ use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
-use lunarlight_egress::{Resolver, Unresolved};
+use lunarlight_egress::{Resolver, Timer, Unresolved};
 
 /// The resolver this machine is configured with, asked as anything else on it
 /// would ask.
+///
+/// It is the [`Timer`] a policy holds a connection to its `connect` by as
+/// well, the lookup of its name and its opening together: tokio's, which a
+/// lookup runs on.
 #[derive(Debug, Clone, Copy)]
 pub struct SystemResolver {
     within: Duration,
@@ -29,6 +33,12 @@ impl Resolver for SystemResolver {
         found
             .map(|found| found.map(|address: SocketAddr| address.ip()).collect())
             .map_err(Unresolved::new)
+    }
+}
+
+impl Timer for SystemResolver {
+    async fn sleep(&self, duration: Duration) {
+        tokio::time::sleep(duration).await;
     }
 }
 
@@ -61,6 +71,13 @@ mod tests {
     async fn a_name_that_cannot_be_looked_up_says_why() {
         let unresolved = RESOLVER.addresses("api\0.example").await.unwrap_err();
         assert_ne!(unresolved.reason(), "");
+    }
+
+    #[tokio::test]
+    async fn it_waits_on_tokio_s_clock() {
+        let began = tokio::time::Instant::now();
+        RESOLVER.sleep(Duration::from_millis(20)).await;
+        assert!(began.elapsed() >= Duration::from_millis(20));
     }
 
     #[tokio::test]
