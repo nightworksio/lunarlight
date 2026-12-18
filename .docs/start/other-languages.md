@@ -1,0 +1,83 @@
+# Lunarlight in WebAssembly, C, Python and Go
+
+Beside Rust, PHP and TypeScript, the engines reach any host that runs
+WebAssembly or calls C. Each answers the shared vectors, so each gives
+the Rust crate's answers.
+
+| Language | What you take | What it carries |
+|---|---|---|
+| JavaScript hosts | `@nightworksio/lunarlight-wasm` | `redact`, `webhook` and `statement`, as one module |
+| C, Swift, Kotlin | `lunarlight-c` and `lunarlight.h` | the engines as a C ABI |
+| Python | `lunarlight-native`, and a typed package per component | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `trace`, and `secret` of Python's own |
+| Go | `github.com/nightworksio/lunarlight-go` | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `problem`, `doctor`, `cassette`, `egress`, `trace`, and `secret` of Go's own |
+
+## WebAssembly
+
+`@nightworksio/lunarlight-wasm` is built with `wasm-bindgen`, a feature
+per engine, so a Worker carries only what it uses. The TypeScript
+packages of those engines hand their work to it where it is loaded.
+
+Before 0.1, build it from a clone with the engines you name; it prints
+where it wrote the module:
+
+```sh
+just wasm redact,webhook
+```
+
+[bindings/wasm](../../bindings/wasm/README.md) lists each feature and the
+size budget each is held to.
+
+## C, Swift and Kotlin
+
+`lunarlight-c` is the engines as a C ABI, with the header cbindgen
+writes, `lunarlight.h`. What crosses is pointers and lengths, and a
+secret crosses as a handle that nothing prints. The same crate builds
+for `wasm32-unknown-unknown` with no imports, for a runtime with no host
+functions of its own.
+
+```sh
+just c write    # writes bindings/c/lunarlight.h again
+```
+
+A NativePHP or other mobile plugin reaches the engines through it, in
+Swift or Kotlin. [bindings/c](../../bindings/c/README.md) lists each
+feature and what it carries.
+
+## Python
+
+`lunarlight-native` is one extension, built with pyo3 against the stable
+ABI of Python 3.11, so one wheel serves every Python from 3.11 on. The
+packages under `packages/python` are typed layers over it, and
+`lunarlight-secret` is Python's own: every way Python shows a value
+shows the redaction.
+
+<!-- from: packages/python/secret/tests/test_secrets.py -->
+
+```python
+def test_a_log_record_shows_the_redaction(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    for value in every():
+        logging.getLogger("secrets").info("sent %s with %r", value, value)
+    assert VALUE not in caplog.text
+    assert caplog.text.count("[REDACTED") == 2 * len(every())
+```
+
+Before 0.1, `just python` builds the extension and runs every package's
+tests in the uv workspace. See
+[bindings/python](../../bindings/python/README.md) and each package's
+README, such as [redact](../../packages/python/redact/README.md).
+
+## Go
+
+One module, a package per component, over the engines built as one
+WebAssembly module that [wazero](https://wazero.io) runs. It builds with
+`CGO_ENABLED=0`, so it runs wherever Go runs.
+
+```sh
+go get github.com/nightworksio/lunarlight-go
+```
+
+`secret.Secret` is Go's own: `fmt`, `encoding/json` and `log/slog` write
+it as `[REDACTED]`, and `Expose` alone reads it. Before 0.1,
+`just go wasm vectors` builds the engine and runs the tests. See
+[packages/go](../../packages/go/README.md).

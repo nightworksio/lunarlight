@@ -1,0 +1,73 @@
+# Lunarlight in TypeScript
+
+Each component with a twin is a package, `@nightworksio/lunarlight-<name>`,
+with the crate's API and the crate's answers. They are ES modules, and
+run in Node, in a browser and in a Cloudflare Worker.
+
+## Install
+
+From npm, once published:
+
+```sh
+npm install @nightworksio/lunarlight-redact @nightworksio/lunarlight-webhook
+```
+
+Before 0.1, build them from a clone, which writes each package's
+`dist/`, and depend on the package's directory by path:
+
+```sh
+pnpm --dir packages/ts install --frozen-lockfile
+pnpm --dir packages/ts run types
+```
+
+## A first module
+
+A redactor, with every rule that ships on unless the options replace it:
+
+<!-- from: packages/ts/redact/test/redactor.test.ts -->
+
+```ts
+const text = joined('Authorization: Bearer ab<>c, db://u:p@h');
+expect(standard.text(text)).toBe('Authorization: [REDACTED] db://[REDACTED]@h');
+```
+
+A webhook's delivery verified on WebCrypto, from the headers a runtime
+hands over:
+
+<!-- from: packages/ts/webhook/test/verify.test.ts -->
+
+```ts
+const headers = new Headers({ 'x-sig': await signature(body) });
+expect(await verify(github, await delivery({ headers }))).toEqual({
+    scheme: 'X-Sig',
+    proof: 'signed',
+    id: expect.stringMatching(/^X-Sig:[0-9a-f]{64}$/) as string,
+    until: null,
+});
+```
+
+## The package, or the module
+
+`redact`, `webhook` and `statement` are engines the WebAssembly module
+`@nightworksio/lunarlight-wasm` carries too. Each package answers with
+its own TypeScript, and with `useWasm` hands its work to the module
+where one is loaded that carries its component at the package's version.
+Both give the same answers; the module is faster, the package smaller.
+
+Every other package is TypeScript alone, as crossing into the module
+would cost more than the work. [languages.md](../languages.md) says
+which carries what, and
+[bindings/wasm](../../bindings/wasm/README.md) how the module is built
+and sized.
+
+## What has a package
+
+`redact`, `webhook`, `statement`, `secret`, `clock`, `locale`,
+`messageformat`, `crypto`, `token`, `webauthn`, `webpush`, `oauth`,
+`http`, `url`, `ip`, `sse`, `json`, `yaml`, `csv`, `cbor`, `schema`,
+`codegen`, `config`, `units`, `bytes`, `glob`, `named`, `shown`,
+`lines`, `backoff`, `pace`, `calendar`, `schedule`, `ical`, `ident`,
+`problem`, `trace`, `doctor`, `cassette`, `crawl`, `jsonld`, `hls`,
+`activitypub`, `mail`, `gateway`, `forge`, `ci` and `version`. Each
+[component page](../components/README.md) shows its TypeScript beside its
+Rust.
