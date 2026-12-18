@@ -183,6 +183,10 @@ fn a_sign_in_sends_the_browser_with_a_state_a_challenge_and_a_nonce() {
     assert!(!url.contains(cookie.value().expose().as_str()));
     // Nothing of it is shown.
     let shown = format!("{:?}", begun.redirect);
+    assert_eq!(
+        shown,
+        "Redirect { url: [REDACTED], cookie: SetCookie { name: \"__Host-sign-in\", value: [REDACTED], expires: None, max_age: Some(600), domain: None, path: Some(\"/\"), secure: true, http_only: true, same_site: Some(Lax) } }"
+    );
     assert!(!shown.contains(&begun.state));
     assert!(!shown.contains(cookie.value().expose().as_str()));
 }
@@ -215,6 +219,10 @@ fn a_sign_in_is_finished_once_with_its_verifier_and_its_nonce() {
     assert!(body.contains("redirect_uri=https%3A%2F%2Fnotes.example%2Fsigned-in"));
     http.finish().unwrap();
     let shown = format!("{signed_in:?}");
+    assert!(shown.starts_with(
+        "SignedIn { token: Token { access: [REDACTED:access_token], kind: Some(\"Bearer\"), lasts: None, refresh: Some([REDACTED:refresh_token]), id: Some([REDACTED:id_token]), scope: None, issued: None }, id_token: Some(IdToken { issuer: \"https://id.example\", subject: [REDACTED], claims: [REDACTED], "
+    ), "{shown}");
+    assert!(shown.ends_with(" }), .. }"), "{shown}");
     assert!(!shown.contains("access-1"));
     assert!(!shown.contains("refresh-1"));
     assert!(!shown.contains("person-1"));
