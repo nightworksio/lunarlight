@@ -257,9 +257,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 8_900,
     // Each provider's request written and its answer read, Postmark, Resend, Mailgun, Microsoft
-    // Graph, Gmail and Amazon SES, their refusals' kinds, and a message sent through APIs in turn;
-    // the message is the package's own entry's.
-    'mail/vendors': 10_700,
+    // Graph, Gmail and Amazon SES, their refusals' kinds, a message sent through APIs in turn, and
+    // the Message-ID Resend is asked for; the message is the package's own entry's.
+    'mail/vendors': 11_000,
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
     // samples of each category.

@@ -2,6 +2,7 @@
 // written at the head of `crates/lunarlight-mail/tests/vectors.rs`.
 
 import {
+    type HttpRequest,
     type HttpResponse,
     IdempotencyKey,
     type Unanswered,
@@ -127,7 +128,30 @@ function extrasOf(given: Fields): Extras {
 export function vendorRequest(input: Fields): unknown {
     const given = fields(input, [...SETTINGS, ...LETTER]);
     const message = letter(fields(given['message']));
-    const request = configured(given).request(message, extrasOf(given));
+    return written(configured(given).request(message, extrasOf(given)));
+}
+
+/** The request a `vendors/message-id/request/` case asks for. */
+export function vendorMessageIdRequest(input: Fields): unknown {
+    const given = fields(input, [...SETTINGS, 'id']);
+    return written(configured(given).messageIdRequest(text(given['id'])));
+}
+
+/** What a `vendors/message-id/answer/` case's answer reads as: the id it names, or none. */
+export function vendorMessageIdAnswer(input: Fields): unknown {
+    const { provider, most, status, headers, body } = fields(input, [
+        'provider',
+        'most',
+        'status',
+        'headers',
+        'body',
+    ]);
+    const id = configured({ provider, most }).readMessageId(responseOf({ status, headers, body }));
+    return { message_id: id === undefined ? null : id.toString() };
+}
+
+/** `request` as a vector expects it. */
+function written(request: HttpRequest): unknown {
     const body = typeof request.body === 'string' ? request.body : '';
     return {
         method: request.method,

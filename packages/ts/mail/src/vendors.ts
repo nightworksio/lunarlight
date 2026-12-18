@@ -15,6 +15,9 @@
  * - {@link Api.read} reads the answer as {@link Sent}, or throws a {@link VendorError} whose kind
  *   tells a rejected recipient, a rate limit with the wait asked for, a message too large, a
  *   credential refused, a provider that is down and any other refusal apart.
+ * - {@link Api.messageIdRequest} asks Resend, which writes each message's `Message-ID` field
+ *   itself, for the one it wrote into a message it sent, and {@link Api.readMessageId} reads it as
+ *   a `MessageId`, so the next message replies to it.
  * - {@link inTurn} sends a message through a list of APIs in turn, the next asked where one refuses
  *   it for a reason another may not share, each step handing out the request to send.
  *

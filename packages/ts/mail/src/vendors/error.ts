@@ -35,6 +35,7 @@ export type VendorKind =
     | 'inline_without_html'
     | 'bad_tag'
     | 'bad_thread'
+    | 'bad_id'
     | 'holds_boundary'
     | 'unsupported'
     | 'rejected_recipient'
@@ -43,6 +44,7 @@ export type VendorKind =
     | 'provider_down'
     | 'transient'
     | 'refused'
+    | 'bad_answer'
     | 'unanswered';
 
 /**
@@ -64,6 +66,7 @@ const SENTENCES: Readonly<Record<VendorKind, string>> = {
     bad_tag:
         'a tag or a metadata entry holds characters the provider does not take, is longer than it takes or names a key twice, or there are more of them than it takes',
     bad_thread: 'the thread is not an id the provider gives',
+    bad_id: "the message's id is not one the provider gives",
     holds_boundary: 'the message holds the boundary of the form it is sent in',
     unsupported: 'the provider takes nothing of what is asked',
     rejected_recipient: 'the provider refused a recipient',
@@ -72,6 +75,7 @@ const SENTENCES: Readonly<Record<VendorKind, string>> = {
     provider_down: 'the provider failed on its side',
     transient: 'the provider asked to be asked again later',
     refused: 'the provider refused the request',
+    bad_answer: 'the provider answered with what its reference does not write',
     unanswered: 'the request got no answer',
 };
 
@@ -95,6 +99,12 @@ export interface Answered {
     readonly sizes?: readonly [number, number] | undefined;
     /** How far the request got where it went unanswered, as the caller's client said. */
     readonly unanswered?: Unanswered;
+    /**
+     * Whether it is about a message sent before, whose `Message-ID` was asked for with
+     * `Api.messageIdRequest` or read with `Api.readMessageId`: that message went out all the same,
+     * and only its field is unknown.
+     */
+    readonly readBack?: boolean;
 }
 
 /**
@@ -116,6 +126,14 @@ export class VendorError extends Error {
         this.kind = kind;
         this.provider = provider;
         this.answered = answered;
+    }
+
+    /**
+     * Whether it is about a message sent before, whose `Message-ID` was asked for: that message
+     * went out all the same, and only its field is unknown.
+     */
+    get readBack(): boolean {
+        return this.answered.readBack === true;
     }
 
     /**

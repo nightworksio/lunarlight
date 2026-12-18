@@ -20,6 +20,7 @@ import {
     parseObject,
 } from '@nightworksio/lunarlight-json';
 
+import { MessageId } from '../address.ts';
 import { type Provider, VendorError, type VendorKind } from './error.ts';
 
 /**
@@ -58,9 +59,7 @@ export interface Sent {
  * the provider's own code, the wait its `Retry-After` asks for and an excerpt of what it said.
  */
 export function read(provider: Provider, response: HttpResponse): Sent {
-    const body = typeof response.body === 'string' ? utf8(response.body) : response.body;
-    // One past the bound is read as no object, by the limits it is read within.
-    const document = body === null ? undefined : objectOf(body);
+    const document = documentOf(response, MOST_ANSWER_BYTES);
     if (succeeded(response)) {
         const id = provider === 'graph' ? undefined : identified(provider, document);
         const thread = provider === 'gmail' ? member(document, ['threadId']) : undefined;
@@ -70,6 +69,62 @@ export function read(provider: Provider, response: HttpResponse): Sent {
             ...(thread !== undefined && keptId(thread) ? { thread } : {}),
         };
     }
+    throw refusal(provider, document, response, false);
+}
+
+/**
+ * What `response` from `provider`, the answer to `Api.messageIdRequest`, says: the `Message-ID`
+ * field Resend wrote into the message it sent, its `message_id`, read as {@link MessageId.parse}
+ * reads one, or `undefined` where the answer names none, its `message_id` `null` or left out. Its
+ * body is read up to `most` bytes. Each {@link VendorError} it throws is `readBack`: `unsupported`
+ * where the provider is not Resend; `bad_answer` where a success is no JSON object, is longer than
+ * is read, names a member twice, or has a `message_id` that is neither `null` nor a message id; and
+ * for any other status the refusal {@link read} names.
+ */
+export function readMessageId(
+    provider: Provider,
+    most: number,
+    response: HttpResponse,
+): MessageId | undefined {
+    if (provider !== 'resend') {
+        throw new VendorError('unsupported', provider, { readBack: true });
+    }
+    const document = documentOf(response, most);
+    if (!succeeded(response)) {
+        throw refusal(provider, document, response, true);
+    }
+    const unread = (): VendorError =>
+        new VendorError('bad_answer', provider, { status: response.status, readBack: true });
+    if (document === undefined) {
+        throw unread();
+    }
+    // A member that is `null` is read as none, as one left out is.
+    const id = document.member('message_id');
+    if (id === undefined) {
+        return undefined;
+    }
+    if (typeof id !== 'string') {
+        throw unread();
+    }
+    try {
+        return MessageId.parse(id);
+    } catch {
+        // A text that is no message id is refused with a `MailError`, and nothing else.
+        throw unread();
+    }
+}
+
+/**
+ * The refusal `response` from `provider` names, a status other than `2xx`, `document` its body
+ * where it is a JSON object: its kind, with the status, the provider's own code, the wait its
+ * `Retry-After` asks for and an excerpt of what it said, `readBack` where it says so.
+ */
+function refusal(
+    provider: Provider,
+    document: JsonObject | undefined,
+    response: HttpResponse,
+    readBack: boolean,
+): VendorError {
     const code = coded(provider, document, response);
     const kind = classified(provider, response.status, code);
     let said: string | undefined;
@@ -83,21 +138,31 @@ export function read(provider: Provider, response: HttpResponse): Sent {
         kind === 'rate_limited' || kind === 'provider_down' || kind === 'transient'
             ? retryAfterOf(response)
             : undefined;
-    throw new VendorError(kind, provider, {
+    return new VendorError(kind, provider, {
         status: response.status,
         ...(code === undefined ? {} : { code }),
         ...(wait === undefined ? {} : { retryAfter: wait }),
         ...(said === undefined ? {} : { said }),
+        ...(readBack ? { readBack } : {}),
     });
 }
 
 /**
- * `body`, read as one JSON object in which no member is named twice, where it is one: a member
- * named twice is read as the first by some readers and the last by others.
+ * The body of `response`, read as {@link objectOf} reads one within `most` bytes: one past the
+ * bound is read as no object, by the limits it is read within.
  */
-function objectOf(body: Uint8Array): JsonObject | undefined {
+function documentOf(response: HttpResponse, most: number): JsonObject | undefined {
+    const body = typeof response.body === 'string' ? utf8(response.body) : response.body;
+    return body === null ? undefined : objectOf(body, most);
+}
+
+/**
+ * `body`, read as one JSON object of at most `most` bytes in which no member is named twice, where
+ * it is one: a member named twice is read as the first by some readers and the last by others.
+ */
+function objectOf(body: Uint8Array, most: number): JsonObject | undefined {
     try {
-        const limits = new Limits().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH);
+        const limits = new Limits().bytes(most).depth(MOST_DEPTH);
         // An object, which `parseObject` reads alone, is read as a `JsonObject`.
         return parseObject(body, limits).value() as JsonObject;
     } catch {

@@ -97,6 +97,10 @@ const sent = api.read(await send(request));
   limit with the wait asked for, a message too large, a credential
   refused, a provider that is down and any other refusal apart, with the
   provider's own code and an excerpt of what it said, withheld.
+- Resend writes each message's `Message-ID` itself:
+  `messageIdRequest(sent.id)` asks it for that field, and
+  `readMessageId(answer)` reads it as a `MessageId`, or `undefined` where
+  it names none yet, so the next message replies to it.
 - `inTurn(apis, message)` sends through a list of providers in turn: each
   `Waiting` step holds the request for the next provider that can carry
   the message, and takes its answer (`answered`) or how far it got

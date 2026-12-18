@@ -1,12 +1,19 @@
 // What this package answers for a vector of `vectors/mail/`, whose shapes are written at the head
 // of `crates/lunarlight-mail/tests/vectors.rs`. The kind of a case is its first directory, or its
-// first two below `vendors/`, which `cases.ts` hands over as `kind`.
+// first two below `vendors/` and three below `vendors/message-id/`, which `cases.ts` hands over as
+// `kind`.
 
 import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
-import { vendorAnswer, vendorRequest, vendorTurn } from './vendors.ts';
+import {
+    vendorAnswer,
+    vendorMessageIdAnswer,
+    vendorMessageIdRequest,
+    vendorRequest,
+    vendorTurn,
+} from './vendors.ts';
 
 // What a provider's refusal names beside its kind, which `tools/workerd.ts` reads from here too.
 export { places } from './vendors.ts';
@@ -79,6 +86,10 @@ export function answer(input: Fields): unknown {
             return vendorAnswer(rest);
         case 'vendors/turn':
             return vendorTurn(rest);
+        case 'vendors/message-id/request':
+            return vendorMessageIdRequest(rest);
+        case 'vendors/message-id/answer':
+            return vendorMessageIdAnswer(rest);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }

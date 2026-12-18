@@ -30,7 +30,8 @@ import type { Attachment } from '../attachment.ts';
 import { isHostName } from '../characters.ts';
 import type { MailError } from '../error.ts';
 import { type Message, type Parts, type Written, partsOf } from '../message.ts';
-import { MOST_ANSWER_BYTES, type Sent, keptId, read } from './answer.ts';
+import type { MessageId } from '../address.ts';
+import { MOST_ANSWER_BYTES, type Sent, keptId, read, readMessageId } from './answer.ts';
 import { type Provider, VendorError } from './error.ts';
 
 /** Postmark's API. */
@@ -415,6 +416,51 @@ export class Api {
         return read(this.#settings.provider, response);
     }
 
+    /**
+     * The request asking Resend for the message it sent as `id`, the {@link Sent.id} its answer to
+     * {@link Api.request} gave: its `GET /emails/{id}`, whose answer {@link Api.readMessageId}
+     * reads. Resend writes each message's `Message-ID` field itself, so the `MessageId` a message
+     * was written with is not the one its recipients hold, and the next message is threaded on the
+     * one this asks for with `Message.inReplyTo`. A key made to send alone may not ask: Resend
+     * refuses it as `restricted_api_key`. The answer repeats the message's HTML and text, so it is
+     * read up to the bytes a message may be, {@link Api.most}, and `MOST_ANSWER_BYTES` more.
+     *
+     * It throws a `readBack` {@link VendorError}: `unsupported` where the provider is not Resend,
+     * and `bad_id` where `id` is not one it gives: empty, `.` or `..`, longer than `MOST_ID` bytes,
+     * or holding a byte that is not printable ASCII. Any other id is written into the path
+     * percent-encoded. An agent that cannot be written as one header is http's `HeaderError`.
+     */
+    messageIdRequest(id: string): HttpRequest {
+        const settings = this.#settings;
+        if (settings.provider !== 'resend') {
+            throw new VendorError('unsupported', settings.provider, { readBack: true });
+        }
+        if (!keptId(id) || !isSegmentValue(id)) {
+            throw new VendorError('bad_id', settings.provider, { readBack: true });
+        }
+        return asked(
+            settings,
+            'GET',
+            `/emails/${percentEncode(id)}`,
+            undefined,
+            mostReadBack(settings),
+        );
+    }
+
+    /**
+     * What `response`, the answer to a {@link Api.messageIdRequest}, says: the `Message-ID` field
+     * Resend wrote into the message it sent, so the next message replies to it with
+     * `Message.inReplyTo`, or `undefined` where the answer names none, its `message_id` `null` or
+     * left out. It throws a `readBack` {@link VendorError}: `unsupported` where the provider is not
+     * Resend, `bad_answer` where a success is no JSON object, is longer than is read, names a member
+     * twice or has a `message_id` that is neither `null` nor a message id, and for any other status
+     * the refusal {@link Api.read} names, such as `refused` for Resend's `not_found` and
+     * `auth_failed` for its `restricted_api_key`.
+     */
+    readMessageId(response: HttpResponse): MessageId | undefined {
+        return readMessageId(this.#settings.provider, mostReadBack(this.#settings), response);
+    }
+
     /** The provider and its base, and no credential. */
     toJSON(): { readonly provider: Provider; readonly base: string } {
         return { provider: this.provider, base: this.base };
@@ -472,19 +518,39 @@ function bearer(token: Credential): readonly [string, SecretText] {
  * cannot be written as one header, which would end the header and add another, is a `HeaderError`.
  */
 function post(settings: Settings, path: string, kind: string, body: string): HttpRequest {
+    return asked(settings, 'POST', path, [kind, body], MOST_ANSWER_BYTES);
+}
+
+/**
+ * The request of `method` to `path` below the base, with a body of a media type where it has one,
+ * asking for JSON, with the credential and the agent every request carries, reading at most `most`
+ * bytes of the answer.
+ */
+function asked(
+    settings: Settings,
+    method: string,
+    path: string,
+    sent: readonly [kind: string, body: string] | undefined,
+    most: number,
+): HttpRequest {
     const { credential, agent } = settings;
     return httpRequest({
-        method: 'POST',
+        method,
         url: SecretText.of(`${settings.base}${path}`),
         headers: [
-            ['Content-Type', SecretText.of(kind)],
+            ...(sent === undefined ? [] : [['Content-Type', SecretText.of(sent[0])] as const]),
             ['Accept', SecretText.of(JSON_TYPE)],
             ...(credential === undefined ? [] : [credential]),
             ...(agent === undefined ? [] : [['User-Agent', SecretText.of(agent)] as const]),
         ],
-        body,
-        mostBytes: MOST_ANSWER_BYTES,
+        ...(sent === undefined ? {} : { body: sent[1] }),
+        mostBytes: most,
     });
+}
+
+/** The most bytes of an answer to a {@link Api.messageIdRequest} that are read. */
+function mostReadBack(settings: Settings): number {
+    return settings.most + MOST_ANSWER_BYTES;
 }
 
 /**
