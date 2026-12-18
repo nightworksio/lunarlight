@@ -1,0 +1,17 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/ordered/sorted/refused/a-key-twice-before-a-number-past-the-largest-double",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}}",
+    "order": "sorted",
+    "metadata": [
+      [
+        "limits",
+        "{\"a\": 1e400, \"z\": {\"b\": 1, \"b\": 2}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}
