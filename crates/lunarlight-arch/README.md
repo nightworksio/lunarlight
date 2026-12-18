@@ -39,6 +39,9 @@ binary prints from it for the build steps:
 - `git diff --name-only <base> | cargo run -p lunarlight-arch -- affected`
   prints what a change reaches, the crates, the TypeScript packages and
   the vectors, or `everything`, which CI's jobs follow.
+- `cargo run -p lunarlight-arch -- versions` prints every place a version
+  is written by hand, its file, line and version apart by a tab, which
+  the release train writes the next version into.
 
 ## In another workspace
 

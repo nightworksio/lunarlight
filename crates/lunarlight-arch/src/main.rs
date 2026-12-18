@@ -23,6 +23,10 @@
 //! `standalone` prints the name of each workspace of its own under
 //! `standalone/`, one to a line, which CI runs a job of the same gates for
 //! each of, and `just standalone` runs them over.
+//!
+//! `versions` prints every place a version is written by hand
+//! (`lunarlight_arch::versions`), its file, line and version apart by a
+//! tab, which the release writes the next version into.
 
 #![forbid(unsafe_code)]
 
@@ -30,7 +34,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-use lunarlight_arch::{Workspace, affected, kinds, readmes, table};
+use lunarlight_arch::{Workspace, affected, kinds, readmes, table, versions};
 
 /// The README of the crate in `directory`, as its crate doc gives it, or
 /// why it cannot be written.
@@ -68,6 +72,21 @@ fn vector_schema(component: &str) -> Result<String, String> {
         .ok_or_else(|| format!("{} has no row for `{component}`", kinds::README))
 }
 
+/// Every place a version is written by hand in the directory the binary is
+/// started in, its file, line and version to a line, or why they cannot be
+/// read.
+fn stated() -> Result<String, String> {
+    let stated = versions::stated(Path::new(".")).map_err(|error| error.to_string())?;
+    let mut listed = String::new();
+    for place in stated {
+        let line = place.line.to_string();
+        for part in [place.file.as_str(), "\t", &line, "\t", &place.version, "\n"] {
+            listed.push_str(part);
+        }
+    }
+    Ok(listed)
+}
+
 /// Each of Moth's hosts and the target it runs on, a pair to a line.
 fn hosts() -> String {
     table::TARGETS
@@ -94,6 +113,7 @@ fn main() -> ExitCode {
         (Some("vector-schema"), Some(component)) => Some(vector_schema(&component)),
         (Some("affected"), None) => Some(reach()),
         (Some("hosts"), None) => Some(Ok(hosts())),
+        (Some("versions"), None) => Some(stated()),
         _ => None,
     };
     if let Some(asked) = asked {
@@ -126,7 +146,7 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            let usage = "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|readme <crate directory>|vector-schema <component>>\n";
+            let usage = "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|versions|readme <crate directory>|vector-schema <component>>\n";
             // Nothing is left to do when the usage itself cannot be written.
             let _ = std::io::stderr().write_all(usage.as_bytes());
             return ExitCode::from(2);

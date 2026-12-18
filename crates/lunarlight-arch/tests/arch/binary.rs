@@ -162,7 +162,7 @@ fn it_says_how_it_is_used_when_asked_anything_else() {
         assert_eq!(
             lines(&output.stderr),
             [
-                "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|readme <crate directory>|vector-schema <component>>"
+                "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|versions|readme <crate directory>|vector-schema <component>>"
             ]
         );
     }
@@ -274,4 +274,40 @@ fn it_fails_to_say_what_a_change_reaches_outside_a_workspace() {
     let output = asked_with(&["affected"], &std::env::temp_dir(), "Cargo.lock\n");
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(output.stdout, b"");
+}
+
+#[test]
+fn it_lists_every_version_written_by_hand_with_its_file_and_line() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = asked(&["versions"]);
+    assert!(output.status.success());
+    assert_eq!(output.stderr, b"");
+    let listed: Vec<String> = lunarlight_arch::versions::stated(&root)
+        .expect("the tree is read")
+        .iter()
+        .map(|place| format!("{}\t{}\t{}", place.file, place.line, place.version))
+        .collect();
+    assert_eq!(lines(&output.stdout), listed);
+    let manifest = std::fs::read_to_string(root.join("Cargo.toml")).expect("it is read");
+    let version = lunarlight_arch::versions::of_workspace(&manifest).expect("it has a version");
+    assert!(
+        listed
+            .iter()
+            .any(|line| line.starts_with("Cargo.toml\t") && line.ends_with(&format!("\t{version}")))
+    );
+}
+
+#[test]
+fn it_says_why_the_versions_cannot_be_read() {
+    let scratch = lunarlight_testkit::Scratch::new("lunarlight-arch-versions-unread")
+        .expect("the directory is made");
+    scratch
+        .write("bytes.ts", [0xff, 0xfe])
+        .expect("the file is written");
+    let output = asked_in(&scratch, &["versions"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.stdout, b"");
+    assert!(lines(&output.stderr).first().is_some_and(|line| {
+        line.starts_with("lunarlight-arch: ") && line.contains("bytes.ts could not be read: ")
+    }));
 }
