@@ -1,0 +1,17 @@
+{
+  "component": "lines",
+  "case": "shorten/a-family-is-never-split",
+  "input": {
+    "text": "ab👩‍👩‍👧",
+    "most": 5,
+    "ellipsis": "…"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "ab…",
+      "utf16": "ab…",
+      "chars": "ab…",
+      "graphemes": "ab👩‍👩‍👧"
+    }
+  }
+}

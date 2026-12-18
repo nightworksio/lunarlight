@@ -1,0 +1,17 @@
+{
+  "component": "lines",
+  "case": "shorten/a-letter-and-its-accent",
+  "input": {
+    "text": "éééé",
+    "most": 4,
+    "ellipsis": "…"
+  },
+  "expect": {
+    "ok": {
+      "bytes": null,
+      "utf16": "é…",
+      "chars": "é…",
+      "graphemes": "éééé"
+    }
+  }
+}

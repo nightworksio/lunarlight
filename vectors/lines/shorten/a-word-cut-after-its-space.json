@@ -1,0 +1,17 @@
+{
+  "component": "lines",
+  "case": "shorten/a-word-cut-after-its-space",
+  "input": {
+    "text": "A long title",
+    "most": 7,
+    "ellipsis": "…"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "A lo…",
+      "utf16": "A long…",
+      "chars": "A long…",
+      "graphemes": "A long…"
+    }
+  }
+}

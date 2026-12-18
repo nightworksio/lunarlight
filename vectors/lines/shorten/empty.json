@@ -1,0 +1,17 @@
+{
+  "component": "lines",
+  "case": "shorten/empty",
+  "input": {
+    "text": "",
+    "most": 0,
+    "ellipsis": "…"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "",
+      "utf16": "",
+      "chars": "",
+      "graphemes": ""
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "lines",
+  "case": "shorten/a-longer-ellipsis",
+  "input": {
+    "text": "Read the whole story",
+    "most": 12,
+    "ellipsis": " [more]"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "Read [more]",
+      "utf16": "Read [more]",
+      "chars": "Read [more]",
+      "graphemes": "Read [more]"
+    }
+  }
+}

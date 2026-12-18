@@ -1,0 +1,17 @@
+{
+  "component": "lines",
+  "case": "shorten/an-empty-ellipsis",
+  "input": {
+    "text": "abcdef",
+    "most": 3,
+    "ellipsis": ""
+  },
+  "expect": {
+    "ok": {
+      "bytes": "abc",
+      "utf16": "abc",
+      "chars": "abc",
+      "graphemes": "abc"
+    }
+  }
+}

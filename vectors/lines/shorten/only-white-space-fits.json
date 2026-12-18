@@ -1,0 +1,17 @@
+{
+  "component": "lines",
+  "case": "shorten/only-white-space-fits",
+  "input": {
+    "text": "   abc",
+    "most": 2,
+    "ellipsis": "…"
+  },
+  "expect": {
+    "ok": {
+      "bytes": null,
+      "utf16": null,
+      "chars": null,
+      "graphemes": null
+    }
+  }
+}

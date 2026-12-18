@@ -1,0 +1,17 @@
+{
+  "component": "lines",
+  "case": "shorten/a-flag",
+  "input": {
+    "text": "🇳🇱🇧🇪",
+    "most": 3,
+    "ellipsis": "…"
+  },
+  "expect": {
+    "ok": {
+      "bytes": null,
+      "utf16": null,
+      "chars": "🇳🇱…",
+      "graphemes": "🇳🇱🇧🇪"
+    }
+  }
+}
