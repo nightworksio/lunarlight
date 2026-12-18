@@ -187,6 +187,7 @@ mod tests {
             ("linux/x86-64", "linux/amd64"),
             ("linux/amd64/v1", "linux/amd64"),
             ("linux/amd64/v3", "linux/amd64/v3"),
+            ("linux/x86_64/v3", "linux/amd64/v3"),
             ("Linux/AMD64", "linux/amd64"),
             ("linux/arm64", "linux/arm64"),
             ("linux/aarch64", "linux/arm64"),
@@ -216,6 +217,9 @@ mod tests {
         assert_eq!(platform.architecture(), "arm");
         assert_eq!(platform.variant(), Some("v7"));
         assert_eq!(Platform::new("linux", "arm64", Some("")).variant(), None);
+        // As long as the bound allows, as written and in normal form.
+        let most = format!("linux/{}", "a".repeat(MOST_PLATFORM - 6));
+        assert_eq!(read(&most), most);
     }
 
     #[test]
