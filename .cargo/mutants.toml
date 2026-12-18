@@ -78,7 +78,4 @@ exclude_re = [
     # body of `()` does as well, since the handle is its argument: the two
     # are the same code.
     'bindings/c/src/.*\.rs:\d+:\d+: replace lunarlight_\w+_free with \(\)$',
-    # A frame's first byte is FIN with an opcode of four bits, and its second
-    # the mask bit with a length code below 128: `^` gives the same bytes.
-    'lunarlight-socket/src/frame\.rs:\d+:\d+: replace \| with \^ in frame$',
 ]
