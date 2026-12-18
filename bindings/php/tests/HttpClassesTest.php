@@ -12,6 +12,7 @@ use Lunarlight\Http;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Tests\Support\Tables;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use TypeError;
@@ -183,11 +184,22 @@ final class HttpClassesTest extends TestCase
         self::assertSame('20', Http\ByteRange::suffix(20)?->suffix);
     }
 
-    public function testAPositionIsAWholeNumberFromZero(): void
+    /** @return iterable<string, array{int|string}> */
+    public static function noPositions(): iterable
+    {
+        yield 'a number below zero' => [-1];
+        yield 'no digits' => [''];
+        yield 'digits after a sign' => ['+5'];
+        yield 'digits before a letter' => ['5a'];
+    }
+
+    #[DataProvider('noPositions')]
+    public function testAPositionIsAWholeNumberFromZeroOrItsDigitsAlone(int|string $given): void
     {
         $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('a position is a whole number from 0, up to 2^64 - 1');
 
-        Http\ByteRange::startingAt(-1);
+        Http\ByteRange::startingAt($given);
     }
 
     public function testAJarIsToldTheTimeByItsClock(): void
