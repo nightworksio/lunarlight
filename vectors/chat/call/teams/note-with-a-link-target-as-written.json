@@ -1,0 +1,48 @@
+{
+  "component": "chat",
+  "case": "call/teams/note-with-a-link-target-as-written",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "message": "1:1fJ-x_Yz0aBcD",
+    "markdown": "See [the docs](https://example.org/a_b/*c*?d=1&amp;lt;e)",
+    "noting": "in_thread"
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "attachments": [
+          {
+            "content": {
+              "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+              "body": [
+                {
+                  "text": "See the docs ([https://example.org/a_b/\\*c\\*?d=1\\&lt;e](https://example.org/a_b/*c*?d=1\\&lt;e))",
+                  "type": "TextBlock",
+                  "wrap": true
+                }
+              ],
+              "type": "AdaptiveCard",
+              "version": "1.0"
+            },
+            "contentType": "application/vnd.microsoft.card.adaptive",
+            "contentUrl": null
+          }
+        ],
+        "type": "message"
+      },
+      "headers": [
+        "Authorization: Bearer test-token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/replyChains/1%3A1fJ-x_Yz0aBcD"
+    }
+  }
+}

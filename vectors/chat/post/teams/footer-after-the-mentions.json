@@ -51,7 +51,7 @@
                       "wrap": true
                     },
                     {
-                      "text": "Answer with \\/ack 12\\, or see the run ([https\\:\\/\\/ci\\.example\\/run\\/1](https://ci.example/run/1))\\. @​here",
+                      "text": "Answer with \\/ack 12\\, or see the run ([https://ci.example/run/1](https://ci.example/run/1))\\. @​here",
                       "type": "TextBlock",
                       "wrap": true
                     }
