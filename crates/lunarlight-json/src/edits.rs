@@ -103,9 +103,9 @@ impl Edits {
         self.replacements.is_empty()
     }
 
-    /// Lets the changes go, with the text of each wiped first: an edit a
-    /// session plans and makes at once may set a credential.
-    pub(crate) fn wipe(mut self) {
+    /// Wipes the text of each change, before the changes are let go of: an
+    /// edit a session plans and makes at once may set a credential.
+    pub(crate) fn wipe(&mut self) {
         for replacement in &mut self.replacements {
             replacement.text.zeroize();
         }

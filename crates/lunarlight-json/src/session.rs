@@ -216,7 +216,7 @@ impl Session {
         plan: impl FnOnce(&Document<'_>) -> Result<Edits, Error>,
     ) -> Result<(), Error> {
         let document = parse(&self.text, &self.options)?;
-        let edits = plan(&document)?;
+        let mut edits = plan(&document)?;
         let made = edits.apply(&self.text).map(|text| {
             self.pieces = spliced(&self.pieces, &edits);
             self.text = Zeroizing::new(text);
