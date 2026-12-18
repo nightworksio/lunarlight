@@ -162,8 +162,9 @@ class Tree(unittest.TestCase):
         with mock.patch.dict(shards.RATE, {"p": 1, "q": 1, "r": 1}):
             self.assertEqual([shards.answer(["files", str(shard), "2"], root) for shard in range(2)],
                              ["p/src/1.ts", "p/src/2.ts,q/src/3.ts,r/src/4.ts"])
-            # p: 30 of shard 0, at 1,000 a minute, and 10 of the 20 of shard 1, at 2,000, which says a
-            # fourth as much of it as its 10 would alone. r weighs nothing and has no rate.
+            # Shard 0 takes 1,000 minutes for each 1,000 weight, and shard 1 2,000. p is all 30 of shard
+            # 0, which says 30 of it, and half of the 20 of shard 1, which says half its 10: 5. So p is
+            # (30 * 1,000 + 5 * 2,000) / 35, 1,143 rounded up. r weighs nothing and has no rate.
             self.assertEqual(shards.rates(2, [30, 40], root), {"p": 1143, "q": 2000})
 
     def test_what_cannot_be_read_is_refused(self):
