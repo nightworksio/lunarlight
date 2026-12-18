@@ -20,6 +20,37 @@
 //!   written as `[REDACTED:NAME]`, by the name it was learned under, so a
 //!   log says which secret was withheld without showing it.
 //!
+//! The three at work on a line, a JSON value and a stream:
+//!
+//! ```
+//! use lunarlight_redact::Redactor;
+//! use lunarlight_secret::Secret;
+//! use serde_json::json;
+//!
+//! let redactor = Redactor::builder()
+//!     .known(vec![Secret::named("DATABASE_PASSWORD", "hunter2")])
+//!     .named_known(true)
+//!     .build()?;
+//!
+//! // By value, under the name it was learned by, and by key.
+//! let line = redactor.text("login failed for hunter2");
+//! assert_eq!(line, "login failed for [REDACTED:DATABASE_PASSWORD]");
+//! let line = redactor.text("GET /export?api_key=k-7f3a&page=2");
+//! assert_eq!(line, "GET /export?api_key=[REDACTED]&page=2");
+//!
+//! let mut value = json!({ "user": "ada", "client_secret": "anything at all" });
+//! redactor.value(&mut value)?;
+//! assert_eq!(value, json!({ "user": "ada", "client_secret": "[REDACTED]" }));
+//!
+//! // A stream answers as `text` does, wherever its input is cut.
+//! let mut stream = redactor.stream();
+//! let mut written = stream.push(b"login failed for hun");
+//! written.extend(stream.push(b"ter2\n"));
+//! written.extend(stream.finish());
+//! assert_eq!(written, b"login failed for [REDACTED:DATABASE_PASSWORD]\n");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
 //! It is tested in both directions, against what must be removed and against
 //! ordinary lines that must be left alone, because a redactor that eats a
 //! diagnosis is as broken as one that leaks.
