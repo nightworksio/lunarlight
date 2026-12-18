@@ -222,7 +222,8 @@ function bmp(name: string): Bytes {
 /** `text` as UTF-16, big-endian: a character past the first plane in two units, as OpenSSL writes a password. */
 function utf16(text: string): Bytes {
     return Uint8Array.from({ length: text.length * 2 }, (_, at) => {
-        const unit = text.charCodeAt(at >> 1);
+        // One unit, read alone, so a character past the first plane is read as its two.
+        const unit = text[at >> 1]?.codePointAt(0) ?? 0;
         return at % 2 === 0 ? unit >> 8 : unit & 0xff;
     });
 }
