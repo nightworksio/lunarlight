@@ -113,8 +113,9 @@ test('secrets are the same by their expiry too', () => {
 
 test('an Invalid Date is no instant to expire at or to ask at', () => {
     const invalid = new Date(Number.NaN);
-    expect(() => Secret.of(VALUE).withExpires(invalid)).toThrow(RangeError);
-    expect(() => Secret.of(VALUE).expiredAt(invalid)).toThrow(RangeError);
+    const refused = new RangeError('an Invalid Date is no instant');
+    expect(() => Secret.of(VALUE).withExpires(invalid)).toThrow(refused);
+    expect(() => Secret.of(VALUE).expiredAt(invalid)).toThrow(refused);
 });
 
 test('the words a setting is withheld by, and what a login is read by, are the Rust crate’s', () => {
