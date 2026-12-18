@@ -38,6 +38,11 @@ fn a_public_api_is_at_its_provider_s_base() {
         .filter(|provider| provider.bound())
         .collect();
     assert_eq!(bound, [Provider::WorkersAi, Provider::Spin]);
+    let formatted: Vec<Provider> = Provider::ALL
+        .into_iter()
+        .filter(|provider| provider.takes_chat_format())
+        .collect();
+    assert_eq!(formatted, [Provider::Chat, Provider::WorkersAi]);
     let formats: Vec<&str> = ChatFormat::ALL.iter().map(|format| format.name()).collect();
     assert_eq!(
         formats,

@@ -34,6 +34,23 @@ fn workers_ai_is_handed_the_model_and_its_inputs() {
 }
 
 #[test]
+fn a_chat_format_changes_what_a_host_is_handed_where_it_takes_one_alone() {
+    for api in [Api::workers_ai(), Api::spin()] {
+        let provider = api.provider();
+        let handed = |format| {
+            let inference = api.clone().chat_format(format).infer(&ask("m")).unwrap();
+            (
+                inference.inputs().cloned(),
+                inference.prompt().map(str::to_owned),
+            )
+        };
+        let held = handed(ChatFormat::JsonSchema);
+        let told = handed(ChatFormat::Told);
+        assert_eq!(held != told, provider.takes_chat_format(), "{provider:?}");
+    }
+}
+
+#[test]
 fn spin_is_handed_one_prompt_and_its_parameters() {
     let inference = Api::spin().infer(&ask("llama2-chat")).unwrap();
     assert_eq!(inference.provider(), Provider::Spin);

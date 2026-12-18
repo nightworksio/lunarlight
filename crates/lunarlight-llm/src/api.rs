@@ -152,6 +152,16 @@ impl Provider {
     pub const fn bound(self) -> bool {
         matches!(self, Self::WorkersAi | Self::Spin)
     }
+
+    /// Whether it is asked to hold the answer to the schema as a
+    /// [`ChatFormat`] says, which [`Api::chat_format`] sets: a
+    /// chat-completions server and a model Workers AI runs, which take
+    /// every format. Every other provider holds the answer its own way, or,
+    /// as Spin does, is always told the schema, and reads no format set.
+    #[must_use]
+    pub const fn takes_chat_format(self) -> bool {
+        matches!(self, Self::Chat | Self::WorkersAi)
+    }
 }
 
 // `Provider::named`, the provider whose name a caller or a file wrote, and
@@ -551,8 +561,9 @@ impl Api {
     }
 
     /// The same API, a chat-completions server or a model Workers AI runs
-    /// asked to hold the answer to the schema as `format` says. Another
-    /// provider holds it its own way.
+    /// asked to hold the answer to the schema as `format` says, as
+    /// [`Provider::takes_chat_format`] tells. Another provider holds it its
+    /// own way, and reads no format set.
     #[must_use]
     pub fn chat_format(self, format: ChatFormat) -> Self {
         Self {

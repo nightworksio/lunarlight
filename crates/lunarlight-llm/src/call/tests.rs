@@ -91,6 +91,32 @@ fn an_ask_is_no_call_of_typesafe_or_of_a_model_a_host_runs() {
 }
 
 #[test]
+fn a_chat_format_changes_the_request_of_a_provider_that_takes_one_alone() {
+    let apis = [
+        Api::anthropic(),
+        Api::openai(),
+        Api::chat("https://llm.example").unwrap(),
+        Api::gemini(),
+        Api::bedrock("https://bedrock-runtime.us-east-1.amazonaws.com").unwrap(),
+    ];
+    for api in apis {
+        let provider = api.provider();
+        let sent = |format| {
+            body(
+                api.clone()
+                    .chat_format(format)
+                    .call(&ask())
+                    .unwrap()
+                    .request(),
+            )
+        };
+        let held = sent(ChatFormat::JsonSchema);
+        let told = sent(ChatFormat::Told);
+        assert_eq!(held != told, provider.takes_chat_format(), "{provider:?}");
+    }
+}
+
+#[test]
 fn nothing_answering_is_the_call_s_own_error() {
     let call = Api::openai().key(key()).unwrap().call(&ask()).unwrap();
     let http = ScriptedHttp::default().failing(
