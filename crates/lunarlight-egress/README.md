@@ -15,6 +15,27 @@ redirect rule, where there is one, the list of the only hosts a request
 may lead to, and the host's own addresses, which nothing may lead back
 to.
 
+A request whose name leads inside is refused before anything is sent:
+
+```rust
+use std::net::IpAddr;
+
+use lunarlight_egress::{Egress, Policy};
+use lunarlight_http::{Http, Method, Request, UnansweredKind};
+use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
+
+// The client the policy wraps, and a resolver that answers as DNS would.
+let client = ScriptedHttp::default();
+let inside: IpAddr = "10.0.0.5".parse()?;
+let resolver = FakeResolver::default().with("hooks.example", [inside]);
+let egress = Egress::new(&client, resolver, Policy::STANDARD);
+
+let request = Request::new(Method::Get, "https://hooks.example/ping".into());
+let refused = answered(egress.send(request))?.unwrap_err();
+assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+assert!(client.sent().is_empty(), "nothing reached the client");
+```
+
 What is here:
 
 - `Egress`, which wraps any `Http` and is one
