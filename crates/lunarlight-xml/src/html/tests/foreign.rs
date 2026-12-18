@@ -122,6 +122,20 @@ fn html_is_read_where_svg_and_mathml_hold_it() {
             "eof"
         ]
     );
+    // `mglyph` within `mi` is MathML's, so its slash closes it.
+    assert_eq!(
+        steps("<math><mi><mglyph/>y</mi></math>"),
+        [
+            "<<math>",
+            "<<mi>",
+            "<<mglyph/>",
+            ">@19",
+            "ty",
+            "></mi>",
+            "></math>",
+            "eof"
+        ]
+    );
     assert_eq!(
         steps("<math><annotation-xml encoding=\"Text/HTML\"><div>x</div></annotation-xml></math>"),
         [
