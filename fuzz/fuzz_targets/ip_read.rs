@@ -8,11 +8,11 @@
 //! shorter than the 96 bits before the host it maps is refused. An address
 //! that carries nothing is public only where no block that holds it says it
 //! is not globally reachable; one that carries an IPv4 address is public
-//! just where that one is, a Teredo address never and an ISATAP one only
-//! where its IPv4 address is. A range it reads has no bit set past its
-//! prefix, is written in a form that reads back as itself, and holds its
-//! first and its last address and nothing just outside them. A text it
-//! refuses is refused by the kind its text calls for.
+//! just where that one is, a Teredo or IPv4-compatible address never and
+//! an ISATAP one only where its IPv4 address is. A range it reads has no
+//! bit set past its prefix, is written in a form that reads back as itself,
+//! and holds its first and its last address and nothing just outside them.
+//! A text it refuses is refused by the kind its text calls for.
 
 #![no_main]
 
@@ -90,6 +90,9 @@ fn address_read(text: &str, address: IpAddr) {
         let four = IpAddr::V4(carried.ipv4());
         match carried {
             Carried::Teredo { .. } => assert!(!public(address), "{address} is Teredo"),
+            Carried::Compatible(_) => {
+                assert!(!public(address), "{address} is IPv4-compatible");
+            }
             Carried::Isatap(_) => assert!(!public(address) || public(four)),
             _ => assert_eq!(public(address), public(four), "{address} and {four}"),
         }
