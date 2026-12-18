@@ -139,6 +139,18 @@ fn a_milestone_that_is_not_as_described_is_refused() {
         ),
         (
             Forge::GitLab,
+            GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"20260331\""),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026-03-31T00:00\""),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026-03-3a\""),
+        ),
+        (
+            Forge::GitLab,
             GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026/03/31\""),
         ),
         (

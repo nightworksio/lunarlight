@@ -44,7 +44,10 @@ fn a_batch_asks_no_more_than_github_answers() {
     assert!(batch.releases(100).unwrap().tags(100).is_ok());
     let many = vec![Member::Path("acme/app"); 2500];
     let batch = github().batch(&many).unwrap().releases(100).unwrap();
-    assert_eq!(kind(batch.tags(100)), Kind::TooMany);
+    assert_eq!(kind(batch.clone().tags(100)), Kind::TooMany);
+    // Each member and its 100 releases and 99 tags are as many nodes as
+    // GitHub answers, and no more.
+    assert!(batch.tags(99).is_ok());
     let gitlab = gitlab().batch(&[Member::Project(9)]).unwrap();
     assert_eq!(kind(gitlab.tags(1)), Kind::Unsupported);
 }

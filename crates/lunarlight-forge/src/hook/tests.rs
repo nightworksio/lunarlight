@@ -271,3 +271,12 @@ fn a_hook_made_is_read_from_the_forge_s_answer() {
     );
     assert_eq!(made.unwrap().id(), 6);
 }
+
+#[test]
+fn a_new_hook_shows_its_events_and_neither_its_secret_nor_where_it_delivers() {
+    let new = NewHook::new("https://example.com", secret(), &[HookEvent::Push]);
+    assert_eq!(
+        format!("{new:?}"),
+        "NewHook { url: 19, secret: [REDACTED], events: [Push] }"
+    );
+}

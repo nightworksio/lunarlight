@@ -330,7 +330,8 @@ fn gitlab_keeps_a_variable_as_its_options_say() {
     let lab = "https://gitlab.com/api/v4/projects/g%2Fp/variables";
     let options = VariableOptions::new().masked().protected();
     assert!(options.is_masked() && options.is_protected() && !options.is_raw());
-    assert!(VariableOptions::new().raw().is_raw());
+    let raw = VariableOptions::new().raw();
+    assert!(raw.is_raw() && !raw.is_masked() && !raw.is_protected());
     assert_eq!(VariableOptions::default(), VariableOptions::new());
     assert_eq!(
         written(gitlab().create_variable("TOKEN", "t", options).unwrap()),

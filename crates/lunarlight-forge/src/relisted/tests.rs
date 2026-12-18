@@ -286,3 +286,17 @@ fn a_tree_github_answers_in_one_page_is_relisted_whole_or_cut_as_it_says() {
         );
     }
 }
+
+#[test]
+fn a_listing_read_again_says_how_many_it_holds_as_its_first_page_says() {
+    let releases = Api::gitlab().repository("a/b").unwrap().releases();
+    let body =
+        r#"[{"tag_name": "v2", "_links": {"self": "https://gitlab.com/a/b/-/releases/v2"}}]"#;
+    let mut relisting = releases.relisted(Vec::new()).unwrap();
+    let answer = response(200, &[("ETag", "\"1\""), ("X-Total", "7")], body);
+    let ran = driven(&mut relisting, &mut vec![answer].into_iter());
+    let Some(Ok(Some(Relisted::Listed { listed, .. }))) = ran.came else {
+        panic!("a short page ends the listing");
+    };
+    assert_eq!((listed.items().len(), listed.total()), (1, Some(7)));
+}

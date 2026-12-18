@@ -236,11 +236,13 @@ fn opened(said: &str, open: &str) -> Result<State, Error> {
 ///
 /// [`Kind::Malformed`] where it writes no day that way.
 pub(crate) fn day(text: &str) -> Result<Date, Error> {
-    let written = text.len() == 10
-        && text.bytes().enumerate().all(|(at, byte)| match at {
-            4 | 7 => byte == b'-',
-            _ => byte.is_ascii_digit(),
-        });
+    let written = match *text.as_bytes() {
+        [y0, y1, y2, y3, b'-', m0, m1, b'-', d0, d1] => {
+            let digits = [y0, y1, y2, y3, m0, m1, d0, d1];
+            digits.iter().all(u8::is_ascii_digit)
+        }
+        _ => false,
+    };
     if !written {
         return Err(Error::new(Kind::Malformed));
     }
