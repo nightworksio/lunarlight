@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/rfc5890-a-label",
+  "input": {
+    "text": "xn--bcher-kva.example"
+  },
+  "expect": {
+    "ok": true
+  }
+}

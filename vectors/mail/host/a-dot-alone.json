@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/a-dot-alone",
+  "input": {
+    "text": "."
+  },
+  "expect": {
+    "ok": false
+  }
+}

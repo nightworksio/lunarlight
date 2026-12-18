@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/label-too-long",
+  "input": {
+    "text": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.example"
+  },
+  "expect": {
+    "ok": false
+  }
+}

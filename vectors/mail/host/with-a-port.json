@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/with-a-port",
+  "input": {
+    "text": "smtp.example.org:587"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/underscore",
+  "input": {
+    "text": "_dmarc.example.org"
+  },
+  "expect": {
+    "ok": false
+  }
+}

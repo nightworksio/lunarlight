@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/trailing-dot",
+  "input": {
+    "text": "example.org."
+  },
+  "expect": {
+    "ok": false
+  }
+}

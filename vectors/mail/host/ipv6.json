@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/ipv6",
+  "input": {
+    "text": "2001:db8::1"
+  },
+  "expect": {
+    "ok": false
+  }
+}

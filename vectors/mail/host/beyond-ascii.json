@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/beyond-ascii",
+  "input": {
+    "text": "bücher.example"
+  },
+  "expect": {
+    "ok": false
+  }
+}

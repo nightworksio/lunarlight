@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/plain",
+  "input": {
+    "text": "smtp.example.org"
+  },
+  "expect": {
+    "ok": true
+  }
+}

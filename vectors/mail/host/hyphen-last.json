@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/hyphen-last",
+  "input": {
+    "text": "a-.example"
+  },
+  "expect": {
+    "ok": false
+  }
+}

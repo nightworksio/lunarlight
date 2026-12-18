@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/double-dot",
+  "input": {
+    "text": "a..example"
+  },
+  "expect": {
+    "ok": false
+  }
+}

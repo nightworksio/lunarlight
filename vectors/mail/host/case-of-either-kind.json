@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/case-of-either-kind",
+  "input": {
+    "text": "Smtp.Example.ORG"
+  },
+  "expect": {
+    "ok": true
+  }
+}

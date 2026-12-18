@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/before-a-line-feed",
+  "input": {
+    "text": "smtp.example.org\n"
+  },
+  "expect": {
+    "ok": false
+  }
+}

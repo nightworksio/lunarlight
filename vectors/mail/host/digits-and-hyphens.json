@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/digits-and-hyphens",
+  "input": {
+    "text": "a-1.b2"
+  },
+  "expect": {
+    "ok": true
+  }
+}
