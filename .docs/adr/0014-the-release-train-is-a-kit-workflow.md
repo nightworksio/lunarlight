@@ -40,8 +40,9 @@ that calls it grants, whichever of them runs.
      release commit on the release branch and opens or updates the release
      pull request. It runs no code of the project's.
    - `tag`, with `contents: write`, `actions: write` and
-     `pull-requests: read`, runs when the release pull request is merged. It tags the merged commit, publishes
-     the GitHub release and starts the release workflow.
+     `pull-requests: read`, runs when the release pull request is
+     merged. It tags the merged commit, publishes the GitHub release and
+     starts the release workflow.
 
    Which job runs is told by the event: a merged pull request from the
    release branch tags, and any other event plans.
@@ -60,7 +61,7 @@ that calls it grants, whichever of them runs.
    | `cliff-config` | the project's `cliff.toml`, else the kit's | the git-cliff configuration |
    | `set-version` | none | the project's commands that write `VERSION` into its manifests |
    | `branch` | `release` | the release pull request's branch |
-   | `merge` | `rebase` | how the release pull request is expected to be merged |
+   | `merge` | `fast-forward` | how the release pull request lands: main pushed to its head, or `rebase`, `squash` or `merge` |
    | `tag` | `true` | whether CI tags the merged commit; `false` leaves it to a person |
    | `github-release` | `true` | whether the tag is published as a GitHub release |
    | `release-workflow` | `release.yml` | the workflow started for the tag, or none |
@@ -105,13 +106,23 @@ that calls it grants, whichever of them runs.
    To change the version, the train is started again with `version`, which
    rewrites the branch and the pull request.
 
-8. **Merging it makes CI tag the merged commit.** The `tag` job checks
-   what landed before it writes anything: the pull request holds the one
-   release commit, its parent is the gated commit, the merged commit has
-   the tree of the release commit, and it was merged as `merge` expects
-   (one parent for `rebase` and `squash`, with the release commit's
-   message for `rebase`; two for `merge`). Anything else, such as a main
-   that moved under it, is refused, and the train is started again.
+8. **A pull request lands by fast-forward, and that makes CI tag it.**
+   GitHub's rebase-merge writes every commit anew and drops its
+   signature, which a ruleset that requires signed commits refuses. So a
+   pull request's branch is rebased onto main and signed again by its
+   owner, and once the checks on its head pass, main is pushed to that
+   very head (`.github/scripts/land.py`); GitHub then marks it merged.
+   The release commit, signed by GitHub as it was made, lands unchanged.
+
+   The `tag` job checks what landed before it writes anything: the pull
+   request holds the one release commit, its parent is the gated commit,
+   and it landed as `merge` expects. Anything else, such as a main that
+   moved under it, is refused, and the train is started again.
+
+   A fast-forward lands the release commit itself. Each other merge lands
+   a commit with the release commit's tree: one parent for `rebase` and
+   `squash`, with the release commit's message for `rebase`, and two for
+   `merge`.
 
 9. **The release workflow is started by dispatch.** The tag and the
    release are made with the run's `GITHUB_TOKEN`, so no `release`
@@ -137,7 +148,12 @@ that calls it grants, whichever of them runs.
 
 - Publishing to a registry. The release workflow publishes; the train hands
   it `registries` and `credentials`. Lunarlight's publishes nothing until
-  the owner names a registry.
+  the owner names a registry. Each registry it publishes to takes the
+  release by trusted publishing (OIDC), but the Go module: Go has no
+  registry that takes a release that way, its proxy serves a module from
+  the repository that holds it, so the release pushes the module there
+  with a deploy key of that repository alone, and only where `registries`
+  names `go`. That is the owner's choice of 2026-12-18.
 - A version per package. The train is lockstep; a project that versions
   each package apart needs another train.
 - Signed tags. A tag made through the API is lightweight; the release
