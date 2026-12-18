@@ -221,8 +221,9 @@ fn read_text(text: &str, written: bool) -> Option<String> {
             ),
             '@' => read.push(character),
             '_' if written && between_words(text, at) => read.push(character),
-            '*' | '~' | '_' | '[' | ']' | '`' | '<' | '>' if written => return None,
-            mark if mark.is_ascii_punctuation() && !written => return None,
+            mark if mark.is_ascii_punctuation() && (!written || "*~_[]`<>".contains(mark)) => {
+                return None;
+            }
             _ => read.push(character),
         }
     }
@@ -306,10 +307,10 @@ fn backslashed(body: &str, profile: &Profile) -> Result<(), String> {
                 );
             }
             '[' if links == Links::Shown => {
-                index = index.saturating_add(
-                    shown_link_span(rest, profile.keeps_targets_as_written())
-                        .ok_or_else(|| format!("a [ that is no shown link in {body:?}"))?,
-                );
+                let span = shown_link_span(rest, profile.keeps_targets_as_written())
+                    .ok_or_else(|| format!("a [ that is no shown link in {body:?}"))?;
+                // A link is at least its `[`, so the reading always moves on.
+                index = index.saturating_add(span.max(1));
             }
             '<' => return Err(format!("an unescaped < in {body:?}")),
             '[' | ']' => return Err(format!("a masked link bracket in {body:?}")),

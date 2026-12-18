@@ -348,6 +348,27 @@ fn a_target_kept_as_written_is_shown_with_only_its_marks_escaped() {
         None,
     );
     assert!(inert(&edge, &written).is_err());
+    // Punctuation that is no mark stands unescaped only in a target kept
+    // as written.
+    let bare = Message::from_parts(
+        "[https://x.example/b.c](https://x.example/b.c)".to_owned(),
+        None,
+    );
+    assert_eq!(inert(&bare, &written), Ok(()));
+    assert!(inert(&bare, &shown()).is_err());
+    // A target that white space or a bracket would end is no link.
+    for spaced in [
+        "[https\\:\\/\\/x\\.example\\/b c](https://x.example/b c)",
+        "[https\\:\\/\\/x\\.example\\/b\\[c](https://x.example/b[c)",
+    ] {
+        let spaced = Message::from_parts(spaced.to_owned(), None);
+        assert!(inert(&spaced, &shown()).is_err(), "{spaced:?}");
+    }
+    let spaced = Message::from_parts(
+        "[https://x.example/b c](https://x.example/b c)".to_owned(),
+        None,
+    );
+    assert!(inert(&spaced, &written).is_err());
     let inside = Message::from_parts(
         "[https://x.example/a_b](https://x.example/a_b)".to_owned(),
         None,
