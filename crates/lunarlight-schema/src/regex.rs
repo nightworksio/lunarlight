@@ -341,7 +341,6 @@ impl Compiler {
 
     fn compile(&mut self, node: &Node) -> Result<(), Refused> {
         match node {
-            Node::Empty => {}
             Node::Class(class) => {
                 let index = self.regex.classes.len();
                 self.push(Instruction::Class(index))?;

@@ -19,13 +19,12 @@ pub(super) const MOST_GROUPS: usize = 64;
 /// A pattern, read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Node {
-    /// Nothing: an empty alternative.
-    Empty,
     /// One character of a set.
     Class(Class),
     /// A place between characters.
     Assert(Assertion),
-    /// One after the other.
+    /// One after the other: an alternative, which matches what is empty
+    /// where it holds none.
     Concat(Vec<Node>),
     /// One of them.
     Alternate(Vec<Node>),
@@ -104,7 +103,9 @@ impl Reader {
             alternatives.push(self.alternative()?);
         }
         Ok(if alternatives.len() == 1 {
-            alternatives.pop().unwrap_or(Node::Empty)
+            alternatives
+                .pop()
+                .unwrap_or_else(|| Node::Concat(Vec::new()))
         } else {
             Node::Alternate(alternatives)
         })
@@ -119,26 +120,24 @@ impl Reader {
             }
             terms.push(self.term()?);
         }
-        Ok(match terms.len() {
-            0 => Node::Empty,
-            1 => terms.pop().unwrap_or(Node::Empty),
-            _ => Node::Concat(terms),
-        })
+        Ok(Node::Concat(terms))
     }
 
-    /// An assertion, or an atom and the count it is repeated by.
+    /// An assertion, or an atom and the count it is repeated by. Nothing
+    /// may repeat an assertion: a count after one starts the next term,
+    /// which refuses it.
     fn term(&mut self) -> Result<Node, Untaken> {
         let atom = match self.next().ok_or(Untaken)? {
-            '^' => return self.unrepeated(Node::Assert(Assertion::Start)),
-            '$' => return self.unrepeated(Node::Assert(Assertion::End)),
+            '^' => return Ok(Node::Assert(Assertion::Start)),
+            '$' => return Ok(Node::Assert(Assertion::End)),
             '\\' => match self.peek() {
                 Some('b') => {
                     self.at = self.at.saturating_add(1);
-                    return self.unrepeated(Node::Assert(Assertion::Word));
+                    return Ok(Node::Assert(Assertion::Word));
                 }
                 Some('B') => {
                     self.at = self.at.saturating_add(1);
-                    return self.unrepeated(Node::Assert(Assertion::NotWord));
+                    return Ok(Node::Assert(Assertion::NotWord));
                 }
                 _ => match self.atom_escape()? {
                     Atom::One(one) => Node::Class(Class::one(one)),
@@ -152,14 +151,6 @@ impl Reader {
             other => Node::Class(Class::one(u32::from(other))),
         };
         self.repeated(atom)
-    }
-
-    /// An assertion, which nothing may repeat.
-    fn unrepeated(&self, node: Node) -> Result<Node, Untaken> {
-        match self.peek() {
-            Some('*' | '+' | '?' | '{') => Err(Untaken),
-            _ => Ok(node),
-        }
     }
 
     /// `atom` with the count after it, if one follows.
@@ -214,7 +205,9 @@ impl Reader {
         if self.eat('?') {
             match self.next() {
                 Some(':') => {}
-                Some('<') if !matches!(self.peek(), Some('=' | '!')) => self.group_name()?,
+                // A lookbehind, `(?<=` or `(?<!`, is refused here too: no
+                // name starts with `=` or `!`.
+                Some('<') => self.group_name()?,
                 _ => return Err(Untaken),
             }
         }
