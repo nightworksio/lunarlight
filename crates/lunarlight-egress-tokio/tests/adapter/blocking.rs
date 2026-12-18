@@ -7,7 +7,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt as _, StreamExt as _};
-use lunarlight_egress::{Egress, Outward, Policy, Proxy, Resolver, Timeout, Unresolved};
+use lunarlight_egress::{Egress, Outward, Policy, Proxy, Resolver, Timeout, Timer, Unresolved};
 use lunarlight_egress_tokio::{Blocking, Native, client};
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::{Secret, SecretText};
@@ -69,6 +69,13 @@ fn policy(connect: u64, idle: u64) -> Policy {
 struct Slow {
     waits: Duration,
     blocks: bool,
+}
+
+/// Waits on tokio's clock, as the system resolver does.
+impl Timer for Slow {
+    async fn sleep(&self, duration: Duration) {
+        tokio::time::sleep(duration).await;
+    }
 }
 
 impl Resolver for Slow {
@@ -185,10 +192,7 @@ fn one_wait_holds_the_lookup_and_the_opening_together() {
     let late = Blocking::open(&looked_up_by(slow, &held), handshake, &held).unwrap_err();
     let took = began.elapsed();
     assert_eq!(late.unanswered(), UnansweredKind::TimedOut, "{late}");
-    assert!(
-        late.to_string().contains("it did not open in time"),
-        "{late}"
-    );
+    assert!(late.to_string().contains(Policy::CONNECT_PASSED), "{late}");
     // The lookup and the opening each given the whole wait take 2.2 s.
     assert!(took < Duration::from_millis(1_700), "it took {took:?}");
     drop(proxy);

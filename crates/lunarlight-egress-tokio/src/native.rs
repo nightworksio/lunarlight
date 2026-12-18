@@ -116,7 +116,7 @@ impl Native {
             Err(HttpError::new(
                 UnansweredKind::TimedOut,
                 &place,
-                "it did not open in time",
+                Policy::CONNECT_PASSED,
             ))
         })
     }
@@ -241,7 +241,7 @@ impl WebSockets for Native {
             Err(HttpError::new(
                 UnansweredKind::TimedOut,
                 &handshake.url,
-                "it did not open in time",
+                Policy::CONNECT_PASSED,
             ))
         })?;
         Ok(Box::new(Guarded::socket(socket, &handshake)))
