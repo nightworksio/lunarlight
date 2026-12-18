@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::net::IpAddr;
 use std::time::Duration;
 
+use lunarlight_clock::Timer;
 use lunarlight_egress::{Resolver, Unresolved};
 
 use crate::FakeTimer;
@@ -12,6 +13,11 @@ use crate::held::Held;
 use crate::when::When;
 
 /// A [`Resolver`] of the names a test gave it. Any other stands for nothing.
+///
+/// It is a [`Timer`] as well, as a resolver of a host is, which a policy's
+/// connections are timed by: on the timer it was given with
+/// [`timing`](Self::timing), or never, so a connection waits as long as
+/// whatever it waits for.
 #[derive(Debug, Default)]
 pub struct FakeResolver(Held<Names>);
 
@@ -21,6 +27,7 @@ type Looked = Result<Vec<IpAddr>, Unresolved>;
 struct Names {
     answers: BTreeMap<String, VecDeque<(Looked, When)>>,
     asked: Vec<String>,
+    timer: Option<FakeTimer>,
 }
 
 impl FakeResolver {
@@ -78,6 +85,13 @@ impl FakeResolver {
         self
     }
 
+    /// The resolver, waiting on `timer` where it is asked to wait.
+    #[must_use]
+    pub fn timing(self, timer: &FakeTimer) -> Self {
+        self.0.lock().timer = Some(timer.clone());
+        self
+    }
+
     /// Every name it was asked for, in order.
     #[must_use]
     pub fn asked(&self) -> Vec<String> {
@@ -105,6 +119,14 @@ impl Resolver for FakeResolver {
         let (answer, when) = awaited(|| self.answer(host)).await;
         when.come().await;
         answer
+    }
+}
+
+impl Timer for FakeResolver {
+    async fn sleep(&self, duration: Duration) {
+        let timer = self.0.lock().timer.clone();
+        let when = timer.map_or(When::Never, |timer| When::After(duration, timer));
+        when.come().await;
     }
 }
 
@@ -138,6 +160,22 @@ mod tests {
         assert_eq!(look(), Err(Unresolved::new("no server answered")));
         assert_eq!(look(), Ok(vec![[127, 0, 0, 1].into()]));
         assert_eq!(look(), Ok(vec![[127, 0, 0, 1].into()]));
+    }
+
+    #[test]
+    fn it_waits_on_the_timer_it_was_given_or_never() {
+        let clock = FakeClock::default();
+        let timer = FakeTimer::new(&clock);
+        let resolver = FakeResolver::default().timing(&timer);
+        let mut wait = pin!(resolver.sleep(Duration::from_secs(5)));
+        assert_eq!(poll_once(wait.as_mut()), Poll::Pending);
+        clock.advance(Duration::from_secs(5));
+        assert_eq!(poll_once(wait.as_mut()), Poll::Ready(()));
+        let unset = FakeResolver::default();
+        let mut never = pin!(unset.sleep(Duration::ZERO));
+        clock.advance(Duration::from_secs(3600));
+        assert_eq!(poll_once(never.as_mut()), Poll::Pending);
+        assert_eq!(timer.waits(), [Duration::from_secs(5)]);
     }
 
     #[test]
