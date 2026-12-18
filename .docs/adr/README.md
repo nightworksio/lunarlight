@@ -32,3 +32,4 @@ shaped that way.
 | [0011](0011-everything-by-default-a-variant-on-request.md) | Every build carries every component by default, and a variant of a few is one line | Accepted |
 | [0012](0012-moth-a-framework-above-the-kit.md) | Moth is a framework above the kit, one application on any host, that no component names | Accepted |
 | [0013](0013-a-blocking-websocket-in-the-extension.md) | The extension opens a blocking WebSocket through the egress policy, on a runtime of its own | Accepted |
+| [0014](0014-the-release-train-is-a-kit-workflow.md) | The release train is a workflow of the kit, its owner's answers the defaults of its inputs | Accepted |
