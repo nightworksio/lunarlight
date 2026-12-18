@@ -7,18 +7,19 @@ A link into the repository that points nowhere sends a reader to a 404, and
 an example that was typed into a page drifts from the API it shows. So both
 are checked here, without a build and without the network.
 
-The pages read are README.md and every Markdown file under .docs/.
+The pages read are README.md, every Markdown file under .docs/, and the
+README.md of each crate, binding, package and vector set.
 
 A link is relative where it names no scheme: `[text](target)`, an image, a
-link's definition, and an HTML `href`, `src` or `srcset`. Its path must be a
+link's definition, and an HTML `href`, `src` or `srcset`, quoted either way. Its path must be a
 file or a directory in the repository, and a `#fragment` on a Markdown page
 must be one of its headings as GitHub writes their anchors, or an anchor
 the page names with `id` or `name`. Code, fenced or inline, holds no links.
 
-An example is a fenced block of code in a language a test can run (Rust,
-PHP, TypeScript, JavaScript). On the pages that teach usage, README.md and
-those under .docs/components/, .docs/moth/ and .docs/start/, each such block
-follows a marker naming the file it is taken from:
+An example is a fenced block of code, at any indentation, whose info
+string's first word names a language a test can run (Rust, PHP, TypeScript,
+JavaScript), `rust,ignore` and `rs` among them. A block follows a marker
+naming the file it is taken from:
 
     <!-- from: crates/lunarlight-moth/src/lib.rs -->
 
@@ -28,6 +29,20 @@ and a line rustdoc hides (`# …`) is left out, so a doctest is quoted as its
 page shows it, and a comment in code as it is written. The file is a
 doctest, an example or a test that CI runs, so the page shows what is run.
 A marker is allowed on any page.
+
+Where an example must be checked, one without a marker is checked another
+way, or is found:
+
+- On the pages that teach usage, README.md and those under
+  .docs/components/, .docs/moth/ and .docs/start/, it needs a marker.
+- In a crate's README, a Rust example is a run of its `src/lib.rs`, as the
+  README is the crate doc written as Markdown; any other needs a marker.
+- In a TypeScript package's README, each name it imports from a package of
+  the repository must be one that package exports from its sources; one
+  that imports nothing needs a marker.
+
+An example shown on purpose without being run, a sketch, says so and why
+in place of a marker: `<!-- not run: it names types of your own -->`.
 
 It prints each finding as `path:line: what` and exits 1, or exits 0."""
 import pathlib
@@ -40,10 +55,21 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 # The pages whose examples must each name the file they are taken from.
 TEACHING = ("README.md", ".docs/components/", ".docs/moth/", ".docs/start/")
 # The languages an example is checked in: those a test of the repository runs.
-CHECKED = {"rust", "php", "ts", "typescript", "js", "javascript"}
+CHECKED = {"rust", "php", "ts", "js"}
+# The READMEs read beside the docs, as globs from the root.
+READMES = ("crates/*/README.md", "standalone/*/README.md", "bindings/*/README.md",
+           "packages/**/README.md", "vectors/**/README.md", "examples/**/README.md")
+# What no README is read under: what tools write and what is vendored.
+SKIPPED = {"node_modules", "dist", "target", "vendor", ".stryker-tmp"}
 
-FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})\s*([^`\s]*)")
+# A fence at any indentation, as one in a list item is: an indented block
+# of code holds no fence of its own in these pages.
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([^`\s]*)")
 MARKER = re.compile(r"^\s*<!--\s*from:\s*(\S+)\s*-->\s*$")
+NOT_RUN = re.compile(r"^\s*<!--\s*not run:\s*(.*?)\s*-->\s*$")
+# The names a language is written by in an info string.
+LANGUAGES = {"rust": "rust", "rs": "rust", "php": "php", "ts": "ts", "typescript": "ts",
+             "tsx": "ts", "js": "js", "javascript": "js", "jsx": "js", "mjs": "js"}
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 # A code span ends where its paragraph does, so it may cross a line but no
 # blank one.
@@ -52,17 +78,29 @@ INLINE_CODE = re.compile(r"(`+)((?:(?!\n[ \t]*\n).)+?)\1", re.S)
 # title may follow it.
 LINK = re.compile(r"!?\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*(<[^>]*>|[^)\s]+)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
 DEFINITION = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)")
-ATTRIBUTE = re.compile(r"\b(?:href|src)\s*=\s*\"([^\"]*)\"")
-SRCSET = re.compile(r"\bsrcset\s*=\s*\"([^\"]*)\"")
-ANCHOR = re.compile(r"<a\s[^>]*\b(?:id|name)\s*=\s*\"([^\"]+)\"")
+ATTRIBUTE = re.compile(r"\b(?:href|src)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')")
+SRCSET = re.compile(r"\bsrcset\s*=\s*(?:\"([^\"]*)\"|'([^']*)')")
+ANCHOR = re.compile(r"<a\s[^>]*\b(?:id|name)\s*=\s*(?:\"([^\"]+)\"|'([^']+)')")
+# What a TypeScript example imports from a package of the repository.
+IMPORT = re.compile(r"import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['\"](@nightworksio/[^'\"]+)['\"]", re.S)
+EXPORT_LIST = re.compile(r"export\s+(?:type\s+)?\{([^}]*)\}", re.S)
+EXPORT_STAR = re.compile(r"export\s+\*\s+from\s*['\"]([^'\"]+)['\"]")
+EXPORT_SPACE = re.compile(r"export\s+\*\s+as\s+([A-Za-z_$][\w$]*)\s+from")
+EXPORT_NAMED = re.compile(
+    r"export\s+(?:declare\s+)?(?:default\s+)?(?:abstract\s+)?(?:async\s+)?"
+    r"(?:class|function\*?|const|let|var|enum|interface|type|namespace)\s+([A-Za-z_$][\w$]*)")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 TAG = re.compile(r"<[^>]+>")
 
 
 def pages(root: pathlib.Path = ROOT) -> list[pathlib.Path]:
-    """README.md and every Markdown page under .docs/, in order."""
+    """README.md, every Markdown page under .docs/, and each README of
+    READMES that is under nothing SKIPPED, in order."""
     found = [root / "README.md"] if (root / "README.md").is_file() else []
-    return found + sorted((root / ".docs").rglob("*.md"))
+    readmes = {path for pattern in READMES for path in root.glob(pattern)
+               if not SKIPPED & set(path.relative_to(root).parts)
+               and not any(part.startswith(".stryker-tmp") for part in path.relative_to(root).parts)}
+    return found + sorted((root / ".docs").rglob("*.md")) + sorted(readmes)
 
 
 def lines_outside_code(text: str, spans: bool = False) -> list[tuple[int, str]]:
@@ -106,7 +144,7 @@ def anchors(text: str) -> set[str]:
     found: set[str] = set()
     seen: dict[str, int] = {}
     for _, line in lines_outside_code(text, spans=True):
-        found.update(ANCHOR.findall(line))
+        found.update(first or second for first, second in ANCHOR.findall(line))
         heading = HEADING.match(line)
         if not heading:
             continue
@@ -126,8 +164,8 @@ def targets(text: str) -> list[tuple[int, str]]:
         definition = DEFINITION.match(line)
         if definition:
             found.append((number, definition.group(1)))
-        found.extend((number, value) for value in ATTRIBUTE.findall(line))
-        for value in SRCSET.findall(line):
+        found.extend((number, first or second) for first, second in ATTRIBUTE.findall(line))
+        for value in (first or second for first, second in SRCSET.findall(line)):
             found.extend((number, part.split()[0]) for part in value.split(",") if part.strip())
     return [(number, target.strip("<>")) for number, target in found]
 
@@ -195,20 +233,31 @@ def holds(block: list[str], source: list[set[str]]) -> bool:
                for start in range(len(source) - width + 1))
 
 
+def language_of(info: str) -> str:
+    """The language a fence's info string names by its first word, as
+    LANGUAGES spells it, or the word itself: `rust,ignore` is Rust."""
+    word = re.split(r"[,\s{]", info.strip().lower(), maxsplit=1)[0]
+    return LANGUAGES.get(word, word)
+
+
 def blocks(text: str) -> list[tuple[int, str, list[str], str | None]]:
     """Each fenced block of a page: the line it opens on, its language, its
-    lines, and the file the marker before it names, if one does."""
+    lines, and the file the marker before it names, if one does, or
+    `not run: <why>` where a marker says it is not run."""
     found = []
     lines = text.splitlines()
     index, marker = 0, None
     while index < len(lines):
         line = lines[index]
         named = MARKER.match(line)
+        unrun = NOT_RUN.match(line)
         opened = FENCE.match(line)
         if named:
             marker = named.group(1)
+        elif unrun:
+            marker = f"not run: {unrun.group(1)}"
         elif opened:
-            fence, language = opened.group(1), opened.group(2).lower()
+            fence, language = opened.group(1), language_of(opened.group(2))
             start, body = index + 1, []
             index += 1
             while index < len(lines):
@@ -230,14 +279,121 @@ def teaching(shown: str) -> bool:
     return any(shown == prefix or shown.startswith(prefix) for prefix in TEACHING)
 
 
+def crate_of(shown: str) -> str | None:
+    """The crate directory whose README `shown` is, or None."""
+    parts = shown.split("/")
+    if len(parts) == 3 and parts[0] in ("crates", "standalone") and parts[2] == "README.md":
+        return f"{parts[0]}/{parts[1]}"
+    return None
+
+
+def package_of(shown: str) -> str | None:
+    """The TypeScript package directory whose README `shown` is, or None."""
+    parts = shown.split("/")
+    if len(parts) == 4 and parts[:2] == ["packages", "ts"] and parts[3] == "README.md":
+        return f"packages/ts/{parts[2]}"
+    return None
+
+
+def names(listed: str) -> list[str]:
+    """The names a `{ … }` of an import or an export gives: each `as` name,
+    without `type`."""
+    found = []
+    for item in listed.split(","):
+        words = re.sub(r"//.*|/\*.*?\*/", "", item, flags=re.S).split()
+        if words and words[0] == "type":
+            words = words[1:]
+        if words:
+            found.append(words[-1])
+    return found
+
+
+def exported(source: pathlib.Path, seen: set[pathlib.Path] | None = None) -> set[str]:
+    """The names a TypeScript module exports, through each module it
+    re-exports whole."""
+    seen = set() if seen is None else seen
+    if source in seen or not source.is_file():
+        return set()
+    seen.add(source)
+    text = source.read_text()
+    found = set(EXPORT_NAMED.findall(text)) | set(EXPORT_SPACE.findall(text))
+    for listed in EXPORT_LIST.findall(text):
+        found.update(names(listed))
+    for module in EXPORT_STAR.findall(text):
+        target = (source.parent / module)
+        target = target.with_suffix(".ts") if target.suffix in (".js", "") else target
+        found |= exported(target, seen)
+    return found
+
+
+def packages(root: pathlib.Path) -> dict[str, pathlib.Path]:
+    """Each TypeScript package of the repository by its name, with its
+    directory."""
+    found = {}
+    for manifest in root.glob("packages/ts/*/package.json"):
+        name = re.search(r'"name"\s*:\s*"([^"]+)"', manifest.read_text())
+        if name:
+            found[name.group(1)] = manifest.parent
+    return found
+
+
+def entry(directory: pathlib.Path, subpath: str) -> pathlib.Path:
+    """The source a package's entry point is built from: `src/index.ts`,
+    or `src/<subpath>.ts` for a subpath export."""
+    return directory / "src" / (f"{subpath}.ts" if subpath else "index.ts")
+
+
+def import_findings(shown: str, number: int, body: list[str], root: pathlib.Path) -> list[str]:
+    """Each name an example imports from a package of the repository that
+    the package does not export, or why it cannot be checked."""
+    imports = IMPORT.findall("\n".join(body))
+    if not imports:
+        return [f"{shown}:{number}: an example that imports nothing of a package names no file it is taken from"]
+    known, findings = packages(root), []
+    for listed, module in imports:
+        name, _, subpath = module.partition("/")[2].partition("/")
+        package = f"@nightworksio/{name}"
+        if package not in known:
+            findings.append(f"{shown}:{number}: {package} is no package of the repository")
+            continue
+        source = entry(known[package], subpath)
+        if not source.is_file():
+            findings.append(f"{shown}:{number}: {module} has no source at {source.relative_to(root)}")
+            continue
+        missing = [one for one in names(listed) if one not in exported(source)]
+        findings.extend(f"{shown}:{number}: {module} exports no {one}" for one in missing)
+    return findings
+
+
+def unmarked_findings(shown: str, number: int, language: str, body: list[str],
+                      root: pathlib.Path) -> list[str]:
+    """What an example with no marker must answer to, by the page it is on."""
+    if language not in CHECKED:
+        return []
+    crate = crate_of(shown)
+    if crate and language == "rust":
+        lib = root / crate / "src" / "lib.rs"
+        if lib.is_file() and holds(body, source_lines(lib)):
+            return []
+        return [f"{shown}:{number}: the example is not a run of the lines of {crate}/src/lib.rs"]
+    if package_of(shown) and language in ("ts", "js"):
+        return import_findings(shown, number, body, root)
+    if teaching(shown) or crate:
+        return [f"{shown}:{number}: a {language} example names no file it is taken from"]
+    return []
+
+
 def snippet_findings(page: pathlib.Path, root: pathlib.Path = ROOT) -> list[str]:
     """Each example of `page` that names no file, or is not a run of it."""
     shown = page.relative_to(root).as_posix()
     findings = []
     for number, language, body, marker in blocks(page.read_text()):
         if marker is None:
-            if language in CHECKED and teaching(shown):
-                findings.append(f"{shown}:{number}: a {language} example names no file it is taken from")
+            findings.extend(unmarked_findings(shown, number, language, body, root))
+            continue
+        if marker.startswith("not run:"):
+            if not marker[len("not run:"):].strip():
+                findings.append(f"{shown}:{number}: an example not run says no reason why")
             continue
         source = root / marker
         if not source.is_file():

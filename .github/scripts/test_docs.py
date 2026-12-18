@@ -81,6 +81,28 @@ class Links(unittest.TestCase):
         self.assertEqual(found({"README.md": "[a](.docs/p.md#gone)\n", ".docs/p.md": "# There\n"}),
                          ["README.md:1: .docs/p.md#gone names no heading of .docs/p.md"])
 
+    def test_a_single_quoted_attribute_is_read(self):
+        self.assertEqual(found({"README.md": "<a href='gone.md'>x</a> <img src='a.svg' srcset='b.svg 2x'>\n"}), [
+            "README.md:1: gone.md names no file or directory",
+            "README.md:1: a.svg names no file or directory",
+            "README.md:1: b.svg names no file or directory",
+        ])
+
+    def test_a_single_quoted_anchor_is_an_anchor(self):
+        self.assertEqual(found({"README.md": "[a](#here)\n\n<a id='here'></a>\n"}), [])
+
+    def test_the_readmes_of_crates_and_packages_are_read(self):
+        self.assertEqual(found({
+            "crates/acme/README.md": "[a](gone.md)\n",
+            "packages/ts/acme/README.md": "[b](gone.md)\n",
+            "packages/ts/acme/node_modules/x/README.md": "[c](gone.md)\n",
+            "bindings/c/README.md": "[d](gone.md)\n",
+        }), [
+            "bindings/c/README.md:1: gone.md names no file or directory",
+            "crates/acme/README.md:1: gone.md names no file or directory",
+            "packages/ts/acme/README.md:1: gone.md names no file or directory",
+        ])
+
     def test_a_heading_is_its_text_as_github_writes_an_anchor(self):
         self.assertEqual(docs.slug("Install: PHP (PIE)"), "install-php-pie")
         self.assertEqual(docs.slug('<img alt="" src="a.svg"> Why it'), "why-it")
@@ -127,6 +149,52 @@ class Examples(unittest.TestCase):
         page = "<!-- from: a.rs -->\n\nSome prose.\n\n```rust\nlet a = 1;\n```\n"
         self.assertEqual(found({".docs/moth/a.md": page, "a.rs": "let a = 1;\n"}),
                          [".docs/moth/a.md:5: a rust example names no file it is taken from"])
+
+
+    def test_an_info_string_is_read_by_its_first_word(self):
+        page = "```rust,ignore\nlet a = 1;\n```\n\n```rs\nlet b = 2;\n```\n\n```ts title=a.ts\nconst c = 3;\n```\n"
+        self.assertEqual(found({".docs/moth/a.md": page}), [
+            ".docs/moth/a.md:1: a rust example names no file it is taken from",
+            ".docs/moth/a.md:5: a rust example names no file it is taken from",
+            ".docs/moth/a.md:9: a ts example names no file it is taken from",
+        ])
+
+    def test_a_fence_in_a_list_item_is_an_example(self):
+        page = "- one:\n\n      ```php\n      $a = 1;\n      ```\n"
+        self.assertEqual(found({".docs/start/php.md": page}),
+                         [".docs/start/php.md:3: a php example names no file it is taken from"])
+
+    def test_an_example_not_run_says_why(self):
+        page = ("<!-- not run: it names your own types -->\n```rust\nlet a = Yours::new();\n```\n\n"
+                "<!-- not run: -->\n```rust\nlet b = 1;\n```\n")
+        self.assertEqual(found({".docs/moth/a.md": page}),
+                         [".docs/moth/a.md:7: an example not run says no reason why"])
+
+    def test_a_crates_readme_is_its_crate_doc(self):
+        held = "# acme\n\n```rust\nuse acme::Thing;\n\nlet thing = Thing::new();\n```\n"
+        drifted = "# acme\n\n```rust\nlet thing = Thing::old();\n```\n"
+        self.assertEqual(found({"crates/acme/README.md": held, "crates/acme/src/lib.rs": DOCTEST}), [])
+        self.assertEqual(found({"crates/acme/README.md": drifted, "crates/acme/src/lib.rs": DOCTEST}),
+                         ["crates/acme/README.md:3: the example is not a run of the lines of crates/acme/src/lib.rs"])
+
+    def test_a_packages_readme_imports_what_its_packages_export(self):
+        files = {
+            "packages/ts/acme/package.json": '{"name": "@nightworksio/lunarlight-acme"}',
+            "packages/ts/acme/src/index.ts": ("export { Thing, type Kind as Sort } from './thing.ts';\n"
+                                              "export * from './more.ts';\nexport * as vendors from './v.ts';\n"),
+            "packages/ts/acme/src/more.ts": "export class More {}\nexport function made(): void {}\n",
+            "packages/ts/acme/src/extra.ts": "export const EXTRA = 1;\n",
+        }
+        good = ("```ts\nimport { Thing, type Sort, More, made, vendors } from '@nightworksio/lunarlight-acme';\n"
+                "import { EXTRA } from '@nightworksio/lunarlight-acme/extra';\n```\n")
+        self.assertEqual(found({**files, "packages/ts/acme/README.md": good}), [])
+        bad = ("```ts\nimport {\n    Thing,\n    Gone,\n} from '@nightworksio/lunarlight-acme';\n"
+               "import { X } from '@nightworksio/lunarlight-other';\n```\n\n```ts\nthing.go();\n```\n")
+        self.assertEqual(found({**files, "packages/ts/acme/README.md": bad}), [
+            "packages/ts/acme/README.md:1: @nightworksio/lunarlight-acme exports no Gone",
+            "packages/ts/acme/README.md:1: @nightworksio/lunarlight-other is no package of the repository",
+            "packages/ts/acme/README.md:9: an example that imports nothing of a package names no file it is taken from",
+        ])
 
 
 class TheRepository(unittest.TestCase):
