@@ -289,8 +289,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The release commit, on the release branch pointed at the gated commit,
-  # and the release pull request, opened or brought up to date.
   # Each sweep, or share of one, the head of the default branch lacks,
   # started on it by dispatch, so a commit gathers every gate without a
   # person. A dispatched run runs on the branch's head, so the head is the
@@ -319,6 +317,8 @@ jobs:
           PUSH_RUNS: ${{ inputs.push-runs }}
         run: python3 "${KIT}/.github/scripts/kit-train.py" fill
 
+  # The release commit, on the release branch pointed at the gated commit,
+  # and the release pull request, opened or brought up to date.
   propose:
     needs: [kit, plan]
     if: ${{ !inputs.dry-run && needs.plan.outputs.version != '' }}
