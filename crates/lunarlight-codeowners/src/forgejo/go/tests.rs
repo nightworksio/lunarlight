@@ -79,6 +79,10 @@ fn escapes_are_read_as_go_reads_them() {
     assert!(takes("\\Qa.b", "a.b$"));
     assert!(!takes("\\Qa.b", "a.b"));
     assert!(takes("a\\Q\\E*", "aaa"));
+    // Only `\E` ends a quote: an `E` after another character, and a
+    // backslash before another, stand for themselves.
+    assert!(takes("\\QxE\\E", "xE"));
+    assert!(takes("\\Qa\\b\\E", "a\\b"));
     assert!(takes("\\101\\0", "A\0"));
     assert!(takes("\\12", "\n"));
     assert!(takes("\\x41\\x{1F600}", "A😀"));

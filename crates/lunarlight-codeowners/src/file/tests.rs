@@ -428,6 +428,9 @@ fn a_line_names_at_most_its_owners_on_every_forge() {
     assert_eq!(skipped(&commented), []);
     let heading = Codeowners::with(Forge::GitLab, "[A] @a @b @c\n* \n", limits).unwrap();
     assert_eq!(skipped(&heading), [(1, "too_many_owners")]);
+    let full = Codeowners::with(Forge::GitLab, "[A] @a @b\n* \n", limits).unwrap();
+    assert_eq!(skipped(&full), []);
+    assert_eq!(owners(&full, &["x"]), ["@a", "@b"]);
     assert_eq!(owners(&heading, &["x"]), Vec::<String>::new());
     // GitLab finds owners anywhere, so they are counted as found: one word
     // may name several, and a name written twice is one owner.
