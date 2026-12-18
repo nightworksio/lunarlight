@@ -2,7 +2,7 @@
 //! runs inside workerd over a binding of the test's own: a model that
 //! answers within the schema, one out of capacity, one that answers no
 //! JSON, one whose JSON Mode could not meet the schema, and one that throws
-//! what is no error.
+//! what is no error, and how the binding is shown.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -71,11 +71,21 @@ mod worker {
         }
     }
 
+    /// The binding is shown by its type alone: what it holds is the
+    /// runtime's, and nothing of it is told.
+    fn shown(ai: &WorkersAi) -> Result<(), String> {
+        match format!("{ai:?}") {
+            shown if shown == "WorkersAi { .. }" => Ok(()),
+            shown => Err(format!("the binding was shown as {shown}")),
+        }
+    }
+
     /// Runs the checks over `ai`, and answers what failed.
     #[wasm_bindgen]
     pub async fn conformance(ai: JsValue) -> String {
         let ai = WorkersAi::new(ai);
         said([
+            shown(&ai),
             answers(&ai).await,
             refused(&ai, "@cf/busy", Kind::Overloaded).await,
             refused(&ai, "@cf/rambles", Kind::NotJson).await,
