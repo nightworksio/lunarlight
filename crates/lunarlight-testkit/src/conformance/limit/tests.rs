@@ -130,7 +130,7 @@ fn each_flaw_fails_the_case_that_is_about_it() {
 #[test]
 fn a_store_between_two_steps_hands_each_call_on() {
     let kv = FakeKv::default();
-    let clock = FakeClock::at(start());
+    let clock = FakeClock::at(START);
     let other = Limiter::new(&kv, &clock, key(&["between"]));
     let limit = window("between");
     let between = Between {
