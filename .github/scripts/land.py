@@ -1,0 +1,108 @@
+"""Lands a pull request by fast-forward: python3 .github/scripts/land.py <number>
+
+Work lands on main as the very commits that were signed and checked: the
+pull request's branch is rebased onto main and signed again by its owner,
+and once every check on its head has passed, main is moved to that head
+with a plain `git push`, so GitHub marks the pull request merged and no
+commit is written anew. This refuses to push where
+
+- the pull request is not open, or its base is not main;
+- a check run or a status on its head has not passed, or none has run;
+- its head is not a descendant of main as the remote has it, so the push
+  would not be a fast-forward.
+
+It asks the API through `gh api`, or the command LAND_API names, with
+GITHUB_REPOSITORY (owner/name), fetches from and pushes to REMOTE (origin
+by default), and with DRY_RUN=1 says what it would push. It exits 0 when
+main is the pull request's head, 1 saying why where it is not, and 2 when
+the number is no number."""
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+
+BRANCH = "main"
+# What a check may have ended as and still be green: a skipped job, and a
+# neutral one, ran nothing that failed.
+GREEN = {"success", "skipped", "neutral"}
+
+
+class Stop(Exception):
+    """The pull request cannot land, and why."""
+
+
+def api(path: str, pages: bool = False) -> object:
+    command = [*shlex.split(os.environ.get("LAND_API", "gh api")), *(["--paginate", "--slurp"] if pages else []), path]
+    done = subprocess.run(command, capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        raise Stop(f"the API answered {path} with: {done.stderr.strip() or done.stdout.strip()}")
+    return json.loads(done.stdout)
+
+
+def git(*arguments: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *arguments], capture_output=True, text=True, check=False)
+
+
+def unchecked(repository: str, head: str) -> list[str]:
+    """Each check run or status on `head` that has not passed."""
+    pages = api(f"repos/{repository}/commits/{head}/check-runs?per_page=100", pages=True)
+    runs = [run for page in pages for run in page.get("check_runs", [])]
+    status = api(f"repos/{repository}/commits/{head}/status")
+    statuses = status.get("statuses", [])
+    if not runs and not statuses:
+        return ["no check has run on it"]
+    found = [f"{run['name']} is {run.get('conclusion') or run.get('status')}" for run in runs
+             if run.get("status") != "completed" or run.get("conclusion") not in GREEN]
+    found += [f"{item['context']} is {item.get('state')}" for item in statuses if item.get("state") != "success"]
+    return found
+
+
+def land(number: str) -> str:
+    repository = os.environ.get("GITHUB_REPOSITORY", "")
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository):
+        raise Stop("GITHUB_REPOSITORY names no repository")
+    remote = os.environ.get("REMOTE", "origin")
+    pull = api(f"repos/{repository}/pulls/{number}")
+    head = pull["head"]["sha"]
+    if pull.get("state") != "open":
+        raise Stop(f"#{number} is {pull.get('state')}")
+    if pull["base"]["ref"] != BRANCH:
+        raise Stop(f"#{number} is to {pull['base']['ref']}, not {BRANCH}")
+    if not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise Stop(f"#{number} names no head commit")
+    failed = unchecked(repository, head)
+    if failed:
+        raise Stop(f"the checks on {head[:12]} have not all passed: {'; '.join(failed)}")
+    for ref in [f"refs/heads/{BRANCH}", f"refs/pull/{number}/head"]:
+        fetched = git("fetch", "--quiet", remote, ref)
+        if fetched.returncode != 0:
+            raise Stop(f"{ref} could not be fetched from {remote}: {fetched.stderr.strip()}")
+    main = git("rev-parse", "--verify", f"refs/remotes/{remote}/{BRANCH}^{{commit}}").stdout.strip()
+    if git("cat-file", "-e", f"{head}^{{commit}}").returncode != 0:
+        raise Stop(f"{head[:12]} is not in this clone after the fetch")
+    if git("merge-base", "--is-ancestor", main, head).returncode != 0:
+        raise Stop(f"{head[:12]} does not stand on {BRANCH} ({main[:12]}); rebase it onto {BRANCH} and sign it again")
+    if os.environ.get("DRY_RUN") == "1":
+        return f"would move {BRANCH} from {main[:12]} to {head[:12]}, #{number}'s head"
+    pushed = git("push", "--quiet", remote, f"{head}:refs/heads/{BRANCH}")
+    if pushed.returncode != 0:
+        raise Stop(f"{BRANCH} could not be moved to {head[:12]}: {pushed.stderr.strip()}")
+    return f"moved {BRANCH} from {main[:12]} to {head[:12]}, #{number}'s head"
+
+
+def main(arguments: list[str]) -> int:
+    if len(arguments) != 1 or not arguments[0].isdigit():
+        print("usage: land.py <pull request number>", file=sys.stderr)
+        return 2
+    try:
+        print(f"land: {land(arguments[0])}")
+    except Stop as stop:
+        print(f"land: {stop}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

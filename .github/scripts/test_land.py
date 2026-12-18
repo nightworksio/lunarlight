@@ -1,0 +1,113 @@
+"""land.py, which moves main to a pull request's head once its checks
+passed, over a remote and a clone made for the test and an API answered
+from JSON: python3 -m unittest discover .github/scripts"""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPT = pathlib.Path(__file__).resolve().parent / "land.py"
+REPOSITORY = "acme/app"
+ISOLATED = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# `gh api`, answered from FAKE_ANSWERS by the path it is given last; a
+# listing GitHub pages is answered as one page, as `--slurp` reads it.
+FAKE = """import json, os, sys
+answer = json.loads(os.environ["FAKE_ANSWERS"]).get(sys.argv[-1])
+if answer is None:
+    sys.exit(3)
+print(json.dumps([answer] if "--slurp" in sys.argv else answer))
+"""
+
+
+class Land(unittest.TestCase):
+    def setUp(self):
+        self.root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.git(self.root, "init", "-q", "--bare", "-b", "main", "remote.git")
+        self.clone = self.root / "clone"
+        self.git(self.root, "clone", "-q", str(self.root / "remote.git"), "clone")
+        self.base = self.commit("a")
+        self.git(self.clone, "push", "-q", "origin", "HEAD:refs/heads/main")
+        self.head = self.commit("b")
+        self.git(self.clone, "push", "-q", "origin", "HEAD:refs/pull/5/head")
+        self.git(self.clone, "reset", "-q", "--hard", self.base)
+        (self.root / "fake.py").write_text(FAKE)
+
+    def git(self, where: pathlib.Path, *arguments: str) -> str:
+        return subprocess.run(["git", *arguments], cwd=where, capture_output=True, text=True, check=True,
+                              env={**os.environ, **ISOLATED}).stdout.strip()
+
+    def commit(self, name: str) -> str:
+        (self.clone / name).write_text(name)
+        self.git(self.clone, "add", name)
+        self.git(self.clone, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", name)
+        return self.git(self.clone, "rev-parse", "HEAD")
+
+    def remote_main(self) -> str:
+        return self.git(self.root / "remote.git", "rev-parse", "main")
+
+    def land(self, runs: list | None = None, statuses: list | None = None, **more) -> subprocess.CompletedProcess:
+        pull = {"state": "open", "base": {"ref": "main"}, "head": {"sha": self.head}, **more.pop("pull", {})}
+        answers = {
+            f"repos/{REPOSITORY}/pulls/5": pull,
+            f"repos/{REPOSITORY}/commits/{self.head}/check-runs?per_page=100": {"check_runs": [
+                {"name": "test", "status": "completed", "conclusion": "success"},
+                {"name": "docs", "status": "completed", "conclusion": "skipped"}] if runs is None else runs},
+            f"repos/{REPOSITORY}/commits/{self.head}/status": {"statuses": statuses or []},
+        }
+        return subprocess.run([sys.executable, str(SCRIPT), "5"], cwd=self.clone, capture_output=True, text=True,
+                              check=False, env={**os.environ, **ISOLATED, "GITHUB_REPOSITORY": REPOSITORY,
+                                                "LAND_API": f"{sys.executable} {self.root / 'fake.py'}",
+                                                "FAKE_ANSWERS": json.dumps(answers), **more})
+
+    def test_a_pull_request_whose_checks_passed_lands_as_its_very_head(self):
+        run = self.land()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.remote_main(), self.head)
+        self.assertIn(f"moved main from {self.base[:12]} to {self.head[:12]}, #5's head", run.stdout)
+
+    def test_a_dry_run_moves_nothing(self):
+        run = self.land(DRY_RUN="1")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("would move main", run.stdout)
+        self.assertEqual(self.remote_main(), self.base)
+
+    def test_a_check_that_has_not_passed_or_none_at_all_holds_it_back(self):
+        for runs, statuses, said in [
+            ([{"name": "test", "status": "completed", "conclusion": "failure"}], [], "test is failure"),
+            ([{"name": "test", "status": "in_progress", "conclusion": None}], [], "test is in_progress"),
+            ([], [{"context": "sonar", "state": "pending"}], "sonar is pending"),
+            ([], [], "no check has run on it"),
+        ]:
+            with self.subTest(said=said):
+                run = self.land(runs, statuses)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn(said, run.stderr)
+                self.assertEqual(self.remote_main(), self.base)
+
+    def test_a_head_that_does_not_stand_on_main_is_never_pushed(self):
+        self.commit("c")
+        self.git(self.clone, "push", "-q", "origin", "HEAD:refs/heads/main")
+        moved = self.remote_main()
+        run = self.land()
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("does not stand on main", run.stderr)
+        self.assertEqual(self.remote_main(), moved)
+
+    def test_a_pull_request_that_is_closed_or_to_another_branch_is_refused(self):
+        for pull, said in [({"state": "closed"}, "#5 is closed"), ({"base": {"ref": "next"}}, "is to next")]:
+            with self.subTest(said=said):
+                run = self.land(pull=pull)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn(said, run.stderr)
+                self.assertEqual(self.remote_main(), self.base)
+
+    def test_a_number_that_is_no_number_is_refused(self):
+        run = subprocess.run([sys.executable, str(SCRIPT), "five"], capture_output=True, text=True, check=False)
+        self.assertEqual(run.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
