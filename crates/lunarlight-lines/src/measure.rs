@@ -91,16 +91,7 @@ impl Measure {
             return Some(Cow::Borrowed(text));
         }
         let room = most.checked_sub(self.count(ellipsis))?;
-        let mut kept = 0_usize;
-        let mut end = 0_usize;
-        for (at, grapheme) in text.grapheme_indices(true) {
-            kept = kept.saturating_add(self.count(grapheme));
-            if kept > room {
-                break;
-            }
-            end = at.saturating_add(grapheme.len());
-        }
-        let kept = text.get(..end)?.trim_end();
+        let kept = graphemes_within(text, room, |grapheme| self.count(grapheme)).trim_end();
         (!kept.is_empty()).then(|| Cow::Owned(format!("{kept}{ellipsis}")))
     }
 
@@ -114,6 +105,37 @@ impl Measure {
             Self::Graphemes => "graphemes",
         }
     }
+}
+
+/// The longest start of `text` made of whole graphemes whose lengths, as
+/// `count` tells each, add up to at most `room`: where a text is cut to fit
+/// a limit, so that no accent is taken from its letter and no family of
+/// people is broken into its members.
+///
+/// `count` is how the limit counts a piece of text: a [`Measure`], as
+/// [`Measure::shortened`] counts, or the caller's own, such as the bytes a
+/// piece takes once it is escaped into JSON. A cut that ends in an
+/// ellipsis leaves the ellipsis's room out of `room`.
+///
+/// ```
+/// use lunarlight_lines::graphemes_within;
+///
+/// let family = "\u{1F469}\u{200D}\u{1F467}";
+/// let text = format!("ab{family}");
+/// assert_eq!(graphemes_within(&text, 4, str::len), "ab");
+/// assert_eq!(graphemes_within(&text, 13, str::len), text);
+/// ```
+pub fn graphemes_within(text: &str, room: usize, count: impl Fn(&str) -> usize) -> &str {
+    let mut kept = 0_usize;
+    let mut end = 0_usize;
+    for (at, grapheme) in text.grapheme_indices(true) {
+        kept = kept.saturating_add(count(grapheme));
+        if kept > room {
+            break;
+        }
+        end = at.saturating_add(grapheme.len());
+    }
+    text.get(..end).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -198,6 +220,19 @@ mod tests {
             Measure::Chars.shortened("abcdef", 3, "").as_deref(),
             Some("abc")
         );
+    }
+
+    #[test]
+    fn a_text_is_cut_between_graphemes_by_the_caller_s_count() {
+        // A quote counts two, as JSON escapes it.
+        let escaped = |piece: &str| piece.len().saturating_add(piece.matches('"').count());
+        assert_eq!(graphemes_within("a\"cd", 2, escaped), "a");
+        assert_eq!(graphemes_within("a\"cd", 3, escaped), "a\"");
+        assert_eq!(graphemes_within("abc", 0, escaped), "");
+        assert_eq!(graphemes_within("abc", 9, escaped), "abc");
+        assert_eq!(graphemes_within("e\u{301}x", 2, str::len), "");
+        assert_eq!(graphemes_within("e\u{301}x", 3, str::len), "e\u{301}");
+        assert_eq!(graphemes_within("", 0, str::len), "");
     }
 
     #[test]

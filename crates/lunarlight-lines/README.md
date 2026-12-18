@@ -26,7 +26,8 @@ past the end. They are answered here once.
 - `Measure` is how long a whole text is, as a limit counts it: in
   bytes, UTF-16 code units, code points or graphemes, and
   `Measure::shortened` holds a text to a limit, cut between graphemes
-  with an ellipsis.
+  with an ellipsis. `graphemes_within` is that cut, by a count of the
+  caller's own.
 
 ## Line ends
 

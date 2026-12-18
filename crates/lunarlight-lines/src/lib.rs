@@ -24,7 +24,8 @@
 //! - [`Measure`] is how long a whole text is, as a limit counts it: in
 //!   bytes, UTF-16 code units, code points or graphemes, and
 //!   [`Measure::shortened`] holds a text to a limit, cut between graphemes
-//!   with an ellipsis.
+//!   with an ellipsis. [`graphemes_within`] is that cut, by a count of the
+//!   caller's own.
 //!
 //! # Line ends
 //!
@@ -120,7 +121,7 @@ mod split;
 pub use decode::{DecodeError, DecodeKind, Decoded, Decoding, Encoding, windows_1252};
 pub use error::Error;
 pub use lines::Lines;
-pub use measure::Measure;
+pub use measure::{Measure, graphemes_within};
 pub use place::{Limits, Place};
 pub use position::{Position, Unit};
 pub use refusal::{Reason, Refusal};
