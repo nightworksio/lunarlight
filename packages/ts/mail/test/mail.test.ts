@@ -78,8 +78,8 @@ test('an error says its stage, its recipient, its codes and its sizes, and no wo
 
 test('a host name is labels of letters, digits and hyphens within its bounds', () => {
     const label = 'd'.repeat(MOST_LABEL);
-    // Four labels of 63 bytes and three dots make 255 bytes: the most.
-    const longest = [label, label, label, label].join('.');
+    // Labels of 63, 63, 63 and 61 bytes and three dots make 253 bytes: the most.
+    const longest = [label, label, label, 'd'.repeat(61)].join('.');
     expect(longest).toHaveLength(MOST_DOMAIN);
     for (const host of [
         'smtp.example.org',
@@ -87,7 +87,7 @@ test('a host name is labels of letters, digits and hyphens within its bounds', (
         'Example.ORG',
         'a-1.b2',
         'xn--bcher-kva.example',
-        '192.0.2.1',
+        '1.example',
         'a',
         label,
         longest,
@@ -105,12 +105,14 @@ test('a host name is labels of letters, digits and hyphens within its bounds', (
         'a_b.example',
         'bücher.example',
         '[192.0.2.1]',
+        '192.0.2.1',
+        'example.0x7f',
         '[IPv6:2001:db8::1]',
         '2001:db8::1',
         'a b.example',
         'example.org\n',
         'smtp.example.org:587',
-        // Labels of 63, 63, 63, 62 and 1 bytes: one byte past the most, each label within its own.
+        // Labels of 63, 63, 63, 60 and 1 bytes: one byte past the most, each label within its own.
         `${longest.slice(0, -1)}.a`,
         `${label}d.example`,
     ]) {

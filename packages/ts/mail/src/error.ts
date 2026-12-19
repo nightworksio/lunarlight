@@ -4,8 +4,12 @@
 export const MOST_LOCAL = 64;
 /** The most bytes of a domain's label (RFC 1035 §2.3.4). */
 export const MOST_LABEL = 63;
-/** The most bytes of a domain (RFC 5321 §4.5.3.1.2). */
-export const MOST_DOMAIN = 255;
+/**
+ * The most bytes of a domain, written with its dots: RFC 5321 §4.5.3.1.2 allows 255, but a name DNS
+ * can look up is at most 255 bytes on the wire, one of which goes to each label's length and one to
+ * the root, so the longest a domain can be and still be reached is two bytes less.
+ */
+export const MOST_DOMAIN = 253;
 /** The most bytes of an address: a path of at most 256 bytes less its angle brackets (RFC 5321 §4.5.3.1.3). */
 export const MOST_ADDRESS = 254;
 /** The most bytes of a display name. */
@@ -69,7 +73,7 @@ const SENTENCES: Readonly<Record<Kind, string>> = {
     control: 'it holds a control character, such as a line break',
     unaddressed: 'it is no address: write it as local@domain or as Name <local@domain>',
     bad_local: `its local part is not letters, digits and !#$%&'*+-/=?^_\`{|}~ in runs joined by single dots, at most ${MOST_LOCAL} bytes`,
-    bad_domain: `its domain is not labels of ASCII letters, digits and hyphens joined by single dots, each at most ${MOST_LABEL} bytes and starting and ending with a letter or digit; write an international domain in its xn-- form`,
+    bad_domain: `its domain is not labels of ASCII letters, digits and hyphens joined by single dots, each at most ${MOST_LABEL} bytes and starting and ending with a letter or digit, the last no number; write an international domain in its xn-- form and an address in brackets`,
     too_long: `it is longer than the ${MOST_ADDRESS} bytes an address holds`,
     bad_name: `its display name is longer than ${MOST_NAME} bytes, or holds a control character, a line separator, a quote, a backslash, < or >`,
     bad_message_id: 'the message id is not a dot-atom, @ and a domain',
