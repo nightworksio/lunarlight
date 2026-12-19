@@ -106,6 +106,11 @@ impl FakeTimer {
         Self(clock.clone())
     }
 
+    /// The clock it waits for.
+    pub(crate) const fn clock(&self) -> &FakeClock {
+        &self.0
+    }
+
     /// Every wait that a timer of this clock was asked for, in order.
     #[must_use]
     pub fn waits(&self) -> Vec<Duration> {

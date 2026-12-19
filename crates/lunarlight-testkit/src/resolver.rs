@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, VecDeque};
 use std::net::IpAddr;
 use std::time::Duration;
 
-use lunarlight_clock::Timer;
+use jiff::Timestamp;
+use lunarlight_clock::{Clock, Timer};
 use lunarlight_egress::{Resolver, Unresolved};
 
 use crate::FakeTimer;
@@ -14,10 +15,11 @@ use crate::when::When;
 
 /// A [`Resolver`] of the names a test gave it. Any other stands for nothing.
 ///
-/// It is a [`Timer`] as well, as a resolver of a host is, which a policy's
-/// connections are timed by: on the timer it was given with
-/// [`timing`](Self::timing), or never, so a connection waits as long as
-/// whatever it waits for.
+/// It is a [`Timer`] and a [`Clock`] as well, as a resolver of a host is,
+/// which a policy's connections are timed by: on the timer it was given
+/// with [`timing`](Self::timing) and that timer's clock, or never on a
+/// clock that stands still, so a connection waits as long as whatever it
+/// waits for and a lookup takes no time.
 #[derive(Debug, Default)]
 pub struct FakeResolver(Held<Names>);
 
@@ -122,6 +124,13 @@ impl Resolver for FakeResolver {
     }
 }
 
+impl Clock for FakeResolver {
+    fn now(&self) -> Timestamp {
+        let timer = self.0.lock().timer.clone();
+        timer.map_or(Timestamp::UNIX_EPOCH, |timer| timer.clock().now())
+    }
+}
+
 impl Timer for FakeResolver {
     async fn sleep(&self, duration: Duration) {
         let timer = self.0.lock().timer.clone();
@@ -176,6 +185,16 @@ mod tests {
         clock.advance(Duration::from_secs(3600));
         assert_eq!(poll_once(never.as_mut()), Poll::Pending);
         assert_eq!(timer.waits(), [Duration::from_secs(5)]);
+    }
+
+    #[test]
+    fn it_reads_its_timer_s_clock_or_one_that_stands_still() {
+        let clock = FakeClock::default();
+        clock.advance(Duration::from_secs(7));
+        let resolver = FakeResolver::default().timing(&FakeTimer::new(&clock));
+        assert_eq!(resolver.now(), clock.now());
+        assert_ne!(clock.now(), Timestamp::UNIX_EPOCH);
+        assert_eq!(FakeResolver::default().now(), Timestamp::UNIX_EPOCH);
     }
 
     #[test]
