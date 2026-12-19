@@ -843,3 +843,44 @@ async fn an_unheld_request_s_shorter_connect_holds() {
     let unopened = sent.unwrap().unwrap_err();
     assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
 }
+
+#[tokio::test]
+async fn a_shorter_connect_is_kept_by_its_whole_milliseconds_rounded_down() {
+    let client = internal();
+    let (port, accepted) = keeping().await;
+    let url = format!("http://127.0.0.1:{port}/");
+    let asking = |micros: u64| Request {
+        connect: Some(Duration::from_micros(micros)),
+        ..get(&url)
+    };
+    // A time worked out from a deadline, a little different each request.
+    for micros in [4_000_000, 4_000_300, 4_000_999] {
+        assert_eq!(body_of(&client, asking(micros)).await, "ok");
+    }
+    assert_eq!(client.shorter_kept(), [Duration::from_secs(4)]);
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
+    // Rounded down, never up: just short of 4 s is 3.999 s.
+    assert_eq!(body_of(&client, asking(3_999_999)).await, "ok");
+    let kept = [Duration::from_secs(4), Duration::from_millis(3_999)];
+    assert_eq!(client.shorter_kept(), kept);
+    assert_eq!(accepted.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn a_client_built_while_another_call_kept_one_for_the_same_time_gives_way() {
+    let client = internal();
+    let (port, accepted) = keeping().await;
+    let url = format!("http://127.0.0.1:{port}/");
+    let connect = Duration::from_secs(4);
+    let first = client.unheld(connect).unwrap();
+    let response = first.get(&url).send().await.unwrap();
+    assert_eq!(response.text().await.unwrap(), "ok");
+    // Built by a call that raced the first, and kept by none.
+    let raced = builder(&client.policy, &client.tls).build().unwrap();
+    let given = client.keep(connect, raced);
+    let response = given.get(&url).send().await.unwrap();
+    assert_eq!(response.text().await.unwrap(), "ok");
+    // The first call's client, and its connection.
+    assert_eq!(client.shorter_kept(), [connect]);
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
+}

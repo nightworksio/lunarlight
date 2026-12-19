@@ -47,8 +47,8 @@ use crate::tunnel::Tunnels;
 /// unless the request carries a `connect` shorter than that. Then it is
 /// sent with a client of that `connect`, built as the kept one is, so the
 /// caller's time holds; the last few such clients are kept too, each by
-/// its `connect`, so a caller that asks the same time each time keeps its
-/// connections as well. A request a tunnel carries is only built by a
+/// its `connect` in whole milliseconds, rounded down, so a caller that asks
+/// about the same time each time keeps its connections as well. A request a tunnel carries is only built by a
 /// client, and so always by the kept one; the tunnel opens within the
 /// shorter of the two times.
 ///
@@ -133,31 +133,50 @@ impl ReqwestHttp {
     /// to open its connection: the kept one, unless that is shorter than the
     /// policy's, and then the one kept for that `connect`, or one made and
     /// kept in place of the one used longest ago.
+    ///
+    /// A shorter `connect` is taken in whole milliseconds, rounded down, so
+    /// a time worked out from a deadline, a little shorter each request,
+    /// finds the client of the one before it, and no client waits longer
+    /// than it was asked to. A client is built with the lock let go of, and
+    /// one another call kept for the same time meanwhile is taken instead.
     fn unheld(&self, connect: Duration) -> reqwest::Result<reqwest::Client> {
         if connect >= self.policy.connect.get() {
             return Ok(self.unheld.clone());
         }
-        let mut kept = self.shorter.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(at) = kept.iter().position(|(held, _)| *held == connect) {
-            let used = kept.remove(at);
-            let client = used.1.clone();
-            kept.push(used);
+        let connect = whole_milliseconds(connect);
+        let found = used(&mut self.shorter_clients(), connect);
+        if let Some(client) = found {
             return Ok(client);
         }
         let builder = builder(&self.policy, &self.tls).connect_timeout(connect);
-        let client = cleartext_proxied(builder, &self.cleartext).build()?;
+        let made = cleartext_proxied(builder, &self.cleartext).build()?;
+        Ok(self.keep(connect, made))
+    }
+
+    /// `made`, kept for `connect` in place of the client used longest ago;
+    /// or the one another call kept for that time while `made` was built.
+    fn keep(&self, connect: Duration, made: reqwest::Client) -> reqwest::Client {
+        let mut kept = self.shorter_clients();
+        if let Some(client) = used(&mut kept, connect) {
+            return client;
+        }
         if kept.len() >= SHORTER {
             kept.remove(0);
         }
-        kept.push((connect, client.clone()));
-        Ok(client)
+        kept.push((connect, made.clone()));
+        made
+    }
+
+    /// The clients of a shorter `connect` kept, held while the guard is.
+    fn shorter_clients(&self) -> std::sync::MutexGuard<'_, Vec<(Duration, reqwest::Client)>> {
+        self.shorter.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The times of the clients of a shorter `connect` kept, the one used
     /// last at the end.
     #[cfg(test)]
     pub(crate) fn shorter_kept(&self) -> Vec<Duration> {
-        let kept = self.shorter.lock().unwrap_or_else(PoisonError::into_inner);
+        let kept = self.shorter_clients();
         kept.iter().map(|(connect, _)| *connect).collect()
     }
 
@@ -261,6 +280,21 @@ fn cleartext(proxies: &Proxies, via: &Proxied) -> Result<reqwest::Proxy, BuildEr
         .map_err(|_| unread("who asks cannot be written as a header"))?;
     told.set_sensitive(true);
     Ok(proxy.custom_http_auth(told))
+}
+
+/// The client of `kept` for `connect`, now the one used last, where one is.
+fn used(kept: &mut Vec<(Duration, reqwest::Client)>, connect: Duration) -> Option<reqwest::Client> {
+    let at = kept.iter().position(|(held, _)| *held == connect)?;
+    let used = kept.remove(at);
+    let client = used.1.clone();
+    kept.push(used);
+    Some(client)
+}
+
+/// `connect` in whole milliseconds, the rest left off.
+fn whole_milliseconds(connect: Duration) -> Duration {
+    let millis = u64::try_from(connect.as_millis()).unwrap_or(u64::MAX);
+    Duration::from_millis(millis)
 }
 
 /// `builder` for a request held to no address: through `cleartext`, the
