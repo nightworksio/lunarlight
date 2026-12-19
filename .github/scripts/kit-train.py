@@ -87,6 +87,16 @@ def output(**values: str) -> None:
                 file.write(f"{name}={value}\n")
 
 
+def planned() -> pathlib.Path:
+    """The directory PLAN names, where the plan is kept outside the
+    checkout: a plan written into the checkout would be part of the
+    release commit."""
+    found = env("PLAN")
+    if not found:
+        raise Stop("PLAN names no directory to keep the plan in")
+    return pathlib.Path(found)
+
+
 def run(*command: str, cwd: pathlib.Path | None = None, extra: dict[str, str] | None = None) -> str:
     done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False,
                           env={**os.environ, **(extra or {})})
@@ -502,7 +512,7 @@ def changelogs() -> None:
     root = top()
     here = pathlib.Path.cwd()
     tag = env("TAG")
-    plan = pathlib.Path(env("PLAN"))
+    plan = planned()
     if not released(tag):
         raise Stop(f"{tag!r} is no tag of the train's")
     found = directories(env("CHANGELOGS", "."), here)
@@ -549,7 +559,7 @@ def workflows(path: str) -> bool:
 
 def collect() -> None:
     root = top()
-    plan = pathlib.Path(env("PLAN"))
+    plan = planned()
     tag, sha = env("TAG"), env("GATED")
     if not released(tag) or not SHA.fullmatch(sha):
         raise Stop("collect needs the TAG and the GATED commit pick and version found")
@@ -608,7 +618,7 @@ def relative(path: object) -> str:
 
 
 def propose() -> None:
-    plan_dir = pathlib.Path(env("PLAN"))
+    plan_dir = planned()
     plan = json.loads((plan_dir / "plan.json").read_text())
     tag, sha = plan["tag"], plan["sha"]
     if not released(tag) or not SHA.fullmatch(sha):

@@ -260,6 +260,7 @@ jobs:
           TAG_PREFIX: ${{ inputs.tag-prefix }}
           CLIFF_CONFIG: ${{ inputs.cliff-config }}
           CHANGELOGS: ${{ inputs.changelogs }}
+          PLAN: ${{ runner.temp }}/train-plan
         run: python3 "${KIT}/.github/scripts/kit-train.py" changelogs
       - if: steps.version.outputs.version != '' && inputs.set-version != ''
         working-directory: ${{ inputs.working-directory }}

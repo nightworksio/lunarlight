@@ -517,6 +517,12 @@ class Changelogs(Train):
                 self.assertIn(said, run.stdout)
         self.assertIn("is no tag of the train's", self.changelogs(TAG="0.1.0").stdout)
 
+    def test_a_plan_with_no_directory_is_refused_and_nothing_is_written_in_the_checkout(self):
+        run = self.train("changelogs", TAG="v0.1.0", PLAN="")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("PLAN names no directory", run.stdout)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
 
 class Collect(Train):
     def test_the_files_written_and_deleted_the_message_and_the_notes_are_kept(self):
@@ -1033,6 +1039,14 @@ class Workflows(unittest.TestCase):
         self.assertIn(f"    needs: [{', '.join(calls)}]\n", outcomes)
         expected = re.search(r"EXPECTED: \|\n((?:            .*\n)+)", outcomes).group(1).split("\n")
         self.assertEqual([line.split()[0] for line in expected if line.strip()], calls)
+
+    def test_every_step_that_keeps_the_plan_keeps_it_in_one_directory_outside_the_checkout(self):
+        plan = job(workflow("kit-train.yml"), "plan")
+        steps = re.findall(r"(?ms)^      - (.*?)(?=^      - |\Z)", plan)
+        for command in ["changelogs", "collect"]:
+            with self.subTest(command=command):
+                step = next(step for step in steps if f'kit-train.py" {command}\n' in step)
+                self.assertIn("          PLAN: ${{ runner.temp }}/train-plan\n", step)
 
     def test_git_cliff_is_pinned(self):
         tools = json.loads((ROOT / ".github/tools.json").read_text())["tools"]
