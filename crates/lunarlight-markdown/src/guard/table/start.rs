@@ -57,6 +57,15 @@ impl<'t> Start<'t> {
         // The last marker, and where what follows it starts.
         let mut marker = None;
         while let Some((length, mark)) = opener(start.rest, notes) {
+            // A marker of what the parser does not read is the line's text.
+            let read = match mark {
+                Mark::Quote => constructs.block_quote,
+                Mark::Item => constructs.list_item,
+                Mark::Note | Mark::Space => true,
+            };
+            if !read {
+                break;
+            }
             let at = content.len().saturating_sub(start.rest.len());
             sure &= taken(start.rest, length, mark, constructs);
             if mark != Mark::Space {

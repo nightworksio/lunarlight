@@ -578,7 +578,35 @@ fn a_short_mark_is_one_the_end_leaves_unfinished() {
         ("```", false),
         ("x", false),
         ("", false),
+        ("$", false),
     ] {
-        assert_eq!(super::short(rest.as_bytes()), short, "{rest:?}");
+        assert_eq!(super::short(rest.as_bytes(), false), short, "{rest:?}");
     }
+    // Two of `$` open math, so one is short where math is read.
+    for (rest, short) in [("$", true), ("$$", false), ("$ ", false), ("-", true)] {
+        assert_eq!(super::short(rest.as_bytes(), true), short, "{rest:?}");
+    }
+}
+
+#[test]
+fn a_lone_dollar_is_unfinished_only_where_math_is_read() {
+    let mut math = gfm();
+    math.math_flow = true;
+    assert_eq!(line("a\n-|\n>  $", &math), Some(5));
+    assert_eq!(line("a\n-|\n>  $", &gfm()), None);
+    assert_eq!(line("a\n-|\n>  $\n", &math), None);
+}
+
+#[test]
+fn a_marker_of_what_is_not_read_opens_nothing() {
+    let mut listless = gfm();
+    listless.list_item = false;
+    assert_eq!(line("a\n-|\n- <", &listless), None);
+    assert_eq!(line("a\n-|\n- <", &gfm()), Some(5));
+    let start = Start::of(b"- > x", &listless);
+    assert_eq!((start.marks, start.rest), (0, b"- > x".as_slice()));
+    let mut quoteless = gfm();
+    quoteless.block_quote = false;
+    let start = Start::of(b"> - x", &quoteless);
+    assert_eq!((start.marks, start.rest), (0, b"> - x".as_slice()));
 }

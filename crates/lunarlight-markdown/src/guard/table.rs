@@ -92,7 +92,7 @@ fn line(text: &str, constructs: &Constructs) -> Option<usize> {
         let last = line.whole.end == line.content.end;
         let spaced = start.spaced || (start.marks == 0 && start.indent > 0);
         let reads_on =
-            |open: &Table| open.pierced(&start) && unfinished(start.rest, spaced, last, mdx);
+            |open: &Table| open.pierced(&start) && unfinished(start.rest, spaced, last, constructs);
         if table.as_ref().is_some_and(reads_on)
             || carried.is_some_and(|held| held.table.pierced(&start))
         {
@@ -346,8 +346,8 @@ fn thematic(rest: &[u8]) -> bool {
 
 /// Whether the parser may read on past the end of a line whose content is
 /// `rest`, after spaces or tabs of its own where `spaced` says so, the last
-/// line of the text with no line end where `last` says so, and MDX where
-/// `mdx` does, and then read it as a table's row.
+/// line of the text with no line end where `last` says so, as the parser
+/// reads `constructs`, and then read it as a table's row.
 ///
 /// The parser tries what a line may start by its first character, and a
 /// line that starts with `*`, `_`, a backtick, `~`, `#` or `{` that is not
@@ -355,15 +355,17 @@ fn thematic(rest: &[u8]) -> bool {
 /// starts with a space or a tab, a `-` or a `<` is tried for each block in
 /// turn, the table's row the last of them. Past the line's end, MDX reads
 /// on for a JSX tag, a `<`, and an expression, a `{`. Past the text's end,
-/// the parser reads on for HTML, a `<`, and for a fence or a thematic
-/// break that is not yet long enough.
-fn unfinished(rest: &[u8], spaced: bool, last: bool, mdx: bool) -> bool {
+/// the parser reads on for HTML, a `<`, and for a fence, a fence of math
+/// or a thematic break that is not yet long enough.
+fn unfinished(rest: &[u8], spaced: bool, last: bool, constructs: &Constructs) -> bool {
+    let mdx = constructs.mdx_jsx_flow || constructs.mdx_expression_flow;
+    let math = constructs.math_flow;
     match rest.first() {
         None => false,
         Some(b'<') => mdx || last,
         Some(b'{') => mdx && spaced,
-        Some(b'-') => last && short(rest),
-        Some(_) => last && spaced && short(rest),
+        Some(b'-') => last && short(rest, math),
+        Some(_) => last && spaced && short(rest, math),
     }
 }
 
@@ -395,22 +397,26 @@ fn unclosed(rest: &[u8], spaced: bool) -> bool {
 /// Whether `rest` is a thematic break or a fence the end of the text
 /// leaves too short, which the parser waits on until the end and then
 /// reads as something else: one or two of `-`, `*` or `_`, with spaces
-/// and tabs beside them, or one or two backticks or `~` alone. Three make
-/// one, and a run of marks broken by another is told to be none before
+/// and tabs beside them, or one or two backticks or `~` alone, or, where
+/// `math` says math is read, one `$` alone. Three make one, two of `$`
+/// do, and a run of marks broken by another is told to be none before
 /// the end.
-fn short(rest: &[u8]) -> bool {
+fn short(rest: &[u8], math: bool) -> bool {
     let Some(&mark) = rest.first() else {
         return false;
     };
     let count = tally(rest, mark);
-    let alone = match mark {
-        b'-' | b'*' | b'_' => rest
-            .iter()
-            .all(|byte| *byte == mark || matches!(byte, b' ' | b'\t')),
-        b'`' | b'~' => count == rest.len(),
-        _ => false,
+    let (alone, least) = match mark {
+        b'-' | b'*' | b'_' => (
+            rest.iter()
+                .all(|byte| *byte == mark || matches!(byte, b' ' | b'\t')),
+            3,
+        ),
+        b'`' | b'~' => (count == rest.len(), 3),
+        b'$' => (math && count == rest.len(), 2),
+        _ => (false, 3),
     };
-    alone && count < 3
+    alone && count < least
 }
 
 /// How many of `bytes` are `mark`.
