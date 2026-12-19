@@ -93,7 +93,7 @@ final class EgressClassesTest extends TestCase
         self::assertSame('names_unchecked', new Policy()->outward(Outward::NamesUnchecked)->__debugInfo()['outward']);
     }
 
-    public function testAProxysUrlIsShownWithheld(): void
+    public function testTheUrlOfAProxyIsShownWithheld(): void
     {
         $shown = new Policy()->proxy(new Secret('https://user:hunter2@proxy.example/'))->__debugInfo()['proxy'];
 
