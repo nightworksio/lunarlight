@@ -1,0 +1,22 @@
+{
+  "component": "egress",
+  "case": "request/refused-for-where-it-leads",
+  "input": {
+    "url": "https://api.out-there/x",
+    "connect": 3000,
+    "lookup": 6000,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "10.0.0.1"
+      ]
+    }
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

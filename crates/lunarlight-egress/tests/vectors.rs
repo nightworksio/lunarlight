@@ -3,8 +3,9 @@
 //! They hold how a policy judges a connection before it is made: a stream's
 //! dial, a WebSocket's handshake and a tunnel a proxy is asked for with
 //! `CONNECT`, each held to the addresses its host was checked against or
-//! refused, and why; how a proxy's URL is reached, and whether who asks
-//! is told it; and the pins a list writes.
+//! refused, and why; how long a request's connection is given to open once
+//! its name was looked up; how a proxy's URL is reached, and whether who
+//! asks is told it; and the pins a list writes.
 //!
 //! # The shapes
 //!
@@ -39,6 +40,17 @@
 //!   answered with: `{ "error": <kind>, "status": <status> }`, the kind
 //!   one of a dial's or `head`, `too_long`, `version`, `method`, `target`,
 //!   `port`, `host`, `host_header`, `content` or `unlisted_port`.
+//! - `request/…`: `input` is `{ "url", "connect", "lookup", "policy",
+//!   "names" }`: a `GET` of `url`, sent through a policy whose `connect`
+//!   is the standard 10000 ms; `connect` the time in milliseconds its
+//!   caller gives its connection to open, or `null` for none of its own;
+//!   and `lookup` the milliseconds each name takes to be looked up, which
+//!   may be left out for 0. `expect` is `{ "ok": { "url", "addresses",
+//!   "connect" } }`: the URL, the addresses and the milliseconds the
+//!   request is handed on with, what the lookup left of the policy's
+//!   `connect` or the caller's where that is shorter. A request with no
+//!   time left is not sent, and is `{ "error": "timed_out" }`; one the
+//!   policy refuses is `{ "error": "refused" }`.
 //! - `proxy/…`: `input` is `{ "url", "proxy_basic" }`: a proxy's URL, which
 //!   may carry a user and a password, and where the policy lets them be
 //!   sent, `over_tls`, the standard, or `in_the_clear`. `expect` is
@@ -60,13 +72,17 @@
 #[cfg(test)]
 mod runner {
     use std::collections::BTreeMap;
+    use std::future::ready;
     use std::net::IpAddr;
+    use std::sync::Mutex;
+    use std::time::Duration;
 
     use lunarlight_egress::{Egress, Hosts, Outward, Pin, Policy, Proxy, SpecialUse, Tunnels};
+    use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_socket::{Dial, Handshake};
     use lunarlight_testkit::vectors::{Vector, error_on_line};
-    use lunarlight_testkit::{FakeResolver, answered};
+    use lunarlight_testkit::{FakeClock, FakeResolver, FakeTimer, answered};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -118,6 +134,31 @@ mod runner {
         most: Option<usize>,
         policy: Judged,
         names: BTreeMap<String, Answer>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Sent {
+        url: String,
+        connect: Option<u64>,
+        #[serde(default)]
+        lookup: u64,
+        policy: Judged,
+        names: BTreeMap<String, Answer>,
+    }
+
+    /// A client that keeps each request it is handed and answers it.
+    #[derive(Default)]
+    struct Kept(Mutex<Vec<Request>>);
+
+    impl Http for Kept {
+        fn send(
+            &self,
+            request: Request,
+        ) -> impl Future<Output = Result<Response, HttpError>> + Send {
+            self.0.lock().unwrap().push(request);
+            ready(Ok(Response::new(200, Headers::new(), "")))
+        }
     }
 
     #[derive(Deserialize)]
@@ -231,6 +272,37 @@ mod runner {
         }
     }
 
+    fn request(given: Json) -> Json {
+        let given: Sent = serde_json::from_value(given).unwrap();
+        let clock = FakeClock::default();
+        let timer = FakeTimer::new(&clock);
+        let lookup = Duration::from_millis(given.lookup);
+        let resolver = given.names.into_iter().fold(
+            FakeResolver::default().timing(&timer),
+            |resolver, (name, answer)| match answer {
+                Answer::Addresses(addresses) => resolver.late(&name, addresses, lookup, &timer),
+                Answer::Failing(why) => resolver.failing(&name, &why),
+            },
+        );
+        let kept = Kept::default();
+        let egress = Egress::new(&kept, resolver, policy(given.policy));
+        let request = Request {
+            connect: given.connect.map(Duration::from_millis),
+            ..Request::new(Method::Get, SecretText::plain(given.url))
+        };
+        if let Err(why) = timer.ran(egress.send(request)).unwrap() {
+            assert!(kept.0.lock().unwrap().is_empty(), "{why} and sent");
+            return json!({ "error": why.kind() });
+        }
+        let sent = kept.0.into_inner().unwrap().pop().unwrap();
+        let connect = sent.connect.map(|connect| connect.as_millis());
+        json!({ "ok": {
+            "url": sent.url.expose().as_str(),
+            "addresses": shown(sent.addresses),
+            "connect": connect,
+        } })
+    }
+
     fn proxy(given: Json) -> Json {
         let given: Proxied = serde_json::from_value(given).unwrap();
         let url = SecretText::secret(Secret::new(given.url.clone()));
@@ -293,6 +365,7 @@ mod runner {
             Some(("dial", _)) => dial(input),
             Some(("handshake", _)) => handshake(input),
             Some(("tunnel", _)) => tunnel(input),
+            Some(("request", _)) => request(input),
             Some(("proxy", _)) => proxy(input),
             Some(("pins", _)) => pins(input),
             _ => panic!("{case} is no kind of case egress answers"),

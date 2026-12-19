@@ -1,0 +1,27 @@
+{
+  "component": "egress",
+  "case": "request/nothing-looked-up-where-internal-is-allowed",
+  "input": {
+    "url": "https://api.out-there/x",
+    "connect": null,
+    "lookup": 6000,
+    "policy": {
+      "outward": "internal_allowed",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10",
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "url": "https://api.out-there/x",
+      "addresses": null,
+      "connect": 10000
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "egress",
+  "case": "request/no-time-of-the-caller-s",
+  "input": {
+    "url": "https://api.out-there/x",
+    "connect": 0,
+    "lookup": 0,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10",
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "error": "timed_out"
+  }
+}

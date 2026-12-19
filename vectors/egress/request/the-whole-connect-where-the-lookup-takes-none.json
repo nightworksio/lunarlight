@@ -1,0 +1,30 @@
+{
+  "component": "egress",
+  "case": "request/the-whole-connect-where-the-lookup-takes-none",
+  "input": {
+    "url": "https://api.out-there/x",
+    "connect": null,
+    "lookup": 0,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10",
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "url": "https://api.out-there/x",
+      "addresses": [
+        "192.88.99.10",
+        "2000::7"
+      ],
+      "connect": 10000
+    }
+  }
+}
