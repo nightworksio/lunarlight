@@ -420,10 +420,7 @@ const HEX_READER = 'packages/ts/bytes/src/hex.ts:fromHex';
  * The functions that read a byte from two hexadecimal digits and are no reader of hexadecimal, each
  * with why it reads its own.
  */
-const HEX_SEARCHES: Readonly<Record<string, string>> = {
-    'packages/ts/redact/src/layers.ts:fromHex':
-        'it looks through a text for a secret written in it, as the crate does: every run of digits, from its first digit or its second, keeping the whole pairs a reader refuses as an odd digit',
-};
+const HEX_SEARCHES: Readonly<Record<string, string>> = {};
 
 /**
  * Each function of `text` that writes what `writes` looks for, by its `file:name`: the function, the
