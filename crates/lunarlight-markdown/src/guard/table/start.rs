@@ -131,10 +131,12 @@ fn label(label: &[u8]) -> bool {
     (1..=LABEL).contains(&label.len())
 }
 
-/// How many columns the spaces and tabs of `content` from `from` take at
-/// least, up to `to` or the first byte that is neither, a tab reaching the
-/// next multiple of four. A tab at `from`, past the line's start, may be
-/// partly taken by the marker before it, so it counts as one column there.
+/// How many columns the spaces and tabs of `content` from `from` take, up
+/// to `to` or the first byte that is neither, a tab reaching the next
+/// multiple of four. A tab straight after a list marker counts whole: a
+/// marker the parser takes leaves the line every column it does not, and
+/// where MDX reads no indented code, more than four of them start a row
+/// with spaces of its own, as `-` and a tab do before two spaces.
 pub(super) fn width(content: &[u8], from: usize, to: usize) -> usize {
     let mut column = 0_usize;
     let mut start = None;
@@ -144,13 +146,7 @@ pub(super) fn width(content: &[u8], from: usize, to: usize) -> usize {
         }
         match byte {
             b' ' => column = column.saturating_add(1),
-            b'\t' => {
-                let next = column.saturating_add(4).saturating_sub(column % 4);
-                if at == from && from > 0 {
-                    start = Some(next.saturating_sub(1));
-                }
-                column = next;
-            }
+            b'\t' => column = column.saturating_add(4).saturating_sub(column % 4),
             _ if at < from => column = column.saturating_add(1),
             _ => break,
         }

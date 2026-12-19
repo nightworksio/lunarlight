@@ -503,6 +503,9 @@ fn what_a_marker_leaves_to_a_line_is_told() {
         ("-    x", false),
         ("-     x", true),
         ("-\tx", false),
+        ("-\t  x", true),
+        ("-\t\tx", true),
+        ("1.\t  x", false),
         ("[^x]:x", false),
         ("[^x]: x", true),
         ("x", false),
@@ -521,7 +524,8 @@ fn a_run_of_spaces_and_tabs_is_measured_in_columns() {
     assert_eq!(width(b"\tx", 0, 2), 4);
     assert_eq!(width(b"  \tx", 0, 4), 4);
     assert_eq!(width(b"- \tx", 1, 4), 3);
-    assert_eq!(width(b"-\tx", 1, 3), 1);
+    assert_eq!(width(b"-\tx", 1, 3), 3);
+    assert_eq!(width(b"-\t  x", 1, 5), 5);
     assert_eq!(width(b"ab  x", 2, 5), 2);
     assert_eq!(width(b"x", 0, 1), 0);
     assert_eq!(width(b"x  ", 1, 1), 0);
@@ -609,4 +613,20 @@ fn a_marker_of_what_is_not_read_opens_nothing() {
     quoteless.block_quote = false;
     let start = Start::of(b"> - x", &quoteless);
     assert_eq!((start.marks, start.rest), (0, b"> - x".as_slice()));
+}
+
+#[test]
+fn a_tab_after_a_list_marker_leaves_the_line_every_column_it_reaches() {
+    // `-` and a tab reach the fifth column, and two spaces more are left
+    // to the row, which then starts with what the end leaves unfinished.
+    for (text, at) in [
+        ("a|b\n-|-\n-\t  `", 8),
+        ("a|b\n-|-\n-\t\t`", 8),
+        ("> a\n> -|\n-\t   `", 9),
+    ] {
+        assert_eq!(line(text, &mdx()), Some(at), "{text:?}");
+        let error = parse(text, &Options::new().gfm().mdx()).expect_err(text);
+        assert_eq!(error.reason(), Kind::UnendedTable, "{text:?}");
+    }
+    assert_eq!(line("a|b\n-|-\n1.\t  `", &mdx()), None);
 }
