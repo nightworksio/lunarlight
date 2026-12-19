@@ -387,6 +387,36 @@ async fn a_request_is_given_no_more_time_than_the_policy_gives() {
     );
 }
 
+#[tokio::test]
+async fn a_held_request_s_connection_is_given_the_time_its_lookup_left() {
+    let hour = Duration::from_secs(3600);
+    let brief = Duration::from_millis(200);
+    let client = http(Policy {
+        connect: Timeout::new(hour).unwrap(),
+        ..Policy::STANDARD.outward(Outward::InternalAllowed)
+    });
+    // It takes the connection and never answers the TLS handshake.
+    let url = format!("https://127.0.0.1:{}/", taking(hour).await);
+    let left = Request {
+        connect: Some(brief),
+        ..held(&url, &[HERE])
+    };
+    let sent = tokio::time::timeout(Duration::from_secs(5), client.send(left)).await;
+    let unopened = sent.unwrap().unwrap_err();
+    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+    // An answer that takes longer than that, once connected, is read whole.
+    let pause = Duration::from_millis(150);
+    let url = format!(
+        "http://127.0.0.1:{}/",
+        pausing(3, pause, Duration::ZERO).await
+    );
+    let slow = Request {
+        connect: Some(brief),
+        ..held(&url, &[HERE])
+    };
+    assert_eq!(body_of(&client, slow).await, "ab".repeat(3));
+}
+
 /// A host that answers with a head that says no length, then with `parts`
 /// parts of its body, each after `pause`, and then waits `then` before it
 /// hangs up.
