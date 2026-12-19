@@ -668,6 +668,10 @@ fn a_session_taken_up_hands_over_what_resumes_it() {
     assert_eq!(resumable.session_id().expose(), "session");
     assert_eq!(resumable.sequence(), 1);
     assert_eq!(resumable.url(), Some("wss://resume.discord.gg/"));
+    assert_eq!(
+        format!("{resumable:?}"),
+        "Resumable { id: [REDACTED], sequence: 1, url: Some(\"wss://resume.discord.gg/\") }"
+    );
     let shown = format!("{resumable:?} {session:?}");
     assert!(!shown.contains("\"session\""), "{shown}");
     assert!(shown.contains("[REDACTED]"));

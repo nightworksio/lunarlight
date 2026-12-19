@@ -607,6 +607,11 @@ fn the_next_connection_is_asked_for_before_slack_ends_the_one_held() {
         let effects = session.received(at(renew + 200), link, envelope).unwrap();
         assert!(matches!(effects.as_slice(), [Effect::Envelope(_)]));
     }
+    assert_eq!(
+        session.received(at(renew + 200), Link::new(9), envelope),
+        Ok(vec![]),
+        "a frame over a connection the session never held, while the next opens"
+    );
     assert!(matches!(
         session.acknowledge("e1", None).unwrap().as_slice(),
         [Effect::Send { link, .. }] if *link == FIRST
