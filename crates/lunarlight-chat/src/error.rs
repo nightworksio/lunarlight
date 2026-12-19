@@ -116,8 +116,11 @@ pub enum Kind {
     TooManyChoices,
     /// A profile a post is cut with does not keep what the vendor's own
     /// keeps: it escapes text, writes links, shows a link's target or
-    /// writes HTML otherwise, or leaves a sigil whole, or a mention's link
-    /// a link, that the vendor's breaks or keeps as text.
+    /// writes HTML otherwise, leaves a sigil whole, or a mention's link
+    /// a link, that the vendor's breaks or keeps as text, fences code the
+    /// vendor's escapes, or writes a mark, a bullet, a task's mark or a
+    /// rule that could mention anyone or link, as
+    /// `lunarlight_markdown::chat::Profile::held_to` refuses it.
     BadProfile,
 }
 

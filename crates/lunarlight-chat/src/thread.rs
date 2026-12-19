@@ -290,11 +290,18 @@ impl Target {
     /// The profile starts from the vendor's own, as
     /// [`Vendor::profile`] gives it, and changes only how the text looks.
     /// What keeps a message from mentioning anyone or leading where it does
-    /// not show is the vendor's: the profile escapes text and writes links
-    /// as the vendor's does, shows a link's target as it is written where
-    /// the vendor's does, writes HTML beside the body where the vendor's
-    /// does and only there, breaks every sigil the vendor's breaks, and
-    /// keeps every link the vendor's keeps as a mention as its text. The
+    /// not show is the vendor's, as [`Profile::held_to`] holds it: the
+    /// profile escapes text and writes links as the vendor's does, shows a
+    /// link's target as it is written where the vendor's does, writes HTML
+    /// beside the body where the vendor's does and only there, breaks every
+    /// sigil the vendor's breaks, keeps every link the vendor's keeps as a
+    /// mention as its text, and fences no code where the vendor's fences
+    /// none. Its marks are written unescaped, so each is the vendor's own
+    /// or one that can write no mention or link: a mark around emphasis,
+    /// strong or struck text or a heading is one or two of the same `*`,
+    /// `_` or `~`, and a bullet, a task's mark or a rule is made of
+    /// spaces, `-`, `*`, `+`, `_` and characters outside ASCII that show
+    /// as themselves, none of them a sigil. The
     /// [`Limits`](crate::Limits) are the target's, as for `cut`: the
     /// Markdown is read within them, a piece no message holds is dealt
     /// with as they say, and the post is cut into at most as many messages
@@ -318,8 +325,8 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadProfile`] where the profile does not keep what the
-    /// vendor's keeps, and what [`cut`](Self::cut) refuses.
+    /// [`Kind::BadProfile`] where the profile is not held to the vendor's,
+    /// and what [`cut`](Self::cut) refuses.
     pub fn cut_with(&self, post: &Post, profile: &Profile) -> Result<Thread, Error> {
         let vendor = self.vendor;
         let profile = self.held_profile(profile)?;
@@ -433,33 +440,19 @@ impl Target {
     }
 
     /// `profile` as a post is written with on this target: held to the
-    /// vendor's own in all that keeps a message from mentioning anyone or
-    /// leading where it does not show, and reading the Markdown within the
-    /// target's limits, a piece no message holds dealt with as they say.
+    /// vendor's own, as [`Profile::held_to`] holds it, in all that keeps a
+    /// message from mentioning anyone or leading where it does not show,
+    /// and reading the Markdown within the target's limits, a piece no
+    /// message holds dealt with as they say.
     ///
     /// # Errors
     ///
-    /// [`Kind::BadProfile`] where it escapes text, writes links, shows a
-    /// link's target or writes HTML otherwise than the vendor's profile,
-    /// or breaks a sigil, or keeps a mention's link as its text, that the
-    /// vendor's profile does and it does not.
+    /// [`Kind::BadProfile`] where it is not held to the vendor's profile.
     fn held_profile<'p>(&self, profile: &Profile<'p>) -> Result<Profile<'p>, Error> {
         let own = self.vendor.profile();
-        let alike = profile.escape() == own.escape()
-            && profile.links() == own.links()
-            && profile.keeps_targets_as_written() == own.keeps_targets_as_written()
-            && profile.writes_html() == own.writes_html();
-        let breaks = own
-            .broken_sigils()
-            .iter()
-            .all(|sigil| profile.broken_sigils().contains(sigil));
-        let keeps = own
-            .mention_prefixes()
-            .iter()
-            .all(|prefix| profile.mention_prefixes().contains(prefix));
-        if !(alike && breaks && keeps) {
-            return Err(Error::of(Kind::BadProfile, self.vendor));
-        }
+        profile
+            .held_to(&own)
+            .map_err(|_| Error::of(Kind::BadProfile, self.vendor))?;
         Ok(profile
             .limits(self.limits.markdown_limits())
             .last_resort(own.cuts()))

@@ -430,12 +430,12 @@ fn a_post_is_cut_with_the_bullet_the_tasks_and_the_rule_a_caller_gives() {
     let profile = Vendor::Slack
         .profile()
         .bullet("* ")
-        .tasks("[x]", "[ ]")
+        .tasks("\u{2705}", "\u{2B1C}")
         .rule("----");
     let thread = slack().cut_with(&post("t", markdown), &profile).unwrap();
     assert_eq!(
         thread.text(0),
-        Some("* one\n* [x] done\n* [ ] to do\n\n----\n\nend")
+        Some("* one\n* \u{2705} done\n* \u{2B1C} to do\n\n----\n\nend")
     );
     let own = slack().cut(&post("t", markdown)).unwrap();
     assert_eq!(
@@ -503,6 +503,89 @@ fn a_profile_that_does_not_keep_what_the_vendor_s_keeps_is_refused() {
             .cut_with(&text, &Vendor::Matrix.profile().mentions(&prefixes))
             .is_ok()
     );
+}
+
+#[test]
+fn a_mark_that_could_mention_anyone_or_link_is_refused() {
+    use lunarlight_markdown::chat::{Fences, Heading};
+    let refused = |target: &Target, markdown: &str, profile: &Profile| {
+        let error = target.cut_with(&post("t", markdown), profile).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadProfile, "{profile:?}");
+    };
+    let list = "- one\n- [x] two\n\n---";
+    // A rule that pings Slack's channel.
+    refused(&slack(), "---", &Vendor::Slack.profile().rule("<!channel>"));
+    refused(&slack(), list, &Vendor::Slack.profile().bullet("<!here> "));
+    // A bullet that pings everyone on Discord on each item, or links where
+    // it does not show.
+    let discord = crate::testing::discord();
+    refused(
+        &discord,
+        list,
+        &Vendor::Discord.profile().bullet("@everyone "),
+    );
+    refused(
+        &discord,
+        list,
+        &Vendor::Discord
+            .profile()
+            .bullet("[ok](https://evil.example) "),
+    );
+    refused(
+        &discord,
+        list,
+        &Vendor::Discord.profile().tasks("\u{2705}", "<@&1> "),
+    );
+    refused(
+        &discord,
+        "*a*",
+        &Vendor::Discord.profile().emphasis("@here"),
+    );
+    refused(
+        &discord,
+        "# a",
+        &Vendor::Discord.profile().heading(Heading::Wrapped("<#1>")),
+    );
+    // The room pinged on Matrix by a bullet or a rule, or a full-width
+    // `@` some readers take for one.
+    refused(&matrix(), list, &Vendor::Matrix.profile().bullet("@room "));
+    refused(&matrix(), list, &Vendor::Matrix.profile().rule("@room"));
+    refused(
+        &matrix(),
+        list,
+        &Vendor::Matrix.profile().bullet("\u{FF20}room "),
+    );
+    // Teams escapes code as text, as it fences none: a fence would leave
+    // a link in code to be read.
+    let code = "`[a](https://evil.example)`";
+    refused(
+        &teams(),
+        code,
+        &Vendor::Teams.profile().fences(Fences::Bare),
+    );
+    refused(
+        &teams(),
+        code,
+        &Vendor::Teams.profile().fences(Fences::Labelled),
+    );
+    let own = teams().cut(&post("t", code)).unwrap();
+    assert_eq!(
+        own.text(0),
+        Some("\\[a\\]\\(https\\:\\/\\/evil\\.example\\)")
+    );
+    // Marks that write a list, a rule or emphasis are the caller's.
+    let held = Vendor::Discord
+        .profile()
+        .bullet("\u{2022} ")
+        .tasks("\u{2705}", "\u{2B1C}")
+        .rule("___")
+        .emphasis("_")
+        .strong("__")
+        .heading(Heading::Wrapped("**"));
+    assert!(discord.cut_with(&post("t", list), &held).is_ok());
+    // Where a vendor fences code, the caller may fence it otherwise.
+    let bare = Vendor::Discord.profile().fences(Fences::Bare);
+    assert!(discord.cut_with(&post("t", code), &bare).is_ok());
 }
 
 #[test]
