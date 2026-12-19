@@ -29,6 +29,11 @@ const H2: &[u8] = b"h2";
 /// A client of HTTP/2 that hands back an answer's trailers among its
 /// headers: what OTLP over gRPC is sent through.
 ///
+/// A connection it makes for a request that carries a `connect` is made
+/// within that time where it is shorter than the client's wait, so the
+/// lookup an egress policy made and the opening take no longer than the
+/// policy's `connect` together.
+///
 /// Cloning one is cheap, and shares its connections.
 #[derive(Clone)]
 pub struct Grpc(Arc<Inner>);
@@ -102,7 +107,7 @@ impl Grpc {
             ));
         }
         let mut send = self
-            .connection(&origin, request.addresses.as_deref())
+            .connection(&origin, request.addresses.as_deref(), request.connect)
             .await
             .map_err(|reason| failed(UnansweredKind::Unconnected, &reason))?;
         let outgoing = outgoing(&request, uri)
@@ -132,10 +137,15 @@ impl Grpc {
 
     /// The connection to `origin`: the one kept, where it is open, and
     /// otherwise one made, to one of `addresses` where it is held to them.
+    ///
+    /// One made waits as long as the client's own `wait`, or `connect`
+    /// where that is shorter: what the lookup of the request's name left of
+    /// a policy's. The answer is never held to `connect`.
     async fn connection(
         &self,
         origin: &Origin,
         addresses: Option<&[IpAddr]>,
+        connect: Option<Duration>,
     ) -> Result<SendRequest<Whole>, String> {
         let key = origin.key();
         {
@@ -145,7 +155,8 @@ impl Grpc {
                 return Ok(send.clone());
             }
         }
-        let made = tokio::time::timeout(self.0.wait, self.made(origin, addresses))
+        let opening = connect.map_or(self.0.wait, |left| left.min(self.0.wait));
+        let made = tokio::time::timeout(opening, self.made(origin, addresses))
             .await
             .map_err(|_| "no connection was made in time".to_owned())??;
         self.connections().push((key, made.clone()));

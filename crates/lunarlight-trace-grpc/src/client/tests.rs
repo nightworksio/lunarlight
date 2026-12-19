@@ -264,6 +264,42 @@ async fn an_https_collector_that_does_not_answer_tls_is_not_reached() {
     );
 }
 
+/// A port on loopback that takes a connection and never answers its TLS
+/// handshake.
+async fn taking() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        tokio::time::sleep(Duration::from_secs(3600)).await;
+        drop(stream);
+    });
+    port
+}
+
+/// What a request with `connect` to a collector that never answers TLS
+/// came to on `grpc`, given five seconds at most.
+async fn unanswered_with(grpc: &Grpc, connect: Duration) -> HttpError {
+    let url = format!("https://localhost:{}/x", taking().await);
+    let request = Request {
+        connect: Some(connect),
+        ..Request::new(Method::Post, SecretText::plain(url))
+    };
+    let sent = tokio::time::timeout(Duration::from_secs(5), grpc.send(request)).await;
+    sent.unwrap().unwrap_err()
+}
+
+#[tokio::test]
+async fn a_connection_is_made_within_the_shorter_of_the_request_s_connect_and_the_wait() {
+    let hour = Duration::from_secs(3600);
+    let brief = Duration::from_millis(200);
+    for (wait, connect) in [(hour, brief), (brief, hour)] {
+        let unopened = unanswered_with(&client().wait(wait), connect).await;
+        assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+        assert!(unopened.reason().contains("in time"), "{unopened}");
+    }
+}
+
 /// A certificate for `localhost` made for one test, the acceptor that shows
 /// it offering `alpn`, and what a client that pins it accepts.
 fn certified(alpn: &[&[u8]]) -> (TlsAcceptor, [u8; lunarlight_native::PIN]) {
