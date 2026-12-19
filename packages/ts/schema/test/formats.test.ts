@@ -121,6 +121,10 @@ test('a mailbox is one SMTP takes', () => {
     expect(of('email', '"\u00e9"@example.com')).toBe(false);
     expect(of('email', '"@example.com')).toBe(false);
     expect(of('email', 'a@[IPv6:::1]')).toBe(true);
+    // A domain of whole labels is at most 255 bytes.
+    const label = 'b'.repeat(63);
+    expect(of('email', `a@${`${label}.`.repeat(3)}${label}`)).toBe(true);
+    expect(of('email', `a@${`${label}.`.repeat(4)}${label}`)).toBe(false);
     expect(of('email', 'a@[ipv6:::1]')).toBe(true);
     expect(of('email', 'a@[1.2.3]')).toBe(false);
     expect(of('email', 'a@[1.2.3.04]')).toBe(true);
