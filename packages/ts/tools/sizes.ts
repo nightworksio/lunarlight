@@ -32,8 +32,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // written in it share, near 2,000 of it. It holds too what the packages each wrote again: two
     // texts ordered by their bytes, Base64's alphabets, the bounds of Rust's 64-bit integers, a
     // word of 32 or 64 bits turned and a number halved, XML's named entities, and a line counted
-    // from bytes under either choice of line ends.
-    bytes: 6_800,
+    // from bytes under either choice of line ends. Raised for the one grammar of a host's name,
+    // which http, crypto, webauthn and mail share.
+    bytes: 7_000,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
     // leap year, and the days of a month.
     calendar: 500,
