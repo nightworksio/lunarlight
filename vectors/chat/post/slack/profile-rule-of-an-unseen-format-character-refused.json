@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/slack/profile-rule-of-an-unseen-format-character-refused",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T/B/made-up"
+    },
+    "post": {
+      "title": "Notes",
+      "markdown": "- one\n- [x] done\n- [ ] to do\n\n---\n\nend"
+    },
+    "profile": {
+      "rule": "\u2500\u0600\u2500"
+    }
+  },
+  "expect": {
+    "error": "bad_profile"
+  }
+}
