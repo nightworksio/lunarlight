@@ -327,11 +327,13 @@ others are in [L1 values](l1.md).
   line that is none of its, which is read as text, and an indented list
   is read as entries. `Bumps::left_out` counts what names a package
   `updates` does not hold (no name, one that is no package's, a second
-  name in an entry, a name outside every entry, any past `MOST_UPDATES`),
-  and `Bumps::complete` is false where any is or the group's title
-  declares more updates than there are packages kept, each name once as
-  Dependabot counts them, its count held to `u32::MAX`. The TypeScript package carries `readBump`, `readBumps`,
-  `bumpsComplete`, `semverStep`, `BumpPattern` and `bumpSize` and answers
+  name in an entry, a name outside every entry or every block, any past
+  `MOST_UPDATES`), and `Bumps::complete` is false where any is or the
+  group's title declares more updates than there are packages kept, each
+  name once as Dependabot counts them, in any case and with `-`, `_` and
+  `.` alike, its count held to `u32::MAX`. The TypeScript package carries
+  `readBump`, `readBumps`, `bumpsComplete`, `semverStep`, `BumpPattern`
+  and `bumpSize` and answers
   `vectors/version/bump/`, `message/` and `pattern/`; the rest of the
   crate is Rust's.
 
