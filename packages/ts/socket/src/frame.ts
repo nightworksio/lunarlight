@@ -261,14 +261,18 @@ interface Reading {
 export class Frames {
     readonly #most: number;
     readonly #fromClient: boolean;
-    /** The head being read, and how many of its bytes are. */
+    /** The head being read, how many of its bytes are, and how many it has once its first two are judged. */
     #head = new Uint8Array(14);
     #heard = 0;
+    #size = 2;
     /** The opcode of the frame whose head is being read, once its first two bytes are judged. */
     #opcode: Opcode | 'continuation' = 'binary';
     #frame: Reading | undefined;
-    /** The parts of the message going on, and how many bytes they hold. */
-    #message: Uint8Array[] = [];
+    /**
+     * The parts of the message going on, and how many bytes they hold. Once a close or a fault ended
+     * the socket there are none, and a message cut off is not held.
+     */
+    #message: Uint8Array[] | undefined = [];
     #length = 0;
     /** Whether the message going on is text, and nothing where none is going on. */
     #text: boolean | undefined;
@@ -276,7 +280,6 @@ export class Frames {
     #checked = new Utf8();
     /** The payload of the control frame being read. */
     #control: number[] = [];
-    #over = false;
 
     /** The frames a server sends, which a client reads, taking messages of up to `most` bytes. */
     constructor(most: number = MESSAGE, fromClient = false) {
@@ -291,7 +294,7 @@ export class Frames {
 
     /** Whether a close or a fault ended the socket, so nothing more is read. */
     get over(): boolean {
-        return this.#over;
+        return this.#message === undefined;
     }
 
     /**
@@ -302,7 +305,8 @@ export class Frames {
      */
     feed(bytes: Uint8Array, into: Arrived[]): void {
         let at = 0;
-        while (!this.#over) {
+        let message = this.#message;
+        while (message !== undefined) {
             const frame = this.#frame;
             if (frame === undefined) {
                 const byte = bytes[at];
@@ -316,33 +320,25 @@ export class Frames {
                     return;
                 }
                 const taken = Math.min(frame.left, bytes.length - at);
-                this.#payload(frame, bytes.subarray(at, at + taken));
+                this.#payload(frame, bytes.subarray(at, at + taken), message);
                 at += taken;
             } else {
                 this.#frame = undefined;
-                const arrived = this.#ended(frame);
+                const arrived = this.#ended(frame, message);
                 if (arrived !== undefined) {
-                    this.#over = arrived.kind === 'close';
                     into.push(arrived);
+                    if (arrived.kind === 'close') {
+                        this.#message = undefined;
+                    }
                 }
             }
+            message = this.#message;
         }
-        this.#endAll();
-    }
-
-    /** Nothing held is kept, once nothing more is read. */
-    #endAll(): void {
-        // The next head is read over this one, and no byte of it is read before it is written.
-        this.#heard = 0;
-        this.#frame = undefined;
-        this.#message = [];
-        this.#control = [];
     }
 
     /** `fault`, which ends the socket. */
     #refused(fault: FrameError): never {
-        this.#over = true;
-        this.#endAll();
+        this.#message = undefined;
         throw fault;
     }
 
@@ -360,8 +356,9 @@ export class Frames {
             if (fault !== undefined) {
                 this.#refused(fault);
             }
+            this.#size = this.#lengthy() + this.#keyed();
         }
-        if (this.#heard >= 2 && this.#heard === this.#lengthy() + this.#keyed()) {
+        if (this.#heard === this.#size) {
             this.#begun();
         }
     }
@@ -452,7 +449,7 @@ export class Frames {
     }
 
     /** `bytes` of the frame's payload, unmasked where it is a client's, held as its kind is. */
-    #payload(frame: Reading, bytes: Uint8Array): void {
+    #payload(frame: Reading, bytes: Uint8Array, message: Uint8Array[]): void {
         const read =
             frame.key === undefined ? Uint8Array.from(bytes) : masks(bytes, frame.key, frame.read);
         frame.left -= read.length;
@@ -461,7 +458,7 @@ export class Frames {
             this.#control.push(...read);
             return;
         }
-        this.#message.push(read);
+        message.push(read);
         this.#length += read.length;
         if (this.#text === true && !this.#checked.took(read)) {
             this.#refused(new FrameError('not_text'));
@@ -469,7 +466,7 @@ export class Frames {
     }
 
     /** What a frame whose payload is all read ends, where it ends anything. */
-    #ended(frame: Reading): Arrived | undefined {
+    #ended(frame: Reading, message: Uint8Array[]): Arrived | undefined {
         const control = Uint8Array.from(this.#control);
         this.#control = [];
         switch (frame.opcode) {
@@ -480,15 +477,14 @@ export class Frames {
             case 'close':
                 return this.#closed(control);
             default:
-                return frame.fin ? this.#whole() : undefined;
+                return frame.fin ? this.#whole(message) : undefined;
         }
     }
 
-    /** The message its last fragment ends. */
-    #whole(): Arrived {
-        const bytes = joined(this.#message);
+    /** The message its last fragment ends, whose parts are let go of. */
+    #whole(message: Uint8Array[]): Arrived {
+        const bytes = joined(message.splice(0));
         const text = this.#text;
-        this.#message = [];
         this.#length = 0;
         this.#text = undefined;
         if (text !== true) {
