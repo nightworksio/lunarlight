@@ -12,7 +12,12 @@ const built = execFileSync(
 const wasm = JSON.parse(built.match(/"[^"]*spin_component\.wasm"/)[0]);
 
 const service = await served();
-const host = spawn("wasmtime", ["serve", "-Scli", "--addr", "127.0.0.1:0", wasm], { stdio: ["ignore", "ignore", "pipe"] });
+// The on-demand allocator, since the pooling one `serve` takes by default maps its pool of stacks,
+// some 2 GiB, before any request, which a bound of the memory a test may write refuses
+// (.github/scripts/bounded.sh); one request needs no pool.
+const host = spawn("wasmtime", ["serve", "-Scli", "-Opooling-allocator=n", "--addr", "127.0.0.1:0", wasm], {
+  stdio: ["ignore", "ignore", "pipe"],
+});
 try {
   // It says where it listens, and after that what the component prints.
   const listening = new Promise((found, failed) => {
