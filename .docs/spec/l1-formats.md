@@ -310,13 +310,23 @@ others are in [L1 values](l1.md).
   (`Bump the x group … with N updates`, `declared` keeps N) or a list of
   the packages the body names. Each update says its `Evidence`: the text
   alone, where the block names no version of it (its other fields kept
-  where it names the package), the block alone (no version it goes from),
-  both, or both with different versions, where the text's stand. The block
-  is read as the few lines Dependabot writes, never as YAML. A package name,
-  from a title, the text or the block, is one word with no comma. A message past
-  `MOST_MESSAGE_BYTES`, 262144, is `None`, as is any that is no bot's; no
-  more than `MOST_UPDATES`, 256, are kept. The TypeScript package carries
-  `readBump`, `readBumps`, `BumpPattern` and `bumpSize` and answers
+  where it names the package), the block alone (no version it goes from,
+  and none it goes to where the block says none that reads), both, or both
+  with different versions, where the text's stand. `Update::semver_step`
+  reads the block's `update-type` as `Step::Major`, `Minor` or `Patch`.
+  Every block a message holds is read, as the few lines Dependabot writes,
+  never as YAML. A package name, from a title, the text or the block, is
+  one word with no comma. A message past `MOST_MESSAGE_BYTES`, 262144, is
+  `None`, as is any that is no bot's or of which nothing is kept; no more
+  than `MOST_UPDATES`, 256, are kept.
+- Nothing is left out without saying so, as a rule that judges every
+  package a bot bumps would judge a group by the rest. `Bumps::left_out`
+  counts the block's entries and the text's sentences that name a package
+  `updates` does not hold (no name, one that is no package's, any past
+  `MOST_UPDATES`), and `Bumps::complete` is false where any is or the
+  group's title declares more than are kept, its count held to
+  `u32::MAX`. The TypeScript package carries `readBump`, `readBumps`,
+  `bumpsComplete`, `semverStep`, `BumpPattern` and `bumpSize` and answers
   `vectors/version/bump/`, `message/` and `pattern/`; the rest of the
   crate is Rust's.
 
