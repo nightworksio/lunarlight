@@ -56,7 +56,7 @@ push:
 - [ ] vectors-touched fails on egress and http (`Request.connect` and the
       `HostName` refactor change no answer): add vectors, or rewrite the
       two unpushed commits with `Vectors: unchanged (<crate>), <why>`.
-- [x] The markdown table guard (`crates/lunarlight-markdown/src/guard/table.rs`)
+- [ ] The markdown table guard (`crates/lunarlight-markdown/src/guard/table.rs`)
       refuses more than the panic it guards. It must track fences, need a
       header line with the same cell count, and end the table on any line
       that opens another block. Inputs it wrongly refuses:
