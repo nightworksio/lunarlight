@@ -141,13 +141,12 @@ function rescheme(
         return undefined;
     }
     const text = typeof first === 'string' ? first : first.expose();
-    const colon = text.indexOf(':');
-    const scheme = colon < 0 ? undefined : lower(text.slice(0, colon));
-    const to = schemes.find(([from]) => from === scheme)?.[1];
-    if (to === undefined) {
+    const pair = schemes.find(([from]) => lower(text.slice(0, from.length + 1)) === `${from}:`);
+    if (pair === undefined) {
         return undefined;
     }
-    const replaced = `${to}${text.slice(colon)}`;
+    const [from, to] = pair;
+    const replaced = `${to}${text.slice(from.length)}`;
     return new SecretText([typeof first === 'string' ? replaced : new Secret(replaced), ...rest]);
 }
 
