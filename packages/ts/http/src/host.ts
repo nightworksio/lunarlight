@@ -1,29 +1,26 @@
 // A host name, read as the Rust crate `lunarlight-http` reads one: the same names, the same
-// refusals, at the same byte.
-//
-// It is the grammar of RFC 952 as RFC 1123 (section 2.1) relaxes it: labels of 1 to 63 ASCII
-// letters, digits and hyphens, none beginning or ending with a hyphen, parted by dots, at most 253
-// bytes in all. The last label is not a number, all digits or `0x` and hexadecimal digits: a URL
-// parser reads any host whose last label is one as an IPv4 address, so `10.1` and `api.0x7f` are
-// refused rather than read as a name and reached as an address.
-//
-// A name in another script is written in its ASCII form, its IDNA A-labels, and taken as written:
-// nothing is mapped, decoded or normalised. One dot after the last label is the root; it is kept,
-// does not count towards the length, and is no part of comparing.
+// refusals, at the same byte, by the grammar every package holds a host's name to, with one dot
+// after the last label taken as the root. The root's dot is kept, does not count towards the
+// length, and is no part of comparing.
 
-import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import {
+    type HostNameFault,
+    hostNameFault,
+    isNumberLabel,
+    lower,
+    MOST_HOST_BYTES,
+    MOST_HOST_LABEL_BYTES,
+} from '@nightworksio/lunarlight-bytes';
 
 import { customary, specialUse } from './special.ts';
 
 /** The most bytes of a name, its root's dot left out (RFC 1035, section 2.3.4). */
-export const MOST_BYTES = 253;
+export const MOST_BYTES: number = MOST_HOST_BYTES;
 
 /** The most bytes of one label (RFC 1035, section 2.3.4). */
-export const MOST_LABEL_BYTES = 63;
+export const MOST_LABEL_BYTES: number = MOST_HOST_LABEL_BYTES;
 
-/** What is wrong with a text that is no host name, by its name in every language. */
-export type HostNameFault =
-    'empty' | 'too_long' | 'empty_label' | 'label_too_long' | 'character' | 'hyphen' | 'numeric';
+export type { HostNameFault };
 
 /** What each fault says, as a sentence without its full stop. */
 const SAYS: Readonly<Record<HostNameFault, string>> = {
@@ -69,26 +66,9 @@ export class HostName {
      * longer than any name is refused by its length before it is read
      */
     static of(text: string): HostName {
-        const name = unrooted(text);
-        if (longerThan(name, MOST_BYTES)) {
-            throw new HostNameError('too_long', MOST_BYTES);
-        }
-        if (name === '') {
-            throw new HostNameError('empty', 0);
-        }
-        // Every byte before a fault is ASCII, so a byte's place is its place in the text.
-        let start = 0;
-        const labels = name.split('.');
-        for (const label of labels) {
-            const fault = labelFault(label);
-            if (fault !== undefined) {
-                throw new HostNameError(fault[0], start + fault[1]);
-            }
-            start += label.length + 1;
-        }
-        const last = name.slice(name.lastIndexOf('.') + 1);
-        if (numeric(last)) {
-            throw new HostNameError('numeric', name.length - last.length);
+        const fault = hostNameFault(text, { rooted: true });
+        if (fault !== undefined) {
+            throw new HostNameError(fault[0], fault[1]);
         }
         return new HostName(text);
     }
@@ -140,30 +120,9 @@ export class HostName {
 }
 
 /** Whether `label`, the last of a host, is a number as a URL parser reads one. */
-export function numeric(label: string): boolean {
-    return /^(?:\d*|0[xX][\da-fA-F]*)$/.test(label);
-}
+export const numeric: (label: string) => boolean = isNumberLabel;
 
 /** `text` without the one dot after its last label that stands for the root. */
 function unrooted(text: string): string {
     return text.endsWith('.') ? text.slice(0, -1) : text;
-}
-
-/** The first fault of `label` and the byte of the label it is at, where it is no label. */
-function labelFault(label: string): readonly [HostNameFault, number] | undefined {
-    if (label === '') {
-        return ['empty_label', 0];
-    }
-    if (label.startsWith('-')) {
-        return ['hyphen', 0];
-    }
-    // How many characters of a label there are before the first that is none, or the end.
-    const run = label.search(/[^A-Za-z0-9-]|$/);
-    if (run < label.length && run < MOST_LABEL_BYTES) {
-        return ['character', run];
-    }
-    if (label.length > MOST_LABEL_BYTES) {
-        return ['label_too_long', MOST_LABEL_BYTES];
-    }
-    return label.endsWith('-') ? ['hyphen', label.length - 1] : undefined;
 }
