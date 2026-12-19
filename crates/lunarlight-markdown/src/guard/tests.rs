@@ -173,20 +173,6 @@ fn an_element_open_where_a_heading_ends_is_refused_as_in_a_paragraph() {
 }
 
 #[test]
-fn every_line_that_could_end_a_heading_is_found() {
-    let text = "# a #\n===\n> --- \n  =\r\n# #\nb\\#\n# c#\n#\n- =\n\t--\t\n=-\n";
-    assert_eq!(endings(text), [4..5, 6..9, 12..15, 19..20, 24..25, 42..44]);
-    assert_eq!(endings("a\nb"), []);
-}
-
-#[test]
-fn a_blank_keeps_every_other_byte_where_it_was() {
-    assert_eq!(blanked("é#a#", &[]), "é#a#");
-    assert_eq!(blanked("é#a#", &[2..3, 4..5]), "é a ");
-    assert_eq!(blanked("ab", std::slice::from_ref(&(0..1))), " b");
-}
-
-#[test]
 fn a_document_whose_tags_pair_up_only_once_links_are_read_is_refused() {
     let error = jsx("<X>[a](<X>)</X>\n", &mdx()).expect_err("it is refused");
     assert_eq!(error.reason(), Kind::Syntax);
@@ -388,15 +374,14 @@ fn a_text_the_parser_stops_on_whatever_it_is_read_as_is_refused() {
 }
 
 #[test]
-fn the_parse_that_looks_for_elements_is_held_to_the_same_guards() {
-    // With the line of `-` read as blank, the fenced block is still open
-    // where the second list starts, which the parser would stop on.
+fn the_parses_that_look_for_headings_and_elements_are_held_to_the_same_guards() {
+    // The fenced block is still open where the second list starts, which
+    // the parser would stop on, and the line of `-` could end a heading.
+    let text = "<X/>\n\n1. ~~~\n-\n- a";
+    assert_eq!(refused(text, &mdx()), (Kind::OpenBlock, 13));
+    // Only what ends a heading is read as blank: here the line of `-` is a
+    // thematic break, which ends the block and the item as it is.
     let text = "<X/>\n\n1. ~~~\n---\n- a";
-    assert_eq!(refused(text, &mdx()), (Kind::OpenBlock, 17));
-    let error = crate::parse(text, &mdx()).expect_err("it is refused");
-    assert_eq!(error.reason(), Kind::OpenBlock);
-    // Read with no JSX, no such parse is made, and the document is read.
-    assert!(crate::parse(text, &Options::new()).is_ok());
-    // And with no line that could end a heading, neither.
-    assert!(crate::parse("<X/>\n\n1. ~~~\n   ~~~\n- a", &mdx()).is_ok());
+    assert!(jsx(text, &mdx()).is_ok());
+    assert!(crate::parse(text, &mdx()).is_ok());
 }

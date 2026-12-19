@@ -195,6 +195,16 @@ impl Error {
         }
     }
 
+    /// This error, of a text read in place of a part of `text`, at byte
+    /// `at` of `text`, where that part is. Its kind and its rule stay.
+    #[cfg(feature = "parse")]
+    pub(crate) fn moved(self, text: &str, at: usize) -> Self {
+        Self {
+            rule: self.rule,
+            ..Self::new(self.refusal.reason(), text, at)
+        }
+    }
+
     /// What is wrong.
     #[must_use]
     pub const fn reason(&self) -> Kind {

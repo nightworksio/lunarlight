@@ -5,17 +5,17 @@
 //! caught anywhere, so nothing here waits for the parser to fail: each
 //! guard reads the text, or a cheaper parse of it, first.
 
+mod heading;
 mod open;
 mod table;
 
-use std::borrow::Cow;
 use std::ops::Range;
 
 use lunarlight_lines::Ends;
 use markdown::mdast::Node;
 use markdown::{ParseOptions, to_mdast};
 
-use crate::line::{self, Mark, opener, ruled};
+use crate::line::{self, Mark, opener};
 use crate::tree::{self, span};
 use crate::{Error, Kind, Options};
 
@@ -73,16 +73,20 @@ pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
 /// over a line of `=`, is refused as [`Kind::Syntax`], as it is in a
 /// paragraph.
 ///
-/// Cheaper parses find both. The first reads no links, and reads each
-/// line that could end a heading, a closing `#` sequence or a line of `=`
-/// or `-`, as blank: a heading is then a paragraph, which the parser
-/// refuses an open element in, and it finds where each element is. Without
-/// such a line or a bracket, nothing is parsed. A text that this parse
+/// Cheaper parses find both. The first reads nothing in text, and finds
+/// each heading, as [`heading`] tells: the text of each with an underline
+/// and a `<` in it is read on its own, as a paragraph. Without a line that
+/// could end a heading, it is not made. The second reads no links, and
+/// reads the closing `#`s of each heading with a `<` in it as text: the
+/// heading then ends with its line, where the parser refuses an open
+/// element, and it finds where each element is. Without such a heading or
+/// a bracket, nothing more is parsed. A text that one of these parses
 /// would stop the process on, as [`stops`] tells, is refused as it is
 /// there, whatever the document itself is. An element that holds no
 /// bracket cannot cross one, and most documents end there. Where one does,
-/// the second parse reads no JSX, and finds where each link and its text
-/// is. Neither can meet what stops the process in what it does not read.
+/// the third parse reads no JSX, and finds where each link and its text
+/// is. None of them can meet what stops the process in what it does not
+/// read.
 ///
 /// A JSX tag hides what is in its attribute values from the real parse,
 /// and the second parse reads them as text. A bracket, a backtick or a
@@ -94,9 +98,9 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
     if !options.mdx || !bytes.contains(&b'<') {
         return Ok(());
     }
-    let headings = endings(text);
+    let closed = heading::closings(text, options)?;
     let bracketed = bytes.contains(&b'[');
-    if headings.is_empty() && !bracketed {
+    if closed.is_empty() && !bracketed {
         return Ok(());
     }
     let without_links = || {
@@ -107,7 +111,7 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
         parser.constructs.gfm_label_start_footnote = false;
         parser
     };
-    let unheaded = blanked(text, &headings);
+    let unheaded = heading::unheaded(text, &closed);
     let root = parsed(&unheaded, &without_links, options)?;
     let elements = elements(&root);
     tree::release(root);
@@ -142,54 +146,6 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
         Some(element) => Err(Error::new(Kind::Crossing, text, element.whole.start)),
         None => Ok(()),
     }
-}
-
-/// Where each line that could end a heading has what ends it: a line of
-/// nothing but `=` or `-` after its indent and its `>`s, or the closing
-/// `#` sequence of a line that ends in a space or a tab and `#`s.
-///
-/// A line is taken whatever it is in, so a thematic break or a comment in
-/// a code block is taken too. Each is read as blank only by the parse
-/// that looks for elements, which needs no more of them than that they
-/// end a paragraph, and they still do.
-fn endings(text: &str) -> Vec<Range<usize>> {
-    let mut found = Vec::new();
-    for line in lunarlight_lines::split(text, Ends::All) {
-        let start = line.content.start;
-        let content = text.get(line.content).unwrap_or_default();
-        let body = content.trim_start_matches([' ', '\t', '>']);
-        let from = start
-            .saturating_add(content.len())
-            .saturating_sub(body.len());
-        let written = body.trim_end_matches([' ', '\t']);
-        let underline = ruled(written);
-        // `written` ends in no space or tab, so where what is left before
-        // its last `#`s does, there was at least one `#` to take.
-        let unclosed = written.trim_end_matches('#');
-        if underline {
-            found.push(from..from.saturating_add(written.len()));
-        } else if unclosed.ends_with([' ', '\t']) {
-            found.push(from.saturating_add(unclosed.len())..from.saturating_add(written.len()));
-        }
-    }
-    found
-}
-
-/// `text` with each byte of `ranges` a space. Each is ASCII, so what is
-/// left is text, and every byte is where it was.
-fn blanked<'t>(text: &'t str, ranges: &[Range<usize>]) -> Cow<'t, str> {
-    if ranges.is_empty() {
-        return Cow::Borrowed(text);
-    }
-    let mut written = String::with_capacity(text.len());
-    let mut at = 0;
-    for range in ranges {
-        written.push_str(text.get(at..range.start).unwrap_or_default());
-        written.extend(std::iter::repeat_n(' ', range.len()));
-        at = range.end;
-    }
-    written.push_str(text.get(at..).unwrap_or_default());
-    Cow::Owned(written)
 }
 
 /// The tree of `text` read with what `parser` builds, held to the depth
