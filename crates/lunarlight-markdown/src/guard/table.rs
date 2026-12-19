@@ -33,6 +33,7 @@
 //! on is let through.
 
 mod code;
+mod pending;
 mod row;
 mod start;
 
@@ -42,6 +43,7 @@ use lunarlight_lines::Ends;
 use markdown::Constructs;
 
 use self::code::Code;
+use self::pending::Pending;
 use self::start::{Start, taken};
 use crate::line::{Mark, opener};
 use crate::{Error, Kind};
@@ -73,11 +75,16 @@ fn line(text: &str, constructs: &Constructs) -> Option<usize> {
     // that line for as long as the tag or the expression goes on, and may
     // then read the line as the row after all, and the lines after it,
     // with what the last line it read says of the containers.
-    let mut carried: Option<Table> = None;
+    let mut carried: Option<Carried> = None;
     for line in lunarlight_lines::split(text, Ends::All) {
         let content = text.get(line.content.clone()).unwrap_or_default();
         if code.within(content) {
             (table, header) = (None, None);
+            // What the line holds is not read, so where the tag or the
+            // expression ends is no longer told.
+            if let Some(held) = carried.as_mut() {
+                held.pending = None;
+            }
             continue;
         }
         let bytes = content.as_bytes();
@@ -87,9 +94,12 @@ fn line(text: &str, constructs: &Constructs) -> Option<usize> {
         let reads_on =
             |open: &Table| open.pierced(&start) && unfinished(start.rest, spaced, last, mdx);
         if table.as_ref().is_some_and(reads_on)
-            || carried.is_some_and(|carried| carried.pierced(&start))
+            || carried.is_some_and(|held| held.table.pierced(&start))
         {
             return Some(line.whole.start);
+        }
+        if carried.as_mut().is_some_and(|held| held.closes(start.rest)) {
+            carried = None;
         }
         if let Some(open) = table.filter(|_| mdx && unclosed(start.rest, spaced)) {
             // Read again from this line, the line is read as a row with
@@ -99,7 +109,7 @@ fn line(text: &str, constructs: &Constructs) -> Option<usize> {
             if !open.holds(&start) {
                 return Some(line.whole.start);
             }
-            carried = Table::either(carried, Some(open));
+            carried = Carried::with(carried, open, Pending::of(start.rest));
         }
         let row = table.filter(|open| !open.ended(&start, constructs));
         let head = header.and_then(|header| Table::head(header, bytes, constructs));
@@ -111,6 +121,46 @@ fn line(text: &str, constructs: &Constructs) -> Option<usize> {
         header = (!fenced && !heads_nothing(&start, constructs)).then_some(bytes);
     }
     None
+}
+
+/// A table whose row starts a tag or an expression the parser reads on
+/// into the lines after it.
+#[derive(Debug, Clone, Copy)]
+struct Carried {
+    /// The table, as it may be open before the row.
+    table: Table,
+    /// Where the tag or the expression is read to, where that is told:
+    /// where it is not, it is read to the end of the text.
+    pending: Option<Pending>,
+}
+
+impl Carried {
+    /// What is carried once a row of `open` starts what `pending` leaves
+    /// open, with what `carried` already was. Where the row is within what
+    /// a row before it opened, and leaves open what it starts too, the two
+    /// end where neither can be told to.
+    fn with(carried: Option<Self>, open: Table, pending: Option<Pending>) -> Option<Self> {
+        match carried {
+            Some(held) => Some(Self {
+                table: Table::either(Some(held.table), Some(open)).unwrap_or(open),
+                pending: held.pending.filter(|_| pending.is_none()),
+            }),
+            None => pending.map(|pending| Self {
+                table: open,
+                pending: Some(pending),
+            }),
+        }
+    }
+
+    /// Whether the tag or the expression closes on a line whose text after
+    /// its markers is `rest`. The markers of a line read on into here are
+    /// spaces and the `>`s of the table's block quotes, as one of any other
+    /// is refused first, so none of them hides a quote or a brace.
+    fn closes(&mut self, rest: &[u8]) -> bool {
+        self.pending
+            .as_mut()
+            .is_some_and(|pending| pending.read(rest))
+    }
 }
 
 /// A table that may be open after a line.

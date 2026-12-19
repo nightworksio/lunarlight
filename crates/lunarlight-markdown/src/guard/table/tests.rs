@@ -363,20 +363,28 @@ fn mdx_reads_a_row_on_into_the_lines_after_it() {
         // Where it is, at a line after it that opens a container.
         ("a\n-|\n<a\nb\n- c", 10),
         ("a\n-|\n<a b='>'\n- c", 14),
-        ("a\n-|\n<a b={1}>\n- c", 15),
         ("a\n-|\n  {a\n- c", 10),
-        ("a\n-|\n  {a // }\n}\n- c", 17),
         ("> a\n> -|\n> <a b\n>> x", 16),
         // Past the end of the tag, which is the parser's to find, any
         // line that opens a container.
         ("a\n-|\n<a b\nx\n\n- c", 13),
+        ("a\n-|\n<a b=\"\nx>\n- d", 15),
+        ("a\n-|\n  {a {\nb}\n- c", 15),
         // A later table's line is held to its own containers.
         ("a\n-|\n<a b\nx\n\nc\n  -|\n<d e\nx", 20),
     ] {
         assert_eq!(line(text, &mdx()), Some(at), "{text:?}");
     }
-    // A tag or an expression closed on its own line ends there.
+    // A tag or an expression closed on its own line ends there, where
+    // the parser closes it: a `>` in braces, or a `}` after `//`, closes
+    // nothing but the expression.
     for text in [
+        "a\n-|\n<a b={1}>\n- c",
+        "a\n-|\n  {a // }\n}\n- c",
+        // Nor does a line after the one it closes on open one.
+        "a\n-|\n<a b\nc/>\n\n- d",
+        "a\n-|\n  {a\nb}\n\n- c",
+        "a\n-|\n<a b=\"\nx>\"\nc/>\n\n- d",
         "a\n-|\n<a />\n- c",
         "a\n-|\n<a> <b>\n- c",
         "a\n-|\n  {a}\n- c",
