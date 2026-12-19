@@ -111,11 +111,18 @@ other message is `undefined`, so is one longer than `MOST_MESSAGE_BYTES`,
 ## What is left out
 
 A rule that judges every package a bot bumps is wrong where one is
-missing. So a sentence of the text whose versions do not read keeps its
-package with none, and `leftOut` counts the block's entries and the text's
-sentences that name a package `updates` does not hold: an entry of no
-name, an entry or a sentence whose name is no package's, and any past
-`MOST_UPDATES`.
+missing. So nothing that names a package is passed over:
+
+- a title the text does not say is an update of its own, so a title's
+  major is never judged by the body's patch;
+- a sentence of the text whose versions do not read keeps its package with
+  none, beside anything else that names it;
+- a block no `...` closes ends at the first line that is none of its, which
+  is read as text, and an indented list is read as entries.
+
+`leftOut` counts what names a package `updates` does not hold: an entry of
+no name, an entry or a sentence whose name is no package's, a second name
+in one entry, a name outside every entry, and any past `MOST_UPDATES`.
 
 ```ts
 import { bumpsComplete, readBumps } from '@nightworksio/lunarlight-version';
@@ -125,5 +132,6 @@ const judged = bumps !== undefined && bumpsComplete(bumps);
 ```
 
 `bumpsComplete` is false where anything is left out or the group's title
-declares more updates than are kept. Ask it before judging a message by
+declares more updates than there are packages kept, each name once, as
+Dependabot counts them. Ask it before judging a message by
 its updates.

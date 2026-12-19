@@ -342,7 +342,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Rust crate reads it, with what it leaves out counted; a pattern a configuration writes for a
     // title, with its five refusals' words, and the size of a bump read from plain numbers; a
     // text's length in UTF-8 is `bytes`', and a pattern is matched as a glob by `glob`.
-    version: 3_900,
+    version: 4_100,
     // With what it hands the wasm module, the check of an ID token with its nine algorithms and
     // the hashes of what was issued with it, the Bot Framework's token with its two clouds and the
     // keys of a set endorsed for a channel, and the signer; a token and its keys are read by

@@ -66,14 +66,16 @@ export interface Bumps {
     /** The number of updates the subject says there are, where it says, held to a `u32`. */
     readonly declared: number | undefined;
     /**
-     * The packages the text names, then those only the block names. A package may be missing from
+     * The packages the text names, then the title's where the text does not say it, those only the
+     * block names, and those of the text's sentences that do not read. A package may be missing from
      * it: ask {@link bumpsComplete} before judging the message by it.
      */
     readonly updates: readonly Update[];
     /**
      * How many entries of the block and sentences of the text name a package `updates` does not
-     * hold: an entry with no name, an entry or a sentence whose name is no package's, and every one
-     * past {@link MOST_UPDATES}. Each entry and each line counts once.
+     * hold: an entry with no name, an entry or a sentence whose name is no package's, a second name
+     * in one entry, a name outside every entry, and every entry, sentence or title past
+     * {@link MOST_UPDATES}. Each entry and each line counts once.
      */
     readonly leftOut: number;
 }
@@ -87,7 +89,10 @@ export type SemverStep = 'major' | 'minor' | 'patch';
  * refuses one that is not, rather than judge it by the packages it could read.
  */
 export function bumpsComplete(bumps: Bumps): boolean {
-    return bumps.leftOut === 0 && (bumps.declared ?? 0) <= bumps.updates.length;
+    // Dependabot counts a group's updates by the packages' names, each once however many
+    // directories it moves in, so a duplicate cannot stand in for a package that is missing.
+    const packages = new Set(bumps.updates.map(({ bump }) => bump.package));
+    return bumps.leftOut === 0 && (bumps.declared ?? 0) <= packages.size;
 }
 
 /** The `update-type` the block writes for each step it names. */
@@ -113,6 +118,8 @@ interface Entry {
     dependencyType: string | undefined;
     updateType: string | undefined;
     group: string | undefined;
+    /** Whether a `dependency-name` has been read, so that a second one is counted. */
+    named: boolean;
     used: boolean;
 }
 
@@ -157,8 +164,15 @@ export function readBumps(message: string): Bumps | undefined {
     if (read === undefined) {
         return undefined;
     }
-    if (read.kind === 'single' && texts.length === 0) {
-        texts.push(read.bump);
+    // The title is an update of its own unless the text says the same move: a title that names
+    // another package, or the same one to another version, is not passed over for the body's milder
+    // one.
+    if (read.kind === 'single' && !texts.some((text) => saidBy(read.bump, text))) {
+        if (texts.length < MOST_UPDATES) {
+            texts.push(read.bump);
+        } else {
+            leftOut += 1;
+        }
     }
     const updates = texts.map((bump) => merged(bump, entries));
     for (const entry of entries.filter((left) => !left.used)) {
@@ -175,10 +189,9 @@ export function readBumps(message: string): Bumps | undefined {
             evidence: 'metadata',
         });
     }
+    // A sentence that does not read is kept beside what else names its package, as it may be the
+    // same package in another directory.
     for (const named of unread) {
-        if (updates.some((update) => update.bump.package === named)) {
-            continue;
-        }
         if (updates.length >= MOST_UPDATES) {
             leftOut += 1;
             continue;
@@ -231,8 +244,9 @@ function bodyOf(lines: readonly string[]): Body {
             after !== undefined &&
             trimmedWhiteEnd(after) === 'updated-dependencies:'
         ) {
-            at += 1;
-            leftOut += block(next, entries);
+            const read = block(lines, at + 1, entries);
+            at = read.at;
+            leftOut += read.leftOut;
             continue;
         }
         const said = sentence(line);
@@ -270,6 +284,18 @@ function unreadKept(named: string, unread: string[]): number {
         return 0;
     }
     return 1;
+}
+
+/**
+ * Whether `text`, a bump the body says, says the move of `title`, the subject's: the same package to
+ * the same version, from the same one where both say where from.
+ */
+function saidBy(title: Bump, text: Bump): boolean {
+    return (
+        text.package === title.package &&
+        text.to === title.to &&
+        (title.from === undefined || text.from === undefined || text.from === title.from)
+    );
 }
 
 /** Whether two bumps are the same package between the same versions. */
@@ -463,19 +489,29 @@ function bumpsNamed(after: string): Named {
 }
 
 /**
- * The entries of a block, up to its closing `...` line or the first line that is none of its, put
- * after `entries`, and how many it leaves out: those whose name is no package's, and those past
- * {@link MOST_UPDATES}. An entry past the bound is read to its end all the same, so that it is
- * counted and the block's lines are not read as text.
+ * The entries of the block whose lines start at `from`, up to its closing `...` line or the first
+ * line that is none of its, put after `entries`, and how many it leaves out: those whose name is no
+ * package's, those past {@link MOST_UPDATES}, a second name in one entry, and a name outside every
+ * entry. An entry starts at `- `, at the line's start or indented, as YAML writes a list either way.
+ * The line that ends the block, but for `...`, is left to be read as text. An entry past the bound
+ * is read to its end all the same, so that it is counted and the block's lines are not read as
+ * text.
  */
-function block(next: () => string | undefined, entries: Entry[]): number {
+function block(lines: readonly string[], from: number, entries: Entry[]): BlockRead {
     let leftOut = 0;
     let open: Entry | undefined;
-    for (let line = next(); line !== undefined; line = next()) {
-        const opens = line.startsWith('- ');
-        if (!opens && !line.startsWith(' ')) {
+    let at = from;
+    for (let line = lines[at]; line !== undefined; line = lines[at]) {
+        const closes = trimmedWhiteEnd(line) === '...';
+        if (!closes && !line.startsWith('- ') && !line.startsWith(' ')) {
             break;
         }
+        at += 1;
+        if (closes) {
+            break;
+        }
+        const trimmed = trimmedWhiteStart(line);
+        const opens = trimmed.startsWith('- ');
         if (opens) {
             leftOut += closed(open, entries);
             open = {
@@ -484,15 +520,19 @@ function block(next: () => string | undefined, entries: Entry[]): number {
                 dependencyType: undefined,
                 updateType: undefined,
                 group: undefined,
+                named: false,
                 used: false,
             };
         }
-        if (open === undefined) {
-            break;
-        }
-        filled(open, opens ? line.slice(2) : trimmedWhiteStart(line));
+        leftOut += filled(open, opens ? trimmed.slice(2) : trimmed);
     }
-    return leftOut + closed(open, entries);
+    return { at, leftOut: leftOut + closed(open, entries) };
+}
+
+/** Where a block's reading ends, at the line after it, and how many entries it leaves out. */
+interface BlockRead {
+    readonly at: number;
+    readonly leftOut: number;
 }
 
 /**
@@ -510,21 +550,25 @@ function closed(entry: Entry | undefined, entries: Entry[]): number {
     return 1;
 }
 
-/** `entry` with what `field`, a line of the block without its indent, says of it, where it is read. */
-function filled(entry: Entry, field: string): void {
+/**
+ * `entry` with what `field`, a line of the block without its indent, says of it, where it is read,
+ * and the number of names it leaves out: a second name in one entry, or a name outside every entry.
+ */
+function filled(entry: Entry | undefined, field: string): number {
     const colon = field.indexOf(':');
     if (colon === -1) {
-        return;
+        return 0;
     }
+    const key = field.slice(0, colon);
     const written = unquoted(trimmedWhite(field.slice(colon + 1)));
+    if (entry === undefined || key === 'dependency-name') {
+        return named(entry, key, written);
+    }
     if (longerThan(written, MOST_FIELD_BYTES)) {
-        return;
+        return 0;
     }
     const value = written === '' ? undefined : written;
-    switch (field.slice(0, colon)) {
-        case 'dependency-name':
-            entry.name = value ?? '';
-            break;
+    switch (key) {
         case 'dependency-version':
             entry.version = value;
             break;
@@ -539,6 +583,26 @@ function filled(entry: Entry, field: string): void {
             break;
         default:
     }
+    return 0;
+}
+
+/**
+ * `entry` named `written` where `key` is its first `dependency-name`, and the number of names left
+ * out: a second one, or one outside every entry. A name past the bytes is kept as none, so that the
+ * entry is counted when it closes.
+ */
+function named(entry: Entry | undefined, key: string, written: string): number {
+    if (key !== 'dependency-name') {
+        return 0;
+    }
+    if (entry === undefined || entry.named) {
+        return 1;
+    }
+    entry.named = true;
+    if (!longerThan(written, MOST_FIELD_BYTES)) {
+        entry.name = written;
+    }
+    return 0;
 }
 
 /** `value` without the quotes YAML may put around it. */

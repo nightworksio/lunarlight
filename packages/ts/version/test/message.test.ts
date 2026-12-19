@@ -137,8 +137,8 @@ test("a block's lines are read up to what is none of its, and a field it does no
     // A field with no colon, one of no value and one it does not know say nothing.
     const said = block(`${entry}  no colon\n  dependency-type:\n  other: x\n`);
     expect(said?.[0]?.dependencyType).toBeUndefined();
-    // A field before any entry ends the block, and an entry of no name is left out.
-    expect(block(`  dependency-name: a\n${entry}`)).toBeUndefined();
+    // A name before every entry is counted, and an entry of no name is left out.
+    expect(block(`  dependency-name: b\n${entry}`)?.map(({ bump }) => bump.package)).toEqual(['a']);
     expect(block(`- dependency-name:\n  dependency-version: 2\n`)).toBeUndefined();
     // A `---` that ends the message opens no block.
     expect(readBumps('Bump a from 1 to 2\n\n---')?.updates).toHaveLength(1);
@@ -372,14 +372,17 @@ test('a sentence that does not read keeps its package where nothing else says it
         expect(bumps.updates[1]?.evidence).toBe('text');
         expect(bumpsComplete(bumps)).toBe(true);
     }
-    // A sentence that reads, the block or the title says the package instead.
-    expect(read('Updates `a` from x to y').updates).toHaveLength(1);
+    // It is kept beside a sentence that reads, the block or the title that names its package.
+    expect(read('Updates `a` from x to y').updates.map(({ bump }) => bump.to)).toEqual([
+        '2',
+        undefined,
+    ]);
     expect(
         read(`Updates \`b\` from x to y\n${blocked(['b', '3'])}`).updates.map(
             ({ bump }) => bump.to,
         ),
-    ).toEqual(['2', '3']);
-    expect(bumpsOf('Bump a from 1 to 2\n\nBumps a from 1 to next.\n').updates).toHaveLength(1);
+    ).toEqual(['2', '3', undefined]);
+    expect(bumpsOf('Bump a from 1 to 2\n\nBumps a from 1 to next.\n').updates).toHaveLength(2);
     // Its name is none: each line is counted.
     for (const line of [
         'Updates `` from 1 to 2',
@@ -405,4 +408,69 @@ test('sentences that do not read are held to the most updates', () => {
     const after = bumpsOf(`Bump the x group\n\nUpdates \`t\` from 1 to 2\n${lines}\n`);
     expect(after.leftOut).toBe(4);
     expect(after.updates.at(-1)?.bump.package).toBe(`u${MOST_UPDATES - 2}`);
+});
+
+test("a title the text does not say is an update of its own, after the text's", () => {
+    const title = 'Bump a from 1.0.0 to 2.0.0\n\n';
+    const moves = (body: string) =>
+        bumpsOf(`${title}${body}`).updates.map(({ bump }) => [bump.package, bump.from, bump.to]);
+    expect(moves('Bumps [b](https://x) from 1.0.0 to 1.0.1.\n')).toEqual([
+        ['b', '1.0.0', '1.0.1'],
+        ['a', '1.0.0', '2.0.0'],
+    ]);
+    expect(moves('Bumps [a](https://x) from 1.0.0 to 1.0.1.\n')).toEqual([
+        ['a', '1.0.0', '1.0.1'],
+        ['a', '1.0.0', '2.0.0'],
+    ]);
+    expect(moves('Bumps [a](https://x) from 0.9.0 to 2.0.0.\n')).toHaveLength(2);
+    expect(moves('Bumps [a](https://x) from 1.0.0 to 2.0.0.\n')).toHaveLength(1);
+    expect(moves('Updates `a` to 2.0.0\n')).toEqual([['a', undefined, '2.0.0']]);
+    expect(
+        bumpsOf('Update dependency a to v2.0.0\n\nBumps a from 1.0.0 to 2.0.0.\n').updates,
+    ).toHaveLength(1);
+    const many = Array.from({ length: MOST_UPDATES }, (_, at) => `Updates \`p${at}\` from 1 to 2`);
+    expect(bumpsOf(`${title}${many.join('\n')}\n`).leftOut).toBe(1);
+});
+
+test('a block ends at the first line that is none of its, which is read as text', () => {
+    const head = 'Bump the x group with 2 updates\n\n';
+    const entry = blocked(['a', '2']);
+    const packages = (message: string) => bumpsOf(message).updates.map(({ bump }) => bump.package);
+    expect(packages(`${head}${entry}Bumps [b](https://x) from 1.0.0 to 2.0.0.\n`)).toEqual([
+        'b',
+        'a',
+    ]);
+    expect(packages(`${head}${entry}${blocked(['b', '3'])}`)).toEqual(['a', 'b']);
+    expect(packages(`${head}${entry}...  \nUpdates \`b\` from 1 to 2\n`)).toEqual(['b', 'a']);
+});
+
+test('an indented list is read as entries, and a second name in one entry is counted', () => {
+    const head = 'Bump the x group with 2 updates\n\n---\nupdated-dependencies:\n';
+    const indented = bumpsOf(
+        `${head}  - dependency-name: a\n    dependency-version: 2.0.0\n    update-type: version-update:semver-major\n  - dependency-name: b\n    dependency-version: 3\n...\n`,
+    );
+    expect(indented.updates.map(({ bump }) => [bump.package, bump.to])).toEqual([
+        ['a', '2.0.0'],
+        ['b', '3'],
+    ]);
+    expect(indented.updates.map((update) => semverStep(update))).toEqual(['major', undefined]);
+    expect(bumpsComplete(indented)).toBe(true);
+    const long = 'n'.repeat(MOST_FIELD_BYTES + 1);
+    for (const second of ['b', long]) {
+        const bumps = bumpsOf(
+            `${head}- dependency-name: a\n  dependency-name: ${second}\n  dependency-version: 2\n`,
+        );
+        expect(bumps.updates.map(({ bump }) => bump.package)).toEqual(['a']);
+        expect(bumps.leftOut).toBe(1);
+    }
+    expect(
+        bumpsOf(`${head}  dependency-version: 9\n- dependency-name: a\n  dependency-version: 2\n`)
+            .leftOut,
+    ).toBe(0);
+});
+
+test("a group's count is held to the packages kept, each name once", () => {
+    const entries = blocked(['a', '2'], ['a', '2']);
+    expect(bumpsComplete(bumpsOf(`Bump the x group with 2 updates\n\n${entries}`))).toBe(false);
+    expect(bumpsComplete(bumpsOf(`Bump the x group with 1 update\n\n${entries}`))).toBe(true);
 });
