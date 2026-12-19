@@ -38,11 +38,12 @@ impl Timer for NoResolver {
     }
 }
 
-/// A clock that stands still: a lookup that is never made takes no time, so
-/// a request keeps the whole of the policy's `connect`.
+/// A clock that stands still, at the earliest instant there is: a lookup
+/// that is never made takes no time, so a request keeps the whole of the
+/// policy's `connect`.
 impl Clock for NoResolver {
     fn now(&self) -> Timestamp {
-        Timestamp::UNIX_EPOCH
+        Timestamp::MIN
     }
 }
 
@@ -176,6 +177,11 @@ mod tests {
 
     fn refused(policy: Policy) -> Option<Unkept> {
         Egress::hosted((), policy).err()
+    }
+
+    #[test]
+    fn its_clock_stands_still_at_the_earliest_instant() {
+        assert_eq!([NoResolver.now(), NoResolver.now()], [Timestamp::MIN; 2]);
     }
 
     #[test]
