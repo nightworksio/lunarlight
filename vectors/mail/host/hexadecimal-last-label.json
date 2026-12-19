@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "host/hexadecimal-last-label",
+  "input": {
+    "text": "example.0x7f"
+  },
+  "expect": {
+    "ok": false
+  }
+}
