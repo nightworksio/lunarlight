@@ -46,11 +46,12 @@ use crate::tunnel::Tunnels;
 /// connections are kept, which opens each within the policy's `connect`,
 /// unless the request carries a `connect` shorter than that. Then it is
 /// sent with a client of that `connect`, built as the kept one is, so the
-/// caller's time holds; the last few such clients are kept too, each by
-/// its `connect` in whole milliseconds, rounded down, so a caller that asks
-/// about the same time each time keeps its connections as well. A request a tunnel carries is only built by a
-/// client, and so always by the kept one; the tunnel opens within the
-/// shorter of the two times.
+/// caller's time holds, rounded down to one of four steps in each doubling
+/// of milliseconds; the last few such clients are kept too, each by its
+/// step, so a caller whose time drifts, as one worked out from a deadline
+/// does, keeps its connections as well. A request a tunnel carries is only
+/// built by a client, and so always by the kept one; the tunnel opens
+/// within the shorter of the two times.
 ///
 /// A request a proxy reached over TLS carries goes through a tunnel of
 /// `lunarlight_native`'s, over the proxy's own TLS, and not through
@@ -134,16 +135,16 @@ impl ReqwestHttp {
     /// policy's, and then the one kept for that `connect`, or one made and
     /// kept in place of the one used longest ago.
     ///
-    /// A shorter `connect` is taken in whole milliseconds, rounded down, so
-    /// a time worked out from a deadline, a little shorter each request,
-    /// finds the client of the one before it, and no client waits longer
-    /// than it was asked to. A client is built with the lock let go of, and
-    /// one another call kept for the same time meanwhile is taken instead.
+    /// A shorter `connect` is rounded down to its [`step`], so a time worked
+    /// out from a deadline, a little shorter each request, finds the client
+    /// of the ones before it, and no client waits longer than it was asked
+    /// to. A client is built with the lock let go of, and one another call
+    /// kept for the same step meanwhile is taken instead.
     fn unheld(&self, connect: Duration) -> reqwest::Result<reqwest::Client> {
         if connect >= self.policy.connect.get() {
             return Ok(self.unheld.clone());
         }
-        let connect = whole_milliseconds(connect);
+        let connect = step(connect);
         let found = used(&mut self.shorter_clients(), connect);
         if let Some(client) = found {
             return Ok(client);
@@ -291,10 +292,27 @@ fn used(kept: &mut Vec<(Duration, reqwest::Client)>, connect: Duration) -> Optio
     Some(client)
 }
 
-/// `connect` in whole milliseconds, the rest left off.
-fn whole_milliseconds(connect: Duration) -> Duration {
+/// `connect` rounded down to the largest step at or below it: in whole
+/// milliseconds, below 4 ms each one, and from there four steps to each
+/// doubling, 4, 5, 6 and 7 times a power of two (2048, 2560, 3072, 3584,
+/// 4096, …).
+///
+/// Whole milliseconds alone would give a time that drifts, 3987 ms and then
+/// 3941 ms, a client each; powers of two alone would cut a time by up to a
+/// half. Four steps to a doubling keep a drift of an eighth of the time or
+/// more on one client, cut no time by more than a fifth, and make at most
+/// four clients for each doubling a deadline passes through. Rounding down
+/// keeps the caller's limit: a time under a millisecond is none, and its
+/// connection is given up on at once.
+fn step(connect: Duration) -> Duration {
     let millis = u64::try_from(connect.as_millis()).unwrap_or(u64::MAX);
-    Duration::from_millis(millis)
+    if millis < 4 {
+        return Duration::from_millis(millis);
+    }
+    let doubling = 1_u64 << millis.ilog2();
+    let quarter = doubling / 4;
+    let steps = millis.saturating_sub(doubling) / quarter;
+    Duration::from_millis(doubling.saturating_add(steps.saturating_mul(quarter)))
 }
 
 /// `builder` for a request held to no address: through `cleartext`, the
