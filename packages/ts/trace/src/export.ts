@@ -10,7 +10,12 @@ import {
     httpRequest,
     succeeded,
 } from '@nightworksio/lunarlight-http';
-import { Secret, SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
+import {
+    Secret,
+    SecretText,
+    type SecretTextLike,
+    inspectedAs,
+} from '@nightworksio/lunarlight-secret';
 
 import {
     GRPC,
@@ -68,7 +73,7 @@ export class Endpoint {
      * The collector at `url`, the whole address what is held is posted to as OTLP in JSON, as
      * `https://collector.example/v1/traces`. The whole of it is held as a secret.
      */
-    static json(url: Address): Endpoint {
+    static json(url: SecretTextLike): Endpoint {
         return new Endpoint(SecretText.of(url), 'json', []);
     }
 
@@ -77,7 +82,7 @@ export class Endpoint {
      * protobuf: the encoding every collector takes, and the smaller. The whole of it is held as a
      * secret.
      */
-    static protobuf(url: Address): Endpoint {
+    static protobuf(url: SecretTextLike): Endpoint {
         return new Endpoint(SecretText.of(url), 'protobuf', []);
     }
 
@@ -86,7 +91,7 @@ export class Endpoint {
      * of the service that takes `signal`: a request that only a client of HTTP/2 that hands back an
      * answer's trailers sends. The whole address is held as a secret.
      */
-    static grpc(origin: Address, signal: Signal): Endpoint {
+    static grpc(origin: SecretTextLike, signal: Signal): Endpoint {
         return new Endpoint(SecretText.of(origin).and(grpcPath(signal)), 'grpc', []);
     }
 
@@ -137,9 +142,6 @@ export class Endpoint {
 }
 
 inspectedAs(Endpoint, 'Endpoint', (endpoint) => endpoint.toJSON());
-
-/** A collector's address, which is held as a secret whatever it is handed as. */
-export type Address = string | Secret | SecretText;
 
 /**
  * The host `url` names: what stands after its scheme and before its path, its query or its fragment,

@@ -51,7 +51,6 @@ export {
 } from './context.ts';
 export {
     type Counts,
-    type Address,
     Endpoint,
     Export,
     ExportError,
