@@ -119,6 +119,10 @@ fn every_second_spelling_of_an_element_is_refused() {
     let mut long = vec![0x04, 0x89, 0x01, 0, 0, 0, 0, 0, 0, 0, 0x80];
     long.extend([0; 0x80]);
     assert_eq!(Reader::new(&long).any(), None);
+    // The indefinite length's byte is no length of 0x80, even where as many
+    // bytes follow it.
+    let indefinite: Vec<u8> = [&[0x04, 0x80][..], &[0; 0x80]].concat();
+    assert_eq!(Reader::new(&indefinite).any(), None);
 }
 
 #[test]

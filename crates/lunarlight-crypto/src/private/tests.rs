@@ -247,6 +247,7 @@ fn a_pkcs8_key_that_is_not_one_of_these_is_refused() {
         ),
         (info(0, &algorithm, &seed, &[&[0x05, 0]]), Reason::Encoding),
         (info(0x80, &algorithm, &seed, &[]), Reason::Encoding),
+        (vec![0; MOST_KEY_BYTES], Reason::Encoding),
         (vec![0; MOST_KEY_BYTES + 1], Reason::TooLarge),
     ];
     for (der, refused) in cases {
@@ -294,6 +295,7 @@ fn an_rsa_key_of_two_primes_and_eight_numbers_is_read_and_no_other() {
     let long = vec![0xff; MOST_RSA_BYTES + 1];
     let numbers: [&[u8]; 8] = [&long, &[3], &[5], &[7], &[11], &[13], &[17], &[19]];
     assert_eq!(reason(read(pkcs1(0, &numbers))), Reason::TooLarge);
+    assert_eq!(reason(read(vec![0; MOST_KEY_BYTES])), Reason::Encoding);
     assert_eq!(reason(read(vec![0; MOST_KEY_BYTES + 1])), Reason::TooLarge);
     assert_eq!(reason(read(vec![0x30, 0x03, 0x02, 0x01])), Reason::Encoding);
     assert_eq!(reason(read(vec![0x30, 0x00])), Reason::Encoding);
