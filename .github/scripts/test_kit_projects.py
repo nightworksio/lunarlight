@@ -27,7 +27,7 @@ ISOLATED = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 
 def calls() -> dict[str, dict[str, str]]:
     """Each job of kit.yml that calls a kit workflow of tiers, its `uses` and
-    `with`. The release train's calls are test_kit_train.py's."""
+    `with`. The release train's calls are test_kit_train_workflows.py's."""
     text = KIT.read_text()
     found = {}
     for match in re.finditer(r"^  ([a-z-]+):\n((?:    .*\n)+)", text, re.M):
