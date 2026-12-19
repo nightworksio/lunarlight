@@ -38,8 +38,9 @@ use crate::tunnel::Tunnels;
 /// for is a setting of a client, and so is the pool of open connections, in
 /// which one to an address this request may not reach could be waiting. So
 /// is how long a connection may take to open, which is the request's own
-/// `connect` where it carries one: what the lookup of its name left of the
-/// policy's. The answer is held to the policy's idle and total alone.
+/// `connect` where it carries one, what the lookup of its name left of the
+/// policy's, and never more than the policy's. The answer is held to the
+/// policy's idle and total alone.
 ///
 /// A request a proxy reached over TLS carries goes through a tunnel of
 /// `lunarlight_native`'s, over the proxy's own TLS, and not through
@@ -125,7 +126,9 @@ impl ReqwestHttp {
         if proxied(&self.proxies, parts(url)).is_some() {
             return Err("it is held to addresses, and a proxy looks names up itself");
         }
-        let connect = request.connect.unwrap_or(self.policy.connect.get());
+        // Never longer than the policy's, whoever wrote the request's.
+        let most = self.policy.connect.get();
+        let connect = request.connect.map_or(most, |left| left.min(most));
         Ok(builder(&self.policy, &self.tls)
             .no_proxy()
             .connect_timeout(connect)

@@ -417,6 +417,24 @@ async fn a_held_request_s_connection_is_given_the_time_its_lookup_left() {
     assert_eq!(body_of(&client, slow).await, "ab".repeat(3));
 }
 
+#[tokio::test]
+async fn a_held_request_s_connection_is_given_no_more_than_the_policy_s_connect() {
+    let hour = Duration::from_secs(3600);
+    let client = http(Policy {
+        connect: Timeout::new(Duration::from_millis(200)).unwrap(),
+        ..Policy::STANDARD.outward(Outward::InternalAllowed)
+    });
+    // It takes the connection and never answers the TLS handshake.
+    let url = format!("https://127.0.0.1:{}/", taking(hour).await);
+    let longer = Request {
+        connect: Some(hour),
+        ..held(&url, &[HERE])
+    };
+    let sent = tokio::time::timeout(Duration::from_secs(5), client.send(longer)).await;
+    let unopened = sent.unwrap().unwrap_err();
+    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+}
+
 /// A host that answers with a head that says no length, then with `parts`
 /// parts of its body, each after `pause`, and then waits `then` before it
 /// hangs up.
