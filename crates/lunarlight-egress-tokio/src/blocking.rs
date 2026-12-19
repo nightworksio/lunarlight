@@ -2,16 +2,22 @@
 //! of a scripting language is: each call blocks the thread it is made on
 //! until it is done.
 //!
-//! The socket owns a runtime of one thread, the caller's, which its
-//! connection is registered with: a call drives one future to its end and
-//! returns, and between calls nothing runs. A name is looked up on the
-//! runtime's pool of blocking threads, and a lookup the system is slow to
-//! answer goes on there after the socket gave up on it. The runtime is shut
-//! down without waiting for it, so neither a socket that did not open nor
-//! one let go of holds its caller up past the policy's time.
+//! The socket owns a runtime of one thread, which its connection is
+//! registered with: a call drives one future to its end and returns, and
+//! between calls nothing runs. The thread is the caller's, or one of the
+//! call's own where the caller's has another runtime entered, as inside
+//! `spawn_blocking`. A name is looked up on the runtime's pool of blocking
+//! threads, and a lookup the system is slow to answer goes on there after
+//! the socket gave up on it. The runtime is shut down without waiting for
+//! it, so neither a socket that did not open nor one let go of holds its
+//! caller up past the policy's time.
 
 use std::fmt;
 use std::future::Future;
+use std::pin::pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::task::{Context, Wake, Waker};
 use std::time::Duration;
 
 use lunarlight_egress::Policy;
@@ -26,10 +32,11 @@ use tokio::runtime::{Handle, Runtime};
 /// Opening is held to the policy's `connect` by the sockets it is opened
 /// by, as `client`'s are, once over the lookup of its name and all that
 /// follows. A send, a ping and a close are held to its `idle`, and a
-/// receive waits as long as its caller says. A call made on a thread an
-/// async runtime runs is refused, since it would block that runtime. It
-/// shows its URL withheld whole: a token may be in its query as plain text
-/// as well as in a secret.
+/// receive waits as long as its caller says. A call made on a thread that
+/// drives an async runtime's tasks is refused, since it would block them
+/// all; one made inside `spawn_blocking` or under `Handle::enter` blocks
+/// only its caller. It shows its URL withheld whole: a token may be in its
+/// query as plain text as well as in a secret.
 pub struct Blocking {
     // Let go of before the runtime it is registered with.
     socket: Box<dyn DynWebSocket>,
@@ -180,25 +187,80 @@ impl Background {
         Self(runtime.ok())
     }
 
-    /// What `future` came to, driven to its end, or why it cannot be: a
-    /// runtime that blocks its thread cannot run on one an async runtime
-    /// runs, which tokio answers with a panic.
-    fn run<F: Future>(&self, future: F) -> Ran<F::Output> {
-        if Handle::try_current().is_ok() {
-            return Err("it was called on a thread an async runtime runs, which it would block");
-        }
+    /// What `future` came to, driven to its end, or why it cannot be.
+    ///
+    /// Where no runtime is entered, it is driven on the caller's thread.
+    /// Where one is, as inside `spawn_blocking`, under `Handle::enter` or
+    /// in the future a multi-threaded runtime's `block_on` drives, tokio
+    /// refuses a second `block_on` on that thread with a panic, so it is
+    /// driven on a thread of its own while the caller's waits: the caller
+    /// may block, and nothing of the other runtime is needed. Only on a
+    /// thread that drives a runtime's tasks is it refused, since blocking
+    /// there stops every task of that runtime, the one at the other end of
+    /// the socket among them, perhaps.
+    fn run<F>(&self, future: F) -> Ran<F::Output>
+    where
+        F: Future + Send,
+        F::Output: Send,
+    {
         let runtime = self
             .0
             .as_ref()
             .ok_or("no runtime could be started for it")?;
-        Ok(runtime.block_on(future))
+        if Handle::try_current().is_err() {
+            return Ok(runtime.block_on(future));
+        }
+        if drives_tasks() {
+            return Err("it was called on a thread an async runtime runs, which it would block");
+        }
+        let driven = std::thread::scope(|scope| scope.spawn(|| runtime.block_on(future)).join());
+        // A panic of the work is the caller's, as where it ran on the
+        // caller's thread.
+        driven.map_or_else(|panicked| std::panic::resume_unwind(panicked), Ok)
     }
 
     /// What `future` came to within `wait`, or nothing where the time
     /// passed first. A timer is registered with the runtime it is made in,
     /// so the timeout is made inside this one.
-    fn within<F: Future>(&self, wait: Duration, future: F) -> Ran<Option<F::Output>> {
+    fn within<F>(&self, wait: Duration, future: F) -> Ran<Option<F::Output>>
+    where
+        F: Future + Send,
+        F::Output: Send,
+    {
         self.run(async { tokio::time::timeout(wait, future).await.ok() })
+    }
+}
+
+/// Whether this thread drives an async runtime's tasks: a worker of a
+/// multi-threaded runtime, or the thread a current-thread runtime's
+/// `block_on` runs on.
+///
+/// Tokio says it of no thread outright. A yield is handed to the runtime
+/// whose tasks the thread drives, which wakes it once it has polled the
+/// others, and it is woken at once on any other thread, inside a
+/// `block_in_place` among them. So one yield, polled once, tells the two
+/// apart, and is let go of before anything else is polled.
+fn drives_tasks() -> bool {
+    let woken = Arc::new(Woken(AtomicBool::new(false)));
+    let waker = Waker::from(Arc::clone(&woken));
+    let mut yielded = pin!(tokio::task::yield_now());
+    let pending = yielded
+        .as_mut()
+        .poll(&mut Context::from_waker(&waker))
+        .is_pending();
+    pending && !woken.0.load(Ordering::SeqCst)
+}
+
+/// Whether the yield of [`drives_tasks`] was woken.
+struct Woken(AtomicBool);
+
+impl Wake for Woken {
+    fn wake(self: Arc<Self>) {
+        self.wake_by_ref();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.0.store(true, Ordering::SeqCst);
     }
 }
 

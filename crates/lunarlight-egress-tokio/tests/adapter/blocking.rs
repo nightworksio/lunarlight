@@ -11,7 +11,7 @@ use lunarlight_egress::{Egress, Outward, Policy, Proxy, Resolver, Timeout, Timer
 use lunarlight_egress_tokio::{Blocking, Native, client};
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_socket::{Handshake, Received};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSockets};
 use tokio::net::TcpListener;
 
 /// How the server at a test's other end acts once the handshake is done.
@@ -246,4 +246,115 @@ fn a_call_on_a_thread_a_runtime_runs_is_refused_and_nothing_panics() {
     // Let go of there, its runtime is shut down without blocking that one.
     runtime.block_on(async move { drop(socket) });
     served.join().unwrap();
+}
+
+/// Opens a socket to `port` with `held`, sends and hears back one
+/// message, and closes it: every kind of call a `Blocking` takes.
+fn round_trip(port: u16, held: &Policy) {
+    let handshake = Handshake::new(format!("ws://127.0.0.1:{port}/"));
+    let mut socket = Blocking::open(&client(held.clone()).unwrap(), handshake, held).unwrap();
+    socket.send(SecretText::plain("hello")).unwrap();
+    assert!(socket.ping().unwrap());
+    assert_eq!(
+        socket.receive(Duration::from_secs(5)).unwrap(),
+        Some(Received::Text("hello".to_owned()))
+    );
+    socket.close(1000);
+}
+
+#[test]
+fn a_call_inside_spawn_blocking_is_made() {
+    let (port, served) = server(Acts::Echoes);
+    let held = policy(5_000, 5_000);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime
+        .block_on(runtime.spawn_blocking(move || round_trip(port, &held)))
+        .unwrap();
+    served.join().unwrap();
+}
+
+#[test]
+fn a_call_under_an_entered_handle_is_made() {
+    let (port, served) = server(Acts::Echoes);
+    let held = policy(5_000, 5_000);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let entered = runtime.enter();
+    round_trip(port, &held);
+    drop(entered);
+    served.join().unwrap();
+}
+
+#[test]
+fn a_call_in_what_a_multi_threaded_block_on_drives_is_made() {
+    let (port, served) = server(Acts::Echoes);
+    let held = policy(5_000, 5_000);
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    // That thread drives no task of the runtime's, its workers do.
+    runtime.block_on(async { round_trip(port, &held) });
+    served.join().unwrap();
+}
+
+#[test]
+fn a_call_on_a_worker_of_either_runtime_is_refused() {
+    let held = policy(5_000, 5_000);
+    let refused = |held: Policy| {
+        let sockets = client(held.clone()).unwrap();
+        let handshake = Handshake::new("ws://127.0.0.1:9/");
+        let refused = Blocking::open(&sockets, handshake, &held).unwrap_err();
+        assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
+        assert!(refused.reason().contains("async runtime"), "{refused}");
+    };
+    let current = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    current
+        .block_on(current.spawn({
+            let held = held.clone();
+            async move { refused(held) }
+        }))
+        .unwrap();
+    let multi = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    multi
+        .block_on(multi.spawn(async move { refused(held) }))
+        .unwrap();
+}
+
+/// Sockets whose opening panics.
+struct Panics;
+
+impl WebSockets for Panics {
+    async fn open(&self, _handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+        panic!("the opening broke");
+    }
+}
+
+#[test]
+fn a_panic_of_a_call_made_on_its_own_thread_is_the_callers() {
+    let held = policy(5_000, 5_000);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let entered = runtime.enter();
+    let opened = std::panic::catch_unwind(|| {
+        Blocking::open(&Panics, Handshake::new("ws://127.0.0.1:9/"), &held)
+    });
+    drop(entered);
+    let panicked = opened.unwrap_err();
+    assert_eq!(panicked.downcast_ref::<&str>(), Some(&"the opening broke"));
 }
