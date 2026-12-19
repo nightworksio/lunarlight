@@ -48,7 +48,9 @@
 //!   may be left out for 0. `expect` is `{ "ok": { "url", "addresses",
 //!   "connect" } }`: the URL, the addresses and the milliseconds the
 //!   request is handed on with, what the lookup left of the policy's
-//!   `connect` or the caller's where that is shorter. A request with no
+//!   `connect` or the caller's where that is shorter. A request held to
+//!   no address is handed on with the caller's alone, or `null` where it
+//!   gave none, since its client looks its name up. A request with no
 //!   time left is not sent, and is `{ "error": "timed_out" }`; one the
 //!   policy refuses is `{ "error": "refused" }`.
 //! - `proxy/…`: `input` is `{ "url", "proxy_basic" }`: a proxy's URL, which

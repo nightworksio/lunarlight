@@ -1,0 +1,27 @@
+{
+  "component": "egress",
+  "case": "request/the-caller-s-alone-where-nothing-is-looked-up",
+  "input": {
+    "url": "https://api.out-there/x",
+    "connect": 3000,
+    "lookup": 6000,
+    "policy": {
+      "outward": "internal_allowed",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10",
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "url": "https://api.out-there/x",
+      "addresses": null,
+      "connect": 3000
+    }
+  }
+}

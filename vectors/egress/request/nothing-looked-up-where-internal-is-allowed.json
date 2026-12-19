@@ -21,7 +21,7 @@
     "ok": {
       "url": "https://api.out-there/x",
       "addresses": null,
-      "connect": 10000
+      "connect": null
     }
   }
 }
