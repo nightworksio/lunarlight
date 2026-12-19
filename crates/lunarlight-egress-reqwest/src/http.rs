@@ -42,6 +42,13 @@ use crate::tunnel::Tunnels;
 /// policy's, and never more than the policy's. The answer is held to the
 /// policy's idle and total alone.
 ///
+/// A request held to no address is sent with the one client whose
+/// connections are kept, which opens each within the policy's `connect`,
+/// unless the request carries a `connect` shorter than that: only then is
+/// it sent with a client of its own, built as the kept one is, so the
+/// caller's time holds. A tunnel is opened within the shorter of the two
+/// as well.
+///
 /// A request a proxy reached over TLS carries goes through a tunnel of
 /// `lunarlight_native`'s, over the proxy's own TLS, and not through
 /// reqwest's connector, which would reach the proxy with the host's TLS.
@@ -51,6 +58,9 @@ pub struct ReqwestHttp {
     tls: ClientConfig,
     proxies: Proxies,
     tunnels: Tunnels,
+    /// The proxies reached in the clear, as reqwest is handed them, which
+    /// every client of a request held to no address goes through.
+    cleartext: Vec<reqwest::Proxy>,
     unheld: reqwest::Client,
 }
 
@@ -87,20 +97,35 @@ impl ReqwestHttp {
         let proxies = Proxies::of(&policy, environment)?;
         let tls = tls::accepting(&policy)?;
         let tunnels = Tunnels::of(&policy, &tls)?;
-        let builder = builder(&policy, &tls);
         // A proxy reached over TLS is never reqwest's to reach; a request
         // it carries goes through a tunnel.
-        let mut builder = builder.no_proxy();
-        for via in proxies.each().filter(|via| !via.secured()) {
-            builder = builder.proxy(cleartext(&proxies, via)?);
-        }
+        let cleartext = proxies
+            .each()
+            .filter(|via| !via.secured())
+            .map(|via| cleartext(&proxies, via))
+            .collect::<Result<Vec<_>, _>>()?;
+        let unheld = cleartext_proxied(builder(&policy, &tls), &cleartext);
         Ok(Self {
-            unheld: builder.build().map_err(unmade)?,
+            unheld: unheld.build().map_err(unmade)?,
             policy,
             tls,
             proxies,
             tunnels,
+            cleartext,
         })
+    }
+
+    /// The client of a request held to no address that may take `connect`
+    /// to open its connection: the kept one, unless that is shorter than the
+    /// policy's.
+    fn unheld(&self, connect: Option<Duration>) -> reqwest::Result<reqwest::Client> {
+        match connect.filter(|connect| *connect < self.policy.connect.get()) {
+            None => Ok(self.unheld.clone()),
+            Some(shorter) => {
+                let builder = builder(&self.policy, &self.tls).connect_timeout(shorter);
+                cleartext_proxied(builder, &self.cleartext).build()
+            }
+        }
     }
 
     /// The client `request`, whose URL reads as `url`, is sent with, or why
@@ -112,7 +137,7 @@ impl ReqwestHttp {
     ) -> Result<reqwest::Result<reqwest::Client>, &'static str> {
         let Some(addresses) = &request.addresses else {
             return match self.policy.outward {
-                Outward::InternalAllowed => Ok(Ok(self.unheld.clone())),
+                Outward::InternalAllowed => Ok(self.unheld(request.connect)),
                 _ => Err("the addresses its host stands for were not checked"),
             };
         };
@@ -198,6 +223,17 @@ fn cleartext(proxies: &Proxies, via: &Proxied) -> Result<reqwest::Proxy, BuildEr
     Ok(proxy.custom_http_auth(told))
 }
 
+/// `builder` for a request held to no address: through `cleartext`, the
+/// proxies reqwest reaches, and no other.
+fn cleartext_proxied(
+    builder: reqwest::ClientBuilder,
+    cleartext: &[reqwest::Proxy],
+) -> reqwest::ClientBuilder {
+    cleartext.iter().fold(builder.no_proxy(), |builder, via| {
+        builder.proxy(via.clone())
+    })
+}
+
 /// What every client of `policy` is built from. A redirect is the answer:
 /// whether it is followed is for what checks the next host. Each read of a
 /// connection waits no longer than the policy's idle, so a service that
@@ -246,7 +282,7 @@ impl Http for ReqwestHttp {
             // is, over the whole of it, its body read included, where the
             // policy has a total.
             Some(via) => {
-                let tunnel = Some((&self.tunnels, via));
+                let tunnel = Some((&self.tunnels, via, request.connect));
                 let sent = exchange(client, request, sent, tunnel, self.policy.idle.get());
                 match self.policy.total {
                     None => sent.await,
@@ -282,7 +318,7 @@ async fn exchange(
     client: reqwest::Result<reqwest::Client>,
     request: Request,
     url: reqwest::Url,
-    tunnelled: Option<(&Tunnels, &Proxied)>,
+    tunnelled: Option<(&Tunnels, &Proxied, Option<Duration>)>,
     idle: Duration,
 ) -> Result<Response, Failure> {
     let client = client.map_err(failure)?;
@@ -302,7 +338,7 @@ async fn exchange(
     let built = builder.body(request.body).build().map_err(failure)?;
     let mut response = match tunnelled {
         None => client.execute(built).await.map_err(failure)?,
-        Some((tunnels, via)) => tunnels.send(via, built).await?,
+        Some((tunnels, via, connect)) => tunnels.send(via, built, connect).await?,
     };
     let mut answer = Response::new(
         response.status().as_u16(),

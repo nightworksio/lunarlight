@@ -289,6 +289,27 @@ async fn a_tunnel_is_given_the_policy_s_time_to_open_and_its_request_the_policy_
 }
 
 #[tokio::test]
+async fn a_tunnel_opens_within_the_request_s_connect_where_it_is_shorter() {
+    let at = certificate_for("127.0.0.1");
+    let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let policy = Policy {
+        connect: Timeout::new(Duration::from_secs(3600)).unwrap(),
+        ..through(port, &[&at])
+    };
+    let request = Request {
+        connect: Some(Duration::from_millis(200)),
+        ..Request::new(Method::Get, SecretText::plain("https://service.example/"))
+    };
+    let http = ReqwestHttp::made(policy, |_| None).unwrap();
+    let sent = tokio::time::timeout(Duration::from_secs(5), http.send(request)).await;
+    let unopened = sent.unwrap().unwrap_err();
+    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+    assert!(unopened.to_string().contains("in the time"), "{unopened}");
+    drop(silent);
+}
+
+#[tokio::test]
 async fn a_tunnel_s_request_with_no_total_is_given_up_on_once_its_service_goes_quiet() {
     let at = certificate_for("127.0.0.1");
     let host = certificate();

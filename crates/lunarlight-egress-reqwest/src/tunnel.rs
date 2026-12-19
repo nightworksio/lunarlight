@@ -58,11 +58,13 @@ impl Tunnels {
     }
 
     /// `built` sent through `via`, and the answer's head, its body still to
-    /// be read.
+    /// be read. The tunnel opens within the policy's `connect`, or within
+    /// the request's own `connect` where that is shorter.
     pub(crate) async fn send(
         &self,
         via: &Proxied,
         built: reqwest::Request,
+        connect: Option<Duration>,
     ) -> Result<reqwest::Response, Failure> {
         let url = built.url().clone();
         let secured = url.scheme() == "https";
@@ -93,7 +95,8 @@ impl Tunnels {
         let any = HeaderValue::from_static("*/*");
         request.headers_mut().entry(ACCEPT).or_insert(any);
         let target = format!("{host}:{port}");
-        let opened = tokio::time::timeout(self.connect, async {
+        let connect = connect.map_or(self.connect, |connect| connect.min(self.connect));
+        let opened = tokio::time::timeout(connect, async {
             let link = via.tunnel(&self.proxy, &target).await?;
             if !secured {
                 return Ok(Opened::Plain(link));

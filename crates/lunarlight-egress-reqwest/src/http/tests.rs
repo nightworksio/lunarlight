@@ -1,5 +1,6 @@
 use std::net::Ipv4Addr;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use lunarlight_egress::Timeout;
@@ -723,4 +724,69 @@ async fn a_proxy_in_the_clear_is_reached_where_native_read_it() {
     // An address of IPv6 is handed on in its brackets.
     let six = [("http_proxy", "http://[0:0::1]:3128")];
     assert!(made(through(Proxy::Environment), &six).is_ok());
+}
+
+/// A host on loopback that keeps each connection open and answers every
+/// `GET` on it, and how many connections it accepted.
+async fn keeping() -> (u16, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&accepted);
+    tokio::spawn(async move {
+        loop {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            counted.fetch_add(1, Ordering::SeqCst);
+            tokio::spawn(async move {
+                let mut seen = Vec::new();
+                while stream.read_buf(&mut seen).await.unwrap_or(0) > 0 {
+                    while let Some(end) = seen.windows(4).position(|four| four == b"\r\n\r\n") {
+                        seen.drain(..end + 4);
+                        let kept = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
+                        stream.write_all(kept.as_bytes()).await.unwrap();
+                    }
+                }
+            });
+        }
+    });
+    (port, accepted)
+}
+
+#[tokio::test]
+async fn an_unheld_request_is_sent_on_the_kept_connections_unless_its_connect_is_shorter() {
+    let client = internal();
+    let (port, accepted) = keeping().await;
+    let url = format!("http://127.0.0.1:{port}/");
+    let policy = Policy::STANDARD.connect.get();
+    let asking = |connect: Option<Duration>| Request {
+        connect,
+        ..get(&url)
+    };
+    // None of its own, the policy's, or longer: the one kept connection.
+    for connect in [None, Some(policy), Some(policy * 2)] {
+        assert_eq!(body_of(&client, asking(connect)).await, "ok");
+    }
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
+    // Shorter: a client of its own, and a connection of its own.
+    let shorter = Some(policy / 2);
+    assert_eq!(body_of(&client, asking(shorter)).await, "ok");
+    assert_eq!(accepted.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn an_unheld_request_s_shorter_connect_holds() {
+    let hour = Duration::from_secs(3600);
+    let client = http(Policy {
+        connect: Timeout::new(hour).unwrap(),
+        ..Policy::STANDARD.outward(Outward::InternalAllowed)
+    });
+    // It takes the connection and never answers the TLS handshake.
+    let url = format!("https://127.0.0.1:{}/", taking(hour).await);
+    let brief = Request {
+        connect: Some(Duration::from_millis(200)),
+        ..get(&url)
+    };
+    let sent = tokio::time::timeout(Duration::from_secs(5), client.send(brief)).await;
+    let unopened = sent.unwrap().unwrap_err();
+    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
 }
