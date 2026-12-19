@@ -3,7 +3,14 @@
 // case is its directory, which `cases.ts` hands over as `kind`.
 
 import { type Fields, fields, text } from '../../tools/vectors.ts';
-import { BumpPattern, bumpSize, readBump, readBumps } from '../src/index.ts';
+import {
+    BumpPattern,
+    bumpSize,
+    bumpsComplete,
+    readBump,
+    readBumps,
+    semverStep,
+} from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
@@ -37,12 +44,15 @@ export function answer(input: Fields): unknown {
                       updates: bumps.updates.map((update) => ({
                           package: update.bump.package,
                           from: update.bump.from ?? null,
-                          to: update.bump.to,
+                          to: update.bump.to ?? null,
                           dependency_type: update.dependencyType ?? null,
                           update_type: update.updateType ?? null,
                           group: update.group ?? null,
                           evidence: update.evidence,
+                          semver_step: semverStep(update) ?? null,
                       })),
+                      left_out: bumps.leftOut,
+                      complete: bumpsComplete(bumps),
                   };
         }
         default:

@@ -6,7 +6,9 @@
  * answer; the crate's readers and order of versions are Rust's alone.
  *
  * - {@link readBumps}: every package a bot's commit message bumps, from its text and from the
- *   metadata block Dependabot appends, each update saying which of the two says it.
+ *   metadata block Dependabot appends, each update saying which of the two says it, and how many
+ *   it leaves out; {@link bumpsComplete} says whether it holds them all, and {@link semverStep}
+ *   reads the step an update's `update-type` names.
  * - {@link readBump}: Dependabot's, Renovate's, Snyk's and the other bots' title forms, a
  *   Renovate manager's topic words left out of the package, and `undefined` for a title that is no
  *   bot's, never an error; a configuration's own patterns read before them.
@@ -20,11 +22,14 @@
 export { type Bump, MOST_TITLE_BYTES, readBump } from './bump.ts';
 export {
     type Bumps,
+    bumpsComplete,
     type Evidence,
     MOST_FIELD_BYTES,
     MOST_MESSAGE_BYTES,
     MOST_UPDATES,
     readBumps,
+    type SemverStep,
+    semverStep,
     type Update,
 } from './message.ts';
 export {

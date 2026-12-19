@@ -87,7 +87,7 @@ readBumps(message);
 //   { bump: { package: 'serde', from: '1.0.1', to: '1.0.2' },
 //     dependencyType: 'direct:production',
 //     updateType: 'version-update:semver-patch',
-//     group: 'cargo', evidence: 'both' }, … ] }
+//     group: 'cargo', evidence: 'both' }, … ], leftOut: 0 }
 ```
 
 `readBumps` reads Dependabot's message into every package it bumps:
@@ -98,10 +98,30 @@ readBumps(message);
   Dependabot writes and never as YAML.
 
 Each update's `evidence` says which of the two names it: `text`, `metadata`
-(with no version it goes from), `both`, or `text_over_metadata`, where the
-two give different versions and the text's stand.
+(with no version it goes from, and none it goes to where the block says
+none that reads), `both`, or `text_over_metadata`, where the two give
+different versions and the text's stand. `semverStep(update)` reads its
+`update-type` as `major`, `minor` or `patch`.
 
 The subject must be a bot's too, a title `readBump` reads, a group's title
 (`declared` keeps its count) or a list of the packages the body names. Any
 other message is `undefined`, so is one longer than `MOST_MESSAGE_BYTES`,
 262144 bytes of UTF-8, and no more than `MOST_UPDATES`, 256, are kept.
+
+## What is left out
+
+A rule that judges every package a bot bumps is wrong where one is
+missing. So `leftOut` counts the block's entries and the text's sentences
+that name a package `updates` does not hold: an entry of no name or one
+that is no package's, and any past `MOST_UPDATES`.
+
+```ts
+import { bumpsComplete, readBumps } from '@nightworksio/lunarlight-version';
+
+const bumps = readBumps(message);
+const judged = bumps !== undefined && bumpsComplete(bumps);
+```
+
+`bumpsComplete` is false where anything is left out or the group's title
+declares more updates than are kept. Ask it before judging a message by
+its updates.

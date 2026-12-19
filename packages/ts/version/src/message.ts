@@ -34,7 +34,7 @@ export const MOST_UPDATES = 256;
  */
 export const MOST_FIELD_BYTES = 256;
 
-/** The most a group's title may declare: what a `u32` holds, as the crate reads it. */
+/** The most a group's title is read to declare: what a `u32` holds, as the crate reads it. */
 const MOST_DECLARED = 4_294_967_295;
 
 /** Which part of a message says a package moves. */
@@ -42,11 +42,15 @@ export type Evidence = 'text' | 'metadata' | 'both' | 'text_over_metadata';
 
 /** One package a message bumps. */
 export interface Update {
-    /** The package and its versions; `from` is undefined where only the block names the package. */
+    /**
+     * The package and its versions. Where only the block names the package, `from` is undefined,
+     * and so is `to` where the block says no version that reads: the package is kept rather than left
+     * out, so that a caller judging what moves sees it.
+     */
     readonly bump: Bump;
     /** The block's `dependency-type`. */
     readonly dependencyType: string | undefined;
-    /** The block's `update-type`. */
+    /** The block's `update-type`, as the block writes it; {@link semverStep} reads it. */
     readonly updateType: string | undefined;
     /** The block's `dependency-group`. */
     readonly group: string | undefined;
@@ -58,10 +62,47 @@ export interface Update {
 export interface Bumps {
     /** The group the subject names. */
     readonly group: string | undefined;
-    /** The number of updates the subject says there are, where it says. */
+    /** The number of updates the subject says there are, where it says, held to a `u32`. */
     readonly declared: number | undefined;
-    /** The packages the text names, then those only the block names. */
+    /**
+     * The packages the text names, then those only the block names. A package may be missing from
+     * it: ask {@link bumpsComplete} before judging the message by it.
+     */
     readonly updates: readonly Update[];
+    /**
+     * How many entries of the block and sentences of the text name a package `updates` does not
+     * hold: an entry with no name or one that is no package's, and every one past
+     * {@link MOST_UPDATES}. Each counts once.
+     */
+    readonly leftOut: number;
+}
+
+/** The step of a move the block's `update-type` names, as the crate's `Step` names it. */
+export type SemverStep = 'major' | 'minor' | 'patch';
+
+/**
+ * Whether `bumps` holds every package its message names: nothing is left out, and the group's
+ * title declares no more updates than are kept. A caller that judges every package a message bumps
+ * refuses one that is not, rather than judge it by the packages it could read.
+ */
+export function bumpsComplete(bumps: Bumps): boolean {
+    return bumps.leftOut === 0 && (bumps.declared ?? 0) <= bumps.updates.length;
+}
+
+/** The `update-type` the block writes for each step it names. */
+const SEMVER_STEPS: ReadonlyMap<string, SemverStep> = new Map([
+    ['version-update:semver-major', 'major'],
+    ['version-update:semver-minor', 'minor'],
+    ['version-update:semver-patch', 'patch'],
+]);
+
+/**
+ * The step `update`'s `update-type` names, from Dependabot's `version-update:semver-major`,
+ * `-minor` and `-patch`, and `undefined` where the block says no type or one of no step. It is what
+ * the bot says of the move; {@link bumpSize} reads it from the versions where both are known.
+ */
+export function semverStep(update: Update): SemverStep | undefined {
+    return update.updateType === undefined ? undefined : SEMVER_STEPS.get(update.updateType);
 }
 
 /** What the block says of one package. */
@@ -109,7 +150,8 @@ export function readBumps(message: string): Bumps | undefined {
         return undefined;
     }
     const [subject, ...body] = linesOf(message);
-    const { texts, entries } = bodyOf(body);
+    const { texts, entries, leftOut: unread } = bodyOf(body);
+    let leftOut = unread;
     const read = subjectOf(subject, texts, entries);
     if (read === undefined) {
         return undefined;
@@ -119,17 +161,21 @@ export function readBumps(message: string): Bumps | undefined {
     }
     const updates = texts.map((bump) => merged(bump, entries));
     for (const entry of entries.filter((left) => !left.used)) {
-        const to = entry.version === undefined ? undefined : version(entry.version, false);
-        if (to !== undefined && updates.length < MOST_UPDATES) {
-            updates.push({
-                bump: { package: entry.name, from: undefined, to },
-                dependencyType: entry.dependencyType,
-                updateType: entry.updateType,
-                group: entry.group,
-                evidence: 'metadata',
-            });
+        if (updates.length >= MOST_UPDATES) {
+            leftOut += 1;
+            continue;
         }
+        const to = entry.version === undefined ? undefined : version(entry.version, false);
+        updates.push({
+            bump: { package: entry.name, from: undefined, to },
+            dependencyType: entry.dependencyType,
+            updateType: entry.updateType,
+            group: entry.group,
+            evidence: 'metadata',
+        });
     }
+    // A message of which nothing is kept is none, whatever it leaves out, so that a caller that lets
+    // through what it reads lets nothing through it could not read.
     if (updates.length === 0) {
         return undefined;
     }
@@ -137,13 +183,25 @@ export function readBumps(message: string): Bumps | undefined {
         group: read.kind === 'group' ? read.group : undefined,
         declared: read.kind === 'group' ? read.declared : undefined,
         updates,
+        leftOut,
     };
 }
 
-/** The bumps of the lines after the subject, each once, and the block's entries. */
-function bodyOf(lines: readonly string[]): { texts: Bump[]; entries: Entry[] } {
+/** What the lines after the subject say. */
+interface Body {
+    /** The bumps of the text, each once. */
+    readonly texts: Bump[];
+    /** The entries of every block, in order. */
+    readonly entries: Entry[];
+    /** The sentences and entries that name a package neither holds. */
+    readonly leftOut: number;
+}
+
+/** The bumps of the lines after the subject, each once, and the entries of every block. */
+function bodyOf(lines: readonly string[]): Body {
     const texts: Bump[] = [];
-    let entries: Entry[] = [];
+    const entries: Entry[] = [];
+    let leftOut = 0;
     let at = 0;
     const next = (): string | undefined => lines[at++];
     for (let line = next(); line !== undefined; line = next()) {
@@ -154,19 +212,20 @@ function bodyOf(lines: readonly string[]): { texts: Bump[]; entries: Entry[] } {
             trimmedWhiteEnd(after) === 'updated-dependencies:'
         ) {
             at += 1;
-            entries = block(next);
+            leftOut += block(next, entries);
             continue;
         }
         const bump = sentence(line);
-        if (
-            bump !== undefined &&
-            !texts.some((text) => sameBump(text, bump)) &&
-            texts.length < MOST_UPDATES
-        ) {
+        if (bump === undefined || texts.some((text) => sameBump(text, bump))) {
+            continue;
+        }
+        if (texts.length < MOST_UPDATES) {
             texts.push(bump);
+        } else {
+            leftOut += 1;
         }
     }
-    return { texts, entries };
+    return { texts, entries, leftOut };
 }
 
 /** Whether two bumps are the same package between the same versions. */
@@ -257,12 +316,13 @@ function groupOf(rest: string): Subject | undefined {
     const withAt = find(rest, ' with ');
     const count =
         withAt === undefined ? undefined : rest.slice(withAt + ' with '.length).split(' ')[0];
-    const declared = count !== undefined && /^\+?\d+$/.test(count) ? Number(count) : undefined;
-    return {
-        kind: 'group',
-        group,
-        declared: declared !== undefined && declared <= MOST_DECLARED ? declared : undefined,
-    };
+    // A count past what a `u32` holds is held to it: no message holds that many updates, so one that
+    // says more is one whose updates are not all kept, rather than one that declares none.
+    const declared =
+        count !== undefined && /^\+?\d+$/.test(count)
+            ? Math.min(Number(count), MOST_DECLARED)
+            : undefined;
+    return { kind: 'group', group, declared };
 }
 
 /** The update a line of the body says, in a single update's sentence or a group's line. */
@@ -336,34 +396,52 @@ function bumpsNamed(after: string): Named {
     return { named, rest: ` ${rest}` };
 }
 
-/** The entries of the block, up to its closing `...` line or the first line that is none of its. */
-function block(next: () => string | undefined): Entry[] {
-    const entries: Entry[] = [];
+/**
+ * The entries of a block, up to its closing `...` line or the first line that is none of its, put
+ * after `entries`, and how many it leaves out: those whose name is no package's, and those past
+ * {@link MOST_UPDATES}. An entry past the bound is read to its end all the same, so that it is
+ * counted and the block's lines are not read as text.
+ */
+function block(next: () => string | undefined, entries: Entry[]): number {
+    let leftOut = 0;
+    let open: Entry | undefined;
     for (let line = next(); line !== undefined; line = next()) {
         const opens = line.startsWith('- ');
         if (!opens && !line.startsWith(' ')) {
             break;
         }
         if (opens) {
-            if (entries.length >= MOST_UPDATES) {
-                break;
-            }
-            entries.push({
+            leftOut += closed(open, entries);
+            open = {
                 name: '',
                 version: undefined,
                 dependencyType: undefined,
                 updateType: undefined,
                 group: undefined,
                 used: false,
-            });
+            };
         }
-        const entry = entries.at(-1);
-        if (entry === undefined) {
+        if (open === undefined) {
             break;
         }
-        filled(entry, opens ? line.slice(2) : trimmedWhiteStart(line));
+        filled(open, opens ? line.slice(2) : trimmedWhiteStart(line));
     }
-    return entries.filter((entry) => namedPackage(entry.name));
+    return leftOut + closed(open, entries);
+}
+
+/**
+ * `entry`, one the block has read to its end, put after `entries` where its name is a package's and
+ * there is room, and the number it leaves out, one or none.
+ */
+function closed(entry: Entry | undefined, entries: Entry[]): number {
+    if (entry === undefined) {
+        return 0;
+    }
+    if (namedPackage(entry.name) && entries.length < MOST_UPDATES) {
+        entries.push(entry);
+        return 0;
+    }
+    return 1;
 }
 
 /** `entry` with what `field`, a line of the block without its indent, says of it, where it is read. */

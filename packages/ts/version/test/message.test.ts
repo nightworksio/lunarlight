@@ -8,8 +8,11 @@ import {
     MOST_PATTERN_BYTES,
     MOST_TITLE_BYTES,
     MOST_UPDATES,
+    bumpsComplete,
     readBumps,
+    semverStep,
     type Bump,
+    type Bumps,
     type Update,
 } from '../src/index.ts';
 
@@ -41,6 +44,7 @@ test('an update is its package, its versions and what the block says of it', () 
                 evidence: 'both',
             },
         ],
+        leftOut: 0,
     });
 });
 
@@ -80,12 +84,15 @@ test('a long run of white space inside a line is read once', () => {
     expect(performance.now() - started).toBeLessThan(1_000);
 });
 
-test('a declared count is what a u32 holds', () => {
+test('a declared count is held to what a u32 holds', () => {
     const declared = (count: string): number | undefined =>
         readBumps(`Bump the x group with ${count} updates\n\nUpdates \`a\` from 1 to 2\n`)
             ?.declared;
     expect(declared('4294967295')).toBe(4_294_967_295);
-    expect(declared('4294967296')).toBeUndefined();
+    expect(declared('4294967296')).toBe(4_294_967_295);
+    expect(declared('9'.repeat(400))).toBe(4_294_967_295);
+    expect(declared('0')).toBe(0);
+    expect(declared('+')).toBeUndefined();
     expect(declared('+3')).toBe(3);
     expect(declared('-3')).toBeUndefined();
     expect(declared('1e3')).toBeUndefined();
@@ -123,7 +130,7 @@ test("a block's lines are read up to what is none of its, and a field it does no
     // A field with no colon, one of no value and one it does not know say nothing.
     const said = block(`${entry}  no colon\n  dependency-type:\n  other: x\n`);
     expect(said?.[0]?.dependencyType).toBeUndefined();
-    // A field before any entry ends the block, and so does an entry of no name.
+    // A field before any entry ends the block, and an entry of no name is left out.
     expect(block(`  dependency-name: a\n${entry}`)).toBeUndefined();
     expect(block(`- dependency-name:\n  dependency-version: 2\n`)).toBeUndefined();
     // A `---` that ends the message opens no block.
@@ -133,6 +140,11 @@ test("a block's lines are read up to what is none of its, and a field it does no
         return `- dependency-name: p${at}\n  dependency-version: 1\n`;
     }).join('');
     expect(block(many)).toHaveLength(MOST_UPDATES);
+    const bumps = readBumps(
+        `Bump the x group with 1 update\n\n---\nupdated-dependencies:\n${many}`,
+    );
+    expect(bumps?.leftOut).toBe(1);
+    expect(bumps === undefined ? undefined : bumpsComplete(bumps)).toBe(false);
 });
 
 test('a subject that lists the packages is read with the ones the block names', () => {
@@ -195,9 +207,91 @@ test('the same bump is kept once, and one that differs in either version is anot
     expect(bumped(lines.join('\n'))).toHaveLength(3);
 });
 
-test("a block's version with a space in it is none", () => {
+test("a block's version with a space in it is none, and its entry is kept", () => {
     const updates = grouped(`Updates \`a\` from 1 to 2\n${blocked(['a', '2 3'], ['b', '1 2'])}`);
-    expect(updates?.map(({ evidence }) => evidence)).toEqual(['text']);
+    expect(updates?.map(({ evidence }) => evidence)).toEqual(['text', 'metadata']);
+    expect(updates?.[1]?.bump).toEqual({ package: 'b', from: undefined, to: undefined });
+});
+
+/** What `message` reads as, or a failure of the test where it is no bot's. */
+function bumpsOf(message: string): Bumps {
+    const bumps = readBumps(message);
+    if (bumps === undefined) {
+        throw new TypeError(`no bot's message: ${message}`);
+    }
+    return bumps;
+}
+
+test('every way an entry names no package is left out and counted', () => {
+    const text = 'Updates `a` from 1 to 2\n';
+    for (const entry of [
+        '- dependency-version: 3\n',
+        "- dependency-name: ''\n",
+        '- dependency-name: b c\n',
+        '- dependency-name: b,c\n',
+        `- dependency-name: ${'n'.repeat(MOST_FIELD_BYTES + 1)}\n`,
+    ]) {
+        const bumps = bumpsOf(
+            `Bump the x group with 2 updates\n\n${text}${blocked(['a', '2'])}${entry}`,
+        );
+        expect(bumps.updates, entry).toHaveLength(1);
+        expect(bumps.leftOut, entry).toBe(1);
+        expect(bumpsComplete(bumps), entry).toBe(false);
+    }
+});
+
+test('a sentence past the most updates is counted, and one that repeats a kept one is not', () => {
+    const lines = Array.from(
+        { length: MOST_UPDATES + 2 },
+        (_, at) => `Updates \`p${at}\` from 1 to 2`,
+    );
+    const message = `Bump the x group with ${MOST_UPDATES} updates\n\n${lines.join('\n')}\nUpdates \`p0\` from 1 to 2\n`;
+    expect(bumpsOf(message).leftOut).toBe(2);
+});
+
+test('an entry past the room the text leaves is counted', () => {
+    const names = Array.from({ length: MOST_UPDATES }, (_, at): [string, string] => [
+        `e${at}`,
+        '2',
+    ]);
+    const bumps = bumpsOf(
+        `Bump the x group with 1 update\n\nUpdates \`t\` from 1 to 2\n${blocked(...names)}`,
+    );
+    expect(bumps.leftOut).toBe(1);
+    expect(bumps.updates.at(-1)?.bump.package).toBe(`e${MOST_UPDATES - 2}`);
+});
+
+test("every block of a message is read, and a field before a later block's first entry is none", () => {
+    const bumps = bumpsOf(
+        `Bump the x group with 2 updates\n\n${blocked(['a', '2'])}...\n${blocked(['b', '3'])}...\n---\nupdated-dependencies:\n  dependency-version: 9\n`,
+    );
+    expect(bumps.updates.map(({ bump }) => [bump.package, bump.to])).toEqual([
+        ['a', '2'],
+        ['b', '3'],
+    ]);
+    expect(bumpsComplete(bumps)).toBe(true);
+});
+
+test('a group is complete where it declares no more than it keeps and leaves nothing out', () => {
+    const complete = (count: string): boolean =>
+        bumpsComplete(bumpsOf(`Bump the x group${count}\n\nUpdates \`a\` from 1 to 2\n`));
+    expect(complete(' with 2 updates')).toBe(false);
+    expect(complete(' with 1 update')).toBe(true);
+    expect(complete(' with 0 updates')).toBe(true);
+    expect(complete('')).toBe(true);
+});
+
+test('an update-type names its step only as Dependabot writes it', () => {
+    const step = (kind: string) =>
+        bumpsOf(`Bump the x group with 1 update\n\n${blocked(['a', '2'])}${kind}`).updates.map(
+            (update) => semverStep(update),
+        )[0];
+    expect(step('  update-type: version-update:semver-major\n')).toBe('major');
+    expect(step('  update-type: version-update:semver-minor\n')).toBe('minor');
+    expect(step("  update-type: 'version-update:semver-patch'\n")).toBe('patch');
+    expect(step('  update-type: version-update:semver-Patch\n')).toBeUndefined();
+    expect(step('  update-type: semver-major\n')).toBeUndefined();
+    expect(step('')).toBeUndefined();
 });
 
 test('the text and the block together keep the most updates', () => {
