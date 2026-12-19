@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "host/name/digits-and-hyphens",
+  "input": {
+    "text": "a-1.b2"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/wildcard/taken-before-a-label",
+  "input": {
+    "text": "*.xn--bcher-kva.example",
+    "wildcard": true
+  },
+  "expect": {
+    "ok": true
+  }
+}

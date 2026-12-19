@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/character/underscore-first",
+  "input": {
+    "text": "_dmarc.example"
+  },
+  "expect": {
+    "error": "character",
+    "at": 0
+  }
+}

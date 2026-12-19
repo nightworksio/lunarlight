@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/empty/leading-dot",
+  "input": {
+    "text": ".lead"
+  },
+  "expect": {
+    "error": "empty_label",
+    "at": 0
+  }
+}

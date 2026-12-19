@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "host/number/0x-then-no-hex-digit",
+  "input": {
+    "text": "api.0xg"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -18,6 +18,8 @@
 //! - [`host`], a host name as DNS writes it in ASCII, RFC 1123's grammar
 //!   with the root's dot or a wildcard where a caller's standard takes
 //!   one: the one check of a host's name every component holds a name to.
+//!   Its answers are in `vectors/idna/host/`, for every implementation of
+//!   the grammar that reads them.
 //! - [`punycode`], RFC 3492's encoding, and [`nfc`], Normalization Form C,
 //!   which both read.
 //!

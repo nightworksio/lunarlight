@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/empty/two-dots-at-end",
+  "input": {
+    "text": "trail..",
+    "rooted": true
+  },
+  "expect": {
+    "error": "empty_label",
+    "at": 6
+  }
+}

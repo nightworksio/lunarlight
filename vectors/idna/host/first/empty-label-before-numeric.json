@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/first/empty-label-before-numeric",
+  "input": {
+    "text": "a..1",
+    "rooted": true
+  },
+  "expect": {
+    "error": "empty_label",
+    "at": 2
+  }
+}

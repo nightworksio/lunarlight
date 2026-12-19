@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/hyphen/trailing-inner-label",
+  "input": {
+    "text": "ok.a-.b"
+  },
+  "expect": {
+    "error": "hyphen",
+    "at": 4
+  }
+}

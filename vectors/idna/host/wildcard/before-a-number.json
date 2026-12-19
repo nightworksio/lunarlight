@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/wildcard/before-a-number",
+  "input": {
+    "text": "*.10",
+    "wildcard": true
+  },
+  "expect": {
+    "error": "numeric",
+    "at": 2
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/label/64-bytes",
+  "input": {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "error": "label_too_long",
+    "at": 63
+  }
+}

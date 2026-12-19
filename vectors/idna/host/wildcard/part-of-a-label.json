@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/wildcard/part-of-a-label",
+  "input": {
+    "text": "*a.b",
+    "wildcard": true
+  },
+  "expect": {
+    "error": "character",
+    "at": 0
+  }
+}

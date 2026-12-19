@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/wildcard/before-a-hyphen",
+  "input": {
+    "text": "*.-a",
+    "wildcard": true
+  },
+  "expect": {
+    "error": "hyphen",
+    "at": 2
+  }
+}

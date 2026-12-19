@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/character/underscore",
+  "input": {
+    "text": "a_b.example"
+  },
+  "expect": {
+    "error": "character",
+    "at": 1
+  }
+}

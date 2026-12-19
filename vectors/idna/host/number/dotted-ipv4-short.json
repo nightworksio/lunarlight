@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/number/dotted-ipv4-short",
+  "input": {
+    "text": "1.2.3.4"
+  },
+  "expect": {
+    "error": "numeric",
+    "at": 6
+  }
+}

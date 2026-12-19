@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "host/name/a-label",
+  "input": {
+    "text": "xn--bcher-kva.example"
+  },
+  "expect": {
+    "ok": true
+  }
+}

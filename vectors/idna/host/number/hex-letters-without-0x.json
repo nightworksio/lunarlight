@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "host/number/hex-letters-without-0x",
+  "input": {
+    "text": "api.beef"
+  },
+  "expect": {
+    "ok": true
+  }
+}

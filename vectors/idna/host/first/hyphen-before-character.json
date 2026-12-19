@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/first/hyphen-before-character",
+  "input": {
+    "text": "-a.b_c",
+    "rooted": true
+  },
+  "expect": {
+    "error": "hyphen",
+    "at": 0
+  }
+}

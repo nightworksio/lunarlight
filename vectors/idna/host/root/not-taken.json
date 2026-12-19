@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/root/not-taken",
+  "input": {
+    "text": "api.example."
+  },
+  "expect": {
+    "error": "empty_label",
+    "at": 12
+  }
+}

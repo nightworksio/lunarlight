@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/number/hexadecimal-upper-case",
+  "input": {
+    "text": "api.0X7F"
+  },
+  "expect": {
+    "error": "numeric",
+    "at": 4
+  }
+}

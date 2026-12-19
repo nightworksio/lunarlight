@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "host/name/a-label-upper-case",
+  "input": {
+    "text": "XN--BCHER-KVA.example"
+  },
+  "expect": {
+    "ok": true
+  }
+}

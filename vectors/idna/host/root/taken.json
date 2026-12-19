@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/root/taken",
+  "input": {
+    "text": "api.example.",
+    "rooted": true
+  },
+  "expect": {
+    "ok": true
+  }
+}

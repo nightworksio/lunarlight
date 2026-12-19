@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "host/label/63-bytes",
+  "input": {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "ok": true
+  }
+}

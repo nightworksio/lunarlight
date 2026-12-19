@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/empty/two-dots-inside",
+  "input": {
+    "text": "a..b"
+  },
+  "expect": {
+    "error": "empty_label",
+    "at": 2
+  }
+}

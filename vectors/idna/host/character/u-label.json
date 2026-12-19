@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/character/u-label",
+  "input": {
+    "text": "bücher.example"
+  },
+  "expect": {
+    "error": "character",
+    "at": 1
+  }
+}

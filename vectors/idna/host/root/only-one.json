@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/root/only-one",
+  "input": {
+    "text": "api.example..",
+    "rooted": true
+  },
+  "expect": {
+    "error": "empty_label",
+    "at": 12
+  }
+}

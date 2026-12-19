@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/character/port",
+  "input": {
+    "text": "door:80"
+  },
+  "expect": {
+    "error": "character",
+    "at": 4
+  }
+}

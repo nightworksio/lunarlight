@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/number/two-parts",
+  "input": {
+    "text": "10.1"
+  },
+  "expect": {
+    "error": "numeric",
+    "at": 3
+  }
+}

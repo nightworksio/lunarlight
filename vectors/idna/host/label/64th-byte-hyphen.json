@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/label/64th-byte-hyphen",
+  "input": {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-"
+  },
+  "expect": {
+    "error": "label_too_long",
+    "at": 63
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/hyphen/trailing-last-label",
+  "input": {
+    "text": "api.example-"
+  },
+  "expect": {
+    "error": "hyphen",
+    "at": 11
+  }
+}

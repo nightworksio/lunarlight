@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/empty/text",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "empty",
+    "at": 0
+  }
+}

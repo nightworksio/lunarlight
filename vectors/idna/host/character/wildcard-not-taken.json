@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/character/wildcard-not-taken",
+  "input": {
+    "text": "*.example"
+  },
+  "expect": {
+    "error": "character",
+    "at": 0
+  }
+}

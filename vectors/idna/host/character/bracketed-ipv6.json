@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/character/bracketed-ipv6",
+  "input": {
+    "text": "[::1]"
+  },
+  "expect": {
+    "error": "character",
+    "at": 0
+  }
+}

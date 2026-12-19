@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/first/character-before-numeric",
+  "input": {
+    "text": "a.b_.1",
+    "rooted": true
+  },
+  "expect": {
+    "error": "character",
+    "at": 3
+  }
+}

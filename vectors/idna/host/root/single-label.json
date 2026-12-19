@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/root/single-label",
+  "input": {
+    "text": "localhost.",
+    "rooted": true
+  },
+  "expect": {
+    "ok": true
+  }
+}

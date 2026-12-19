@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/wildcard/and-root",
+  "input": {
+    "text": "*.example.",
+    "rooted": true,
+    "wildcard": true
+  },
+  "expect": {
+    "ok": true
+  }
+}

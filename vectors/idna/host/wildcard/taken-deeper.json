@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/wildcard/taken-deeper",
+  "input": {
+    "text": "*.a.b",
+    "wildcard": true
+  },
+  "expect": {
+    "ok": true
+  }
+}

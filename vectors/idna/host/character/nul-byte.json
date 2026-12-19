@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/character/nul-byte",
+  "input": {
+    "text": "a\u0000b"
+  },
+  "expect": {
+    "error": "character",
+    "at": 1
+  }
+}

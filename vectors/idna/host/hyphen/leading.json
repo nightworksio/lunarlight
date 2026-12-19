@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/hyphen/leading",
+  "input": {
+    "text": "-a"
+  },
+  "expect": {
+    "error": "hyphen",
+    "at": 0
+  }
+}

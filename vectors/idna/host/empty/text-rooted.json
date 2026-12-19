@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/empty/text-rooted",
+  "input": {
+    "text": "",
+    "rooted": true
+  },
+  "expect": {
+    "error": "empty",
+    "at": 0
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "idna",
+  "case": "host/number/one-label",
+  "input": {
+    "text": "123"
+  },
+  "expect": {
+    "error": "numeric",
+    "at": 0
+  }
+}

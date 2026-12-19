@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "host/wildcard/before-empty-label",
+  "input": {
+    "text": "*.",
+    "wildcard": true
+  },
+  "expect": {
+    "error": "empty_label",
+    "at": 2
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "host/number/numeric-inner-label",
+  "input": {
+    "text": "10.example"
+  },
+  "expect": {
+    "ok": true
+  }
+}

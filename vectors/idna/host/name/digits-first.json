@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "host/name/digits-first",
+  "input": {
+    "text": "1.example"
+  },
+  "expect": {
+    "ok": true
+  }
+}
