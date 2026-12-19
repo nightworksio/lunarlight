@@ -1,5 +1,8 @@
 //! A client whose every request and connection has passed the policy.
 
+use std::time::Duration;
+
+use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Request, Response};
 
 use crate::destination::Destination;
@@ -75,16 +78,34 @@ impl<H> Egress<H, NoResolver> {
     }
 }
 
-impl<H: Http, R: Resolver> Egress<H, R> {
-    /// `request`, as the policy lets it be sent.
+impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
+    /// `request`, as the policy lets it be sent, and the part of the
+    /// policy's `connect` its lookup left for its connection.
     ///
     /// Every request passes here, each redirect followed included, so a rule
-    /// held here holds for every hop.
+    /// held here holds for every hop. The lookup is held to `connect`, on
+    /// the resolver's timer, and timed on its clock; the request carries
+    /// what is left as its own `connect`, which a client that opens its own
+    /// connections holds the opening to, so the lookup and the connection
+    /// take no longer than `connect` together, and the answer is not cut
+    /// off by it.
     async fn allowed(&self, request: Request) -> Result<Request, HttpError> {
         let url = request.url.clone();
-        self.judged(request)
-            .await
-            .map_err(|why| HttpError::new(why.unanswered(), &url, why))
+        let began = self.resolver.now();
+        let judged = self.in_time(self.judged(request)).await;
+        let judged = judged.ok_or_else(|| connect::unopened(&url))?;
+        let judged = judged.map_err(|why| HttpError::new(why.unanswered(), &url, why))?;
+        // A clock stepped back reads as no time taken.
+        let took = self.resolver.now().duration_since(began);
+        let took = Duration::try_from(took).unwrap_or_default();
+        let left = self.policy.connect.get().saturating_sub(took);
+        if left.is_zero() {
+            return Err(connect::unopened(&url));
+        }
+        Ok(Request {
+            connect: Some(left),
+            ..judged
+        })
     }
 }
 
@@ -134,7 +155,7 @@ fn anywhere(request: Request) -> Result<Request, Inward> {
     })
 }
 
-impl<H: Http, R: Resolver> Egress<H, R> {
+impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
     /// The answer to `request`, with its redirects followed as the policy
     /// says, or as `origins` say where it is sent with them.
     async fn sent(
@@ -172,7 +193,7 @@ impl<H: Http, R: Resolver> Egress<H, R> {
     }
 }
 
-impl<H: Http, R: Resolver> Http for Egress<H, R> {
+impl<H: Http, R: Resolver + Timer + Clock> Http for Egress<H, R> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         self.sent(request, None).await
     }
@@ -189,7 +210,7 @@ pub struct Following<'a, H, R> {
     origins: &'a Origins,
 }
 
-impl<H: Http, R: Resolver> Http for Following<'_, H, R> {
+impl<H: Http, R: Resolver + Timer + Clock> Http for Following<'_, H, R> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         self.egress.sent(request, Some(self.origins)).await
     }

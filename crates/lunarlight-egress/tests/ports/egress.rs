@@ -1,9 +1,13 @@
 //! What is sent, and where it may lead.
 
+use std::pin::pin;
+use std::task::Poll;
+use std::time::Duration;
+
 use lunarlight_egress::{Egress, Hosts, NoResolver, Outward, Pin, Policy, Unkept};
 use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
+use lunarlight_testkit::{FakeClock, FakeResolver, FakeTimer, ScriptedHttp, answered, poll_once};
 
 use crate::shared::{OUT_V4, OUT_V6, answering, at, get, ip, moved, ok};
 
@@ -15,9 +19,14 @@ fn following(redirects: u8) -> Policy {
 }
 
 /// The `GET` of `url` as the standard policy sends it on: reading what
-/// the policy lets it, since it asks for no ceiling of its own.
+/// the policy lets it, since it asks for no ceiling of its own, and with
+/// the whole of its `connect` left, as a lookup on a clock that stands
+/// still takes none of it.
 fn sent(url: &str) -> Request {
-    get(url).at_most(Policy::BODY)
+    Request {
+        connect: Some(Policy::STANDARD.connect.get()),
+        ..get(url).at_most(Policy::BODY)
+    }
 }
 
 #[test]
@@ -692,4 +701,69 @@ fn a_request_to_the_hosts_own_address_is_refused_unsent_on_every_hop() {
         .unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(http.finish(), Ok(()));
+}
+
+const OUT_THERE: &str = "https://api.out-there/x";
+
+/// A resolver on `clock` that times what it is asked to, and where
+/// `api.out-there` stands for an address once `after` seconds have passed.
+fn looked_up_after(clock: &FakeClock, after: u64) -> FakeResolver {
+    let timer = FakeTimer::new(clock);
+    FakeResolver::default()
+        .late(
+            "api.out-there",
+            [ip(OUT_V4)],
+            Duration::from_secs(after),
+            &timer,
+        )
+        .timing(&timer)
+}
+
+#[test]
+fn a_request_s_connection_is_left_what_its_lookup_did_not_take() {
+    let clock = FakeClock::default();
+    let resolver = looked_up_after(&clock, 6);
+    let http = answering([(OUT_THERE, ok())]);
+    let egress = Egress::new(&http, &resolver, Policy::STANDARD);
+    let mut sending = pin!(egress.send(get(OUT_THERE)));
+    assert!(poll_once(sending.as_mut()).is_pending());
+    clock.advance(Duration::from_secs(6));
+    assert_eq!(poll_once(sending.as_mut()), Poll::Ready(Ok(ok())));
+    assert_eq!(
+        http.sent(),
+        [Request {
+            addresses: Some(vec![ip(OUT_V4)]),
+            connect: Some(Duration::from_secs(4)),
+            ..sent(OUT_THERE)
+        }]
+    );
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn a_lookup_that_takes_the_whole_connect_sends_nothing() {
+    let late = |clock: &FakeClock| looked_up_after(clock, 10);
+    let silent = |clock: &FakeClock| {
+        FakeResolver::default()
+            .silent("api.out-there")
+            .timing(&FakeTimer::new(clock))
+    };
+    for resolver in [late as fn(&FakeClock) -> FakeResolver, silent] {
+        let clock = FakeClock::default();
+        let resolver = resolver(&clock);
+        let http = ScriptedHttp::default();
+        let egress = Egress::new(&http, &resolver, Policy::STANDARD);
+        let mut sending = pin!(egress.send(get(OUT_THERE)));
+        assert!(poll_once(sending.as_mut()).is_pending());
+        clock.advance(Duration::from_secs(9));
+        assert!(poll_once(sending.as_mut()).is_pending());
+        clock.advance(Duration::from_secs(1));
+        let Poll::Ready(Err(passed)) = poll_once(sending.as_mut()) else {
+            panic!("the request is still waiting after the policy's connect");
+        };
+        assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+        assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
+        assert_eq!(http.sent(), Vec::<Request>::new());
+        assert_eq!(http.finish(), Ok(()));
+    }
 }

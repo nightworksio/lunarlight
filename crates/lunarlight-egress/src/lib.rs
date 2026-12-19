@@ -44,7 +44,9 @@
 //!   checks, and every connection it hands out writes no secret before it
 //!   is secured. A dial and a handshake are held to the policy's
 //!   `connect` once, the lookup of the name and the opening together, on
-//!   the resolver's [`Timer`]. [`Egress::dialing`] and [`Egress::opening`]
+//!   the resolver's [`Timer`]; a request's lookup is held to it too, timed
+//!   on the resolver's [`Clock`], and the request carries what is left as
+//!   its own `connect`. [`Egress::dialing`] and [`Egress::opening`]
 //!   are those checks alone, for an application that judges a place before
 //!   it keeps it.
 //! - [`Policy`], what a request may do, with [`Timeout`], how long a
@@ -138,7 +140,7 @@ pub use hosted::{NoResolver, Unkept, counted, held_to_addresses, timer_millis};
 pub use hosts::{Hosts, NotAHost};
 pub use identity::Identity;
 pub use list::EntryFault;
-pub use lunarlight_clock::{NoTimeout, Timeout, Timer};
+pub use lunarlight_clock::{Clock, NoTimeout, Timeout, Timer};
 pub use misread::as_judged;
 pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;

@@ -95,7 +95,7 @@ impl<C, R: Timer> Egress<C, R> {
     /// What `work` came to within the policy's `connect`, on the resolver's
     /// timer, or nothing where the time passed first. The work is asked
     /// first, so work that is done as the time passes is taken.
-    async fn in_time<T>(&self, work: impl Future<Output = T>) -> Option<T> {
+    pub(super) async fn in_time<T>(&self, work: impl Future<Output = T>) -> Option<T> {
         let mut work = pin!(work);
         let mut passed = pin!(self.resolver.sleep(self.policy.connect.get()));
         poll_fn(|context| match work.as_mut().poll(context) {
@@ -107,7 +107,7 @@ impl<C, R: Timer> Egress<C, R> {
 }
 
 /// That a connection to `place` did not open within the policy's `connect`.
-fn unopened(place: &SecretText) -> HttpError {
+pub(super) fn unopened(place: &SecretText) -> HttpError {
     HttpError::new(UnansweredKind::TimedOut, place, Policy::CONNECT_PASSED)
 }
 

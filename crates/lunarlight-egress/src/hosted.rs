@@ -11,7 +11,7 @@ use std::future::{Future, pending, ready};
 use std::net::IpAddr;
 use std::time::Duration;
 
-use lunarlight_clock::{Timeout, Timer};
+use lunarlight_clock::{Clock, Timeout, Timer, Timestamp};
 
 use crate::policy::{Outward, Policy, Proxy, SpecialUse};
 use crate::resolver::{Resolver, Unresolved};
@@ -35,6 +35,14 @@ impl Resolver for NoResolver {
 impl Timer for NoResolver {
     fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
         pending()
+    }
+}
+
+/// A clock that stands still: a lookup that is never made takes no time, so
+/// a request keeps the whole of the policy's `connect`.
+impl Clock for NoResolver {
+    fn now(&self) -> Timestamp {
+        Timestamp::UNIX_EPOCH
     }
 }
 

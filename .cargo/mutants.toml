@@ -78,4 +78,7 @@ exclude_re = [
     # body of `()` does as well, since the handle is its argument: the two
     # are the same code.
     'bindings/c/src/.*\.rs:\d+:\d+: replace lunarlight_\w+_free with \(\)$',
+    # A clock that stands still answers one instant, and the epoch it
+    # stands at is a `Timestamp`'s default: the two are the same clock.
+    'lunarlight-egress/src/hosted\.rs:\d+:\d+: replace <impl Clock for NoResolver>::now -> Timestamp with Default::default\(\)$',
 ]
