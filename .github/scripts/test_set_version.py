@@ -100,7 +100,7 @@ class SetVersion(unittest.TestCase):
         self.assertIn("could not be listed", run.stdout)
 
     def test_a_version_that_is_no_x_y_z_is_refused(self):
-        for version in ["0.1", "v0.1.0", "01.0.0"]:
+        for version in ["0.1", "v0.1.0", "01.0.0", "0.\u0662.0"]:
             with self.subTest(version=version):
                 self.assertEqual(self.set(version).returncode, 2)
 

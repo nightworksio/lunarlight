@@ -25,7 +25,7 @@ import sys
 from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", re.ASCII)
 LISTED = "cargo run --quiet --locked -p lunarlight-arch -- versions"
 # The projects in examples/ are a project's that builds on the kit, not
 # ours, and are released with nothing of ours.
