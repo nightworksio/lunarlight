@@ -197,6 +197,7 @@ final class HttpFieldsAnswersTest extends TestCase
             array_map(static fn(Secret $value): string => $value->expose(), $form->all('tag')),
         );
         self::assertSame([], $form->all('colour'));
+        self::assertSame(['names' => ['tag', 'size', 'tag']], $form->__debugInfo());
     }
 
     public function testAReferenceIsSplitIntoItsFiveParts(): void
