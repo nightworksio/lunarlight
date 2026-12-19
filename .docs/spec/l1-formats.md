@@ -320,14 +320,17 @@ others are in [L1 values](l1.md).
   `None`, as is any that is no bot's or of which nothing is kept; no more
   than `MOST_UPDATES`, 256, are kept.
 - Nothing is left out without saying so, as a rule that judges every
-  package a bot bumps would judge a group by the rest. A sentence of the
-  text whose versions do not read keeps its package with none, where
-  nothing else in the message says it. `Bumps::left_out` counts the
-  block's entries and the text's sentences that name a package `updates`
-  does not hold (no name, one that is no package's, any past
-  `MOST_UPDATES`), and `Bumps::complete` is false where any is or the
-  group's title declares more than are kept, its count held to
-  `u32::MAX`. The TypeScript package carries `readBump`, `readBumps`,
+  package a bot bumps would judge a group by the rest. A title the text
+  does not say is an update of its own, after the text's. A sentence of
+  the text whose versions do not read keeps its package with none, beside
+  anything else that names it. A block no `...` closes ends at the first
+  line that is none of its, which is read as text, and an indented list
+  is read as entries. `Bumps::left_out` counts what names a package
+  `updates` does not hold (no name, one that is no package's, a second
+  name in an entry, a name outside every entry, any past `MOST_UPDATES`),
+  and `Bumps::complete` is false where any is or the group's title
+  declares more updates than there are packages kept, each name once as
+  Dependabot counts them, its count held to `u32::MAX`. The TypeScript package carries `readBump`, `readBumps`,
   `bumpsComplete`, `semverStep`, `BumpPattern` and `bumpSize` and answers
   `vectors/version/bump/`, `message/` and `pattern/`; the rest of the
   crate is Rust's.
