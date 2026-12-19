@@ -122,7 +122,8 @@ missing. So nothing that names a package is passed over:
 
 `leftOut` counts what names a package `updates` does not hold: an entry of
 no name, an entry or a sentence whose name is no package's, a second name
-in one entry, a name outside every entry, and any past `MOST_UPDATES`.
+in one entry, a name outside every entry or every block (after a blank, a
+comment, a tab or a lone `-` ends one early), and any past `MOST_UPDATES`.
 
 ```ts
 import { bumpsComplete, readBumps } from '@nightworksio/lunarlight-version';
@@ -133,5 +134,6 @@ const judged = bumps !== undefined && bumpsComplete(bumps);
 
 `bumpsComplete` is false where anything is left out or the group's title
 declares more updates than there are packages kept, each name once, as
-Dependabot counts them. Ask it before judging a message by
+Dependabot counts them. A name counts once however it is spelled, in any
+case and with `-`, `_` or `.` alike. Ask it before judging a message by
 its updates.

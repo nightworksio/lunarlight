@@ -474,3 +474,61 @@ test("a group's count is held to the packages kept, each name once", () => {
     expect(bumpsComplete(bumpsOf(`Bump the x group with 2 updates\n\n${entries}`))).toBe(false);
     expect(bumpsComplete(bumpsOf(`Bump the x group with 1 update\n\n${entries}`))).toBe(true);
 });
+
+test('a name after a block that ends early is counted', () => {
+    const head =
+        'Bump a from 1.0.0 to 1.0.1\n\nBumps [a](https://x) from 1.0.0 to 1.0.1.\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.0.1\n';
+    for (const tail of [
+        '\n- dependency-name: b\n  update-type: version-update:semver-major\n...\n',
+        '-\n  dependency-name: b\n...\n',
+        '# a comment\n- dependency-name: b\n...\n',
+        '\t- dependency-name: b\n...\n',
+        '  -\tdependency-name: b\n',
+        '\n"dependency-name" : b\n',
+        '\nDependency-Name: b\n',
+    ]) {
+        const bumps = bumpsOf(`${head}${tail}`);
+        expect(
+            bumps.updates.map(({ bump }) => bump.package),
+            tail,
+        ).toEqual(['a']);
+        expect(bumps.leftOut, tail).toBe(1);
+        expect(bumpsComplete(bumps), tail).toBe(false);
+    }
+    for (const tail of ['\nThe dependency-name field.\n', '\ndependency-names: b\n']) {
+        expect(bumpsComplete(bumpsOf(`${head}${tail}`)), tail).toBe(true);
+    }
+});
+
+test('a block opens at a `---` with white space after it', () => {
+    const bumps = bumpsOf(
+        'Bump a from 1.0.0 to 1.0.1\n\nBumps [a](https://x) from 1.0.0 to 1.0.1.\n\n---  \nupdated-dependencies:\n- dependency-name: b\n  dependency-version: 2.0.0\n',
+    );
+    expect(bumps.updates.map(({ bump }) => bump.package)).toEqual(['a', 'b']);
+});
+
+test("spellings of one name count once against a group's count", () => {
+    for (const [text, entry] of [
+        ['Serde', 'serde'],
+        ['Foo_Bar', 'foo-bar'],
+        ['foo..bar', 'FOO-bar'],
+    ] as const) {
+        const bumps = bumpsOf(
+            `Bump the x group with 2 updates\n\nUpdates \`${text}\` from 1 to 2\n${blocked([entry, '3'])}`,
+        );
+        expect(bumps.updates, text).toHaveLength(2);
+        expect(bumpsComplete(bumps), text).toBe(false);
+    }
+});
+
+test("a name's key is read quoted, spaced or in another case", () => {
+    for (const key of ['"dependency-name"', "'dependency-name' ", 'Dependency-Name']) {
+        const bumps = bumpsOf(
+            `Bump the x group with 1 update\n\n---\nupdated-dependencies:\n- ${key}: a\n  dependency-version: 2\n`,
+        );
+        expect(
+            bumps.updates.map(({ bump }) => bump.package),
+            key,
+        ).toEqual(['a']);
+    }
+});

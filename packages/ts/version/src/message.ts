@@ -91,8 +91,34 @@ export type SemverStep = 'major' | 'minor' | 'patch';
 export function bumpsComplete(bumps: Bumps): boolean {
     // Dependabot counts a group's updates by the packages' names, each once however many
     // directories it moves in, so a duplicate cannot stand in for a package that is missing.
-    const packages = new Set(bumps.updates.map(({ bump }) => bump.package));
+    // A name counts once however it is spelled, in any case and with `-`, `_` or `.` alike.
+    const packages = new Set(bumps.updates.map(({ bump }) => folded(bump.package)));
     return bumps.leftOut === 0 && (bumps.declared ?? 0) <= packages.size;
+}
+
+/**
+ * `name` as one name however a registry lets it be spelled: in lower case, and each run of `-`, `_`
+ * and `.` as one `-`, as PyPI reads a name. Two packages that fold alike count once too, which can
+ * only make a message less complete.
+ */
+function folded(name: string): string {
+    return name.toLowerCase().replaceAll(/[-_.]+/g, '-');
+}
+
+/**
+ * Whether `key`, what goes before a field's colon, is `dependency-name` as YAML may write it: quoted,
+ * with white space around it, or in another case. A name is the one field that, missed, hides a
+ * package.
+ */
+function isNameKey(key: string): boolean {
+    const bare = unquoted(trimmedWhite(trimmedWhite(key).replace(/^-+/, '')));
+    return bare.replaceAll(/[A-Z]/g, (letter) => letter.toLowerCase()) === 'dependency-name';
+}
+
+/** Whether `line`, outside a block, is a block's `dependency-name` field, with or without its `-`. */
+function namesAPackage(line: string): boolean {
+    const colon = line.indexOf(':');
+    return colon !== -1 && isNameKey(line.slice(0, colon));
 }
 
 /** The `update-type` the block writes for each step it names. */
@@ -240,7 +266,7 @@ function bodyOf(lines: readonly string[]): Body {
     for (let line = next(); line !== undefined; line = next()) {
         const after = lines[at];
         if (
-            line === '---' &&
+            trimmedWhiteEnd(line) === '---' &&
             after !== undefined &&
             trimmedWhiteEnd(after) === 'updated-dependencies:'
         ) {
@@ -251,6 +277,9 @@ function bodyOf(lines: readonly string[]): Body {
         }
         const said = sentence(line);
         if (said === undefined) {
+            // A block's name outside every block, after a line that ended one early (a blank, a
+            // comment, a tab, a lone `-`), is a package no entry holds.
+            leftOut += namesAPackage(line) ? 1 : 0;
             continue;
         }
         if (said.kind === 'unread') {
@@ -561,7 +590,7 @@ function filled(entry: Entry | undefined, field: string): number {
     }
     const key = field.slice(0, colon);
     const written = unquoted(trimmedWhite(field.slice(colon + 1)));
-    if (entry === undefined || key === 'dependency-name') {
+    if (entry === undefined || isNameKey(key)) {
         return named(entry, key, written);
     }
     if (longerThan(written, MOST_FIELD_BYTES)) {
@@ -592,7 +621,7 @@ function filled(entry: Entry | undefined, field: string): number {
  * entry is counted when it closes.
  */
 function named(entry: Entry | undefined, key: string, written: string): number {
-    if (key !== 'dependency-name') {
+    if (!isNameKey(key)) {
         return 0;
     }
     if (entry === undefined || entry.named) {
