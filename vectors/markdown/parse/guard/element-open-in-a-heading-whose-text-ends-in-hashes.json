@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-open-in-a-heading-whose-text-ends-in-hashes",
+  "input": {
+    "text": "# a <X> # #",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

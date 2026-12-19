@@ -1,0 +1,28 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/lazy-line-after-an-underline-stays-in-the-item",
+  "input": {
+    "text": "- a <Y/>\n  --\nb <X/>\n--",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..23",
+        "  list 0..20",
+        "    listItem 0..20",
+        "      heading 2..13",
+        "        text 2..4",
+        "        mdxJsxTextElement 4..8",
+        "      paragraph 14..20",
+        "        text 14..16",
+        "        mdxJsxTextElement 16..20",
+        "  paragraph 21..23",
+        "    text 21..23"
+      ]
+    }
+  }
+}

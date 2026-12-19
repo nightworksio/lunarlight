@@ -1,8 +1,8 @@
 {
   "component": "markdown",
-  "case": "parse/guard/item-ends-a-fence-open-once-an-underline-is-blank",
+  "case": "parse/guard/item-ends-a-fence-before-a-line-that-could-underline",
   "input": {
-    "text": "<X/>\n\n1. ~~~\n---\n- a",
+    "text": "<X/>\n\n1. ~~~\n-\n- a",
     "syntax": [
       "mdx"
     ]

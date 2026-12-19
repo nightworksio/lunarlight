@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-open-in-a-heading-whose-text-starts-ruled",
+  "input": {
+    "text": "--\n[^a b]: <div>\n--",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

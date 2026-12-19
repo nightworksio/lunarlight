@@ -1,0 +1,27 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/thematic-break-that-could-underline-ends-a-fence-s-item",
+  "input": {
+    "text": "<X/>\n\n1. ~~~\n---\n- a",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..20",
+        "  mdxJsxFlowElement 0..4",
+        "  list 6..12",
+        "    listItem 6..12",
+        "      code 9..12",
+        "  thematicBreak 13..16",
+        "  list 17..20",
+        "    listItem 17..20",
+        "      paragraph 19..20",
+        "        text 19..20"
+      ]
+    }
+  }
+}

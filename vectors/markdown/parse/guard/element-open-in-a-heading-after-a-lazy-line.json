@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-open-in-a-heading-after-a-lazy-line",
+  "input": {
+    "text": "- a <Y/>\n  --\nb <X>\n  --",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

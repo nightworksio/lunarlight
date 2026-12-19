@@ -1,0 +1,23 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-closed-where-an-item-s-heading-closes",
+  "input": {
+    "text": "- # <X/> #\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..11",
+        "  list 0..10",
+        "    listItem 0..10",
+        "      heading 2..10",
+        "        mdxJsxTextElement 4..8"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/empty-heading-in-an-item-after-a-tag-across-lines",
+  "input": {
+    "text": "<a b\n> ~~~\n- #",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

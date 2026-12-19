@@ -1,0 +1,22 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-closed-in-a-heading-whose-text-starts-ruled",
+  "input": {
+    "text": "--\n[^a b]: <div/>\n--",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..20",
+        "  heading 0..20",
+        "    text 0..11",
+        "    mdxJsxTextElement 11..17"
+      ]
+    }
+  }
+}
