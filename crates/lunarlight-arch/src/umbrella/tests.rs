@@ -491,6 +491,23 @@ fn a_binding_carries_a_component_through_a_carrier_it_names() {
     assert_eq!(found(&["dep:x-bind", "x-bind?/b"]), [] as [String; 0]);
     assert_eq!(found(&["x-bind", "x-bind?/b"]), [] as [String; 0]);
     assert_eq!(found(&["x-bind?/b", "x-bind/guard"]), [] as [String; 0]);
+    // A crate that is no carrier is not read through, whatever its feature
+    // turns on.
+    let mut packages = workspace(
+        umbrella(Some(library.clone())),
+        with_part("b-extra", &["b", "x-b/extra"], true),
+    );
+    packages
+        .packages
+        .iter_mut()
+        .find(|package| package.name == "x-tool")
+        .expect("x-tool is in the workspace")
+        .features = features(&[("b", &["dep:x-b"])]);
+    packages.packages.push(over(&["x-tool/b"]));
+    assert_eq!(
+        findings(&TABLE, &packages, &carriers).expect("the library is read"),
+        missing
+    );
     let mut own = over(&["x-bind/b"]);
     own.features
         .insert("b-extra".to_owned(), vec!["x-bind/b-extra".to_owned()]);

@@ -332,6 +332,7 @@ fn a_function_is_named_by_what_it_is_written_in() {
     let text = "\
 fn free() {}
 impl<T: Clone> Wrapper<T> where T: Default { fn new() {} }
+impl Pair<A, B> { fn pair() {} }
 impl fmt::Display for Quoted<'_> { fn fmt(&self) {} }
 trait Shown { fn shown(&self) -> u8 { 1 } fn bare(&self); }
 trait Bounded: Clone { fn bounded(&self) {} }
@@ -351,6 +352,7 @@ fn takes(f: impl Fn() -> u8) {}
         [
             "f.rs:free",
             "f.rs:Wrapper::new",
+            "f.rs:Pair::pair",
             "f.rs:<Quoted as Display>::fmt",
             "f.rs:Shown::shown",
             "f.rs:Bounded::bounded",
