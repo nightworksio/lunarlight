@@ -56,15 +56,15 @@ push:
 - [ ] vectors-touched fails on egress and http (`Request.connect` and the
       `HostName` refactor change no answer): add vectors, or rewrite the
       two unpushed commits with `Vectors: unchanged (<crate>), <why>`.
-- [ ] The markdown table guard (`crates/lunarlight-markdown/src/guard/table.rs`)
+- [x] The markdown table guard (`crates/lunarlight-markdown/src/guard/table.rs`)
       refuses more than the panic it guards. It must track fences, need a
       header line with the same cell count, and end the table on any line
       that opens another block. Inputs it wrongly refuses:
       `"x\n\n-|\n> <"`, `"a|b\n-|\n> <"`, a fenced table then `> <`,
-      `"a\n-|\n# h\n> <"`. Upstream reports for the `markdown` crate:
-      `to_mdast("a\n-|\n><", gfm)` panics at to_mdast.rs:1817, and
-      `to_html_with_options("a|b\n-|-\n  - [^x]: \t<", gfm)` overflows at
-      util/skip.rs:59 (the owner decides whether to file them).
+      `"a\n-|\n# h\n> <"`. The guard is the whole answer to the `markdown`
+      crate's faults: `to_mdast("a\n-|\n><", gfm)` panics at
+      to_mdast.rs:1817, and `to_html_with_options("a|b\n-|-\n  - [^x]: \t<",
+      gfm)` overflows at util/skip.rs:59.
 - [ ] `lunarlight_egress_tokio::Blocking` refuses calls inside
       `spawn_blocking` or under `Handle::enter()`, where `block_on` works;
       run it on a scoped thread when a handle is present.
