@@ -14,6 +14,7 @@ import {
     shapes,
 } from '../src/index.ts';
 import { held } from '../src/json.ts';
+import { Own } from '../src/own.ts';
 import { READINGS, Rules } from '../src/rules.ts';
 import { Spared } from '../src/spared.ts';
 import { joined, known, utf8 } from './texts.ts';
@@ -229,6 +230,22 @@ test('a value is counted as it is read, before an engine is handed it', () => {
         doubled = { one: doubled, two: doubled };
     }
     expect(() => held(doubled, none)).toThrow(TooMany);
+});
+
+test('the engine of its own refuses a value of more than a million values as well', () => {
+    const own = new Own({});
+    expect(
+        own.value(
+            Array.from({ length: 999_999 }, () => 7),
+            new Map(),
+        ),
+    ).toHaveLength(999_999);
+    expect(() =>
+        own.value(
+            Array.from({ length: 1_000_000 }, () => 7),
+            new Map(),
+        ),
+    ).toThrow(TooMany);
 });
 
 test('a value of more than a million values is refused, each place an object is in counted', () => {

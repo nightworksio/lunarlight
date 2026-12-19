@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 
+import { LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
@@ -45,6 +46,12 @@ test('a count is a whole number above 0', () => {
         expect(() => new Learned(1).crowdedPast(count)).toThrow(RangeError);
     }
     expect(() => new Learned(1).crowdedPast(1)).not.toThrow();
+    expect(() => new Learned(0)).toThrow(
+        'the shortest value is a whole number above 0, and 0 is none',
+    );
+    expect(() => new Learned(1).crowdedPast(1.5)).toThrow(
+        'how many are many is a whole number above 0, and 1.5 is none',
+    );
 });
 
 test('rules no redactor is made of are refused when a redactor is asked for', () => {
@@ -59,6 +66,14 @@ test('a time past the last there is holds a value for as long as the process run
     learned.keepUntil(new Secret('another value'), new Date(Number.NaN));
     clock.set(new Date('+100000-01-01T00:00:00Z'));
     expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] [REDACTED]');
+});
+
+test('a time that ends at the last there is holds a value to it, and a clock past it lets go', () => {
+    const clock = new StoppedClock(new Date(LATEST_TIMESTAMP_MILLIS - 1000));
+    const learned = new Learned(8).timed(clock).margin(1);
+    learned.keepUntil(new Secret(SECRET), new Date(LATEST_TIMESTAMP_MILLIS - 1000));
+    clock.set(new Date(LATEST_TIMESTAMP_MILLIS + 1));
+    expect(learned.redactor().text(SECRET)).toBe(SECRET);
 });
 
 test('a time before the first there is holds a value for as long as the process runs', () => {
@@ -185,4 +200,28 @@ test('a learner says how many values are many, before and past them', () => {
     learned.keep(new Secret('a third value'));
     expect(learned.crowded()).toBe(2);
     expect(learned.many()).toBe(1);
+});
+
+test('a gate holds no value whose time is past', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock).margin(0);
+    learned.keepUntil(new Secret(SECRET), new Date('1970-01-01T00:00:00Z'));
+    expect(learned.gate().finds(SECRET)).toBe(true);
+    clock.set(new Date('1970-01-01T00:00:01Z'));
+    expect(learned.gate().finds(SECRET)).toBe(false);
+});
+
+test('crowding is told once each time it becomes so, the values whose time is past let go first', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock).margin(0).crowdedPast(1);
+    const now = new Date('1970-01-01T00:00:00Z');
+    learned.keepUntil(new Secret('a value let go'), now);
+    learned.keep(new Secret('another value'));
+    expect(learned.crowded()).toBe(2);
+    learned.keepUntil(new Secret('a third value'), now);
+    expect(learned.crowded(), 'told once while it stays so').toBeUndefined();
+    clock.set(new Date('1970-01-01T00:00:01Z'));
+    // The two let go leave one, no longer many, and the next makes it so again.
+    learned.keepUntil(new Secret('a fourth value'), new Date('1970-01-02T00:00:00Z'));
+    expect(learned.crowded()).toBe(2);
 });
