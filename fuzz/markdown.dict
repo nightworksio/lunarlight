@@ -72,6 +72,16 @@
 "-|"
 ":-:"
 "[^a b]: "
+# A JSX element open where a heading ends: a heading whose text starts
+# with a line of `-`, a `#` that opens a heading in an item after a tag
+# read across lines, a heading whose text ends in `#`s of its own, and a
+# line read on into an item after its heading's underline.
+"--\x0a[^a b]: <div>\x0a--"
+"<a b\x0a> ~~~\x0a- #"
+"# a <X> # #"
+"- # <X> #"
+" #"
+"- a <Y/>\x0a  --\x0ab <X>\x0a  --"
 # HTML, for `markdown_html`.
 "<p>"
 "<a href=\""
