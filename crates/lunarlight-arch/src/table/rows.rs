@@ -334,6 +334,11 @@ pub(super) const ROWS: &[Component] = &[
     // the key read and its signatures checked through `crypto`, and the
     // challenge drawn through `rand`.
     core("lunarlight-webauthn", Layer::Engines),
+    // A cookie session's core, with no store and no cookie: its id drawn
+    // through `rand` and kept under `crypto`'s SHA-256, its limits counted
+    // by `clock`'s seconds, and the check that a request came from the
+    // application's own pages, its origins read as `http` reads one.
+    core("lunarlight-session", Layer::Engines),
     // Package registries as requests and answers, over `http`'s request
     // and response, `json`'s strict reader, `xml`'s HTML and `version`'s
     // schemes.

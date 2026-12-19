@@ -78,6 +78,7 @@
     "schedule": "Values",
     "schema": "Values",
     "secret": "Base",
+    "session": "Engines",
     "shown": "Base",
     "signature": "Engines",
     "slack": "Base",

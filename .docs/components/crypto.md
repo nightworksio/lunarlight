@@ -161,6 +161,20 @@ See the [crate README](../../crates/lunarlight-webauthn/README.md),
 [TypeScript package](../../packages/ts/webauthn/README.md) and
 [`vectors/webauthn`](../../vectors/webauthn).
 
+## `session`
+
+A cookie session's core, with no store and no cookie: the opaque id a
+browser holds and the SHA-256 the store keeps it under, where a session
+stands against its idle and absolute limits, and the check that a
+request which changes something came from the application's own pages,
+by its `Sec-Fetch-Site` and `Origin` and else its form's token.
+`lunarlight-moth-auth`'s `Sessions` and `Csrf` keep and guard sessions
+through it.
+
+See the [crate README](../../crates/lunarlight-session/README.md),
+[the spec](../spec/l2.md) and
+[`vectors/session`](../../vectors/session).
+
 ## `webpush`
 
 A Web Push message as the whole request a push service takes: the body

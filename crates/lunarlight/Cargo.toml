@@ -105,6 +105,7 @@ engines = [
   "oci",
   "redact",
   "registry",
+  "session",
   "signature",
   "statement",
   "token",
@@ -275,6 +276,7 @@ problem = [
   "lunarlight-schedule?/problem",
   "lunarlight-schema?/problem",
   "lunarlight-signature?/problem",
+  "lunarlight-session?/problem",
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-statement?/problem",
@@ -295,6 +297,7 @@ registry = ["dep:lunarlight-registry"]
 schedule = ["dep:lunarlight-schedule"]
 schema = ["dep:lunarlight-schema"]
 secret = ["dep:lunarlight-secret"]
+session = ["dep:lunarlight-session"]
 shown = ["dep:lunarlight-shown"]
 slack = ["dep:lunarlight-slack"]
 signature = ["dep:lunarlight-signature"]
@@ -395,6 +398,7 @@ lunarlight-registry = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-schema = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
+lunarlight-session = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-signature = { workspace = true, optional = true }
 lunarlight-slack = { workspace = true, optional = true }

@@ -112,6 +112,7 @@ lunarlight-registry = { path = "crates/lunarlight-registry" }
 lunarlight-schedule = { path = "crates/lunarlight-schedule" }
 lunarlight-schema = { path = "crates/lunarlight-schema" }
 lunarlight-secret = { path = "crates/lunarlight-secret" }
+lunarlight-session = { path = "crates/lunarlight-session" }
 lunarlight-shown = { path = "crates/lunarlight-shown" }
 lunarlight-signature = { path = "crates/lunarlight-signature" }
 lunarlight-slack = { path = "crates/lunarlight-slack" }

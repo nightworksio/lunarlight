@@ -74,7 +74,9 @@ the areas.
   messages signed.
 - [`token`](components/crypto.md#token),
   [`webauthn`](components/crypto.md#webauthn),
-  [`webpush`](components/crypto.md#webpush): signed tokens, passkeys, push.
+  [`session`](components/crypto.md#session),
+  [`webpush`](components/crypto.md#webpush): signed tokens, passkeys,
+  sessions, push.
 - [`statement`](components/money.md#statement): bank statements in one
   model.
 - [`messageformat`](components/text.md#messageformat),

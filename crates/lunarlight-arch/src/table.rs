@@ -36,7 +36,7 @@ pub enum Layer {
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
     /// `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`,
-    /// `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld`,
+    /// `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
     /// `aws-lambda`, the adapter of `aws`, and `llm-workers` and `llm-spin`,
     /// the adapters of `llm`. These are the engines, and they answer the
     /// shared vectors.

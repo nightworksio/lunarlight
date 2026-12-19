@@ -1,0 +1,40 @@
+{
+  "ABSOLUTE": 86400,
+  "IDLE": 7200,
+  "ID_BYTES": 32,
+  "KEY_PREFIX": "sha256:",
+  "KINDS": [
+    [
+      "cross_origin",
+      "the request was sent by another site's page",
+      true
+    ],
+    [
+      "form_token",
+      "the request does not carry its session's form token",
+      true
+    ],
+    [
+      "bad_key",
+      "a kept key is not `sha256:` and 64 lowercase hex digits",
+      false
+    ],
+    [
+      "bad_origin",
+      "an origin is no URL of https or http with a host",
+      false
+    ],
+    [
+      "unrandom",
+      "no random bytes could be drawn",
+      false
+    ]
+  ],
+  "SAFE_METHODS": [
+    "GET",
+    "HEAD",
+    "OPTIONS",
+    "TRACE"
+  ],
+  "TOUCH": 60
+}

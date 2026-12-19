@@ -24,6 +24,7 @@ lunarlight-token
 lunarlight-webpush
 lunarlight-ical
 lunarlight-webauthn
+lunarlight-session
 lunarlight-registry
 lunarlight-crawl
 lunarlight-jsonld
