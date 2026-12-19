@@ -381,3 +381,16 @@ fn the_variables_of_a_loop_are_bound_to_nothing() {
         ]
     );
 }
+
+#[test]
+fn a_modifier_something_else_follows_is_no_part_of_the_class_after_it() {
+    // `final;` is wrong, and the class read past it starts at its own
+    // `class`.
+    let facts = read("<?php\nfinal;\nclass G {}");
+    let at: Vec<(usize, usize)> = facts
+        .declarations
+        .iter()
+        .map(|declaration| (declaration.at.start, declaration.at.end))
+        .collect();
+    assert_eq!(at, [(13, 23)]);
+}
