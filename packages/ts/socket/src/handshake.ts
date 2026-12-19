@@ -17,7 +17,7 @@ export const MESSAGE: number = 16 * 1024 * 1024;
  * The headers the protocol writes itself, which no header of the caller's stands in for: one that
  * did would change what is asked for, or answer for the server.
  */
-const OWN = [
+const OWN: ReadonlySet<string> = new Set([
     'host',
     'upgrade',
     'connection',
@@ -25,13 +25,16 @@ const OWN = [
     'sec-websocket-version',
     'sec-websocket-protocol',
     'sec-websocket-extensions',
-];
+]);
 
 /**
  * The method a handshake is asked with (RFC 6455 §4.1). Its header is checked as `http` checks a
  * request's, which takes one.
  */
 const METHOD = 'GET' satisfies 'GET';
+
+/** A text given to a handshake: plain, a secret, or one with secrets in it. */
+export type Given = string | Secret | SecretText;
 
 /** The parts a handshake is made of. @internal */
 export interface Parts {
@@ -66,7 +69,7 @@ export class Handshake {
     readonly #refused: string | undefined;
 
     /** A handshake to `url`, with no headers or sub-protocols, reading messages of up to {@link MESSAGE} bytes. */
-    constructor(url: string | Secret | SecretText, parts?: Parts) {
+    constructor(url: Given, parts?: Parts) {
         const held = parts ?? {
             url: SecretText.of(url),
             headers: [],
@@ -100,7 +103,7 @@ export class Handshake {
      * The same handshake, which also sends the header `name` with `value`. One that cannot be written
      * as one header is not sent, and the handshake says why in {@link Handshake.unsendable}.
      */
-    header(name: string, value: string | Secret | SecretText): Handshake {
+    header(name: string, value: Given): Handshake {
         const text = SecretText.of(value);
         try {
             httpRequest({
@@ -156,7 +159,7 @@ export class Handshake {
      * @throws {NotASocket} where `web` is no `http:` or `https:` URL, or the URL it makes is none a
      *   socket can be opened to
      */
-    atWeb(web: string | Secret | SecretText): Handshake {
+    atWeb(web: Given): Handshake {
         const url = socketOf(SecretText.of(web)) ?? fail('scheme');
         const handshake = this.#with({ url });
         handshake.place();
@@ -189,7 +192,7 @@ export class Handshake {
         if (this.#refused !== undefined) {
             return `a header cannot be sent: ${this.#refused}`;
         }
-        const own = this.headers.find(([name]) => OWN.includes(lower(name)));
+        const own = this.headers.find(([name]) => OWN.has(lower(name)));
         if (own !== undefined) {
             return `the header ${own[0]} is the handshake's own`;
         }

@@ -28,5 +28,5 @@ export {
     sendable,
     unmasked,
 } from './frame.ts';
-export { Handshake, MESSAGE } from './handshake.ts';
+export { type Given, Handshake, MESSAGE } from './handshake.ts';
 export { NotASocket, type NotASocketKind, Place } from './place.ts';

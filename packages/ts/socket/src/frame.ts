@@ -101,9 +101,7 @@ function written(
         return undefined;
     }
     const masked = key === undefined ? 0 : MASKED;
-    // The length in as few bytes as hold it: in the second byte below 126, in two after it up to
-    // 65535, and in eight after it past that.
-    const lengthBytes = length < 126 ? 0 : length <= 0xffff ? 2 : 8;
+    const lengthBytes = lengthBytesOf(length);
     const keyed = key === undefined ? 0 : 4;
     const start = 2 + lengthBytes + keyed;
     const framed = new Uint8Array(start + length);
@@ -166,17 +164,32 @@ export class FrameError extends Error {
 
     /** @internal */
     constructor(kind: FaultKind, why?: string) {
-        super(
-            kind === 'protocol'
-                ? `the other side broke the WebSocket protocol: ${String(why)}`
-                : kind === 'not_text'
-                  ? 'the other side sent text that is not UTF-8'
-                  : 'the other side sent a message longer than is taken',
-        );
+        super(said(kind, why));
         this.kind = kind;
         this.code = CODES[kind];
         this.why = why;
     }
+}
+
+/** What a fault of `kind` says, `why` with it where the protocol is broken. */
+function said(kind: FaultKind, why: string | undefined): string {
+    if (kind === 'protocol') {
+        return `the other side broke the WebSocket protocol: ${String(why)}`;
+    }
+    return kind === 'not_text'
+        ? 'the other side sent text that is not UTF-8'
+        : 'the other side sent a message longer than is taken';
+}
+
+/**
+ * How many bytes after the second a frame's length is written in: as few as hold it, none below
+ * 126, two up to 65535, and eight past that.
+ */
+function lengthBytesOf(length: number): number {
+    if (length < 126) {
+        return 0;
+    }
+    return length <= 0xffff ? 2 : 8;
 }
 
 /** A refusal of a frame that breaks the protocol, for `why`. */
@@ -218,23 +231,48 @@ class Utf8 {
         if (byte < 0x80) {
             return true;
         }
-        // The second byte of a few leads is narrower: none writes a character in more bytes than
-        // it needs, a half of UTF-16's pairs, or one past U+10FFFF.
-        if (byte >= 0xc2 && byte <= 0xdf) {
-            this.#need = 1;
-        } else if (byte >= 0xe0 && byte <= 0xef) {
-            this.#need = 2;
-            this.#low = byte === 0xe0 ? 0xa0 : 0x80;
-            this.#high = byte === 0xed ? 0x9f : 0xbf;
-        } else if (byte >= 0xf0 && byte <= 0xf4) {
-            this.#need = 3;
-            this.#low = byte === 0xf0 ? 0x90 : 0x80;
-            this.#high = byte === 0xf4 ? 0x8f : 0xbf;
-        } else {
+        const begun = lead(byte);
+        if (begun === undefined) {
             return false;
         }
+        this.#need = begun.need;
+        this.#low = begun.low;
+        this.#high = begun.high;
         return true;
     }
+}
+
+/** How many bytes a character a lead begins needs after it, and the range the first of them is in. */
+interface Lead {
+    readonly need: number;
+    readonly low: number;
+    readonly high: number;
+}
+
+/**
+ * What `byte` asks of the bytes after it, as the lead of a character of more than one byte, or
+ * nothing where no character begins with it. The second byte of a few leads is narrower: none writes
+ * a character in more bytes than it needs, a half of UTF-16's pairs, or one past U+10FFFF.
+ */
+function lead(byte: number): Lead | undefined {
+    if (byte >= 0xc2 && byte <= 0xdf) {
+        return { need: 1, low: 0x80, high: 0xbf };
+    }
+    if (byte >= 0xe0 && byte <= 0xef) {
+        return {
+            need: 2,
+            low: byte === 0xe0 ? 0xa0 : 0x80,
+            high: byte === 0xed ? 0x9f : 0xbf,
+        };
+    }
+    if (byte >= 0xf0 && byte <= 0xf4) {
+        return {
+            need: 3,
+            low: byte === 0xf0 ? 0x90 : 0x80,
+            high: byte === 0xf4 ? 0x8f : 0xbf,
+        };
+    }
+    return undefined;
 }
 
 /** A frame whose payload is being read. */
@@ -262,7 +300,7 @@ export class Frames {
     readonly #most: number;
     readonly #fromClient: boolean;
     /** The head being read, how many of its bytes are, and how many it has once its first two are judged. */
-    #head = new Uint8Array(14);
+    readonly #head = new Uint8Array(14);
     #heard = 0;
     #size = 2;
     /** The opcode of the frame whose head is being read, once its first two bytes are judged. */
@@ -277,7 +315,7 @@ export class Frames {
     /** Whether the message going on is text, and nothing where none is going on. */
     #text: boolean | undefined;
     /** What is checked of the text message going on: how far into a character it is. */
-    #checked = new Utf8();
+    readonly #checked = new Utf8();
     /** The payload of the control frame being read. */
     #control: number[] = [];
 
@@ -366,7 +404,10 @@ export class Frames {
     /** How many bytes of the head come before the key: two, and as many of length as its second byte says. */
     #lengthy(): number {
         const code = this.#at(1) & 0x7f;
-        return code === 126 ? 4 : code === 127 ? 10 : 2;
+        if (code === 126) {
+            return 4;
+        }
+        return code === 127 ? 10 : 2;
     }
 
     /** How many bytes of key the head ends with: four where it is a client's, which is masked. */
