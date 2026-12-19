@@ -489,6 +489,8 @@ test('a domain is written as a relying party’s id is', () => {
         'a.123',
         'a.b.123',
         '123',
+        'a.0x7f',
+        'a.0X',
         'A.example',
         'a_b.example',
         'a b.example',

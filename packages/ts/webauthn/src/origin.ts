@@ -5,13 +5,8 @@
 // no browser writes, such as with the port 443 or a path, is one no ceremony ever matches, so it is
 // refused when the relying party is built.
 
+import { isHostName } from '@nightworksio/lunarlight-bytes';
 import { fromBase64url } from '@nightworksio/lunarlight-crypto';
-
-/** The most bytes of a domain name. */
-const MOST_DOMAIN_BYTES = 253;
-
-/** One label of a domain name: lower-case letters, digits and hyphens, not at either end. */
-const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/u;
 
 /**
  * An origin of the web: its scheme, its host, and its port where one is written, which takes all
@@ -23,16 +18,13 @@ const ORIGIN = /^(https?):\/\/([^:]*)(?::([^]*))?/u;
 const ANDROID = 'android:apk-key-hash:';
 
 /**
- * Whether `text` is a domain name as a relying party's id is one: labels of lower-case letters,
- * digits and hyphens, none empty, none starting or ending with a hyphen, and the last not all
- * digits, which would make it an IPv4 address.
+ * Whether `text` is a domain name as a relying party's id is one: a host name by the grammar every
+ * package holds one to, with no root's dot, in lower case. A browser writes a page's host in lower
+ * case, so an id with a capital matches no ceremony; and a name whose last label is a number, such
+ * as `127.0.0.1` or `api.0x7f`, is read by a browser as an address, which no relying party's id is.
  */
 export function isDomain(text: string): boolean {
-    return (
-        text.length <= MOST_DOMAIN_BYTES &&
-        !/^\d*$/u.test(text.slice(text.lastIndexOf('.') + 1)) &&
-        text.split('.').every((label) => LABEL.test(label))
-    );
+    return !/[A-Z]/u.test(text) && isHostName(text);
 }
 
 /**
