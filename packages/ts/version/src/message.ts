@@ -44,8 +44,9 @@ export type Evidence = 'text' | 'metadata' | 'both' | 'text_over_metadata';
 export interface Update {
     /**
      * The package and its versions. Where only the block names the package, `from` is undefined,
-     * and so is `to` where the block says no version that reads: the package is kept rather than left
-     * out, so that a caller judging what moves sees it.
+     * and so is `to` where the block says no version that reads; both are undefined where only a
+     * sentence of the text that does not read names it. The package is kept rather than left out, so
+     * that a caller judging what moves sees it.
      */
     readonly bump: Bump;
     /** The block's `dependency-type`. */
@@ -71,8 +72,8 @@ export interface Bumps {
     readonly updates: readonly Update[];
     /**
      * How many entries of the block and sentences of the text name a package `updates` does not
-     * hold: an entry with no name or one that is no package's, and every one past
-     * {@link MOST_UPDATES}. Each counts once.
+     * hold: an entry with no name, an entry or a sentence whose name is no package's, and every one
+     * past {@link MOST_UPDATES}. Each entry and each line counts once.
      */
     readonly leftOut: number;
 }
@@ -150,8 +151,8 @@ export function readBumps(message: string): Bumps | undefined {
         return undefined;
     }
     const [subject, ...body] = linesOf(message);
-    const { texts, entries, leftOut: unread } = bodyOf(body);
-    let leftOut = unread;
+    const { texts, unread, entries, leftOut: notKept } = bodyOf(body);
+    let leftOut = notKept;
     const read = subjectOf(subject, texts, entries);
     if (read === undefined) {
         return undefined;
@@ -174,6 +175,22 @@ export function readBumps(message: string): Bumps | undefined {
             evidence: 'metadata',
         });
     }
+    for (const named of unread) {
+        if (updates.some((update) => update.bump.package === named)) {
+            continue;
+        }
+        if (updates.length >= MOST_UPDATES) {
+            leftOut += 1;
+            continue;
+        }
+        updates.push({
+            bump: { package: named, from: undefined, to: undefined },
+            dependencyType: undefined,
+            updateType: undefined,
+            group: undefined,
+            evidence: 'text',
+        });
+    }
     // A message of which nothing is kept is none, whatever it leaves out, so that a caller that lets
     // through what it reads lets nothing through it could not read.
     if (updates.length === 0) {
@@ -191,6 +208,8 @@ export function readBumps(message: string): Bumps | undefined {
 interface Body {
     /** The bumps of the text, each once. */
     readonly texts: Bump[];
+    /** The packages of the text's sentences that do not read, each once. */
+    readonly unread: readonly string[];
     /** The entries of every block, in order. */
     readonly entries: Entry[];
     /** The sentences and entries that name a package neither holds. */
@@ -200,6 +219,7 @@ interface Body {
 /** The bumps of the lines after the subject, each once, and the entries of every block. */
 function bodyOf(lines: readonly string[]): Body {
     const texts: Bump[] = [];
+    const unread: string[] = [];
     const entries: Entry[] = [];
     let leftOut = 0;
     let at = 0;
@@ -215,8 +235,16 @@ function bodyOf(lines: readonly string[]): Body {
             leftOut += block(next, entries);
             continue;
         }
-        const bump = sentence(line);
-        if (bump === undefined || texts.some((text) => sameBump(text, bump))) {
+        const said = sentence(line);
+        if (said === undefined) {
+            continue;
+        }
+        if (said.kind === 'unread') {
+            leftOut += unreadKept(said.named, unread);
+            continue;
+        }
+        const { bump } = said;
+        if (texts.some((text) => sameBump(text, bump))) {
             continue;
         }
         if (texts.length < MOST_UPDATES) {
@@ -225,7 +253,23 @@ function bodyOf(lines: readonly string[]): Body {
             leftOut += 1;
         }
     }
-    return { texts, entries, leftOut };
+    return { texts, unread, entries, leftOut };
+}
+
+/**
+ * `named`, the name of a sentence that does not read, put after `unread` where it is a package's,
+ * not there already, and there is room, and the number it leaves out, one or none.
+ */
+function unreadKept(named: string, unread: string[]): number {
+    const usable = namedPackage(named) && !longerThan(named, MOST_FIELD_BYTES);
+    if (usable && unread.includes(named)) {
+        return 0;
+    }
+    if (usable && unread.length < MOST_UPDATES) {
+        unread.push(named);
+        return 0;
+    }
+    return 1;
 }
 
 /** Whether two bumps are the same package between the same versions. */
@@ -325,13 +369,30 @@ function groupOf(rest: string): Subject | undefined {
     return { kind: 'group', group, declared };
 }
 
-/** The update a line of the body says, in a single update's sentence or a group's line. */
-function sentence(line: string): Bump | undefined {
+/** What a line of the body in a sentence's form says. */
+type Said =
+    | { readonly kind: 'read'; readonly bump: Bump }
+    | { readonly kind: 'unread'; readonly named: string };
+
+/**
+ * What a line of the body says in a single update's sentence or a group's line: the update, or the
+ * name of a sentence in that form that does not read, so that its package is not passed over
+ * without a word. `undefined` for a line in neither form.
+ */
+function sentence(line: string): Said | undefined {
     const said = sentenceParts(trimmedWhiteEnd(line));
     if (said === undefined) {
         return undefined;
     }
-    const { named, rest } = said;
+    const bump = moved(said);
+    return bump === undefined ? { kind: 'unread', named: said.named } : { kind: 'read', bump };
+}
+
+/**
+ * The bump of a sentence that names `named` and says `rest` after it, where both read: a package's
+ * name and ` from <from> to <to>` or ` to <to>` within their bytes.
+ */
+function moved({ named, rest }: Named): Bump | undefined {
     if (
         !namedPackage(named) ||
         longerThan(named, MOST_FIELD_BYTES) ||
@@ -369,7 +430,12 @@ interface Named {
  */
 function sentenceParts(trimmed: string): Named | undefined {
     if (starts(trimmed, 'updates `')) {
-        const [named, rest] = cut(trimmed.slice('updates `'.length), '`');
+        const after = trimmed.slice('updates `'.length);
+        // A name no backtick closes is no sentence's.
+        if (!after.includes('`')) {
+            return undefined;
+        }
+        const [named, rest] = cut(after, '`');
         return { named, rest };
     }
     if (!starts(trimmed, 'bumps ') || starts(trimmed, 'bumps the ')) {

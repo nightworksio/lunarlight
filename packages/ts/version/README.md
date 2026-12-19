@@ -111,9 +111,11 @@ other message is `undefined`, so is one longer than `MOST_MESSAGE_BYTES`,
 ## What is left out
 
 A rule that judges every package a bot bumps is wrong where one is
-missing. So `leftOut` counts the block's entries and the text's sentences
-that name a package `updates` does not hold: an entry of no name or one
-that is no package's, and any past `MOST_UPDATES`.
+missing. So a sentence of the text whose versions do not read keeps its
+package with none, and `leftOut` counts the block's entries and the text's
+sentences that name a package `updates` does not hold: an entry of no
+name, an entry or a sentence whose name is no package's, and any past
+`MOST_UPDATES`.
 
 ```ts
 import { bumpsComplete, readBumps } from '@nightworksio/lunarlight-version';

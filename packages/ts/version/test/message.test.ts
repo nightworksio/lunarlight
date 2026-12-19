@@ -113,11 +113,18 @@ test("a body's sentence is read in each form a bot writes it, and refused where 
         'Bumps a',
         'Bumps a from 1 to 2',
         'Updates `a from 1 to 2',
+    ]) {
+        expect(read(short), short).toBeUndefined();
+    }
+    // A sentence in its form whose versions do not read keeps its package, with none.
+    const unread = [{ package: 'a', from: undefined, to: undefined }];
+    for (const short of [
         'Updates `a` from 1',
         'Updates `a` from one to 2',
         'Updates `a` from 1 to two',
+        'Bumps a from 1.',
     ]) {
-        expect(read(short), short).toBeUndefined();
+        expect(read(short), short).toEqual(unread);
     }
 });
 
@@ -178,15 +185,16 @@ function blocked(...entries: readonly (readonly [string, string])[]): string {
 
 test("a sentence's versions are read with no space inside, and what follows its name in two fields' bytes", () => {
     expect(bumped('Updates `a` from   1   to   2')).toEqual([{ package: 'a', from: '1', to: '2' }]);
-    expect(bumped('Updates `a` from 1 2 to 3')).toBeUndefined();
-    expect(bumped('Updates `a` from 1 to 2 3')).toBeUndefined();
-    expect(bumped('Updates `a` from 1.2.3')).toBeUndefined();
-    expect(bumped('Updates `a` at 2')).toBeUndefined();
+    const unread = [{ package: 'a', from: undefined, to: undefined }];
+    expect(bumped('Updates `a` from 1 2 to 3')).toEqual(unread);
+    expect(bumped('Updates `a` from 1 to 2 3')).toEqual(unread);
+    expect(bumped('Updates `a` from 1.2.3')).toEqual(unread);
+    expect(bumped('Updates `a` at 2')).toEqual(unread);
     const to = (bytes: number): string => `2${'x'.repeat(bytes - ' from 1 to 2'.length)}`;
     expect(bumped(`Updates \`a\` from 1 to ${to(MOST_FIELD_BYTES * 2)}`)?.[0]?.to).toBe(
         to(MOST_FIELD_BYTES * 2),
     );
-    expect(bumped(`Updates \`a\` from 1 to ${to(MOST_FIELD_BYTES * 2 + 1)}`)).toBeUndefined();
+    expect(bumped(`Updates \`a\` from 1 to ${to(MOST_FIELD_BYTES * 2 + 1)}`)).toEqual(unread);
 });
 
 test("a `Bumps` sentence is a bot's only where it opens so, names no group and ends in a stop", () => {
@@ -348,4 +356,53 @@ test("a subject is a group's or a list of every package the body names, in its w
     expect(readBumps(`Bump a\n\nUpdates \`a\` from 1 to 2\n`)).toBeUndefined();
     expect(readBumps(`Bump a and b in /\n\n${text}`)?.updates).toHaveLength(2);
     expect(readBumps(`Bump a and b\n\n${text}Updates \`c\` from 1 to 2\n`)).toBeUndefined();
+});
+
+test('a sentence that does not read keeps its package where nothing else says it, or is counted', () => {
+    const text = 'Updates `a` from 1 to 2\n';
+    const read = (line: string): Bumps =>
+        bumpsOf(`Bump the x group with 2 updates\n\n${text}${line}\n`);
+    // Its name is one: the package is kept once, with no version.
+    for (const line of ['Updates `b` from x to y', 'Updates `b` 1 to 2\nUpdates `b` 1 to 2']) {
+        const bumps = read(line);
+        expect(bumps.updates.map(({ bump }) => bump)).toEqual([
+            { package: 'a', from: '1', to: '2' },
+            { package: 'b', from: undefined, to: undefined },
+        ]);
+        expect(bumps.updates[1]?.evidence).toBe('text');
+        expect(bumpsComplete(bumps)).toBe(true);
+    }
+    // A sentence that reads, the block or the title says the package instead.
+    expect(read('Updates `a` from x to y').updates).toHaveLength(1);
+    expect(
+        read(`Updates \`b\` from x to y\n${blocked(['b', '3'])}`).updates.map(
+            ({ bump }) => bump.to,
+        ),
+    ).toEqual(['2', '3']);
+    expect(bumpsOf('Bump a from 1 to 2\n\nBumps a from 1 to next.\n').updates).toHaveLength(1);
+    // Its name is none: each line is counted.
+    for (const line of [
+        'Updates `` from 1 to 2',
+        'Updates `b c` from 1 to 2',
+        'Bumps [b,c](https://x) from 1 to 2.',
+        `Updates \`${'n'.repeat(MOST_FIELD_BYTES + 1)}\` from 1 to 2`,
+    ]) {
+        const bumps = read(line);
+        expect(bumps.updates, line).toHaveLength(1);
+        expect(bumps.leftOut, line).toBe(1);
+    }
+    expect(read('Updates `b c` from 1 to 2\nUpdates `b c` from 1 to 2').leftOut).toBe(2);
+});
+
+test('sentences that do not read are held to the most updates', () => {
+    const lines = Array.from(
+        { length: MOST_UPDATES + 3 },
+        (_, at) => `Updates \`u${at}\` from x to y`,
+    ).join('\n');
+    const alone = bumpsOf(`Bump the x group\n\n${lines}\n`);
+    expect(alone.updates).toHaveLength(MOST_UPDATES);
+    expect(alone.leftOut).toBe(3);
+    const after = bumpsOf(`Bump the x group\n\nUpdates \`t\` from 1 to 2\n${lines}\n`);
+    expect(after.leftOut).toBe(4);
+    expect(after.updates.at(-1)?.bump.package).toBe(`u${MOST_UPDATES - 2}`);
 });
