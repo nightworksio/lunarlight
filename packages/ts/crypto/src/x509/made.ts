@@ -2,7 +2,14 @@
 // by, written in DER and signed through the implementation of the ports a caller hands over, as
 // the Rust crate's `crypto::x509::SelfSigned` makes it, byte for byte.
 
-import { type Bytes, holdsControl, joined, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    type Bytes,
+    holdsControl,
+    hostNameFault,
+    joined,
+    sha256,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import { civil } from '@nightworksio/lunarlight-calendar';
 
 import { CryptoError } from '../agreement.ts';
@@ -39,10 +46,6 @@ export const LAST_SECOND = 253_402_300_799;
 
 /** The most characters of a common name (RFC 5280's `ub-common-name`). */
 export const MOST_COMMON_NAME = 64;
-
-/** The most bytes of a name in DNS, and of one of its labels. */
-const MOST_DNS_BYTES = 253;
-const MOST_LABEL_BYTES = 63;
 
 /** The seconds of a day. */
 const DAY = 86_400;
@@ -157,12 +160,13 @@ export class Named {
     /**
      * The host's name `name`: at most 253 bytes of labels joined by dots, each of one to 63
      * letters, digits and hyphens that neither starts nor ends with a hyphen, the first of them `*`
-     * alone where at least one label follows it. It is kept as it is written. It throws the
-     * {@link MadeError} `name` where it is not one: a name in another script is written as its
-     * A-labels, a name ends without a dot, and an address is {@link Named.address}.
+     * alone where at least one label follows it, and the last of them no number. It is kept as it
+     * is written. It throws the {@link MadeError} `name` where it is not one: a name in another
+     * script is written as its A-labels, a name ends without a dot, and an address is
+     * {@link Named.address}, since a client matches an address only against an address.
      */
     static dns(name: string): Named {
-        if (!hostName(name)) {
+        if (hostNameFault(name, { wildcard: true }) !== undefined) {
             throw new MadeError('name');
         }
         return new Named(write(implicit(2), utf8(name)), name);
@@ -179,27 +183,6 @@ export class Named {
         }
         return new Named(write(implicit(7), octets), undefined);
     }
-}
-
-/** Whether `name` is a host's name as {@link Named.dns} takes it. */
-function hostName(name: string): boolean {
-    if (name.length > MOST_DNS_BYTES) {
-        return false;
-    }
-    const labels = name.split('.');
-    // A wildcard stands for one label, the first, and never for the whole.
-    if (labels[0] === '*') {
-        labels.shift();
-        if (labels.length === 0) {
-            return false;
-        }
-    }
-    // A label starts with a letter or a digit, so an empty name, and an empty label, are none.
-    return labels.every(
-        (label) =>
-            label.length <= MOST_LABEL_BYTES &&
-            /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label),
-    );
 }
 
 /** What a certificate to be made holds, which each of its methods copies with one part changed. */

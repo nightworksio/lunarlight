@@ -194,6 +194,10 @@ test('a name is a host’s name in DNS, a wildcard its first label alone', () =>
         ['a..example', false],
         ['café.example', false],
         ['a_b.example', false],
+        ['1.example', true],
+        ['192.0.2.1', false],
+        ['*.10', false],
+        ['api.0x7f', false],
     ] as const) {
         expect(
             refused(() => Named.dns(name)),
