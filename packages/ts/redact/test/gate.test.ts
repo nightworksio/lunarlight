@@ -4,7 +4,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { Checked, Gate, Leak, MOST_LAYERS, Redactor } from '../src/index.ts';
-import { Layers } from '../src/layers.ts';
+import { Layers, readings } from '../src/layers.ts';
 
 const SECRET = 'hunter2hunter2';
 const gate = new Gate([new Secret(SECRET, 'PASSWORD'), new Secret(' \t')]);
@@ -110,6 +110,12 @@ test('what reads as no escape is the text as it is', () => {
         expect(new Gate([new Secret(secret)]).finds(text), text).toBe(true);
     }
     expect(new Gate([new Secret('\u0000x')]).finds('&#x;x')).toBe(true);
+});
+
+test('a reading is another text than the one read, and never empty', () => {
+    expect(readings('xyz', 100)).toEqual([]);
+    expect(readings('a\\/b', 100)).toEqual(['a/b']);
+    expect(readings('a&amp;b\\/c', 100)).toEqual(['a&amp;b/c', 'a&b\\/c']);
 });
 
 test(`a text is read ${MOST_LAYERS} layers deep and no deeper`, () => {

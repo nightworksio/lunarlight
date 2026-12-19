@@ -60,9 +60,10 @@ type Escaped = readonly [said: string, length: number] | undefined;
 
 /**
  * `text` read in each way a secret may be written in it, where that is another text. A secret is
- * at least `shortest` long.
+ * at least `shortest` long. Its tests read it alone, as no answer of a gate tells a reading the
+ * text already was from one it never made.
  */
-function readings(text: string, shortest: number): string[] {
+export function readings(text: string, shortest: number): string[] {
     const found = new Set([
         decodedBy(text, '\\', escape),
         binary(percentDecode(Uint8Array.from(text, (one) => one.charCodeAt(0)))),
