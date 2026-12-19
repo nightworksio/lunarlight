@@ -461,6 +461,10 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
         .set(&keys(&["a"]), &New::String("a"))
         .expect("it fits");
     assert_eq!(applied(text, &edits), r#"{"a": "a"}"#);
+    let edits = document
+        .set(&keys(&["a"]), &New::String("ab"))
+        .expect("it fits to the byte");
+    assert_eq!(applied(text, &edits), r#"{"a": "ab"}"#);
     let deep = New::Array(vec![New::Array(vec![])]);
     assert_eq!(
         refused(document.set(&keys(&["a"]), &deep)),
