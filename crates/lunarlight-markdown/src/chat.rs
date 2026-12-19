@@ -25,6 +25,11 @@
 //! reads no entity into it, every sigil is broken from what follows by a
 //! zero-width space, and code cannot close its own fence.
 //!
+//! That holds for a profile that describes its target. A caller that
+//! changes how a target's profile writes holds the one it changed to the
+//! target's with [`Profile::held_to`], which refuses a mark, a bullet or
+//! a rule that could write a mention or a link of its own.
+//!
 //! With the `testing` feature, which is off by default, `inert` judges
 //! whether a message a profile wrote is inert, for a caller's tests and
 //! fuzz targets.
@@ -40,12 +45,14 @@ pub(crate) mod escape;
 mod events;
 #[cfg(test)]
 pub(crate) mod examples;
+mod held;
 mod html;
 #[cfg(any(test, feature = "testing"))]
 pub mod inert;
 mod lenient;
 mod profile;
 
+pub use held::Fault;
 pub use lenient::Written;
 /// How a target counts the length of a message, as `lunarlight-lines`
 /// counts a text's, so a caller names it from the crate it configures.

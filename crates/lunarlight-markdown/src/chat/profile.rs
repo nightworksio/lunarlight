@@ -187,7 +187,9 @@ pub(crate) struct Marks<'a> {
 /// and a sigil, such as `@`, is broken from what follows by a
 /// zero-width space. Each of those holds for a profile whose description
 /// matches its target: the marks, the bullet and the symbols are written as
-/// they are given, so they are the caller's to get right.
+/// they are given, never escaped. A profile changed from a target's own is
+/// held to it by [`held_to`](Self::held_to), which refuses any of them
+/// that could write a mention or a link.
 ///
 /// Every part of a profile is borrowed and every setting is a `const fn`,
 /// so a profile known when the program is written is a constant, and one
@@ -479,6 +481,48 @@ impl<'a> Profile<'a> {
     #[must_use]
     pub const fn cuts(&self) -> LastResort {
         self.last
+    }
+
+    /// Whether this profile writes `own`'s markup as safely as `own`
+    /// does: for a caller that starts from a target's own profile and
+    /// changes how it looks, its bullet, its task marks, its rule, its
+    /// headings or its marks.
+    ///
+    /// It holds where the profile escapes text, writes links, shows a
+    /// link's target and writes HTML as `own` does, breaks every sigil
+    /// `own` breaks, keeps every link `own` keeps as a mention as its
+    /// text, and fences no code where `own` fences none, since unfenced
+    /// code is escaped as text is and fenced code is not. Each mark is
+    /// held as well, as it is written unescaped:
+    ///
+    /// - a heading's wrapping mark, the emphasis, the strong and the
+    ///   strike mark are none, `own`'s in that place, or one or two of
+    ///   the same `*`, `_` or `~`;
+    /// - the bullet, a task's marks and the rule are `own`'s in that
+    ///   place, or made of spaces, `-`, `*`, `+`, `_` and characters
+    ///   outside ASCII that show as themselves: no line's end, no other
+    ///   space, no control, nothing unseen or that turns the text's
+    ///   direction, and no full-width or small form of ASCII;
+    /// - no mark that is not `own`'s holds a sigil either profile breaks.
+    ///
+    /// So no mark holds `<`, `>`, `[`, `]`, `(`, `)`, `&`, `:`, `@`, `!`,
+    /// `#`, a backtick, a backslash, or anything else an escape would
+    /// change but the marks a list, a rule or emphasis is written with.
+    ///
+    /// ```
+    /// use lunarlight_markdown::chat::{Escape, Fault, Links, Profile};
+    ///
+    /// let own = Profile::new(Escape::Backslash, Links::Bracketed);
+    /// assert_eq!(own.bullet("* ").rule("* * *").held_to(&own), Ok(()));
+    /// assert_eq!(own.bullet("@everyone ").held_to(&own), Err(Fault::Bullet));
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// The first [`Fault`](super::Fault), in the order they are
+    /// declared, that the profile has.
+    pub fn held_to(&self, own: &Profile) -> Result<(), super::Fault> {
+        super::held::held_to(self, own)
     }
 
     /// `markdown` as one message in this markup.

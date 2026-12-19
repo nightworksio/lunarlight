@@ -69,6 +69,21 @@ impl Explain for Error {
     }
 }
 
+/// A profile held to a target's own and refused: the fault says where it
+/// writes the target's markup otherwise.
+#[cfg(feature = "parse")]
+impl Explain for crate::chat::Fault {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The profile cannot write for that target.",
+            "It writes the target's markup otherwise than the target's own profile does, so a message could hold markup it was not meant to.",
+            "Start from the target's own profile, and change only what it keeps the same.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 #[cfg(feature = "parse")]
 mod tests {
@@ -188,6 +203,18 @@ mod tests {
             assert_eq!(problem.what(), what, "{error}");
             assert_eq!(problem.means(), means, "{error}");
             assert!(problem.todo().starts_with(todo), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_profile_that_is_not_held_says_where_it_writes_otherwise() {
+        for fault in crate::chat::Fault::ALL {
+            let problem = fault.explain(NO_PAGE);
+            assert_eq!(problem.code(), NO_PAGE);
+            assert_eq!(problem.what(), "The profile cannot write for that target.");
+            assert!(problem.means().starts_with("It writes the target's markup"));
+            assert!(problem.todo().starts_with("Start from the target's own"));
+            assert_eq!(problem.detail(), Some(fault.to_string().as_str()));
         }
     }
 
