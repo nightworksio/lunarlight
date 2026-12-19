@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/complete/a-count-past-a-u32-is-held-to-it",
+  "input": {
+    "message": "Bump the x group with 4294967296 updates\n\nUpdates `a` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 4294967295,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": false
+    }
+  }
+}

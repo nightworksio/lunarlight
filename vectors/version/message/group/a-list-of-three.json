@@ -16,7 +16,8 @@
           "dependency_type": null,
           "update_type": null,
           "group": null,
-          "evidence": "text"
+          "evidence": "text",
+          "semver_step": null
         },
         {
           "package": "b",
@@ -25,7 +26,8 @@
           "dependency_type": null,
           "update_type": null,
           "group": null,
-          "evidence": "text"
+          "evidence": "text",
+          "semver_step": null
         },
         {
           "package": "c",
@@ -34,9 +36,12 @@
           "dependency_type": null,
           "update_type": null,
           "group": null,
-          "evidence": "text"
+          "evidence": "text",
+          "semver_step": null
         }
-      ]
+      ],
+      "left_out": 0,
+      "complete": true
     }
   }
 }

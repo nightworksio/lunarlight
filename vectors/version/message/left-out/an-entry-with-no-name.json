@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/left-out/an-entry-with-no-name",
+  "input": {
+    "message": "Bump the x group with 2 updates\n\nUpdates `a` from 1 to 2\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n- dependency-version: 3\n  update-type: version-update:semver-major\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "both",
+          "semver_step": null
+        }
+      ],
+      "left_out": 1,
+      "complete": false
+    }
+  }
+}

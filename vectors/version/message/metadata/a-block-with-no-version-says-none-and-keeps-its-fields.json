@@ -16,9 +16,12 @@
           "dependency_type": "direct:production",
           "update_type": "version-update:semver-patch",
           "group": null,
-          "evidence": "text"
+          "evidence": "text",
+          "semver_step": "patch"
         }
-      ]
+      ],
+      "left_out": 0,
+      "complete": true
     }
   }
 }

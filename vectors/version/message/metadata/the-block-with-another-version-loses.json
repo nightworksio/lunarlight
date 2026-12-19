@@ -16,9 +16,12 @@
           "dependency_type": null,
           "update_type": "version-update:semver-major",
           "group": null,
-          "evidence": "text_over_metadata"
+          "evidence": "text_over_metadata",
+          "semver_step": "major"
         }
-      ]
+      ],
+      "left_out": 0,
+      "complete": true
     }
   }
 }

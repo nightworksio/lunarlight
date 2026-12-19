@@ -16,7 +16,8 @@
           "dependency_type": "agrees",
           "update_type": null,
           "group": null,
-          "evidence": "both"
+          "evidence": "both",
+          "semver_step": null
         },
         {
           "package": "serde",
@@ -25,9 +26,22 @@
           "dependency_type": "other",
           "update_type": null,
           "group": null,
-          "evidence": "metadata"
+          "evidence": "metadata",
+          "semver_step": null
+        },
+        {
+          "package": "serde",
+          "from": null,
+          "to": null,
+          "dependency_type": "none",
+          "update_type": null,
+          "group": null,
+          "evidence": "metadata",
+          "semver_step": null
         }
-      ]
+      ],
+      "left_out": 0,
+      "complete": true
     }
   }
 }

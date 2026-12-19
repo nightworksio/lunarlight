@@ -16,7 +16,8 @@
           "dependency_type": null,
           "update_type": null,
           "group": null,
-          "evidence": "both"
+          "evidence": "both",
+          "semver_step": null
         },
         {
           "package": "b",
@@ -25,9 +26,12 @@
           "dependency_type": "indirect",
           "update_type": null,
           "group": null,
-          "evidence": "metadata"
+          "evidence": "metadata",
+          "semver_step": null
         }
-      ]
+      ],
+      "left_out": 0,
+      "complete": true
     }
   }
 }

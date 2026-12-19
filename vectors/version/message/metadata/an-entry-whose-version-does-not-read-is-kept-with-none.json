@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/metadata/an-entry-whose-version-does-not-read-is-kept-with-none",
+  "input": {
+    "message": "Bump the x group with 2 updates\n\nUpdates `a` from 1 to 2\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n- dependency-name: b\n  dependency-version: next\n  update-type: version-update:semver-major\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "both",
+          "semver_step": null
+        },
+        {
+          "package": "b",
+          "from": null,
+          "to": null,
+          "dependency_type": null,
+          "update_type": "version-update:semver-major",
+          "group": null,
+          "evidence": "metadata",
+          "semver_step": "major"
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

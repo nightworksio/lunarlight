@@ -16,7 +16,8 @@
           "dependency_type": "direct:production",
           "update_type": "version-update:semver-patch",
           "group": "cargo",
-          "evidence": "both"
+          "evidence": "both",
+          "semver_step": "patch"
         },
         {
           "package": "tokio",
@@ -25,9 +26,12 @@
           "dependency_type": "direct:production",
           "update_type": "version-update:semver-minor",
           "group": "cargo",
-          "evidence": "both"
+          "evidence": "both",
+          "semver_step": "minor"
         }
-      ]
+      ],
+      "left_out": 0,
+      "complete": true
     }
   }
 }
