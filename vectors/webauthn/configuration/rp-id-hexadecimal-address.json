@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/rp-id-hexadecimal-address",
+  "input": {
+    "configuration": "{\"id\":\"example.0x7f\",\"name\":\"Example\",\"origins\":[\"https://example.org\"]}"
+  },
+  "expect": {
+    "error": "rp_id"
+  }
+}
