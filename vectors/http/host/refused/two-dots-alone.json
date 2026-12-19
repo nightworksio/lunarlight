@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/two-dots-alone",
+  "input": {
+    "name": ".."
+  },
+  "expect": {
+    "ok": {
+      "kind": "empty_label",
+      "at": 0
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/label-too-long-last-and-rooted",
+  "input": {
+    "name": "a.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb."
+  },
+  "expect": {
+    "ok": {
+      "kind": "label_too_long",
+      "at": 65
+    }
+  }
+}

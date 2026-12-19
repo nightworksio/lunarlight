@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/numeric-hex-rooted",
+  "input": {
+    "name": "a.0x1F."
+  },
+  "expect": {
+    "ok": {
+      "kind": "numeric",
+      "at": 2
+    }
+  }
+}
