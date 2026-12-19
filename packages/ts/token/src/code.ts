@@ -4,7 +4,7 @@
 import { type Random, hex, longerThan, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
 import type { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { hmac } from '@nightworksio/lunarlight-crypto-rustcrypto';
-import { Secret, inspectedAs, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
+import { Secret, inspectedAs, inspectedAsRedacted, same } from '@nightworksio/lunarlight-secret';
 
 import { FEWEST_DIGITS, MOST_DIGITS, MOST_SUBJECT_BYTES } from './bounds.ts';
 import { TokenError } from './error.ts';
@@ -101,7 +101,7 @@ export class KeptCode {
 
     /** Whether the two are the same kept code, compared in constant time. */
     equals(other: KeptCode): boolean {
-        return new Secret(this.#hex).sameAs(new Secret(other.#hex));
+        return same(utf8(this.#hex), utf8(other.#hex));
     }
 
     /** `hmac-sha256:` and the hex digits. */
