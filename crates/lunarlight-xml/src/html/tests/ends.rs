@@ -169,6 +169,11 @@ fn a_list_item_ends_at_the_next() {
         steps("<li><ul></li></ul>"),
         ["<<li>", "<<ul>", "x</li>", "></ul>", ">@18", "eof"]
     );
+    // Past any other element WHATWG calls special, it closes the item.
+    assert_eq!(
+        steps("<li><div></li>"),
+        ["<<li>", "<<div>", ">@9", "></li>", "eof"]
+    );
     let terms = "<dl><dt>a<dd>b<dt>c<dd>d</dl>";
     assert_eq!(outer_of(terms, "dt", 0), "<dt>a");
     assert_eq!(outer_of(terms, "dd", 0), "<dd>b");
