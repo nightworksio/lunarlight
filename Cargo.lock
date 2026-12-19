@@ -2729,6 +2729,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-session",
  "lunarlight-store",
  "lunarlight-testkit",
  "lunarlight-token",

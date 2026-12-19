@@ -7,8 +7,8 @@ and passkeys.
 
 | Part | What it is | Built on |
 |---|---|---|
-| `Sessions` | a session in a `__Host-session` cookie, kept in the store under the SHA-256 of its id | `store`, `http` |
-| `Csrf` | a request that changes something comes from your own pages | `http` |
+| `Sessions` | a session in a `__Host-session` cookie, kept in the store under the SHA-256 of its id | `session`, `store`, `http` |
+| `Csrf` | a request that changes something comes from your own pages | `session`, `http` |
 | `Bearers` | bearer tokens made for a purpose under your keys, checked without the store | `token` |
 | `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `webhook`'s ID tokens |
 | `Passkeys` | registration and sign-in by passkey | `webauthn` |

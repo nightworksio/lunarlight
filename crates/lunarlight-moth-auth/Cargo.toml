@@ -45,6 +45,9 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # Every credential held so that nothing prints it.
 lunarlight-secret.workspace = true
+# A session's id drawn, how long it is kept unused and at all, and the
+# check that a request came from the application's own pages.
+lunarlight-session.workspace = true
 # The key-value store sessions and sign-ins are kept in.
 lunarlight-store.workspace = true
 # Bearer tokens, read under the application's keys, and the random tokens

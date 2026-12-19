@@ -17,11 +17,11 @@ use std::sync::Arc;
 
 use http::header::{CONTENT_TYPE, ORIGIN};
 use http::{HeaderMap, HeaderName, Method};
-use lunarlight_http::base::origin_of;
 use lunarlight_http::form::{Form, Limits as FormLimits};
 use lunarlight_http::percent::decode_text;
 use lunarlight_moth::{Extract, Holds, Incoming};
 use lunarlight_secret::Secret;
+use lunarlight_session::{Carried, CrossSite, Sent};
 
 use crate::refused::AuthRefusal;
 use crate::session::{Admitted, Session};
@@ -41,12 +41,12 @@ const FETCH_SITE: &str = "sec-fetch-site";
 /// The media type of a form a browser posts.
 const FORM: &str = "application/x-www-form-urlencoded";
 
-/// The check against requests sent by another site: the origins the
-/// application's pages are served from, and where a synchronizer token is
-/// carried.
+/// The check against requests sent by another site: `session`'s
+/// [`CrossSite`] over the origins the application's pages are served from,
+/// and where a synchronizer token is carried.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Csrf {
-    origins: Arc<[String]>,
+    site: CrossSite,
     field: String,
     header: HeaderName,
 }
@@ -62,16 +62,11 @@ impl Csrf {
     /// [`AuthRefusal::Setting`] where one of `origins` is no URL of
     /// `https` or `http` with a host, which no browser's `Origin` names.
     pub fn new<'o>(origins: impl IntoIterator<Item = &'o str>) -> Result<Self, AuthRefusal> {
-        let origins = origins
-            .into_iter()
-            .map(|origin| {
-                origin_of(origin).ok_or(AuthRefusal::Setting {
-                    what: "trusted origin",
-                })
-            })
-            .collect::<Result<Vec<String>, AuthRefusal>>()?;
+        let site = CrossSite::new(origins).map_err(|_| AuthRefusal::Setting {
+            what: "trusted origin",
+        })?;
         Ok(Self {
-            origins: origins.into(),
+            site,
             field: CSRF_FIELD.to_owned(),
             header: HeaderName::from_static(CSRF_HEADER),
         })
@@ -128,18 +123,14 @@ impl Csrf {
         body: &[u8],
         session: Option<&Session>,
     ) -> Result<(), AuthRefusal> {
-        if method.is_safe() {
-            return Ok(());
-        }
-        let site = one(headers, &HeaderName::from_static(FETCH_SITE));
-        if matches!(site, One::Text("same-origin" | "none")) {
-            return Ok(());
-        }
-        match one(headers, &ORIGIN) {
-            One::Text(origin) if self.trusts(origin) => return Ok(()),
-            One::Text(_) | One::Many | One::Unreadable => return Err(AuthRefusal::CrossOrigin),
-            One::Absent if !matches!(site, One::Absent) => return Err(AuthRefusal::CrossOrigin),
-            One::Absent => {}
+        let site = carried(headers, &HeaderName::from_static(FETCH_SITE));
+        match self
+            .site
+            .sent(method.as_str(), site, carried(headers, &ORIGIN))
+        {
+            Sent::Own => return Ok(()),
+            Sent::Elsewhere => return Err(AuthRefusal::CrossOrigin),
+            Sent::Unsaid => {}
         }
         let Some(session) = session else {
             return Ok(());
@@ -149,16 +140,12 @@ impl Csrf {
             One::Absent if is_form(headers) => field(body, &self.field),
             One::Absent | One::Many | One::Unreadable => None,
         };
-        match presented {
-            Some(token) if token == *session.csrf() => Ok(()),
-            _ => Err(AuthRefusal::CsrfToken),
+        let presented = presented.as_ref().map(|token| token.expose().as_str());
+        if lunarlight_session::Form::new(session.csrf(), presented).holds() {
+            Ok(())
+        } else {
+            Err(AuthRefusal::CsrfToken)
         }
-    }
-
-    /// Whether `origin`, as a browser's `Origin` writes it, is one of the
-    /// application's.
-    fn trusts(&self, origin: &str) -> bool {
-        origin_of(origin).is_some_and(|origin| self.origins.contains(&origin))
     }
 }
 
@@ -181,6 +168,16 @@ fn one<'h>(headers: &'h HeaderMap, name: &HeaderName) -> One<'h> {
         (None, _) => One::Absent,
         (Some(_), Some(_)) => One::Many,
         (Some(value), None) => value.to_str().map_or(One::Unreadable, One::Text),
+    }
+}
+
+/// What `headers` carry of `name`, as the cross-site check reads it.
+fn carried<'h>(headers: &'h HeaderMap, name: &HeaderName) -> Carried<'h> {
+    match one(headers, name) {
+        One::Absent => Carried::Absent,
+        One::Text(text) => Carried::One(text),
+        One::Unreadable => Carried::Unread,
+        One::Many => Carried::Many,
     }
 }
 

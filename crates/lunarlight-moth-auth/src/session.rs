@@ -20,14 +20,14 @@ use std::time::Duration;
 
 use http::request::Parts;
 use http::{Extensions, HeaderMap};
-use lunarlight_clock::{Clock, whole_second, whole_seconds};
+use lunarlight_clock::{Clock, whole_second};
 use lunarlight_http::SetCookie;
 use lunarlight_json::New;
 use lunarlight_moth::{Extract, Incoming, Response};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
+use lunarlight_session::{Limits, SessionId, Standing};
 use lunarlight_store::Kv;
-use lunarlight_token::Token;
 
 use crate::cookie::{self, Jar, Presented};
 use crate::kept::{self, Place, Record};
@@ -39,18 +39,7 @@ use crate::refused::{AuthRefusal, stored};
 /// it in the browser in its place.
 pub const SESSION_COOKIE: &str = "__Host-session";
 
-/// How long a session is kept unused unless the application says.
-pub const IDLE: Duration = Duration::from_hours(2);
-
-/// How long a session is kept from its sign-in, however much it is used,
-/// unless the application says.
-pub const ABSOLUTE: Duration = Duration::from_hours(24);
-
-/// How often, at most, a session's last use is written: every request
-/// that writes it is a write to the store, and a minute's error is nothing
-/// to an idle time of hours. A session idle for less is written at half of
-/// it.
-const TOUCH: Duration = Duration::from_secs(60);
+pub use lunarlight_session::{ABSOLUTE, IDLE};
 
 /// What setting a refusal of a session's names.
 const WHAT: &str = "session's cookie";
@@ -59,12 +48,12 @@ const WHAT: &str = "session's cookie";
 const UNADMITTED: &str = "admission of sessions";
 
 /// How sessions are kept: the cookie that names one, how long one lasts
-/// unused and at all, and where in the store.
+/// unused and at all, as `session`'s [`Limits`] judge it, and where in the
+/// store.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sessions {
     jar: Jar,
-    idle: Duration,
-    absolute: Duration,
+    limits: Limits,
     place: Place,
 }
 
@@ -82,8 +71,7 @@ impl Sessions {
     pub fn new() -> Self {
         Self {
             jar: Jar::fixed(SESSION_COOKIE),
-            idle: IDLE,
-            absolute: ABSOLUTE,
+            limits: Limits::new(),
             place: Place::new(crate::PREFIX, "session"),
         }
     }
@@ -118,7 +106,7 @@ impl Sessions {
     /// ended when it is next presented.
     #[must_use]
     pub const fn idle(mut self, idle: Duration) -> Self {
-        self.idle = idle;
+        self.limits = self.limits.idle(idle);
         self
     }
 
@@ -126,7 +114,7 @@ impl Sessions {
     /// they are used, and the cookie kept by the browser as long.
     #[must_use]
     pub const fn absolute(mut self, absolute: Duration) -> Self {
-        self.absolute = absolute;
+        self.limits = self.limits.absolute(absolute);
         self
     }
 
@@ -220,16 +208,17 @@ impl Sessions {
             return Err(AuthRefusal::NoSession);
         };
         let now = whole_second(clock.now());
-        if now >= found.created.saturating_add(whole_seconds(self.absolute)) {
+        let standing = self.limits.standing(found.created, found.seen, now);
+        if !standing.holds() {
             kept::remove(kv, &key).await?;
-            return Err(AuthRefusal::SessionExpired);
-        }
-        if now >= found.seen.saturating_add(whole_seconds(self.idle)) {
-            kept::remove(kv, &key).await?;
-            return Err(AuthRefusal::SessionIdle);
+            return Err(if standing == Standing::Expired {
+                AuthRefusal::SessionExpired
+            } else {
+                AuthRefusal::SessionIdle
+            });
         }
         let mut session = found.into_session(key);
-        if now.saturating_sub(session.seen) >= whole_seconds(self.touch()) {
+        if standing == Standing::Touch {
             let touched = Kept::of(&session, now).written();
             // A write lost to a request that wrote the session first loses
             // nothing: that one wrote it as used as late.
@@ -338,8 +327,8 @@ impl Sessions {
         K: Kv + ?Sized,
         R: Random + ?Sized,
     {
-        let id = Token::random(random).map_err(|_| AuthRefusal::Unrandom)?;
-        let csrf = Token::random(random).map_err(|_| AuthRefusal::Unrandom)?;
+        let id = SessionId::draw(random).map_err(|_| AuthRefusal::Unrandom)?;
+        let csrf = SessionId::draw(random).map_err(|_| AuthRefusal::Unrandom)?;
         let session = Session {
             key: self.place.key(id.expose()),
             subject: subject.to_owned(),
@@ -348,20 +337,10 @@ impl Sessions {
             seen: now,
         };
         kept::put(kv, &session.key, Kept::of(&session, now).written()).await?;
-        let (value, lasting) = (Secret::new(id.expose().to_owned()), self.left(created, now));
+        let value = Secret::new(id.expose().to_owned());
+        let lasting = self.limits.left(created, now);
         let cookie = self.jar.issued(value, lasting, WHAT)?;
         Ok(Started { session, cookie })
-    }
-
-    /// How long a session begun at `created` is kept from `now`, at most.
-    fn left(&self, created: i64, now: i64) -> Duration {
-        let end = created.saturating_add(whole_seconds(self.absolute));
-        Duration::from_secs(u64::try_from(end.saturating_sub(now)).unwrap_or_default())
-    }
-
-    /// How long a session goes unused before its use is written again.
-    fn touch(&self) -> Duration {
-        TOUCH.min(self.idle.checked_div(2).unwrap_or_default())
     }
 }
 

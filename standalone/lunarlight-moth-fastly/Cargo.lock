@@ -741,6 +741,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-session",
  "lunarlight-store",
  "lunarlight-token",
  "lunarlight-webauthn",
@@ -861,6 +862,18 @@ dependencies = [
  "lunarlight-port",
  "serde",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-session"
+version = "0.0.0"
+dependencies = [
+ "base16ct",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-secret",
 ]
 
 [[package]]
