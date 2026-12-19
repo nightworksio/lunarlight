@@ -1,0 +1,46 @@
+{
+  "component": "chat",
+  "case": "post/discord/profile-marks-and-fences",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "post": {
+      "title": "Notes",
+      "markdown": "# Notes\n\n*a* **b** ~~c~~\n\n```rust\nlet a = 1;\n```"
+    },
+    "profile": {
+      "emphasis": "_",
+      "strong": "__",
+      "strike": "~",
+      "fences": "bare"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "embeds": [
+              {
+                "description": "# Notes\n\n_a_ __b__ ~c~\n\n```\nlet a = 1;\n```",
+                "title": "Notes"
+              }
+            ]
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true"
+        }
+      ],
+      "title": "Notes"
+    }
+  }
+}

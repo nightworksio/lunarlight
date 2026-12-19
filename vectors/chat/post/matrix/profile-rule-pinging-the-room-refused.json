@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "post/matrix/profile-rule-pinging-the-room-refused",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "post": {
+      "title": "Notes",
+      "markdown": "- one\n- [x] done\n- [ ] to do\n\n---\n\nend",
+      "key": "k-1"
+    },
+    "profile": {
+      "rule": "@room"
+    }
+  },
+  "expect": {
+    "error": "bad_profile"
+  }
+}

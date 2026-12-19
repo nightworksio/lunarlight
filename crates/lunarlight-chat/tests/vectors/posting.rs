@@ -8,19 +8,21 @@
 //! answer says why as `literal`, the Markdown refusal's name.
 //!
 //! A case may have `profile`, the post cut with `Target::cut_with`: the
-//! vendor's own profile, `{ "bullet", "tasks", "rule", "escape", "links",
-//! "html", "sigils" }`, with each that is given set. `tasks` is `{ "done",
-//! "todo" }`; `escape`, `backslash`, `entities` or `neutral`, and `links`,
-//! `bracketed`, `piped`, `spelled` or `shown`, start the profile from
-//! `Profile::new` with the vendor's other one of the two; `html` writes
-//! HTML beside the body; `sigils` are the only ones broken.
+//! vendor's own profile, `{ "bullet", "tasks", "rule", "emphasis",
+//! "strong", "strike", "fences", "escape", "links", "html", "sigils" }`,
+//! with each that is given set. `tasks` is `{ "done", "todo" }`; `fences`
+//! is `none`, `bare` or `labelled`; `escape`, `backslash`, `entities` or
+//! `neutral`, and `links`, `bracketed`, `piped`, `spelled` or `shown`,
+//! start the profile from `Profile::new` with the vendor's other one of
+//! the two; `html` writes HTML beside the body; `sigils` are the only ones
+//! broken.
 //!
 //! No call is answered here yet: [`call`] answers none, and a call this
 //! module answers has its `input` and what it expects written here.
 
 use lunarlight_chat::{Error, Posted, Thread, Vendor};
 use lunarlight_http::IdempotencyKey;
-use lunarlight_markdown::chat::{Escape, Links, Profile};
+use lunarlight_markdown::chat::{Escape, Fences, Links, Profile};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -46,6 +48,10 @@ struct Styled {
     bullet: Option<String>,
     tasks: Option<Tasks>,
     rule: Option<String>,
+    emphasis: Option<String>,
+    strong: Option<String>,
+    strike: Option<String>,
+    fences: Option<Fencing>,
     escape: Option<Escaping>,
     links: Option<Linking>,
     #[serde(default)]
@@ -59,6 +65,14 @@ struct Styled {
 struct Tasks {
     done: String,
     todo: String,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Fencing {
+    None,
+    Bare,
+    Labelled,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -106,6 +120,22 @@ impl Styled {
         }
         if let Some(rule) = &self.rule {
             profile = profile.rule(rule);
+        }
+        if let Some(mark) = &self.emphasis {
+            profile = profile.emphasis(mark);
+        }
+        if let Some(mark) = &self.strong {
+            profile = profile.strong(mark);
+        }
+        if let Some(mark) = &self.strike {
+            profile = profile.strike(mark);
+        }
+        if let Some(fences) = self.fences {
+            profile = profile.fences(match fences {
+                Fencing::None => Fences::None,
+                Fencing::Bare => Fences::Bare,
+                Fencing::Labelled => Fences::Labelled,
+            });
         }
         if self.html {
             profile = profile.html();

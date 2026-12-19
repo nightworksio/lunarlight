@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/teams/profile-fenced-code-refused",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://example.webhook.office.com/workflows/abc"
+    },
+    "post": {
+      "title": "Notes",
+      "markdown": "`[a](https://evil.example)`"
+    },
+    "profile": {
+      "fences": "bare"
+    }
+  },
+  "expect": {
+    "error": "bad_profile"
+  }
+}

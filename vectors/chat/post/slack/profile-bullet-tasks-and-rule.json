@@ -13,8 +13,8 @@
     "profile": {
       "bullet": "* ",
       "tasks": {
-        "done": "[x]",
-        "todo": "[ ]"
+        "done": "✅",
+        "todo": "⬜"
       },
       "rule": "----"
     }
@@ -35,13 +35,13 @@
               },
               {
                 "text": {
-                  "text": "* one\n* [x] done\n* [ ] to do\n\n----\n\nend",
+                  "text": "* one\n* ✅ done\n* ⬜ to do\n\n----\n\nend",
                   "type": "mrkdwn"
                 },
                 "type": "section"
               }
             ],
-            "text": "Notes\n\n* one\n* [x] done\n* [ ] to do\n\n----\n\nend",
+            "text": "Notes\n\n* one\n* ✅ done\n* ⬜ to do\n\n----\n\nend",
             "unfurl_links": false,
             "unfurl_media": false
           },
