@@ -36,12 +36,17 @@
 //! comma, as a title's is. The block is read as the few lines of YAML
 //! Dependabot writes, never as YAML: no anchors, no nesting, nothing to run
 //! away with. Every block a message holds is read, as a squashed commit
-//! may hold more than one.
+//! may hold more than one, its list at the line's start or indented, and
+//! a block no `...` closes ends at the first line that is none of its,
+//! which is read as text.
 //!
 //! The subject must be a dependency bot's too, so that a person's commit
 //! that happens to hold a line like these is none: a title [`Bump::read`]
 //! reads, a group's title, or a list of the packages the body names
-//! (`Bump a and b`). Anything else is `None`, never an error.
+//! (`Bump a and b`). Anything else is `None`, never an error. A title
+//! [`Bump::read`] reads is an update of its own, after the text's, unless
+//! the text says the same move: a title's major is not judged by a body's
+//! patch of the same package, nor by another package alone.
 //!
 //! A message is read only up to [`MOST_MESSAGE_BYTES`], and no more than
 //! [`MOST_UPDATES`] packages are kept.
@@ -54,13 +59,17 @@
 //! nothing is left out without saying so. An entry of the block whose
 //! version does not read, or that says none, is kept with no version it
 //! goes to, as its kind of update may still be known. So is a line of the
-//! text in a sentence's form whose versions do not read, where neither
-//! the text nor the block says the package otherwise. What cannot be kept,
-//! an entry or a sentence whose name is no package's and anything past
-//! [`MOST_UPDATES`], is counted in [`Bumps::left_out`], and
+//! text in a sentence's form whose versions do not read, beside anything
+//! else that names its package, as it may move it in another directory.
+//! What cannot be kept, an entry or a sentence whose name is no package's,
+//! a second name in one entry, a name outside every entry and anything
+//! past [`MOST_UPDATES`], is counted in [`Bumps::left_out`], and
 //! [`Bumps::complete`] is false where anything is left out or the group's
-//! title declares more updates than are kept. A caller that lets through
-//! what it judges asks [`Bumps::complete`] first.
+//! title declares more updates than there are packages kept. A caller that
+//! lets through what it judges asks [`Bumps::complete`] first.
+
+use std::collections::BTreeSet;
+use std::iter::Peekable;
 
 use crate::title::{find, named_package, opened, starts, version};
 use crate::{Bump, Step};
@@ -87,8 +96,7 @@ pub enum Evidence {
     /// The text names it, and the metadata block says no version of it:
     /// the block does not name it, is not there, or names it without a
     /// version that reads as one, and then the block's other fields stand.
-    /// Where the text's only sentence of it does not read, it says no
-    /// version either.
+    /// Where its sentence does not read, it says no version either.
     Text,
     /// The metadata block names it and the text does not: no version it
     /// goes from, and none it goes to where the block says none that reads.
@@ -119,7 +127,7 @@ pub struct Update {
     /// The package and its versions, as [`Bump`] holds them. Where only
     /// the metadata block names the package, `from` is `None`, and so is
     /// `to` where the block says no version that reads; both are `None`
-    /// where only a sentence of the text that does not read names it. The
+    /// for a sentence of the text that does not read. The
     /// package is kept rather than left out, so that a caller judging what
     /// moves sees it, and refuses a move whose size it cannot tell.
     pub bump: Bump,
@@ -170,14 +178,17 @@ pub struct Bumps {
     /// held to `u32::MAX`: a message cut short, or past [`MOST_UPDATES`],
     /// holds fewer, which [`Bumps::complete`] tells.
     pub declared: Option<u32>,
-    /// The packages, in the order the text names them, then those only the
-    /// metadata block names. A package may be missing from it: ask
+    /// The packages, in the order the text names them, then the title's
+    /// where the text does not say it, those only the metadata block names,
+    /// and those of the text's sentences that do not read. A package may
+    /// be missing from it: ask
     /// [`Bumps::complete`] before judging the message by it.
     pub updates: Vec<Update>,
     /// How many entries of the metadata block and sentences of the text
     /// name a package that `updates` does not hold: an entry with no name,
     /// an entry or a sentence whose name is no package's (empty, two words,
-    /// a comma, past [`MOST_FIELD_BYTES`]), and every entry or sentence past
+    /// a comma, past [`MOST_FIELD_BYTES`]), a second name in one entry, a
+    /// name outside every entry, and every entry, sentence or title past
     /// [`MOST_UPDATES`]. Each entry and each line counts once, so a
     /// package two of them name counts twice.
     pub left_out: usize,
@@ -191,6 +202,9 @@ struct Entry {
     dependency_type: Option<String>,
     update_type: Option<String>,
     group: Option<String>,
+    /// Whether a `dependency-name` field has been read, so that a second
+    /// one is counted rather than taken for the first.
+    named: bool,
     used: bool,
 }
 
@@ -265,10 +279,17 @@ impl Bumps {
             Subject::Group(group, declared) => (None, Some(group), declared),
             Subject::List => (None, None, None),
         };
+        // The title is an update of its own unless the text says the same
+        // move: a title that names another package, or the same one to
+        // another version, is not passed over for the body's milder one.
         if let Some(bump) = subject
-            && texts.is_empty()
+            && !texts.iter().any(|text| said_by(&bump, text))
         {
-            texts.push(bump);
+            if texts.len() < MOST_UPDATES {
+                texts.push(bump);
+            } else {
+                left_out = left_out.saturating_add(1);
+            }
         }
         let mut updates: Vec<Update> = texts
             .into_iter()
@@ -291,10 +312,9 @@ impl Bumps {
                 evidence: Evidence::Metadata,
             });
         }
+        // A sentence that does not read is kept beside what else names its
+        // package, as it may be the same package in another directory.
         for named in unread {
-            if updates.iter().any(|update| update.bump.package == named) {
-                continue;
-            }
             if updates.len() >= MOST_UPDATES {
                 left_out = left_out.saturating_add(1);
                 continue;
@@ -324,7 +344,11 @@ impl Bumps {
 
     /// Whether `updates` holds every package the message names: nothing is
     /// [`left_out`](Self::left_out), and the group's title declares no more
-    /// updates than are kept. A message a bot cut short, a block a person
+    /// updates than there are packages kept. Dependabot counts a group's
+    /// updates by the packages' names, each once however many directories
+    /// it moves in, so the count is held to the names, not to `updates`,
+    /// where a package in two directories is two: a duplicate cannot stand
+    /// in for a package that is missing. A message a bot cut short, a block a person
     /// edited and a group past [`MOST_UPDATES`] are not complete, and a
     /// caller that judges every package a message bumps refuses one that is
     /// not, rather than judge it by the packages it could read.
@@ -334,11 +358,25 @@ impl Bumps {
     /// [`Update::evidence`] tells.
     #[must_use]
     pub fn complete(&self) -> bool {
+        let packages: BTreeSet<&str> = self
+            .updates
+            .iter()
+            .map(|update| update.bump.package.as_str())
+            .collect();
         self.left_out == 0
             && self.declared.is_none_or(|declared| {
-                usize::try_from(declared).is_ok_and(|declared| declared <= self.updates.len())
+                usize::try_from(declared).is_ok_and(|declared| declared <= packages.len())
             })
     }
+}
+
+/// Whether `text`, a bump the body says, says the move of `title`, the
+/// subject's: the same package to the same version, from the same one
+/// where both say where from.
+fn said_by(title: &Bump, text: &Bump) -> bool {
+    text.package == title.package
+        && text.to == title.to
+        && (title.from.is_none() || text.from.is_none() || text.from == title.from)
 }
 
 /// `bump` with what the block says of it, taking the block's entry for the
@@ -493,34 +531,60 @@ fn moved(named: &str, rest: &str) -> Option<Bump> {
 
 /// The entries of a metadata block, up to its closing `...` line or the
 /// first line that is none of its, put after `entries`, and how many it
-/// leaves out: those whose name is no package's, and those past
-/// [`MOST_UPDATES`]. An entry past the bound is read to its end all the
-/// same, so that it is counted and the block's lines are not read as text.
-fn block<'a>(lines: &mut impl Iterator<Item = &'a str>, entries: &mut Vec<Entry>) -> usize {
+/// leaves out: those whose name is no package's, those past
+/// [`MOST_UPDATES`], a second name in one entry, and a name outside every
+/// entry. An entry starts at `- `, at the line's start or indented, as YAML
+/// writes a list either way. The line that ends the block, but for `...`,
+/// is left to be read as text. An entry past the bound is read to its end
+/// all the same, so that it is counted and the block's lines are not read
+/// as text.
+fn block<'a, I: Iterator<Item = &'a str>>(
+    lines: &mut Peekable<I>,
+    entries: &mut Vec<Entry>,
+) -> usize {
     let mut left_out: usize = 0;
     let mut open: Option<Entry> = None;
-    for line in lines {
-        let (starts_one, field) = match line.strip_prefix("- ") {
+    while let Some(line) = lines
+        .next_if(|line| line.starts_with("- ") || line.starts_with(' ') || line.trim_end() == "...")
+    {
+        if line.trim_end() == "..." {
+            break;
+        }
+        let trimmed = line.trim_start();
+        let (starts_one, field) = match trimmed.strip_prefix("- ") {
             Some(field) => (true, field),
-            None if line.starts_with(' ') => (false, line.trim_start()),
-            None => break,
+            None => (false, trimmed),
         };
         if starts_one {
             left_out = left_out.saturating_add(closed(open.replace(Entry::default()), entries));
         }
-        let Some(entry) = open.as_mut() else {
-            break;
-        };
         let Some((key, value)) = field.split_once(':') else {
             continue;
         };
         let value = unquoted(value.trim());
+        let Some(entry) = open.as_mut() else {
+            // A name outside every entry is a package no entry holds.
+            left_out = left_out.saturating_add(usize::from(key == "dependency-name"));
+            continue;
+        };
+        if key == "dependency-name" {
+            if entry.named {
+                left_out = left_out.saturating_add(1);
+            } else {
+                entry.named = true;
+                // A name past the bytes is kept as none, so that the entry
+                // is counted when it closes.
+                if value.len() <= MOST_FIELD_BYTES {
+                    value.clone_into(&mut entry.name);
+                }
+            }
+            continue;
+        }
         if value.len() > MOST_FIELD_BYTES {
             continue;
         }
         let value = Some(value.to_owned()).filter(|value| !value.is_empty());
         match key {
-            "dependency-name" => entry.name = value.unwrap_or_default(),
             "dependency-version" => entry.version = value,
             "dependency-type" => entry.dependency_type = value,
             "update-type" => entry.update_type = value,

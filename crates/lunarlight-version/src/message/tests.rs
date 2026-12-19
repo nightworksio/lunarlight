@@ -189,12 +189,84 @@ fn a_title_alone_is_a_single_update() {
 }
 
 #[test]
-fn a_requirement_is_read_from_the_resolved_version() {
+fn a_requirement_is_read_from_the_resolved_version_and_the_title() {
+    // The title's requirement is no version the body says, so it is kept
+    // beside the version the body resolves it to.
     let message = "Update rubocop requirement from ~> 0.80 to ~> 0.81\n\nUpdates the requirements on [rubocop](https://x) to permit the latest version.\nUpdates `rubocop` to 0.81.0\n";
     assert_eq!(
         packages(&read(message)),
-        [("rubocop", None, "0.81.0", "text")]
+        [
+            ("rubocop", None, "0.81.0", "text"),
+            ("rubocop", Some("~> 0.80"), "~> 0.81", "text")
+        ]
     );
+}
+
+/// A title the body does not say is an update of its own, so that a
+/// title's major is never judged by the body's patch or by another
+/// package alone.
+#[test]
+fn a_title_the_text_does_not_say_is_kept_beside_it() {
+    let title = "Bump a from 1.0.0 to 2.0.0\n\n";
+    for (body, expected) in [
+        (
+            "Bumps [b](https://x) from 1.0.0 to 1.0.1.\n",
+            vec![
+                ("b", Some("1.0.0"), "1.0.1", "text"),
+                ("a", Some("1.0.0"), "2.0.0", "text"),
+            ],
+        ),
+        (
+            "Bumps [a](https://x) from 1.0.0 to 1.0.1.\n",
+            vec![
+                ("a", Some("1.0.0"), "1.0.1", "text"),
+                ("a", Some("1.0.0"), "2.0.0", "text"),
+            ],
+        ),
+        (
+            "Bumps [a](https://x) from 0.9.0 to 2.0.0.\n",
+            vec![
+                ("a", Some("0.9.0"), "2.0.0", "text"),
+                ("a", Some("1.0.0"), "2.0.0", "text"),
+            ],
+        ),
+        // The body that says the title's move, or says it with no version
+        // it goes from, is the title's.
+        (
+            "Bumps [a](https://x) from 1.0.0 to 2.0.0.\n",
+            vec![("a", Some("1.0.0"), "2.0.0", "text")],
+        ),
+        ("Updates `a` to 2.0.0\n", vec![("a", None, "2.0.0", "text")]),
+    ] {
+        let bumps = read(&format!("{title}{body}"));
+        assert_eq!(packages(&bumps), expected, "{body}");
+        assert!(bumps.complete(), "{body}");
+    }
+    // A title with no version it goes from is said by a body that agrees on
+    // where it goes.
+    let message = "Update dependency a to v2.0.0\n\nBumps [a](https://x) from 1.0.0 to 2.0.0.\n";
+    assert_eq!(
+        packages(&read(message)),
+        [("a", Some("1.0.0"), "2.0.0", "text")]
+    );
+    // The block's entry goes to the body's update first, and the title's
+    // takes what is left.
+    let message = "Bump a from 1.0.0 to 2.0.0\n\nBumps [a](https://x) from 1.0.0 to 1.0.1.\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.0.1\n...\n";
+    assert_eq!(
+        packages(&read(message)),
+        [
+            ("a", Some("1.0.0"), "1.0.1", "both"),
+            ("a", Some("1.0.0"), "2.0.0", "text")
+        ]
+    );
+    // Past the most updates, the title is counted.
+    let mut many = String::new();
+    for index in 0..MOST_UPDATES {
+        writeln!(many, "Updates `p{index}` from 1 to 2").unwrap();
+    }
+    let bumps = read(&format!("{title}{many}"));
+    assert_eq!(bumps.updates.len(), MOST_UPDATES);
+    assert_eq!(bumps.left_out, 1);
 }
 
 #[test]
@@ -599,22 +671,35 @@ fn a_sentence_that_does_not_read_keeps_its_package_or_is_counted() {
     }
 }
 
-/// A package a sentence that does not read names is kept only where no
-/// other part of the message says it: a sentence that reads, the block, or
-/// the title.
+/// A package a sentence that does not read names is kept beside what else
+/// names it, a sentence that reads, the block, or the title, as it may be
+/// the same package in another directory.
 #[test]
-fn a_sentence_that_does_not_read_gives_way_to_what_says_its_package() {
-    let message =
-        "Bump the x group with 1 update\n\nUpdates `a` from x to y\nUpdates `a` from 1 to 2\n";
-    assert_eq!(packages(&read(message)), [("a", Some("1"), "2", "text")]);
+fn a_sentence_that_does_not_read_is_kept_beside_what_says_its_package() {
+    let message = "Bump the x group with 1 update\n\nUpdates `a` from 1.0.0 to 1.0.1\nUpdates `a` from main to next\n";
+    let bumps = read(message);
+    assert_eq!(
+        packages(&bumps),
+        [
+            ("a", Some("1.0.0"), "1.0.1", "text"),
+            ("a", None, "-", "text")
+        ]
+    );
+    assert!(bumps.complete());
     let message = grouped(
         1,
         "Updates `a` from x to y\n",
         "- dependency-name: a\n  dependency-version: 2\n",
     );
-    assert_eq!(packages(&read(&message)), [("a", None, "2", "metadata")]);
+    assert_eq!(
+        packages(&read(&message)),
+        [("a", None, "2", "metadata"), ("a", None, "-", "text")]
+    );
     let message = "Bump a from 1 to 2\n\nBumps [a](https://x) from 1 to next.\n";
-    assert_eq!(packages(&read(message)), [("a", Some("1"), "2", "text")]);
+    assert_eq!(
+        packages(&read(message)),
+        [("a", Some("1"), "2", "text"), ("a", None, "-", "text")]
+    );
     // Repeated, it is kept once.
     let message = "Bump the x group\n\nUpdates `b` 1 to 2\nUpdates `b` 1 to 2\n";
     assert_eq!(packages(&read(message)), [("b", None, "-", "text")]);
@@ -636,4 +721,101 @@ fn sentences_that_do_not_read_are_held_to_the_most_updates() {
     assert_eq!(bumps.updates.len(), MOST_UPDATES);
     assert_eq!(bumps.left_out, 4);
     assert_eq!(bumps.updates[MOST_UPDATES - 1].bump.package, "u254");
+}
+
+/// A block that no `...` closes ends at the first line that is none of
+/// its, which is read as the text, so that a sentence after it is not lost.
+#[test]
+fn the_line_that_ends_a_block_is_read_as_text() {
+    let message = "Bump the x group with 2 updates\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\nBumps [b](https://x) from 1.0.0 to 2.0.0.\n";
+    let bumps = read(message);
+    assert_eq!(
+        packages(&bumps),
+        [
+            ("b", Some("1.0.0"), "2.0.0", "text"),
+            ("a", None, "2", "metadata")
+        ]
+    );
+    assert!(bumps.complete());
+    // A block that runs into another is two blocks.
+    let message = "Bump the x group with 2 updates\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n---\nupdated-dependencies:\n- dependency-name: b\n  dependency-version: 3\n";
+    assert_eq!(
+        packages(&read(message)),
+        [("a", None, "2", "metadata"), ("b", None, "3", "metadata")]
+    );
+    // Its `...` is its own, and not read again.
+    let message = "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n...  \nUpdates `b` from 1 to 2\n";
+    assert_eq!(read(message).updates.len(), 2);
+}
+
+/// YAML writes a list indented as well as at the line's start, and the
+/// block is read either way.
+#[test]
+fn an_indented_list_is_read_as_entries() {
+    let message = "Bump the x group with 2 updates\n\n---\nupdated-dependencies:\n  - dependency-name: a\n    dependency-version: 2.0.0\n    update-type: version-update:semver-major\n  - dependency-name: b\n    dependency-version: 3\n...\n";
+    let bumps = read(message);
+    assert_eq!(
+        packages(&bumps),
+        [
+            ("a", None, "2.0.0", "metadata"),
+            ("b", None, "3", "metadata")
+        ]
+    );
+    assert_eq!(bumps.updates[0].semver_step(), Some(Step::Major));
+    assert!(bumps.complete());
+}
+
+/// A second name in one entry, or a name before every entry, is a package
+/// no entry holds, and is counted.
+#[test]
+fn a_name_no_entry_holds_is_counted() {
+    let long = "n".repeat(MOST_FIELD_BYTES + 1);
+    for (entries, kept) in [
+        (
+            "- dependency-name: a\n  dependency-name: b\n  dependency-version: 2\n".to_owned(),
+            vec![("a", None, "2", "metadata")],
+        ),
+        (
+            format!("- dependency-name: a\n  dependency-name: {long}\n  dependency-version: 2\n"),
+            vec![("a", None, "2", "metadata")],
+        ),
+        (
+            "  dependency-name: b\n- dependency-name: a\n  dependency-version: 2\n".to_owned(),
+            vec![("a", None, "2", "metadata")],
+        ),
+    ] {
+        let bumps = read(&grouped(1, "", &entries));
+        assert_eq!(packages(&bumps), kept, "{entries}");
+        assert_eq!(bumps.left_out, 1, "{entries}");
+        assert!(!bumps.complete(), "{entries}");
+    }
+    // A first name past the bytes leaves its entry out, once.
+    let bumps = read(&grouped(
+        1,
+        "Updates `a` from 1 to 2\n",
+        &format!("- dependency-name: {long}\n  dependency-version: 2\n"),
+    ));
+    assert_eq!(bumps.left_out, 1);
+    // A field before every entry that is no name says nothing.
+    let bumps = read(&grouped(
+        1,
+        "",
+        "  dependency-version: 9\n- dependency-name: a\n  dependency-version: 2\n",
+    ));
+    assert_eq!(bumps.left_out, 0);
+}
+
+/// Dependabot counts a group's updates by the packages' names, so a
+/// package in two directories is one of them, and two updates of one
+/// package do not make up for another that is missing.
+#[test]
+fn a_group_s_count_is_held_to_the_packages_kept() {
+    let block = "- dependency-name: a\n  dependency-version: 2\n- dependency-name: a\n  dependency-version: 2\n";
+    let bumps = read(&grouped(2, "", block));
+    assert_eq!(bumps.updates.len(), 2);
+    assert!(!bumps.complete());
+    let bumps = read(&grouped(1, "", block));
+    assert!(bumps.complete());
+    let message = "Bump the x group across 2 directories with 2 updates\n\nUpdates `a` from 1 to 2\nUpdates `a` from 3 to 4\nUpdates `b` from 1 to 2\n";
+    assert!(read(message).complete());
 }
