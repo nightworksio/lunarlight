@@ -7,36 +7,20 @@
 //! matches, so it is refused when the relying party is built.
 
 use lunarlight_crypto::decode_base64url;
-
-/// The most bytes of a domain name.
-const MOST_DOMAIN_BYTES: usize = 253;
-
-/// The most bytes of one label of a domain name.
-const MOST_LABEL_BYTES: usize = 63;
+use lunarlight_idna::host::is_host_name;
 
 /// What an Android app's origin starts with: the SHA-256 of its signing
 /// certificate follows, in base64url.
 const ANDROID: &str = "android:apk-key-hash:";
 
-/// Whether `text` is a domain name as a relying party's id is one: labels
-/// of lower-case letters, digits and hyphens, none empty, none starting or
-/// ending with a hyphen, and the last not all digits, which would make it
-/// an IPv4 address.
+/// Whether `text` is a domain name as a relying party's id is one: a host
+/// name as `lunarlight_idna::host` reads one, with no root's dot, in lower
+/// case. A browser writes a page's host in lower case, so an id with a
+/// capital matches no ceremony; and a name whose last label is a number,
+/// such as `127.0.0.1` or `api.0x7f`, is read by a browser as an address,
+/// which no relying party's id is.
 pub(crate) fn is_domain(text: &str) -> bool {
-    let mut labels = text.split('.');
-    let lettered = labels
-        .next_back()
-        .is_some_and(|last| !last.bytes().all(|byte| byte.is_ascii_digit()));
-    lettered
-        && text.len() <= MOST_DOMAIN_BYTES
-        && text.split('.').all(|label| {
-            (1..=MOST_LABEL_BYTES).contains(&label.len())
-                && !label.starts_with('-')
-                && !label.ends_with('-')
-                && label
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-        })
+    !text.bytes().any(|byte| byte.is_ascii_uppercase()) && is_host_name(text)
 }
 
 /// Whether `text` is an origin as a browser writes one: `https://` and a

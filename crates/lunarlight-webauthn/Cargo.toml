@@ -33,6 +33,9 @@ lunarlight-cbor.workspace = true
 lunarlight-crypto.workspace = true
 # An AAGUID written as the text of a UUID, and read back.
 lunarlight-http.workspace = true
+# The grammar a relying party's id is held to, which every component holds a
+# host's name to.
+lunarlight-idna.workspace = true
 # The settings and formats found again by the names they are written as.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

@@ -1357,6 +1357,7 @@ dependencies = [
  "lunarlight-cbor",
  "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-idna",
  "lunarlight-named",
  "lunarlight-rand",
  "serde_json",

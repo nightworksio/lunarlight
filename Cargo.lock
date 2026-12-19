@@ -3544,6 +3544,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-http",
+ "lunarlight-idna",
  "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-rand",

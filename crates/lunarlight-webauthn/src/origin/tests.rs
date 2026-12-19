@@ -31,6 +31,8 @@ fn a_domain_is_lower_case_labels_and_not_an_address() {
         "exa_mple.org",
         "127.0.0.1",
         "example.123",
+        "example.0x7f",
+        "example.0X",
         &"a".repeat(64),
         &format!("{longest}a"),
     ] {
