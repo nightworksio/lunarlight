@@ -108,10 +108,21 @@ fn cookie() -> Value {
 }
 
 /// A host name's bounds and its kinds of fault.
+///
+/// The faults are idna's, which may gain one, so they are listed here as
+/// http reads names and not matched on: a fault of a rule http does not
+/// ask for is no kind of http's.
 fn host() -> Value {
-    let kinds =
-        every!(HostFault: Empty, TooLong, EmptyLabel, LabelTooLong, Character, Hyphen, Numeric)
-            .map(HostFault::kind);
+    let kinds = [
+        HostFault::Empty,
+        HostFault::TooLong,
+        HostFault::EmptyLabel,
+        HostFault::LabelTooLong,
+        HostFault::Character,
+        HostFault::Hyphen,
+        HostFault::Numeric,
+    ]
+    .map(HostFault::kind);
     json!({
         "KINDS": kinds,
         "MOST_BYTES": host::MOST_BYTES,
