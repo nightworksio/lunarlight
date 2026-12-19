@@ -146,10 +146,7 @@ pub(crate) fn held_to(profile: &Profile, own: &Profile) -> Result<(), Fault> {
             own.fences != Fences::None || profile.fences == Fences::None,
             Fault::Fences,
         ),
-        (
-            marks.emphatic(wrapping(profile.heading), wrapping(own.heading)),
-            Fault::Heading,
-        ),
+        (marks.heading(profile.heading, own.heading), Fault::Heading),
         (
             marks.emphatic(profile.marks.emphasis, own.marks.emphasis),
             Fault::Emphasis,
@@ -175,19 +172,29 @@ pub(crate) fn held_to(profile: &Profile, own: &Profile) -> Result<(), Fault> {
     }
 }
 
-/// The mark `heading` is wrapped in, where it is wrapped in one.
-const fn wrapping(heading: Heading<'_>) -> Option<&str> {
-    match heading {
-        Heading::Wrapped(mark) => Some(mark),
-        Heading::Bare | Heading::Hashes(_) => None,
-    }
-}
-
 /// How a mark is judged: by what it is made of, and by the sigils it may
 /// not hold.
 struct Marks<'s>(&'s [char]);
 
 impl Marks<'_> {
+    /// Whether `heading` is held: bare, wrapped in a mark held as
+    /// [`emphatic`](Self::emphatic) holds it, or of hashes where `own`
+    /// writes hashes as deep, or of none at all. A target that reads no
+    /// headings shows the hashes as they are, where a `#` may start a tag
+    /// or a channel's name, so they are written only where `own` writes
+    /// them.
+    fn heading(&self, heading: Heading, own: Heading) -> bool {
+        match (heading, own) {
+            (Heading::Bare, _) => true,
+            (Heading::Wrapped(mark), Heading::Wrapped(own)) => self.emphatic(Some(mark), Some(own)),
+            (Heading::Wrapped(mark), Heading::Bare | Heading::Hashes(_)) => {
+                self.emphatic(Some(mark), None)
+            }
+            (Heading::Hashes(most), Heading::Hashes(own)) => most <= own,
+            (Heading::Hashes(most), Heading::Bare | Heading::Wrapped(_)) => most == 0,
+        }
+    }
+
     /// Whether `mark`, written around emphasis, strong or struck text or a
     /// heading, is held: none, the one `own` writes in its place, or one
     /// or two of the same `*`, `_` or `~`, which a dialect reads as a mark
@@ -224,35 +231,70 @@ impl Marks<'_> {
 
 /// Whether `character` may be in a bullet, a task's mark or a rule that is
 /// not the target's own: a space, a `-`, `*`, `+` or `_`, which write a
-/// list or a rule and nothing else, or a character outside ASCII that
-/// shows as itself.
+/// list or a rule and nothing else, or one of the [`SYMBOLS`] outside
+/// ASCII.
 ///
 /// Every other ASCII character is refused: a letter or a digit could spell
 /// an ordered list's number or a name a target reads, and every other
 /// mark of punctuation starts a mention, a link, an entity, a code span or
 /// an escape somewhere (`@`, `#`, `!`, `<`, `[`, `(`, `&`, `:`, a
-/// backtick, a backslash), or a fence, as `~` does. Outside ASCII, what is
-/// refused is what does not show as itself: a line's end or any space but
-/// the one, a control, a character that is not seen or that turns the
-/// text's direction, and the full-width and small forms of ASCII, which
-/// some readers read as the ASCII they stand for, `＠` as `@`.
+/// backtick, a backslash), or a fence, as `~` does.
 fn plain(character: char) -> bool {
     if character.is_ascii() {
         return matches!(character, ' ' | '-' | '*' | '+' | '_');
     }
-    let unseen = matches!(
-        character,
-        '\u{00AD}'
-            | '\u{061C}'
-            | '\u{180E}'
-            | '\u{200B}'..='\u{200F}'
-            | '\u{202A}'..='\u{202E}'
-            | '\u{2060}'..='\u{2069}'
-            | '\u{FEFF}'
-    );
-    let folded = matches!(character, '\u{FE50}'..='\u{FE6B}' | '\u{FF01}'..='\u{FF5E}');
-    !(character.is_whitespace() || character.is_control() || unseen || folded)
+    SYMBOLS.iter().any(|range| range.contains(&character))
 }
+
+/// The characters outside ASCII a bullet, a task's mark or a rule may hold:
+/// the symbols such a mark is drawn with, each of which shows as itself.
+///
+/// They are named rather than refused one by one, as what is to be refused
+/// is open-ended: a character that is not seen, that turns the text's
+/// direction or attaches to what follows, and every form a reader may fold
+/// into ASCII it would refuse, a full-width `＠`, a vertical `︓` or `︵`, a
+/// parenthesised `⑴`. None of these is folded into ASCII by any of
+/// Unicode's normalisations, so no reader that normalises text finds a
+/// mark of punctuation or a letter in them.
+const SYMBOLS: [core::ops::RangeInclusive<char>; 17] = [
+    // A middle dot.
+    '\u{00B7}'..='\u{00B7}',
+    // The dashes, from the hyphen to the horizontal bar.
+    '\u{2010}'..='\u{2015}',
+    // The daggers, the bullet and the triangular bullet.
+    '\u{2020}'..='\u{2023}',
+    // The hyphenation point.
+    '\u{2027}'..='\u{2027}',
+    // The hyphen bullet.
+    '\u{2043}'..='\u{2043}',
+    // The black leftwards and rightwards bullets.
+    '\u{204C}'..='\u{204D}',
+    // The arrows.
+    '\u{2190}'..='\u{21FF}',
+    // The media controls and hourglasses among the technical symbols.
+    '\u{23E9}'..='\u{23FA}',
+    // Box drawing, block elements, geometric shapes, miscellaneous
+    // symbols and dingbats.
+    '\u{2500}'..='\u{27BF}',
+    // Miscellaneous symbols and arrows: `⬜`, `⭐`.
+    '\u{2B00}'..='\u{2BFF}',
+    // A joiner between two emoji, as a sequence of them is written.
+    '\u{200D}'..='\u{200D}',
+    // The variation selectors that ask for text or emoji, `☑︎`, `☑️`.
+    '\u{FE0E}'..='\u{FE0F}',
+    // Mahjong, domino and playing cards.
+    '\u{1F000}'..='\u{1F0FF}',
+    // The regional indicators a flag is written with; the enclosed
+    // letters and digits before them fold into ASCII.
+    '\u{1F1E6}'..='\u{1F1FF}',
+    // The enclosed ideographs, which fold into no ASCII.
+    '\u{1F200}'..='\u{1F2FF}',
+    // The emoji, pictographs, transport, alchemical and geometric
+    // symbols and their supplements, skin tones among them.
+    '\u{1F300}'..='\u{1F9FF}',
+    // Chess symbols and the extended pictographs.
+    '\u{1FA00}'..='\u{1FAFF}',
+];
 
 #[cfg(test)]
 mod tests;

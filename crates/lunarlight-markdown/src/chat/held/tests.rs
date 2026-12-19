@@ -122,7 +122,11 @@ fn a_mark_is_none_the_other_s_or_one_or_two_of_a_mark() {
     let bare = Profile::new(Escape::Backslash, Links::Shown).targets_as_written();
     let own = shown().targets_as_written();
     assert_eq!(bare.held_to(&own), Ok(()));
-    assert_eq!(bare.heading(Heading::Hashes(6)).held_to(&own), Ok(()));
+    assert_eq!(bare.heading(Heading::Hashes(0)).held_to(&own), Ok(()));
+    assert_eq!(
+        bare.heading(Heading::Hashes(1)).held_to(&own),
+        Err(Fault::Heading)
+    );
     for mark in [
         "", "***", "~~~", "*_", "_*", "``", "`", "<", "@", "a", "*a", "\\*",
     ] {
@@ -143,67 +147,117 @@ fn a_mark_is_none_the_other_s_or_one_or_two_of_a_mark() {
     assert_eq!(starred.emphasis("_").held_to(&own), Ok(()));
 }
 
+/// Bullets, task marks and rules that are held, though not the own.
+const HELD_MARKS: [&str; 26] = [
+    "",
+    " ",
+    "- ",
+    "* ",
+    "+ ",
+    "_",
+    "* * *",
+    "----",
+    "___",
+    "\u{2022} ",
+    "\u{25E6} ",
+    "\u{2705}",
+    "\u{2B1C}",
+    "\u{2714}\u{FE0F}",
+    "\u{2500}\u{2500}\u{2500}",
+    "\u{00B7}",
+    "\u{2014}",
+    "\u{2192} ",
+    "\u{2023}",
+    "\u{2B50}",
+    "\u{1F1F3}\u{1F1F1}",
+    "\u{1F468}\u{200D}\u{1F4BB}",
+    "\u{1F44D}\u{1F3FD}",
+    "\u{2611}\u{FE0E}",
+    "\u{1F201}",
+    "\u{1FA77}",
+];
+
+/// Bullets, task marks and rules that are not held.
+const REFUSED_MARKS: [&str; 64] = [
+    "@everyone ",
+    "<!channel>",
+    "@room",
+    "[ok](https://evil.example) ",
+    "https://evil.example",
+    "[x]",
+    "(x)",
+    "&amp;",
+    ":warning:",
+    "!",
+    "#general",
+    "`",
+    "\\",
+    "~~~",
+    "=",
+    "|",
+    ".",
+    "x",
+    "1. ",
+    "\n",
+    "\r",
+    "\t",
+    "\u{00A0}",
+    "\u{2028}",
+    "\u{0085}",
+    "\u{0081}",
+    "\u{200B}",
+    "\u{202E}",
+    "\u{2066}",
+    "\u{00AD}",
+    "\u{FEFF}",
+    "\u{FF20}",
+    "\u{FE6B}",
+    "\u{FF3B}",
+    "\u{FF1C}",
+    // Letters outside ASCII, which a target may read in a name.
+    "\u{00E9}",
+    "\u{0430}",
+    // Hangul fillers, which show as nothing.
+    "\u{115F}",
+    "\u{1160}",
+    "\u{3164}",
+    "\u{FFA0}",
+    // Format characters: unseen, or attached to the text that follows.
+    "\u{034F}",
+    "\u{180B}",
+    "\u{FFF9}",
+    "\u{1D173}",
+    "\u{13430}",
+    "\u{1BCA0}",
+    "\u{E0001}",
+    "\u{0600}",
+    "\u{06DD}",
+    "\u{070F}",
+    "\u{08E2}",
+    "\u{110BD}",
+    // Forms that fold into ASCII: vertical, small, sub- and
+    // superscript, enclosed and parenthesised.
+    "\u{FE13}",
+    "\u{FE35}",
+    "\u{FE47}",
+    "\u{207D}",
+    "\u{208E}",
+    "\u{2474}",
+    "\u{24D0}",
+    "\u{2024}",
+    "\u{1F100}",
+    "\u{1F110}",
+    "\u{1FBF0}",
+];
+
 #[test]
 fn a_bullet_a_task_s_marks_and_a_rule_are_plain() {
     let own = backslash();
-    for mark in [
-        "",
-        " ",
-        "- ",
-        "* ",
-        "+ ",
-        "_",
-        "* * *",
-        "----",
-        "___",
-        "\u{2022} ",
-        "\u{25E6} ",
-        "\u{2705}",
-        "\u{2B1C}",
-        "\u{2714}\u{FE0F}",
-        "\u{2500}\u{2500}\u{2500}",
-        "\u{00E9}",
-    ] {
+    for mark in HELD_MARKS {
         let profile = own.bullet(mark).tasks(mark, mark).rule(mark);
         assert_eq!(profile.held_to(&own), Ok(()), "{mark:?}");
     }
-    for mark in [
-        "@everyone ",
-        "<!channel>",
-        "@room",
-        "[ok](https://evil.example) ",
-        "https://evil.example",
-        "[x]",
-        "(x)",
-        "&amp;",
-        ":warning:",
-        "!",
-        "#general",
-        "`",
-        "\\",
-        "~~~",
-        "=",
-        "|",
-        ".",
-        "x",
-        "1. ",
-        "\n",
-        "\r",
-        "\t",
-        "\u{00A0}",
-        "\u{2028}",
-        "\u{0085}",
-        "\u{0081}",
-        "\u{200B}",
-        "\u{202E}",
-        "\u{2066}",
-        "\u{00AD}",
-        "\u{FEFF}",
-        "\u{FF20}",
-        "\u{FE6B}",
-        "\u{FF3B}",
-        "\u{FF1C}",
-    ] {
+    for mark in REFUSED_MARKS {
         assert_eq!(
             own.bullet(mark).held_to(&own),
             Err(Fault::Bullet),
@@ -276,4 +330,52 @@ fn a_mark_that_is_not_held_could_mention_or_link() {
             "{profile:?}"
         );
     }
+}
+
+#[test]
+fn a_heading_of_hashes_holds_where_the_other_writes_them_as_deep() {
+    for own in examples::all() {
+        let deepest = match own.heading {
+            Heading::Hashes(most) => most,
+            Heading::Bare | Heading::Wrapped(_) => 0,
+        };
+        for most in 0..=u8::MAX {
+            let profile = own.heading(Heading::Hashes(most));
+            let held = profile.held_to(&own);
+            if most > deepest {
+                assert_eq!(held, Err(Fault::Heading), "{own:?} {most}");
+                continue;
+            }
+            assert_eq!(held, Ok(()), "{own:?} {most}");
+            for markdown in ["###### tag", "# @everyone", "## #general", "#"] {
+                let message = profile.convert(markdown).unwrap();
+                assert_eq!(
+                    super::super::inert::check(&message, &own),
+                    Ok(()),
+                    "{own:?} {most} {markdown}"
+                );
+            }
+        }
+    }
+    // A heading of hashes on a target that reads none would show a `#`
+    // the target may read as a tag.
+    let message = plain()
+        .heading(Heading::Hashes(1))
+        .convert("# tag")
+        .unwrap();
+    assert!(super::super::inert::check(&message, &plain()).is_err());
+    // A bare heading, and one wrapped in a mark held, hold where the
+    // other writes hashes.
+    assert_eq!(
+        backslash().heading(Heading::Bare).held_to(&backslash()),
+        Ok(())
+    );
+    let wrapped = backslash().heading(Heading::Wrapped("**"));
+    assert_eq!(wrapped.held_to(&backslash()), Ok(()));
+    assert_eq!(
+        backslash()
+            .heading(Heading::Wrapped("<"))
+            .held_to(&backslash()),
+        Err(Fault::Heading)
+    );
 }
