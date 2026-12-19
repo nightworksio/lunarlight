@@ -107,7 +107,11 @@ impl Grpc {
             ));
         }
         let mut send = self
-            .connection(&origin, request.addresses.as_deref(), request.connect)
+            .connection(
+                &origin,
+                request.addresses.as_deref(),
+                request.connect_within(self.0.wait),
+            )
             .await
             .map_err(|reason| failed(UnansweredKind::Unconnected, &reason))?;
         let outgoing = outgoing(&request, uri)
@@ -138,14 +142,14 @@ impl Grpc {
     /// The connection to `origin`: the one kept, where it is open, and
     /// otherwise one made, to one of `addresses` where it is held to them.
     ///
-    /// One made waits as long as the client's own `wait`, or `connect`
-    /// where that is shorter: what the lookup of the request's name left of
-    /// a policy's. The answer is never held to `connect`.
+    /// One made waits no longer than `opening`: the client's own `wait`, or
+    /// the request's `connect` where that is shorter, what the lookup of its
+    /// name left of a policy's. The answer is never held to it.
     async fn connection(
         &self,
         origin: &Origin,
         addresses: Option<&[IpAddr]>,
-        connect: Option<Duration>,
+        opening: Duration,
     ) -> Result<SendRequest<Whole>, String> {
         let key = origin.key();
         {
@@ -155,7 +159,6 @@ impl Grpc {
                 return Ok(send.clone());
             }
         }
-        let opening = connect.map_or(self.0.wait, |left| left.min(self.0.wait));
         let made = tokio::time::timeout(opening, self.made(origin, addresses))
             .await
             .map_err(|_| "no connection was made in time".to_owned())??;

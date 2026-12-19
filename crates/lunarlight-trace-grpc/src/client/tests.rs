@@ -9,7 +9,7 @@ use hyper::body::{Frame, Incoming};
 use hyper::server::conn::http2 as server;
 use hyper::service::service_fn;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeScrub};
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeScrub, SilentHost};
 use lunarlight_trace::{Endpoint, Kind, Signal, Tracing, grpc};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
@@ -264,23 +264,11 @@ async fn an_https_collector_that_does_not_answer_tls_is_not_reached() {
     );
 }
 
-/// A port on loopback that takes a connection and never answers its TLS
-/// handshake.
-async fn taking() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    tokio::spawn(async move {
-        let (stream, _) = listener.accept().await.unwrap();
-        tokio::time::sleep(Duration::from_secs(3600)).await;
-        drop(stream);
-    });
-    port
-}
-
 /// What a request with `connect` to a collector that never answers TLS
 /// came to on `grpc`, given five seconds at most.
 async fn unanswered_with(grpc: &Grpc, connect: Duration) -> HttpError {
-    let url = format!("https://localhost:{}/x", taking().await);
+    let silent = SilentHost::bound().unwrap();
+    let url = format!("https://localhost:{}/x", silent.port());
     let request = Request {
         connect: Some(connect),
         ..Request::new(Method::Post, SecretText::plain(url))

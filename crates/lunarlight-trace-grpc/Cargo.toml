@@ -33,8 +33,9 @@ hyper = { workspace = true, features = ["client", "http2", "server"] }
 lunarlight-trace.workspace = true
 # The certificate of a collector over TLS that a test reaches.
 rcgen.workspace = true
-# The clock and the random bytes of the tracer a test sends through.
-lunarlight-testkit = { workspace = true, features = ["clock", "rand", "trace"] }
+# The clock and the random bytes of the tracer a test sends through, and a
+# collector that takes a connection and never answers it.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand", "silent", "trace"] }
 tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
 
 [lints]
