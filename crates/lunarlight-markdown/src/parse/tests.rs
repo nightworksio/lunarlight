@@ -259,6 +259,25 @@ fn markdown_the_parser_stops_on_is_refused_whatever_it_is_read_as() {
 }
 
 #[test]
+fn a_container_opened_after_a_table_on_the_last_line_is_refused_with_tables() {
+    // What the fuzz target found: the parser takes `><` for a row of the
+    // table, inside the block quote, and stops the process on it.
+    let text = "<1. ~~~\n-|\n><";
+    for options in every() {
+        match parse(text, &options) {
+            Ok(_) => assert!(!options.gfm, "{options:?}"),
+            Err(error) if options.gfm => assert_eq!(
+                (error.reason(), error.at(), error.line()),
+                (Kind::UnendedTable, 11, 3)
+            ),
+            // MDX reads `<1` as a tag with no name.
+            Err(error) => assert_eq!(error.reason(), Kind::Syntax, "{options:?}"),
+        }
+    }
+    assert!(parse("a\n-|\n><\n", &Options::new().gfm()).is_ok());
+}
+
+#[test]
 fn the_lines_of_front_matter_are_no_underline_and_hold_no_list() {
     let front = Options::new().front_matter();
     let text = "---\na: b\n---\ntext\n---\n";

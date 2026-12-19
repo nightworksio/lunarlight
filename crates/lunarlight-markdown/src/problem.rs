@@ -32,6 +32,11 @@ impl Explain for Error {
                 UNREAD,
                 "Put a blank line after the line of `=` or `-` at that line, or take the line out.",
             ),
+            Kind::UnendedTable => (
+                "The document cannot be read.",
+                UNREAD,
+                "Put a blank line between the table and the block quote, list item or footnote at that line.",
+            ),
             Kind::FrontMatter => (
                 "The front matter cannot be read.",
                 UNREAD,
@@ -114,6 +119,12 @@ mod tests {
                 "The document cannot be read.",
                 UNREAD,
                 "Put a blank line after the line of `=` or `-`",
+            ),
+            (
+                error("a\n-|\n><", &Options::new().gfm()),
+                "The document cannot be read.",
+                UNREAD,
+                "Put a blank line between the table and the block quote",
             ),
             (
                 FrontMatter::find("---\na: [\n---\n")

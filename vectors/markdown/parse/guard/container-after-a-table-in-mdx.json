@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/container-after-a-table-in-mdx",
+  "input": {
+    "text": "a\n-|\n- <a b\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "unended_table"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/container-after-a-table-on-the-last-line",
+  "input": {
+    "text": "<1. ~~~\n-|\n><",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "error": "unended_table"
+  }
+}

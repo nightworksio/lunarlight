@@ -20,6 +20,11 @@ fn each_kind_has_a_name_and_a_message() {
             "a line that underlines nothing comes before text with an underline of its own",
         ),
         (
+            Kind::UnendedTable,
+            "unended_table",
+            "a line that opens a container straight after a table may be read as its row",
+        ),
+        (
             Kind::FrontMatter,
             "front_matter",
             "the front matter is not written in its language",

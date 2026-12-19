@@ -38,6 +38,15 @@ pub enum Kind {
     /// process on these lines rather than read them. A blank line after
     /// the first underline makes them Markdown the parser reads.
     LooseUnderline,
+    /// A line opens a block quote, a list item or a footnote's definition
+    /// straight after a table, and starts with what the parser may read on
+    /// past its end for: a `<`, or a `{` in MDX, or, on the last line of a
+    /// text with no line end after it, nothing but `-`, `*`, `_`,
+    /// backticks, `~`, spaces and tabs, as in `a` over `-|` over `><`. The
+    /// parser takes such a line for a row of the table, within the
+    /// container, and stops the process on what it built. A blank line
+    /// after the table makes it Markdown the parser reads.
+    UnendedTable,
     /// The front matter is not written in its language: YAML between `---`
     /// lines, TOML between `+++` lines.
     FrontMatter,
@@ -92,6 +101,7 @@ impl Kind {
             Self::Crossing => "crossing",
             Self::OpenBlock => "open_block",
             Self::LooseUnderline => "loose_underline",
+            Self::UnendedTable => "unended_table",
             Self::FrontMatter => "front_matter",
             #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.name(),
@@ -116,6 +126,9 @@ impl fmt::Display for Kind {
             }
             Self::LooseUnderline => f.write_str(
                 "a line that underlines nothing comes before text with an underline of its own",
+            ),
+            Self::UnendedTable => f.write_str(
+                "a line that opens a container straight after a table may be read as its row",
             ),
             Self::FrontMatter => f.write_str("the front matter is not written in its language"),
             #[cfg(feature = "parse")]

@@ -6,6 +6,7 @@
 //! guard reads the text, or a cheaper parse of it, first.
 
 mod open;
+mod table;
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -20,9 +21,10 @@ use crate::{Error, Kind, Options};
 
 /// Refuses a text the parser would stop the process on whatever it is read
 /// as: an underline that underlines nothing before text with an underline
-/// of its own, as [`Kind::LooseUnderline`], and a list item that ends an
-/// open block of an item of the other kind of list, as
-/// [`Kind::OpenBlock`].
+/// of its own, as [`Kind::LooseUnderline`], a line that opens a container
+/// straight after a table and that the parser reads on past the end of, as
+/// [`Kind::UnendedTable`], and a list item that ends an open block of an
+/// item of the other kind of list, as [`Kind::OpenBlock`].
 ///
 /// Every text handed to the parser is held to this first, the texts the
 /// other guards make for their cheaper parses too. `parser` builds the
@@ -31,6 +33,7 @@ use crate::{Error, Kind, Options};
 pub(crate) fn stops(text: &str, parser: &dyn Fn() -> ParseOptions) -> Result<(), Error> {
     let parser = parser();
     line::underline(text, parser.constructs.gfm_footnote_definition)?;
+    table::unended(text, &parser.constructs)?;
     open::open(text, parser)
 }
 

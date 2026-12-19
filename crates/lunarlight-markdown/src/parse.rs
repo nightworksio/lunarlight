@@ -47,9 +47,11 @@ impl Document {
 /// the parser's own, which stops the process on a list after a `---` that
 /// is never closed, is never used. A list item that ends a code block or
 /// an HTML block still open in an item of the other kind of list is
-/// refused as [`Kind::OpenBlock`], and a line of `=` or `-` that underlines
+/// refused as [`Kind::OpenBlock`], a line of `=` or `-` that underlines
 /// nothing, before text with an underline of its own, as
-/// [`Kind::LooseUnderline`]. An MDX document in which a JSX element and a
+/// [`Kind::LooseUnderline`], and a line that opens a container straight
+/// after a table, with what the parser reads on past its end for, as
+/// [`Kind::UnendedTable`]. An MDX document in which a JSX element and a
 /// link's bracket cross is refused as [`Kind::Crossing`], and one with a
 /// JSX element still open where a heading ends as [`Kind::Syntax`].
 ///
@@ -58,10 +60,10 @@ impl Document {
 /// [`Kind::TooLarge`] for a text longer than the limits allow, before
 /// anything else is read. [`Kind::TooDeep`] for a line that opens more
 /// containers than the depth, or a tree deeper than it.
-/// [`Kind::OpenBlock`], [`Kind::LooseUnderline`] and [`Kind::Crossing`] as
-/// above, and [`Kind::Syntax`] for MDX the parser refuses. Every other text
-/// is Markdown: without MDX, only the two shapes the parser stops on are
-/// refused for what is written in them.
+/// [`Kind::OpenBlock`], [`Kind::LooseUnderline`], [`Kind::UnendedTable`]
+/// and [`Kind::Crossing`] as above, and [`Kind::Syntax`] for MDX the parser
+/// refuses. Every other text is Markdown: without MDX, only the three
+/// shapes the parser stops on are refused for what is written in them.
 pub fn parse(text: &str, options: &Options) -> Result<Document, Error> {
     parse_as(text, options, &|| options.parser())
 }

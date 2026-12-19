@@ -1,0 +1,25 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/container-after-a-table-and-a-line-end",
+  "input": {
+    "text": "a\n-|\n><\n",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..8",
+        "  table 0..4",
+        "    tableRow 0..1",
+        "      tableCell 0..1",
+        "        text 0..1",
+        "  blockquote 5..7",
+        "    paragraph 6..7",
+        "      text 6..7"
+      ]
+    }
+  }
+}

@@ -90,7 +90,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   starts where a code block or a raw HTML block of another list's item is
   still open is refused (`open_block`), and so is a line of `=` or `-` that
   underlines nothing straight before text with an underline of its own
-  (`loose_underline`), wherever it is written; and an MDX document in which
+  (`loose_underline`), wherever it is written, and a line that opens a
+  container straight after a table and starts with what the parser reads
+  on past the line's end for (`unended_table`); and an MDX document in which
   a JSX element and a link's bracket cross, or in which an element is still
   open where a heading ends, is refused. A fuzz target over every
   combination of the options holds it to that.
