@@ -1403,6 +1403,7 @@ dependencies = [
  "lunarlight-bytes",
  "lunarlight-cbor",
  "lunarlight-clock",
+ "lunarlight-idna",
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-problem",

@@ -41,6 +41,9 @@ lunarlight-bytes.workspace = true
 # A passkey's public key, which is a `COSE_Key` in CTAP2's canonical CBOR.
 lunarlight-cbor.workspace = true
 lunarlight-clock.workspace = true
+# The grammar a name a certificate is made out to in DNS is held to, which
+# every component holds a host's name to.
+lunarlight-idna.workspace = true
 # A hash and a framing found again by their names, as every closed set is.
 lunarlight-named.workspace = true
 lunarlight-port.workspace = true

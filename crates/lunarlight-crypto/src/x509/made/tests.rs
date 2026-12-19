@@ -287,7 +287,7 @@ fn a_name_in_dns_is_one_a_host_is_named_by() {
         "*.example.org",
         "xn--caf-dma.example",
         "a-b.c-d",
-        "1.2.3.4",
+        "1.example",
         "EXAMPLE.org",
         &longest_label,
         &longest,
@@ -315,6 +315,9 @@ fn a_name_in_dns_is_one_a_host_is_named_by() {
         "café.example",
         "under_score.example",
         "192.0.2.1:443",
+        "192.0.2.1",
+        "*.10",
+        "api.0x7f",
         &too_long_label,
         &too_long,
     ] {

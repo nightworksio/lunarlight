@@ -5,6 +5,8 @@
 use std::fmt;
 use std::net::IpAddr;
 
+use lunarlight_idna::host::{Rules, check};
+
 use super::{Certificate, EPOCH, MOST_CERTIFICATE_BYTES, X509Error};
 use crate::algorithm::{Algorithm, Curve, KeyKind};
 use crate::der::{self, Reader, Tag};
@@ -24,10 +26,6 @@ pub const LAST_SECOND: i64 = 253_402_300_799;
 
 /// The most characters of a common name (RFC 5280's `ub-common-name`).
 pub const MOST_COMMON_NAME: usize = 64;
-
-/// The most bytes of a name in DNS, and of one of its labels.
-const MOST_DNS_BYTES: usize = 253;
-const MOST_LABEL_BYTES: usize = 63;
 
 /// The seconds of a day.
 const DAY: i64 = 86_400;
@@ -167,15 +165,19 @@ impl Named {
     /// The host's name `name`: at most 253 bytes of labels joined by dots,
     /// each of one to 63 letters, digits and hyphens that neither starts nor
     /// ends with a hyphen, the first of them `*` alone where at least one
-    /// label follows it. It is kept as it is written.
+    /// label follows it, and the last of them no number. It is kept as it
+    /// is written. It is the grammar `lunarlight_idna::host` holds every
+    /// host's name to, with a wildcard taken.
     ///
     /// # Errors
     ///
     /// [`MadeError::Name`] where it is not one: a name in another script is
     /// written as its A-labels, a name ends without a dot, and an address is
-    /// a [`Named::Address`].
+    /// a [`Named::Address`]: a client matches an address only against an
+    /// address a certificate is made out to, so `192.0.2.1` written as a
+    /// name in DNS would match no host.
     pub fn dns(name: &str) -> Result<Self, MadeError> {
-        if host_name(name) {
+        if check(name, Rules::new().wildcard()).is_ok() {
             Ok(Self::Dns(name.to_owned()))
         } else {
             Err(MadeError::Name)
@@ -201,27 +203,6 @@ impl From<IpAddr> for Named {
     fn from(address: IpAddr) -> Self {
         Self::Address(address)
     }
-}
-
-/// Whether `name` is a host's name as [`Named::dns`] takes it.
-fn host_name(name: &str) -> bool {
-    if name.is_empty() || name.len() > MOST_DNS_BYTES {
-        return false;
-    }
-    let mut labels = name.split('.').peekable();
-    // A wildcard stands for one label, the first, and never for the whole.
-    if labels.next_if_eq(&"*").is_some() && labels.peek().is_none() {
-        return false;
-    }
-    labels.all(|label| {
-        !label.is_empty()
-            && label.len() <= MOST_LABEL_BYTES
-            && !label.starts_with('-')
-            && !label.ends_with('-')
-            && label
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-    })
 }
 
 /// A purpose a certificate's key is for, which its extended key usage
