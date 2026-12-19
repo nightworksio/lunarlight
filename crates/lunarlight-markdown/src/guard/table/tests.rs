@@ -530,6 +530,27 @@ fn a_line_is_read_after_each_marker_the_parser_may_take() {
     assert_eq!(found, [0]);
     let found: Vec<usize> = readings(b"-x", &constructs).map(|(at, _)| at).collect();
     assert_eq!(found, [0]);
+    // Within a run of spaces, only its start and its end are read.
+    let found: Vec<usize> = readings(b">    -   x", &constructs)
+        .map(|(at, _)| at)
+        .collect();
+    assert_eq!(found, [0, 1, 5, 6, 9]);
+}
+
+#[test]
+fn a_line_of_many_spaces_is_read_twice() {
+    let constructs = gfm();
+    let spaces = " ".repeat(256 * 1024);
+    // Read once for each space, each reading a row's again, the line took
+    // time that grows with the square of its length.
+    assert_eq!(readings(spaces.as_bytes(), &constructs).count(), 2);
+    let text = format!("{spaces}a");
+    assert_eq!(readings(text.as_bytes(), &constructs).count(), 2);
+    let text = format!("{spaces}a\nb");
+    assert_eq!(line(&text, &constructs), None);
+    let third = " ".repeat(80 * 1024);
+    let text = format!("{third}a|b\n{third}-|-\n{third}c");
+    assert_eq!(line(&text, &constructs), None);
 }
 
 #[test]

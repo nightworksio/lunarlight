@@ -43,7 +43,7 @@ use markdown::Constructs;
 
 use self::code::Code;
 use self::start::{Start, taken};
-use crate::line::opener;
+use crate::line::{Mark, opener};
 use crate::{Error, Kind};
 
 /// Refuses a line that opens a container straight after a row of a table
@@ -204,24 +204,37 @@ impl Table {
     }
 }
 
-/// Each reading of a line: what follows each of the markers and spaces it
-/// may start with, from none of them to all, with where it starts. A
-/// marker the parser never takes, a list marker before anything but a
-/// space or a tab, or a footnote's label it refuses, is the last: what
-/// follows it is the line's text.
+/// Each reading of a line: what follows each of the markers it may start
+/// with, from none of them to all, with where it starts, and what follows
+/// each run of spaces and tabs. A marker the parser never takes, a list
+/// marker before anything but a space or a tab, or a footnote's label it
+/// refuses, is the last: what follows it is the line's text.
+///
+/// Within a run of spaces, a reading is the one at the run's end with
+/// spaces before it, which each reading of a row passes over, so only the
+/// run's start and its end are read: a line of many spaces is read twice,
+/// not once for each of them.
 fn readings<'t>(
     content: &'t [u8],
     constructs: &Constructs,
 ) -> impl Iterator<Item = (usize, &'t [u8])> {
     let notes = constructs.gfm_footnote_definition;
     let mut next = Some(0_usize);
+    // Whether the reading at `next` follows a space.
+    let mut spaced = false;
     std::iter::from_fn(move || {
-        let at = next?;
-        let rest = content.get(at..).unwrap_or_default();
-        next = opener(rest, notes)
-            .filter(|(length, mark)| taken(rest, *length, *mark, constructs))
-            .map(|(length, _)| at.saturating_add(length));
-        Some((at, rest))
+        loop {
+            let at = next?;
+            let rest = content.get(at..).unwrap_or_default();
+            let found = opener(rest, notes)
+                .filter(|(length, mark)| taken(rest, *length, *mark, constructs));
+            next = found.map(|(length, _)| at.saturating_add(length));
+            let within = spaced && matches!(found, Some((_, Mark::Space)));
+            spaced = matches!(found, Some((_, Mark::Space)));
+            if !within {
+                return Some((at, rest));
+            }
+        }
     })
 }
 
