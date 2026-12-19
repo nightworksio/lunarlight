@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/complete/a-name-with-underscore-and-dash-counts-once",
+  "input": {
+    "message": "Bump the x group with 2 updates\n\nUpdates `Foo_Bar` from 1 to 2\n\n---\nupdated-dependencies:\n- dependency-name: foo-bar\n  dependency-version: 3\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "Foo_Bar",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        },
+        {
+          "package": "foo-bar",
+          "from": null,
+          "to": "3",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "metadata",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": false
+    }
+  }
+}

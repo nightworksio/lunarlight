@@ -1,8 +1,8 @@
 {
   "component": "version",
-  "case": "message/metadata/a-block-after-a-line-that-is-not-yaml-ends",
+  "case": "message/metadata/a-name-key-quoted-in-a-block",
   "input": {
-    "message": "Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\nnot yaml\n- dependency-name: z\n  dependency-version: 1\n"
+    "message": "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n- 'dependency-name' : a\n  dependency-version: 2\n...\n"
   },
   "expect": {
     "ok": {
@@ -11,12 +11,12 @@
       "updates": [
         {
           "package": "a",
-          "from": "1",
+          "from": null,
           "to": "2",
           "dependency_type": null,
           "update_type": null,
           "group": null,
-          "evidence": "both",
+          "evidence": "metadata",
           "semver_step": null
         }
       ],

@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/metadata/a-line-that-only-speaks-of-a-name-is-none",
+  "input": {
+    "message": "Bump a from 1.0.0 to 1.0.1\n\nBumps [a](https://x) from 1.0.0 to 1.0.1.\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.0.1\n\nThe dependency-name field.\ndependency-names: b\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "1.0.1",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "both",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

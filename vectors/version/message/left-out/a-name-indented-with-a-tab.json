@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/left-out/a-name-indented-with-a-tab",
+  "input": {
+    "message": "Bump a from 1.0.0 to 1.0.1\n\nBumps [a](https://x) from 1.0.0 to 1.0.1.\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.0.1\n\t- dependency-name: b\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "1.0.1",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "both",
+          "semver_step": null
+        }
+      ],
+      "left_out": 1,
+      "complete": false
+    }
+  }
+}
