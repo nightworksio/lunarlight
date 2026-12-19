@@ -1,0 +1,25 @@
+{
+  "component": "socket",
+  "case": "handshake/the-protocol-header",
+  "input": {
+    "url": "wss://example.com/",
+    "url_secret": false,
+    "headers": [
+      {
+        "name": "sec-websocket-protocol",
+        "value": "chat",
+        "secret": false
+      }
+    ],
+    "protocols": [],
+    "cleartext": false
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "holds_secret": false,
+      "exposes_secret": false,
+      "unsendable": "the header sec-websocket-protocol is the handshake's own"
+    }
+  }
+}

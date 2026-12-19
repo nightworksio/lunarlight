@@ -1,0 +1,25 @@
+{
+  "component": "socket",
+  "case": "handshake/the-connection-header",
+  "input": {
+    "url": "wss://example.com/",
+    "url_secret": false,
+    "headers": [
+      {
+        "name": "Connection",
+        "value": "Upgrade",
+        "secret": false
+      }
+    ],
+    "protocols": [],
+    "cleartext": false
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "holds_secret": false,
+      "exposes_secret": false,
+      "unsendable": "the header Connection is the handshake's own"
+    }
+  }
+}
