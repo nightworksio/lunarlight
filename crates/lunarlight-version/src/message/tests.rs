@@ -10,6 +10,8 @@ fn read(message: &str) -> Bumps {
     Bumps::read(message).expect("a bot's message")
 }
 
+/// Each update's package, versions and evidence; a version it goes to that
+/// the block does not say is `-`.
 fn packages(bumps: &Bumps) -> Vec<(&str, Option<&str>, &str, &str)> {
     bumps
         .updates
@@ -18,17 +20,27 @@ fn packages(bumps: &Bumps) -> Vec<(&str, Option<&str>, &str, &str)> {
             (
                 update.bump.package.as_str(),
                 update.bump.from.as_deref(),
-                update.bump.to.as_deref().unwrap(),
+                update.bump.to.as_deref().unwrap_or("-"),
                 update.evidence.name(),
             )
         })
         .collect()
 }
 
+/// A group's message of `count` updates, `text` in its body and `entries`
+/// in its block.
+fn grouped(count: usize, text: &str, entries: &str) -> String {
+    format!(
+        "Bump the x group with {count} updates\n\n{text}\n---\nupdated-dependencies:\n{entries}...\n"
+    )
+}
+
 #[test]
 fn a_single_update_is_its_sentence_and_its_block() {
     let bumps = read(SINGLE);
     assert_eq!(bumps.group, None);
+    assert_eq!(bumps.left_out, 0);
+    assert!(bumps.complete());
     assert_eq!(
         packages(&bumps),
         [("serde", Some("1.0.1"), "1.0.2", "both")]
@@ -54,6 +66,7 @@ fn a_group_is_each_of_its_lines() {
             ("tokio", Some("1.1.0"), "1.2.0", "both"),
         ]
     );
+    assert!(bumps.complete());
     assert_eq!(bumps.updates[1].group.as_deref(), Some("cargo"));
 }
 
@@ -75,7 +88,15 @@ fn a_message_cut_short_keeps_the_block_s_packages() {
     let message = "Bump the cargo group with 2 updates\n\n---\nupdated-dependencies:\n- dependency-name: serde\n  dependency-version: \"1.0.2\"\n- dependency-name: tokio\n- dependency-name: ''\n  dependency-version: 1\n...\n";
     let bumps = read(message);
     assert_eq!(bumps.declared, Some(2));
-    assert_eq!(packages(&bumps), [("serde", None, "1.0.2", "metadata")]);
+    assert_eq!(
+        packages(&bumps),
+        [
+            ("serde", None, "1.0.2", "metadata"),
+            ("tokio", None, "-", "metadata"),
+        ]
+    );
+    assert_eq!(bumps.left_out, 1);
+    assert!(!bumps.complete());
 }
 
 #[test]
@@ -122,20 +143,27 @@ fn a_block_without_a_version_says_none_and_keeps_its_other_fields() {
         entry("", "none"),
         entry("  dependency-version: 9\n", "other"),
     );
-    // An entry left over that says a version is the block's alone.
-    let left = ("serde", None, "9", "metadata");
-    for (entries, kind, evidence) in [
-        (vec![other.clone(), none.clone(), agrees], "agrees", "both"),
-        (vec![other.clone(), none], "none", "text"),
-        (vec![other], "other", "text_over_metadata"),
+    // An entry left over is the block's alone, with or without a version.
+    let (left, unsaid) = (
+        ("serde", None, "9", "metadata"),
+        ("serde", None, "-", "metadata"),
+    );
+    for (entries, kind, evidence, rest) in [
+        (
+            vec![other.clone(), none.clone(), agrees],
+            "agrees",
+            "both",
+            vec![left, unsaid],
+        ),
+        (vec![other.clone(), none], "none", "text", vec![left]),
+        (vec![other], "other", "text_over_metadata", vec![]),
     ] {
         let bumps = read(&block(&entries));
         let mut expected = vec![("serde", Some("1.0.1"), "1.0.2", evidence)];
-        if evidence != "text_over_metadata" {
-            expected.push(left);
-        }
+        expected.extend(rest);
         assert_eq!(packages(&bumps), expected);
         assert_eq!(bumps.updates[0].dependency_type.as_deref(), Some(kind));
+        assert!(bumps.complete());
     }
 }
 
@@ -231,7 +259,10 @@ fn the_block_is_read_within_its_lines() {
     let message = format!(
         "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: {long}\n  update-type: {long}\n"
     );
-    assert_eq!(Bumps::read(&message), None);
+    let bumps = read(&message);
+    assert_eq!(packages(&bumps), [("a", None, "-", "metadata")]);
+    assert_eq!(bumps.updates[0].update_type, None);
+    assert!(bumps.complete());
     let message =
         "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n  dependency-name: a\n";
     assert_eq!(Bumps::read(message), None);
@@ -258,7 +289,109 @@ fn a_block_name_with_a_space_or_a_comma_names_no_package() {
         assert_eq!(Bumps::read(&message), None, "{name}");
     }
     let message = "Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n- dependency-name: b c\n  dependency-version: 3\n";
-    assert_eq!(packages(&read(message)), [("a", Some("1"), "2", "both")]);
+    let bumps = read(message);
+    assert_eq!(packages(&bumps), [("a", Some("1"), "2", "both")]);
+    assert_eq!(bumps.left_out, 1);
+    assert!(!bumps.complete());
+}
+
+/// Every way an entry of the block can name no package it keeps is counted,
+/// so that a caller judging every package refuses the message rather than
+/// judge it by the rest.
+#[test]
+fn an_entry_that_names_no_package_is_left_out_and_counted() {
+    let long = "n".repeat(MOST_FIELD_BYTES + 1);
+    for entry in [
+        "- dependency-version: 3\n".to_owned(),
+        "- dependency-name:\n  dependency-version: 3\n".to_owned(),
+        "- dependency-name: ''\n".to_owned(),
+        "- dependency-name: b c\n".to_owned(),
+        "- dependency-name: b,c\n".to_owned(),
+        "- dependency-name: \" \"\n".to_owned(),
+        format!("- dependency-name: {long}\n  dependency-version: 3\n"),
+        "- odd line\n".to_owned(),
+    ] {
+        let message = grouped(
+            2,
+            "Updates `a` from 1 to 2\n",
+            &format!("- dependency-name: a\n  dependency-version: 2\n{entry}"),
+        );
+        let bumps = read(&message);
+        assert_eq!(packages(&bumps), [("a", Some("1"), "2", "both")], "{entry}");
+        assert_eq!(bumps.left_out, 1, "{entry}");
+        assert!(!bumps.complete(), "{entry}");
+    }
+}
+
+/// An entry whose version the block does not say, or says as no version,
+/// is kept with its kind of update, so that a rule on the kind still sees
+/// it and one on the size sees it has none.
+#[test]
+fn an_entry_with_no_version_is_kept_with_none() {
+    for version in [
+        "",
+        "  dependency-version: next\n",
+        "  dependency-version:\n",
+    ] {
+        let message = grouped(
+            2,
+            "Updates `a` from 1 to 2\n",
+            &format!(
+                "- dependency-name: a\n  dependency-version: 2\n- dependency-name: b\n{version}  update-type: version-update:semver-major\n"
+            ),
+        );
+        let bumps = read(&message);
+        assert_eq!(
+            packages(&bumps),
+            [("a", Some("1"), "2", "both"), ("b", None, "-", "metadata")],
+            "{version:?}"
+        );
+        assert_eq!(
+            bumps.updates[1].update_type.as_deref(),
+            Some("version-update:semver-major")
+        );
+        assert!(bumps.complete());
+    }
+}
+
+#[test]
+fn every_block_of_a_message_is_read() {
+    let block = |name: &str| {
+        format!(
+            "---\nupdated-dependencies:\n- dependency-name: {name}\n  dependency-version: 2\n...\n"
+        )
+    };
+    let message = format!(
+        "Bump the x group with 2 updates\n\n{}\n{}",
+        block("a"),
+        block("b")
+    );
+    let bumps = read(&message);
+    assert_eq!(
+        packages(&bumps),
+        [("a", None, "2", "metadata"), ("b", None, "2", "metadata")]
+    );
+    assert!(bumps.complete());
+    // A field before the first entry of a later block is no earlier entry's.
+    let message = format!(
+        "Bump the x group with 1 update\n\n{}---\nupdated-dependencies:\n  dependency-version: 9\n",
+        block("a")
+    );
+    assert_eq!(packages(&read(&message)), [("a", None, "2", "metadata")]);
+}
+
+#[test]
+fn a_group_that_declares_more_than_it_keeps_is_not_complete() {
+    let bumps = read("Bump the x group with 3 updates\n\nUpdates `a` from 1 to 2\n");
+    assert_eq!(bumps.left_out, 0);
+    assert!(!bumps.complete());
+    for count in [0, 1] {
+        let message = format!("Bump the x group with {count} updates\n\nUpdates `a` from 1 to 2\n");
+        assert!(read(&message).complete(), "{count}");
+    }
+    // A title that declares no count, and a list's, are complete as read.
+    assert!(read("Bump the x group\n\nUpdates `a` from 1 to 2\n").complete());
+    assert!(read("Bump a and b\n\nUpdates `a` from 1 to 2\nUpdates `b` from 3 to 4\n").complete());
 }
 
 #[test]
@@ -270,6 +403,13 @@ fn a_message_and_its_updates_are_bounded() {
     let bumps = read(&format!("Bump the x group with 261 updates\n\n{many}"));
     assert_eq!(bumps.updates.len(), MOST_UPDATES);
     assert_eq!(bumps.declared, Some(261));
+    // A sentence past the bound that repeats one kept is no package more.
+    assert_eq!(bumps.left_out, 5);
+    let again = read(&format!(
+        "Bump the x group with 256 updates\n\n{many}Updates `p0` from 1 to 2\n"
+    ));
+    assert_eq!(again.left_out, 5);
+    assert!(!bumps.complete());
     let mut block = String::new();
     for index in 0..MOST_UPDATES + 5 {
         write!(
@@ -281,7 +421,25 @@ fn a_message_and_its_updates_are_bounded() {
     let message = format!(
         "Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\n\n---\nupdated-dependencies:\n{block}"
     );
-    assert_eq!(read(&message).updates.len(), MOST_UPDATES);
+    let bumps = read(&message);
+    assert_eq!(bumps.updates.len(), MOST_UPDATES);
+    // The block keeps its first 256 entries and leaves 5 out, and `a`'s
+    // line leaves room for 255 of those it keeps.
+    assert_eq!(bumps.left_out, 6);
+    assert_eq!(bumps.updates[MOST_UPDATES - 1].bump.package, "q254");
+    assert!(!bumps.complete());
+    // An entry past the bound is read to its end, not as the text.
+    let message = format!(
+        "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n{block}- dependency-name: z\n  Updates `z` from 1 to 2\n"
+    );
+    let bumps = read(&message);
+    assert_eq!(bumps.left_out, 6);
+    assert!(
+        bumps
+            .updates
+            .iter()
+            .all(|update| update.bump.package != "z")
+    );
     let message = format!("Bump a from 1 to 2\n\n{}", "x".repeat(MOST_MESSAGE_BYTES));
     assert_eq!(Bumps::read(&message), None);
     // One of the most bytes is read.
@@ -315,12 +473,17 @@ fn a_long_name_or_line_is_not_read() {
 }
 
 #[test]
-fn a_count_is_a_number_that_fits_a_u32() {
+fn a_count_is_a_number_held_to_a_u32() {
     for (count, declared) in [
         ("4294967295", Some(u32::MAX)),
-        ("4294967296", None),
+        ("4294967296", Some(u32::MAX)),
+        ("99999999999999999999999", Some(u32::MAX)),
         ("+3", Some(3)),
+        ("0", Some(0)),
+        ("+", None),
+        ("++3", None),
         ("-3", None),
+        ("3x", None),
         ("x", None),
     ] {
         let message = format!("Bump the x group with {count} updates\n\nUpdates `a` from 1 to 2\n");

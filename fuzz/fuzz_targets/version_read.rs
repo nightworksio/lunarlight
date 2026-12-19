@@ -19,8 +19,10 @@
 //! Each text read as a bot's commit message, alone and as a group's lines,
 //! is none past the most bytes; the updates it reads are no more than the
 //! most, each of a package of one word within its bound and versions with a
-//! digit, and one the block alone names has no version it goes from; and a
-//! message whose subject reads as a title is never none.
+//! digit, one the block alone names has no version it goes from and may
+//! have none it goes to, and every other one has a version it goes to; a
+//! message that leaves a package out is not complete; and a message whose
+//! subject reads as a title is never none.
 
 #![no_main]
 
@@ -212,6 +214,7 @@ fn messaged(message: &str) {
         bumps.declared.is_none() || bumps.group.is_some(),
         "{message:?}"
     );
+    assert!(bumps.left_out == 0 || !bumps.complete(), "{message:?}");
     let digit = |version: &str| version.bytes().any(|byte| byte.is_ascii_digit());
     for update in &bumps.updates {
         let bump = &update.bump;
@@ -219,7 +222,11 @@ fn messaged(message: &str) {
         assert!(bump.package.len() <= MOST_TITLE_BYTES, "{message:?}");
         assert!(update.evidence != Evidence::Metadata || bump.package.len() <= MOST_FIELD_BYTES);
         assert!(
-            bump.to.as_deref().is_some_and(digit) && bump.from.as_deref().is_none_or(digit),
+            bump.to.as_deref().is_none_or(digit) && bump.from.as_deref().is_none_or(digit),
+            "{message:?}"
+        );
+        assert!(
+            bump.to.is_some() || update.evidence == Evidence::Metadata,
             "{message:?}"
         );
         if update.evidence == Evidence::Metadata {

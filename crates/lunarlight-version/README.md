@@ -62,8 +62,11 @@ reads the two versions in a scheme the caller names, for the size of the
 step, or `Bump::size` as plain numbers where the scheme is not known.
 
 `Bumps::read` reads every package a bot's commit message bumps, from
-its text and from the metadata block Dependabot appends, and says where
-the two disagree.
+its text and from the metadata block Dependabot appends, says where
+the two disagree, and counts what it leaves out: `Bumps::complete` is
+false where a package the message names is not among those read, so a
+caller judging every package refuses the message rather than judge it
+by the rest.
 
 A bot the crate does not know is read by a `BumpPattern` a program's
 configuration writes, `deps: {package} {from} -> {to}`, into the same

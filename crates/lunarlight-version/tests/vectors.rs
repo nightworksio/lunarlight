@@ -43,15 +43,21 @@
 //!   `repeated` or `no_package`.
 //!
 //! - `message/…`: `input` is `{ "message" }`, a commit message. `expect` is
-//!   `{ "ok": { "group", "declared", "updates" } }`, or `{ "ok": null }` for
-//!   a message that is no bot's: `group` and `declared` are what a group's
-//!   subject names and counts, `null` where it says none, and each of
-//!   `updates` is `{ "package", "from", "to", "dependency_type",
-//!   "update_type", "group", "evidence" }`, those of the metadata block
-//!   `null` where it holds none. `evidence` is `text`, `metadata`, `both` or
-//!   `text_over_metadata`, the last where the text and the block give
-//!   different versions and the text's stand. A message past 262144 bytes is
-//!   none, and no more than 256 updates are kept.
+//!   `{ "ok": { "group", "declared", "updates", "left_out", "complete" } }`,
+//!   or `{ "ok": null }` for a message that is no bot's or of which no
+//!   package is kept: `group` and `declared` are what a group's subject
+//!   names and counts, `null` where it says none, a count held to
+//!   4294967295, and each of `updates` is `{ "package", "from", "to",
+//!   "dependency_type", "update_type", "group", "evidence" }`, those of the
+//!   metadata block `null` where it holds none, and `to` `null` where only
+//!   the block names the package and says no version that reads.
+//!   `evidence` is `text`, `metadata`, `both` or `text_over_metadata`, the
+//!   last where the text and the block give different versions and the
+//!   text's stand. `left_out` is the number of the block's entries and the
+//!   text's sentences that name a package `updates` does not hold, and
+//!   `complete` is whether none does and the subject declares no more than
+//!   are kept. A message past 262144 bytes is none, and no more than 256
+//!   updates are kept.
 //!
 //! An error is its kind: `empty`, `too_long`, `syntax`, `leading_zero` or
 //! `too_large`.
@@ -266,6 +272,8 @@ mod runner {
                 "group": update.group,
                 "evidence": update.evidence.name(),
             })).collect::<Vec<_>>(),
+            "left_out": bumps.left_out,
+            "complete": bumps.complete(),
         })) })
     }
 
