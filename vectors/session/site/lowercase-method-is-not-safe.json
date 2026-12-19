@@ -1,0 +1,16 @@
+{
+  "component": "session",
+  "case": "site/lowercase-method-is-not-safe",
+  "input": {
+    "origins": [
+      "https://notes.example",
+      "https://www.notes.example:8443/"
+    ],
+    "method": "get",
+    "site": "cross-site",
+    "origin": null
+  },
+  "expect": {
+    "error": "cross_origin"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "session",
+  "case": "site/other-port",
+  "input": {
+    "origins": [
+      "https://notes.example",
+      "https://www.notes.example:8443/"
+    ],
+    "method": "POST",
+    "site": null,
+    "origin": "https://notes.example:8443"
+  },
+  "expect": {
+    "error": "cross_origin"
+  }
+}

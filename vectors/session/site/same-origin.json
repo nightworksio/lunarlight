@@ -1,0 +1,18 @@
+{
+  "component": "session",
+  "case": "site/same-origin",
+  "input": {
+    "origins": [
+      "https://notes.example",
+      "https://www.notes.example:8443/"
+    ],
+    "method": "POST",
+    "site": "same-origin",
+    "origin": null
+  },
+  "expect": {
+    "ok": {
+      "sent": "own"
+    }
+  }
+}

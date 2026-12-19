@@ -1,0 +1,10 @@
+{
+  "component": "session",
+  "case": "key/read-capitals",
+  "input": {
+    "written": "sha256:2180ADAA18515C8AD1460CEC8FBE9BA6626BD78982DC4FB8F44D0F999608F3B5"
+  },
+  "expect": {
+    "error": "bad_key"
+  }
+}

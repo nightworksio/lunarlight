@@ -1,0 +1,15 @@
+{
+  "component": "session",
+  "case": "standing/used-all-along",
+  "input": {
+    "created": 1800000000,
+    "seen": 1800086390,
+    "now": 1800086399
+  },
+  "expect": {
+    "ok": {
+      "standing": "live",
+      "left": 1
+    }
+  }
+}

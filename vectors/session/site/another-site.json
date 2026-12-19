@@ -1,0 +1,16 @@
+{
+  "component": "session",
+  "case": "site/another-site",
+  "input": {
+    "origins": [
+      "https://notes.example",
+      "https://www.notes.example:8443/"
+    ],
+    "method": "POST",
+    "site": "cross-site",
+    "origin": "https://evil.example"
+  },
+  "expect": {
+    "error": "cross_origin"
+  }
+}

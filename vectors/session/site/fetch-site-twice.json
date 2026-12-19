@@ -1,0 +1,19 @@
+{
+  "component": "session",
+  "case": "site/fetch-site-twice",
+  "input": {
+    "origins": [
+      "https://notes.example",
+      "https://www.notes.example:8443/"
+    ],
+    "method": "POST",
+    "site": [
+      "same-origin",
+      "same-origin"
+    ],
+    "origin": null
+  },
+  "expect": {
+    "error": "cross_origin"
+  }
+}

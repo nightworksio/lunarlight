@@ -1,0 +1,17 @@
+{
+  "component": "session",
+  "case": "standing/month-absolute",
+  "input": {
+    "idle": 604800,
+    "absolute": 2592000,
+    "created": 1800000000,
+    "seen": 1802591000,
+    "now": 1802592000
+  },
+  "expect": {
+    "ok": {
+      "standing": "expired",
+      "left": 0
+    }
+  }
+}

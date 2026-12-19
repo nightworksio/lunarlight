@@ -1,0 +1,15 @@
+{
+  "component": "session",
+  "case": "standing/idle",
+  "input": {
+    "created": 1800000000,
+    "seen": 1800000000,
+    "now": 1800007200
+  },
+  "expect": {
+    "ok": {
+      "standing": "idle",
+      "left": 79200
+    }
+  }
+}

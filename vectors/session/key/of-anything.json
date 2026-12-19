@@ -1,0 +1,12 @@
+{
+  "component": "session",
+  "case": "key/of-anything",
+  "input": {
+    "presented": "not an id at all"
+  },
+  "expect": {
+    "ok": {
+      "key": "sha256:235350e5faa1e07bf44c16e0d5b3cab5eec35a1fa089309db4dfb4cf23232e19"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "session",
+  "case": "standing/touched-lately",
+  "input": {
+    "created": 1800000000,
+    "seen": 1800003000,
+    "now": 1800003059
+  },
+  "expect": {
+    "ok": {
+      "standing": "live",
+      "left": 83341
+    }
+  }
+}

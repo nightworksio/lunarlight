@@ -1,0 +1,15 @@
+{
+  "component": "session",
+  "case": "standing/clock-before-sign-in",
+  "input": {
+    "created": 1800000000,
+    "seen": 1800000000,
+    "now": 1799999990
+  },
+  "expect": {
+    "ok": {
+      "standing": "live",
+      "left": 86410
+    }
+  }
+}

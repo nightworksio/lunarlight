@@ -1,0 +1,15 @@
+{
+  "component": "session",
+  "case": "site/bad-origin",
+  "input": {
+    "origins": [
+      "notes.example"
+    ],
+    "method": "POST",
+    "site": "same-origin",
+    "origin": null
+  },
+  "expect": {
+    "error": "bad_origin"
+  }
+}

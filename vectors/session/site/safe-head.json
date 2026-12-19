@@ -1,0 +1,18 @@
+{
+  "component": "session",
+  "case": "site/safe-head",
+  "input": {
+    "origins": [
+      "https://notes.example",
+      "https://www.notes.example:8443/"
+    ],
+    "method": "HEAD",
+    "site": "cross-site",
+    "origin": "https://evil.example"
+  },
+  "expect": {
+    "ok": {
+      "sent": "own"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "session",
+  "case": "key/read-long",
+  "input": {
+    "written": "sha256:2180adaa18515c8ad1460cec8fbe9ba6626bd78982dc4fb8f44d0f999608f3b50"
+  },
+  "expect": {
+    "error": "bad_key"
+  }
+}

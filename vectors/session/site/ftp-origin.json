@@ -1,0 +1,16 @@
+{
+  "component": "session",
+  "case": "site/ftp-origin",
+  "input": {
+    "origins": [
+      "https://notes.example",
+      "ftp://notes.example"
+    ],
+    "method": "GET",
+    "site": null,
+    "origin": null
+  },
+  "expect": {
+    "error": "bad_origin"
+  }
+}

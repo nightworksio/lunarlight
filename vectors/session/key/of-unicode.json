@@ -1,0 +1,12 @@
+{
+  "component": "session",
+  "case": "key/of-unicode",
+  "input": {
+    "presented": "sessión"
+  },
+  "expect": {
+    "ok": {
+      "key": "sha256:deaa63a19fc7cd26615c063ca0b09c7012f9ab2fcef9dbbb185b18a451b25da5"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "session",
+  "case": "site/says-neither-wrong-form-token",
+  "input": {
+    "origins": [
+      "https://notes.example",
+      "https://www.notes.example:8443/"
+    ],
+    "method": "POST",
+    "site": null,
+    "origin": null,
+    "form": {
+      "expected": "Zm9ybS10b2tlbg",
+      "presented": "Zm9ybS10b2tlbh"
+    }
+  },
+  "expect": {
+    "error": "form_token"
+  }
+}

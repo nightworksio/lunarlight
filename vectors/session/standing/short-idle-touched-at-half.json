@@ -1,0 +1,16 @@
+{
+  "component": "session",
+  "case": "standing/short-idle-touched-at-half",
+  "input": {
+    "idle": 90,
+    "created": 1800000000,
+    "seen": 1800000000,
+    "now": 1800000045
+  },
+  "expect": {
+    "ok": {
+      "standing": "touch",
+      "left": 86355
+    }
+  }
+}

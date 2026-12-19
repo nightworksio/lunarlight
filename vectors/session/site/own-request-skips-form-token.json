@@ -1,0 +1,22 @@
+{
+  "component": "session",
+  "case": "site/own-request-skips-form-token",
+  "input": {
+    "origins": [
+      "https://notes.example",
+      "https://www.notes.example:8443/"
+    ],
+    "method": "POST",
+    "site": "same-origin",
+    "origin": null,
+    "form": {
+      "expected": "Zm9ybS10b2tlbg",
+      "presented": null
+    }
+  },
+  "expect": {
+    "ok": {
+      "sent": "own"
+    }
+  }
+}

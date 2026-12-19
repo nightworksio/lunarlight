@@ -1,0 +1,15 @@
+{
+  "component": "session",
+  "case": "standing/expired",
+  "input": {
+    "created": 1800000000,
+    "seen": 1800086399,
+    "now": 1800086400
+  },
+  "expect": {
+    "ok": {
+      "standing": "expired",
+      "left": 0
+    }
+  }
+}

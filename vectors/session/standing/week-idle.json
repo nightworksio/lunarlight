@@ -1,0 +1,17 @@
+{
+  "component": "session",
+  "case": "standing/week-idle",
+  "input": {
+    "idle": 604800,
+    "absolute": 2592000,
+    "created": 1800000000,
+    "seen": 1800000000,
+    "now": 1800007200
+  },
+  "expect": {
+    "ok": {
+      "standing": "touch",
+      "left": 2584800
+    }
+  }
+}

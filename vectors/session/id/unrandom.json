@@ -1,0 +1,10 @@
+{
+  "component": "session",
+  "case": "id/unrandom",
+  "input": {
+    "drawn": "00000000000000000000000000000000000000000000000000000000000000"
+  },
+  "expect": {
+    "error": "unrandom"
+  }
+}

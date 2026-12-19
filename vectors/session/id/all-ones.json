@@ -1,0 +1,13 @@
+{
+  "component": "session",
+  "case": "id/all-ones",
+  "input": {
+    "drawn": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  "expect": {
+    "ok": {
+      "id": "__________________________________________8",
+      "key": "sha256:225f7e75329dd45aa354975d73987319309393af3a4c6733bc13601a4f1b8796"
+    }
+  }
+}

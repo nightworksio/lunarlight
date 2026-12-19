@@ -1,0 +1,13 @@
+{
+  "component": "session",
+  "case": "id/zeros",
+  "input": {
+    "drawn": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "expect": {
+    "ok": {
+      "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "key": "sha256:0f007385b6f9d4b7eeb2748605afe1a984a0a3bfa3f014d09e2a784ce9e5cd1a"
+    }
+  }
+}
