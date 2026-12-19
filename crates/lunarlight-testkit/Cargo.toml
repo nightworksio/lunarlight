@@ -50,6 +50,10 @@ clock = ["dep:jiff", "dep:lunarlight-clock"]
 # How a test component answers the host that serves it, over `wasi:http`,
 # on wasm32-wasip2. Off by default: it is no port's fake.
 component = ["dep:wasip2"]
+# A port on loopback that takes connections and never answers one, what a
+# client's time to open a connection is tested against. Off by default: it
+# is no port's fake, and it binds a socket of the host's.
+silent = []
 # A coded body's header is read as the crate that codes for real reads it.
 crypto = ["dep:lunarlight-bytes", "dep:lunarlight-crypto", "dep:lunarlight-secret"]
 # The values a vector describes rather than writes out, read back from the

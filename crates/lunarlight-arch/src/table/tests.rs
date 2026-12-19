@@ -113,7 +113,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
         [
             ("lunarlight-secret", 2),
             ("lunarlight-clock", 1),
-            ("lunarlight-testkit", 8),
+            ("lunarlight-testkit", 9),
             ("lunarlight-php", 1),
             ("lunarlight-check", 9)
         ],

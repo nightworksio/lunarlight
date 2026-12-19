@@ -479,7 +479,9 @@ pub(super) const ROWS: &[Component] = &[
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read. A test's scratch directory is made
     // under the system's temporary directory where nothing stood, and
-    // removed when the test ends. Its fake bucket and its scripted
+    // removed when the test ends. A port on loopback is bound and held,
+    // never accepted from, for the test of a client's time to connect,
+    // behind its `silent` feature. Its fake bucket and its scripted
     // databases are the host's a test of the Spin backends runs over, so it
     // names that adapter, behind its `store-spin` feature, and its fake
     // function and fake server are what Lambda's runtime is handed, so it
@@ -499,6 +501,7 @@ pub(super) const ROWS: &[Component] = &[
                 "std::fs::create_dir",
                 "std::fs::create_dir_all",
                 "std::fs::remove_dir_all",
+                "std::net::TcpListener",
             ],
         )
     },

@@ -1,13 +1,16 @@
-# The workspace's clippy.toml, less eight bans: `std::env::var_os`,
-# `std::env::temp_dir`, `std::fs::read`, `std::fs::read_dir`,
-# `std::fs::write`, `std::fs::create_dir`, `std::fs::create_dir_all` and
+# The workspace's clippy.toml, less nine bans: `std::net::TcpListener`,
+# `std::env::var_os`, `std::env::temp_dir`, `std::fs::read`,
+# `std::fs::read_dir`, `std::fs::write`, `std::fs::create_dir`,
+# `std::fs::create_dir_all` and
 # `std::fs::remove_dir_all`. A directory of golden files is read whole, and
 # refreshed when `LUNARLIGHT_REFRESH_GOLDEN` asks for it, which is what
 # `src/golden.rs` is for, and a crate's file of constants is read and
 # refreshed the same way, which is what `src/tables.rs` is for. A test's
 # directory of its own is made under the system's temporary directory where
 # nothing stood, and removed with all it holds, which is what
-# `src/scratch.rs` is for. They are the places in `src/` that do any of this.
+# `src/scratch.rs` is for. A port on loopback is bound and held, never
+# accepted from, for the test of a client's time to connect, which is what
+# `src/silent.rs` is for. They are the places in `src/` that do any of this.
 # Its tests make the directories they refresh in, under the target directory.
 # Clippy reads the nearest clippy.toml and no other, so every other ban is
 # repeated here and still holds, in the tests as well.
@@ -54,7 +57,6 @@ disallowed-methods = [
 disallowed-types = [
   { path = "std::fs::File", reason = "the filesystem belongs to the caller" },
   { path = "std::fs::OpenOptions", reason = "the filesystem belongs to the caller" },
-  { path = "std::net::TcpListener", reason = "the network is reached through Http" },
   { path = "std::net::TcpStream", reason = "the network is reached through Http" },
   { path = "std::net::UdpSocket", reason = "the network is reached through Http" },
   { path = "std::process::Command", reason = "a component spawns no process" },

@@ -66,6 +66,9 @@
 //!   target, is the suite every egress adapter is held to inside its host,
 //!   told by `hosted::HeaderBytes` how the host reads a header's byte past
 //!   ASCII.
+//! - `SilentHost`, with the `silent` feature, a port on loopback that takes
+//!   connections and never answers one: what a client's time to open a
+//!   connection is tested against, past TCP.
 //! - [`key`], a store's key written as its parts, [`pairs`], names and
 //!   values each owned, and [`fits`], whether a `Display` fits a writer
 //!   with room for so many bytes: the test of one that writes into another
@@ -180,6 +183,8 @@ mod secrets;
 #[cfg(feature = "webhook")]
 mod seen;
 mod sendable;
+#[cfg(feature = "silent")]
+mod silent;
 #[cfg(feature = "store-spin")]
 mod spin_sql;
 #[cfg(feature = "store")]
@@ -238,6 +243,8 @@ pub use secrets::{FakeSecrets, escaping_secret, exposed, kept_secrets, long_secr
 #[cfg(feature = "webhook")]
 pub use seen::FakeSeen;
 pub use sendable::sendable;
+#[cfg(feature = "silent")]
+pub use silent::SilentHost;
 #[cfg(feature = "store-spin")]
 pub use spin_sql::{ScriptedDatabase, ScriptedServer};
 #[cfg(feature = "store")]
