@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use futures_util::{SinkExt as _, StreamExt as _};
 use lunarlight_egress::{Egress, Outward, Policy, Proxy, Resolver, Timeout, Timer, Unresolved};
 use lunarlight_egress_tokio::{Blocking, Native, client};
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{Handshake, Received};
 use tokio::net::TcpListener;
@@ -212,4 +212,38 @@ fn a_lookup_given_up_on_holds_nobody_up() {
     let took = began.elapsed();
     assert_eq!(late.unanswered(), UnansweredKind::TimedOut, "{late}");
     assert!(took < Duration::from_millis(1_500), "it took {took:?}");
+}
+
+#[test]
+fn a_call_on_a_thread_a_runtime_runs_is_refused_and_nothing_panics() {
+    let (port, served) = server(Acts::Echoes);
+    let held = policy(5_000, 5_000);
+    let url = format!("ws://127.0.0.1:{port}/");
+    let sockets = client(held.clone()).unwrap();
+    let mut socket = Blocking::open(&sockets, Handshake::new(url.clone()), &held).unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let inside = |refused: HttpError| {
+        assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
+        assert!(refused.reason().contains("async runtime"), "{refused}");
+    };
+    runtime.block_on(async {
+        inside(Blocking::open(&sockets, Handshake::new(url.clone()), &held).unwrap_err());
+        inside(socket.send(SecretText::plain("hello")).unwrap_err());
+        inside(socket.send_binary(vec![1]).unwrap_err());
+        inside(socket.ping().unwrap_err());
+        inside(socket.receive(Duration::from_millis(10)).unwrap_err());
+        socket.close(1000);
+    });
+    // Nothing was sent or closed there, so it carries on outside.
+    socket.send(SecretText::plain("hello")).unwrap();
+    assert_eq!(
+        socket.receive(Duration::from_secs(5)).unwrap(),
+        Some(Received::Text("hello".to_owned()))
+    );
+    // Let go of there, its runtime is shut down without blocking that one.
+    runtime.block_on(async move { drop(socket) });
+    served.join().unwrap();
 }

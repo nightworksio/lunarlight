@@ -18,7 +18,7 @@ use lunarlight_egress::Policy;
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::{REDACTED, SecretText};
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets};
-use tokio::runtime::Runtime;
+use tokio::runtime::{Handle, Runtime};
 
 /// A WebSocket each of whose calls blocks until it is done: text and
 /// binary messages both ways, pings, and a close with a code.
@@ -26,8 +26,10 @@ use tokio::runtime::Runtime;
 /// Opening is held to the policy's `connect` by the sockets it is opened
 /// by, as `client`'s are, once over the lookup of its name and all that
 /// follows. A send, a ping and a close are held to its `idle`, and a
-/// receive waits as long as its caller says. It shows its URL withheld whole: a token may be in
-/// its query as plain text as well as in a secret.
+/// receive waits as long as its caller says. A call made on a thread an
+/// async runtime runs is refused, since it would block that runtime. It
+/// shows its URL withheld whole: a token may be in its query as plain text
+/// as well as in a secret.
 pub struct Blocking {
     // Let go of before the runtime it is registered with.
     socket: Box<dyn DynWebSocket>,
@@ -44,24 +46,19 @@ impl Blocking {
     /// # Errors
     ///
     /// What `sockets` refused it with, `TimedOut` where it did not open in
-    /// time among them, or `Unconnected` where no runtime could be started
-    /// for it.
+    /// time among them, or `Unconnected` where it is opened on a thread an
+    /// async runtime runs, or no runtime could be started for it.
     pub fn open<W: WebSockets>(
         sockets: &W,
         handshake: Handshake,
         policy: &Policy,
     ) -> Result<Self, HttpError> {
         let url = handshake.url.clone();
-        let unstarted = HttpError::new(
-            UnansweredKind::Unconnected,
-            &url,
-            "no runtime could be started for it",
-        );
         let runtime = Background::started();
         // Made inside the runtime, where a timer an adapter starts at once is
         // registered.
         let opened = runtime.run(async { sockets.open(handshake).await });
-        let socket = opened.unwrap_or(Err(unstarted))?;
+        let socket = opened.map_err(|why| unrun(&url, why))??;
         Ok(Self {
             socket,
             runtime,
@@ -74,7 +71,9 @@ impl Blocking {
     ///
     /// # Errors
     ///
-    /// Where the socket is closed, broke off, or took longer than `idle`.
+    /// Where the socket is closed, broke off, or took longer than `idle`,
+    /// and `Unconnected` where it is called on a thread an async runtime
+    /// runs.
     pub fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
         let sent = self.runtime.within(self.idle, self.socket.send(text));
         self.waited(sent)
@@ -107,15 +106,20 @@ impl Blocking {
     ///
     /// # Errors
     ///
-    /// Where the socket broke off without a close.
+    /// Where the socket broke off without a close, and as
+    /// [`send`](Self::send) where it is called on a thread an async
+    /// runtime runs.
     pub fn receive(&mut self, wait: Duration) -> Result<Option<Received>, HttpError> {
-        self.runtime.within(wait, self.socket.receive()).transpose()
+        let received = self.runtime.within(wait, self.socket.receive());
+        received.map_err(|why| unrun(&self.url, why))?.transpose()
     }
 
     /// Closes it with `code`, waiting no longer than `idle`, and says
-    /// nothing of how that went.
+    /// nothing of how that went: on a thread an async runtime runs, it is
+    /// not closed.
     pub fn close(&mut self, code: u16) {
-        self.runtime.within(self.idle, self.socket.close(code));
+        let closed = self.runtime.within(self.idle, self.socket.close(code));
+        closed.unwrap_or_default();
     }
 
     /// How long a send, a ping or a close may wait.
@@ -130,16 +134,17 @@ impl Blocking {
         &self.url
     }
 
-    /// What a call held to `idle` came to: its answer, or that the time
-    /// passed.
-    fn waited<T>(&self, done: Option<Result<T, HttpError>>) -> Result<T, HttpError> {
-        done.unwrap_or_else(|| {
-            Err(HttpError::new(
-                UnansweredKind::TimedOut,
-                &self.url,
-                Policy::IDLE_PASSED,
-            ))
-        })
+    /// What a call held to `idle` came to: its answer, that the time
+    /// passed, or why it could not be made.
+    fn waited<T>(&self, done: Ran<Option<Result<T, HttpError>>>) -> Result<T, HttpError> {
+        done.map_err(|why| unrun(&self.url, why))?
+            .unwrap_or_else(|| {
+                Err(HttpError::new(
+                    UnansweredKind::TimedOut,
+                    &self.url,
+                    Policy::IDLE_PASSED,
+                ))
+            })
     }
 }
 
@@ -150,6 +155,14 @@ impl fmt::Debug for Blocking {
             .field("idle", &self.idle)
             .finish_non_exhaustive()
     }
+}
+
+/// What a call came to, or why it could not be made.
+type Ran<T> = Result<T, &'static str>;
+
+/// That a call on the socket to `url` could not be made, for `why`.
+fn unrun(url: &SecretText, why: &str) -> HttpError {
+    HttpError::new(UnansweredKind::Unconnected, url, why)
 }
 
 /// A runtime of one thread, or none where it could not be started, shut
@@ -167,18 +180,25 @@ impl Background {
         Self(runtime.ok())
     }
 
-    /// What `future` came to, driven to its end, or nothing where there is
-    /// no runtime.
-    fn run<F: Future>(&self, future: F) -> Option<F::Output> {
-        self.0.as_ref().map(|runtime| runtime.block_on(future))
+    /// What `future` came to, driven to its end, or why it cannot be: a
+    /// runtime that blocks its thread cannot run on one an async runtime
+    /// runs, which tokio answers with a panic.
+    fn run<F: Future>(&self, future: F) -> Ran<F::Output> {
+        if Handle::try_current().is_ok() {
+            return Err("it was called on a thread an async runtime runs, which it would block");
+        }
+        let runtime = self
+            .0
+            .as_ref()
+            .ok_or("no runtime could be started for it")?;
+        Ok(runtime.block_on(future))
     }
 
     /// What `future` came to within `wait`, or nothing where the time
     /// passed first. A timer is registered with the runtime it is made in,
     /// so the timeout is made inside this one.
-    fn within<F: Future>(&self, wait: Duration, future: F) -> Option<F::Output> {
-        let waited = self.run(async { tokio::time::timeout(wait, future).await.ok() });
-        waited.flatten()
+    fn within<F: Future>(&self, wait: Duration, future: F) -> Ran<Option<F::Output>> {
+        self.run(async { tokio::time::timeout(wait, future).await.ok() })
     }
 }
 
