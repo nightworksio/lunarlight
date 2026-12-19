@@ -173,7 +173,8 @@ impl fmt::Display for Kind {
                 f,
                 "its domain is not labels of ASCII letters, digits and hyphens joined by single \
                  dots, each at most {MOST_LABEL} bytes and starting and ending with a letter or \
-                 digit; write an international domain in its xn-- form"
+                 digit, the last no number; write an international domain in its xn-- form and \
+                 an address in brackets"
             ),
             Self::TooLong => write!(
                 f,

@@ -260,10 +260,20 @@ fn no_address_or_display_name_carrying_a_line_break_or_a_second_address_is_taken
 }
 
 #[test]
+fn a_configuration_s_smtp_host_is_checked_as_a_domain_is() {
+    assert!(is_host_name("smtp.example.org"));
+    assert!(is_host_name("xn--bcher-kva.example"));
+    assert!(!is_host_name("smtp.example.org:587"));
+    assert!(!is_host_name("192.0.2.1"));
+    assert!(!is_host_name("[192.0.2.1]"));
+}
+
+#[test]
 fn a_host_name_is_labels_of_letters_digits_and_hyphens_within_its_bounds() {
     let label = "d".repeat(MOST_LABEL);
-    // Four labels of 63 bytes and three dots make 255 bytes: the most.
-    let longest = [label.as_str(); 4].join(".");
+    // Labels of 63, 63, 63 and 61 bytes and three dots make 253 bytes: the
+    // most.
+    let longest = format!("{label}.{label}.{label}.{}", "d".repeat(61));
     assert_eq!(longest.len(), MOST_DOMAIN);
     for host in [
         "smtp.example.org",
@@ -271,14 +281,14 @@ fn a_host_name_is_labels_of_letters_digits_and_hyphens_within_its_bounds() {
         "Example.ORG",
         "a-1.b2",
         "xn--bcher-kva.example",
-        "192.0.2.1",
+        "1.example",
         "a",
         label.as_str(),
         longest.as_str(),
     ] {
         assert!(is_host_name(host), "{host}");
     }
-    // Labels of 63, 63, 63, 62 and 1 bytes: one byte past the most, each
+    // Labels of 63, 63, 63, 60 and 1 bytes: one byte past the most, each
     // label within its own.
     let too_long = format!("{}.a", &longest[..MOST_DOMAIN - 1]);
     assert_eq!(too_long.len(), MOST_DOMAIN + 1);
@@ -294,6 +304,8 @@ fn a_host_name_is_labels_of_letters_digits_and_hyphens_within_its_bounds() {
         "a_b.example",
         "bücher.example",
         "[192.0.2.1]",
+        "192.0.2.1",
+        "example.0x7f",
         "[IPv6:2001:db8::1]",
         "2001:db8::1",
         "a b.example",

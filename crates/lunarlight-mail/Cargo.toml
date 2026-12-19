@@ -31,6 +31,9 @@ lunarlight-clock.workspace = true
 # provider's request in `vendors` is one of its requests, read back as one
 # of its responses.
 lunarlight-http.workspace = true
+# The grammar a domain, a server's host and the name a client greets with
+# are held to, which every component holds a host's name to.
+lunarlight-idna.workspace = true
 # A provider's request written as compact JSON, its members in one order,
 # and its answer read within bounds, a member named twice refused.
 lunarlight-json = { workspace = true, optional = true }

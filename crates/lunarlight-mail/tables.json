@@ -4,7 +4,7 @@
   "KINDS": {
     "bad_content_id": "the inline part's content id is not a dot-atom, @ and a domain of at most 960 bytes",
     "bad_credentials": "the user name or the password holds a character its mechanism cannot carry",
-    "bad_domain": "its domain is not labels of ASCII letters, digits and hyphens joined by single dots, each at most 63 bytes and starting and ending with a letter or digit; write an international domain in its xn-- form",
+    "bad_domain": "its domain is not labels of ASCII letters, digits and hyphens joined by single dots, each at most 63 bytes and starting and ending with a letter or digit, the last no number; write an international domain in its xn-- form and an address in brackets",
     "bad_field_name": "the header field's name is not printable ASCII without a colon, of a length a line holds",
     "bad_filename": "the attachment's name is empty, . or .., longer than 255 bytes, or holds a control character, a line separator, a quote, a slash, a backslash or a character that hides or reorders text",
     "bad_hello": "the name the client greets with is neither a host name nor an address literal",
@@ -42,7 +42,7 @@
   "MOST_ADDRESS": 254,
   "MOST_ATTACHMENTS": 100,
   "MOST_BASE64_LINE": 76,
-  "MOST_DOMAIN": 255,
+  "MOST_DOMAIN": 253,
   "MOST_ENCODED_LINE": 76,
   "MOST_ENCODED_WORD": 75,
   "MOST_FIELD_NAME": 77,

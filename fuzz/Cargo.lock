@@ -1100,6 +1100,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-http",
+ "lunarlight-idna",
  "lunarlight-json",
  "lunarlight-port",
  "lunarlight-secret",
