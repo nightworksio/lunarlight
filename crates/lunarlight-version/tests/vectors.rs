@@ -60,8 +60,9 @@
 //!   text's stand. `left_out` is the number of the block's entries and the
 //!   text's sentences that name a package `updates` does not hold, and
 //!   `complete` is whether none does and the subject declares no more
-//!   updates than there are packages kept, each name once. A message past 262144 bytes is none, and no more than 256
-//!   updates are kept.
+//!   updates than there are packages kept, each name once in lower case
+//!   with each run of `-`, `_` and `.` as one `-`. A message past 262144
+//!   bytes is none, and no more than 256 updates are kept.
 //!
 //! An error is its kind: `empty`, `too_long`, `syntax`, `leading_zero` or
 //! `too_large`.

@@ -819,3 +819,93 @@ fn a_group_s_count_is_held_to_the_packages_kept() {
     let message = "Bump the x group across 2 directories with 2 updates\n\nUpdates `a` from 1 to 2\nUpdates `a` from 3 to 4\nUpdates `b` from 1 to 2\n";
     assert!(read(message).complete());
 }
+
+/// A block that a line ends early, a blank, a comment, a tab or a lone
+/// `-`, leaves the names after it outside every block, and each is counted
+/// rather than lost.
+#[test]
+fn a_name_after_a_block_ends_early_is_counted() {
+    let head = "Bump a from 1.0.0 to 1.0.1\n\nBumps [a](https://x) from 1.0.0 to 1.0.1.\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.0.1\n";
+    for tail in [
+        "\n- dependency-name: b\n  update-type: version-update:semver-major\n...\n",
+        "-\n  dependency-name: b\n...\n",
+        "# a comment\n- dependency-name: b\n...\n",
+        "\t- dependency-name: b\n...\n",
+        "  -\tdependency-name: b\n",
+        "\n\"dependency-name\" : b\n",
+        "\nDependency-Name: b\n",
+    ] {
+        let bumps = read(&format!("{head}{tail}"));
+        assert_eq!(
+            packages(&bumps),
+            [("a", Some("1.0.0"), "1.0.1", "both")],
+            "{tail:?}"
+        );
+        assert_eq!(bumps.left_out, 1, "{tail:?}");
+        assert!(!bumps.complete(), "{tail:?}");
+    }
+    // A line that only speaks of a name is none.
+    for tail in ["\nThe dependency-name field.\n", "\ndependency-names: b\n"] {
+        assert!(read(&format!("{head}{tail}")).complete(), "{tail:?}");
+    }
+}
+
+/// A `---` with white space after it opens a block all the same.
+#[test]
+fn a_block_s_opener_is_read_with_white_space_after_it() {
+    let message = "Bump a from 1.0.0 to 1.0.1\n\nBumps [a](https://x) from 1.0.0 to 1.0.1.\n\n---  \nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.0.1\n- dependency-name: b\n  dependency-version: 2.0.0\n...\n";
+    assert_eq!(
+        packages(&read(message)),
+        [
+            ("a", Some("1.0.0"), "1.0.1", "both"),
+            ("b", None, "2.0.0", "metadata")
+        ]
+    );
+}
+
+/// Two spellings of one name count once against a group's count, as a
+/// registry that folds case, and `PyPI` that folds `-`, `_` and `.`, read
+/// them as one package.
+#[test]
+fn spellings_of_one_name_count_once() {
+    for (text, block) in [
+        ("Serde", "serde"),
+        ("Foo_Bar", "foo-bar"),
+        ("foo..bar", "FOO-bar"),
+    ] {
+        let message = grouped(
+            2,
+            &format!("Updates `{text}` from 1 to 2\n"),
+            &format!("- dependency-name: {block}\n  dependency-version: 3\n"),
+        );
+        let bumps = read(&message);
+        assert_eq!(bumps.updates.len(), 2, "{text}");
+        assert!(!bumps.complete(), "{text}");
+    }
+    let message = grouped(
+        2,
+        "Updates `a` from 1 to 2\n",
+        "- dependency-name: b\n  dependency-version: 3\n",
+    );
+    assert!(read(&message).complete());
+    assert_eq!(folded("A-._B"), "a-b");
+    assert_eq!(folded("ÀB"), "àb");
+}
+
+/// A name's key is read as YAML may write it, inside a block as outside.
+#[test]
+fn a_name_s_key_is_read_quoted_spaced_or_in_another_case() {
+    for key in [
+        "dependency-name",
+        "\"dependency-name\"",
+        "'dependency-name' ",
+        "Dependency-Name",
+    ] {
+        let message = grouped(1, "", &format!("- {key}: a\n  dependency-version: 2\n"));
+        assert_eq!(
+            packages(&read(&message)),
+            [("a", None, "2", "metadata")],
+            "{key}"
+        );
+    }
+}

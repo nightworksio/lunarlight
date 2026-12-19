@@ -62,11 +62,13 @@
 //! text in a sentence's form whose versions do not read, beside anything
 //! else that names its package, as it may move it in another directory.
 //! What cannot be kept, an entry or a sentence whose name is no package's,
-//! a second name in one entry, a name outside every entry and anything
-//! past [`MOST_UPDATES`], is counted in [`Bumps::left_out`], and
+//! a second name in one entry, a name outside every entry or every block
+//! (after a blank, a comment, a tab or a lone `-` ends one early) and
+//! anything past [`MOST_UPDATES`], is counted in [`Bumps::left_out`], and
 //! [`Bumps::complete`] is false where anything is left out or the group's
-//! title declares more updates than there are packages kept. A caller that
-//! lets through what it judges asks [`Bumps::complete`] first.
+//! title declares more updates than there are packages kept, each name
+//! once however it is spelled. A caller that lets through what it judges
+//! asks [`Bumps::complete`] first.
 
 use std::collections::BTreeSet;
 use std::iter::Peekable;
@@ -188,9 +190,9 @@ pub struct Bumps {
     /// name a package that `updates` does not hold: an entry with no name,
     /// an entry or a sentence whose name is no package's (empty, two words,
     /// a comma, past [`MOST_FIELD_BYTES`]), a second name in one entry, a
-    /// name outside every entry, and every entry, sentence or title past
-    /// [`MOST_UPDATES`]. Each entry and each line counts once, so a
-    /// package two of them name counts twice.
+    /// name outside every entry or every block, and every entry, sentence
+    /// or title past [`MOST_UPDATES`]. Each entry and each line counts
+    /// once, so a package two of them name counts twice.
     pub left_out: usize,
 }
 
@@ -244,7 +246,7 @@ impl Bumps {
         let mut left_out: usize = 0;
         let mut rest = lines.peekable();
         while let Some(line) = rest.next() {
-            if line == "---"
+            if line.trim_end() == "---"
                 && rest
                     .next_if(|next| next.trim_end() == "updated-dependencies:")
                     .is_some()
@@ -270,6 +272,10 @@ impl Bumps {
                             left_out = left_out.saturating_add(1);
                         }
                     }
+                    // A block's name outside every block, after a line that
+                    // ended one early (a blank, a comment, a tab, a lone
+                    // `-`), is a package no entry holds.
+                    None if names_a_package(line) => left_out = left_out.saturating_add(1),
                     _ => {}
                 }
             }
@@ -348,7 +354,8 @@ impl Bumps {
     /// updates by the packages' names, each once however many directories
     /// it moves in, so the count is held to the names, not to `updates`,
     /// where a package in two directories is two: a duplicate cannot stand
-    /// in for a package that is missing. A message a bot cut short, a block a person
+    /// in for a package that is missing. A name counts once however it is
+    /// spelled, in any case and with `-`, `_` or `.` alike. A message a bot cut short, a block a person
     /// edited and a group past [`MOST_UPDATES`] are not complete, and a
     /// caller that judges every package a message bumps refuses one that is
     /// not, rather than judge it by the packages it could read.
@@ -358,16 +365,50 @@ impl Bumps {
     /// [`Update::evidence`] tells.
     #[must_use]
     pub fn complete(&self) -> bool {
-        let packages: BTreeSet<&str> = self
+        let packages: BTreeSet<String> = self
             .updates
             .iter()
-            .map(|update| update.bump.package.as_str())
+            .map(|update| folded(&update.bump.package))
             .collect();
         self.left_out == 0
             && self.declared.is_none_or(|declared| {
                 usize::try_from(declared).is_ok_and(|declared| declared <= packages.len())
             })
     }
+}
+
+/// `package` as one name however a registry lets it be spelled: in lower
+/// case, and each run of `-`, `_` and `.` as one `-`, as `PyPI` reads a
+/// name. Two spellings of one package count once, so that the text's
+/// `Serde` and the block's `serde` cannot stand for two packages a group's
+/// count declares; two packages that fold alike count once too, which can
+/// only make a message less complete.
+fn folded(package: &str) -> String {
+    let mut folded = String::with_capacity(package.len());
+    for character in package.to_lowercase().chars() {
+        if matches!(character, '-' | '_' | '.') {
+            if !folded.ends_with('-') {
+                folded.push('-');
+            }
+        } else {
+            folded.push(character);
+        }
+    }
+    folded
+}
+
+/// Whether `key`, what goes before a field's colon, is `dependency-name`
+/// as YAML may write it: quoted, with white space around it, or in another
+/// case. A name is the one field that, missed, hides a package.
+fn is_name_key(key: &str) -> bool {
+    unquoted(key.trim().trim_start_matches('-').trim()).eq_ignore_ascii_case("dependency-name")
+}
+
+/// Whether `line`, outside a block, is a block's `dependency-name` field,
+/// with or without the `-` of an entry before it.
+fn names_a_package(line: &str) -> bool {
+    line.split_once(':')
+        .is_some_and(|(key, _)| is_name_key(key))
 }
 
 /// Whether `text`, a bump the body says, says the move of `title`, the
@@ -564,10 +605,10 @@ fn block<'a, I: Iterator<Item = &'a str>>(
         let value = unquoted(value.trim());
         let Some(entry) = open.as_mut() else {
             // A name outside every entry is a package no entry holds.
-            left_out = left_out.saturating_add(usize::from(key == "dependency-name"));
+            left_out = left_out.saturating_add(usize::from(is_name_key(key)));
             continue;
         };
-        if key == "dependency-name" {
+        if is_name_key(key) {
             if entry.named {
                 left_out = left_out.saturating_add(1);
             } else {
