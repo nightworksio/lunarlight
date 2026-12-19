@@ -1,6 +1,6 @@
 // The relying party: who asks for passkeys, on which pages, and what it takes from them.
 
-import type { Random } from '@nightworksio/lunarlight-bytes';
+import { type Random, textOf } from '@nightworksio/lunarlight-bytes';
 import type { Verify } from '@nightworksio/lunarlight-crypto';
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
@@ -14,7 +14,20 @@ import {
 import { type Authenticated, type Registered, authenticate, register } from './check.ts';
 import type { CredentialRecord } from './record.ts';
 import type { AuthenticationResponse, RegistrationResponse } from './response.ts';
-import { type Configuration, type Settings, built, readConfiguration } from './settings.ts';
+import {
+    type Configuration,
+    type Settings,
+    built,
+    readConfiguration,
+    writtenConfiguration,
+} from './settings.ts';
+import {
+    authenticated,
+    begunAuthentication,
+    begunRegistration,
+    handed,
+    registered,
+} from './wasm.ts';
 
 /**
  * A relying party: its id, the origins its pages and apps are at, and what it takes from a passkey.
@@ -23,12 +36,21 @@ import { type Configuration, type Settings, built, readConfiguration } from './s
  *
  * Its signatures are checked by `@nightworksio/lunarlight-crypto-rustcrypto`'s `verify` unless the
  * caller hands over another.
+ *
+ * Where `useWasm` was given the wasm module, every ceremony is begun and checked by it, with the
+ * Rust crate's own verifier, and answers the same; a ceremony checked with a verifier of the
+ * caller's own is checked by the package's own code, and refused with a `TypeError` where the
+ * module is required. Where `requireWasm` was called and no module is in use, every ceremony throws
+ * a `ModuleRequired`.
  */
 export class RelyingParty {
     readonly #settings: Settings;
+    /** The configuration's JSON, as the module reads it, written when the module first asks. */
+    #configuration: string | undefined;
 
-    private constructor(settings: Settings) {
+    private constructor(settings: Settings, configuration?: string) {
         this.#settings = settings;
+        this.#configuration = configuration;
     }
 
     /**
@@ -45,7 +67,14 @@ export class RelyingParty {
 
     /** The relying party a configuration's JSON describes, as the Rust crate reads it. */
     static fromJson(json: string | Uint8Array): RelyingParty {
-        return new RelyingParty(readConfiguration(json));
+        const settings = readConfiguration(json);
+        return new RelyingParty(settings, typeof json === 'string' ? json : textOf(json));
+    }
+
+    /** The configuration's JSON, as the module reads it. */
+    #written(): string {
+        this.#configuration ??= writtenConfiguration(this.#settings);
+        return this.#configuration;
     }
 
     /** Its id, the domain its passkeys are for. */
@@ -75,7 +104,10 @@ export class RelyingParty {
         excluded: readonly CredentialRecord[] = [],
         random?: Random,
     ): Begun {
-        return beginRegistration(this.#settings, now, user, excluded, random);
+        const asked = handed();
+        return asked === undefined
+            ? beginRegistration(this.#settings, now, user, excluded, random)
+            : begunRegistration(asked, this.#written(), now, user, excluded, random);
     }
 
     /**
@@ -89,7 +121,10 @@ export class RelyingParty {
         allowed: readonly CredentialRecord[] = [],
         random?: Random,
     ): Begun {
-        return beginAuthentication(this.#settings, now, allowed, random);
+        const asked = handed();
+        return asked === undefined
+            ? beginAuthentication(this.#settings, now, allowed, random)
+            : begunAuthentication(asked, this.#written(), now, allowed, random);
     }
 
     /**
@@ -98,13 +133,16 @@ export class RelyingParty {
      * order the Rust crate's `RelyingParty::register` gives, and with a `RangeError` where `now`
      * is no moment a timestamp holds.
      */
-    register(
+    async register(
         ceremony: Ceremony,
         response: RegistrationResponse,
         now: Date,
         verify: Verify = verified,
     ): Promise<Registered> {
-        return register(this.#settings, verify, ceremony, response, now);
+        const asked = handed(verify, verified);
+        return asked === undefined
+            ? register(this.#settings, verify, ceremony, response, now)
+            : registered(asked, this.#written(), ceremony, response, now);
     }
 
     /**
@@ -114,13 +152,16 @@ export class RelyingParty {
      * crate's `RelyingParty::authenticate` gives, and with a `RangeError` where `now` is no moment
      * a timestamp holds.
      */
-    authenticate(
+    async authenticate(
         ceremony: Ceremony,
         response: AuthenticationResponse,
         record: CredentialRecord,
         now: Date,
         verify: Verify = verified,
     ): Promise<Authenticated> {
-        return authenticate(this.#settings, verify, ceremony, response, record, now);
+        const asked = handed(verify, verified);
+        return asked === undefined
+            ? authenticate(this.#settings, verify, ceremony, response, record, now)
+            : authenticated(asked, this.#written(), ceremony, response, record, now);
     }
 }

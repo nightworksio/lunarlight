@@ -1,7 +1,7 @@
 // What a relying party is configured with, read and checked when it is built, as the Rust crate's
 // `RelyingParty` is.
 
-import { fromBase64, jsonMembers, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, fromBase64, jsonMembers, same, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Algorithm, fromCose, keyOf, x509 } from '@nightworksio/lunarlight-crypto';
 
 import {
@@ -320,6 +320,38 @@ export function readConfiguration(json: string | Uint8Array): Settings {
         }
     }
     return built(read as unknown as Configuration);
+}
+
+/**
+ * The JSON of `settings`, as the Rust crate reads a configuration: every setting written by its name
+ * in Rust, each root a certificate in DER in base64 with its padding, and the status list by the
+ * serial numbers it names. It is read as the same settings. @internal
+ */
+export function writtenConfiguration(settings: Settings): string {
+    const roots: Partial<Record<Format, readonly string[]>> = {};
+    for (const format of FORMATS) {
+        const listed = settings.roots[format];
+        if (listed !== undefined) {
+            roots[format] = listed.map((certificate) => base64(certificate.der()));
+        }
+    }
+    return JSON.stringify({
+        id: settings.id,
+        name: settings.name,
+        origins: settings.origins,
+        top_origins: settings.topOrigins,
+        user_verification: settings.userVerification,
+        discoverable: settings.discoverable,
+        algorithms: settings.algorithms,
+        formats: settings.formats,
+        roots,
+        status_list: settings.statusList?.written(),
+        unrooted: settings.unrooted,
+        keystore: settings.keystore,
+        counter: settings.counter,
+        backup: settings.backup,
+        lifetime: settings.lifetime,
+    });
 }
 
 /** Whether `name` is the name of a member of a configuration. */

@@ -960,6 +960,9 @@ importers:
       '@nightworksio/lunarlight-crypto-rustcrypto':
         specifier: workspace:^
         version: link:../crypto-rustcrypto
+      '@nightworksio/lunarlight-handoff':
+        specifier: workspace:^
+        version: link:../handoff
       '@nightworksio/lunarlight-problem':
         specifier: workspace:^
         version: link:../problem

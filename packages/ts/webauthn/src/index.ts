@@ -102,6 +102,8 @@ export { RelyingParty } from './party.ts';
 export { type Attestation, CredentialRecord } from './record.ts';
 export { AuthenticationResponse, RegistrationResponse } from './response.ts';
 export { StatusList } from './status.ts';
+export { VERSION, requireWasm, useWasm, whyNot } from './wasm.ts';
+export { ModuleRequired } from '@nightworksio/lunarlight-handoff';
 export type {
     Backup,
     Configuration,

@@ -23,13 +23,14 @@
   ],
   "scripts": {
     "build": "tsc -p .",
-    "vectors": "vitest run --root .. webauthn/test/vectors.test.ts"
+    "vectors": "vitest run --root .. webauthn/test/vectors.test.ts && ../../../bindings/wasm/build.sh webauthn > /dev/null && vitest run --root .. --config vitest.wasm.config.js webauthn/"
   },
   "dependencies": {
     "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-cbor": "workspace:^",
     "@nightworksio/lunarlight-crypto": "workspace:^",
     "@nightworksio/lunarlight-crypto-rustcrypto": "workspace:^",
+    "@nightworksio/lunarlight-handoff": "workspace:^",
     "@nightworksio/lunarlight-problem": "workspace:^"
   }
 }

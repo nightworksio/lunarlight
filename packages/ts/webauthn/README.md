@@ -113,3 +113,38 @@ fetched it, refuses a chain any of whose certificates it names.
 `trustUnlockedOrUnverifiedDevices: true` takes a phone that is unlocked or
 did not boot verified: set it only where a key of a genuine phone,
 whatever app holds it, is enough.
+
+## The wasm module
+
+The Rust crate, built as `@nightworksio/lunarlight-wasm` with `webauthn`, is
+the engine wherever it can be loaded. Hand it over once, started:
+
+```ts
+import { requireWasm, useWasm } from '@nightworksio/lunarlight-webauthn';
+
+await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
+
+// Or, where the package's own code must never answer in its place:
+await requireWasm(import('@nightworksio/lunarlight-wasm'));
+```
+
+From then on every `RelyingParty` begins and checks its passkey ceremonies
+through the module: `beginRegistration`, `beginAuthentication`, `register` and
+`authenticate`, with the same arguments, answers and refusals. The relying
+party's configuration, the ceremony, the records and the browser's response
+cross as the JSON the crate reads and writes; the challenge is drawn here,
+from the caller's random or the host's, and handed beside them. The module
+checks every signature with the crate's own verifier, so a check given a
+verifier of the caller's own is the package's own code's. Apple's App Attest
+and Android's key attestation stay with the package's own code.
+
+A module that is missing, not started, built without `webauthn`, or of
+another version than this package is refused, and the package's own code
+answers: `whyNot()` says which of those it was, in words for a log.
+
+`requireWasm(module)`, or `useWasm(module, { required: true })`, requires the
+module from then on, for as long as the package is loaded: a module that is
+refused rejects with a `ModuleRequired`, every ceremony that finds no module
+in use throws one, and a check given a verifier of the caller's own throws a
+`TypeError`. Its `kind` is `module_required`, and its message says why no
+module is in use.

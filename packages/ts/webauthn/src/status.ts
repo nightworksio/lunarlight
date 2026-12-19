@@ -59,6 +59,14 @@ export class StatusList {
         return serial !== undefined && this.#serials.has(serial);
     }
 
+    /**
+     * The list as JSON writes it for the Rust crate: `entries` naming each certificate by its serial
+     * number, each entry an object with nothing read in it. @internal
+     */
+    written(): Readonly<Record<string, unknown>> {
+        return { entries: Object.fromEntries([...this.#serials].map((serial) => [serial, {}])) };
+    }
+
     /** How many certificates it names. */
     get size(): number {
         return this.#serials.size;
