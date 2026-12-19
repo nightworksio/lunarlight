@@ -19,7 +19,8 @@ lunarlight_port::port! {
     /// than `most` bytes of a body, and answers without the body where there are
     /// more. It connects to none but the `addresses` the request is held to. It
     /// follows no redirect on such a request, because the next host was not
-    /// checked.
+    /// checked. One that opens its own connections holds the opening, and
+    /// never the answer, to the request's `connect` where it carries one.
     ///
     /// A reference to a client, a `Box` of one and an `Arc` of one are each a
     /// client: `Box<dyn DynHttp>` is how a host hands over the one it chose,

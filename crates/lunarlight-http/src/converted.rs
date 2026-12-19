@@ -19,9 +19,10 @@
 //!   comes back as the bytes it arrived as, and a script on `fetch` reads
 //!   the same text.
 //! - What only a [`Request`] holds, how much of an answer it reads, the
-//!   addresses it may connect to and whether it may be sent again, has no
-//!   place in an `http` request, and stays with the caller, who reads it
-//!   before the request is handed over.
+//!   addresses it may connect to, how long that connection may take and
+//!   whether it may be sent again, has no place in an `http` request, and
+//!   stays with the caller, who reads it before the request is handed
+//!   over.
 //! - The `http` crate prints what it holds. A value held here as a secret
 //!   goes across marked sensitive, which that crate's `Debug` does not
 //!   show, but a URL and a body go as they are: so handing a request or a
@@ -96,8 +97,8 @@ impl Request {
     /// The request as the `http` crate holds one, for a client or a test
     /// built on it: its method, its URL, its headers and its body, and
     /// nothing else. What it reads of an answer, the addresses it is held
-    /// to and whether it repeats stay with the caller, who reads them
-    /// first.
+    /// to, how long its connection may take and whether it repeats stay
+    /// with the caller, who reads them first.
     ///
     /// Each header goes in the order it was given, but that the `http`
     /// crate's map keeps the values of one name together, after the first

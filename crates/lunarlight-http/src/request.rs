@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::net::IpAddr;
+use std::time::Duration;
 
 use lunarlight_secret::SecretText;
 
@@ -21,7 +22,8 @@ use crate::response::bytes;
 ///
 /// Its fields are public because everything that stands between a component
 /// and the network reads or changes one: the egress policy writes
-/// `addresses`, a recorder reads the body, the client takes all of it.
+/// `addresses` and `connect`, a recorder reads the body, the client takes
+/// all of it.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Request {
     /// What it does to the resource.
@@ -59,6 +61,14 @@ pub struct Request {
     /// for somewhere else by the time the call is made leads nowhere new. The
     /// port is the URL's: only the address is held.
     pub addresses: Option<Vec<IpAddr>>,
+    /// How long the connection it is sent over may take to open, where
+    /// whoever looked its host's name up spent part of the time a policy
+    /// gives a connection on that lookup. Nothing where the client's own
+    /// time holds.
+    ///
+    /// A client that opens its own connections holds the opening, and not
+    /// the answer, to it: an answer still arriving is never cut off by it.
+    pub connect: Option<Duration>,
 }
 
 impl Request {
@@ -81,6 +91,7 @@ impl Request {
             most: None,
             repeatable: false,
             addresses: None,
+            connect: None,
         }
     }
 
@@ -279,6 +290,7 @@ impl fmt::Debug for Request {
             .field("most", &self.most)
             .field("repeatable", &self.repeatable)
             .field("addresses", &self.addresses)
+            .field("connect", &self.connect)
             .finish()
     }
 }

@@ -56,6 +56,7 @@ fn a_request_received_is_put_together_from_its_target_its_host_and_its_connectio
     assert_eq!(request.most, None);
     assert!(!request.repeatable);
     assert_eq!(request.addresses, None);
+    assert_eq!(request.connect, None);
     let shown: Vec<(String, String)> = request
         .headers
         .iter()

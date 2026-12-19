@@ -23,6 +23,7 @@ fn a_new_request_carries_nothing_but_its_method_and_url() {
     assert_eq!((request.most, request.reads()), (None, 33_554_432));
     assert!(!request.repeatable);
     assert_eq!(request.addresses, None);
+    assert_eq!(request.connect, None);
 }
 
 #[test]
@@ -157,11 +158,13 @@ fn a_debugged_request_shows_everything_but_its_secrets() {
         .body("abc")
         .at_most(9);
     request.addresses = Some(vec![IpAddr::from([192, 0, 2, 1])]);
+    request.connect = Some(Duration::from_secs(4));
     assert_eq!(
         format!("{request:?}"),
         "Request { method: Put, url: \"https://example.org/a\", \
          headers: {\"Authorization\": \"Bearer [REDACTED:TOKEN]\"}, body: 3 bytes, \
-         sealed: false, most: Some(9), repeatable: false, addresses: Some([192.0.2.1]) }"
+         sealed: false, most: Some(9), repeatable: false, addresses: Some([192.0.2.1]), \
+         connect: Some(4s) }"
     );
 }
 
