@@ -176,10 +176,12 @@ pub fn is_number(label: &str) -> bool {
 
 /// What is wrong with a text that is not a host name.
 ///
-/// The set is closed: the grammar has no other rule to break, so a caller
-/// that says each fault in its own terms matches every one, and a table of
-/// them is checked whole where it is written.
+/// The set is open, as every component's kinds are: a rule a caller's
+/// standard adds to [`Rules`] may bring a fault of its own, so a caller
+/// that says each fault in its own terms keeps an arm for one it does not
+/// name, or says it by its [`kind`](Self::kind).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Fault {
     /// It is empty, or only the root's dot.
     Empty,
