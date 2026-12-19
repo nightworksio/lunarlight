@@ -82,7 +82,7 @@ impl Fence<'_> {
 }
 
 /// The HTML blocks that end only at a closing mark of their own.
-const BLOCKS: usize = 5;
+pub(super) const BLOCKS: usize = 5;
 
 /// What may be open after the lines read so far.
 ///
@@ -289,14 +289,14 @@ impl Start {
 }
 
 /// Whether a line holds nothing but spaces and tabs.
-fn is_blank(line: &str) -> bool {
+pub(super) fn is_blank(line: &str) -> bool {
     line.bytes().all(|byte| matches!(byte, b' ' | b'\t'))
 }
 
 /// The fence `rest` starts with, as its character and how many of them it
 /// is: three or more `~`, or three or more backticks with no backtick after
 /// them on the line.
-fn fence(rest: &str) -> Option<(u8, usize)> {
+pub(super) fn fence(rest: &str) -> Option<(u8, usize)> {
     let mark = rest
         .bytes()
         .next()
@@ -325,7 +325,7 @@ const RAW: [&str; 4] = ["script", "pre", "style", "textarea"];
 
 /// The kind of HTML block `rest` may open, and what follows its opening
 /// mark on the line.
-fn block(rest: &str) -> Option<(usize, &str)> {
+pub(super) fn block(rest: &str) -> Option<(usize, &str)> {
     let (kind, after) = OPENS
         .iter()
         .enumerate()
@@ -348,7 +348,7 @@ fn block(rest: &str) -> Option<(usize, &str)> {
 }
 
 /// Whether `rest` holds what closes the HTML block of `kind`.
-fn closes(kind: usize, rest: &str) -> bool {
+pub(super) fn closes(kind: usize, rest: &str) -> bool {
     let marks = CLOSES.get(kind).copied().unwrap_or_default();
     if kind == 4 {
         let lower = rest.to_ascii_lowercase();

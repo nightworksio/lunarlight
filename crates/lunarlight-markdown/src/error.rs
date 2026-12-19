@@ -38,14 +38,17 @@ pub enum Kind {
     /// process on these lines rather than read them. A blank line after
     /// the first underline makes them Markdown the parser reads.
     LooseUnderline,
-    /// A line opens a block quote, a list item or a footnote's definition
-    /// straight after a table, and starts with what the parser may read on
-    /// past its end for: a `<`, or a `{` in MDX, or, on the last line of a
-    /// text with no line end after it, nothing but `-`, `*`, `_`,
-    /// backticks, `~`, spaces and tabs, as in `a` over `-|` over `><`. The
-    /// parser takes such a line for a row of the table, within the
-    /// container, and stops the process on what it built. A blank line
-    /// after the table makes it Markdown the parser reads.
+    /// A line may open a block quote, a list item or a footnote's
+    /// definition straight after a row of a table, and starts with what the
+    /// parser may read on past its end for: a `<`, a `{` after spaces in
+    /// MDX, or, on the last line of a text with no line end after it, a
+    /// fence or a thematic break too short to be one, as in `a` over `-|`
+    /// over `><`. In MDX, a line after a row that starts a tag or an
+    /// expression it does not close is one too, where it or a line it is
+    /// read on into may leave the table's containers. The parser takes such
+    /// a line for a row of the table, within the container, and stops the
+    /// process on what it built. A blank line after the table makes it
+    /// Markdown the parser reads.
     UnendedTable,
     /// The front matter is not written in its language: YAML between `---`
     /// lines, TOML between `+++` lines.
