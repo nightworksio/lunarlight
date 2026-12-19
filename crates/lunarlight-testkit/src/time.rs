@@ -106,7 +106,9 @@ impl FakeTimer {
         Self(clock.clone())
     }
 
-    /// The clock it waits for.
+    /// The clock it waits for, which a resolver answering on this timer
+    /// tells the time by. Only the resolver asks, so it is built with it.
+    #[cfg(feature = "egress")]
     pub(crate) const fn clock(&self) -> &FakeClock {
         &self.0
     }
