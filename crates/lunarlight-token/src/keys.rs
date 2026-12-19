@@ -215,8 +215,9 @@ fn key_id(id: &str) -> Result<String, Error> {
     }
 }
 
-/// `key`, where it is at least [`FEWEST_KEY_BYTES`] long.
-fn strong(key: SharedKey) -> Result<SharedKey, Error> {
+/// `key`, where it is at least [`FEWEST_KEY_BYTES`] long: a token's key
+/// and a code's alike.
+pub(crate) fn strong(key: SharedKey) -> Result<SharedKey, Error> {
     if key.secret().expose().len() < FEWEST_KEY_BYTES {
         return Err(Error::new(Kind::WeakKey));
     }

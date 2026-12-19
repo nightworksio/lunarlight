@@ -1,8 +1,13 @@
 {
+  "CODE_LABEL": "lunarlight-token-code\n",
+  "DIGITS": 6,
+  "DRAWN_BYTES": 8,
   "ED25519_BYTES": 64,
+  "FEWEST_DIGITS": 6,
   "FEWEST_KEY_BYTES": 32,
   "HASH_PREFIX": "sha256:",
   "HMAC_BYTES": 32,
+  "KEPT_PREFIX": "hmac-sha256:",
   "KINDS": [
     [
       "malformed",
@@ -85,6 +90,21 @@
       false
     ],
     [
+      "bad_digits",
+      "a code has 6 to 10 digits",
+      false
+    ],
+    [
+      "bad_code",
+      "the code is not as many ASCII digits as the codes have",
+      false
+    ],
+    [
+      "bad_kept",
+      "a kept code is not `hmac-sha256:` and 64 lowercase hex digits",
+      false
+    ],
+    [
       "crypto",
       "the key could not sign or check the token",
       false
@@ -97,6 +117,8 @@
   ],
   "LABEL": "lunarlight-token\n",
   "LEEWAY": 60,
+  "MOST_DIGITS": 10,
+  "MOST_DRAWS": 4,
   "MOST_LIFE": 34560000,
   "MOST_NAME_BYTES": 64,
   "MOST_SECOND": 99999999999,

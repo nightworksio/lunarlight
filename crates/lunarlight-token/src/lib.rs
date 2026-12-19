@@ -65,6 +65,11 @@
 //!   [`Token`], the token itself, which never prints. [`Token::random`]
 //!   makes one from random bytes alone, for a token that carries nothing
 //!   and is only ever looked up by its hash.
+//! - [`Codes`], one-time codes of [`DIGITS`] digits under a shared key:
+//!   [`Codes::mint`] draws a [`Code`] for a purpose and a subject, and
+//!   answers the [`KeptCode`] the application keeps in its place, the
+//!   HMAC of the three, which [`Codes::holds`] checks a presented code
+//!   against in constant time.
 //! - [`Error`], whose [`Kind`] tells a malformed token, one of a version
 //!   not read here, one under a key not held, a signature that does not
 //!   hold, the wrong purpose, a token not valid yet, an expired one and one
@@ -155,6 +160,28 @@
 //! its [`Hash`](struct@Hash) and never the token, so a copy of the store opens nothing.
 //! A token read later is found by [`Claims::hash`], the same value.
 //!
+//! # One-time codes
+//!
+//! A code is a few digits a person types from a mail, beside the link
+//! that carries a token: [`DIGITS`] of them unless the caller asks for
+//! [`FEWEST_DIGITS`] to [`MOST_DIGITS`]. Each is drawn from
+//! [`DRAWN_BYTES`] random bytes read as a big-endian number, as its
+//! remainder by ten to the power of the digits, with its leading zeros; a
+//! draw in the last, shorter run of the remainders is put back, so every
+//! code is as likely as any other.
+//!
+//! The application keeps its [`KeptCode`], never the code: the
+//! HMAC-SHA-256 under the codes' key of [`CODE_LABEL`], the purpose, a line
+//! feed, the code, a line feed and the subject, written [`KEPT_PREFIX`] and
+//! 64 lowercase hex digits. A code is short, so a plain hash of it would be
+//! undone by trying every code; under the key, a copy of the store opens
+//! nothing, and a code kept for one person or purpose holds for no other.
+//!
+//! A presented code is checked in constant time, and one that is not as
+//! many digits as the codes have holds nothing. A guess of six digits
+//! comes right once in a million, so the caller counts the tries and ends
+//! a code after a few: nothing here keeps a count or a store.
+//!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
@@ -166,6 +193,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod code;
 mod error;
 mod format;
 mod hash;
@@ -180,6 +208,10 @@ mod tables;
 mod testing;
 mod token;
 
+pub use code::{
+    CODE_LABEL, Code, Codes, DIGITS, DRAWN_BYTES, FEWEST_DIGITS, KEPT_PREFIX, KeptCode,
+    MOST_DIGITS, MOST_DRAWS, MintedCode,
+};
 pub use error::{Error, Kind};
 pub use format::{
     ED25519_BYTES, HMAC_BYTES, LABEL, MOST_LIFE, MOST_NAME_BYTES, MOST_SECOND, MOST_SUBJECT_BYTES,

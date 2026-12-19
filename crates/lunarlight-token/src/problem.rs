@@ -58,6 +58,11 @@ impl Explain for Error {
                 UNMADE,
                 "Keep it as `sha256:` and the 64 lowercase hex digits of the token's SHA-256.",
             ),
+            Kind::BadDigits | Kind::BadCode | Kind::BadKept => (
+                "A one-time code is not written as one.",
+                UNMADE,
+                "Give codes 6 to 10 digits, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.",
+            ),
             Kind::Crypto => (
                 "The key could not sign or check a token here.",
                 UNMADE,
@@ -101,6 +106,9 @@ mod tests {
             (Kind::BadSubject, "What a token was asked"),
             (Kind::BadTime, "The clock reads"),
             (Kind::BadHash, "A kept hash"),
+            (Kind::BadDigits, "A one-time code"),
+            (Kind::BadCode, "A one-time code"),
+            (Kind::BadKept, "A one-time code"),
             (Kind::Crypto, "The key could not"),
             (Kind::Unrandom, "No random bytes"),
         ] {

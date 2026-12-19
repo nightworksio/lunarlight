@@ -8,9 +8,10 @@ use serde_json::json;
 
 use crate::testing::KINDS;
 use crate::{
-    ED25519_BYTES, FEWEST_KEY_BYTES, HASH_PREFIX, HMAC_BYTES, LABEL, LEEWAY, MOST_LIFE,
-    MOST_NAME_BYTES, MOST_SECOND, MOST_SUBJECT_BYTES, MOST_TOKEN_BYTES, NONCE_BYTES, RANDOM_BYTES,
-    VERSION, VERSION_PREFIX,
+    CODE_LABEL, DIGITS, DRAWN_BYTES, ED25519_BYTES, FEWEST_DIGITS, FEWEST_KEY_BYTES, HASH_PREFIX,
+    HMAC_BYTES, KEPT_PREFIX, LABEL, LEEWAY, MOST_DIGITS, MOST_DRAWS, MOST_LIFE, MOST_NAME_BYTES,
+    MOST_SECOND, MOST_SUBJECT_BYTES, MOST_TOKEN_BYTES, NONCE_BYTES, RANDOM_BYTES, VERSION,
+    VERSION_PREFIX,
 };
 
 #[test]
@@ -21,7 +22,14 @@ fn the_tables_are_the_constants() {
                 .iter()
                 .map(|kind| json!([kind.name(), kind.to_string(), kind.refused()]))
                 .collect::<Vec<_>>(),
+            "CODE_LABEL": String::from_utf8_lossy(CODE_LABEL),
+            "DIGITS": DIGITS,
+            "DRAWN_BYTES": DRAWN_BYTES,
             "ED25519_BYTES": ED25519_BYTES,
+            "FEWEST_DIGITS": FEWEST_DIGITS,
+            "KEPT_PREFIX": KEPT_PREFIX,
+            "MOST_DIGITS": MOST_DIGITS,
+            "MOST_DRAWS": MOST_DRAWS,
             "FEWEST_KEY_BYTES": FEWEST_KEY_BYTES,
             "HASH_PREFIX": HASH_PREFIX,
             "HMAC_BYTES": HMAC_BYTES,
