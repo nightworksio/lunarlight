@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/item-with-a-tab-after-its-marker-after-a-table-in-mdx",
+  "input": {
+    "text": "a|b\n-|-\n-\t  `",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "unended_table"
+  }
+}
