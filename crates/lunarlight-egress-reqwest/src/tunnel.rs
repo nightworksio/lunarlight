@@ -26,8 +26,8 @@ use tokio_rustls::TlsConnector;
 use crate::error::{Failure, failure};
 use crate::http::quiet;
 
-/// The TLS of each end of a tunnel, how long it may take to open, and how
-/// long the head of an answer is waited for once it is.
+/// The TLS of each end of a tunnel, and how long the head of an answer is
+/// waited for once it is open.
 #[derive(Clone)]
 pub(crate) struct Tunnels {
     /// The proxy's: the policy's roots, and neither its pins nor its
@@ -35,7 +35,6 @@ pub(crate) struct Tunnels {
     proxy: TlsConnector,
     /// The host's, as the policy asks for it, inside the tunnel.
     host: TlsConnector,
-    connect: Duration,
     idle: Duration,
     /// Whether certificates are pinned, so that nothing is sent in the
     /// clear, as reqwest sends nothing of a pinned client's.
@@ -51,20 +50,21 @@ impl Tunnels {
         Ok(Self {
             proxy: TlsConnector::from(Arc::new(proxy)),
             host: TlsConnector::from(Arc::new(host)),
-            connect: policy.connect.get(),
             idle: policy.idle.get(),
             pinned: policy.pins.is_some(),
         })
     }
 
     /// `built` sent through `via`, and the answer's head, its body still to
-    /// be read. The tunnel opens within the policy's `connect`, or within
-    /// the request's own `connect` where that is shorter.
+    /// be read. The tunnel opens within `given`: the policy's `connect`, or
+    /// the request's own where that is shorter, as
+    /// [`Request::connect_within`](lunarlight_http::Request::connect_within)
+    /// reads it.
     pub(crate) async fn send(
         &self,
         via: &Proxied,
         built: reqwest::Request,
-        connect: Option<Duration>,
+        given: Duration,
     ) -> Result<reqwest::Response, Failure> {
         let url = built.url().clone();
         let secured = url.scheme() == "https";
@@ -95,8 +95,7 @@ impl Tunnels {
         let any = HeaderValue::from_static("*/*");
         request.headers_mut().entry(ACCEPT).or_insert(any);
         let target = format!("{host}:{port}");
-        let connect = connect.map_or(self.connect, |connect| connect.min(self.connect));
-        let opened = tokio::time::timeout(connect, async {
+        let opened = tokio::time::timeout(given, async {
             let link = via.tunnel(&self.proxy, &target).await?;
             if !secured {
                 return Ok(Opened::Plain(link));
@@ -112,7 +111,10 @@ impl Tunnels {
             Ok(Err(why)) => Err((UnansweredKind::Unconnected, why.to_string())),
             Err(_) => Err((
                 UnansweredKind::Unconnected,
-                "it was not connected to in the time the policy gives".to_owned(),
+                format!(
+                    "it was not connected to in the time it was given, {} ms",
+                    given.as_millis()
+                ),
             )),
         }
     }

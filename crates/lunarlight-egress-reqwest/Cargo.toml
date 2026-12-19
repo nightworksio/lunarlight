@@ -38,6 +38,9 @@ tokio-rustls.workspace = true
 [dev-dependencies]
 # A client's certificate and key in PEM, for a policy's identity.
 lunarlight-crypto.workspace = true
+# A host that takes a connection and never answers it, which a client's
+# time to connect is tested against.
+lunarlight-testkit = { workspace = true, features = ["silent"] }
 rcgen.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt"] }
 

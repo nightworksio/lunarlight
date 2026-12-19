@@ -305,7 +305,10 @@ async fn a_tunnel_opens_within_the_request_s_connect_where_it_is_shorter() {
     let sent = tokio::time::timeout(Duration::from_secs(5), http.send(request)).await;
     let unopened = sent.unwrap().unwrap_err();
     assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
-    assert!(unopened.to_string().contains("in the time"), "{unopened}");
+    // The time it was given is said, the caller's and not the policy's.
+    assert!(unopened.to_string().contains("given, 200 ms"), "{unopened}");
+    // The request was only built by a client: the kept one, and no other.
+    assert_eq!(http.shorter_kept(), Vec::<Duration>::new());
     drop(silent);
 }
 

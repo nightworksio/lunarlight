@@ -3,7 +3,7 @@
 use std::fmt;
 use std::future::ready;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_egress::outward::literal;
@@ -44,10 +44,13 @@ use crate::tunnel::Tunnels;
 ///
 /// A request held to no address is sent with the one client whose
 /// connections are kept, which opens each within the policy's `connect`,
-/// unless the request carries a `connect` shorter than that: only then is
-/// it sent with a client of its own, built as the kept one is, so the
-/// caller's time holds. A tunnel is opened within the shorter of the two
-/// as well.
+/// unless the request carries a `connect` shorter than that. Then it is
+/// sent with a client of that `connect`, built as the kept one is, so the
+/// caller's time holds; the last few such clients are kept too, each by
+/// its `connect`, so a caller that asks the same time each time keeps its
+/// connections as well. A request a tunnel carries is only built by a
+/// client, and so always by the kept one; the tunnel opens within the
+/// shorter of the two times.
 ///
 /// A request a proxy reached over TLS carries goes through a tunnel of
 /// `lunarlight_native`'s, over the proxy's own TLS, and not through
@@ -62,7 +65,17 @@ pub struct ReqwestHttp {
     /// every client of a request held to no address goes through.
     cleartext: Vec<reqwest::Proxy>,
     unheld: reqwest::Client,
+    /// The clients of the requests held to no address whose `connect` is
+    /// shorter than the policy's, each by that `connect`, the one used last
+    /// at the end. Shared by every clone, as the kept client's connections
+    /// are.
+    shorter: Arc<Mutex<Vec<(Duration, reqwest::Client)>>>,
 }
+
+/// How many clients of a shorter `connect` are kept: enough for the few
+/// times a caller asks for, and few enough that a caller asking a new time
+/// each time holds no more than these.
+const SHORTER: usize = 4;
 
 impl ReqwestHttp {
     /// A client that connects as `policy` says, its proxy taken from the
@@ -112,32 +125,60 @@ impl ReqwestHttp {
             proxies,
             tunnels,
             cleartext,
+            shorter: Arc::default(),
         })
     }
 
     /// The client of a request held to no address that may take `connect`
     /// to open its connection: the kept one, unless that is shorter than the
-    /// policy's.
-    fn unheld(&self, connect: Option<Duration>) -> reqwest::Result<reqwest::Client> {
-        match connect.filter(|connect| *connect < self.policy.connect.get()) {
-            None => Ok(self.unheld.clone()),
-            Some(shorter) => {
-                let builder = builder(&self.policy, &self.tls).connect_timeout(shorter);
-                cleartext_proxied(builder, &self.cleartext).build()
-            }
+    /// policy's, and then the one kept for that `connect`, or one made and
+    /// kept in place of the one used longest ago.
+    fn unheld(&self, connect: Duration) -> reqwest::Result<reqwest::Client> {
+        if connect >= self.policy.connect.get() {
+            return Ok(self.unheld.clone());
         }
+        let mut kept = self.shorter.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(at) = kept.iter().position(|(held, _)| *held == connect) {
+            let used = kept.remove(at);
+            let client = used.1.clone();
+            kept.push(used);
+            return Ok(client);
+        }
+        let builder = builder(&self.policy, &self.tls).connect_timeout(connect);
+        let client = cleartext_proxied(builder, &self.cleartext).build()?;
+        if kept.len() >= SHORTER {
+            kept.remove(0);
+        }
+        kept.push((connect, client.clone()));
+        Ok(client)
+    }
+
+    /// The times of the clients of a shorter `connect` kept, the one used
+    /// last at the end.
+    #[cfg(test)]
+    pub(crate) fn shorter_kept(&self) -> Vec<Duration> {
+        let kept = self.shorter.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.iter().map(|(connect, _)| *connect).collect()
     }
 
     /// The client `request`, whose URL reads as `url`, is sent with, or why
-    /// it is not sent.
+    /// it is not sent. Where a tunnel carries it, the client only builds it,
+    /// and the kept one does.
     fn client(
         &self,
         request: &Request,
         url: &Url,
+        tunnelled: bool,
     ) -> Result<reqwest::Result<reqwest::Client>, &'static str> {
         let Some(addresses) = &request.addresses else {
+            let most = self.policy.connect.get();
+            let opens = if tunnelled {
+                most
+            } else {
+                request.connect_within(most)
+            };
             return match self.policy.outward {
-                Outward::InternalAllowed => Ok(self.unheld(request.connect)),
+                Outward::InternalAllowed => Ok(self.unheld(opens)),
                 _ => Err("the addresses its host stands for were not checked"),
             };
         };
@@ -152,8 +193,7 @@ impl ReqwestHttp {
             return Err("it is held to addresses, and a proxy looks names up itself");
         }
         // Never longer than the policy's, whoever wrote the request's.
-        let most = self.policy.connect.get();
-        let connect = request.connect.map_or(most, |left| left.min(most));
+        let connect = request.connect_within(self.policy.connect.get());
         Ok(builder(&self.policy, &self.tls)
             .no_proxy()
             .connect_timeout(connect)
@@ -274,15 +314,18 @@ impl Http for ReqwestHttp {
         let url = request.url.clone();
         let refused = |why: &str| HttpError::new(UnansweredKind::Refused, &url, why);
         let (judged, sent) = read(&url).map_err(refused)?;
-        let client = self.client(&request, &judged).map_err(refused)?;
         let tunnelled = proxied(&self.proxies, parts(&judged)).filter(|via| via.secured());
+        let client = self
+            .client(&request, &judged, tunnelled.is_some())
+            .map_err(refused)?;
         let answered = match tunnelled {
             None => exchange(client, request, sent, None, self.policy.idle.get()).await,
             // reqwest's own clock is not on a tunnel's request, so this one
             // is, over the whole of it, its body read included, where the
             // policy has a total.
             Some(via) => {
-                let tunnel = Some((&self.tunnels, via, request.connect));
+                let given = request.connect_within(self.policy.connect.get());
+                let tunnel = Some((&self.tunnels, via, given));
                 let sent = exchange(client, request, sent, tunnel, self.policy.idle.get());
                 match self.policy.total {
                     None => sent.await,
@@ -318,7 +361,7 @@ async fn exchange(
     client: reqwest::Result<reqwest::Client>,
     request: Request,
     url: reqwest::Url,
-    tunnelled: Option<(&Tunnels, &Proxied, Option<Duration>)>,
+    tunnelled: Option<(&Tunnels, &Proxied, Duration)>,
     idle: Duration,
 ) -> Result<Response, Failure> {
     let client = client.map_err(failure)?;
@@ -338,7 +381,7 @@ async fn exchange(
     let built = builder.body(request.body).build().map_err(failure)?;
     let mut response = match tunnelled {
         None => client.execute(built).await.map_err(failure)?,
-        Some((tunnels, via, connect)) => tunnels.send(via, built, connect).await?,
+        Some((tunnels, via, given)) => tunnels.send(via, built, given).await?,
     };
     let mut answer = Response::new(
         response.status().as_u16(),

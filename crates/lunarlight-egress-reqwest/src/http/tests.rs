@@ -6,6 +6,7 @@ use std::time::Duration;
 use lunarlight_egress::Timeout;
 use lunarlight_http::{Credential, Method};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_testkit::SilentHost;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 
@@ -345,21 +346,20 @@ async fn a_host_that_cannot_be_reached_says_why_without_its_url() {
     assert!(!error.reason().contains("127.0.0.1"), "{error}");
 }
 
-/// A host that takes a connection and then does `then` with it.
-async fn taking(then: Duration) -> u16 {
+/// A host that takes a connection, reads from it, and hangs up.
+async fn hanging_up() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.unwrap();
         stream.read_buf(&mut Vec::new()).await.unwrap();
-        tokio::time::sleep(then).await;
     });
     port
 }
 
 #[tokio::test]
 async fn a_host_that_hangs_up_once_connected_may_have_taken_the_request() {
-    let port = taking(Duration::ZERO).await;
+    let port = hanging_up().await;
     let url = format!("http://127.0.0.1:{port}/");
     assert_eq!(got(&internal(), &url).await, UnansweredKind::Broken);
 }
@@ -375,13 +375,15 @@ async fn a_request_is_given_no_more_time_than_the_policy_gives() {
         })
     };
     let brief = Duration::from_millis(200);
-    let url = format!("http://127.0.0.1:{}/", taking(hour).await);
+    let silent = SilentHost::bound().unwrap();
+    let url = format!("http://127.0.0.1:{}/", silent.port());
     assert_eq!(
         got(&within(hour, brief), &url).await,
         UnansweredKind::TimedOut
     );
     // It takes the connection and never answers the TLS handshake.
-    let url = format!("https://127.0.0.1:{}/", taking(hour).await);
+    let silent = SilentHost::bound().unwrap();
+    let url = format!("https://127.0.0.1:{}/", silent.port());
     assert_eq!(
         got(&within(brief, hour), &url).await,
         UnansweredKind::Unconnected
@@ -397,7 +399,8 @@ async fn a_held_request_s_connection_is_given_the_time_its_lookup_left() {
         ..Policy::STANDARD.outward(Outward::InternalAllowed)
     });
     // It takes the connection and never answers the TLS handshake.
-    let url = format!("https://127.0.0.1:{}/", taking(hour).await);
+    let silent = SilentHost::bound().unwrap();
+    let url = format!("https://127.0.0.1:{}/", silent.port());
     let left = Request {
         connect: Some(brief),
         ..held(&url, &[HERE])
@@ -426,7 +429,8 @@ async fn a_held_request_s_connection_is_given_no_more_than_the_policy_s_connect(
         ..Policy::STANDARD.outward(Outward::InternalAllowed)
     });
     // It takes the connection and never answers the TLS handshake.
-    let url = format!("https://127.0.0.1:{}/", taking(hour).await);
+    let silent = SilentHost::bound().unwrap();
+    let url = format!("https://127.0.0.1:{}/", silent.port());
     let longer = Request {
         connect: Some(hour),
         ..held(&url, &[HERE])
@@ -462,7 +466,8 @@ async fn a_request_with_no_total_is_given_up_on_at_the_idle_and_not_before() {
     let waiting = Policy::STANDARD.outward(Outward::InternalAllowed);
     let quiet = http(waiting.idle(idle).without_total());
     // It takes the request and never answers it.
-    let url = format!("http://127.0.0.1:{}/", taking(hour).await);
+    let silent = SilentHost::bound().unwrap();
+    let url = format!("http://127.0.0.1:{}/", silent.port());
     assert_eq!(got(&quiet, &url).await, UnansweredKind::TimedOut);
     // It answers, and stops between two parts of the body.
     let url = format!(
@@ -767,10 +772,57 @@ async fn an_unheld_request_is_sent_on_the_kept_connections_unless_its_connect_is
         assert_eq!(body_of(&client, asking(connect)).await, "ok");
     }
     assert_eq!(accepted.load(Ordering::SeqCst), 1);
-    // Shorter: a client of its own, and a connection of its own.
-    let shorter = Some(policy / 2);
-    assert_eq!(body_of(&client, asking(shorter)).await, "ok");
+    // Shorter: a client of that time, and a connection of its own, which
+    // the same time asked again keeps.
+    for _ in 0..3 {
+        assert_eq!(body_of(&client, asking(Some(policy / 2))).await, "ok");
+    }
     assert_eq!(accepted.load(Ordering::SeqCst), 2);
+    assert_eq!(client.shorter_kept(), [policy / 2]);
+    // Another shorter time is another client.
+    assert_eq!(body_of(&client, asking(Some(policy / 4))).await, "ok");
+    assert_eq!(accepted.load(Ordering::SeqCst), 3);
+}
+
+#[tokio::test]
+async fn no_more_clients_of_a_shorter_connect_are_kept_than_a_few_and_the_one_used_longest_ago_goes()
+ {
+    let client = internal();
+    let (port, accepted) = keeping().await;
+    let url = format!("http://127.0.0.1:{port}/");
+    let asking = |millis: u64| Request {
+        connect: Some(Duration::from_millis(millis)),
+        ..get(&url)
+    };
+    for millis in [1_000, 2_000, 3_000, 4_000, 1_000, 5_000] {
+        assert_eq!(body_of(&client, asking(millis)).await, "ok");
+    }
+    // 1 s was used again before 5 s came, so 2 s went.
+    let kept = [3_000, 4_000, 1_000, 5_000].map(Duration::from_millis);
+    assert_eq!(client.shorter_kept(), kept);
+    assert_eq!(accepted.load(Ordering::SeqCst), 5);
+    assert_eq!(body_of(&client, asking(2_000)).await, "ok");
+    assert_eq!(accepted.load(Ordering::SeqCst), 6);
+}
+
+#[tokio::test]
+async fn through_an_egress_a_steady_connect_of_the_caller_s_keeps_one_connection() {
+    let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+    let resolver = lunarlight_native::SystemResolver::within(policy.connect.get());
+    let egress = lunarlight_egress::Egress::new(internal(), resolver, policy.clone());
+    let (port, accepted) = keeping().await;
+    let url = format!("http://127.0.0.1:{port}/");
+    for connect in [policy.connect.get(), policy.connect.get() * 2] {
+        for _ in 0..3 {
+            let asking = Request {
+                connect: Some(connect),
+                ..get(&url)
+            };
+            let answered = egress.send(asking).await.unwrap();
+            assert_eq!(answered.body.as_deref(), Some(&b"ok"[..]));
+        }
+    }
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test]
@@ -781,7 +833,8 @@ async fn an_unheld_request_s_shorter_connect_holds() {
         ..Policy::STANDARD.outward(Outward::InternalAllowed)
     });
     // It takes the connection and never answers the TLS handshake.
-    let url = format!("https://127.0.0.1:{}/", taking(hour).await);
+    let silent = SilentHost::bound().unwrap();
+    let url = format!("https://127.0.0.1:{}/", silent.port());
     let brief = Request {
         connect: Some(Duration::from_millis(200)),
         ..get(&url)
