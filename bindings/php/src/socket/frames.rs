@@ -160,7 +160,9 @@ impl Frames {
     pub fn feed(&mut self, bytes: BinarySlice<u8>) -> Result<Vec<Arrived>, PhpException> {
         let mut arrived = Vec::new();
         let mut rest: &[u8] = bytes.into();
-        loop {
+        // Each pass frames at least one byte or answers, so one pass more
+        // than the bytes given is all it can take.
+        for _ in 0..=rest.len() {
             while let Some(next) = self.reader.arrived() {
                 match next {
                     Ok(next) => {
@@ -189,6 +191,7 @@ impl Frames {
             self.reader.filled(count);
             rest = rest.get(count..).unwrap_or_default();
         }
+        Ok(arrived)
     }
 
     /// What the chunk last refused completed before its fault, which its

@@ -64,6 +64,14 @@ final class SocketClassesTest extends TestCase
         self::assertSame([], $frames->feed("\x81\x01a"));
     }
 
+    public function testADumpOfWhatArrivedShowsItsKindLengthAndCode(): void
+    {
+        [$text, $close] = new Frames()->feed("\x81\x02hi\x88\x02\x03\xe8");
+
+        self::assertSame(['kind' => 'text', 'length' => 2, 'code' => null], $text->__debugInfo());
+        self::assertSame(['kind' => 'close', 'length' => 0, 'code' => 1000], $close->__debugInfo());
+    }
+
     public function testAFaultHandsWhatArrivedBeforeItOnceAndEndsTheReader(): void
     {
         $frames = Frames::fromClient();
