@@ -476,7 +476,8 @@ and its implementations; the other values are in [L1 values](l1.md) and
   set aside where it says so, and refuses it with a `ChainError` of the
   first `ChainReason` it breaks, its signatures checked with aws-lc, which
   hands ML-DSA on to `lunarlight-crypto-rustcrypto`. `SelfSigned` makes a
-  certificate out to `Named` hosts and addresses for its `Purpose`s, signed
+  certificate out to `Named` hosts (held to `idna`'s `host::check`, a
+  wildcard first label taken) and addresses for its `Purpose`s, signed
   by its own `PrivateKey`, a `SensitiveParameter`. A certificate that is
   not read is an `X509Error`, and one that is not made a `MadeError`, or
   the `X509Error` or `CryptoError` the crate names. `Compact::

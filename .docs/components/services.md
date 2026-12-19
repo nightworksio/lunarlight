@@ -170,14 +170,16 @@ assert!(matches!(&step, Step::Send(line) if line.expose().as_str() == "EHLO clie
 ```
 
 A configuration's SMTP host, or the domain mail is sent as, is checked
-as an address's domain is:
+as an address's domain is, by `lunarlight-idna`'s one check of a host's
+name. An address is no host name, bare or in brackets:
 
-<!-- from: crates/lunarlight-mail/src/address.rs -->
+<!-- from: crates/lunarlight-mail/src/address/tests.rs -->
 
 ```rust
 assert!(is_host_name("smtp.example.org"));
 assert!(is_host_name("xn--bcher-kva.example"));
 assert!(!is_host_name("smtp.example.org:587"));
+assert!(!is_host_name("192.0.2.1"));
 assert!(!is_host_name("[192.0.2.1]"));
 ```
 

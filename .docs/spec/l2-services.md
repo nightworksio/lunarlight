@@ -305,10 +305,11 @@ whose work is another service's requests and answers; the others are in
 - No text a message is handed adds a field, a recipient or a part.
 - `is_host_name` is the check an address's domain, a message id's domain,
   the name a client greets with and Mailgun's domain are held to, public
-  for a configuration's SMTP host: labels of ASCII letters, digits and
-  hyphens of at most `MOST_LABEL` bytes, `MOST_DOMAIN` in all, and no
-  trailing dot, `_`, address literal or character beyond ASCII. Vectors
-  under `vectors/mail/host/`.
+  for a configuration's SMTP host. It is `lunarlight-idna`'s check of a
+  host's name: labels of ASCII letters, digits and hyphens of at most
+  `MOST_LABEL` bytes, `MOST_DOMAIN` (253) in all, the last no number, and
+  no trailing dot, `_`, address or character beyond ASCII. Vectors under
+  `vectors/mail/host/`.
 - `Dialogue` is one SMTP session that does no I/O: `EHLO`, STARTTLS as a
   step the caller performs (refused where the server does not offer it, or
   sends more before TLS begins), `AUTH` by `PLAIN`, `LOGIN` or `XOAUTH2`
