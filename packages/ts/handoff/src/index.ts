@@ -6,5 +6,5 @@
  * its own: this is the one copy of that, so the three cannot come to differ.
  */
 
-export { type Handoff, handoff } from './handoff.ts';
+export { type Handoff, ModuleRequired, handoff } from './handoff.ts';
 export { type Detail, FAULT, Fault, type Own, through, translated } from './thrown.ts';

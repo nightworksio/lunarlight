@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { FAULT, Fault, handoff, through, translated } from '../src/index.ts';
+import { FAULT, Fault, ModuleRequired, handoff, through, translated } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
@@ -223,4 +223,40 @@ test('a call is answered, or throws what its error is read as', () => {
     expect(failing(new Kind('known', 'short'))).toThrow(new RangeError('known: short'));
     const other = new Error('a');
     expect(failing(other)).toThrow(other);
+});
+
+test('a module required is used, and none in its place refuses every call from then on', async () => {
+    const held = fresh();
+    expect(held.required()).toBe(false);
+    const module = made();
+    await held.require(module);
+    expect([held.module(), held.required()]).toEqual([module, true]);
+    // A module refused later leaves none in use, and the own code does not answer in its place.
+    expect(await held.use(made('2.0.0'))).toBe(false);
+    expect(() => held.module()).toThrow(
+        new ModuleRequired(
+            'statement',
+            'the module carries statement 2.0.0, and this package is 1.0.0',
+        ),
+    );
+    expect(await held.use(module)).toBe(true);
+    expect(held.module()).toBe(module);
+});
+
+test('a module required and refused rejects, with why', async () => {
+    const held = fresh();
+    const refused = held.require(made('1.0.1'));
+    await expect(refused).rejects.toBeInstanceOf(ModuleRequired);
+    await expect(held.require(undefined)).rejects.toMatchObject({
+        kind: 'module_required',
+        engine: 'statement',
+        message: 'the module is required for statement, and what was given is no module',
+    });
+    expect(() => held.module()).toThrow('the module is required for statement');
+    // A require overtaken by a later call says so, and requires all the same.
+    const slow = later<Module>();
+    const first = held.require(slow.promise);
+    await held.use(undefined);
+    slow.settle(made());
+    await expect(first).rejects.toThrow('a later call was made in its place');
 });

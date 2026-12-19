@@ -1,8 +1,8 @@
 # @nightworksio/lunarlight-handoff
 
 **Internal.** This package is a part of the Lunarlight packages that hand
-their work to the wasm module, `@nightworksio/lunarlight-redact`, `-webhook`
-and `-statement`. It is published because they depend on it, and it promises
+their work to the wasm module, `@nightworksio/lunarlight-redact`, `-webhook`,
+`-statement`, `-token`, `-session` and `-webauthn`. It is published because they depend on it, and it promises
 nothing to anyone else: its exports change with them, without notice.
 
 It holds the one copy of what those packages share:
@@ -14,6 +14,11 @@ It holds the one copy of what those packages share:
   version. Where several calls are under way, the one made last decides,
   whichever settles first, and the choice in place stays until it has settled.
   `whyNot()` says in words why the module in question was refused, for a log.
+  `require(given)` takes it the same way and requires a module from then on:
+  where it is refused it rejects with a `ModuleRequired`, of the kind
+  `module_required`, and so does every later `module()` that finds none in
+  use, so the package's own code never answers in the module's place. The
+  requirement stays while the package is loaded.
 - `through(call, own)` and `translated(error, own)` turn what the module
   throws into what the package's own code throws for the same mistake. `own`
   is handed the error's kind, its message and its detail, what else it says
