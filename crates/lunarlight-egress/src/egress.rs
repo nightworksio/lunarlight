@@ -88,7 +88,9 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
     /// what is left as its own `connect`, which a client that opens its own
     /// connections holds the opening to, so the lookup and the connection
     /// take no longer than `connect` together, and the answer is not cut
-    /// off by it.
+    /// off by it. Where the caller gave the opening less time than is left,
+    /// the caller's time holds, and a request with no time to open in is
+    /// not sent.
     async fn allowed(&self, request: Request) -> Result<Request, HttpError> {
         let url = request.url.clone();
         let began = self.resolver.now();
@@ -99,6 +101,7 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
         let took = self.resolver.now().duration_since(began);
         let took = Duration::try_from(took).unwrap_or_default();
         let left = self.policy.connect.get().saturating_sub(took);
+        let left = judged.connect.map_or(left, |asked| asked.min(left));
         if left.is_zero() {
             return Err(connect::unopened(&url));
         }
@@ -170,6 +173,9 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
             (None, None) => self.policy.follows(),
             (None, Some(origins)) => self.policy.follows_at_most(origins.most()),
         };
+        // The caller's own time for each hop's opening, which the time
+        // left after the hop before it is not.
+        let asked = request.connect;
         let mut request = self.allowed(request).await?;
         // Where the request began, which its redirects may always lead back
         // to, read from the URL the policy let through.
@@ -187,7 +193,12 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
             {
                 return Ok(response);
             }
-            request = self.allowed(next).await?;
+            request = self
+                .allowed(Request {
+                    connect: asked,
+                    ..next
+                })
+                .await?;
         }
         self.client.send(request).await
     }

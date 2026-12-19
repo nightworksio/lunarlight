@@ -47,9 +47,9 @@ What is here:
   `connect` once, the lookup of the name and the opening together, on
   the resolver's `Timer`; a request's lookup is held to it too, timed
   on the resolver's `Clock`, and the request carries what is left as
-  its own `connect`. `Egress::dialing` and `Egress::opening`
-  are those checks alone, for an application that judges a place before
-  it keeps it.
+  its own `connect`, or the caller's where that is shorter.
+  `Egress::dialing` and `Egress::opening` are those checks alone, for an
+  application that judges a place before it keeps it.
 - `Policy`, what a request may do, with `Timeout`, how long a
   connection, a request or a pause in its answer is waited for, which
   is more than no time, `lunarlight_clock`'s, which every adapter holds

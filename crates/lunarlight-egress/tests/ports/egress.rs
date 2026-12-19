@@ -767,3 +767,86 @@ fn a_lookup_that_takes_the_whole_connect_sends_nothing() {
         assert_eq!(http.finish(), Ok(()));
     }
 }
+
+/// `request` sent through `egress` on `clock`, its lookups let pass as
+/// each of `waits` passes in turn, and what it came to.
+fn sent_over<H: Http>(
+    egress: &Egress<H, &FakeResolver>,
+    request: Request,
+    clock: &FakeClock,
+    waits: &[u64],
+) -> Result<Response, lunarlight_http::HttpError> {
+    let mut sending = pin!(egress.send(request));
+    for wait in waits {
+        assert!(poll_once(sending.as_mut()).is_pending());
+        clock.advance(Duration::from_secs(*wait));
+    }
+    let Poll::Ready(done) = poll_once(sending.as_mut()) else {
+        panic!("the request is still waiting after every lookup was answered");
+    };
+    done
+}
+
+#[test]
+fn a_caller_s_connect_holds_where_it_is_shorter_than_what_is_left() {
+    // Asked for 3 s, and 4 s left: 3. Asked for 5 s, and 4 s left: 4.
+    for (asked, given) in [(3, 3), (5, 4)] {
+        let clock = FakeClock::default();
+        let resolver = looked_up_after(&clock, 6);
+        let http = answering([(OUT_THERE, ok())]);
+        let egress = Egress::new(&http, &resolver, Policy::STANDARD);
+        let asked = Request {
+            connect: Some(Duration::from_secs(asked)),
+            ..get(OUT_THERE)
+        };
+        assert_eq!(sent_over(&egress, asked, &clock, &[6]), Ok(ok()));
+        let connects: Vec<_> = http.sent().into_iter().map(|sent| sent.connect).collect();
+        assert_eq!(connects, [Some(Duration::from_secs(given))]);
+        assert_eq!(http.finish(), Ok(()));
+    }
+}
+
+#[test]
+fn a_request_given_no_time_to_open_in_is_not_sent() {
+    let http = ScriptedHttp::default();
+    let egress = Egress::new(&http, at(&[OUT_V4]), Policy::STANDARD);
+    let none = Request {
+        connect: Some(Duration::ZERO),
+        ..get(OUT_THERE)
+    };
+    let passed = answered(egress.send(none)).unwrap().unwrap_err();
+    assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
+    assert_eq!(http.sent(), Vec::<Request>::new());
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn each_hop_is_given_the_callers_time_and_not_what_the_hop_before_left() {
+    const CDN: &str = "https://cdn.out-there/c";
+    // Without a time of the caller's, each hop has the policy's whole
+    // connect less its own lookup; with one, the caller's where shorter.
+    for (asked, given) in [(None, [4, 9]), (Some(5), [4, 5])] {
+        let clock = FakeClock::default();
+        let timer = FakeTimer::new(&clock);
+        let resolver = looked_up_after(&clock, 6).late(
+            "cdn.out-there",
+            [ip(OUT_V6)],
+            Duration::from_secs(1),
+            &timer,
+        );
+        let http = answering([(OUT_THERE, moved(CDN)), (CDN, ok())]);
+        let egress = Egress::new(&http, &resolver, following(1));
+        let request = Request {
+            connect: asked.map(Duration::from_secs),
+            ..get(OUT_THERE)
+        };
+        assert_eq!(sent_over(&egress, request, &clock, &[6, 1]), Ok(ok()));
+        let connects: Vec<_> = http.sent().into_iter().map(|sent| sent.connect).collect();
+        assert_eq!(
+            connects,
+            given.map(|given| Some(Duration::from_secs(given)))
+        );
+        assert_eq!(http.finish(), Ok(()));
+    }
+}
