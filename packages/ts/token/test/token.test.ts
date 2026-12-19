@@ -235,6 +235,11 @@ test('each kind explains what happened, what it means and what to do, as the cra
         unmade,
         'Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject from 1 to 128 bytes.',
     ];
+    const coded = [
+        'A one-time code is not written as one.',
+        unmade,
+        'Give codes 6 to 10 digits, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.',
+    ];
     const explained: Readonly<Record<string, readonly string[]>> = {
         malformed: notMade,
         unknown_version: notMade,
@@ -268,6 +273,9 @@ test('each kind explains what happened, what it means and what to do, as the cra
             unmade,
             "Keep it as `sha256:` and the 64 lowercase hex digits of the token's SHA-256.",
         ],
+        bad_digits: coded,
+        bad_code: coded,
+        bad_kept: coded,
         crypto: [
             'The key could not sign or check a token here.',
             unmade,

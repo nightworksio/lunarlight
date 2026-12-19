@@ -4,9 +4,9 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 
-test('every vector of mint/, read/, once/, hash/ and random/ is answered', async () => {
+test('every vector of mint/, read/, once/, hash/, random/ and code/ is answered', async () => {
     const all = cases();
-    expect(all.length).toBeGreaterThanOrEqual(112);
+    expect(all.length).toBeGreaterThanOrEqual(157);
     expect(await failures(all, answer)).toEqual([]);
 });
 

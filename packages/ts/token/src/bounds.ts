@@ -62,3 +62,9 @@ export const RANDOM_BYTES = 32;
 
 /** What a kept hash starts with: the name of the hash, so another can follow it. */
 export const HASH_PREFIX = 'sha256:';
+
+/** The fewest digits a one-time code has. */
+export const FEWEST_DIGITS = 6;
+
+/** The most digits a one-time code has: every one of them is drawn from eight random bytes. */
+export const MOST_DIGITS = 10;

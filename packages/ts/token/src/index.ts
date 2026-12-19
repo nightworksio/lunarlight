@@ -13,15 +13,21 @@
  * - A token used once is spent by the caller's store with one compare-and-set on its hash;
  *   {@link Claims.once} takes whether that write was the first.
  * - A {@link Token} never prints and leaves through `expose`; its owner keeps a {@link Hash}.
+ * - {@link Codes} mints one-time codes of `DIGITS` digits under a shared key and keeps each as a
+ *   {@link KeptCode}, the HMAC of its purpose, its subject and its digits, which
+ *   {@link Codes.holds} checks a presented code against in constant time. The caller counts the
+ *   tries.
  */
 
 export {
     ED25519_BYTES,
+    FEWEST_DIGITS,
     FEWEST_KEY_BYTES,
     HASH_PREFIX,
     HMAC_BYTES,
     LABEL,
     LEEWAY,
+    MOST_DIGITS,
     MOST_LIFE,
     MOST_NAME_BYTES,
     MOST_SECOND,
@@ -32,6 +38,17 @@ export {
     TOKEN_VERSION,
     VERSION_PREFIX,
 } from './bounds.ts';
+export {
+    CODE_LABEL,
+    Code,
+    Codes,
+    DIGITS,
+    DRAWN_BYTES,
+    KEPT_PREFIX,
+    KeptCode,
+    MOST_DRAWS,
+    type MintedCode,
+} from './code.ts';
 export { KINDS, type Kind, TokenError, refused, says } from './error.ts';
 export { Hash } from './hash.ts';
 export { Claims, type Expect, Keys, type Spend } from './keys.ts';

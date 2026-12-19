@@ -54,3 +54,27 @@ claims.once(await store.addIfAbsent(claims.spend.hash.toString(), claims.spend.u
   redaction, and it leaves only through `expose()`. Its owner keeps it as
   a `Hash`, compared in constant time. `Token.random()` makes a token of
   32 random bytes alone, for one looked up by its hash.
+
+One-time codes go beside a link, for the person who types them in from a
+mail:
+
+```ts
+import { Codes, KeptCode } from '@nightworksio/lunarlight-token';
+
+const codes = Codes.of(SharedKey.of(new SecretBytes(otherThirtyTwoBytes, 'CODE_KEY')));
+const { code, kept } = await codes.mint('sign-in', 'ada@example.test');
+send(code.expose()); // six digits, written into the mail
+store(kept.toString()); // 'hmac-sha256:…', the HMAC of the purpose, the subject and the code
+
+// Each try counts; the store ends the code after a few.
+const holds = await codes.holds(KeptCode.read(stored), 'sign-in', 'ada@example.test', typed);
+```
+
+- A code is 6 digits unless `digits(n)` asks for 6 to 10, each drawn from
+  eight random bytes, a draw in the last short run of the remainders put
+  back, so every code is as likely as any other.
+- It is kept as the HMAC-SHA-256 under its own shared key of a label, the
+  purpose, the code and the subject, so a copy of the store opens nothing
+  and a code kept for one person or purpose holds for no other. A
+  presented code is compared in constant time, and one that is not as many
+  digits holds nothing.

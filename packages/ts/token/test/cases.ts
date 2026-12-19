@@ -5,5 +5,6 @@ import { type Vector, kinded } from '../../tools/vectors.ts';
 
 /** Every vector, its input holding its kind. */
 export function cases(): Vector[] {
-    return kinded(vectorsOf('token'));
+    // A code's case is of the kind its first two directories say, as `code/mint`.
+    return kinded(vectorsOf('token'), (path) => (path.startsWith('code/') ? 2 : 1));
 }

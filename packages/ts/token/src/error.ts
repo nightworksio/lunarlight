@@ -2,7 +2,14 @@
 
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 
-import { FEWEST_KEY_BYTES, MOST_LIFE, MOST_NAME_BYTES, MOST_SUBJECT_BYTES } from './bounds.ts';
+import {
+    FEWEST_DIGITS,
+    FEWEST_KEY_BYTES,
+    MOST_DIGITS,
+    MOST_LIFE,
+    MOST_NAME_BYTES,
+    MOST_SUBJECT_BYTES,
+} from './bounds.ts';
 
 /**
  * What went wrong, by the name it has in every language. The first eight are refusals of a
@@ -26,6 +33,9 @@ export type Kind =
     | 'bad_subject'
     | 'bad_time'
     | 'bad_hash'
+    | 'bad_digits'
+    | 'bad_code'
+    | 'bad_kept'
     | 'crypto'
     | 'unrandom';
 
@@ -47,6 +57,9 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_subject: `the subject is empty, or longer than ${MOST_SUBJECT_BYTES} bytes`,
     bad_time: 'the clock reads a time no token is written at',
     bad_hash: 'a kept hash is not `sha256:` and 64 lowercase hex digits',
+    bad_digits: `a code has ${FEWEST_DIGITS} to ${MOST_DIGITS} digits`,
+    bad_code: 'the code is not as many ASCII digits as the codes have',
+    bad_kept: 'a kept code is not `hmac-sha256:` and 64 lowercase hex digits',
     crypto: 'the key could not sign or check the token',
     unrandom: 'no random bytes could be drawn',
 };
@@ -121,6 +134,14 @@ function explained(kind: Kind): readonly [string, string, string] {
                 'A kept hash of a token is not written as one.',
                 UNMADE,
                 "Keep it as `sha256:` and the 64 lowercase hex digits of the token's SHA-256.",
+            ];
+        case 'bad_digits':
+        case 'bad_code':
+        case 'bad_kept':
+            return [
+                'A one-time code is not written as one.',
+                UNMADE,
+                'Give codes 6 to 10 digits, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.',
             ];
         case 'crypto':
             return [

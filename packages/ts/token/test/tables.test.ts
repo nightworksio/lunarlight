@@ -4,7 +4,14 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
+    CODE_LABEL,
+    DIGITS,
+    DRAWN_BYTES,
     ED25519_BYTES,
+    FEWEST_DIGITS,
+    KEPT_PREFIX,
+    MOST_DIGITS,
+    MOST_DRAWS,
     FEWEST_KEY_BYTES,
     HASH_PREFIX,
     HMAC_BYTES,
@@ -26,7 +33,14 @@ import {
 
 test('every bound and every kind is the Rust crate’s', () => {
     expect({
+        CODE_LABEL,
+        DIGITS,
+        DRAWN_BYTES,
         ED25519_BYTES,
+        FEWEST_DIGITS,
+        KEPT_PREFIX,
+        MOST_DIGITS,
+        MOST_DRAWS,
         FEWEST_KEY_BYTES,
         HASH_PREFIX,
         HMAC_BYTES,
