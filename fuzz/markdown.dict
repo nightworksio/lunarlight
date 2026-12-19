@@ -64,6 +64,14 @@
 "[a]: b\x0a---\x0a"
 "=\x0a=\x0a"
 "---\x0aa\x0a---"
+# A row of a table, then a container opened on a line the parser reads on
+# past: `a` over `-|` over `><`, and a list item and a footnote's
+# definition opened on the last line, whose HTML overflows a count.
+"a\x0a-|\x0a><"
+"a|b\x0a-|-\x0a  - [^x]: \x09<"
+"-|"
+":-:"
+"[^a b]: "
 # HTML, for `markdown_html`.
 "<p>"
 "<a href=\""
