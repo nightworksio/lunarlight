@@ -32,6 +32,7 @@ import re
 import shlex
 import subprocess
 import sys
+from typing import Any
 
 # How far back from the head of the default branch a train looks for a
 # commit that passed every gate.
@@ -50,8 +51,10 @@ RULES = {
     "cliff": {},
 }
 MERGES = {"fast-forward", "rebase", "squash", "merge"}
-VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", re.ASCII)
 SHA = re.compile(r"[0-9a-f]{40}")
+# A workflow's file, as a gate or the release workflow names one.
+WORKFLOW_FILE = re.compile(r"[\w.-]+\.ya?ml")
 GATED = re.compile(r"^Train-Gated: ([0-9a-f]{40})$", re.M)
 # Each path the release commit changes, as the plan wrote it.
 WRITES = re.compile(r"^Train-Writes: (.+)$", re.M)
@@ -113,7 +116,7 @@ def top() -> pathlib.Path:
     return pathlib.Path(git("rev-parse", "--show-toplevel"))
 
 
-def api(method: str, path: str, body: object = None, missing: bool = False) -> object:
+def api(method: str, path: str, body: object = None, missing: bool = False) -> Any:
     """What the API answers `method` on `path`, the JSON `body` sent. Where
     `missing` is set, a path the API does not know is None, not a stop."""
     command = [*shlex.split(env("TRAIN_API", "gh api")), "--method", method, path]
@@ -175,7 +178,7 @@ def scheduled_at(sha: str) -> list[str]:
     listing = api("GET", f"repos/{name}/contents/.github/workflows?ref={sha}", missing=True) or []
     found = []
     for entry in sorted(listing, key=lambda entry: entry.get("name", "")):
-        if entry.get("type") != "file" or not re.fullmatch(r"[\w.-]+\.ya?ml", entry.get("name", "")):
+        if entry.get("type") != "file" or not WORKFLOW_FILE.fullmatch(entry.get("name", "")):
             continue
         file = api("GET", f"repos/{name}/contents/.github/workflows/{entry['name']}?ref={sha}")
         if SCHEDULED.search(base64.b64decode(file.get("content", "")).decode("utf-8", "replace")):
@@ -193,7 +196,7 @@ def listed(value: str, default: str) -> list[str] | None:
         return []
     names = value.split()
     for name in names:
-        if not re.fullmatch(r"[\w.-]+\.ya?ml", name):
+        if not WORKFLOW_FILE.fullmatch(name):
             raise Stop(f"{name} is no workflow's file")
     return names
 
@@ -209,6 +212,10 @@ def values(text: str) -> list[str]:
     return found
 
 
+# A sweep run in shards, `file[input=values]`.
+SHARDED = re.compile(rf"({WORKFLOW_FILE.pattern})\[([A-Za-z_][\w-]*)=([^]]+)\]")
+
+
 def sweeps(value: str) -> list[tuple[str, str, list[str]]] | None:
     """The sweeps a gate names, each a workflow's file with the input its
     shards are told apart by and their values, `whole.yml[day=0..6]`, or
@@ -220,10 +227,10 @@ def sweeps(value: str) -> list[tuple[str, str, list[str]]] | None:
         return []
     found = []
     for name in value.split():
-        sharded = re.fullmatch(r"([\w.-]+\.ya?ml)\[([A-Za-z_][\w-]*)=([^]]+)\]", name)
+        sharded = SHARDED.fullmatch(name)
         if sharded:
             found.append((sharded.group(1), sharded.group(2), values(sharded.group(3))))
-        elif re.fullmatch(r"[\w.-]+\.ya?ml", name):
+        elif WORKFLOW_FILE.fullmatch(name):
             found.append((name, "", []))
         else:
             raise Stop(f"{name} is no workflow's file")
@@ -317,6 +324,14 @@ def problems(sha: str, held: tuple[dict[str, dict[str, dict]], list[str] | None]
     return found
 
 
+def start(sweep: tuple[str, str, list[str]], value: str, branch: str, head: str) -> None:
+    """A part of a sweep started by dispatch on the head of `branch`."""
+    file, given, _ = sweep
+    body = {"ref": branch, "inputs": {given: value}} if given else {"ref": branch}
+    api("POST", f"repos/{repository()}/actions/workflows/{file}/dispatches", body)
+    print(f"train: started {label(sweep, value)} on {head[:12]}, the head of {branch}")
+
+
 def fill() -> None:
     """Each sweep, or share of one, the head of the default branch lacks,
     started on it by dispatch. A run started so runs on the branch's head,
@@ -348,15 +363,38 @@ def fill() -> None:
                 if ran[part][head].get("status") != "completed":
                     waiting.append(part)
                 continue
-            file, given, _ = sweep
-            body = {"ref": branch, "inputs": {given: value}} if given else {"ref": branch}
-            api("POST", f"repos/{name}/actions/workflows/{file}/dispatches", body)
-            print(f"train: started {part} on {head[:12]}, the head of {branch}")
+            start(sweep, value, branch, head)
             started.append(part)
             waiting.append(part)
     if not started:
         print(f"train: no sweep is missing on {head[:12]}, the head of {branch}")
     output(sha=head, filled=str(len(started)), started=" ".join(started), waiting=str(len(waiting)))
+
+
+def candidates_on(branch: str) -> list[str]:
+    """The commits the train may leave from: the one SHA asks for, or the
+    newest of the branch."""
+    asked = env("SHA")
+    if not asked:
+        return git("rev-list", "--first-parent", f"--max-count={CANDIDATES}", "HEAD").splitlines()
+    if not re.fullmatch(r"[0-9a-f]{7,40}", asked):
+        raise Stop(f"{asked} is no commit")
+    sha = git("rev-parse", "--verify", f"{asked}^{{commit}}")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], check=False).returncode != 0:
+        raise Stop(f"{sha} is not on {branch}")
+    return [sha]
+
+
+def wait(branch: str, looked: int, waiting: str) -> None:
+    """A dry run that found no green commit while the sweeps it started
+    run says what it waits for, and plans nothing."""
+    said = f"filled: {env('FILLED') or 'nothing new'}; waiting for {waiting} runs on {env('FILL_SHA')}"
+    print(f"train: no commit of the newest {looked} on {branch} is green yet; {said}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as file:
+            file.write(f"No commit on {branch} is green yet; {said}.\n")
+    output(sha="")
 
 
 def pick() -> None:
@@ -365,16 +403,7 @@ def pick() -> None:
     ref = env("REF_NAME")
     if env("DRY_RUN") != "true" and ref and ref != branch:
         raise Stop(f"a train leaves from {branch}, and this run is on {ref}; start it there, or ask for a dry run")
-    asked = env("SHA")
-    if asked:
-        if not re.fullmatch(r"[0-9a-f]{7,40}", asked):
-            raise Stop(f"{asked} is no commit")
-        sha = git("rev-parse", "--verify", f"{asked}^{{commit}}")
-        if subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], check=False).returncode != 0:
-            raise Stop(f"{sha} is not on {branch}")
-        candidates = [sha]
-    else:
-        candidates = git("rev-list", "--first-parent", f"--max-count={CANDIDATES}", "HEAD").splitlines()
+    candidates = candidates_on(branch)
     held = gate(branch, scheduled(root) if sweeps(env("SWEEPS")) is None else [])
     for sha in candidates:
         found = problems(sha, held)
@@ -388,14 +417,7 @@ def pick() -> None:
         # The head is on its way to green, which is what a dry run that
         # fills is for; a train that would leave fails, as it has nothing
         # to leave from.
-        said = (f"filled: {env('FILLED') or 'nothing new'}; waiting for {waiting} runs on "
-                f"{env('FILL_SHA')}")
-        print(f"train: no commit of the newest {len(candidates)} on {branch} is green yet; {said}")
-        summary = os.environ.get("GITHUB_STEP_SUMMARY")
-        if summary:
-            with open(summary, "a", encoding="utf-8") as file:
-                file.write(f"No commit on {branch} is green yet; {said}.\n")
-        output(sha="")
+        wait(branch, len(candidates), waiting)
         return
     raise Stop(f"no commit of the newest {len(candidates)} on {branch} passed every gate, so no train leaves")
 
@@ -617,57 +639,96 @@ def relative(path: object) -> str:
     return path
 
 
-def propose() -> None:
-    plan_dir = planned()
+def read_plan(plan_dir: pathlib.Path) -> dict:
+    """The plan collect kept, each path it names checked to be below the
+    repository's top."""
     plan = json.loads((plan_dir / "plan.json").read_text())
-    tag, sha = plan["tag"], plan["sha"]
-    if not released(tag) or not SHA.fullmatch(sha):
+    if not released(plan["tag"]) or not SHA.fullmatch(plan["sha"]):
         raise Stop("the plan names no tag or no gated commit")
     files = (plan_dir / "files").resolve()
-    for path in [*map(relative, plan["written"]), *map(relative, plan["deleted"])]:
-        if path in plan["written"] and not (files / path).resolve().is_relative_to(files):
-            raise Stop(f"the plan's copy of {path} leaves its files")
+    plan["written"] = {relative(path): copy_of(files, path) for path in plan["written"]}
+    plan["deleted"] = [relative(path) for path in plan["deleted"]]
+    return plan
+
+
+def copy_of(files: pathlib.Path, path: object) -> pathlib.Path:
+    """The plan's copy of `path`, refused where it leaves the plan's files."""
+    found = (files / relative(path)).resolve()
+    if not found.is_relative_to(files):
+        raise Stop(f"the plan's copy of {path} leaves its files")
+    return found
+
+
+def release_branch() -> str:
     branch = env("BRANCH", "release")
     if not re.fullmatch(r"[\w./-]+", branch) or branch == env("DEFAULT_BRANCH", "main"):
         raise Stop(f"{branch} cannot be the release branch")
-    name = repository()
-    slug = env("APP_SLUG")
-    if slug and not re.fullmatch(r"[\w-]+", slug):
+    return branch
+
+
+def signer(slug: str) -> str:
+    """Who signs the release commit off: the App APP_SLUG names, or the
+    run's own bot."""
+    if not slug:
+        return ACTIONS_BOT
+    if not re.fullmatch(r"[\w-]+", slug):
         raise Stop(f"{slug} is no App's name")
-    signer = ACTIONS_BOT
-    if slug:
-        user = api("GET", f"users/{slug}[bot]")
-        signer = f"{slug}[bot] <{user['id']}+{slug}[bot]@users.noreply.github.com>"
+    user = api("GET", f"users/{slug}[bot]")
+    return f"{slug}[bot] <{user['id']}+{slug}[bot]@users.noreply.github.com>"
+
+
+def point(name: str, branch: str, sha: str) -> None:
+    """The release branch, made or moved to the gated commit."""
     refs = api("GET", f"repos/{name}/git/matching-refs/heads/{branch}") or []
     if any(ref.get("ref") == f"refs/heads/{branch}" for ref in refs):
         api("PATCH", f"repos/{name}/git/refs/heads/{branch}", {"sha": sha, "force": True})
     else:
         api("POST", f"repos/{name}/git/refs", {"ref": f"refs/heads/{branch}", "sha": sha})
-    message = (plan_dir / "message").read_text().rstrip("\n") + f"\nSigned-off-by: {signer}\n"
+
+
+def release_commit(name: str, branch: str, plan: dict, message: str) -> str:
+    """The release commit, made on the release branch through the API,
+    which GitHub commits and signs."""
     headline, _, rest = message.partition("\n\n")
-    additions = [{"path": path, "contents": base64.b64encode((plan_dir / "files" / path).read_bytes()).decode()}
-                 for path in plan["written"]]
+    additions = [{"path": path, "contents": base64.b64encode(copy.read_bytes()).decode()}
+                 for path, copy in plan["written"].items()]
     query = ("mutation($input: CreateCommitOnBranchInput!) "
              "{ createCommitOnBranch(input: $input) { commit { oid } } }")
     answer = api("POST", "graphql", {"query": query, "variables": {"input": {
         "branch": {"repositoryNameWithOwner": name, "branchName": branch},
-        "expectedHeadOid": sha,
+        "expectedHeadOid": plan["sha"],
         "message": {"headline": headline, "body": rest},
         "fileChanges": {"additions": additions, "deletions": [{"path": path} for path in plan["deleted"]]},
     }}})
     if not isinstance(answer, dict) or answer.get("errors") or not answer.get("data"):
         raise Stop(f"the release commit was not made: {json.dumps(answer)}")
-    commit = answer["data"]["createCommitOnBranch"]["commit"]["oid"]
-    text = body(plan, (plan_dir / "notes.md").read_text().strip(), bool(slug))
-    title = f"chore(release): {tag}"
+    return answer["data"]["createCommitOnBranch"]["commit"]["oid"]
+
+
+def release_pull(name: str, branch: str, title: str, text: str) -> int:
+    """The release pull request, opened or brought up to date."""
     owner = name.split("/")[0]
     open_ = api("GET", f"repos/{name}/pulls?head={owner}:{branch}&state=open") or []
     if open_:
         number = open_[0]["number"]
         api("PATCH", f"repos/{name}/pulls/{number}", {"title": title, "body": text})
-    else:
-        number = api("POST", f"repos/{name}/pulls", {"title": title, "head": branch,
-                                                      "base": env("DEFAULT_BRANCH", "main"), "body": text})["number"]
+        return number
+    return api("POST", f"repos/{name}/pulls", {"title": title, "head": branch,
+                                               "base": env("DEFAULT_BRANCH", "main"), "body": text})["number"]
+
+
+def propose() -> None:
+    plan_dir = planned()
+    plan = read_plan(plan_dir)
+    branch = release_branch()
+    name = repository()
+    slug = env("APP_SLUG")
+    by = signer(slug)
+    point(name, branch, plan["sha"])
+    message = (plan_dir / "message").read_text().rstrip("\n") + f"\nSigned-off-by: {by}\n"
+    commit = release_commit(name, branch, plan, message)
+    text = body(plan, (plan_dir / "notes.md").read_text().strip(), bool(slug))
+    number = release_pull(name, branch, f"chore(release): {plan['tag']}", text)
     output(commit=commit, pull=str(number))
 
 
@@ -694,17 +755,20 @@ def merged_as(merge: str, landed: dict, made: dict) -> str:
     return ""
 
 
-def tag() -> None:
-    name = repository()
-    merge = env("MERGE", "fast-forward")
-    if merge not in MERGES:
-        raise Stop(f"{merge} is no merge; name one of {', '.join(sorted(MERGES))}")
+def merged_pull(name: str, branch: str) -> dict:
+    """The pull request the event says was merged, refused where it is no
+    release pull request from `branch` merged into the default branch."""
     event = json.loads(pathlib.Path(env("GITHUB_EVENT_PATH")).read_text())
     pull = event.get("pull_request") or {}
-    branch = env("BRANCH", "release")
     if not (pull.get("merged") and pull["head"]["ref"] == branch and pull["head"]["repo"]["full_name"] == name
             and pull["base"]["ref"] == env("DEFAULT_BRANCH", "main")):
         raise Stop(f"the event is no release pull request from {branch} merged into the default branch")
+    return pull
+
+
+def made_by_train(name: str, pull: dict) -> dict:
+    """The release pull request's one commit, refused where the train did
+    not make it."""
     commits = api("GET", f"repos/{name}/pulls/{pull['number']}/commits?per_page=100") or []
     if len(commits) != 1:
         raise Stop(f"the release pull request holds {len(commits)} commits, and the train makes one; "
@@ -725,25 +789,39 @@ def tag() -> None:
     if committer != GITHUB_COMMITTER:
         raise Stop("the release commit was not committed by GitHub, which commits what the train makes through "
                    "its API")
+    return made
+
+
+def tag_of(made: dict) -> str:
+    """The tag the release commit's subject names."""
     subject = made["commit"]["message"].split("\n", 1)[0]
     found = re.fullmatch(r"chore\(release\): (\S+)", subject)
     if not found or not released(found.group(1)):
         raise Stop(f"the release commit's subject {subject!r} names no tag of the train's")
-    tag_name = found.group(1)
+    return found.group(1)
+
+
+def gated_of(made: dict) -> str:
+    """The commit the release commit stands on, held to every gate again,
+    so a release never lands on a commit that is not green, whoever wrote
+    it."""
     gated = GATED.search(made["commit"]["message"])
     parents = [parent["sha"] for parent in made.get("parents", [])]
     if not gated or parents != [gated.group(1)]:
         raise Stop("the release commit does not stand on the commit the train gated")
-    # The gate is asked again, of the commit the release stands on, so a
-    # release never lands on a commit that is not green, whoever wrote it.
-    held = gate(env("DEFAULT_BRANCH", "main"), scheduled_at(gated.group(1)) if sweeps(env("SWEEPS")) is None else [])
-    failed = problems(gated.group(1), held)
+    sha = gated.group(1)
+    held = gate(env("DEFAULT_BRANCH", "main"), scheduled_at(sha) if sweeps(env("SWEEPS")) is None else [])
+    failed = problems(sha, held)
     if failed:
-        raise Stop(f"the gated commit {gated.group(1)} did not pass every gate: {'; '.join(failed)}")
-    # What the release commit changes is what the plan wrote, and never
-    # anything that runs with the repository's tokens.
+        raise Stop(f"the gated commit {sha} did not pass every gate: {'; '.join(failed)}")
+    return sha
+
+
+def check_writes(name: str, gated: str, made: dict) -> None:
+    """What the release commit changes is what the plan wrote, and never
+    anything that runs with the repository's tokens."""
     listed = set(WRITES.findall(made["commit"]["message"]))
-    compared = api("GET", f"repos/{name}/compare/{gated.group(1)}...{made['sha']}") or {}
+    compared = api("GET", f"repos/{name}/compare/{gated}...{made['sha']}") or {}
     files = compared.get("files") or []
     if not files or len(files) >= COMPARED:
         raise Stop(f"the release commit changes {len(files)} files, which the train cannot check whole")
@@ -753,13 +831,23 @@ def tag() -> None:
                 raise Stop(f"the release commit changes {path}, under .github/, which a release never changes")
             if path not in listed:
                 raise Stop(f"the release commit changes {path}, which its plan does not write")
+
+
+def landed_as(name: str, pull: dict, merge: str, made: dict) -> str:
+    """The commit the merge landed, refused where it is not the release
+    commit merged by `merge`."""
     landed_sha = pull.get("merge_commit_sha") or ""
     if not SHA.fullmatch(landed_sha):
         raise Stop("the pull request names no merged commit")
-    landed = api("GET", f"repos/{name}/git/commits/{landed_sha}")
-    why = merged_as(merge, landed, made)
+    why = merged_as(merge, api("GET", f"repos/{name}/git/commits/{landed_sha}"), made)
     if why:
         raise Stop(f"{why}; start the train again")
+    return landed_sha
+
+
+def publish(name: str, tag_name: str, landed_sha: str, pull: dict) -> None:
+    """The tag, as a GitHub release with the pull request's notes or as a
+    tag alone."""
     refs = api("GET", f"repos/{name}/git/matching-refs/tags/{tag_name}") or []
     existing = [ref for ref in refs if ref.get("ref") == f"refs/tags/{tag_name}"]
     if existing and existing[0]["object"]["sha"] != landed_sha:
@@ -775,13 +863,32 @@ def tag() -> None:
     elif not existing:
         api("POST", f"repos/{name}/git/refs", {"ref": f"refs/tags/{tag_name}", "sha": landed_sha})
         print(f"train: tagged {landed_sha} {tag_name}")
+
+
+def start_release(name: str, tag_name: str) -> None:
+    """The release workflow, started for the tag, where one is named."""
     workflow = env("RELEASE_WORKFLOW")
-    if workflow:
-        if not re.fullmatch(r"[\w.-]+\.ya?ml", workflow):
-            raise Stop(f"{workflow} is no workflow's file")
-        api("POST", f"repos/{name}/actions/workflows/{workflow}/dispatches", {"ref": tag_name, "inputs": {
-            "tag": tag_name, "registries": env("REGISTRIES"), "credentials": env("CREDENTIALS", "oidc")}})
-        print(f"train: started {workflow} for {tag_name}")
+    if not workflow:
+        return
+    if not WORKFLOW_FILE.fullmatch(workflow):
+        raise Stop(f"{workflow} is no workflow's file")
+    api("POST", f"repos/{name}/actions/workflows/{workflow}/dispatches", {"ref": tag_name, "inputs": {
+        "tag": tag_name, "registries": env("REGISTRIES"), "credentials": env("CREDENTIALS", "oidc")}})
+    print(f"train: started {workflow} for {tag_name}")
+
+
+def tag() -> None:
+    name = repository()
+    merge = env("MERGE", "fast-forward")
+    if merge not in MERGES:
+        raise Stop(f"{merge} is no merge; name one of {', '.join(sorted(MERGES))}")
+    pull = merged_pull(name, env("BRANCH", "release"))
+    made = made_by_train(name, pull)
+    tag_name = tag_of(made)
+    check_writes(name, gated_of(made), made)
+    landed_sha = landed_as(name, pull, merge, made)
+    publish(name, tag_name, landed_sha, pull)
+    start_release(name, tag_name)
     output(tag=tag_name, sha=landed_sha)
 
 
