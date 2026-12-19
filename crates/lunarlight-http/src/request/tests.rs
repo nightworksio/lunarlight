@@ -280,3 +280,14 @@ fn a_stand_in_for_a_token_is_sent_as_the_token_would_be_and_shown_by_its_name() 
     );
     assert!(!shown.contains(lunarlight_secret::STAND_IN), "{shown}");
 }
+
+#[test]
+fn a_connection_opens_within_the_shorter_of_the_request_s_time_and_the_client_s() {
+    let client = Duration::from_secs(10);
+    let mut request = Request::new(Method::Get, SecretText::plain("https://api.example/"));
+    assert_eq!(request.connect_within(client), client);
+    for (connect, within) in [(4, 4), (10, 10), (60, 10)] {
+        request.connect = Some(Duration::from_secs(connect));
+        assert_eq!(request.connect_within(client), Duration::from_secs(within));
+    }
+}

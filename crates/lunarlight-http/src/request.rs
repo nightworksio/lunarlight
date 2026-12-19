@@ -190,6 +190,15 @@ impl Request {
         }
     }
 
+    /// How long the connection it is sent over may take to open where the
+    /// client's own time is `most`: its [`connect`](Self::connect) where
+    /// that is shorter, and `most` otherwise, so whoever wrote the request
+    /// never gives it more than the client does.
+    #[must_use]
+    pub fn connect_within(&self, most: Duration) -> Duration {
+        self.connect.map_or(most, |connect| connect.min(most))
+    }
+
     /// The request reading no more than `bytes` of its response's body, nor
     /// more than the ceiling it asked for: for a policy, which may only
     /// narrow what the caller asked for, and which sets what a request that
