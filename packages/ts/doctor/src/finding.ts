@@ -1,4 +1,4 @@
-import { REDACTED, Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { REDACTED, SecretText, type SecretTextLike } from '@nightworksio/lunarlight-secret';
 
 /**
  * How a check came out, in the four words every renderer and every language spells the same way: a
@@ -106,8 +106,8 @@ export class Evidence {
     }
 
     /** Evidence whose value a report prints, less the secrets in it. */
-    static shown(name: string, value: string | Secret | SecretText): Evidence {
-        return new Evidence(name, value instanceof SecretText ? value : new SecretText([value]));
+    static shown(name: string, value: SecretTextLike): Evidence {
+        return new Evidence(name, SecretText.of(value));
     }
 
     /** Evidence whose value is what its `toString` writes: a count, a path, a version. */
@@ -234,7 +234,7 @@ export class Finding {
     }
 
     /** The finding with one more value a report may print, as {@link Evidence.shown} records it. */
-    shown(name: string, value: string | Secret | SecretText): Finding {
+    shown(name: string, value: SecretTextLike): Finding {
         return this.with(Evidence.shown(name, value));
     }
 
