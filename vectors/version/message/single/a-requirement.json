@@ -18,6 +18,16 @@
           "group": null,
           "evidence": "text",
           "semver_step": null
+        },
+        {
+          "package": "rubocop",
+          "from": "~> 0.80",
+          "to": "~> 0.81",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
         }
       ],
       "left_out": 0,

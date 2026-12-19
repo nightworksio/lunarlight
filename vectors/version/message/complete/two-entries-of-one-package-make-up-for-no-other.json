@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/complete/two-entries-of-one-package-make-up-for-no-other",
+  "input": {
+    "message": "Bump the x group across 2 directories with 2 updates\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n- dependency-name: a\n  dependency-version: 2\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "a",
+          "from": null,
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "metadata",
+          "semver_step": null
+        },
+        {
+          "package": "a",
+          "from": null,
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "metadata",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": false
+    }
+  }
+}

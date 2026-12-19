@@ -1,8 +1,8 @@
 {
   "component": "version",
-  "case": "message/unread/a-sentence-a-read-one-names-gives-way",
+  "case": "message/left-out/a-name-before-every-entry",
   "input": {
-    "message": "Bump the x group with 1 updates\n\nUpdates `a` from 1 to 2\nUpdates `a` from x to y\n"
+    "message": "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n  dependency-name: b\n- dependency-name: a\n  dependency-version: 2\n...\n"
   },
   "expect": {
     "ok": {
@@ -11,17 +11,17 @@
       "updates": [
         {
           "package": "a",
-          "from": "1",
+          "from": null,
           "to": "2",
           "dependency_type": null,
           "update_type": null,
           "group": null,
-          "evidence": "text",
+          "evidence": "metadata",
           "semver_step": null
         }
       ],
-      "left_out": 0,
-      "complete": true
+      "left_out": 1,
+      "complete": false
     }
   }
 }

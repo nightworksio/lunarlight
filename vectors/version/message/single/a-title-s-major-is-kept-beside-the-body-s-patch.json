@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/single/a-title-s-major-is-kept-beside-the-body-s-patch",
+  "input": {
+    "message": "Bump a from 1.0.0 to 2.0.0\n\nBumps [a](https://x) from 1.0.0 to 1.0.1.\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.0.1\n  update-type: version-update:semver-patch\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "1.0.1",
+          "dependency_type": null,
+          "update_type": "version-update:semver-patch",
+          "group": null,
+          "evidence": "both",
+          "semver_step": "patch"
+        },
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "2.0.0",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

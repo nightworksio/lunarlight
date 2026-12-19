@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/metadata/a-block-no-dots-close-ends-at-a-sentence",
+  "input": {
+    "message": "Bump the x group with 2 updates\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\nBumps [b](https://x) from 1.0.0 to 2.0.0.\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "b",
+          "from": "1.0.0",
+          "to": "2.0.0",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        },
+        {
+          "package": "a",
+          "from": null,
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "metadata",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

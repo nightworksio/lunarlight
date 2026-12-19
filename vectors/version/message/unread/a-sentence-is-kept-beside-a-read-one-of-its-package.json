@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/unread/a-sentence-is-kept-beside-a-read-one-of-its-package",
+  "input": {
+    "message": "Bump the x group with 1 updates\n\nUpdates `a` from 1 to 2\nUpdates `a` from x to y\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 1,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        },
+        {
+          "package": "a",
+          "from": null,
+          "to": null,
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

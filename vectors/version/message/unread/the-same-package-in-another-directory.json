@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/unread/the-same-package-in-another-directory",
+  "input": {
+    "message": "Bump the x group across 2 directories with 1 update\n\nUpdates `a` from 1.0.0 to 1.0.1\nUpdates `a` from main to next\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 1,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "1.0.1",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        },
+        {
+          "package": "a",
+          "from": null,
+          "to": null,
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

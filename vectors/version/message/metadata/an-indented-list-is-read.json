@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/metadata/an-indented-list-is-read",
+  "input": {
+    "message": "Bump the x group with 2 updates\n\n---\nupdated-dependencies:\n  - dependency-name: a\n    dependency-version: 2.0.0\n    update-type: version-update:semver-major\n  - dependency-name: b\n    dependency-version: 3\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "a",
+          "from": null,
+          "to": "2.0.0",
+          "dependency_type": null,
+          "update_type": "version-update:semver-major",
+          "group": null,
+          "evidence": "metadata",
+          "semver_step": "major"
+        },
+        {
+          "package": "b",
+          "from": null,
+          "to": "3",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "metadata",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

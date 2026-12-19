@@ -1,0 +1,47 @@
+{
+  "component": "version",
+  "case": "message/unread/a-sentence-is-kept-beside-the-block-s-entry",
+  "input": {
+    "message": "Bump the x group with 2 updates\n\nUpdates `a` from 1 to 2\nUpdates `b` from x to y\n\n---\nupdated-dependencies:\n- dependency-name: b\n  dependency-version: 3\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        },
+        {
+          "package": "b",
+          "from": null,
+          "to": "3",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "metadata",
+          "semver_step": null
+        },
+        {
+          "package": "b",
+          "from": null,
+          "to": null,
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

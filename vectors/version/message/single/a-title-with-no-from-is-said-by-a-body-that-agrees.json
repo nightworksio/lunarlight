@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/single/a-title-with-no-from-is-said-by-a-body-that-agrees",
+  "input": {
+    "message": "Update dependency a to v2.0.0\n\nBumps [a](https://x) from 1.0.0 to 2.0.0.\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "2.0.0",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

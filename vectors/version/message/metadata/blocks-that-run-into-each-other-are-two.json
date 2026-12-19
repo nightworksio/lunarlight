@@ -1,8 +1,8 @@
 {
   "component": "version",
-  "case": "message/unread/a-sentence-the-block-names-is-the-block-s",
+  "case": "message/metadata/blocks-that-run-into-each-other-are-two",
   "input": {
-    "message": "Bump the x group with 2 updates\n\nUpdates `a` from 1 to 2\nUpdates `b` from x to y\n\n---\nupdated-dependencies:\n- dependency-name: b\n  dependency-version: 3\n...\n"
+    "message": "Bump the x group with 2 updates\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n---\nupdated-dependencies:\n- dependency-name: b\n  dependency-version: 3\n"
   },
   "expect": {
     "ok": {
@@ -11,12 +11,12 @@
       "updates": [
         {
           "package": "a",
-          "from": "1",
+          "from": null,
           "to": "2",
           "dependency_type": null,
           "update_type": null,
           "group": null,
-          "evidence": "text",
+          "evidence": "metadata",
           "semver_step": null
         },
         {
