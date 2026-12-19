@@ -20,7 +20,6 @@ import {
     parseObject,
 } from '@nightworksio/lunarlight-json';
 
-import { MessageId } from '../address.ts';
 import { type Provider, VendorError, type VendorKind } from './error.ts';
 
 /**
@@ -73,53 +72,11 @@ export function read(provider: Provider, response: HttpResponse): Sent {
 }
 
 /**
- * What `response` from `provider`, the answer to `Api.messageIdRequest`, says: the `Message-ID`
- * field Resend wrote into the message it sent, its `message_id`, read as {@link MessageId.parse}
- * reads one, or `undefined` where the answer names none, its `message_id` `null` or left out. Its
- * body is read up to `most` bytes. Each {@link VendorError} it throws is `readBack`: `unsupported`
- * where the provider is not Resend; `bad_answer` where a success is no JSON object, is longer than
- * is read, names a member twice, or has a `message_id` that is neither `null` nor a message id; and
- * for any other status the refusal {@link read} names.
- */
-export function readMessageId(
-    provider: Provider,
-    most: number,
-    response: HttpResponse,
-): MessageId | undefined {
-    if (provider !== 'resend') {
-        throw new VendorError('unsupported', provider, { readBack: true });
-    }
-    const document = documentOf(response, most);
-    if (!succeeded(response)) {
-        throw refusal(provider, document, response, true);
-    }
-    const unread = (): VendorError =>
-        new VendorError('bad_answer', provider, { status: response.status, readBack: true });
-    if (document === undefined) {
-        throw unread();
-    }
-    // A member that is `null` is read as none, as one left out is.
-    const id = document.member('message_id');
-    if (id === undefined) {
-        return undefined;
-    }
-    if (typeof id !== 'string') {
-        throw unread();
-    }
-    try {
-        return MessageId.parse(id);
-    } catch {
-        // A text that is no message id is refused with a `MailError`, and nothing else.
-        throw unread();
-    }
-}
-
-/**
  * The refusal `response` from `provider` names, a status other than `2xx`, `document` its body
  * where it is a JSON object: its kind, with the status, the provider's own code, the wait its
  * `Retry-After` asks for and an excerpt of what it said, `readBack` where it says so.
  */
-function refusal(
+export function refusal(
     provider: Provider,
     document: JsonObject | undefined,
     response: HttpResponse,
@@ -151,7 +108,7 @@ function refusal(
  * The body of `response`, read as {@link objectOf} reads one within `most` bytes: one past the
  * bound is read as no object, by the limits it is read within.
  */
-function documentOf(response: HttpResponse, most: number): JsonObject | undefined {
+export function documentOf(response: HttpResponse, most: number): JsonObject | undefined {
     const body = typeof response.body === 'string' ? utf8(response.body) : response.body;
     return body === null ? undefined : objectOf(body, most);
 }

@@ -31,8 +31,9 @@ import { isHostName } from '../characters.ts';
 import type { MailError } from '../error.ts';
 import { type Message, type Parts, type Written, partsOf } from '../message.ts';
 import type { MessageId } from '../address.ts';
-import { MOST_ANSWER_BYTES, type Sent, keptId, read, readMessageId } from './answer.ts';
+import { MOST_ANSWER_BYTES, type Sent, keptId, read } from './answer.ts';
 import { type Provider, VendorError } from './error.ts';
+import { messageIdPath, mostReadBack, readMessageId } from './readback.ts';
 
 /** Postmark's API. */
 export const POSTMARK_API = 'https://api.postmarkapp.com';
@@ -432,19 +433,8 @@ export class Api {
      */
     messageIdRequest(id: string): HttpRequest {
         const settings = this.#settings;
-        if (settings.provider !== 'resend') {
-            throw new VendorError('unsupported', settings.provider, { readBack: true });
-        }
-        if (!keptId(id) || !isSegmentValue(id)) {
-            throw new VendorError('bad_id', settings.provider, { readBack: true });
-        }
-        return asked(
-            settings,
-            'GET',
-            `/emails/${percentEncode(id)}`,
-            undefined,
-            mostReadBack(settings),
-        );
+        const path = messageIdPath(settings.provider, id);
+        return asked(settings, 'GET', path, undefined, mostReadBack(settings.most));
     }
 
     /**
@@ -458,7 +448,7 @@ export class Api {
      * `auth_failed` for its `restricted_api_key`.
      */
     readMessageId(response: HttpResponse): MessageId | undefined {
-        return readMessageId(this.#settings.provider, mostReadBack(this.#settings), response);
+        return readMessageId(this.#settings.provider, mostReadBack(this.#settings.most), response);
     }
 
     /** The provider and its base, and no credential. */
@@ -546,11 +536,6 @@ function asked(
         ...(sent === undefined ? {} : { body: sent[1] }),
         mostBytes: most,
     });
-}
-
-/** The most bytes of an answer to a {@link Api.messageIdRequest} that are read. */
-function mostReadBack(settings: Settings): number {
-    return settings.most + MOST_ANSWER_BYTES;
 }
 
 /**
