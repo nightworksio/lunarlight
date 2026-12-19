@@ -490,3 +490,42 @@ fn a_count_is_a_number_held_to_a_u32() {
         assert_eq!(read(&message).declared, declared, "{count}");
     }
 }
+
+#[test]
+fn an_update_type_names_its_step() {
+    let message = |kind: &str| {
+        grouped(
+            1,
+            "",
+            &format!("- dependency-name: a\n  dependency-version: 2\n{kind}"),
+        )
+    };
+    for (kind, step) in [
+        (
+            "  update-type: version-update:semver-major\n",
+            Some(Step::Major),
+        ),
+        (
+            "  update-type: version-update:semver-minor\n",
+            Some(Step::Minor),
+        ),
+        (
+            "  update-type: 'version-update:semver-patch'\n",
+            Some(Step::Patch),
+        ),
+        ("  update-type: version-update:semver-Patch\n", None),
+        (
+            "  update-type: version-update:semver-patch \n",
+            Some(Step::Patch),
+        ),
+        ("  update-type: version-update:semver-build\n", None),
+        ("  update-type: semver-major\n", None),
+        ("", None),
+    ] {
+        assert_eq!(
+            read(&message(kind)).updates[0].semver_step(),
+            step,
+            "{kind:?}"
+        );
+    }
+}

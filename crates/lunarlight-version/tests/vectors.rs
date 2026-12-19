@@ -48,9 +48,12 @@
 //!   package is kept: `group` and `declared` are what a group's subject
 //!   names and counts, `null` where it says none, a count held to
 //!   4294967295, and each of `updates` is `{ "package", "from", "to",
-//!   "dependency_type", "update_type", "group", "evidence" }`, those of the
-//!   metadata block `null` where it holds none, and `to` `null` where only
-//!   the block names the package and says no version that reads.
+//!   "dependency_type", "update_type", "group", "evidence", "semver_step" }`,
+//!   those of the metadata block `null` where it holds none, and `to`
+//!   `null` where only the block names the package and says no version
+//!   that reads. `semver_step` is `major`, `minor` or `patch` where
+//!   `update_type` is Dependabot's `version-update:semver-…` for it, and
+//!   `null` otherwise.
 //!   `evidence` is `text`, `metadata`, `both` or `text_over_metadata`, the
 //!   last where the text and the block give different versions and the
 //!   text's stand. `left_out` is the number of the block's entries and the
@@ -271,6 +274,7 @@ mod runner {
                 "update_type": update.update_type,
                 "group": update.group,
                 "evidence": update.evidence.name(),
+                "semver_step": update.semver_step().map(Step::name),
             })).collect::<Vec<_>>(),
             "left_out": bumps.left_out,
             "complete": bumps.complete(),

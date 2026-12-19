@@ -21,7 +21,8 @@
 //! ```
 //!
 //! The block says what the prose does not, the kind of dependency and of
-//! update, and omits what it does, the version a package goes from. A
+//! update, which [`Update::semver_step`] reads as a [`Step`], and omits
+//! what it does, the version a package goes from. A
 //! message is text a person may have edited and a bot may have cut short, so
 //! neither is trusted over the other without saying so: for each package the
 //! text names, [`Update::evidence`] says whether the block agrees
@@ -59,8 +60,8 @@
 //! title declares more updates than are kept. A caller that lets through
 //! what it judges asks [`Bumps::complete`] first.
 
-use crate::Bump;
 use crate::title::{find, named_package, opened, starts, version};
+use crate::{Bump, Step};
 
 /// The most bytes of a message that are read. Release notes and changelogs
 /// make Dependabot's bodies long, and a group of dozens of updates longer; a
@@ -119,12 +120,39 @@ pub struct Update {
     pub bump: Bump,
     /// The block's `dependency-type`: `direct:production`, `indirect`, …
     pub dependency_type: Option<String>,
-    /// The block's `update-type`: `version-update:semver-minor`, …
+    /// The block's `update-type`: `version-update:semver-minor`, …, as
+    /// the block writes it; [`Update::semver_step`] reads it.
     pub update_type: Option<String>,
     /// The block's `dependency-group`.
     pub group: Option<String>,
     /// Which part of the message says it.
     pub evidence: Evidence,
+}
+
+/// The `update-type` the metadata block writes for each step it names.
+const SEMVER_STEPS: [(&str, Step); 3] = [
+    ("version-update:semver-major", Step::Major),
+    ("version-update:semver-minor", Step::Minor),
+    ("version-update:semver-patch", Step::Patch),
+];
+
+impl Update {
+    /// The step the block's `update-type` names: [`Step::Major`],
+    /// [`Step::Minor`] or [`Step::Patch`] for Dependabot's
+    /// `version-update:semver-major`, `-minor` and `-patch`, and `None`
+    /// where the block says no type or one of no step.
+    ///
+    /// It is what the bot says of the move, read where the versions are
+    /// not, as for a package the block names with no version it goes from.
+    /// Where both versions are known, [`Bump::size`] and [`Bump::step`] read
+    /// the move from them, and a caller that trusts neither alone asks both.
+    #[must_use]
+    pub fn semver_step(&self) -> Option<Step> {
+        let written = self.update_type.as_deref()?;
+        SEMVER_STEPS
+            .into_iter()
+            .find_map(|(name, step)| (name == written).then_some(step))
+    }
 }
 
 /// What a dependency bot's commit message proposes.
