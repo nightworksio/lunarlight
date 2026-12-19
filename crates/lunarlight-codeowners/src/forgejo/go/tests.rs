@@ -56,6 +56,10 @@ fn a_class_reads_brackets_and_set_operators_as_characters_as_go_does() {
     assert!(!takes("[[:^digit:]]", "1"));
     assert!(takes("[[:x]", "["));
     assert!(takes("[[:x]", ":"));
+    // A class's name opens with both `[` and `:`, and either alone is a
+    // member.
+    assert!(takes("[[a:]]", "a]"));
+    assert!(takes("[a:b:]]", "b]"));
 }
 
 #[test]
@@ -86,6 +90,7 @@ fn escapes_are_read_as_go_reads_them() {
     assert!(takes("\\101\\0", "A\0"));
     assert!(takes("\\12", "\n"));
     assert!(takes("\\x41\\x{1F600}", "A😀"));
+    assert!(takes("\\x{10FFFF}", "\u{10FFFF}"));
     assert!(takes("\\a\\f\\t\\n\\r\\v", "\u{7}\u{c}\t\n\r\u{b}"));
     assert!(takes("\\_\\ \\<\\>", "_ <>"));
     assert!(takes("\\Aa\\z", "a"));
