@@ -34,7 +34,7 @@ use lunarlight_lines::Ends;
 use markdown::mdast::Node;
 
 use super::parsed;
-use crate::line::ruled;
+use crate::line::{closing, ruled};
 use crate::tree::{self, span};
 use crate::{Error, Options};
 
@@ -146,17 +146,6 @@ pub(super) fn unheaded<'t>(text: &'t str, closed: &[Range<usize>]) -> Cow<'t, st
     Cow::Owned(written)
 }
 
-/// Where the closing `#`s of a heading `written` on one line are, if it
-/// has them: the `#`s it ends in, after a space or a tab, with more of the
-/// heading than its indent before them.
-fn closing(written: &str) -> Option<Range<usize>> {
-    let trimmed = written.trim_end_matches([' ', '\t']);
-    let before = trimmed.trim_end_matches('#');
-    let opened = !before.trim_start_matches([' ', '\t']).is_empty();
-    (before.len() < trimmed.len() && before.ends_with([' ', '\t']) && opened)
-        .then_some(before.len()..trimmed.len())
-}
-
 /// Whether a line of `text` could end a heading: whether one is nothing
 /// but `=` or `-` after its indent and its `>`s and before the spaces it
 /// ends in, or ends in a space or a tab and `#`s.
@@ -169,7 +158,7 @@ fn could_end(text: &str) -> bool {
         let content = text.get(line.content).unwrap_or_default();
         let body = content.trim_start_matches([' ', '\t', '>']);
         let written = body.trim_end_matches([' ', '\t']);
-        ruled(written) || written.trim_end_matches('#').ends_with([' ', '\t'])
+        ruled(written) || closing(written).is_some()
     })
 }
 

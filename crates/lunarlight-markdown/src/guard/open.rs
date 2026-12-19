@@ -22,7 +22,7 @@
 use lunarlight_lines::Ends;
 use markdown::{CompileOptions, Constructs, ParseOptions, to_html_with_options};
 
-use crate::line::{Mark, opener};
+use crate::line::{self, Mark, opener};
 use crate::{Error, Kind};
 
 /// Refuses a text in which a list ends within another that opens after it.
@@ -132,7 +132,7 @@ impl<'t> Lines<'t> {
     /// Reads a line, and says whether it starts a list item that could end
     /// an open block.
     fn read(&mut self, content: &'t str) -> bool {
-        if is_blank(content) {
+        if line::blank(content) {
             self.tagged = false;
             // A blank line with no `>` ends a block quote, and the fence
             // within it.
@@ -173,7 +173,7 @@ impl<'t> Lines<'t> {
         };
         let inner = after.trim_start_matches([' ', '\t']);
         let run = inner.bytes().take_while(|byte| *byte == fence.mark).count();
-        let closing = run >= fence.length && is_blank(inner.get(run..).unwrap_or_default());
+        let closing = run >= fence.length && line::blank(inner.get(run..).unwrap_or_default());
         if closing {
             self.fence = None;
             // Indented further than the fence, it is a closing fence only
@@ -286,11 +286,6 @@ impl Start {
         start.wild |= tabbed;
         start
     }
-}
-
-/// Whether a line holds nothing but spaces and tabs.
-pub(super) fn is_blank(line: &str) -> bool {
-    line.bytes().all(|byte| matches!(byte, b' ' | b'\t'))
 }
 
 /// The fence `rest` starts with, as its character and how many of them it

@@ -87,5 +87,56 @@ pub(crate) fn ruled(written: &str) -> bool {
         .any(|mark| !written.is_empty() && written.trim_start_matches(mark).is_empty())
 }
 
+/// Whether a line, or what is left of one, holds nothing but spaces and
+/// tabs.
+#[cfg(feature = "parse")]
+pub(crate) fn blank(line: impl AsRef<[u8]>) -> bool {
+    line.as_ref()
+        .iter()
+        .all(|byte| matches!(byte, b' ' | b'\t'))
+}
+
+/// Whether `rest`, what a line holds after its indent and its markers,
+/// opens an ATX heading: one to six `#`, then a space, a tab or the line's
+/// end.
+#[cfg(feature = "parse")]
+pub(crate) fn atx(rest: &[u8]) -> bool {
+    let hashes = rest.iter().take_while(|byte| **byte == b'#').count();
+    (1..=6).contains(&hashes) && matches!(rest.get(hashes), None | Some(b' ' | b'\t'))
+}
+
+/// Where the closing `#`s of an ATX heading `written` are, if it has
+/// them: the `#`s it ends in, before any spaces and tabs, after a space or
+/// a tab, with more of the heading than its indent before them. A `#` a
+/// backslash keeps, or one with no space before it, is the heading's text.
+#[cfg(feature = "parse")]
+pub(crate) fn closing(written: &str) -> Option<std::ops::Range<usize>> {
+    let trimmed = written.trim_end_matches([' ', '\t']);
+    let before = trimmed.trim_end_matches('#');
+    let opened = !before.trim_start_matches([' ', '\t']).is_empty();
+    (before.len() < trimmed.len() && before.ends_with([' ', '\t']) && opened)
+        .then_some(before.len()..trimmed.len())
+}
+
+/// Whether `rest`, what a line holds after its indent and its markers, is
+/// a thematic break: three or more of one of `*`, `-` and `_`, with
+/// nothing but spaces and tabs beside them.
+#[cfg(feature = "parse")]
+pub(crate) fn thematic(rest: &[u8]) -> bool {
+    let Some(&mark) = rest
+        .first()
+        .filter(|byte| matches!(byte, b'*' | b'-' | b'_'))
+    else {
+        return false;
+    };
+    let marks = rest.iter().fold(0_usize, |marks, byte| {
+        marks.saturating_add(usize::from(*byte == mark))
+    });
+    marks >= 3
+        && rest
+            .iter()
+            .all(|byte| *byte == mark || matches!(byte, b' ' | b'\t'))
+}
+
 #[cfg(test)]
 mod tests;

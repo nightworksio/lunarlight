@@ -45,7 +45,7 @@ use markdown::Constructs;
 use self::code::Code;
 use self::pending::Pending;
 use self::start::{Start, taken};
-use crate::line::{Mark, opener};
+use crate::line::{self, Mark, opener};
 use crate::{Error, Kind};
 
 /// Refuses a line that opens a container straight after a row of a table
@@ -242,7 +242,7 @@ impl Table {
     /// leaves one. A line at the top of a document indented by four is
     /// code where code is read so.
     fn ended(&self, start: &Start, constructs: &Constructs) -> bool {
-        let block = blank(start.certain) || starts_block(start.certain, constructs);
+        let block = line::blank(start.certain) || starts_block(start.certain, constructs);
         let left = match self.quotes {
             Some(quotes) => {
                 start.quotes != quotes
@@ -309,39 +309,16 @@ fn quoted(content: &[u8], constructs: &Constructs) -> (usize, RangeInclusive<usi
 /// any reading: one with nothing but spaces before what is blank or
 /// starts another block, which the parser reads first.
 fn heads_nothing(start: &Start, constructs: &Constructs) -> bool {
-    start.marks == 0 && (blank(start.rest) || starts_block(start.rest, constructs))
+    start.marks == 0 && (line::blank(start.rest) || starts_block(start.rest, constructs))
 }
 
 /// Whether `rest` starts a block that the parser reads before a table's
 /// row: an ATX heading, a fence, or a thematic break.
 fn starts_block(rest: &[u8], constructs: &Constructs) -> bool {
     let text = std::str::from_utf8(rest).unwrap_or_default();
-    (constructs.heading_atx && heading(rest))
+    (constructs.heading_atx && line::atx(rest))
         || (constructs.code_fenced && crate::guard::open::fence(text).is_some())
-        || (constructs.thematic_break && thematic(rest))
-}
-
-/// Whether `rest` opens an ATX heading: one to six `#`, then a space, a
-/// tab or the line's end.
-fn heading(rest: &[u8]) -> bool {
-    let hashes = rest.iter().take_while(|byte| **byte == b'#').count();
-    (1..=6).contains(&hashes) && matches!(rest.get(hashes), None | Some(b' ' | b'\t'))
-}
-
-/// Whether `rest` is a thematic break: three or more of one of `*`, `-`
-/// and `_`, with nothing but spaces and tabs beside them.
-fn thematic(rest: &[u8]) -> bool {
-    let Some(&mark) = rest
-        .first()
-        .filter(|byte| matches!(byte, b'*' | b'-' | b'_'))
-    else {
-        return false;
-    };
-    let marks = tally(rest, mark);
-    marks >= 3
-        && rest
-            .iter()
-            .all(|byte| *byte == mark || matches!(byte, b' ' | b'\t'))
+        || (constructs.thematic_break && line::thematic(rest))
 }
 
 /// Whether the parser may read on past the end of a line whose content is
@@ -424,11 +401,6 @@ fn tally(bytes: &[u8], mark: u8) -> usize {
     bytes.iter().fold(0_usize, |count, byte| {
         count.saturating_add(usize::from(*byte == mark))
     })
-}
-
-/// Whether a line's content after its markers is blank.
-fn blank(rest: &[u8]) -> bool {
-    rest.iter().all(|byte| matches!(byte, b' ' | b'\t'))
 }
 
 #[cfg(test)]

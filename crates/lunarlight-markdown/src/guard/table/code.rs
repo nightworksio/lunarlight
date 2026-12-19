@@ -12,7 +12,8 @@
 
 use markdown::Constructs;
 
-use crate::guard::open::{BLOCKS, block, closes, fence, is_blank};
+use crate::guard::open::{BLOCKS, block, closes, fence};
+use crate::line;
 
 /// What is known of the fences after the lines read so far.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,7 +64,7 @@ impl Code {
         };
         let inner = content.trim_start_matches([' ', '\t']);
         let run = inner.bytes().take_while(|byte| *byte == mark).count();
-        if run >= length && is_blank(inner.get(run..).unwrap_or_default()) {
+        if run >= length && line::blank(inner.get(run..).unwrap_or_default()) {
             self.fence = if inner.len() == content.len() {
                 Fence::Closed
             } else {
@@ -77,7 +78,7 @@ impl Code {
     /// markers it may start with, and says whether it opens a block of
     /// code for certain.
     pub(super) fn read(&mut self, content: &str, rest: &str) -> bool {
-        if is_blank(content) {
+        if line::blank(content) {
             self.tagged = false;
             return false;
         }
