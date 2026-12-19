@@ -305,6 +305,21 @@ fn a_call_in_what_a_multi_threaded_block_on_drives_is_made() {
 }
 
 #[test]
+fn a_call_in_place_on_a_worker_of_a_multi_threaded_runtime_is_made() {
+    let (port, served) = server(Acts::Echoes);
+    let held = policy(5_000, 5_000);
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    // The worker hands its tasks on for as long as the call blocks it.
+    let in_place = async move { tokio::task::block_in_place(|| round_trip(port, &held)) };
+    runtime.block_on(runtime.spawn(in_place)).unwrap();
+    served.join().unwrap();
+}
+
+#[test]
 fn a_call_on_a_worker_of_either_runtime_is_refused() {
     let held = policy(5_000, 5_000);
     let refused = |held: Policy| {

@@ -5,8 +5,8 @@
 //! The socket owns a runtime of one thread, which its connection is
 //! registered with: a call drives one future to its end and returns, and
 //! between calls nothing runs. The thread is the caller's, or one of the
-//! call's own where the caller's has another runtime entered, as inside
-//! `spawn_blocking`. A name is looked up on the runtime's pool of blocking
+//! call's own where the caller's has another runtime's handle entered, as
+//! inside `spawn_blocking`. A name is looked up on the runtime's pool of blocking
 //! threads, and a lookup the system is slow to answer goes on there after
 //! the socket gave up on it. The runtime is shut down without waiting for
 //! it, so neither a socket that did not open nor one let go of holds its
@@ -189,15 +189,18 @@ impl Background {
 
     /// What `future` came to, driven to its end, or why it cannot be.
     ///
-    /// Where no runtime is entered, it is driven on the caller's thread.
-    /// Where one is, as inside `spawn_blocking`, under `Handle::enter` or
-    /// in the future a multi-threaded runtime's `block_on` drives, tokio
-    /// refuses a second `block_on` on that thread with a panic, so it is
-    /// driven on a thread of its own while the caller's waits: the caller
-    /// may block, and nothing of the other runtime is needed. Only on a
-    /// thread that drives a runtime's tasks is it refused, since blocking
-    /// there stops every task of that runtime, the one at the other end of
-    /// the socket among them, perhaps.
+    /// Where no runtime's handle is entered, it is driven on the caller's
+    /// thread. Where one is, it is driven on a thread of its own while the
+    /// caller's waits: the caller may block, and nothing of the other
+    /// runtime is needed. Tokio refuses a `block_on` with a panic only on a
+    /// thread inside a runtime, which the thread a multi-threaded runtime's
+    /// `block_on` runs on is; inside `spawn_blocking` or `block_in_place`,
+    /// or under `Handle::enter`, it would run. But the one check there is,
+    /// [`drives_tasks`], cannot tell that `block_on`'s thread from these, so
+    /// all of them take a thread of their own. Only on a thread that drives
+    /// a runtime's tasks is it refused, since blocking there stops every
+    /// task of that runtime, the one at the other end of the socket among
+    /// them, perhaps.
     fn run<F>(&self, future: F) -> Ran<F::Output>
     where
         F: Future + Send,
