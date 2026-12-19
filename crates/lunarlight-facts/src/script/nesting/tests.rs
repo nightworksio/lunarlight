@@ -195,6 +195,13 @@ const WEIGHTS: &[(&str, [usize; 3])] = &[
     ("a > (b)", [32, 32, 32]),
     ("a;;;/((/", [96, 96, 96]),
     ("a %= (b)", [44, 44, 44]),
+    ("<-->//x/<b{x}$", [56, 96, 96]),
+    ("()<a/>", [32, 32, 32]),
+    ("@1<", [44, 44, 0]),
+    ("`$", [32, 32, 32]),
+    ("<a>-->", [44, 32, 32]),
+    ("await<''", [56, 56, 12]),
+    ("é<", [32, 32, 0]),
 ];
 
 #[test]
@@ -213,4 +220,13 @@ fn a_source_with_too_many_readings_is_too_deep() {
     // Readings that meet are one from there on, however often they part.
     let meeting = "a>/1/1;\n".repeat(40);
     assert_eq!(safe(&meeting, false, true, usize::MAX), Ok(320));
+}
+
+#[test]
+fn a_pattern_ends_where_its_line_does() {
+    // The parser stops at a line end in a pattern, so it is given nothing
+    // after it.
+    for source in ["/\n(a)", "/\r(a)"] {
+        assert_eq!(safe(source, false, true, usize::MAX), Ok(1), "{source:?}");
+    }
 }
