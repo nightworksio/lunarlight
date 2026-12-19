@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/unread/a-from-that-does-not-read-keeps-its-package",
+  "input": {
+    "message": "Bump the x group with 2 updates\n\nUpdates `a` from 1 to 2\nUpdates `b` from x to 2\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        },
+        {
+          "package": "b",
+          "from": null,
+          "to": null,
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/unread/an-empty-name-is-counted",
+  "input": {
+    "message": "Bump the x group with 1 updates\n\nUpdates `a` from 1 to 2\nUpdates `` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 1,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 1,
+      "complete": false
+    }
+  }
+}
