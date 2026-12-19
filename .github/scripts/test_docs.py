@@ -74,6 +74,29 @@ class Links(unittest.TestCase):
         self.assertEqual(found({"README.md": "```md\n[a](gone.md)\n```\n\nA `[b](gone.md)` and ``[c](\ngone.md)``.\n"}),
                          [])
 
+    def test_a_code_span_closes_at_a_run_as_long_within_its_paragraph(self):
+        cases = [("a `b` c", "a  c"), ("a ``b ` c`` d", "a  d"), ("a ``b` c", "a ``b` c"),
+                 ("`a\nb` c", "\n c"), ("`a\n \nb` c", "`a\n \nb` c"), ("```` ` x", "```` ` x")]
+        for text, kept in cases:
+            with self.subTest(text=text):
+                self.assertEqual(docs.without_code_spans(text), kept)
+
+    def test_a_link_s_target_is_read_with_or_without_angles_and_a_title(self):
+        line = '[a](b) ![c]( <d e> "t") [f](g \'u\') [h](<i)> [j](k "[l](m)") [no] (n) [x](y z)'
+        self.assertEqual(docs.link_targets(line), ["b", "<d e>", "g", "<i", "k"])
+
+    def test_a_heading_s_text_is_read_without_its_closing_marks(self):
+        for line, text in [("# A", "A"), ("  ## B ##  ", "B"), ("###### C #", "C"), ("# ", ""),
+                           ("####### D", None), ("    # E", None), ("#F", None)]:
+            with self.subTest(line=line):
+                self.assertEqual(docs.heading_text(line), text)
+
+    def test_a_marker_says_why_its_block_is_not_run(self):
+        for line, why in [("<!-- not run: it is a sketch -->", "it is a sketch"), ("  <!--not run:-->  ", ""),
+                          ("<!-- from: a.rs -->", None), ("<!-- not run: open", None)]:
+            with self.subTest(line=line):
+                self.assertEqual(docs.not_run(line), why)
+
     def test_an_anchor_is_a_heading_of_the_page_it_names(self):
         page = "# Top\n\n## The `x` crate\n\n## Again\n\n## Again\n\n<a id=\"here\"></a>\n"
         links = "[a](.docs/p.md#the-x-crate) [b](.docs/p.md#again-1) [c](.docs/p.md#here) [d](#local)\n\n# Local\n"
