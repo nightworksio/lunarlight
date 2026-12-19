@@ -139,8 +139,20 @@ class Land(unittest.TestCase):
                 self.assertEqual(self.remote_main(), self.base)
 
     def test_a_number_that_is_no_number_is_refused(self):
-        run = subprocess.run([sys.executable, str(SCRIPT), "five"], capture_output=True, text=True, check=False)
-        self.assertEqual(run.returncode, 2)
+        for number in ["five", "²", "05", "-5", "5 6", ""]:
+            with self.subTest(number=number):
+                run = subprocess.run([sys.executable, str(SCRIPT), number], capture_output=True, text=True,
+                                     check=False)
+                self.assertEqual(run.returncode, 2)
+                self.assertIn("usage: land.py", run.stderr)
+
+    def test_a_remote_that_is_no_remote_s_name_is_refused_before_anything_is_fetched(self):
+        for name in ["--upload-pack=touch here", "-o", "a/../b", ""]:
+            with self.subTest(remote=name):
+                run = self.land(REMOTE=name)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("is no remote's name", run.stderr)
+                self.assertEqual(self.remote_main(), self.base)
 
 
 if __name__ == "__main__":

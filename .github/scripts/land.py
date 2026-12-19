@@ -28,19 +28,26 @@ import re
 import shlex
 import subprocess
 import sys
+from typing import Any
 
 BRANCH = "main"
 # What a check main does not require may have ended as and still be green:
 # a skipped job, and a neutral one, ran nothing that failed. A required one
 # must have succeeded.
 GREEN = {"success", "skipped", "neutral"}
+# A pull request's number, and a remote's name, as git takes one: never a
+# flag, and nothing a shell or a refspec reads as more than a name.
+NUMBER = re.compile(r"[1-9][0-9]{0,9}")
+REMOTE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 
 
 class Stop(Exception):
     """The pull request cannot land, and why."""
 
 
-def api(path: str, pages: bool = False) -> object:
+def api(path: str, pages: bool = False) -> Any:
+    """The JSON the API answers for `path`, every page of it where `pages`
+    is set."""
     command = [*shlex.split(os.environ.get("LAND_API", "gh api")), *(["--paginate", "--slurp"] if pages else []), path]
     done = subprocess.run(command, capture_output=True, text=True, check=False)
     if done.returncode != 0:
@@ -80,11 +87,19 @@ def unchecked(repository: str, head: str, wanted: list[str]) -> list[str]:
     return found
 
 
-def land(number: str) -> str:
+def remote_name() -> str:
+    """The remote fetched from and pushed to, REMOTE or origin."""
+    name = os.environ.get("REMOTE", "origin")
+    if not REMOTE.fullmatch(name):
+        raise Stop(f"{name!r} is no remote's name")
+    return name
+
+
+def land(number: int) -> str:
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository):
         raise Stop("GITHUB_REPOSITORY names no repository")
-    remote = os.environ.get("REMOTE", "origin")
+    remote = remote_name()
     pull = api(f"repos/{repository}/pulls/{number}")
     head = pull["head"]["sha"]
     if pull.get("state") != "open":
@@ -118,11 +133,11 @@ def land(number: str) -> str:
 
 
 def main(arguments: list[str]) -> int:
-    if len(arguments) != 1 or not arguments[0].isdigit():
+    if len(arguments) != 1 or not NUMBER.fullmatch(arguments[0]):
         print("usage: land.py <pull request number>", file=sys.stderr)
         return 2
     try:
-        print(f"land: {land(arguments[0])}")
+        print(f"land: {land(int(arguments[0]))}")
     except Stop as stop:
         print(f"land: {stop}", file=sys.stderr)
         return 1
