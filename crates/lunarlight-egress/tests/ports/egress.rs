@@ -25,8 +25,15 @@ fn following(redirects: u8) -> Policy {
 fn sent(url: &str) -> Request {
     Request {
         connect: Some(Policy::STANDARD.connect.get()),
-        ..get(url).at_most(Policy::BODY)
+        ..unheld(url)
     }
+}
+
+/// The `GET` of `url` as the standard policy sends it on held to no
+/// address: its client looks its name up within its own `connect`, so
+/// none is handed on with it.
+fn unheld(url: &str) -> Request {
+    get(url).at_most(Policy::BODY)
 }
 
 #[test]
@@ -153,7 +160,7 @@ fn an_internal_address_is_reached_where_the_policy_says_so() {
         let refused = answered(egress.send(get(url))).unwrap().unwrap_err();
         assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{url}");
     }
-    assert_eq!(http.sent(), [sent(address), sent(name)]);
+    assert_eq!(http.sent(), [unheld(address), unheld(name)]);
     assert_eq!(resolver.asked(), Vec::<String>::new());
     assert_eq!(http.finish(), Ok(()));
 }
@@ -288,7 +295,7 @@ fn a_name_is_sent_to_unheld_and_an_internal_address_is_not() {
         let refused = answered(egress.send(get(url))).unwrap().unwrap_err();
         assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{url}");
     }
-    assert_eq!(http.sent(), [sent(url)]);
+    assert_eq!(http.sent(), [unheld(url)]);
     assert_eq!(http.finish(), Ok(()));
 }
 
@@ -849,4 +856,32 @@ fn each_hop_is_given_the_callers_time_and_not_what_the_hop_before_left() {
         );
         assert_eq!(http.finish(), Ok(()));
     }
+}
+
+#[test]
+fn an_unheld_request_carries_the_caller_s_connect_alone() {
+    let url = "http://media:8096/x";
+    let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+    let asked = |connect: Option<u64>| Request {
+        connect: connect.map(Duration::from_secs),
+        ..get(url)
+    };
+    // None of its own, none handed on; one of its own, at most the policy's.
+    for (connect, carried) in [(None, None), (Some(3), Some(3)), (Some(60), Some(10))] {
+        let http = answering([(url, ok())]);
+        let egress = Egress::new(&http, FakeResolver::default(), policy.clone());
+        answered(egress.send(asked(connect))).unwrap().unwrap();
+        let carried = Request {
+            connect: carried.map(Duration::from_secs),
+            ..unheld(url)
+        };
+        assert_eq!(http.sent(), [carried]);
+        assert_eq!(http.finish(), Ok(()));
+    }
+    let http = ScriptedHttp::default();
+    let egress = Egress::new(&http, FakeResolver::default(), policy);
+    let passed = answered(egress.send(asked(Some(0)))).unwrap().unwrap_err();
+    assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(http.sent(), Vec::<Request>::new());
+    assert_eq!(http.finish(), Ok(()));
 }

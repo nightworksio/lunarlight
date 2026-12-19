@@ -91,6 +91,11 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
     /// off by it. Where the caller gave the opening less time than is left,
     /// the caller's time holds, and a request with no time to open in is
     /// not sent.
+    ///
+    /// A request held to no address was looked up by nobody here: its
+    /// client looks its name up within its own `connect`, so only the
+    /// caller's time, where it gave one, is handed on with it, and a client
+    /// that keeps its connections keeps them for it.
     async fn allowed(&self, request: Request) -> Result<Request, HttpError> {
         let url = request.url.clone();
         let began = self.resolver.now();
@@ -101,14 +106,15 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
         let took = self.resolver.now().duration_since(began);
         let took = Duration::try_from(took).unwrap_or_default();
         let left = self.policy.connect.get().saturating_sub(took);
-        let left = judged.connect.map_or(left, |asked| asked.min(left));
-        if left.is_zero() {
+        let asked = judged.connect.map(|asked| asked.min(left));
+        let connect = match judged.addresses {
+            Some(_) => Some(asked.unwrap_or(left)),
+            None => asked,
+        };
+        if connect.is_some_and(|connect| connect.is_zero()) {
             return Err(connect::unopened(&url));
         }
-        Ok(Request {
-            connect: Some(left),
-            ..judged
-        })
+        Ok(Request { connect, ..judged })
     }
 }
 

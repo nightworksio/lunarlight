@@ -47,7 +47,8 @@ What is here:
   `connect` once, the lookup of the name and the opening together, on
   the resolver's `Timer`; a request's lookup is held to it too, timed
   on the resolver's `Clock`, and the request carries what is left as
-  its own `connect`, or the caller's where that is shorter.
+  its own `connect`, or the caller's where that is shorter; one held
+  to no address carries the caller's alone, or none.
   `Egress::dialing` and `Egress::opening` are those checks alone, for an
   application that judges a place before it keeps it.
 - `Policy`, what a request may do, with `Timeout`, how long a
