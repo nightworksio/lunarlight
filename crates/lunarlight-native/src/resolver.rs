@@ -5,6 +5,7 @@ use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
+use lunarlight_clock::{Clock, SystemClock, Timestamp};
 use lunarlight_egress::{Resolver, Timer, Unresolved};
 
 /// The resolver this machine is configured with, asked as anything else on it
@@ -12,7 +13,9 @@ use lunarlight_egress::{Resolver, Timer, Unresolved};
 ///
 /// It is the [`Timer`] a policy holds a connection to its `connect` by as
 /// well, the lookup of its name and its opening together: tokio's, which a
-/// lookup runs on.
+/// lookup runs on. And it is the [`Clock`] a lookup is timed on, so a
+/// request's connection is left what the lookup did not take: this
+/// machine's.
 #[derive(Debug, Clone, Copy)]
 pub struct SystemResolver {
     within: Duration,
@@ -39,6 +42,12 @@ impl Resolver for SystemResolver {
 impl Timer for SystemResolver {
     async fn sleep(&self, duration: Duration) {
         tokio::time::sleep(duration).await;
+    }
+}
+
+impl Clock for SystemResolver {
+    fn now(&self) -> Timestamp {
+        SystemClock.now()
     }
 }
 
@@ -71,6 +80,15 @@ mod tests {
     async fn a_name_that_cannot_be_looked_up_says_why() {
         let unresolved = RESOLVER.addresses("api\0.example").await.unwrap_err();
         assert_ne!(unresolved.reason(), "");
+    }
+
+    #[test]
+    fn it_reads_this_machine_s_clock() {
+        let read = RESOLVER.now();
+        let machine = SystemClock.now();
+        assert!(read <= machine);
+        let apart = Duration::try_from(machine.duration_since(read)).unwrap();
+        assert!(apart < Duration::from_secs(5));
     }
 
     #[tokio::test]

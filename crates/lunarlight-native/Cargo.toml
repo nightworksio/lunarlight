@@ -15,6 +15,7 @@ publish.workspace = true
 # as its `Resolver`. Off by default, so that an adapter that connects where
 # no policy holds it brings in none of it.
 policy = [
+  "dep:lunarlight-clock",
   "dep:lunarlight-egress",
   "dep:lunarlight-http",
   "dep:lunarlight-ip",
@@ -30,6 +31,8 @@ problem = ["policy", "dep:lunarlight-problem"]
 
 [dependencies]
 aws-lc-rs.workspace = true
+# This machine's clock, which a lookup is timed on.
+lunarlight-clock = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 # A proxy's user written as HTTP Basic, and its URL's escapes read.
 lunarlight-http = { workspace = true, optional = true }
