@@ -33,3 +33,4 @@ shaped that way.
 | [0012](0012-moth-a-framework-above-the-kit.md) | Moth is a framework above the kit, one application on any host, that no component names | Accepted |
 | [0013](0013-a-blocking-websocket-in-the-extension.md) | The extension opens a blocking WebSocket through the egress policy, on a runtime of its own | Accepted |
 | [0014](0014-the-release-train-is-a-kit-workflow.md) | The release train is a workflow of the kit, its owner's answers the defaults of its inputs | Accepted |
+| [0015](0015-auth-in-the-module.md) | Sign-in runs through the module, and a package can refuse to answer without it | Accepted |
