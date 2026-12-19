@@ -172,7 +172,8 @@ by its `Sec-Fetch-Site` and `Origin` and else its form's token.
 through it.
 
 See the [crate README](../../crates/lunarlight-session/README.md),
-[the spec](../spec/l2.md) and
+[the spec](../spec/l2.md), the
+[TypeScript package](../../packages/ts/session/README.md) and
 [`vectors/session`](../../vectors/session).
 
 ## `webpush`

@@ -64,7 +64,7 @@ and sized.
 ## What has a package
 
 - Secrets and crypto: `secret`, `redact`, `shown`, `crypto`, `token`,
-  `webauthn`, `webpush`.
+  `webauthn`, `session`, `webpush`.
 - Webhooks and HTTP: `webhook`, `http`, `url`, `ip`, `sse`, `socket`,
   `oauth`.
 - Formats: `json`, `yaml`, `csv`, `cbor`, `schema`, `codegen`, `config`,

@@ -1,0 +1,117 @@
+// A session's id, which the browser holds, and the key it is kept under, which the store holds.
+
+import {
+    HOST_RANDOM,
+    type Random,
+    fromHex,
+    hex,
+    sha256,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
+import { base64url } from '@nightworksio/lunarlight-crypto';
+import { Secret, inspectedAs, same } from '@nightworksio/lunarlight-secret';
+
+import { SessionError } from './error.ts';
+
+/**
+ * The random bytes of a session's id: 256 bits, written in 43 characters of base64url, so an id is
+ * guessed by no one and its key cannot be worked back to it.
+ */
+export const ID_BYTES = 32;
+
+/** How a kept key is written before its hex digits. */
+export const KEY_PREFIX = 'sha256:';
+
+/** A kept key, as it is written. */
+const WRITTEN = /^sha256:[0-9a-f]{64}$/;
+
+/**
+ * A session's id, as the cookie carries it: {@link ID_BYTES} random bytes in base64url, and nothing
+ * else, so there is nothing in it to read or to forge, and a session is ended by removing its key
+ * from the store.
+ *
+ * It is a `Secret`: printing, inspecting and encoding it write the redaction and never the id. It
+ * leaves only through `expose`, where the caller writes it into the cookie.
+ */
+export class SessionId extends Secret {
+    private constructor(id: string) {
+        super(id);
+    }
+
+    /**
+     * A new id, its bytes drawn from `random`, the host's own where none is given: one is drawn at
+     * every sign-in and at every change of the session's rights, and nothing a browser presents is
+     * ever taken as one. Refused as `unrandom` where `random` had no bytes to give.
+     */
+    static draw(random: Random = HOST_RANDOM): SessionId {
+        const bytes = new Uint8Array(ID_BYTES);
+        try {
+            random(bytes);
+        } catch (error) {
+            throw new SessionError('unrandom', String(error));
+        }
+        const id = new SessionId(base64url(bytes));
+        bytes.fill(0);
+        return id;
+    }
+
+    /** The key the store keeps the session under. */
+    key(): SessionKey {
+        return SessionKey.of(this.expose());
+    }
+}
+
+/**
+ * The key a session is kept under: the SHA-256 of its id, written {@link KEY_PREFIX} and 64
+ * lowercase hex digits.
+ *
+ * A copy of the store, or a log of its keys, names no session a browser could present. It prints
+ * as it is written: it is no credential. Two are compared in constant time.
+ */
+export class SessionKey {
+    readonly #digest: Uint8Array;
+
+    private constructor(digest: Uint8Array) {
+        this.#digest = digest;
+    }
+
+    /**
+     * The key of the id `presented`, as a cookie carried it: the SHA-256 of its UTF-8, whatever it
+     * is, so an id the store does not hold is looked up and found missing, and never begun.
+     */
+    static of(presented: string): SessionKey {
+        return new SessionKey(sha256(utf8(presented)));
+    }
+
+    /** The key `written` names, as `toString` writes one; refused as `bad_key` where it is not so. */
+    static read(written: string): SessionKey {
+        if (!WRITTEN.test(written)) {
+            throw new SessionError('bad_key');
+        }
+        return new SessionKey(fromHex(written.slice(KEY_PREFIX.length)) ?? new Uint8Array());
+    }
+
+    /** Its 64 lowercase hex digits, without the prefix. */
+    hex(): string {
+        return hex(this.#digest);
+    }
+
+    /** Whether the two are the same key, compared in constant time. */
+    equals(other: SessionKey): boolean {
+        return same(this.#digest, other.#digest);
+    }
+
+    /** `sha256:` and the hex digits. */
+    toString(): string {
+        return KEY_PREFIX + this.hex();
+    }
+
+    /** As `toString` writes it: a key is no secret. */
+    toJSON(): string {
+        return this.toString();
+    }
+}
+
+// Node's inspector shows a key as the crate's `Debug` does: a key is no secret, and a private field
+// shows nothing.
+inspectedAs(SessionKey, 'SessionKey', (key) => ({ key: key.toString() }));

@@ -820,6 +820,24 @@ importers:
         specifier: workspace:^
         version: link:../bytes
 
+  session:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-crypto':
+        specifier: workspace:^
+        version: link:../crypto
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
+      '@nightworksio/lunarlight-problem':
+        specifier: workspace:^
+        version: link:../problem
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   shown:
     dependencies:
       '@nightworksio/lunarlight-bytes':

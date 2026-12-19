@@ -1,0 +1,52 @@
+# @nightworksio/lunarlight-session
+
+A cookie session's core, with no store and no cookie, as the Rust crate
+`lunarlight-session` keeps one: the same ids, the same keys, the same
+standings and the same decisions of the cross-site check, by the same
+names. It hashes with the bytes package's SHA-256 and draws from the
+platform's random bytes, and needs nothing of Node's: it runs in a
+Worker as it does in Node.
+
+```ts
+import { CrossSite, Limits, SessionId, SessionKey } from '@nightworksio/lunarlight-session';
+
+// At sign-in: a new id for the cookie, and the key the store keeps it by.
+const id = SessionId.draw();
+const kept = id.key().toString(); // 'sha256:…'; never the id
+
+// On each request: the cookie's id is looked up by its key alone.
+const key = SessionKey.of(cookie);
+const limits = Limits.of().idle(3_600);
+const standing = limits.standing(record.created, record.seen, nowInSeconds);
+// 'live', 'touch' (write `seen` again), 'idle' or 'expired' (end it)
+
+// And before anything is changed: the browser says where it was sent from.
+const site = CrossSite.of(['https://notes.example']);
+site.check(request.method, headers.get('sec-fetch-site'), headers.get('origin'), {
+    expected: record.formToken,
+    presented: form.get('_csrf'),
+});
+```
+
+- A `SessionId` is 32 random bytes in base64url. It is a `Secret`:
+  printing, inspecting and encoding it write its redaction, and it leaves
+  only through `expose()`. One is drawn at every sign-in and every change
+  of the session's rights; nothing a browser presents is taken as one.
+- A `SessionKey` is the SHA-256 of an id, `sha256:` and 64 lowercase hex
+  digits, compared in constant time: a copy of the store names no
+  session a browser could present.
+- `Limits` counts whole seconds since the Unix epoch, as a session's times
+  are kept: two hours unused and a day at all unless the caller says. A
+  session is `expired` from its absolute lifetime on, which is asked
+  first, `idle` from its idle time on, and else `touch` once a minute, or
+  at half a shorter idle time, and `live` between.
+- `CrossSite.sent` lets a safe method, a `Sec-Fetch-Site` of
+  `same-origin` or `none`, and an `Origin` of the application's through
+  as `own`; another `Origin`, and a `Sec-Fetch-Site` with none, are
+  `elsewhere`; a request that says neither is `unsaid`. `check` refuses
+  `elsewhere` as `cross_origin`, and an `unsaid` request that carries a
+  session and not its form token as `form_token`. A header the platform
+  gives as one text is passed as it is; where it may have been sent
+  twice, its values are passed as a list.
+- Each refusal is a `SessionError` whose `kind` is the same in every
+  language, and which explains itself as a `Problem`.
