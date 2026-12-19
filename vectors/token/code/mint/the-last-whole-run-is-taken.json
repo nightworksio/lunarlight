@@ -1,0 +1,19 @@
+{
+  "component": "token",
+  "case": "code/mint/the-last-whole-run-is-taken",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "drawn": "fffffffffff7953f"
+  },
+  "expect": {
+    "ok": {
+      "code": "999999",
+      "kept": "hmac-sha256:4e5b3ff0cfab92b95bbcf767d0aa5f1a68a76a77bc362688700f3a7274019344"
+    }
+  }
+}

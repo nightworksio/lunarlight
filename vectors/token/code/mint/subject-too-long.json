@@ -1,0 +1,16 @@
+{
+  "component": "token",
+  "case": "code/mint/subject-too-long",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "drawn": "0000000000000001"
+  },
+  "expect": {
+    "error": "bad_subject"
+  }
+}

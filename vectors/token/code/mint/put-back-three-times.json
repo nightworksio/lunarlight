@@ -1,0 +1,19 @@
+{
+  "component": "token",
+  "case": "code/mint/put-back-three-times",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "drawn": "ffffffffffffffffffffffffffffffffffffffffffffffff0000000000000005"
+  },
+  "expect": {
+    "ok": {
+      "code": "000005",
+      "kept": "hmac-sha256:10a90afa7204932c53b31d9a086f457aa81eedb8bdccc295b6fd0188a5cfce9f"
+    }
+  }
+}

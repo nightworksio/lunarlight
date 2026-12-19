@@ -1,0 +1,19 @@
+{
+  "component": "token",
+  "case": "code/mint/put-back",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "drawn": "ffffffffffffffff0000000000000007"
+  },
+  "expect": {
+    "ok": {
+      "code": "000007",
+      "kept": "hmac-sha256:aaab5eb787f5059ad7be8e52564e34e47c754296f845dc4d1cf21e2c11ca32ce"
+    }
+  }
+}

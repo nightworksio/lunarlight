@@ -2,12 +2,12 @@
 
 Short signed tokens for a purpose, with an expiry: minted, read back
 against a ring of keys, spent once, and kept as the SHA-256 of
-themselves. An implementation in any language that writes and reads the
+themselves; and one-time codes, kept as a keyed hash. An implementation in any language that writes and reads the
 form below, and answers every case here, makes and opens the same tokens
 as the crate.
 
-Every token and hash a case expects was worked out by Python's `hmac` and
-`hashlib`, and every Ed25519 signature by OpenSSL, so no case expects what
+Every token, hash, code and kept code a case expects was worked out by
+Python's `hmac` and `hashlib`, and every Ed25519 signature by OpenSSL, so no case expects what
 an implementation under test made itself. The Ed25519 key is RFC 8037's
 appendix A.1; the P-256 key a case refuses is RFC 7515's appendix A.3. No
 key here is a credential.
@@ -83,6 +83,24 @@ A token's hash is `sha256:` and the 64 lowercase hex digits of the SHA-256
 of its UTF-8. A kept hash in capitals, without the prefix or of another
 length is `bad_hash`.
 
+## One-time codes
+
+A code is 6 digits unless a case names `digits`, from 6 to 10. It is drawn
+from 8 bytes at a time, read as a big-endian unsigned number `n`. With
+`codes` ten to the power of the digits, and `whole` the largest multiple
+of `codes` that is at most 2^64 − 1, a draw with `n < whole` gives the
+code `n mod codes`, written in decimal with leading zeros to the digits;
+a draw with `n >= whole` is put back and the next 8 bytes are drawn. Four
+draws put back, or fewer than 8 bytes to draw, are `unrandom`.
+
+The kept code is `hmac-sha256:` and the 64 lowercase hex digits of the
+HMAC-SHA-256, under the key, of the bytes of `lunarlight-token-code` and a
+line feed, the purpose, a line feed, the code, a line feed and the
+subject's UTF-8. The purpose is a name as a token's is, and the subject 1
+to 128 bytes of UTF-8. A presented code holds where it is exactly as many
+ASCII digits as the codes have and its kept code, worked out the same way,
+is the one kept; any other text holds nothing and is no error.
+
 ## The cases
 
 Times are RFC 3339 in UTC, and an answer writes each to the second, as
@@ -122,3 +140,18 @@ private half where it signs and its public half where it reads.
   implementation draws, and `expect` is `{ "ok": { "token", "hash" } }`:
   32 of them in base64url and their hash, or `unrandom` where fewer are
   drawn.
+- `code/mint/…`: `input` is `{ "key", "purpose", "subject", "digits",
+  "drawn" }`: an `oct` JWK of 32 bytes or more, the purpose, the subject,
+  the digits where they are not 6, and in hex the bytes the
+  implementation draws. `expect` is `{ "ok": { "code", "kept" } }`. The
+  errors, in the order they are asked: `weak_key` for a key shorter than
+  32 bytes, `bad_digits` for fewer than 6 or more than 10, `bad_purpose`,
+  `bad_subject` for an empty one or one longer than 128 bytes, and
+  `unrandom`.
+- `code/holds/…`: `input` is `{ "key", "purpose", "subject", "digits",
+  "kept", "presented" }`, the kept code as it was written and the code a
+  person typed. `expect` is `{ "ok": true }` where it holds, `{ "ok":
+  false }` where it does not, or, in the order they are asked,
+  `weak_key`, `bad_digits`, `bad_kept` for a kept code that is not
+  `hmac-sha256:` and 64 lowercase hex digits, `bad_purpose` and
+  `bad_subject`.

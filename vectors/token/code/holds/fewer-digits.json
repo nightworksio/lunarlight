@@ -1,0 +1,17 @@
+{
+  "component": "token",
+  "case": "code/holds/fewer-digits",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "kept": "hmac-sha256:f773954d763e512749121fe2fb2fa4e19abe0c0c0a9783b5b5ff701147325924",
+    "presented": "42917"
+  },
+  "expect": {
+    "ok": false
+  }
+}

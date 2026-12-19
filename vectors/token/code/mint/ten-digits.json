@@ -1,0 +1,20 @@
+{
+  "component": "token",
+  "case": "code/mint/ten-digits",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "digits": 10,
+    "drawn": "00000002dfdc1c35"
+  },
+  "expect": {
+    "ok": {
+      "code": "2345678901",
+      "kept": "hmac-sha256:8da8058f841b12758480265eb851d90cc712119e8072170e3bc7cbd54c527cdd"
+    }
+  }
+}

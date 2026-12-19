@@ -1,0 +1,16 @@
+{
+  "component": "token",
+  "case": "code/mint/weak-key",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_A"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "drawn": "0000000000000001"
+  },
+  "expect": {
+    "error": "weak_key"
+  }
+}

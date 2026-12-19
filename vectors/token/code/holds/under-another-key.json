@@ -1,0 +1,17 @@
+{
+  "component": "token",
+  "case": "code/holds/under-another-key",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "kept": "hmac-sha256:f773954d763e512749121fe2fb2fa4e19abe0c0c0a9783b5b5ff701147325924",
+    "presented": "042917"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "token",
+  "case": "code/mint/unrandom",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "drawn": "8b6df8c11847ad"
+  },
+  "expect": {
+    "error": "unrandom"
+  }
+}

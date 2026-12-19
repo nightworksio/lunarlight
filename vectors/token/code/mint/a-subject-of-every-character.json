@@ -1,0 +1,19 @@
+{
+  "component": "token",
+  "case": "code/mint/a-subject-of-every-character",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "Zoë 🔑 \n\u0000 last",
+    "drawn": "0000000001df5e76"
+  },
+  "expect": {
+    "ok": {
+      "code": "415926",
+      "kept": "hmac-sha256:00983b2a9e7dba1bb92893a667ed69f49a722a7351b401e844915eab7da1601f"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "token",
+  "case": "code/holds/six-digits-of-a-ten-digit-code",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "digits": 10,
+    "kept": "hmac-sha256:224709082a4072502291b6f7556d1add0b7415692323d49c30806f54dc369528",
+    "presented": "042917"
+  },
+  "expect": {
+    "ok": false
+  }
+}

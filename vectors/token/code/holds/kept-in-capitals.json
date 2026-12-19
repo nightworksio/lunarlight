@@ -1,0 +1,17 @@
+{
+  "component": "token",
+  "case": "code/holds/kept-in-capitals",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "kept": "HMAC-SHA256:F773954D763E512749121FE2FB2FA4E19ABE0C0C0A9783B5B5FF701147325924",
+    "presented": "042917"
+  },
+  "expect": {
+    "error": "bad_kept"
+  }
+}

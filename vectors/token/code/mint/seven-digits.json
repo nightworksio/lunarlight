@@ -1,0 +1,20 @@
+{
+  "component": "token",
+  "case": "code/mint/seven-digits",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "digits": 7,
+    "drawn": "266bad5b8737f94c"
+  },
+  "expect": {
+    "ok": {
+      "code": "1523404",
+      "kept": "hmac-sha256:20e3a90798a7446e58037134afba631a70579d214f6507835b1f37348c831928"
+    }
+  }
+}

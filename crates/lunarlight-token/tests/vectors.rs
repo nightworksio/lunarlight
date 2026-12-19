@@ -6,7 +6,8 @@
 //! hash a case expects was worked out by Python's `hmac` and `hashlib`, and
 //! every Ed25519 signature by OpenSSL, so no case expects what this crate
 //! made itself. The Ed25519 key is RFC 8037's appendix A.1, and the P-256
-//! key a case refuses is RFC 7515's appendix A.3.
+//! key a case refuses is RFC 7515's appendix A.3. Every code and kept code
+//! was worked out by Python's `hmac` from the drawn bytes.
 
 #[cfg(test)]
 mod runner {
@@ -18,7 +19,7 @@ mod runner {
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{self, Vector};
     use lunarlight_testkit::{FakeClock, FakeRandom, answered};
-    use lunarlight_token::{Error, Expect, Hash, Keys, Mint, Signing, Token};
+    use lunarlight_token::{Codes, Error, Expect, Hash, KeptCode, Keys, Mint, Signing, Token};
     use serde_json::{Value, json};
 
     fn text(value: &Value) -> &str {
@@ -135,12 +136,44 @@ mod runner {
         Ok(json!({ "token": token.expose(), "hash": token.hash().to_string() }))
     }
 
+    /// The codes `input` names: its key, `{ "kty": "oct", … }`, and its
+    /// digits where it names them.
+    fn codes(input: &Value) -> Result<Codes, Error> {
+        let key = jwk(&input["key"]);
+        let codes = Codes::new(key.shared().unwrap().clone())?;
+        match input.get("digits") {
+            Some(digits) => codes.digits(usize::try_from(whole(digits)).unwrap()),
+            None => Ok(codes),
+        }
+    }
+
+    fn code(path: &str, input: &Value) -> Result<Value, Error> {
+        let codes = codes(input)?;
+        let (purpose, subject) = (text(&input["purpose"]), text(&input["subject"]));
+        if path.starts_with("code/mint/") {
+            let random = FakeRandom::of(unhex(&input["drawn"]));
+            let minted = codes.mint(&random, purpose, subject)?;
+            assert_eq!(
+                codes.kept(purpose, subject, minted.code().expose()),
+                Ok(*minted.kept())
+            );
+            return Ok(json!({
+                "code": minted.code().expose(),
+                "kept": minted.kept().to_string(),
+            }));
+        }
+        let kept = KeptCode::read(text(&input["kept"]))?;
+        let holds = codes.holds(&kept, purpose, subject, text(&input["presented"]))?;
+        Ok(json!(holds))
+    }
+
     fn answer(path: &str, input: &Value) -> Value {
         let answer = match path.split('/').next().unwrap() {
             "mint" => mint(input),
             "read" | "once" => read(input),
             "hash" => hash(path, input),
             "random" => random(input),
+            "code" => code(path, input),
             other => panic!("{other} is no kind of case of token"),
         };
         match answer {

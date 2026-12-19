@@ -1,0 +1,17 @@
+{
+  "component": "token",
+  "case": "code/holds/bad-purpose",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "",
+    "subject": "ada@example.test",
+    "kept": "hmac-sha256:f773954d763e512749121fe2fb2fa4e19abe0c0c0a9783b5b5ff701147325924",
+    "presented": "042917"
+  },
+  "expect": {
+    "error": "bad_purpose"
+  }
+}

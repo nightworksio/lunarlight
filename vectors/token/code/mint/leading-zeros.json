@@ -1,0 +1,19 @@
+{
+  "component": "token",
+  "case": "code/mint/leading-zeros",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "drawn": "00000000000f426a"
+  },
+  "expect": {
+    "ok": {
+      "code": "000042",
+      "kept": "hmac-sha256:6c5cd06a7b0c54197625e68b6c6b4dfbb2705ee42b116ef1953d7bd62c274c4d"
+    }
+  }
+}

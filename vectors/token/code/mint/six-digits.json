@@ -1,0 +1,19 @@
+{
+  "component": "token",
+  "case": "code/mint/six-digits",
+  "input": {
+    "key": {
+      "kty": "oct",
+      "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+    },
+    "purpose": "sign-in",
+    "subject": "ada@example.test",
+    "drawn": "8b6df8c11847ada8"
+  },
+  "expect": {
+    "ok": {
+      "code": "171880",
+      "kept": "hmac-sha256:cd9e1c6cbfc402c54fbd7f8494dd19337d8b67564b5e1ec1f69ea16115881210"
+    }
+  }
+}
