@@ -1,0 +1,28 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/list-after-a-row-s-tag-closed-on-a-later-line",
+  "input": {
+    "text": "a\n-|\n<a b\nc/>\n\n- d",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..18",
+        "  table 0..4",
+        "    tableRow 0..1",
+        "      tableCell 0..1",
+        "        text 0..1",
+        "  mdxJsxFlowElement 5..13",
+        "  list 15..18",
+        "    listItem 15..18",
+        "      paragraph 17..18",
+        "        text 17..18"
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/list-after-a-row-s-expression-closed-on-a-later-line",
+  "input": {
+    "text": "a\n-|\n  {a\nb}\n\n- c",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..17",
+        "  table 0..4",
+        "    tableRow 0..1",
+        "      tableCell 0..1",
+        "        text 0..1",
+        "  mdxFlowExpression 7..12",
+        "  list 14..17",
+        "    listItem 14..17",
+        "      paragraph 16..17",
+        "        text 16..17"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/list-within-a-row-s-tag-still-open",
+  "input": {
+    "text": "a\n-|\n<a b=\"\nx>\n- d",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "unended_table"
+  }
+}
