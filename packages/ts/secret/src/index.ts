@@ -8,9 +8,10 @@
  * crate `lunarlight-secret` holds a secret the same way and shows it with the same marker.
  *
  * - {@link Secret}, one value, and {@link SecretText}, a text with secrets in it, such as a URL or
- *   a header value. {@link REDACTED} is what either shows in place of a value, {@link redaction}
- *   what a secret of a name shows, and {@link REDACTED_PREFIX} what each opens with, so a redactor
- *   elsewhere writes and finds them without spelling the marker out. {@link withoutSecrets} takes
+ *   a header value, which a package takes as a {@link SecretTextLike}. {@link REDACTED} is what
+ *   either shows in place of a value, {@link redaction} what a secret of a name shows, and
+ *   {@link REDACTED_PREFIX} what each opens with, so a redactor elsewhere writes and finds them
+ *   without spelling the marker out. {@link withoutSecrets} takes
  *   known secrets out of a text that was never held in pieces. A secret issued for a time, such as
  *   a token minted for an hour, carries when it expires, which {@link Secret.expiredAt} asks at the
  *   instant the caller's clock tells.
@@ -43,7 +44,7 @@ export {
     redaction,
     same,
 } from './secret.ts';
-export { type Segment, SecretText, withoutSecrets } from './text.ts';
+export { type Segment, SecretText, type SecretTextLike, withoutSecrets } from './text.ts';
 export {
     Withholder,
     excerpt,

@@ -6,6 +6,14 @@ import { Secret, inspectedAsRedacted } from './secret.ts';
 export type Segment = string | Secret;
 
 /**
+ * What a text that may carry secrets is handed over as: plain, a secret, or a text with secrets in
+ * it. A package that takes a URL, a header value or an address takes this and holds it as
+ * {@link SecretText.of} holds it, so a caller passes a credential as the secret it already is and
+ * every package names the one union the same way.
+ */
+export type SecretTextLike = string | Secret | SecretText;
+
+/**
  * A text that may carry secrets, such as a URL or a header value.
  *
  * It is kept as its pieces rather than as one string, so showing it never has to find the secret
@@ -28,7 +36,7 @@ export class SecretText {
     }
 
     /** The text `value` is: plain where it is a text, a secret where it is a secret. */
-    static of(value: string | Secret | SecretText): SecretText {
+    static of(value: SecretTextLike): SecretText {
         return value instanceof SecretText ? value : new SecretText([value]);
     }
 
