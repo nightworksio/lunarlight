@@ -20,7 +20,8 @@
 //! is none past the most bytes; the updates it reads are no more than the
 //! most, each of a package of one word within its bound and versions with a
 //! digit, one the block alone names has no version it goes from and may
-//! have none it goes to, and every other one has a version it goes to; a
+//! have none it goes to, one the text alone names in a sentence that does
+//! not read has neither, and every other one has a version it goes to; a
 //! message that leaves a package out is not complete; and a message whose
 //! subject reads as a title is never none.
 
@@ -226,7 +227,9 @@ fn messaged(message: &str) {
             "{message:?}"
         );
         assert!(
-            bump.to.is_some() || update.evidence == Evidence::Metadata,
+            bump.to.is_some()
+                || update.evidence == Evidence::Metadata
+                || (update.evidence == Evidence::Text && bump.from.is_none()),
             "{message:?}"
         );
         if update.evidence == Evidence::Metadata {

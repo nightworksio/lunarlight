@@ -53,8 +53,10 @@
 //! it judges a group bumping `a` a patch and `b` a major by `a` alone. So
 //! nothing is left out without saying so. An entry of the block whose
 //! version does not read, or that says none, is kept with no version it
-//! goes to, as its kind of update may still be known. What cannot be kept,
-//! an entry whose name is no package's and anything past
+//! goes to, as its kind of update may still be known. So is a line of the
+//! text in a sentence's form whose versions do not read, where neither
+//! the text nor the block says the package otherwise. What cannot be kept,
+//! an entry or a sentence whose name is no package's and anything past
 //! [`MOST_UPDATES`], is counted in [`Bumps::left_out`], and
 //! [`Bumps::complete`] is false where anything is left out or the group's
 //! title declares more updates than are kept. A caller that lets through
@@ -85,6 +87,8 @@ pub enum Evidence {
     /// The text names it, and the metadata block says no version of it:
     /// the block does not name it, is not there, or names it without a
     /// version that reads as one, and then the block's other fields stand.
+    /// Where the text's only sentence of it does not read, it says no
+    /// version either.
     Text,
     /// The metadata block names it and the text does not: no version it
     /// goes from, and none it goes to where the block says none that reads.
@@ -114,9 +118,10 @@ impl Evidence {
 pub struct Update {
     /// The package and its versions, as [`Bump`] holds them. Where only
     /// the metadata block names the package, `from` is `None`, and so is
-    /// `to` where the block says no version that reads: the package is
-    /// kept rather than left out, so that a caller judging what moves sees
-    /// it, and refuses a move whose size it cannot tell.
+    /// `to` where the block says no version that reads; both are `None`
+    /// where only a sentence of the text that does not read names it. The
+    /// package is kept rather than left out, so that a caller judging what
+    /// moves sees it, and refuses a move whose size it cannot tell.
     pub bump: Bump,
     /// The block's `dependency-type`: `direct:production`, `indirect`, …
     pub dependency_type: Option<String>,
@@ -171,10 +176,10 @@ pub struct Bumps {
     pub updates: Vec<Update>,
     /// How many entries of the metadata block and sentences of the text
     /// name a package that `updates` does not hold: an entry with no name,
-    /// or one that is no package's (two words, a comma, past
-    /// [`MOST_FIELD_BYTES`]), and every entry or sentence past
-    /// [`MOST_UPDATES`]. Each counts once, so a package the text and the
-    /// block both name past the bound counts twice.
+    /// an entry or a sentence whose name is no package's (empty, two words,
+    /// a comma, past [`MOST_FIELD_BYTES`]), and every entry or sentence past
+    /// [`MOST_UPDATES`]. Each entry and each line counts once, so a
+    /// package two of them name counts twice.
     pub left_out: usize,
 }
 
@@ -187,6 +192,15 @@ struct Entry {
     update_type: Option<String>,
     group: Option<String>,
     used: bool,
+}
+
+/// What a line of the body in a sentence's form says.
+enum Said<'a> {
+    /// The update it says.
+    Read(Bump),
+    /// The name it gives, of a sentence that does not read: a name that is
+    /// no package's, or versions that are none.
+    Unread(&'a str),
 }
 
 /// What the subject of a message is.
@@ -211,6 +225,7 @@ impl Bumps {
         let mut lines = message.lines();
         let subject = lines.next()?;
         let mut texts: Vec<Bump> = Vec::new();
+        let mut unread: Vec<&str> = Vec::new();
         let mut entries: Vec<Entry> = Vec::new();
         let mut left_out: usize = 0;
         let mut rest = lines.peekable();
@@ -221,13 +236,27 @@ impl Bumps {
                     .is_some()
             {
                 left_out = left_out.saturating_add(block(&mut rest, &mut entries));
-            } else if let Some(bump) = sentence(line)
-                && !texts.contains(&bump)
-            {
-                if texts.len() < MOST_UPDATES {
-                    texts.push(bump);
-                } else {
-                    left_out = left_out.saturating_add(1);
+            } else {
+                match sentence(line) {
+                    Some(Said::Read(bump)) if !texts.contains(&bump) => {
+                        if texts.len() < MOST_UPDATES {
+                            texts.push(bump);
+                        } else {
+                            left_out = left_out.saturating_add(1);
+                        }
+                    }
+                    Some(Said::Unread(named)) => {
+                        let package = named_package(named) && named.len() <= MOST_FIELD_BYTES;
+                        if package && unread.contains(&named) {
+                            continue;
+                        }
+                        if package && unread.len() < MOST_UPDATES {
+                            unread.push(named);
+                        } else {
+                            left_out = left_out.saturating_add(1);
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
@@ -260,6 +289,26 @@ impl Bumps {
                 update_type: entry.update_type,
                 group: entry.group,
                 evidence: Evidence::Metadata,
+            });
+        }
+        for named in unread {
+            if updates.iter().any(|update| update.bump.package == named) {
+                continue;
+            }
+            if updates.len() >= MOST_UPDATES {
+                left_out = left_out.saturating_add(1);
+                continue;
+            }
+            updates.push(Update {
+                bump: Bump {
+                    package: named.to_owned(),
+                    from: None,
+                    to: None,
+                },
+                dependency_type: None,
+                update_type: None,
+                group: None,
+                evidence: Evidence::Text,
             });
         }
         // A message of which nothing is kept is none, whatever it leaves
@@ -387,9 +436,11 @@ fn counted(count: &str) -> Option<u32> {
         .then(|| digits.parse().unwrap_or(u32::MAX))
 }
 
-/// The update a line of the body says, in the sentence of a single update
-/// or the line of a group.
-fn sentence(line: &str) -> Option<Bump> {
+/// What a line of the body says in the sentence of a single update or the
+/// line of a group: the update, or the name of a sentence in that form that
+/// does not read, so that the package is not passed over without a word.
+/// `None` for a line in neither form.
+fn sentence(line: &str) -> Option<Said<'_>> {
     let line = line.trim_end();
     let (named, rest, ends_with_stop) = if starts(line, "updates `") {
         let rest = line.get("updates `".len()..)?;
@@ -414,6 +465,13 @@ fn sentence(line: &str) -> Option<Bump> {
     } else {
         rest
     };
+    Some(moved(named, rest).map_or(Said::Unread(named), Said::Read))
+}
+
+/// The bump of a sentence that names `named` and says `rest` after it,
+/// where both read: a package's name and ` from <from> to <to>` or
+/// ` to <to>` within their bytes.
+fn moved(named: &str, rest: &str) -> Option<Bump> {
     if !named_package(named)
         || named.len() > MOST_FIELD_BYTES
         || rest.len() > MOST_FIELD_BYTES.saturating_mul(2)

@@ -49,9 +49,10 @@
 //!   names and counts, `null` where it says none, a count held to
 //!   4294967295, and each of `updates` is `{ "package", "from", "to",
 //!   "dependency_type", "update_type", "group", "evidence", "semver_step" }`,
-//!   those of the metadata block `null` where it holds none, and `to`
-//!   `null` where only the block names the package and says no version
-//!   that reads. `semver_step` is `major`, `minor` or `patch` where
+//!   those of the metadata block `null` where it holds none, `to` `null`
+//!   where only the block names the package and says no version that
+//!   reads, and `from` and `to` `null` where only a sentence of the text
+//!   that does not read names it. `semver_step` is `major`, `minor` or `patch` where
 //!   `update_type` is Dependabot's `version-update:semver-…` for it, and
 //!   `null` otherwise.
 //!   `evidence` is `text`, `metadata`, `both` or `text_over_metadata`, the

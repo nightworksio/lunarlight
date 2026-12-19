@@ -230,7 +230,7 @@ fn a_message_that_is_no_bot_s_is_none() {
         "Bump a and b\n\nUpdates `a` from x to y\n",
         "Bump a and b\n\nUpdates `a` from 1 to 2\n",
         "Bump version\n\nUpdates `a` from 1 to 2\n",
-        "Bump the x group\n\nUpdates `` from 1 to 2\nUpdates `a b` from 1 to 2\nUpdates `a` 1 to 2\n",
+        "Bump the x group\n\nUpdates `` from 1 to 2\nUpdates `a b` from 1 to 2\n",
         "Bump the x group with 1 update\n\nMoves a from 1 to 2.\n",
     ] {
         assert_eq!(Bumps::read(message), None, "{message:?}");
@@ -453,6 +453,10 @@ fn a_long_name_or_line_is_not_read() {
     let name = "n".repeat(MOST_FIELD_BYTES + 1);
     let message = format!("Bump the x group with 1 update\n\nUpdates `{name}` from 1 to 2\n");
     assert_eq!(Bumps::read(&message), None);
+    let message = format!(
+        "Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\nUpdates `{name}` from 1 to 2\n"
+    );
+    assert_eq!(read(&message).left_out, 1);
     // A name of the most bytes is read.
     let name = "n".repeat(MOST_FIELD_BYTES);
     let message = format!("Bump the x group with 1 update\n\nUpdates `{name}` from 1 to 2\n");
@@ -460,9 +464,10 @@ fn a_long_name_or_line_is_not_read() {
         packages(&read(&message)),
         [(name.as_str(), Some("1"), "2", "text")]
     );
+    // Versions past the bytes are none, and the package is kept with none.
     let versions = "1".repeat(MOST_FIELD_BYTES * 2 + 1);
     let message = format!("Bump the x group with 1 update\n\nUpdates `a` from {versions} to 2\n");
-    assert_eq!(Bumps::read(&message), None);
+    assert_eq!(packages(&read(&message)), [("a", None, "-", "text")]);
     // Versions that fill what follows the name to its most bytes are read.
     let to = "2".repeat(MOST_FIELD_BYTES * 2 - " from 1 to ".len());
     let message = format!("Bump the x group with 1 update\n\nUpdates `a` from 1 to {to}\n");
@@ -528,4 +533,107 @@ fn an_update_type_names_its_step() {
             "{kind:?}"
         );
     }
+}
+
+/// A line in a sentence's form that does not read is not passed over: its
+/// package is kept with no version where its name is one, and counted
+/// where it is not, so that a caller judging every package sees it.
+#[test]
+fn a_sentence_that_does_not_read_keeps_its_package_or_is_counted() {
+    let kept = |line: &str| {
+        let bumps = read(&format!(
+            "Bump the x group with 2 updates\n\nUpdates `a` from 1 to 2\n{line}\n"
+        ));
+        assert_eq!(bumps.left_out, 0, "{line}");
+        assert!(bumps.complete(), "{line}");
+        bumps
+    };
+    let b = [("a", Some("1"), "2", "text"), ("b", None, "-", "text")];
+    for line in [
+        "Updates `b` from x to 2",
+        "Updates `b` from 1 to y",
+        "Updates `b` from 1",
+        "Updates `b` 1 to 2",
+        "Updates `b` from 1 2 to 3",
+        "Bumps [b](https://x) from 1 to next.",
+        "Bumps `b` to v.",
+        "Bumps b from x to y.",
+    ] {
+        assert_eq!(packages(&kept(line)), b, "{line}");
+    }
+    let long = "1".repeat(MOST_FIELD_BYTES * 2 + 1);
+    let bumps = kept(&format!("Updates `b` from {long} to 2"));
+    assert_eq!(packages(&bumps), b);
+    // A name that is no package's is counted, each line of it.
+    let name = "n".repeat(MOST_FIELD_BYTES + 1);
+    for line in [
+        "Updates `` from 1 to 2".to_owned(),
+        "Updates `b c` from 1 to 2".to_owned(),
+        "Updates `b,c` from 1 to 2".to_owned(),
+        "Bumps [b c](https://x) from 1 to 2.".to_owned(),
+        "Bumps  from 1 to 2.".to_owned(),
+        format!("Updates `{name}` from 1 to 2"),
+    ] {
+        let bumps = read(&format!(
+            "Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\n{line}\n"
+        ));
+        assert_eq!(packages(&bumps), [("a", Some("1"), "2", "text")], "{line}");
+        assert_eq!(bumps.left_out, 1, "{line}");
+        assert!(!bumps.complete(), "{line}");
+    }
+    let twice = "Bump the x group\n\nUpdates `a` from 1 to 2\nUpdates `b c` from 1 to 2\nUpdates `b c` from 1 to 2\n";
+    assert_eq!(read(twice).left_out, 2);
+    // A line in neither form says nothing.
+    for line in [
+        "Updates `b from 1 to 2",
+        "Bumps b from 1 to 2",
+        "Bumps [b from 1 to 2.",
+        "Bumps the b group with 1 update.",
+        "Updates the requirements on [b](https://x) to permit the latest version.",
+    ] {
+        let bumps = read(&format!(
+            "Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\n{line}\n"
+        ));
+        assert_eq!(bumps.updates.len(), 1, "{line}");
+        assert_eq!(bumps.left_out, 0, "{line}");
+    }
+}
+
+/// A package a sentence that does not read names is kept only where no
+/// other part of the message says it: a sentence that reads, the block, or
+/// the title.
+#[test]
+fn a_sentence_that_does_not_read_gives_way_to_what_says_its_package() {
+    let message =
+        "Bump the x group with 1 update\n\nUpdates `a` from x to y\nUpdates `a` from 1 to 2\n";
+    assert_eq!(packages(&read(message)), [("a", Some("1"), "2", "text")]);
+    let message = grouped(
+        1,
+        "Updates `a` from x to y\n",
+        "- dependency-name: a\n  dependency-version: 2\n",
+    );
+    assert_eq!(packages(&read(&message)), [("a", None, "2", "metadata")]);
+    let message = "Bump a from 1 to 2\n\nBumps [a](https://x) from 1 to next.\n";
+    assert_eq!(packages(&read(message)), [("a", Some("1"), "2", "text")]);
+    // Repeated, it is kept once.
+    let message = "Bump the x group\n\nUpdates `b` 1 to 2\nUpdates `b` 1 to 2\n";
+    assert_eq!(packages(&read(message)), [("b", None, "-", "text")]);
+}
+
+#[test]
+fn sentences_that_do_not_read_are_held_to_the_most_updates() {
+    let mut lines = String::new();
+    for index in 0..MOST_UPDATES + 3 {
+        writeln!(lines, "Updates `u{index}` from x to y").unwrap();
+    }
+    let bumps = read(&format!("Bump the x group\n\n{lines}"));
+    assert_eq!(bumps.updates.len(), MOST_UPDATES);
+    assert_eq!(bumps.left_out, 3);
+    // Those kept give way to the room the text's own leave.
+    let bumps = read(&format!(
+        "Bump the x group\n\nUpdates `t` from 1 to 2\n{lines}"
+    ));
+    assert_eq!(bumps.updates.len(), MOST_UPDATES);
+    assert_eq!(bumps.left_out, 4);
+    assert_eq!(bumps.updates[MOST_UPDATES - 1].bump.package, "u254");
 }
