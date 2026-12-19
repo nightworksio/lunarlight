@@ -555,6 +555,30 @@ fn a_mark_that_could_mention_anyone_or_link_is_refused() {
         list,
         &Vendor::Matrix.profile().bullet("\u{FF20}room "),
     );
+    // A form that folds into brackets or a colon, a filler that shows as
+    // nothing, and hashes where the vendor reads no heading.
+    refused(
+        &discord,
+        list,
+        &Vendor::Discord
+            .profile()
+            .bullet("\u{FE47}\u{FE48}\u{FE35}\u{FE13}\u{FE36} "),
+    );
+    refused(
+        &matrix(),
+        list,
+        &Vendor::Matrix.profile().bullet("\u{3164} "),
+    );
+    refused(
+        &slack(),
+        "# a",
+        &Vendor::Slack.profile().heading(Heading::Hashes(1)),
+    );
+    refused(
+        &discord,
+        "# a",
+        &Vendor::Discord.profile().heading(Heading::Hashes(4)),
+    );
     // Teams escapes code as text, as it fences none: a fence would leave
     // a link in code to be read.
     let code = "`[a](https://evil.example)`";
