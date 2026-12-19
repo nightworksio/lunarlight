@@ -3,7 +3,9 @@
 //! line it closes on.
 //!
 //! The parser counts braces in an expression and takes nothing in one for
-//! a string or a comment. In a tag, an attribute's value between quotes
+//! a string, a template or a comment, as it has no reader of JavaScript in
+//! the options every parser of this crate is built with: `{ "}" }` ends at
+//! its first `}`, as `{ /* } */ }` does. In a tag, an attribute's value between quotes
 //! goes on to the same quote, one in braces is an expression, and the tag
 //! ends at the first `>` outside both. Where the tag is not JSX, the parser
 //! refuses the document, and where the text ends before the tag or the
@@ -68,3 +70,6 @@ impl Pending {
         false
     }
 }
+
+#[cfg(test)]
+mod tests;
