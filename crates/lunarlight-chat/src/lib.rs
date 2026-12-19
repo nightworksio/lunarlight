@@ -42,6 +42,9 @@
 //!   too long is continued in the messages after the first, as a reply in
 //!   the thread where the vendor threads, or, where the target is
 //!   [`single`](Target::single), cut off with `…` in one message.
+//!   [`Target::cut_with`] cuts it with a profile of the caller's, for its
+//!   own bullet, task marks or rule, held to the vendor's escaping and
+//!   links.
 //! - [`Target::request`] writes the request for one message of the thread,
 //!   with the ids of the messages before it where the vendor threads by
 //!   them, and [`Target::read`] reads the vendor's answer into [`Posted`],

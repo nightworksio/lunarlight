@@ -280,10 +280,51 @@ impl Target {
     /// [`Kind::BadButton`] where the post's buttons are not ones the target
     /// shows.
     pub fn cut(&self, post: &Post) -> Result<Thread, Error> {
+        self.cut_with(post, &self.vendor.profile())
+    }
+
+    /// `post` cut as [`cut`](Self::cut) cuts it, written in the vendor's
+    /// markup as `profile` describes it: for a caller that writes a list's
+    /// bullet, a task's marks, a rule, a heading or a mark of its own.
+    ///
+    /// The profile starts from the vendor's own, as
+    /// [`Vendor::profile`] gives it, and changes only how the text looks.
+    /// What keeps a message from mentioning anyone or leading where it does
+    /// not show is the vendor's: the profile escapes text and writes links
+    /// as the vendor's does, shows a link's target as it is written where
+    /// the vendor's does, writes HTML beside the body where the vendor's
+    /// does and only there, breaks every sigil the vendor's breaks, and
+    /// keeps every link the vendor's keeps as a mention as its text. The
+    /// [`Limits`](crate::Limits) are the target's, as for `cut`: the
+    /// Markdown is read within them, a piece no message holds is dealt
+    /// with as they say, and the post is cut into at most as many messages
+    /// as they allow, [`MOST_PARTS`](crate::MOST_PARTS) unless they say
+    /// otherwise. The profile's own limits, lengths and last resort are
+    /// not asked.
+    ///
+    /// ```
+    /// use lunarlight_chat::{Post, Target, Vendor};
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let target = Target::slack_webhook(Secret::new(
+    ///     "https://hooks.slack.com/services/x".to_owned(),
+    /// ))?;
+    /// let profile = Vendor::Slack.profile().bullet("* ").rule("----");
+    /// let post = Post::new("Notes", "- one\n- two\n\n---")?;
+    /// let thread = target.cut_with(&post, &profile)?;
+    /// assert_eq!(thread.text(0), Some("* one\n* two\n\n----"));
+    /// # Ok::<(), lunarlight_chat::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadProfile`] where the profile does not keep what the
+    /// vendor's keeps, and what [`cut`](Self::cut) refuses.
+    pub fn cut_with(&self, post: &Post, profile: &Profile) -> Result<Thread, Error> {
         let vendor = self.vendor;
+        let profile = self.held_profile(profile)?;
         let mentions = mention::held(post.mentions(), vendor, self.limits.most_mentions())?;
         let buttons = self.held_buttons(post.buttons())?;
-        let profile = vendor.profile().limits(self.limits.markdown_limits());
         let most = self.limits.most_title().unwrap_or_else(|| vendor.title());
         let plain = shortened(post.title(), most, vendor.measure())
             .ok_or_else(|| Error::of(Kind::TooNarrow, vendor))?;
@@ -389,6 +430,39 @@ impl Target {
             key,
             literal,
         })
+    }
+
+    /// `profile` as a post is written with on this target: held to the
+    /// vendor's own in all that keeps a message from mentioning anyone or
+    /// leading where it does not show, and reading the Markdown within the
+    /// target's limits, a piece no message holds dealt with as they say.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadProfile`] where it escapes text, writes links, shows a
+    /// link's target or writes HTML otherwise than the vendor's profile,
+    /// or breaks a sigil, or keeps a mention's link as its text, that the
+    /// vendor's profile does and it does not.
+    fn held_profile<'p>(&self, profile: &Profile<'p>) -> Result<Profile<'p>, Error> {
+        let own = self.vendor.profile();
+        let alike = profile.escape() == own.escape()
+            && profile.links() == own.links()
+            && profile.keeps_targets_as_written() == own.keeps_targets_as_written()
+            && profile.writes_html() == own.writes_html();
+        let breaks = own
+            .broken_sigils()
+            .iter()
+            .all(|sigil| profile.broken_sigils().contains(sigil));
+        let keeps = own
+            .mention_prefixes()
+            .iter()
+            .all(|prefix| profile.mention_prefixes().contains(prefix));
+        if !(alike && breaks && keeps) {
+            return Err(Error::of(Kind::BadProfile, self.vendor));
+        }
+        Ok(profile
+            .limits(self.limits.markdown_limits())
+            .last_resort(own.cuts()))
     }
 
     /// `markdown` cut by `profile` into the parts `fits` holds for, and,

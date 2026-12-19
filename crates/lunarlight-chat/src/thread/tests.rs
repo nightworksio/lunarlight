@@ -1,7 +1,7 @@
 use lunarlight_secret::Secret;
 
 use super::*;
-use crate::{Limits, Statuses};
+use crate::{Limits, MOST_PARTS, Statuses};
 
 fn slack() -> Target {
     Target::slack_webhook(Secret::new("https://hooks.slack.com/services/x".to_owned())).unwrap()
@@ -409,4 +409,135 @@ fn a_lenient_target_posts_a_text_however_it_reads() {
     let narrow = slack().limits(Limits::new().title(1).lenient());
     let error = narrow.cut(&post("title", "x")).unwrap_err();
     assert_eq!(error.reason(), Kind::TooNarrow);
+}
+
+fn matrix() -> Target {
+    Target::matrix(
+        "https://m.example",
+        Secret::new("t".to_owned()),
+        "!r:m.example",
+    )
+    .unwrap()
+}
+
+fn teams() -> Target {
+    Target::teams_webhook(Secret::new("https://h.example/x".to_owned())).unwrap()
+}
+
+#[test]
+fn a_post_is_cut_with_the_bullet_the_tasks_and_the_rule_a_caller_gives() {
+    let markdown = "- one\n- [x] done\n- [ ] to do\n\n---\n\nend";
+    let profile = Vendor::Slack
+        .profile()
+        .bullet("* ")
+        .tasks("[x]", "[ ]")
+        .rule("----");
+    let thread = slack().cut_with(&post("t", markdown), &profile).unwrap();
+    assert_eq!(
+        thread.text(0),
+        Some("* one\n* [x] done\n* [ ] to do\n\n----\n\nend")
+    );
+    let own = slack().cut(&post("t", markdown)).unwrap();
+    assert_eq!(
+        own.text(0),
+        Some(
+            "\u{2022} one\n\u{2022} \u{2611} done\n\u{2022} \u{2610} to do\n\n\u{2500}\u{2500}\u{2500}\n\nend"
+        )
+    );
+    // The vendor's own profile cuts as `cut` does.
+    let same = slack()
+        .cut_with(&post("t", markdown), &Vendor::Slack.profile())
+        .unwrap();
+    assert_eq!(same, own);
+}
+
+#[test]
+fn the_footer_is_written_with_the_profile_too() {
+    let profile = crate::Vendor::Discord.profile().strong("__");
+    let post = post("t", "x").footer("**now**");
+    let thread = crate::testing::discord().cut_with(&post, &profile).unwrap();
+    assert_eq!(thread.head.footer.as_ref().unwrap().body(), "__now__");
+}
+
+#[test]
+fn a_profile_that_does_not_keep_what_the_vendor_s_keeps_is_refused() {
+    use lunarlight_markdown::chat::{Escape, Links};
+    let text = post("t", "a");
+    let refused = |target: &Target, profile: &Profile| {
+        let error = target.cut_with(&text, profile).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadProfile);
+        assert_eq!(error.vendor(), Some(target.vendor()));
+    };
+    // Its escape and its links.
+    refused(&slack(), &Profile::new(Escape::Backslash, Links::Piped));
+    refused(&slack(), &Profile::new(Escape::Entities, Links::Bracketed));
+    // A link's target shown as it is written, or not.
+    refused(&teams(), &Profile::new(Escape::Backslash, Links::Shown));
+    assert!(
+        teams()
+            .cut_with(
+                &text,
+                &Profile::new(Escape::Backslash, Links::Shown).targets_as_written()
+            )
+            .is_ok()
+    );
+    // HTML where the vendor writes none, and none where it does.
+    refused(&slack(), &Vendor::Slack.profile().html());
+    refused(
+        &matrix(),
+        &Profile::new(Escape::Neutral, Links::Spelled).mentions(&[crate::vendor::MATRIX_TO]),
+    );
+    // A sigil left whole, or a mention's link kept as a link.
+    refused(&slack(), &Vendor::Slack.profile().sigils(&['@']));
+    refused(&matrix(), &Vendor::Matrix.profile().mentions(&[]));
+    // More sigils broken, and more links kept as text, are the caller's.
+    let more = ['@', '\u{FF20}', '\u{FE6B}', '#', '!'];
+    assert!(
+        slack()
+            .cut_with(&text, &Vendor::Slack.profile().sigils(&more))
+            .is_ok()
+    );
+    let prefixes = [crate::vendor::MATRIX_TO, "https://chat.example/@"];
+    assert!(
+        matrix()
+            .cut_with(&text, &Vendor::Matrix.profile().mentions(&prefixes))
+            .is_ok()
+    );
+}
+
+#[test]
+fn the_target_s_limits_hold_whatever_the_profile_says() {
+    use lunarlight_markdown::chat::LastResort;
+    let wide = lunarlight_markdown::Limits::default().bytes(1 << 20);
+    // The Markdown is read within the target's limits.
+    let narrow =
+        slack().limits(Limits::new().markdown(lunarlight_markdown::Limits::default().bytes(4)));
+    let profile = Vendor::Slack.profile().limits(wide);
+    let error = narrow
+        .cut_with(&post("t", "a long text"), &profile)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Markdown);
+    // A piece no message holds is refused, as the target's limits say.
+    let tight = slack().limits(Limits::new().first(1).rest(1));
+    let cutting = Vendor::Slack.profile().last_resort(LastResort::Cut);
+    let error = tight
+        .cut_with(&post("t", "e\u{301}"), &cutting)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+    // The messages are at most as many as the limits allow.
+    let markdown = ["a"; 4].join("\n\n");
+    let parted = slack().limits(Limits::new().rest(1).first(1).parts(3));
+    let error = parted
+        .cut_with(
+            &post("t", &markdown),
+            &Vendor::Slack.profile().length(Measure::Chars, 9),
+        )
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::TooManyParts);
+    let many = ["a"; MOST_PARTS + 1].join("\n\n");
+    let error = slack()
+        .limits(Limits::new().rest(1).first(1))
+        .cut_with(&post("t", &many), &Vendor::Slack.profile())
+        .unwrap_err();
+    assert_eq!(error.sizes(), Some((MOST_PARTS + 1, MOST_PARTS)));
 }

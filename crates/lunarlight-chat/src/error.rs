@@ -114,6 +114,11 @@ pub enum Kind {
     /// takes more options, or an application more commands, than Discord
     /// registers.
     TooManyChoices,
+    /// A profile a post is cut with does not keep what the vendor's own
+    /// keeps: it escapes text, writes links, shows a link's target or
+    /// writes HTML otherwise, or leaves a sigil whole, or a mention's link
+    /// a link, that the vendor's breaks or keeps as text.
+    BadProfile,
 }
 
 impl Kind {
@@ -153,6 +158,7 @@ impl Kind {
             Self::TooManyButtons => "too_many_buttons",
             Self::BadName => "bad_name",
             Self::TooManyChoices => "too_many_choices",
+            Self::BadProfile => "bad_profile",
         }
     }
 }
@@ -204,6 +210,7 @@ impl fmt::Display for Kind {
             Self::TooManyChoices => {
                 "more choices, options or commands are given than the vendor takes"
             }
+            Self::BadProfile => "the profile does not keep what the vendor's own profile keeps",
         })
     }
 }

@@ -46,6 +46,11 @@ impl Explain for Error {
                 UNASKED,
                 "Send the messages of a thread in order, to the target that cut it, each with the answers to those before it, give a Matrix post a key, and write each Discord id as Discord writes one.",
             ),
+            Kind::BadProfile => (
+                "The post's profile does not write the chat's markup safely.",
+                UNASKED,
+                "Start the profile from the vendor's own and change only its marks, its bullet, its tasks, its rule, its headings and its fences.",
+            ),
             Kind::Markdown => (
                 "The post's Markdown cannot be read.",
                 UNASKED,
@@ -257,6 +262,7 @@ mod tests {
             (Kind::TooManyButtons, "A button is not"),
             (Kind::BadName, "A name or a list"),
             (Kind::TooManyChoices, "A name or a list"),
+            (Kind::BadProfile, "The post's profile"),
         ] {
             explained(&Error::of(kind, Vendor::Discord), what, UNASKED);
         }
