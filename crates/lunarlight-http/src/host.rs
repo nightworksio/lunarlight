@@ -20,22 +20,12 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::str::FromStr;
 
-/// The most bytes of a name, its root's dot left out. A name is at most 255
-/// bytes on the wire (RFC 1035, section 2.3.4), and the wire spends one
-/// byte on each label's length and one on the root, so the dotted text of
-/// the longest name is two bytes shorter.
-pub const MOST_BYTES: usize = 253;
-
-/// The most bytes of one label (RFC 1035, section 2.3.4): its length is
-/// written on the wire in six bits.
-pub const MOST_LABEL_BYTES: usize = 63;
+pub use lunarlight_idna::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES};
+use lunarlight_idna::host::{Rules, check};
 
 /// What parts the labels of a name, and what one more at its end stands for
 /// the root.
 const DOT: u8 = b'.';
-
-/// What a label may hold but not begin or end with.
-const HYPHEN: u8 = b'-';
 
 /// The special-use names, a set to a line: its name, then its names.
 const SPECIAL_USE: &str = include_str!("../data/special-use.txt");
@@ -50,7 +40,8 @@ const CUSTOMARY: [&str; 1] = ["customary"];
 /// A host name, such as `api.example`: labels of ASCII letters, digits and
 /// hyphens, parted by dots.
 ///
-/// It is the grammar of RFC 952 as RFC 1123 (section 2.1) relaxes it. Each
+/// It is the grammar of RFC 952 as RFC 1123 (section 2.1) relaxes it, as
+/// `lunarlight_idna`'s host check reads it with the root's dot taken. Each
 /// label is 1 to [`MOST_LABEL_BYTES`] bytes of letters, digits and hyphens,
 /// and neither begins nor ends with a hyphen; the name is at most
 /// [`MOST_BYTES`]. One label is a name, as `localhost` is: how many labels a
@@ -95,7 +86,7 @@ impl HostName {
     /// of the first fault from the left, and the byte it is at. A text
     /// longer than any name is refused by its length before it is read.
     pub fn new(text: &str) -> Result<Self, HostNameError> {
-        check(text)?;
+        checked(text)?;
         Ok(Self {
             written: text.to_owned(),
         })
@@ -226,69 +217,10 @@ fn under(name: &[u8], listed: &[u8]) -> bool {
     ends && parted
 }
 
-/// Nothing where `text` is a host name; otherwise its first fault.
-fn check(text: &str) -> Result<(), HostNameError> {
-    let name = unrooted(text);
-    if name.len() > MOST_BYTES {
-        return Err(HostNameError::new(Fault::TooLong, MOST_BYTES));
-    }
-    if name.is_empty() {
-        return Err(HostNameError::new(Fault::Empty, 0));
-    }
-    let mut start: usize = 0;
-    for label in name.split('.') {
-        label_fault(label).map_err(|(fault, within)| {
-            // Neither sum passes `MOST_BYTES`: `start` and `within` are each
-            // inside a name already held to that bound.
-            HostNameError::new(fault, start.saturating_add(within))
-        })?;
-        // The dot after the label is one byte past it, and still inside the
-        // name or just past its end.
-        start = start.saturating_add(label.len()).saturating_add(1);
-    }
-    let last = name.rsplit_once('.').map_or(name, |(_, last)| last);
-    if numeric(last) {
-        let at = name.len().saturating_sub(last.len());
-        return Err(HostNameError::new(Fault::Numeric, at));
-    }
-    Ok(())
-}
-
-/// Nothing where `label` is a label of a host name; otherwise its first
-/// fault and the byte of the label it is at.
-fn label_fault(label: &str) -> Result<(), (Fault, usize)> {
-    let bytes = label.as_bytes();
-    if bytes.is_empty() {
-        return Err((Fault::EmptyLabel, 0));
-    }
-    if bytes.first() == Some(&HYPHEN) {
-        return Err((Fault::Hyphen, 0));
-    }
-    for (at, byte) in bytes.iter().enumerate() {
-        if at == MOST_LABEL_BYTES {
-            return Err((Fault::LabelTooLong, at));
-        }
-        if !(byte.is_ascii_alphanumeric() || *byte == HYPHEN) {
-            return Err((Fault::Character, at));
-        }
-    }
-    if bytes.last() == Some(&HYPHEN) {
-        return Err((Fault::Hyphen, bytes.len().saturating_sub(1)));
-    }
-    Ok(())
-}
-
-/// Whether `label` is a number as a URL parser reads the last label of a
-/// host: all decimal digits, or `0x` (in either case) and hexadecimal
-/// digits, none at all included.
-pub(crate) fn numeric(label: &str) -> bool {
-    let hexadecimal = label
-        .strip_prefix("0x")
-        .or_else(|| label.strip_prefix("0X"));
-    match hexadecimal {
-        Some(digits) => digits.bytes().all(|byte| byte.is_ascii_hexdigit()),
-        None => label.bytes().all(|byte| byte.is_ascii_digit()),
-    }
+/// Nothing where `text` is a host name, its root's dot taken; otherwise
+/// its first fault.
+fn checked(text: &str) -> Result<(), HostNameError> {
+    check(text, Rules::new().rooted()).map_err(|(fault, at)| HostNameError::new(fault, at))
 }
 
 impl FromStr for HostName {
@@ -350,66 +282,6 @@ impl Hash for HostName {
         // The end is marked, as a `str` marks it, so that a name is never
         // hashed as the start of a longer one.
         state.write_u8(0xff);
-    }
-}
-
-/// What is wrong with a text that is not a host name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Fault {
-    /// It is empty, or only the root's dot.
-    Empty,
-    /// It is longer than [`MOST_BYTES`], the root's dot left out.
-    TooLong,
-    /// A label is empty: the name begins with a dot, or has two together,
-    /// or two at its end.
-    EmptyLabel,
-    /// A label is longer than [`MOST_LABEL_BYTES`].
-    LabelTooLong,
-    /// A label holds a byte that is not an ASCII letter, digit or hyphen.
-    Character,
-    /// A label begins or ends with a hyphen.
-    Hyphen,
-    /// The last label is a number, which a URL reads as an address.
-    Numeric,
-}
-
-impl Fault {
-    /// The fault's kind, in `snake_case`: what a caller matches on, whatever
-    /// the message is worded as, and what a vector expects.
-    #[must_use]
-    pub const fn kind(self) -> &'static str {
-        match self {
-            Self::Empty => "empty",
-            Self::TooLong => "too_long",
-            Self::EmptyLabel => "empty_label",
-            Self::LabelTooLong => "label_too_long",
-            Self::Character => "character",
-            Self::Hyphen => "hyphen",
-            Self::Numeric => "numeric",
-        }
-    }
-
-    /// What the fault is, as a sentence's end.
-    const fn said(self) -> &'static str {
-        match self {
-            Self::Empty => "is empty",
-            Self::TooLong => "is longer than a name is",
-            Self::EmptyLabel => "has an empty label",
-            Self::LabelTooLong => "has a label longer than a label is",
-            Self::Character => "holds a character other than a letter, digit, hyphen or dot",
-            Self::Hyphen => "has a label that begins or ends with a hyphen",
-            Self::Numeric => "ends in a number, which is read as an address",
-        }
-    }
-}
-
-/// What is wrong, as a sentence without its full stop and without the byte
-/// it is at: for a caller that says where in its own terms, such as which
-/// byte of a longer text the name began at.
-impl fmt::Display for Fault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the host name {}", self.said())
     }
 }
 

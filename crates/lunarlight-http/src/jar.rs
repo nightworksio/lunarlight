@@ -30,11 +30,11 @@ use std::num::NonZeroUsize;
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
+use lunarlight_idna::host::is_number;
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::base::{agreed, origin_of};
 use crate::cookie::{MOST_BYTES, MOST_MAX_AGE, SameSite, SetCookie};
-use crate::host::numeric;
 use crate::reference::split;
 use crate::response::Response;
 use crate::shared::Shared;
@@ -561,7 +561,7 @@ fn domains_match(host: &str, domain: &str) -> bool {
 /// refuses one.
 fn is_address(host: &str) -> bool {
     let bare = host.strip_suffix('.').unwrap_or(host);
-    host.starts_with('[') || bare.rsplit('.').next().is_some_and(numeric)
+    host.starts_with('[') || bare.rsplit('.').next().is_some_and(is_number)
 }
 
 /// Why a jar did not keep a cookie.

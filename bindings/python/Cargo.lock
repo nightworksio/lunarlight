@@ -751,6 +751,7 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-named",
  "lunarlight-port",
@@ -764,6 +765,10 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-calendar",
 ]
+
+[[package]]
+name = "lunarlight-idna"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-ip"

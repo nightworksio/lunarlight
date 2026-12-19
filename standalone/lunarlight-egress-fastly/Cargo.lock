@@ -446,6 +446,7 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-named",
  "lunarlight-port",
