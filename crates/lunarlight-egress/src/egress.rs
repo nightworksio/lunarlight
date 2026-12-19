@@ -79,8 +79,8 @@ impl<H> Egress<H, NoResolver> {
 }
 
 impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
-    /// `request`, as the policy lets it be sent, and the part of the
-    /// policy's `connect` its lookup left for its connection.
+    /// `request`, as the policy lets it be sent, and how long its
+    /// connection may take to open.
     ///
     /// Every request passes here, each redirect followed included, so a rule
     /// held here holds for every hop. The lookup is held to `connect`, on
@@ -92,24 +92,25 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
     /// the caller's time holds, and a request with no time to open in is
     /// not sent.
     ///
-    /// A request held to no address was looked up by nobody here: its
-    /// client looks its name up within its own `connect`, so only the
-    /// caller's time, where it gave one, is handed on with it, and a client
-    /// that keeps its connections keeps them for it.
+    /// A request held to no address was looked up by nobody here, so
+    /// nothing was spent of the policy's `connect`: it carries the caller's
+    /// time, at most the policy's, or none, and a client that keeps its
+    /// connections keeps them for it.
     async fn allowed(&self, request: Request) -> Result<Request, HttpError> {
         let url = request.url.clone();
         let began = self.resolver.now();
         let judged = self.in_time(self.judged(request)).await;
         let judged = judged.ok_or_else(|| connect::unopened(&url))?;
         let judged = judged.map_err(|why| HttpError::new(why.unanswered(), &url, why))?;
-        // A clock stepped back reads as no time taken.
-        let took = self.resolver.now().duration_since(began);
-        let took = Duration::try_from(took).unwrap_or_default();
-        let left = self.policy.connect.get().saturating_sub(took);
-        let asked = judged.connect.map(|asked| asked.min(left));
+        let whole = self.policy.connect.get();
         let connect = match judged.addresses {
-            Some(_) => Some(asked.unwrap_or(left)),
-            None => asked,
+            Some(_) => {
+                // A clock stepped back reads as no time taken.
+                let took = self.resolver.now().duration_since(began);
+                let took = Duration::try_from(took).unwrap_or_default();
+                Some(judged.connect_within(whole.saturating_sub(took)))
+            }
+            None => judged.connect.map(|_| judged.connect_within(whole)),
         };
         if connect.is_some_and(|connect| connect.is_zero()) {
             return Err(connect::unopened(&url));

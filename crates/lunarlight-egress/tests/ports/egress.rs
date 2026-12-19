@@ -885,3 +885,56 @@ fn an_unheld_request_carries_the_caller_s_connect_alone() {
     assert_eq!(http.sent(), Vec::<Request>::new());
     assert_eq!(http.finish(), Ok(()));
 }
+
+/// A resolver whose clock moves a millisecond each time it is read, as a
+/// machine's own clock moves while a request is judged, and which stands
+/// every name for `OUT_V4` at once.
+#[derive(Default)]
+struct Ticking(std::sync::atomic::AtomicI64);
+
+impl lunarlight_egress::Clock for Ticking {
+    fn now(&self) -> lunarlight_clock::Timestamp {
+        let read = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        lunarlight_clock::Timestamp::from_millisecond(read).unwrap()
+    }
+}
+
+impl lunarlight_egress::Timer for Ticking {
+    fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
+        std::future::pending()
+    }
+}
+
+impl lunarlight_egress::Resolver for Ticking {
+    fn addresses(
+        &self,
+        _host: &str,
+    ) -> impl Future<Output = Result<Vec<std::net::IpAddr>, lunarlight_egress::Unresolved>> + Send
+    {
+        std::future::ready(Ok(vec![ip(OUT_V4)]))
+    }
+}
+
+#[test]
+fn time_that_passes_as_a_request_is_judged_is_spent_only_where_its_name_was_looked_up() {
+    let whole = Policy::STANDARD.connect.get();
+    let asking = Request {
+        connect: Some(whole),
+        ..get(OUT_THERE)
+    };
+    // Held to no address: the caller's, all of it.
+    let http = answering([(OUT_THERE, ok())]);
+    let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+    let egress = Egress::new(&http, Ticking::default(), policy);
+    answered(egress.send(asking.clone())).unwrap().unwrap();
+    let connects: Vec<_> = http.sent().into_iter().map(|sent| sent.connect).collect();
+    assert_eq!(connects, [Some(whole)]);
+    assert_eq!(http.finish(), Ok(()));
+    // Looked up: what the clock moved by is spent.
+    let http = answering([(OUT_THERE, ok())]);
+    let egress = Egress::new(&http, Ticking::default(), Policy::STANDARD);
+    answered(egress.send(asking)).unwrap().unwrap();
+    let connects: Vec<_> = http.sent().into_iter().map(|sent| sent.connect).collect();
+    assert_eq!(connects, [whole.checked_sub(Duration::from_millis(1))]);
+    assert_eq!(http.finish(), Ok(()));
+}
