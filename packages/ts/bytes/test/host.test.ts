@@ -1,6 +1,7 @@
 // A host name as DNS writes it in ASCII, held to the grammar the Rust crate `lunarlight-idna`
-// holds one to in its `host` module, with the rules a caller adds: the same names, the same faults,
-// at the same byte.
+// holds one to in its `host` module, with the rules a caller adds. The vectors of
+// `vectors/idna/host/` hold the two to the same names, faults and bytes; these hold the helpers
+// beside them, such as `isNumberLabel`.
 import { expect, test } from 'vitest';
 
 import {

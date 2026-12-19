@@ -63,6 +63,12 @@ the Rust crates do:
   `lunarlight-bytes` reads one, whose vectors it answers: a number of
   bytes, a number in one, two or four bytes, a field one byte or two count
   (`countedU8`, `countedU16`), what is left, and the end.
+- `hostNameFault` and `isHostName`: a host's name as DNS writes it in
+  ASCII, by RFC 1123's grammar and the root's dot or wildcard a caller's
+  rules add, as the Rust crate `lunarlight-idna` reads one in its `host`,
+  whose vectors in `vectors/idna/host/` it answers: the first fault and the
+  byte it is at. `isNumberLabel` is the last label a URL reads as an
+  address, and `MOST_HOST_BYTES` and `MOST_HOST_LABEL_BYTES` the lengths.
 - `Random`: a source of random bytes, which fills the bytes it is given or
   throws where it has none to give: what a package that draws bytes takes in
   place of the host's own.
