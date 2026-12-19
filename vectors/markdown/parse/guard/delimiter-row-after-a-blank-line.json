@@ -1,0 +1,25 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/delimiter-row-after-a-blank-line",
+  "input": {
+    "text": "x\n\n-|\n> <",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..9",
+        "  paragraph 0..1",
+        "    text 0..1",
+        "  paragraph 3..5",
+        "    text 3..5",
+        "  blockquote 6..9",
+        "    paragraph 8..9",
+        "      text 8..9"
+      ]
+    }
+  }
+}

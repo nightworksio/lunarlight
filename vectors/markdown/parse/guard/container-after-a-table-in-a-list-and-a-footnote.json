@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/container-after-a-table-in-a-list-and-a-footnote",
+  "input": {
+    "text": "a|b\n-|-\n  - [^x]: \t<",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "error": "unended_table"
+  }
+}

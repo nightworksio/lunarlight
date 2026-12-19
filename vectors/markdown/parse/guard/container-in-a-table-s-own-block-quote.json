@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/container-in-a-table-s-own-block-quote",
+  "input": {
+    "text": "> a\n> -|\n> <",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..12",
+        "  blockquote 0..12",
+        "    table 2..12",
+        "      tableRow 2..3",
+        "        tableCell 2..3",
+        "          text 2..3",
+        "      tableRow 11..12",
+        "        tableCell 11..12",
+        "          text 11..12"
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/block-quote-after-a-table-s-last-row",
+  "input": {
+    "text": "a\n-|\n> b\n> <",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..12",
+        "  table 0..4",
+        "    tableRow 0..1",
+        "      tableCell 0..1",
+        "        text 0..1",
+        "  blockquote 5..12",
+        "    paragraph 7..12",
+        "      text 7..12"
+      ]
+    }
+  }
+}

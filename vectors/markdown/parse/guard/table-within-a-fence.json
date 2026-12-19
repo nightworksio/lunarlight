@@ -1,0 +1,22 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/table-within-a-fence",
+  "input": {
+    "text": "```\na|b\n-|-\n```\n> <",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..19",
+        "  code 0..15",
+        "  blockquote 16..19",
+        "    paragraph 18..19",
+        "      text 18..19"
+      ]
+    }
+  }
+}

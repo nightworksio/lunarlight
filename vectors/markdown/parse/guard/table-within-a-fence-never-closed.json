@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/table-within-a-fence-never-closed",
+  "input": {
+    "text": "```\na\n-|\n> <",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..12",
+        "  code 0..12"
+      ]
+    }
+  }
+}

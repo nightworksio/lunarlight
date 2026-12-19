@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/row-whose-label-is-no-footnote-s",
+  "input": {
+    "text": "a\n-|\n[^a b]:\n> <",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "error": "unended_table"
+  }
+}

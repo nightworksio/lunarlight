@@ -1,0 +1,27 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/heading-after-a-table",
+  "input": {
+    "text": "a\n-|\n# h\n> <",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..12",
+        "  table 0..4",
+        "    tableRow 0..1",
+        "      tableCell 0..1",
+        "        text 0..1",
+        "  heading 5..8",
+        "    text 7..8",
+        "  blockquote 9..12",
+        "    paragraph 11..12",
+        "      text 11..12"
+      ]
+    }
+  }
+}

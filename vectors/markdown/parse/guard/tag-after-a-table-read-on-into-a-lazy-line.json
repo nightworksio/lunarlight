@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/tag-after-a-table-read-on-into-a-lazy-line",
+  "input": {
+    "text": "> a\n> -|\n<a b\nx",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "unended_table"
+  }
+}

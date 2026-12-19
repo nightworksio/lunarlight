@@ -1,0 +1,23 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/delimiter-row-with-fewer-cells-than-its-header",
+  "input": {
+    "text": "a|b\n-|\n> <",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..10",
+        "  paragraph 0..6",
+        "    text 0..6",
+        "  blockquote 7..10",
+        "    paragraph 9..10",
+        "      text 9..10"
+      ]
+    }
+  }
+}
