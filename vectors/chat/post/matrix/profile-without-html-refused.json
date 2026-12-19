@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "post/matrix/profile-without-html-refused",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "post": {
+      "title": "Notes",
+      "markdown": "a",
+      "key": "k-1"
+    },
+    "profile": {
+      "escape": "neutral",
+      "bullet": "* "
+    }
+  },
+  "expect": {
+    "error": "bad_profile"
+  }
+}

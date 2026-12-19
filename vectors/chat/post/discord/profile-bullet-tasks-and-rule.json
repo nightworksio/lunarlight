@@ -1,0 +1,48 @@
+{
+  "component": "chat",
+  "case": "post/discord/profile-bullet-tasks-and-rule",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "post": {
+      "title": "Notes",
+      "markdown": "- one\n- [x] done\n- [ ] to do\n\n---\n\nend"
+    },
+    "profile": {
+      "bullet": "+ ",
+      "tasks": {
+        "done": "✅",
+        "todo": "⬜"
+      },
+      "rule": "* * *"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "embeds": [
+              {
+                "description": "+ one\n+ ✅ done\n+ ⬜ to do\n\n* * *\n\nend",
+                "title": "Notes"
+              }
+            ]
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true"
+        }
+      ],
+      "title": "Notes"
+    }
+  }
+}

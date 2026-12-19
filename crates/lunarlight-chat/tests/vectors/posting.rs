@@ -7,11 +7,20 @@
 //! in, or `null` where none was. Where the text was posted as itself, its
 //! answer says why as `literal`, the Markdown refusal's name.
 //!
+//! A case may have `profile`, the post cut with `Target::cut_with`: the
+//! vendor's own profile, `{ "bullet", "tasks", "rule", "escape", "links",
+//! "html", "sigils" }`, with each that is given set. `tasks` is `{ "done",
+//! "todo" }`; `escape`, `backslash`, `entities` or `neutral`, and `links`,
+//! `bracketed`, `piped`, `spelled` or `shown`, start the profile from
+//! `Profile::new` with the vendor's other one of the two; `html` writes
+//! HTML beside the body; `sigils` are the only ones broken.
+//!
 //! No call is answered here yet: [`call`] answers none, and a call this
 //! module answers has its `input` and what it expects written here.
 
-use lunarlight_chat::{Error, Posted, Thread};
+use lunarlight_chat::{Error, Posted, Thread, Vendor};
 use lunarlight_http::IdempotencyKey;
+use lunarlight_markdown::chat::{Escape, Links, Profile};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -26,6 +35,86 @@ struct Posting {
     posted: Vec<Option<Answered>>,
     #[serde(default)]
     keys: Vec<String>,
+    profile: Option<Styled>,
+}
+
+/// The profile a `post/` case cuts its post with, starting from the
+/// vendor's own.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Styled {
+    bullet: Option<String>,
+    tasks: Option<Tasks>,
+    rule: Option<String>,
+    escape: Option<Escaping>,
+    links: Option<Linking>,
+    #[serde(default)]
+    html: bool,
+    sigils: Option<Vec<char>>,
+}
+
+/// A task's marks, done and to do.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tasks {
+    done: String,
+    todo: String,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Escaping {
+    Backslash,
+    Entities,
+    Neutral,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Linking {
+    Bracketed,
+    Piped,
+    Spelled,
+    Shown,
+}
+
+impl Styled {
+    /// The profile it describes for `vendor`.
+    fn profile(&self, vendor: Vendor) -> Profile<'_> {
+        let own = vendor.profile();
+        let escape = self.escape.map(|escape| match escape {
+            Escaping::Backslash => Escape::Backslash,
+            Escaping::Entities => Escape::Entities,
+            Escaping::Neutral => Escape::Neutral,
+        });
+        let links = self.links.map(|links| match links {
+            Linking::Bracketed => Links::Bracketed,
+            Linking::Piped => Links::Piped,
+            Linking::Spelled => Links::Spelled,
+            Linking::Shown => Links::Shown,
+        });
+        let mut profile = if escape.is_some() || links.is_some() {
+            Profile::new(escape.unwrap_or(own.escape()), links.unwrap_or(own.links()))
+        } else {
+            own
+        };
+        if let Some(bullet) = &self.bullet {
+            profile = profile.bullet(bullet);
+        }
+        if let Some(tasks) = &self.tasks {
+            profile = profile.tasks(&tasks.done, &tasks.todo);
+        }
+        if let Some(rule) = &self.rule {
+            profile = profile.rule(rule);
+        }
+        if self.html {
+            profile = profile.html();
+        }
+        if let Some(sigils) = &self.sigils {
+            profile = profile.sigils(sigils);
+        }
+        profile
+    }
 }
 
 /// The answer a message of a `post/` case was given: its id, or its id and
@@ -50,8 +139,11 @@ pub(crate) fn posting(input: Json) -> Result<Json, Error> {
     let input: Posting = serde_json::from_value(input).unwrap();
     let target = target(input.target)?;
     let post = post(&input.post)?;
-    let thread: Thread = target.cut(&post)?;
     let vendor = target.vendor();
+    let thread: Thread = match &input.profile {
+        Some(styled) => target.cut_with(&post, &styled.profile(vendor))?,
+        None => target.cut(&post)?,
+    };
     let mut posted = Vec::new();
     let mut requests = Vec::new();
     for index in 0..thread.len() {

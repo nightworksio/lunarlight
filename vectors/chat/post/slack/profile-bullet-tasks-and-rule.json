@@ -1,0 +1,59 @@
+{
+  "component": "chat",
+  "case": "post/slack/profile-bullet-tasks-and-rule",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T/B/made-up"
+    },
+    "post": {
+      "title": "Notes",
+      "markdown": "- one\n- [x] done\n- [ ] to do\n\n---\n\nend"
+    },
+    "profile": {
+      "bullet": "* ",
+      "tasks": {
+        "done": "[x]",
+        "todo": "[ ]"
+      },
+      "rule": "----"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "blocks": [
+              {
+                "text": {
+                  "emoji": true,
+                  "text": "Notes",
+                  "type": "plain_text"
+                },
+                "type": "header"
+              },
+              {
+                "text": {
+                  "text": "* one\n* [x] done\n* [ ] to do\n\n----\n\nend",
+                  "type": "mrkdwn"
+                },
+                "type": "section"
+              }
+            ],
+            "text": "Notes\n\n* one\n* [x] done\n* [ ] to do\n\n----\n\nend",
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://hooks.slack.com/services/T/B/made-up"
+        }
+      ],
+      "title": "Notes"
+    }
+  }
+}

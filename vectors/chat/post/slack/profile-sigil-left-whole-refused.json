@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "post/slack/profile-sigil-left-whole-refused",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T/B/made-up"
+    },
+    "post": {
+      "title": "Notes",
+      "markdown": "a"
+    },
+    "profile": {
+      "sigils": [
+        "@"
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_profile"
+  }
+}

@@ -31,8 +31,8 @@
 //!   "role" }` with the vendor's id and perhaps `name`, each of which may
 //!   be left out. It may
 //!   have `posted`, the id the vendor answered each message with, in
-//!   order, `null` for one it answered with none, and `keys`, as
-//!   `vectors/posting.rs` says. `expect` is `{ "ok": {
+//!   order, `null` for one it answered with none, and `keys` and
+//!   `profile`, as `vectors/posting.rs` says. `expect` is `{ "ok": {
 //!   "title", "requests" } }`: the title as it is posted, and the request
 //!   for each message, each written with the ids of those before it, as `{
 //!   "method", "url", "headers", "body", "repeatable" }`, each header as
