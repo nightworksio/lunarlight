@@ -1,0 +1,13 @@
+{
+  "component": "token",
+  "case": "totp/check/a-step-taken-in-part",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "now": "2027-01-15T08:00:00Z",
+    "presented": "768147",
+    "after": 1.5
+  },
+  "expect": {
+    "error": "bad_step"
+  }
+}

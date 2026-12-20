@@ -130,6 +130,12 @@ and the step either side, and the step is past `after` where a case names
 one. The answer is the latest step it holds at, or `null`; any other text
 holds nothing and is no error.
 
+A step, the `step` of a code or the `after` of a check, is a whole number
+from 0 to 2^53 − 1, the largest every language holds exactly. Any other
+value is `bad_step`: one below zero, in part, past the last, written as
+text or as `null`. It is refused, never read as no step taken, so a code
+taken once is not taken again by a step written another way.
+
 ## The cases
 
 Times are RFC 3339 in UTC, and an answer writes each to the second, as

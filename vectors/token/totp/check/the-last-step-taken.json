@@ -1,0 +1,13 @@
+{
+  "component": "token",
+  "case": "totp/check/the-last-step-taken",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "now": "2027-01-15T08:00:00Z",
+    "presented": "768147",
+    "after": 9007199254740991
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "token",
+  "case": "totp/code/a-step-past-the-last",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "step": 9007199254740992
+  },
+  "expect": {
+    "error": "bad_step"
+  }
+}
