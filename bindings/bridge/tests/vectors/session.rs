@@ -31,7 +31,14 @@ fn answer(case: &str, input: &Value) -> Value {
             };
             key(&request.to_string(), &secrets.iter().collect::<Vec<_>>())
         }
-        "standing" => standing(&input.to_string()),
+        "standing" => standing(&input.to_string()).map(|written| {
+            let mut answer: Value = serde_json::from_str(&written).unwrap();
+            // Past what a double holds apart, the README writes it tagged.
+            if let Some(left) = answer["left"].as_u64().filter(|left| *left >= 1 << 53) {
+                answer["left"] = json!({ "$integer": left.to_string() });
+            }
+            answer.to_string()
+        }),
         "site" => {
             let mut request = input.clone();
             if let Some(form) = input.get("form") {
