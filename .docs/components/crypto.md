@@ -168,6 +168,7 @@ browser holds and the SHA-256 the store keeps it under, where a session
 stands against its idle and absolute limits, and the check that a
 request which changes something came from the application's own pages,
 by its `Sec-Fetch-Site` and `Origin` and else its form's token.
+
 `lunarlight-moth-auth`'s `Sessions` and `Csrf` keep and guard sessions
 through it.
 
