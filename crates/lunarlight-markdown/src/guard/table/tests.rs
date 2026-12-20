@@ -135,6 +135,10 @@ fn a_line_that_opens_no_container_is_read() {
     // A blank line within a fence closes none of it.
     read("```\n\na\n-|\n- <");
     read("> > a\n> > -|\n> > <");
+    // Where the delimiter row starts past what the `>`s take, what holds
+    // the table is not told, and a line with no marker still opens nothing.
+    read("a\n  -|\n<");
+    read("a\n -|\nb\n<");
 }
 
 #[test]
