@@ -6,15 +6,22 @@
 mod worker {
     use lunarlight_files_r2::{R2Files, R2Objects};
     use lunarlight_testkit::conformance::files_conformance;
-    use lunarlight_testkit::hosted::said;
+    use lunarlight_testkit::hosted::{kind_alone, said};
     use wasm_bindgen::prelude::*;
 
-    /// Runs the suite over `bucket` twice, and answers what failed.
+    /// Runs the suite over `bucket` twice, and answers what failed, and
+    /// whether the bucket shows more of itself than its kind.
     #[wasm_bindgen]
     pub async fn conformance(bucket: JsValue) -> String {
-        let files = R2Files::new(R2Objects::new(bucket));
+        let objects = R2Objects::new(bucket);
+        let shown = kind_alone(&objects, "R2Objects");
+        let files = R2Files::new(objects);
         let first = files_conformance().run(&files).await;
         let again = files_conformance().run(&files).await;
-        said([first, again])
+        said([
+            first.map_err(|failed| failed.to_string()),
+            again.map_err(|failed| failed.to_string()),
+            shown,
+        ])
     }
 }
