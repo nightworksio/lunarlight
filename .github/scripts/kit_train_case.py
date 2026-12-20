@@ -106,7 +106,9 @@ def pushes(runs: dict[str, str]) -> dict:
 def outputs(root: pathlib.Path) -> dict[str, str]:
     """What a step wrote to GITHUB_OUTPUT in the test's directory `root`."""
     path = root / "outputs"
-    return dict(line.split("=", 1) for line in path.read_text().splitlines()) if path.exists() else {}
+    if not path.exists():
+        return {}
+    return {key: value for key, value in (line.split("=", 1) for line in path.read_text().splitlines())}
 
 
 def api_calls(log: pathlib.Path) -> list[dict]:
