@@ -1,0 +1,61 @@
+//! `vectors/session/`, through the surface's `session` module: every
+//! cookie's id and form token handed as a secret beside the request, as a
+//! binding hands them.
+
+#![cfg(feature = "session")]
+
+use crate::surface::secret::Secret;
+use crate::surface::session::{check, draw, key, standing};
+use lunarlight_testkit::vectors::{self, Vector};
+use serde_json::{Value, json};
+
+/// The directory of the vectors, read whole when the test runs.
+const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/session");
+
+/// A secret `value`, and its place among those a call is handed.
+fn lend(value: &str, secrets: &mut Vec<Secret>) -> Value {
+    secrets.push(Secret::new(value.as_bytes(), None));
+    json!({ "secret": secrets.len() - 1 })
+}
+
+fn answer(case: &str, input: &Value) -> Value {
+    let mut secrets = Vec::new();
+    let answer = match case.split('/').next().unwrap() {
+        "id" => draw(&vectors::unhex(input["drawn"].as_str().unwrap()).unwrap()),
+        "key" => {
+            let request = match input.get("presented") {
+                Some(presented) => {
+                    json!({ "presented": lend(presented.as_str().unwrap(), &mut secrets) })
+                }
+                None => json!({ "written": input["written"] }),
+            };
+            key(&request.to_string(), &secrets.iter().collect::<Vec<_>>())
+        }
+        "standing" => standing(&input.to_string()),
+        "site" => {
+            let mut request = input.clone();
+            if let Some(form) = input.get("form") {
+                let expected = lend(form["expected"].as_str().unwrap(), &mut secrets);
+                let presented = match form["presented"].as_str() {
+                    Some(presented) => lend(presented, &mut secrets),
+                    None => Value::Null,
+                };
+                request["form"] = json!({ "expected": expected, "presented": presented });
+            }
+            check(&request.to_string(), &secrets.iter().collect::<Vec<_>>())
+        }
+        other => panic!("{other} is no kind of case of session"),
+    };
+    match answer {
+        Ok(written) => json!({ "ok": serde_json::from_str::<Value>(&written).unwrap() }),
+        Err(failure) => json!({ "error": failure.kind }),
+    }
+}
+
+#[test]
+fn every_vector_is_answered_as_it_expects() {
+    vectors::answer_vectors(VECTORS, "session", |vector: Vector| {
+        (vector.expect, answer(&vector.case, &vector.input))
+    })
+    .unwrap();
+}

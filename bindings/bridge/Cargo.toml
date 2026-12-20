@@ -30,7 +30,7 @@ default = [
 ]
 base = ["secret"]
 edges = ["egress"]
-engines = ["messageformat", "redact", "statement", "webhook"]
+engines = ["messageformat", "redact", "session", "statement", "token", "webauthn", "webhook"]
 proof = ["cassette", "doctor"]
 values = ["locale", "problem", "trace"]
 cassette = [
@@ -76,12 +76,33 @@ redact = [
   "dep:lunarlight-secret",
 ]
 problem = ["dep:lunarlight-problem"]
+# A session's id drawn from the random bytes a host hands, its key, its
+# standing against its limits, and the check that a request came from the
+# application's own pages, a form's token a secret handle.
+session = ["secret", "dep:lunarlight-rand", "dep:lunarlight-session"]
 secret = [
   # When a secret expires, which a host hands as a date's milliseconds.
   "dep:jiff",
   "dep:lunarlight-secret",
 ]
 statement = ["dep:lunarlight-statement"]
+# A token minted and read, its hash, and one-time codes minted and held,
+# every key, token and code a secret handle.
+token = [
+  "secret",
+  # The instant a token is minted or read at, as the host tells it.
+  "dep:jiff",
+  "dep:lunarlight-clock",
+  # The keys, read as JWKs, and what every signature is made and checked
+  # with: the pure implementation, which answers at once.
+  "dep:lunarlight-crypto",
+  "dep:lunarlight-crypto-rustcrypto",
+  # The future a signer keeps, polled once.
+  "dep:lunarlight-port",
+  # The random bytes a host hands, from which a nonce and a code are drawn.
+  "dep:lunarlight-rand",
+  "dep:lunarlight-token",
+]
 # Every text a span, a metric or a record is told passes through a
 # redactor, as `redact` makes one; the collector's address and its headers
 # are secret handles.
@@ -94,6 +115,21 @@ trace = [
   "dep:lunarlight-rand",
   "dep:lunarlight-trace",
   "lunarlight-redact/trace",
+]
+# A passkey's registration and authentication begun and finished, with the
+# challenge drawn from the random bytes a host hands and every signature
+# checked by the pure implementation, which answers at once.
+webauthn = [
+  "dep:jiff",
+  "dep:lunarlight-clock",
+  "dep:lunarlight-crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto/ecdsa",
+  # RSA over SHA-1, which a TPM's attestation certificates are still signed
+  # with.
+  "lunarlight-crypto-rustcrypto/sha1",
+  "dep:lunarlight-port",
+  "dep:lunarlight-rand",
+  "dep:lunarlight-webauthn",
 ]
 webhook = [
   # A key, a token and what a token is checked against are secret handles.
@@ -157,9 +193,12 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
+lunarlight-session = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }
+lunarlight-token = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
+lunarlight-webauthn = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"] }
 # A value is read as deep as a package hands one over, which is deeper than

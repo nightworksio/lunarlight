@@ -50,12 +50,21 @@
 //!   crosses into the bridge: an operation's JSON names each it is handed
 //!   by its place, so no credential crosses as text, whether it is a key,
 //!   a token, a value a redactor knows or a header that carries one;
+//! - `session`: a session's id drawn from random bytes the host hands, its
+//!   key, where it stands against its idle and absolute limits, and the
+//!   check that a request which changes something came from the
+//!   application's own pages;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
+//! - `token`: a short signed token minted and read under a ring of keys,
+//!   its hash, and one-time codes minted and held to their kept form;
 //! - `trace`: a span's context read from a request and carried on, and a
 //!   tracer, a meter and a logger that keep what they are told, each text
 //!   through a redactor, until the host sends it to its collector as OTLP,
 //!   with a meter's metrics written as Prometheus' text beside;
+//! - `webauthn`: a passkey's registration and authentication, each begun
+//!   with a challenge drawn from random bytes the host hands and finished
+//!   against the ceremony it began;
 //! - `webhook`: verifying a delivery or a pushed token, and accepting either
 //!   once;
 //! - `webhook-id-token`: `webhook`, and checking an ID token against the
@@ -170,6 +179,8 @@ pub mod doctor;
 #[cfg(feature = "egress")]
 pub mod egress;
 mod failure;
+#[cfg(any(feature = "session", feature = "token", feature = "webauthn"))]
+mod handed;
 #[cfg(feature = "locale")]
 pub mod locale;
 #[cfg(feature = "messageformat")]
@@ -180,6 +191,8 @@ pub mod problem;
 pub mod redact;
 #[cfg(feature = "secret")]
 pub mod secret;
+#[cfg(feature = "session")]
+pub mod session;
 #[cfg(feature = "statement")]
 pub mod statement;
 #[cfg(any(
@@ -189,8 +202,12 @@ pub mod statement;
     feature = "webhook"
 ))]
 mod task;
+#[cfg(feature = "token")]
+pub mod token;
 #[cfg(feature = "trace")]
 pub mod trace;
+#[cfg(feature = "webauthn")]
+pub mod webauthn;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 
@@ -236,10 +253,16 @@ const CARRIED: &[&str] = &[
     "redact",
     #[cfg(feature = "secret")]
     "secret",
+    #[cfg(feature = "session")]
+    "session",
     #[cfg(feature = "statement")]
     "statement",
+    #[cfg(feature = "token")]
+    "token",
     #[cfg(feature = "trace")]
     "trace",
+    #[cfg(feature = "webauthn")]
+    "webauthn",
     #[cfg(feature = "webhook")]
     "webhook",
     #[cfg(feature = "webhook-id-token")]
@@ -296,8 +319,11 @@ mod tests {
             (cfg!(feature = "problem"), "problem"),
             (cfg!(feature = "redact"), "redact"),
             (cfg!(feature = "secret"), "secret"),
+            (cfg!(feature = "session"), "session"),
             (cfg!(feature = "statement"), "statement"),
+            (cfg!(feature = "token"), "token"),
             (cfg!(feature = "trace"), "trace"),
+            (cfg!(feature = "webauthn"), "webauthn"),
             (cfg!(feature = "webhook"), "webhook"),
             (cfg!(feature = "webhook-id-token"), "webhook-id-token"),
             (cfg!(feature = "webhook-sign"), "webhook-sign"),

@@ -1,0 +1,105 @@
+use serde_json::Value;
+
+use super::*;
+
+const SHARED: &str = r#"{"kty":"oct","k":"g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"}"#;
+
+fn answered(written: &str) -> Value {
+    serde_json::from_str(written).unwrap()
+}
+
+#[test]
+fn a_token_minted_is_read_back_and_its_hash_holds_it() {
+    let key = Secret::new(SHARED.as_bytes(), None);
+    let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "subject": "ada", "now": 1800000000500 }"#;
+    let minted = answered(&mint(request, &[7; 16], &[&key]).unwrap());
+    assert_eq!(minted["issued"], 1_800_000_000);
+    assert_eq!(minted["expires"], 1_800_000_060);
+    let token = Secret::new(minted["token"].as_str().unwrap().as_bytes(), None);
+    let request = r#"{ "keys": [{ "id": "k1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": 1800000001000, "token": { "secret": 1 } }"#;
+    let claims = answered(&read_token(request, &[&key, &token]).unwrap());
+    assert_eq!(claims["subject"], "ada");
+    assert_eq!(claims["hash"], minted["hash"]);
+    let holds = format!(
+        r#"{{ "token": {{ "secret": 0 }}, "written": {} }}"#,
+        minted["hash"]
+    );
+    assert_eq!(answered(&hash(&holds, &[&token]).unwrap()), true);
+    assert_eq!(mint(request, &[], &[&key]).unwrap_err().kind, "request");
+}
+
+#[test]
+fn a_key_of_another_kind_or_no_jwk_is_the_callers_mistake() {
+    let not = Secret::new(b"not json", None);
+    let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 0 }"#;
+    assert_eq!(
+        mint(request, &[0; 16], &[&not]).unwrap_err().kind,
+        "request"
+    );
+    assert_eq!(mint(request, &[0; 16], &[]).unwrap_err().kind, "request");
+    let far = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 9223372036854775807 }"#;
+    let key = Secret::new(SHARED.as_bytes(), None);
+    assert_eq!(mint(far, &[0; 16], &[&key]).unwrap_err().kind, "request");
+    let codes = r#"{ "key": { "secret": 0 }, "purpose": "sign-in", "subject": "ada" }"#;
+    assert_eq!(code_kept(codes, &[&key]).unwrap_err().kind, "request");
+    assert_eq!(code_holds(codes, &[&key]).unwrap_err().kind, "request");
+}
+
+#[test]
+fn a_code_minted_holds_for_its_purpose_and_subject() {
+    let key = Secret::new(SHARED.as_bytes(), None);
+    let request = r#"{ "key": { "secret": 0 }, "purpose": "sign-in", "subject": "ada" }"#;
+    let minted = answered(&code_mint(request, &[0, 0, 0, 0, 0, 0, 0, 42], &[&key]).unwrap());
+    assert_eq!(minted["code"], "000042");
+    let code = Secret::new(b"000042", None);
+    let holds = format!(
+        r#"{{ "key": {{ "secret": 0 }}, "purpose": "sign-in", "subject": "ada", "kept": {}, "presented": {{ "secret": 1 }} }}"#,
+        minted["kept"]
+    );
+    assert_eq!(answered(&code_holds(&holds, &[&key, &code]).unwrap()), true);
+    assert_eq!(
+        code_mint(request, &[], &[&key]).unwrap_err().kind,
+        "unrandom"
+    );
+}
+
+/// The PEM of RFC 8032's first key, as PKCS#8, from crypto's fixtures.
+const PEM: &str = concat!(
+    "-----BEGIN PRIVATE KEY-----\n",
+    include_str!("../../../../crates/lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64"),
+    "-----END PRIVATE KEY-----\n",
+);
+
+/// Its public half, as RFC 8037 writes it.
+const PUBLIC: &str =
+    r#"{"kty":"OKP","crv":"Ed25519","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}"#;
+
+#[test]
+fn a_token_signed_under_the_pem_of_a_private_key_is_read_under_its_public_half() {
+    let pem = Secret::new(PEM.as_bytes(), None);
+    let request = r#"{ "signing": { "id": "e1", "pem": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 1800000000000 }"#;
+    let minted = answered(&mint(request, &[1; 16], &[&pem]).unwrap());
+    let public = Secret::new(PUBLIC.as_bytes(), None);
+    let token = Secret::new(minted["token"].as_str().unwrap().as_bytes(), None);
+    let request = r#"{ "keys": [{ "id": "e1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": 1800000000000, "token": { "secret": 1 } }"#;
+    let claims = answered(&read_token(request, &[&public, &token]).unwrap());
+    assert_eq!(claims["key_id"], "e1");
+    let not = Secret::new(b"no PEM", None);
+    let signing = r#"{ "signing": { "id": "e1", "pem": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 0 }"#;
+    assert_eq!(
+        mint(signing, &[1; 16], &[&not]).unwrap_err().kind,
+        "request"
+    );
+    let nothing = r#"{ "signing": { "id": "e1" }, "purpose": "invite", "lasts": 60, "now": 0 }"#;
+    assert_eq!(mint(nothing, &[1; 16], &[]).unwrap_err().kind, "request");
+    let unread = r#"{ "keys": [{ "id": "e1", "pem": { "secret": 0 } }], "purpose": "invite", "now": 0, "token": { "secret": 1 } }"#;
+    assert_eq!(
+        read_token(unread, &[&pem, &token]).unwrap_err().kind,
+        "request"
+    );
+    let public_signs = r#"{ "signing": { "id": "e1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 0 }"#;
+    assert_eq!(
+        mint(public_signs, &[1; 16], &[&public]).unwrap_err().kind,
+        "request"
+    );
+}

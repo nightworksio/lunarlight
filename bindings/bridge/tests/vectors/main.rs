@@ -27,8 +27,11 @@
         feature = "messageformat",
         feature = "problem",
         feature = "redact",
+        feature = "session",
         feature = "statement",
+        feature = "token",
         feature = "trace",
+        feature = "webauthn",
         feature = "webhook"
     )
 ))]
@@ -51,8 +54,14 @@ mod problem;
 #[cfg(test)]
 mod redact;
 #[cfg(test)]
+mod session;
+#[cfg(test)]
 mod statement;
 #[cfg(test)]
+mod token;
+#[cfg(test)]
 mod trace;
+#[cfg(test)]
+mod webauthn;
 #[cfg(test)]
 mod webhook;

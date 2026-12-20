@@ -42,6 +42,8 @@ use serde::Deserialize;
     feature = "doctor",
     feature = "egress",
     feature = "redact",
+    feature = "session",
+    feature = "token",
     feature = "webhook"
 ))]
 use crate::failure::Failure;
@@ -129,6 +131,8 @@ impl Secret {
         feature = "doctor",
         feature = "egress",
         feature = "redact",
+        feature = "session",
+        feature = "token",
         feature = "webhook"
     ))]
     pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, Failure> {
@@ -262,6 +266,8 @@ pub(crate) fn text(
     feature = "doctor",
     feature = "egress",
     feature = "redact",
+    feature = "session",
+    feature = "token",
     feature = "webhook"
 ))]
 pub(crate) fn handed<'a>(secrets: &[&'a Secret], place: usize) -> Result<&'a Secret, Failure> {
@@ -284,6 +290,8 @@ pub(crate) fn handed<'a>(secrets: &[&'a Secret], place: usize) -> Result<&'a Sec
     feature = "doctor",
     feature = "egress",
     feature = "redact",
+    feature = "session",
+    feature = "token",
     feature = "webhook"
 ))]
 pub(crate) fn whole(

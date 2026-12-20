@@ -54,6 +54,18 @@ impl Failure {
         }
     }
 
+    /// The failure an engine's `error` is: its kind, and what it says.
+    #[cfg(any(
+        feature = "session",
+        feature = "token",
+        feature = "webauthn",
+        feature = "webhook-sign"
+    ))]
+    #[must_use]
+    pub(crate) fn of(error: &impl Kinded) -> Self {
+        Self::new(Kinded::kind(error), error)
+    }
+
     /// A request that is not JSON of the shape the function reads. The
     /// message says where, and quotes nothing of what was given, since that
     /// may hold a secret.
@@ -92,6 +104,19 @@ impl fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
+/// An engine's error, which names its kind as every language does, and
+/// says the rest in words that quote no secret.
+#[cfg(any(
+    feature = "session",
+    feature = "token",
+    feature = "webauthn",
+    feature = "webhook-sign"
+))]
+pub(crate) trait Kinded: fmt::Display {
+    /// The name of its kind.
+    fn kind(&self) -> &'static str;
+}
+
 /// The request `json` holds, read as `T`.
 #[cfg(any(
     feature = "cassette",
@@ -101,7 +126,10 @@ impl std::error::Error for Failure {}
     feature = "messageformat",
     feature = "problem",
     feature = "redact",
+    feature = "session",
     feature = "statement",
+    feature = "token",
+    feature = "webauthn",
     feature = "webhook"
 ))]
 pub(crate) fn read<'a, T: serde::Deserialize<'a>>(json: &'a str) -> Result<T, Failure> {
@@ -145,7 +173,12 @@ pub(crate) fn tag(error: &lunarlight_locale::TagError) -> Failure {
 ///
 /// The refusal the future answers, as `refused` tells it, or a [`Failure`]
 /// of kind `unanswered`, where the future waits.
-#[cfg(any(feature = "cassette", feature = "webhook"))]
+#[cfg(any(
+    feature = "cassette",
+    feature = "token",
+    feature = "webauthn",
+    feature = "webhook"
+))]
 pub(crate) fn at_once<T, E>(
     future: impl std::future::Future<Output = Result<T, E>>,
     refused: impl FnOnce(E) -> Failure,
@@ -169,7 +202,12 @@ pub(crate) fn written(value: &impl serde::Serialize) -> String {
 mod tests {
     use super::*;
 
-    #[cfg(any(feature = "cassette", feature = "webhook"))]
+    #[cfg(any(
+        feature = "cassette",
+        feature = "token",
+        feature = "webauthn",
+        feature = "webhook"
+    ))]
     #[test]
     fn a_future_that_waits_is_a_failure_of_its_own() {
         let told = |kind: &'static str| Failure::new(kind, "refused");

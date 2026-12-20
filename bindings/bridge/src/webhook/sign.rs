@@ -22,7 +22,7 @@ use lunarlight_webhook::{Key, Outgoing, SendingKey, Sent, Unsigned, sign as sign
 use serde::Deserialize;
 
 use super::{Own, at_once, chosen};
-use crate::failure::{Failure, read, written};
+use crate::failure::{Failure, Kinded, read, written};
 use crate::secret::{Secret, whole};
 
 /// A delivery to sign, as JSON describes it.
@@ -128,9 +128,15 @@ pub fn refused_to_sign(kind: &str) -> Result<Failure, Failure> {
     Ok(unsigned(refused))
 }
 
+impl Kinded for Unsigned {
+    fn kind(&self) -> &'static str {
+        Unsigned::kind(*self)
+    }
+}
+
 /// A refusal to sign, as the host is told it. Its message names no key.
 fn unsigned(unsigned: Unsigned) -> Failure {
-    Failure::new(unsigned.kind(), unsigned)
+    Failure::of(&unsigned)
 }
 
 /// The source of random bytes of a signer that draws none: an Ed25519
