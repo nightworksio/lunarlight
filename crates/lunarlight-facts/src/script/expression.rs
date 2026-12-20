@@ -79,7 +79,6 @@ impl<'arena> Reader<'_, '_> {
         }
         Some(match expression {
             Expression::AwaitExpression(wait) => (&wait.argument, place, Rest::Nothing),
-            Expression::UnaryExpression(unary) => (&unary.argument, ANYWHERE, Rest::Nothing),
             Expression::BinaryExpression(binary) => {
                 let place = operand(binary, place);
                 (&binary.left, place, Rest::Part(&binary.right, place))

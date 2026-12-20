@@ -96,8 +96,8 @@ fn parts(source: &str, bytes: &Range<usize>) -> Vec<Range<usize>> {
         }
         at = at.saturating_add(line.len());
     }
-    if at > start {
-        parts.push(start..at);
-    }
+    // The last part runs to the end. Of an empty text it is empty, which
+    // reads as nothing.
+    parts.push(start..at);
     parts
 }
