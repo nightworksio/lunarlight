@@ -1,5 +1,6 @@
 //! The lines of a text, indexed once and asked many times.
 
+use std::cmp::Ordering;
 use std::fmt;
 
 use crate::error::Error;
@@ -225,13 +226,13 @@ impl<'text> Lines<'text> {
         let mut character = from;
         for at in from..=last {
             if unit.names(self.text, at) {
-                if counted == target {
-                    return Some(Ok(at));
+                match counted.cmp(&target) {
+                    Ordering::Equal => return Some(Ok(at)),
+                    Ordering::Greater => {
+                        return Some(Err(Error::InsideCharacter { start: character }));
+                    }
+                    Ordering::Less => character = at,
                 }
-                if counted > target {
-                    return Some(Err(Error::InsideCharacter { start: character }));
-                }
-                character = at;
             }
             let weight = bytes.get(at).map_or(0, |byte| unit.weight(*byte));
             counted = counted.saturating_add(weight);
