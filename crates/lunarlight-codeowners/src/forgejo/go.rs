@@ -379,7 +379,6 @@ impl Parser<'_> {
             return Ok(());
         }
         match self.get(from.saturating_add(1)) {
-            Some('C') => Err("invalid escape sequence: `\\C`".to_owned()),
             Some('Q') => {
                 self.quote(after);
                 Ok(())

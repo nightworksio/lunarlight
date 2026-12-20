@@ -106,12 +106,13 @@ fn path(characters: &[char]) -> Option<usize> {
         }
         at = after.saturating_add(1);
     }
-    // The parts before the last that stand whole, as each must, being
-    // followed by its `/`.
+    // The parts that stand whole, as each before the last must, being
+    // followed by its `/`. The last is no parent, and the bound below
+    // leaves it out.
     let whole = parts
         .iter()
         .take(MOST_PARENTS)
-        .take_while(|&&(from, run)| parts.len() > 1 && part(characters, from, run) == Some(run))
+        .take_while(|&&(from, run)| part(characters, from, run) == Some(run))
         .count();
     (0..=whole.min(parts.len().saturating_sub(1)))
         .rev()
@@ -201,20 +202,15 @@ fn role(characters: &[char]) -> Option<usize> {
 fn emails(characters: &[char]) -> Vec<String> {
     let mut emails = Vec::new();
     let mut from = 0;
-    while from < characters.len() {
-        match email(characters, from) {
-            Some((start, end)) => {
-                emails.push(
-                    characters
-                        .get(start..end)
-                        .unwrap_or_default()
-                        .iter()
-                        .collect(),
-                );
-                from = end;
-            }
-            None => break,
-        }
+    while let Some((start, end)) = email(characters, from) {
+        emails.push(
+            characters
+                .get(start..end)
+                .unwrap_or_default()
+                .iter()
+                .collect(),
+        );
+        from = end;
     }
     emails
 }
