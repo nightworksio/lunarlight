@@ -74,6 +74,17 @@ mod tests {
     }
 
     #[test]
+    fn a_recorder_shows_what_it_wraps_and_nothing_it_recorded() {
+        let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(KEY));
+        let recorder = Recorder::new(&http, clock());
+        assert!(answered(recorder.send(asking())).unwrap().is_ok());
+        let shown = format!("{recorder:?}");
+        assert_eq!(shown, format!("Recorder {{ inner: {http:?}, .. }}"));
+        assert!(!shown.contains(KEY), "{shown}");
+        assert_eq!(http.finish(), Ok(()));
+    }
+
+    #[test]
     fn a_name_and_a_time_are_written_where_that_was_asked_for() {
         let clock = clock();
         let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(""));
