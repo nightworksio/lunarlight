@@ -79,7 +79,7 @@ class Main(unittest.TestCase):
     def run_main(self, *argv: str) -> tuple[int, str]:
         output = self.root / "output"
         output.unlink(missing_ok=True)
-        with unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}), \
+        with unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}), contextlib.chdir(self.root), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             code = shards.main(list(argv))
         return code, output.read_text() if output.is_file() else ""
@@ -108,6 +108,24 @@ class Main(unittest.TestCase):
         (self.root / "selected.txt").write_text("a:1:1: x\n")
         with unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": "none"}):
             self.assertEqual(self.run_main(str(self.root / "selected.txt"), str(self.root / "out")), (2, ""))
+
+    def test_the_list_and_the_shards_are_below_the_working_directory_alone(self):
+        (self.root / "plan").mkdir()
+        (self.root / "plan/selected.txt").write_text("a:1:1: x\n")
+        (self.root / "here").mkdir()
+        (self.root / "here/linked").symlink_to(self.root / "plan", target_is_directory=True)
+        for listed, out in [("../plan/selected.txt", "out"), (str(self.root / "plan/selected.txt"), "out"),
+                            ("linked/selected.txt", "out"), ("selected.txt", "../out"), ("selected.txt", "linked")]:
+            with self.subTest(listed=listed, out=out):
+                (self.root / "here/selected.txt").write_text("a:1:1: x\n")
+                with contextlib.chdir(self.root / "here"), contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(io.StringIO()) as said:
+                    self.assertEqual(shards.main([listed, out]), 2)
+                self.assertIn("is not below the working directory", said.getvalue())
+        self.assertFalse((self.root / "out").exists())
+        self.assertFalse((self.root / "plan/shard-0.txt").exists())
+        self.assertEqual(self.run_main("plan/selected.txt", "plan"), (0, "shards=[0]\n"))
+        self.assertEqual((self.root / "plan/shard-0.txt").read_text(), "a:1:1: x\n")
 
     def test_a_shard_s_command_is_handed_its_own_names_alone(self):
         count = shards.PER_SHARD + 1
@@ -138,7 +156,8 @@ class Workflows(unittest.TestCase):
         kit = (ROOT / ".github/workflows/kit-rust.yml").read_text()
         self.assertIn("shard: ${{ fromJSON(needs.bases.outputs.shards) }}", kit)
         # It deals the mutants the ledger took, not every one the change brings.
-        self.assertIn('python3 "${KIT}/.github/scripts/shards.py" "${plan}/selected.txt" "$plan"', kit)
+        self.assertIn('(cd "$RUNNER_TEMP" && python3 "${KIT}/.github/scripts/shards.py" '
+                      'mutants-selection/selected.txt mutants-selection)', kit)
         # The gate lists its mutants as mutants.sh takes them.
         ci = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("      mutants-list: .github/scripts/mutants.sh --list\n", ci)

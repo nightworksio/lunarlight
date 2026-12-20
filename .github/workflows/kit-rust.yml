@@ -358,7 +358,8 @@ jobs:
             EVENT=everything BASE="" bash -euo pipefail -c "$LIST" > "${RUNNER_TEMP}/every.txt"
           fi
           python3 "${KIT}/.github/scripts/kit-ledger.py" plan "${RUNNER_TEMP}/ledger" "${RUNNER_TEMP}/own.txt" "${RUNNER_TEMP}/every.txt" "$plan"
-          python3 "${KIT}/.github/scripts/shards.py" "${plan}/selected.txt" "$plan"
+          # shards.py reads and writes below the directory it runs in.
+          (cd "$RUNNER_TEMP" && python3 "${KIT}/.github/scripts/shards.py" mutants-selection/selected.txt mutants-selection)
       - if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

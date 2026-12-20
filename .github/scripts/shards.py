@@ -20,7 +20,10 @@ time. Each shard is handed its own names alone because cargo-mutants
 compiles every `--re` pattern it is given into one expression, which it
 cannot compile past a size: 960 names compile, and 2400 do not.
 
-It exits 2 when it is given what it cannot read."""
+<list> and <out> are below the working directory, where the bases job
+keeps its plan: a path that leads out of it, by `..`, a symlink or from the
+root, is refused, so the script reads and writes nothing it was not run
+beside. It exits 2 when it is given what it cannot read."""
 import json
 import os
 import pathlib
@@ -59,12 +62,22 @@ def deal(listed: list[str]) -> list[list[str]]:
     return [listed[index::count] for index in range(count)]
 
 
+def below_here(given: str) -> pathlib.Path:
+    """`given` as the path it names below the working directory, its
+    symlinks followed, or ValueError where that is not below it."""
+    here = os.path.realpath(os.getcwd())
+    found = os.path.realpath(os.path.join(here, given))
+    if os.path.commonpath([here, found]) != here:
+        raise ValueError(f"{given} is not below the working directory {here}")
+    return pathlib.Path(found)
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__.split("\n\n")[0], file=sys.stderr)
         return 2
-    listed, out = (pathlib.Path(argument) for argument in argv)
     try:
+        listed, out = (below_here(argument) for argument in argv)
         dealt = deal([line for line in listed.read_text().splitlines() if line.strip()])
         out.mkdir(parents=True, exist_ok=True)
         for index, own in enumerate(dealt):
