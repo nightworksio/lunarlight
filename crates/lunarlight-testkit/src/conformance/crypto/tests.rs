@@ -59,7 +59,8 @@ enum Flaw {
     BoxesLonger,
     /// It opens a box under whatever key it is asked.
     BoxOpensForAnyKey,
-    /// It opens a box too short to be one as nothing.
+    /// It opens a box too short to be one as nothing, where the box is not
+    /// empty: it asks a box for bytes, not for the seal's length.
     BoxOpensTheCut,
     /// It opens a box with a byte after its value.
     BoxOpensLonger,
@@ -94,6 +95,9 @@ enum Flaw {
     TooLongAsUnsealable,
     /// It opens a push message too short to be one as nothing.
     PushOpensTheCut,
+    /// It reads a push message's key id at the length of a public half,
+    /// whatever length its header says.
+    PushReadsAnyKeyIdLength,
     /// It codes with the salt it coded with before.
     CodesAlike,
     /// It codes in records it cannot write as the fewest it can.
@@ -285,7 +289,7 @@ impl BoxSealer for Flawed {
         key: &BoxPrivateKey,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        if self.is(Flaw::BoxOpensTheCut) && sealed.len() < BOX_SEAL_BYTES {
+        if self.is(Flaw::BoxOpensTheCut) && !sealed.is_empty() && sealed.len() < BOX_SEAL_BYTES {
             return Ok(Secret::new(vec![]));
         }
         if self.is(Flaw::BoxOpensForAnyKey) {
@@ -407,6 +411,11 @@ impl PushSealer for Flawed {
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
         if self.is(Flaw::PushOpensTheCut) && sealed.is_empty() {
             return Ok(Secret::new(vec![]));
+        }
+        if self.is(Flaw::PushReadsAnyKeyIdLength) && sealed.len() > SALT_LENGTH + 4 {
+            let mut read = sealed.to_vec();
+            read[SALT_LENGTH + 4] = u8::try_from(AGREEMENT_PUBLIC_LENGTH).unwrap();
+            return self.0.open_push(key, auth, &read).await;
         }
         if self.is(Flaw::PushOpensForAnyBrowser) {
             let receiver = agreement_key("RECEIVER", RECEIVER).unwrap();
@@ -681,6 +690,10 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
     ),
     (
         Flaw::PushOpensTheCut,
+        &["a changed or cut push message does not open"],
+    ),
+    (
+        Flaw::PushReadsAnyKeyIdLength,
         &["a changed or cut push message does not open"],
     ),
     (

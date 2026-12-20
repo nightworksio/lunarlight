@@ -218,6 +218,9 @@ fn the_fake_passes_again_and_again_and_keeps_what_else_it_holds() {
     let files = FakeFiles::new();
     let notes = Below::new("notes").unwrap();
     finished(files.write(&notes, b"kept".to_vec(), Kept::OWNER)).unwrap();
+    // A file a run before left where a case asks for none is taken away.
+    let left = super::path("absent", "absent").unwrap();
+    finished(files.write(&left, b"left".to_vec(), Kept::OWNER)).unwrap();
     for _ in 0..2 {
         assert_eq!(finished(files_conformance().run(&files)), Ok(()));
     }

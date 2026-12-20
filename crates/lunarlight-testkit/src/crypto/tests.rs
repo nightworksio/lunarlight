@@ -173,6 +173,9 @@ fn the_public_half_is_a_stand_in_of_the_right_shape() {
     };
     assert_eq!(modulus.len(), 256);
     assert!(modulus.first().is_some_and(|first| *first >= 0x80));
+    // The stand-in is the same in every run: the bytes of the mix, the
+    // first with its top bit set and the rest of its bits kept.
+    assert_eq!(modulus[..4], [0x87, 0xfb, 0x37, 0x9b]);
     assert_eq!(exponent, [1, 0, 1]);
     assert_eq!(rsa.bits(), 2048);
 }
