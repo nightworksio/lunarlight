@@ -1,0 +1,39 @@
+# @nightworksio/lunarlight-auth
+
+Sign-in, whole, in one package: passkeys, short signed tokens and one-time
+codes, sessions and the cross-site check, and the signing and checking of a
+request, each answered by Lunarlight's wasm module built with `auth`
+(ADR-0015). It holds the module and its glue, the packages of sign-in and
+everything they depend on, bundled, and their declarations, so it needs no
+Rust, no checkout of Lunarlight and no other package.
+
+```ts
+import { requireModule, session, token, webauthn, webhook } from '@nightworksio/lunarlight-auth';
+
+await requireModule(); // once, before the first request is answered
+
+const id = session.SessionId.draw();
+const codes = token.Codes.of(key);
+const party = webauthn.RelyingParty.of({ id: 'example.org', name: 'Example', origins: ['https://example.org'] });
+```
+
+- `session`, `token`, `webauthn` and `webhook` are the packages
+  `@nightworksio/lunarlight-session`, `-token`, `-webauthn` and `-webhook`,
+  each whole, under its own name. Their READMEs say what each does.
+  `bytes`, `clock`, `crypto` and `secret` are the packages the values they
+  take are made of: random bytes, a clock, a key and a secret.
+- `requireModule()` starts the module that ships beside the package and
+  requires it of every one of them: from then on none answers with its own
+  code, for as long as it is loaded, and a call that finds no module in use
+  throws a `ModuleRequired`. It rejects with one where a package refuses
+  the module. Later calls answer the first.
+- In Node, 22 or later, the module is read from beside the package. In
+  Cloudflare Workers the package's `workerd` entry imports it as a
+  `WebAssembly.Module`, which the Worker's bundler uploads beside the
+  script.
+- `whyNot()` says, for each package that answers with its own code, why it
+  has no module, and nothing where every one has one.
+
+`SHA256SUMS` holds the SHA-256 of every file the package ships, as
+`sha256sum -c` reads it. `bindings/wasm/auth.sh` builds the package, and
+with `--commit <tag>` commits it, alone, as a commit of its own and tags it.

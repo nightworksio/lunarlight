@@ -1,0 +1,58 @@
+/**
+ * A browser's answer to a registration: the passkey's id, the client data, the attestation object,
+ * and what the browser said of the passkey beside them, which only its JSON says.
+ */
+export declare class RegistrationResponse {
+    #private;
+    /** The passkey's id. */
+    readonly id: Uint8Array<ArrayBuffer>;
+    /** @internal */
+    readonly clientData: Uint8Array<ArrayBuffer>;
+    /** @internal */
+    readonly attestationObject: Uint8Array<ArrayBuffer>;
+    /**
+     * The response of a passkey whose id is `id`, with this client data and attestation object, and
+     * nothing said beside them.
+     */
+    constructor(id: Uint8Array, clientData: Uint8Array, attestationObject: Uint8Array);
+    /** The transports the browser said the passkey can be reached over, each read as one. @internal */
+    transports(): readonly string[];
+    /** Whether the browser said the passkey can be found with no id named, where it said. @internal */
+    discoverable(): boolean | undefined;
+    /**
+     * The response a browser's `PublicKeyCredential.toJSON()` writes for a registration. Of what it
+     * says beside the passkey, the transports written as a transport's name is are kept, none twice
+     * and at most {@link MOST_TRANSPORTS}, and whether the passkey can be found with no id named,
+     * from the `credProps` extension; every other member is passed over. It throws a
+     * `WebAuthnError` of `response` where the JSON is longer than {@link MOST_RESPONSE_BYTES} or is
+     * not such a response.
+     */
+    static fromJson(json: string | Uint8Array): RegistrationResponse;
+}
+/**
+ * A browser's answer to an authentication: the passkey's id, the client data, the authenticator
+ * data, the signature over both, and the user's handle where the authenticator gave it.
+ */
+export declare class AuthenticationResponse {
+    /** The passkey's id, which its record is looked up by. */
+    readonly id: Uint8Array<ArrayBuffer>;
+    /** @internal */
+    readonly clientData: Uint8Array<ArrayBuffer>;
+    /** @internal */
+    readonly authenticatorData: Uint8Array<ArrayBuffer>;
+    /** @internal */
+    readonly signature: Uint8Array<ArrayBuffer>;
+    /**
+     * The handle of the user the passkey says it belongs to, where it says, which a sign-in that
+     * named no passkey looks the user up by. An empty one is none.
+     */
+    readonly userHandle: Uint8Array<ArrayBuffer> | undefined;
+    /** The response of a passkey whose id is `id`, with these parts, and a user handle where one was given. */
+    constructor(id: Uint8Array, clientData: Uint8Array, authenticatorData: Uint8Array, signature: Uint8Array, userHandle?: Uint8Array);
+    /**
+     * The response a browser's `PublicKeyCredential.toJSON()` writes for an authentication. A user
+     * handle that is `null` or empty is none. It throws a `WebAuthnError` of `response` as
+     * {@link RegistrationResponse.fromJson} does.
+     */
+    static fromJson(json: string | Uint8Array): AuthenticationResponse;
+}
