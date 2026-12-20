@@ -330,8 +330,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The form of a token read and written as the Rust crate does, the ring of keys and the claims;
     // its signatures are made and checked by `crypto-rustcrypto`, and SHA-256 is `bytes`'. Raised
     // for one-time codes: their draw, the HMAC kept of each and the check of one presented, and
-    // for the module it hands its tokens and codes to, and the refusal where it is required.
-    token: 5_500,
+    // for the module it hands its tokens and codes to, and the refusal where it is required. Raised
+    // for TOTP: its secret read and written in base32, a code's truncation and the window it is
+    // checked over, and what it hands the module.
+    token: 7_600,
     // W3C Trace Context read and written, a tracer, a meter and a logger with their queues and
     // limits, OTLP written in JSON and in protobuf with gRPC's framing, Prometheus' text, and each
     // attribute through the caller's redactor; the clock and the random bytes are `clock`'s and
