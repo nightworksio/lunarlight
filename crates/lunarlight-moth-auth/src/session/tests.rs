@@ -44,6 +44,7 @@ fn a_session_is_begun_under_an_opaque_id_in_a_host_cookie() {
     assert_eq!((session.created(), session.seen()), (NOW, NOW));
     assert_eq!(session.csrf().expose().len(), 43);
     assert_ne!(session.csrf().expose(), &id);
+    assert_eq!(format!("{:?}", session.csrf()), "FormToken([REDACTED])");
     // Kept under the id's hash, and holding neither the id nor its hash.
     let kept = run(ports.kv.list(&[])).unwrap();
     assert_eq!(kept.len(), 1);
@@ -361,7 +362,7 @@ fn a_session_shows_whose_it_is_and_never_its_id_or_token() {
     let ports = Ports::seeded(1);
     let started = started(&ports, &Sessions::new(), &HeaderMap::new(), "account-7");
     let id = started.cookie().value().expose().clone();
-    let csrf = started.session().csrf().expose().clone();
+    let csrf = started.session().csrf().expose().to_owned();
     let shown = format!("{started:?}");
     assert!(shown.contains("account-7"));
     assert!(!shown.contains(&id));

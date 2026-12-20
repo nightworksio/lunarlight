@@ -92,7 +92,7 @@ fn a_cross_site_post_is_refused() {
     }
     // Even with the session's own token: a page of another site that
     // learnt it is still another site.
-    let token = session.csrf().expose().clone();
+    let token = session.csrf().expose().to_owned();
     assert_eq!(
         checked(
             &[
@@ -179,7 +179,7 @@ fn an_origin_of_another_site_or_none_is_refused() {
 fn a_request_that_says_nothing_of_where_it_is_from_carries_its_sessions_token() {
     let ports = Ports::seeded(1);
     let session = session(&ports);
-    let token = session.csrf().expose().clone();
+    let token = session.csrf().expose().to_owned();
     assert_eq!(
         checked(&[("x-csrf-token", token.as_str())], b"", Some(&session)),
         Ok(())
@@ -239,7 +239,7 @@ fn a_request_with_no_session_carries_nothing_another_site_could_use() {
 fn the_token_is_read_where_the_application_says() {
     let ports = Ports::seeded(1);
     let session = session(&ports);
-    let token = session.csrf().expose().clone();
+    let token = session.csrf().expose().to_owned();
     let csrf = csrf().field("authenticity").header("X-Token").unwrap();
     let form = headers(&[("content-type", "application/x-www-form-urlencoded")]);
     let body = format!("authenticity={token}");
@@ -337,7 +337,7 @@ fn a_handler_that_changes_something_takes_same_origin_first() {
         StatusCode::FORBIDDEN,
         "no token, and nothing said"
     );
-    let token = started.session().csrf().expose().clone();
+    let token = started.session().csrf().expose().to_owned();
     assert_eq!(
         posted(&[("x-csrf-token", token.as_str())]),
         StatusCode::CREATED

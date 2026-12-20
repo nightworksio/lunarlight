@@ -141,7 +141,7 @@ impl Csrf {
             One::Absent | One::Many | One::Unreadable => None,
         };
         let presented = presented.as_ref().map(|token| token.expose().as_str());
-        if lunarlight_session::Form::new(session.csrf(), presented).holds() {
+        if session.csrf().form(presented).holds() {
             Ok(())
         } else {
             Err(AuthRefusal::CsrfToken)

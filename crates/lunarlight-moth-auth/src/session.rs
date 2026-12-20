@@ -26,7 +26,7 @@ use lunarlight_json::New;
 use lunarlight_moth::{Extract, Incoming, Response};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_session::{Limits, SessionId, SessionKey, Standing};
+use lunarlight_session::{FormToken, Limits, SessionId, SessionKey, Standing};
 use lunarlight_store::Kv;
 
 use crate::cookie::{self, Jar, Presented};
@@ -328,11 +328,11 @@ impl Sessions {
         R: Random + ?Sized,
     {
         let id = SessionId::draw(random).map_err(|_| AuthRefusal::Unrandom)?;
-        let csrf = SessionId::draw(random).map_err(|_| AuthRefusal::Unrandom)?;
+        let csrf = FormToken::draw(random).map_err(|_| AuthRefusal::Unrandom)?;
         let session = Session {
             key: self.place.of_session(&id.key()),
             subject: subject.to_owned(),
-            csrf: Secret::new(csrf.expose().to_owned()),
+            csrf,
             created,
             seen: now,
         };
@@ -353,7 +353,7 @@ impl Sessions {
 pub struct Session {
     key: Vec<String>,
     subject: String,
-    csrf: Secret<String>,
+    csrf: FormToken,
     created: i64,
     seen: i64,
 }
@@ -369,7 +369,7 @@ impl Session {
     /// where it was sent from has to carry back: written into a form's
     /// hidden field, or a header a page's script sends.
     #[must_use]
-    pub const fn csrf(&self) -> &Secret<String> {
+    pub const fn csrf(&self) -> &FormToken {
         &self.csrf
     }
 
@@ -492,7 +492,7 @@ impl<C> Extract<C> for MaybeSession {
 /// A session as the store keeps it.
 struct Kept {
     subject: String,
-    csrf: Secret<String>,
+    csrf: FormToken,
     created: i64,
     seen: i64,
 }
@@ -513,7 +513,7 @@ impl Kept {
         let record = Record::read(std::str::from_utf8(value).ok()?)?;
         Some(Self {
             subject: record.text("subject")?.to_owned(),
-            csrf: Secret::new(record.text("csrf")?.to_owned()),
+            csrf: FormToken::kept(record.text("csrf")?.to_owned()),
             created: record.number("created")?,
             seen: record.number("seen")?,
         })
