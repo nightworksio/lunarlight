@@ -229,6 +229,9 @@ fn a_jwk_that_is_not_a_key_read_here_is_refused_for_what_it_lacks() {
         reason(Jwk::read(&vec![b' '; MOST_TEXT_BYTES + 1])),
         Reason::TooLarge
     );
+    let mut most = jwk(RFC8037).into_bytes();
+    most.resize(MOST_TEXT_BYTES, b' ');
+    assert!(Jwk::read(&most).is_ok(), "a text of the most bytes is read");
 }
 
 /// The members of the private RSA key of RFC 7515 A.2, as `"name":"value"`
@@ -316,6 +319,13 @@ fn an_ec_jwk_has_its_coordinates_and_its_private_value_at_the_curve_s_length() {
     let key = read(&p384).unwrap();
     assert_eq!(key.kind(), KeyKind::Ec(Curve::P384));
     assert!(key.fits(Algorithm::EcdsaP384Sha384));
+    // Each coordinate is held to the length, not the two together: one a
+    // byte short beside one a byte long is refused.
+    let y = base64url(&member(&jwk(RFC7515_A3), "y"));
+    let short_x = format!(r#""{}""#, URL_SAFE_NO_PAD.encode(&x[1..]));
+    let long_y = format!(r#""{}""#, URL_SAFE_NO_PAD.encode([&[0], &y[..]].concat()));
+    let uneven = ec_text(&[("x", &short_x), ("y", &long_y)]);
+    assert_eq!(reason(read(&uneven)), Reason::Invalid);
 }
 
 #[test]
