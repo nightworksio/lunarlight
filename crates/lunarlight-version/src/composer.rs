@@ -411,32 +411,27 @@ fn numbered_branch(version: &str) -> Option<Read> {
 /// without regard to case: the stability, as written, with the numbers
 /// after it, and whether `dev` ends the version. The first reading the
 /// pattern tries that reaches the end is the one taken.
+///
+/// A separator at the start is taken: a reading that leaves it reaches the
+/// end only where one that takes it does, since no stability starts with
+/// one and `dev` takes one alone before it.
 fn modifier(text: &str) -> Option<(Option<(String, String)>, bool)> {
-    let separated = text.starts_with(['.', '_', '-']);
-    for skip in [usize::from(separated), 0] {
-        let rest = text.get(skip..)?;
-        for word in STABILITIES {
-            let Some(written) = rest.get(..word.len()) else {
-                continue;
-            };
-            if !written.eq_ignore_ascii_case(word) {
-                continue;
-            }
-            let after = rest.get(word.len()..)?;
-            let numbers = stability_numbers(after);
-            if let Some(dev) = dev_end(after.get(numbers..)?) {
-                let numbers = after.get(..numbers)?.to_owned();
-                return Some((Some((written.to_owned(), numbers)), dev));
-            }
+    let rest = text.strip_prefix(['.', '_', '-']).unwrap_or(text);
+    for word in STABILITIES {
+        let Some(written) = rest.get(..word.len()) else {
+            continue;
+        };
+        if !written.eq_ignore_ascii_case(word) {
+            continue;
         }
-        if let Some(dev) = dev_end(rest) {
-            return Some((None, dev));
-        }
-        if !separated {
-            break;
+        let after = rest.get(word.len()..)?;
+        let numbers = stability_numbers(after);
+        if let Some(dev) = dev_end(after.get(numbers..)?) {
+            let numbers = after.get(..numbers)?.to_owned();
+            return Some((Some((written.to_owned(), numbers)), dev));
         }
     }
-    None
+    dev_end(rest).map(|dev| (None, dev))
 }
 
 /// How long the run `(?:[.-]?\d+)*+` at the start of `text` is: numbers,
