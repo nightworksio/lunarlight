@@ -98,6 +98,8 @@ fn an_at_sign_says_a_type() {
     assert_eq!(unescaped("@@Invalid()"), text("@Invalid()"));
     assert_eq!(unescaped("@Unknown(1)"), text("@Unknown(1)"));
     assert_eq!(unescaped("@ByteArray(open"), text("@ByteArray(open"));
+    // A type is read only where its parenthesis is closed, a kept one too.
+    assert_eq!(unescaped("@Variant(open"), text("@Variant(open"));
 }
 
 #[test]
