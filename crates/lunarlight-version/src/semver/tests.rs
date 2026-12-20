@@ -62,6 +62,11 @@ fn the_step_is_the_first_part_that_moved() {
 fn a_version_is_read_into_its_parts_and_written_as_it_was() {
     let read = version("1.0.0-x.7.z.92+build.1-a");
     assert_eq!((read.major(), read.minor(), read.patch()), (1, 0, 0));
+    let numbers = version("4.5.6");
+    assert_eq!(
+        (numbers.major(), numbers.minor(), numbers.patch()),
+        (4, 5, 6)
+    );
     assert_eq!(read.pre_release(), ["x", "7", "z", "92"]);
     assert_eq!(read.build(), ["build", "1-a"]);
     assert!(read.is_pre_release());
