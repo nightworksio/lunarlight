@@ -33,7 +33,7 @@ impl Explain for Error {
                 UNMADE,
                 "Name each origin as a browser does, such as `https://notes.example`.",
             ),
-            _ => (
+            Kind::Unrandom => (
                 "No random bytes could be drawn.",
                 UNMADE,
                 "Check that the host has a source of random bytes; no id is made from a weaker one.",
