@@ -46,9 +46,11 @@ pub const KEPT_PREFIX: &str = "hmac-sha256:";
 pub const DRAWN_BYTES: usize = 8;
 
 /// How many draws a code is tried from before none is made. A draw is put
-/// back only where it falls in the last, partial run of the remainders, at
-/// most one in 2^34 for ten digits, so a source that gives four such in a
-/// row repeats itself.
+/// back only where it falls in the last, partial run of the remainders:
+/// 3 709 551 616 of the 2^64 draws for ten digits, about one in 2^32.2,
+/// and fewer for fewer digits (one in 2^34.6 for nine, 2^40.8 for seven or
+/// eight, 2^44.9 for six). Four such in a row come by chance about once in
+/// 2^128, so a source that gives them repeats itself.
 pub const MOST_DRAWS: usize = 4;
 
 /// The codes an application mints and checks under one key.
