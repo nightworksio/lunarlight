@@ -85,7 +85,7 @@ test('a time before the first there is holds a value for as long as the process 
     expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] another value');
 });
 
-test('a value is let go after its time, and then no longer crowds', () => {
+test('a value past its time is let go, and counts toward no crowd', () => {
     const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
     const learned = new Learned(8).timed(clock).retained(1).crowdedPast(1);
     learned.sent(SecretText.of('Bearer ').andSecret(new Secret(SECRET)));
@@ -221,7 +221,7 @@ test('crowding is told once each time it becomes so, the values whose time is pa
     learned.keepUntil(new Secret('a third value'), now);
     expect(learned.crowded(), 'told once while it stays so').toBeUndefined();
     clock.set(new Date('1970-01-01T00:00:01Z'));
-    // The two let go leave one, no longer many, and the next makes it so again.
+    // The two let go leave one, which is not many, and the next makes two, which is.
     learned.keepUntil(new Secret('a fourth value'), new Date('1970-01-02T00:00:00Z'));
     expect(learned.crowded()).toBe(2);
 });
