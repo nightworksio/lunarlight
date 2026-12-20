@@ -313,6 +313,41 @@ test('what is held grows into the room it has, and is copied only when that is f
     settled.mockRestore();
 });
 
+test('a word cut where a line too long is forgotten begins no body', () => {
+    const redactor = new Redactor();
+    // What is kept of the line starts at the `M`, which the `A` before it keeps from beginning a
+    // body in the line as a whole.
+    const text = utf8(`${joined('a AMIIEvQIB<>AD ')}${'y'.repeat(LONGEST_EDGE)}\nb c`);
+    const stream = () => redactor.stream({ longestLine: 24 });
+    expect(streamed(stream(), [text])).toEqual(['[REDACTED]\nb c', { overlong: 1 }]);
+    for (let at = 0; at <= text.length; at++) {
+        const [out] = streamed(stream(), [text.subarray(0, at), text.subarray(at)]);
+        expect(out, `cut at ${at}`).toBe('[REDACTED]\nb c');
+    }
+    for (let size = 1; size < text.length; size++) {
+        const [out] = streamed(stream(), chunks(text, size));
+        expect(out, `in pieces of ${size}`).toBe('[REDACTED]\nb c');
+    }
+});
+
+test('a line too long after one that was cut is read from its start', () => {
+    const redactor = new Redactor();
+    // The key that begins the second line goes on into the line after it, which only the start of
+    // the second line tells. The first ends as no body does, so it is let go of before the second
+    // begins.
+    const text = utf8(
+        joined(
+            `${'x'.repeat(100)}.\nMIIEvQIB<>ADANBgkq${'Q'.repeat(60)}\n${'QUJD'.repeat(16)}\nb c`,
+        ),
+    );
+    const stream = () => redactor.stream({ longestLine: 70 });
+    const once = streamed(stream(), [text]);
+    expect(once[0]).toBe('[REDACTED]\n[REDACTED]b c');
+    for (let size = 1; size < text.length; size++) {
+        expect(streamed(stream(), chunks(text, size)), `in pieces of ${size}`).toEqual(once);
+    }
+});
+
 test('where nothing is settled, nothing is held back or answered for', () => {
     const heldBack = vi.spyOn(Rules.prototype, 'heldBack');
     const spans = vi.spyOn(Rules.prototype, 'spans');

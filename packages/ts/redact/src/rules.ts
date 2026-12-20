@@ -250,10 +250,13 @@ export class Rules {
         return isSetting(this.#keys, key);
     }
 
-    /** Changes what is `carried` for `text`, which is of a line too long to be read. */
-    passed(text: Uint8Array, carried: Carried): void {
+    /**
+     * Changes what is `carried` for `text`, which is of a line too long to be read, and which begins
+     * before `text` where it is `cut`.
+     */
+    passed(text: Uint8Array, cut: boolean | undefined, carried: Carried): void {
         if (this.#shapes.some((shape) => shape.isBlock)) {
-            carried.open = passed(text, carried.open);
+            carried.open = passed(text, cut, carried.open);
         }
     }
 
@@ -296,13 +299,15 @@ export class Rules {
      * another, and the leftmost alone would leave the rest of the second.
      *
      * `carried` is what the line before `text` left it and, after, what the line before `until`
-     * leaves. The lines in `unread` are too long to be read.
+     * leaves. The lines in `unread` are too long to be read, and where `text` is `cut`, the first of
+     * them began before it.
      */
     spans(
         text: Uint8Array,
         until: number,
         carried: Carried,
         unread: readonly Range[] = [],
+        cut?: boolean,
     ): Span[] {
         const known: Span[] = [];
         const markers: Range[] = [];
@@ -322,13 +327,13 @@ export class Rules {
             for (const [start, end] of walls) {
                 // In a line that is not read, a marker is text like the rest of it.
                 if (!meets(unread, start, start + 1)) {
-                    this.#read(text, [from, start], carried, unread, spans);
+                    this.#read(text, [from, start], carried, unread, cut, spans);
                     from = end;
                     carried.open = undefined;
                     carried.below = undefined;
                 }
             }
-            this.#read(text, [from, until], carried, unread, spans);
+            this.#read(text, [from, until], carried, unread, cut, spans);
         }
         return [
             ...this.#spare(text, spans),
@@ -372,12 +377,16 @@ export class Rules {
         return spans.find(({ start, end }) => meets([[start, end]], at, Infinity))?.start ?? at;
     }
 
-    /** Adds what the keys and the shapes match within a piece of `text`, line by line. */
+    /**
+     * Adds what the keys and the shapes match within a piece of `text`, line by line. Where `text` is
+     * `cut`, the line it starts with began before it.
+     */
     #read(
         text: Uint8Array,
         [from, to]: Range,
         carried: Carried,
         unread: readonly Range[],
+        cut: boolean | undefined,
         spans: Span[],
     ): void {
         // Where the lines of a key that was open end, as an end with no beginning runs back over none
@@ -389,7 +398,7 @@ export class Rules {
             const whole = Math.min(to, end + 1);
             const line = text.subarray(start, end);
             if (meets(unread, start, start + 1)) {
-                this.passed(line, carried);
+                this.passed(line, start === 0 && cut, carried);
                 if (carried.open) {
                     spans.push({ start: end, end: whole, order: OVERLONG, joins: true });
                 }

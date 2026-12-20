@@ -196,9 +196,17 @@ function past(text: Uint8Array, words: string, at: number): number {
  *
  * All that can be asked of such a line is whether a key began in it last or ended in it last.
  * Asking again of what is kept of it answers the same.
+ *
+ * Where the line is `cut`, it began before `text`, and an edge at its first byte is passed over: a
+ * body begins a word, and the start of `text` would begin one that the line does not. An edge there
+ * was found whole when more of the line was held, as no edge is longer than what is kept of it.
  */
-export function passed(text: Uint8Array, open: Open | undefined): Open | undefined {
-    const last = edgesOf(text).at(-1);
+export function passed(
+    text: Uint8Array,
+    cut: boolean | undefined,
+    open: Open | undefined,
+): Open | undefined {
+    const last = edgesOf(text).findLast((edge) => !cut || edge.start > 0);
     if (last === undefined) {
         return open;
     }

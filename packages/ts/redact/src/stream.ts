@@ -38,6 +38,8 @@ export class Stream implements Public {
     #covered = 0;
     /** Whether what is held starts within a line that is too long. */
     #overlong = false;
+    /** Whether the front of that line is forgotten, so that what is held may start within a word of it. */
+    #cut = false;
     /**
      * How much of the front of what is held is known to be one line, so that a line in many pieces is
      * not read again for each of them.
@@ -158,8 +160,9 @@ export class Stream implements Public {
         this.#overlong = true;
         this.#covered = Math.max(this.#covered, line);
         if (!ended) {
-            this.#rules.passed(this.#held, this.#carried);
+            this.#rules.passed(this.#held, this.#cut, this.#carried);
             const forgotten = Math.max(line - this.#rules.kept, 0);
+            this.#cut ||= forgotten > 0;
             this.#forget(forgotten);
             this.#covered -= forgotten;
         }
@@ -184,11 +187,12 @@ export class Stream implements Public {
     #release(most: number, out: Uint8Array[]): void {
         const unread = this.#unread(most);
         const overlong = unread.map(([start, end]): Span => ({ start, end, order: OVERLONG }));
-        const found = this.#rules.spans(this.#held, most, this.#carried, unread);
+        const found = this.#rules.spans(this.#held, most, this.#carried, unread, this.#cut);
         // With lines, one is let go of whole, and what is next is another. Without, a marker that is
         // already there is let go of whole, or the rest of it would be read as text.
         const until = this.#rules.byLine ? most : Rules.cut(found, most);
         this.#overlong = false;
+        this.#cut = false;
         const written: Uint8Array[] = [];
         this.#covered = this.#rules.write(
             this.#held,

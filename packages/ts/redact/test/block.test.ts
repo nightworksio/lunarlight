@@ -81,12 +81,30 @@ test('a line that is not read says which edge was last', () => {
     const begin = '-----BEGIN RSA PRIV<>ATE KEY-----';
     const end = '-----END RSA PRIV<>ATE KEY-----';
     const open = { before: 3 };
-    const after = (text: string, open?: { before: number }) => passed(utf8(joined(text)), open);
+    const after = (text: string, open?: { before: number }) =>
+        passed(utf8(joined(text)), false, open);
     expect(after(`x ${begin} y`)).toEqual({ before: undefined });
     expect(after(`${begin}${end}`, open)).toBeUndefined();
     expect(after(`${end}${begin}`, open)).toEqual({ before: undefined });
     expect(after('-----BEGIN CERTIFICATE-----')).toBeUndefined();
     expect(after('xyz', open)).toEqual(open);
+    expect(after('MIIEvQIB<>ADANBgkq')).toEqual({ before: undefined });
+});
+
+test('an edge at the start of what is kept of a line is passed over', () => {
+    const begin = '-----BEGIN RSA PRIV<>ATE KEY-----';
+    const end = '-----END RSA PRIV<>ATE KEY-----';
+    const open = { before: 3 };
+    const cut = (text: string, open?: { before: number }) => passed(utf8(joined(text)), true, open);
+    // A word the line began before the cut is no body that begins.
+    expect(cut('MIIEvQIB<>ADANBgkq')).toBeUndefined();
+    expect(cut('AMIIEvQIB<>ADANBgkq')).toBeUndefined();
+    expect(cut(' MIIEvQIB<>ADANBgkq')).toEqual({ before: undefined });
+    // What the edge at the cut says was said when it was read whole.
+    expect(cut(begin)).toBeUndefined();
+    expect(cut(end, open)).toEqual(open);
+    expect(cut(`${end}${begin}`)).toEqual({ before: undefined });
+    expect(cut(`${begin}${end}`, open)).toBeUndefined();
 });
 
 test('a body begins with no line before it as only a private key does', () => {
