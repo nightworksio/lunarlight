@@ -62,22 +62,19 @@ def deal(listed: list[str]) -> list[list[str]]:
     return [listed[index::count] for index in range(count)]
 
 
-def below_here(given: str) -> pathlib.Path:
-    """`given` as the path it names below the working directory, its
-    symlinks followed, or ValueError where that is not below it."""
-    here = os.path.realpath(os.getcwd())
-    found = os.path.realpath(os.path.join(here, given))
-    if os.path.commonpath([here, found]) != here:
-        raise ValueError(f"{given} is not below the working directory {here}")
-    return pathlib.Path(found)
-
-
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__.split("\n\n")[0], file=sys.stderr)
         return 2
     try:
-        listed, out = (below_here(argument) for argument in argv)
+        here = os.path.realpath(os.getcwd())
+        listed = os.path.realpath(os.path.join(here, argv[0]))
+        if os.path.commonpath([here, listed]) != here:
+            raise ValueError(f"{argv[0]} is not below the working directory {here}")
+        out = os.path.realpath(os.path.join(here, argv[1]))
+        if os.path.commonpath([here, out]) != here:
+            raise ValueError(f"{argv[1]} is not below the working directory {here}")
+        listed, out = pathlib.Path(listed), pathlib.Path(out)
         dealt = deal([line for line in listed.read_text().splitlines() if line.strip()])
         out.mkdir(parents=True, exist_ok=True)
         for index, own in enumerate(dealt):

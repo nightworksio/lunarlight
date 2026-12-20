@@ -69,25 +69,17 @@ def named(file: str, here: pathlib.Path) -> str:
         return file
 
 
-def below_here(given: str) -> pathlib.Path:
-    """`given` as the path it names below the working directory, its
-    symlinks followed, or ValueError where that is not below it."""
-    here = os.path.realpath(os.getcwd())
-    found = os.path.realpath(os.path.join(here, given))
-    if os.path.commonpath([here, found]) != here:
-        raise ValueError(f"{given} is not below the working directory {here}")
-    return pathlib.Path(found)
-
-
 def main(argv: list[str]) -> int:
     if len(argv) != 3:
         print("usage: kit-coverage.py <report> <floor>", file=sys.stderr)
         return 2
-    try:
-        text = below_here(argv[1]).read_text()
-    except ValueError as error:
-        print(f"kit-coverage: {error}", file=sys.stderr)
+    here = os.path.realpath(os.getcwd())
+    report = os.path.realpath(os.path.join(here, argv[1]))
+    if os.path.commonpath([here, report]) != here:
+        print(f"kit-coverage: {argv[1]} is not below the working directory {here}", file=sys.stderr)
         return 2
+    with open(report, encoding="utf-8") as file:
+        text = file.read()
     xml = text.lstrip().startswith("<")
     what = "statements" if xml else "lines"
     total, found = clover(text) if xml else lcov(text)

@@ -58,18 +58,12 @@ def plan(argv: list[str]) -> int:
     return 0
 
 
-def below_here(given: str) -> pathlib.Path:
-    """`given` as the path it names below the working directory, its
-    symlinks followed, or ValueError where that is not below it."""
-    here = os.path.realpath(os.getcwd())
-    found = os.path.realpath(os.path.join(here, given))
-    if os.path.commonpath([here, found]) != here:
-        raise ValueError(f"{given} is not below the working directory {here}")
-    return pathlib.Path(found)
-
-
 def verdict(argv: list[str]) -> int:
-    reported = below_here(argv[1])
+    here = os.path.realpath(os.getcwd())
+    found = os.path.realpath(os.path.join(here, argv[1]))
+    if os.path.commonpath([here, found]) != here:
+        raise ValueError(f"{argv[1]} is not below the working directory {here}")
+    reported = pathlib.Path(found)
     failed = []
     for shard in indices(argv[0]):
         path = reported / str(shard)
