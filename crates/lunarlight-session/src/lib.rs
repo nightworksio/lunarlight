@@ -51,7 +51,9 @@
 //!   sent by the application's own pages: [`CrossSite::sent`] reads the
 //!   browser's `Sec-Fetch-Site` and `Origin`, each as [`Carried`], and
 //!   [`CrossSite::check`] holds a request that says neither to its
-//!   session's form token, a [`Form`].
+//!   session's [`FormToken`], drawn as an id is and apart from it, which
+//!   [`FormToken::form`] pairs with what the request carried back as a
+//!   [`Form`].
 //! - [`Error`], whose [`Kind`] tells a request sent by another site and
 //!   one without its form token from the caller's own mistakes.
 //!
@@ -117,7 +119,7 @@ mod site;
 mod tables;
 
 pub use error::{Error, Kind};
-pub use id::{ID_BYTES, KEY_PREFIX, SessionId, SessionKey};
+pub use id::{FormToken, ID_BYTES, KEY_PREFIX, SessionId, SessionKey};
 pub use limits::{ABSOLUTE, IDLE, Limits, Standing, TOUCH};
 pub use site::{Carried, CrossSite, Form, SAFE_METHODS, Sent};
 

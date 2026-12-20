@@ -40,3 +40,19 @@ fn a_key_is_the_ids_sha256_written_one_way() {
         assert_eq!(SessionKey::read(&unread).unwrap_err().kind(), "bad_key");
     }
 }
+
+#[test]
+fn a_form_token_is_drawn_as_an_id_is_and_never_prints() {
+    let token = FormToken::draw(&FakeRandom::of([0xfb; ID_BYTES])).unwrap();
+    assert_eq!(token.expose(), "-_v7".repeat(10) + "-_s");
+    assert_eq!(format!("{token:?}"), "FormToken([REDACTED])");
+    assert_eq!(token.to_string(), "[REDACTED]");
+    let refused = FormToken::draw(&FakeRandom::of([0; ID_BYTES - 1])).unwrap_err();
+    assert_eq!(refused.kind(), "unrandom");
+    let kept = FormToken::kept(token.expose().to_owned());
+    assert_eq!(kept, token);
+    assert!(kept.form(Some(token.expose())).holds());
+    assert!(!kept.form(Some("another")).holds());
+    assert!(!kept.form(None).holds());
+    assert!(!FormToken::kept(String::new()).form(Some("")).holds());
+}

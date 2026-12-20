@@ -1,5 +1,5 @@
 //! A session's id, which the browser holds, and the key it is kept under,
-//! which the store holds.
+//! which the store holds; and the token its forms carry.
 
 use std::fmt;
 
@@ -8,6 +8,7 @@ use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 
 use crate::error::{Error, Kind};
+use crate::site::Form;
 
 /// The random bytes of a session's id: 256 bits, written in 43 characters
 /// of base64url, so an id is guessed by no one and its key cannot be
@@ -36,11 +37,7 @@ impl SessionId {
     /// [`Kind::Unrandom`] where `random` had no bytes to give: no guessable
     /// id is made in their place.
     pub fn draw<R: Random + ?Sized>(random: &R) -> Result<Self, Error> {
-        let mut drawn = vec![0; ID_BYTES];
-        random.fill(&mut drawn).map_err(Error::random)?;
-        // Held as a secret from here, so the bytes are wiped once written.
-        let drawn = Secret::<Vec<u8>>::new(drawn);
-        Ok(Self(Secret::new(encode_base64url(drawn.expose()))))
+        drawn(random).map(Self)
     }
 
     /// The id, to write into the cookie.
@@ -68,6 +65,75 @@ impl fmt::Display for SessionId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(&self.0, f)
     }
+}
+
+/// The token a session's forms carry: [`ID_BYTES`] random bytes in
+/// base64url, drawn as an id is and apart from it, which a request that
+/// says nothing of where it was sent from carries back, in a form's hidden
+/// field or a header a page's script sends.
+///
+/// It is no id, and names no session: it is written into the session's
+/// record and into its pages, and [`form`](FormToken::form) holds a request
+/// to it. It never prints, and leaves only through
+/// [`expose`](FormToken::expose), where the caller writes it into the
+/// record or a page.
+#[derive(Clone, PartialEq, Eq)]
+pub struct FormToken(Secret<String>);
+
+impl FormToken {
+    /// A new token, its bytes drawn from `random`, at the session's
+    /// beginning and wherever its id is drawn anew.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unrandom`] where `random` had no bytes to give: no guessable
+    /// token is made in their place.
+    pub fn draw<R: Random + ?Sized>(random: &R) -> Result<Self, Error> {
+        drawn(random).map(Self)
+    }
+
+    /// The token a session's record keeps, as the store gave it back. An
+    /// empty one is none, and [`Form::holds`] holds no request to it.
+    #[must_use]
+    pub fn kept(token: String) -> Self {
+        Self(Secret::new(token))
+    }
+
+    /// The token, to write into the session's record or a page.
+    #[must_use]
+    pub fn expose(&self) -> &str {
+        self.0.expose()
+    }
+
+    /// The token, and the one a request carried back, where it carried
+    /// one, for [`CrossSite::check`](crate::CrossSite::check).
+    #[must_use]
+    pub const fn form<'a>(&'a self, presented: Option<&'a str>) -> Form<'a> {
+        Form::new(&self.0, presented)
+    }
+}
+
+/// The redaction, never the token.
+impl fmt::Debug for FormToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("FormToken").field(&self.0).finish()
+    }
+}
+
+/// The redaction, never the token.
+impl fmt::Display for FormToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+/// [`ID_BYTES`] bytes drawn from `random`, in base64url.
+fn drawn<R: Random + ?Sized>(random: &R) -> Result<Secret<String>, Error> {
+    let mut drawn = vec![0; ID_BYTES];
+    random.fill(&mut drawn).map_err(Error::random)?;
+    // Held as a secret from here, so the bytes are wiped once written.
+    let drawn = Secret::<Vec<u8>>::new(drawn);
+    Ok(Secret::new(encode_base64url(drawn.expose())))
 }
 
 /// The key a session is kept under: the SHA-256 of its id, written
