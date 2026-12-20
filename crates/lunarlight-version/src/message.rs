@@ -210,6 +210,70 @@ struct Entry {
     used: bool,
 }
 
+/// What the lines after the subject say.
+struct Body<'m> {
+    /// The bumps of the text, each once.
+    texts: Vec<Bump>,
+    /// The packages of the text's sentences that do not read, each once.
+    unread: Vec<&'m str>,
+    /// The entries of every block, in order.
+    entries: Vec<Entry>,
+    /// The sentences and entries that name a package neither holds.
+    left_out: usize,
+}
+
+/// The bumps of `rest`, the lines after the subject, each once, and the
+/// entries of every block.
+fn body_of<'m, I: Iterator<Item = &'m str>>(mut rest: Peekable<I>) -> Body<'m> {
+    let mut body = Body {
+        texts: Vec::new(),
+        unread: Vec::new(),
+        entries: Vec::new(),
+        left_out: 0,
+    };
+    while let Some(line) = rest.next() {
+        if line.trim_end() == "---"
+            && rest
+                .next_if(|next| next.trim_end() == "updated-dependencies:")
+                .is_some()
+        {
+            let left = block(&mut rest, &mut body.entries);
+            body.left_out = body.left_out.saturating_add(left);
+            continue;
+        }
+        match sentence(line) {
+            Some(Said::Read(bump)) if !body.texts.contains(&bump) => {
+                capped(&mut body.texts, bump, &mut body.left_out);
+            }
+            Some(Said::Unread(named)) => {
+                let package = named_package(named) && named.len() <= MOST_FIELD_BYTES;
+                if !package {
+                    body.left_out = body.left_out.saturating_add(1);
+                } else if !body.unread.contains(&named) {
+                    capped(&mut body.unread, named, &mut body.left_out);
+                }
+            }
+            // A block's name outside every block, after a line that ended
+            // one early (a blank, a comment, a tab, a lone `-`), is a
+            // package no entry holds.
+            None if names_a_package(line) => body.left_out = body.left_out.saturating_add(1),
+            _ => {}
+        }
+    }
+    body
+}
+
+/// Puts `item` after `into` while it holds fewer than [`MOST_UPDATES`],
+/// and counts it in `left_out` otherwise, so that no list grows past the
+/// bound and nothing past it goes unsaid.
+fn capped<T>(into: &mut Vec<T>, item: T, left_out: &mut usize) {
+    if into.len() < MOST_UPDATES {
+        into.push(item);
+    } else {
+        *left_out = left_out.saturating_add(1);
+    }
+}
+
 /// What a line of the body in a sentence's form says.
 enum Said<'a> {
     /// The update it says.
@@ -240,46 +304,12 @@ impl Bumps {
         }
         let mut lines = message.lines();
         let subject = lines.next()?;
-        let mut texts: Vec<Bump> = Vec::new();
-        let mut unread: Vec<&str> = Vec::new();
-        let mut entries: Vec<Entry> = Vec::new();
-        let mut left_out: usize = 0;
-        let mut rest = lines.peekable();
-        while let Some(line) = rest.next() {
-            if line.trim_end() == "---"
-                && rest
-                    .next_if(|next| next.trim_end() == "updated-dependencies:")
-                    .is_some()
-            {
-                left_out = left_out.saturating_add(block(&mut rest, &mut entries));
-            } else {
-                match sentence(line) {
-                    Some(Said::Read(bump)) if !texts.contains(&bump) => {
-                        if texts.len() < MOST_UPDATES {
-                            texts.push(bump);
-                        } else {
-                            left_out = left_out.saturating_add(1);
-                        }
-                    }
-                    Some(Said::Unread(named)) => {
-                        let package = named_package(named) && named.len() <= MOST_FIELD_BYTES;
-                        if package && unread.contains(&named) {
-                            continue;
-                        }
-                        if package && unread.len() < MOST_UPDATES {
-                            unread.push(named);
-                        } else {
-                            left_out = left_out.saturating_add(1);
-                        }
-                    }
-                    // A block's name outside every block, after a line that
-                    // ended one early (a blank, a comment, a tab, a lone
-                    // `-`), is a package no entry holds.
-                    None if names_a_package(line) => left_out = left_out.saturating_add(1),
-                    _ => {}
-                }
-            }
-        }
+        let Body {
+            mut texts,
+            unread,
+            mut entries,
+            mut left_out,
+        } = body_of(lines.peekable());
         let (subject, group, declared) = match subject_of(subject, &texts, &entries)? {
             Subject::Single(bump) => (Some(bump), None, None),
             Subject::Group(group, declared) => (None, Some(group), declared),
@@ -291,22 +321,14 @@ impl Bumps {
         if let Some(bump) = subject
             && !texts.iter().any(|text| said_by(&bump, text))
         {
-            if texts.len() < MOST_UPDATES {
-                texts.push(bump);
-            } else {
-                left_out = left_out.saturating_add(1);
-            }
+            capped(&mut texts, bump, &mut left_out);
         }
         let mut updates: Vec<Update> = texts
             .into_iter()
             .map(|bump| merged(bump, &mut entries))
             .collect();
         for entry in entries.into_iter().filter(|entry| !entry.used) {
-            if updates.len() >= MOST_UPDATES {
-                left_out = left_out.saturating_add(1);
-                continue;
-            }
-            updates.push(Update {
+            let update = Update {
                 bump: Bump {
                     package: entry.name,
                     from: None,
@@ -316,16 +338,13 @@ impl Bumps {
                 update_type: entry.update_type,
                 group: entry.group,
                 evidence: Evidence::Metadata,
-            });
+            };
+            capped(&mut updates, update, &mut left_out);
         }
         // A sentence that does not read is kept beside what else names its
         // package, as it may be the same package in another directory.
         for named in unread {
-            if updates.len() >= MOST_UPDATES {
-                left_out = left_out.saturating_add(1);
-                continue;
-            }
-            updates.push(Update {
+            let update = Update {
                 bump: Bump {
                     package: named.to_owned(),
                     from: None,
@@ -335,7 +354,8 @@ impl Bumps {
                 update_type: None,
                 group: None,
                 evidence: Evidence::Text,
-            });
+            };
+            capped(&mut updates, update, &mut left_out);
         }
         // A message of which nothing is kept is none, whatever it leaves
         // out: a caller that lets through what it reads then lets nothing
@@ -575,22 +595,17 @@ fn moved(named: &str, rest: &str) -> Option<Bump> {
 /// leaves out: those whose name is no package's, those past
 /// [`MOST_UPDATES`], a second name in one entry, and a name outside every
 /// entry. An entry starts at `- `, at the line's start or indented, as YAML
-/// writes a list either way. The line that ends the block, but for `...`,
-/// is left to be read as text. An entry past the bound is read to its end
-/// all the same, so that it is counted and the block's lines are not read
-/// as text.
+/// writes a list either way. The line that ends the block is left to be
+/// read as text, where its closing `...` says nothing. An entry past the
+/// bound is read to its end all the same, so that it is counted and the
+/// block's lines are not read as text.
 fn block<'a, I: Iterator<Item = &'a str>>(
     lines: &mut Peekable<I>,
     entries: &mut Vec<Entry>,
 ) -> usize {
     let mut left_out: usize = 0;
     let mut open: Option<Entry> = None;
-    while let Some(line) = lines
-        .next_if(|line| line.starts_with("- ") || line.starts_with(' ') || line.trim_end() == "...")
-    {
-        if line.trim_end() == "..." {
-            break;
-        }
+    while let Some(line) = lines.next_if(|line| line.starts_with("- ") || line.starts_with(' ')) {
         let trimmed = line.trim_start();
         let (starts_one, field) = match trimmed.strip_prefix("- ") {
             Some(field) => (true, field),
