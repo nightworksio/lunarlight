@@ -347,6 +347,14 @@ fn the_block_is_read_within_its_lines() {
         packages(&read(&message)),
         [(name.as_str(), None, "2", "metadata")]
     );
+    let version = "2".repeat(MOST_FIELD_BYTES);
+    let message = format!(
+        "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: {version}\n"
+    );
+    assert_eq!(
+        packages(&read(&message)),
+        [("a", None, version.as_str(), "metadata")]
+    );
 }
 
 /// A block's name is a package's only where a title's would be: one word,
