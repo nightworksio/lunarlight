@@ -119,9 +119,93 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for Encrypted<S> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use lunarlight_store::FailedKind;
+    use rustls::pki_types::PrivatePkcs8KeyDer;
+    use rustls::{ClientConfig, RootCertStore, ServerConfig};
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream};
+    use tokio_rustls::TlsAcceptor;
 
     use super::*;
+
+    /// A connection beneath TLS that counts how often it is flushed.
+    struct Counted {
+        inner: DuplexStream,
+        flushed: Arc<AtomicUsize>,
+    }
+
+    impl AsyncRead for Counted {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            context: &mut Context<'_>,
+            buffer: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.inner).poll_read(context, buffer)
+        }
+    }
+
+    impl AsyncWrite for Counted {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            context: &mut Context<'_>,
+            buffer: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            Pin::new(&mut self.inner).poll_write(context, buffer)
+        }
+
+        fn poll_flush(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<io::Result<()>> {
+            self.flushed.fetch_add(1, Ordering::SeqCst);
+            Pin::new(&mut self.inner).poll_flush(context)
+        }
+
+        fn poll_shutdown(
+            mut self: Pin<&mut Self>,
+            context: &mut Context<'_>,
+        ) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.inner).poll_shutdown(context)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_flush_of_the_encrypted_connection_flushes_the_one_beneath() {
+        let made = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
+        let key = PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let served = ServerConfig::builder_with_provider(Arc::clone(&provider))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![made.cert.der().clone()], key.into())
+            .unwrap();
+        let mut roots = RootCertStore::empty();
+        roots.add(made.cert.der().clone()).unwrap();
+        let client = ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let handshake = Handshake {
+            connector: TlsConnector::from(Arc::new(client)),
+            host: ServerName::try_from("localhost").unwrap(),
+        };
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let flushed = Arc::new(AtomicUsize::new(0));
+        let counted = Counted {
+            inner: near,
+            flushed: Arc::clone(&flushed),
+        };
+        let acceptor = TlsAcceptor::from(Arc::new(served));
+        let (encrypted, accepted) = tokio::join!(handshake.connect(counted), acceptor.accept(far));
+        let (mut encrypted, mut accepted) = (encrypted.unwrap(), accepted.unwrap());
+        encrypted.write_all(b"hello").await.unwrap();
+        let before = flushed.load(Ordering::SeqCst);
+        encrypted.flush().await.unwrap();
+        assert!(flushed.load(Ordering::SeqCst) > before);
+        let mut heard = [0; 5];
+        accepted.read_exact(&mut heard).await.unwrap();
+        assert_eq!(&heard, b"hello");
+    }
 
     #[test]
     fn tls_that_cannot_be_made_is_refused_in_the_store_s_words() {
