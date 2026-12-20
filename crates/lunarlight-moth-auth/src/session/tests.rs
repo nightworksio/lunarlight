@@ -52,7 +52,7 @@ fn a_session_is_begun_under_an_opaque_id_in_a_host_cookie() {
         [
             "auth".to_owned(),
             "session".to_owned(),
-            lunarlight_token::Hash::of(&id).hex()
+            SessionKey::of(&id).hex()
         ]
     );
     let value = String::from_utf8(kept[0].value.clone()).unwrap();
@@ -279,7 +279,7 @@ fn a_cookie_twice_or_a_record_that_is_no_session_is_no_session() {
         loaded(&ports, &sessions, &twice),
         Err(AuthRefusal::NoSession)
     );
-    let key = Place::new("auth", "session").key("garbled");
+    let key = Place::new("auth", "session").of_session(&SessionKey::of("garbled"));
     run(ports.kv.set_if(&key, b"{\"subject\":7}".to_vec(), None)).unwrap();
     let garbled = headers(&[("cookie", "__Host-session=garbled")]);
     assert_eq!(
@@ -366,7 +366,7 @@ fn a_session_shows_whose_it_is_and_never_its_id_or_token() {
     assert!(shown.contains("account-7"));
     assert!(!shown.contains(&id));
     assert!(!shown.contains(&csrf));
-    assert!(!shown.contains(&lunarlight_token::Hash::of(&id).hex()));
+    assert!(!shown.contains(&SessionKey::of(&id).hex()));
 }
 
 /// The application of the tests that take a session by its extractors,

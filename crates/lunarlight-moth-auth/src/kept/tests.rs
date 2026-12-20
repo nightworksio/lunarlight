@@ -11,20 +11,23 @@ use crate::testing::run;
 #[test]
 fn a_record_is_kept_under_the_hash_of_its_token_and_never_the_token() {
     let place = Place::new("auth", "session");
-    let key = place.key("the-token");
+    let key = place.of_token("the-token");
     assert_eq!(key.len(), 3);
     assert_eq!(key[0], "auth");
     assert_eq!(key[1], "session");
     assert_eq!(key[2], Hash::of("the-token").hex());
     assert!(!key.iter().any(|part| part.contains("the-token")));
-    assert_eq!(place.below("mine").key("the-token")[0], "mine");
-    assert_eq!(place.below("mine").key("the-token")[1], "session");
+    assert_eq!(place.below("mine").of_token("the-token")[0], "mine");
+    assert_eq!(place.below("mine").of_token("the-token")[1], "session");
+    let session = place.of_session(&SessionKey::of("the-token"));
+    assert_eq!(session[..2], key[..2]);
+    assert_eq!(session[2], SessionKey::of("the-token").hex());
 }
 
 #[test]
 fn a_record_is_put_where_nothing_is_and_never_over_another() {
     let kv = FakeKv::default();
-    let key = Place::new("auth", "flow").key("t");
+    let key = Place::new("auth", "flow").of_token("t");
     run(put(&kv, &key, "{}".to_owned())).unwrap();
     assert_eq!(
         run(put(&kv, &key, "{}".to_owned())),
@@ -32,7 +35,7 @@ fn a_record_is_put_where_nothing_is_and_never_over_another() {
     );
     assert_eq!(run(read(&kv, &key)).unwrap().unwrap().value, b"{}");
     assert!(
-        run(read(&kv, &Place::new("auth", "flow").key("u")))
+        run(read(&kv, &Place::new("auth", "flow").of_token("u")))
             .unwrap()
             .is_none()
     );
@@ -41,7 +44,7 @@ fn a_record_is_put_where_nothing_is_and_never_over_another() {
 #[test]
 fn a_record_is_taken_once() {
     let kv = FakeKv::default();
-    let key = Place::new("auth", "flow").key("t");
+    let key = Place::new("auth", "flow").of_token("t");
     run(put(&kv, &key, "{\"a\":1}".to_owned())).unwrap();
     assert_eq!(run(take(&kv, &key)), Ok(Some(b"{\"a\":1}".to_vec())));
     assert_eq!(run(take(&kv, &key)), Ok(None));
@@ -51,7 +54,7 @@ fn a_record_is_taken_once() {
 #[test]
 fn a_record_is_removed_whatever_it_holds_and_none_is_nothing_to_remove() {
     let kv = FakeKv::default();
-    let key = Place::new("auth", "session").key("t");
+    let key = Place::new("auth", "session").of_token("t");
     run(remove(&kv, &key)).unwrap();
     run(put(&kv, &key, "{}".to_owned())).unwrap();
     run(remove(&kv, &key)).unwrap();
@@ -61,7 +64,7 @@ fn a_record_is_removed_whatever_it_holds_and_none_is_nothing_to_remove() {
 #[test]
 fn a_store_that_does_not_answer_is_refused_by_its_side() {
     let kv = FakeKv::default();
-    let key = Place::new("auth", "session").key("t");
+    let key = Place::new("auth", "session").of_token("t");
     let unavailable = AuthRefusal::Store {
         failed: lunarlight_store::FailedKind::Unavailable,
     };
@@ -87,7 +90,7 @@ fn a_store_that_does_not_answer_is_refused_by_its_side() {
 #[test]
 fn a_record_written_again_between_its_read_and_its_removal_is_read_again() {
     let kv = FakeKv::default();
-    let key = Place::new("auth", "session").key("t");
+    let key = Place::new("auth", "session").of_token("t");
     run(put(&kv, &key, "{}".to_owned())).unwrap();
     // Each read is followed by another request's write, twice, and the
     // third read is removed.

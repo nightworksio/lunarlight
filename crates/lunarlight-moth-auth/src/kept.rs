@@ -7,6 +7,7 @@
 //! `lunarlight-json` and read back with every key once.
 
 use lunarlight_json::{Document, Options, Step, Value, parse_object};
+use lunarlight_session::SessionKey;
 use lunarlight_store::{Kv, Stamped, Versionstamp};
 use lunarlight_token::Hash;
 
@@ -39,9 +40,16 @@ impl Place {
         Self::new(prefix, self.kind)
     }
 
+    /// The key of the session record kept by `key`: the prefix, the kind,
+    /// and the key's hex digits, so a session is kept under the hash
+    /// `lunarlight-session` says it is.
+    pub(crate) fn of_session(&self, key: &SessionKey) -> Vec<String> {
+        vec![self.prefix.clone(), self.kind.to_owned(), key.hex()]
+    }
+
     /// The key of the record `token` names: the prefix, the kind, and the
-    /// token's SHA-256 in hex.
-    pub(crate) fn key(&self, token: &str) -> Vec<String> {
+    /// token's SHA-256 in hex, as `token` keeps a token's hash.
+    pub(crate) fn of_token(&self, token: &str) -> Vec<String> {
         vec![
             self.prefix.clone(),
             self.kind.to_owned(),

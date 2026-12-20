@@ -126,7 +126,7 @@ impl Flow {
         let mut members: Vec<(&str, New<'_>)> = members;
         members.push((EXPIRES, New::Number(&expires)));
         let record = New::Object(members).compact();
-        kept::put(kv, &self.place.key(id.expose()), record).await?;
+        kept::put(kv, &self.place.of_token(id.expose()), record).await?;
         self.jar
             .issued(Secret::new(id.expose().to_owned()), lasts, "flow's cookie")
     }
@@ -252,7 +252,7 @@ impl Flow {
     /// The key of the flow `headers` name by its cookie.
     fn named(&self, headers: &HeaderMap) -> Result<Vec<String>, AuthRefusal> {
         match self.jar.presented(headers) {
-            Presented::One(id) => Ok(self.place.key(id.expose())),
+            Presented::One(id) => Ok(self.place.of_token(id.expose())),
             Presented::Absent | Presented::Many => Err(AuthRefusal::NoFlow),
         }
     }

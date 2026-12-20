@@ -26,7 +26,7 @@ use lunarlight_json::New;
 use lunarlight_moth::{Extract, Incoming, Response};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_session::{Limits, SessionId, Standing};
+use lunarlight_session::{Limits, SessionId, SessionKey, Standing};
 use lunarlight_store::Kv;
 
 use crate::cookie::{self, Jar, Presented};
@@ -166,7 +166,7 @@ impl Sessions {
             });
         }
         if let Presented::One(before) = self.jar.presented(headers) {
-            kept::remove(kv, &self.place.key(before.expose())).await?;
+            kept::remove(kv, &self.place.of_session(&SessionKey::of(before.expose()))).await?;
         }
         let now = whole_second(clock.now());
         self.begun(kv, random, subject, (now, now)).await
@@ -201,7 +201,7 @@ impl Sessions {
             Presented::Many => return Err(AuthRefusal::NoSession),
             Presented::One(id) => id,
         };
-        let key = self.place.key(id.expose());
+        let key = self.place.of_session(&SessionKey::of(id.expose()));
         let stamped = kept::read(kv, &key).await?.ok_or(AuthRefusal::NoSession)?;
         let Some(found) = Kept::read(&stamped.value) else {
             kept::remove(kv, &key).await?;
@@ -330,7 +330,7 @@ impl Sessions {
         let id = SessionId::draw(random).map_err(|_| AuthRefusal::Unrandom)?;
         let csrf = SessionId::draw(random).map_err(|_| AuthRefusal::Unrandom)?;
         let session = Session {
-            key: self.place.key(id.expose()),
+            key: self.place.of_session(&id.key()),
             subject: subject.to_owned(),
             csrf: Secret::new(csrf.expose().to_owned()),
             created,

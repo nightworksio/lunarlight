@@ -208,7 +208,7 @@ fn a_record_that_is_no_flow_is_none() {
     let ports = Ports::seeded(1);
     let flow = flow();
     let headers = headers(&[("cookie", "__Host-sign-in=planted")]);
-    let key = Place::new("auth", "sign-in").key("planted");
+    let key = Place::new("auth", "sign-in").of_token("planted");
     for kept in [b"not json".to_vec(), b"{}".to_vec(), vec![0xff]] {
         run(ports.kv.set_if(&key, kept.clone(), None)).unwrap();
         assert_eq!(
