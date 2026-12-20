@@ -361,16 +361,22 @@ export class Frames {
                 this.#payload(frame, bytes.subarray(at, at + taken), message);
                 at += taken;
             } else {
-                this.#frame = undefined;
-                const arrived = this.#ended(frame, message);
-                if (arrived !== undefined) {
-                    into.push(arrived);
-                    if (arrived.kind === 'close') {
-                        this.#message = undefined;
-                    }
-                }
+                this.#delivered(frame, message, into);
             }
             message = this.#message;
+        }
+    }
+
+    /** Ends `frame`, whose payload is all read, and pushes onto `into` what it completes; a close ends the socket. */
+    #delivered(frame: Reading, message: Uint8Array[], into: Arrived[]): void {
+        this.#frame = undefined;
+        const arrived = this.#ended(frame, message);
+        if (arrived === undefined) {
+            return;
+        }
+        into.push(arrived);
+        if (arrived.kind === 'close') {
+            this.#message = undefined;
         }
     }
 
