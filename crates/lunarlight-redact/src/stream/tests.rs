@@ -620,3 +620,48 @@ fn a_body_found_only_when_read_again_goes_on_into_the_lines_after_it() {
     shown.extend(stream.finish());
     assert_eq!(shown, b"[REDACTED][REDACTED]");
 }
+
+#[test]
+fn a_word_cut_where_a_line_too_long_is_forgotten_begins_no_body() {
+    let redactor = Redactor::builder().build().unwrap();
+    // What is kept of the line starts at the `M`, which the `A` before it
+    // keeps from beginning a body in the line as a whole.
+    let begun = joined("a AMIIEvQIB<>AD ");
+    let text = format!("{begun}{}\nb c", "y".repeat(LONGEST_EDGE));
+    let bytes = text.as_bytes();
+    let stream = || redactor.stream().longest_line(24);
+    assert_eq!(streamed(stream(), [bytes]).0, "[REDACTED]\nb c");
+    for at in 0..=bytes.len() {
+        let (out, _) = streamed(stream(), [&bytes[..at], &bytes[at..]]);
+        assert_eq!(out, "[REDACTED]\nb c", "cut at {at}");
+    }
+    for size in 1..bytes.len() {
+        let (out, _) = streamed(stream(), bytes.chunks(size));
+        assert_eq!(out, "[REDACTED]\nb c", "in pieces of {size}");
+    }
+}
+
+#[test]
+fn a_line_too_long_after_one_that_was_cut_is_read_from_its_start() {
+    let redactor = Redactor::builder().build().unwrap();
+    // The key that begins the second line goes on into the line after it,
+    // which only the start of the second line tells. The first ends as no
+    // body does, so it is let go of before the second begins.
+    let text = joined(&format!(
+        "{}.\nMIIEvQIB<>ADANBgkq{}\n{}\nb c",
+        "x".repeat(100),
+        "Q".repeat(60),
+        "QUJD".repeat(16),
+    ));
+    let bytes = text.as_bytes();
+    let stream = || redactor.stream().longest_line(70);
+    let once = streamed(stream(), [bytes]);
+    assert_eq!(once.0, "[REDACTED]\n[REDACTED]b c");
+    for size in 1..bytes.len() {
+        assert_eq!(
+            streamed(stream(), bytes.chunks(size)),
+            once,
+            "in pieces of {size}"
+        );
+    }
+}

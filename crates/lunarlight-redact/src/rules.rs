@@ -327,10 +327,10 @@ impl Rules {
     }
 
     /// Changes what is `carried` for `text`, which is of a line too long to be
-    /// read.
-    pub(crate) fn passed(&self, text: &[u8], carried: &mut Carried) {
+    /// read, and which begins before `text` where it is `cut`.
+    pub(crate) fn passed(&self, text: &[u8], cut: bool, carried: &mut Carried) {
         if self.shapes.iter().any(Shape::is_block) {
-            carried.open = self.key_lines.passed(text, carried.open);
+            carried.open = self.key_lines.passed(text, cut, carried.open);
         }
     }
 
@@ -372,13 +372,15 @@ impl Rules {
     /// of the second.
     ///
     /// `carried` is what the line before `text` left it and, after, what the line
-    /// before `until` leaves. The lines in `unread` are too long to be read.
+    /// before `until` leaves. The lines in `unread` are too long to be read, and
+    /// where `text` is `cut`, the first of them began before it.
     pub(crate) fn spans(
         &self,
         text: &[u8],
         until: usize,
         carried: &mut Carried,
         unread: &[Range<usize>],
+        cut: bool,
     ) -> Vec<Span> {
         scan::looked(text.len());
         let (mut markers, mut spans): (Vec<Span>, Vec<Span>) = self
@@ -402,11 +404,18 @@ impl Rules {
                 .iter()
                 .filter(|marker| !within(unread, marker.range.start));
             for marker in walls {
-                self.read(text, from..marker.range.start, carried, unread, &mut spans);
+                self.read(
+                    text,
+                    from..marker.range.start,
+                    carried,
+                    unread,
+                    cut,
+                    &mut spans,
+                );
                 from = marker.range.end;
                 carried.forget();
             }
-            self.read(text, from..until, carried, unread, &mut spans);
+            self.read(text, from..until, carried, unread, cut, &mut spans);
         }
         self.spare(text, &mut spans);
         spans.extend(markers);
@@ -438,12 +447,14 @@ impl Rules {
     }
 
     /// Adds what the keys and the shapes match within `piece`, line by line.
+    /// Where `text` is `cut`, the line it starts with began before it.
     fn read(
         &self,
         text: &[u8],
         piece: Range<usize>,
         carried: &mut Carried,
         unread: &[Range<usize>],
+        cut: bool,
         spans: &mut Vec<Span>,
     ) {
         let Range { start, end } = piece;
@@ -458,7 +469,7 @@ impl Rules {
             // let go of the break before it has seen the next line.
             let whole = line.start..end.min(line.end.saturating_add(1));
             if within(unread, line.start) {
-                self.passed(text, carried);
+                self.passed(text, cut && line.start == 0, carried);
                 if carried.open.is_some() {
                     spans.push(Span {
                         range: line.end..whole.end,
@@ -807,7 +818,7 @@ impl Rules {
         carried: &mut Carried,
         report: &mut Report,
     ) -> Option<(Vec<u8>, Vec<Mark>)> {
-        let mut spans = self.spans(text, text.len(), carried, &[]);
+        let mut spans = self.spans(text, text.len(), carried, &[], false);
         if spans.iter().all(|span| span.order == MARKER) {
             return None;
         }

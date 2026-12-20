@@ -206,8 +206,15 @@ impl Lines {
     ///
     /// All that can be asked of such a line is whether a key began in it last or
     /// ended in it last. Asking again of what is kept of it answers the same.
-    pub(crate) fn passed(&self, text: &[u8], open: Option<Open>) -> Option<Open> {
-        match self.edges(text).last() {
+    ///
+    /// Where the line is `cut`, it began before `text`, and an edge at its
+    /// first byte is passed over: a body begins a word, and the start of
+    /// `text` would begin one that the line does not. An edge there was found
+    /// whole when more of the line was held, as no edge is longer than what is
+    /// kept of it.
+    pub(crate) fn passed(&self, text: &[u8], cut: bool, open: Option<Open>) -> Option<Open> {
+        let edges = self.edges(text);
+        match edges.iter().rfind(|edge| !cut || edge.range.start > 0) {
             Some(edge) => edge.begins.then_some(Open(None)),
             None => open,
         }

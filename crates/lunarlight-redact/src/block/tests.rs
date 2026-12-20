@@ -90,7 +90,7 @@ fn a_line_of_a_key_tells_what_stands_before_the_others() {
 #[test]
 fn a_line_that_is_not_read_says_which_edge_was_last() {
     let lines = Lines::new().unwrap();
-    let passed = |text: &str, open| lines.passed(joined(text).as_bytes(), open);
+    let passed = |text: &str, open| lines.passed(joined(text).as_bytes(), false, open);
     let begin = "-----BEGIN RSA PRIV<>ATE KEY-----";
     let end = "-----END RSA PRIV<>ATE KEY-----";
     let open = Some(Open(Some(3)));
@@ -99,6 +99,25 @@ fn a_line_that_is_not_read_says_which_edge_was_last() {
     assert_eq!(passed(&format!("{end}{begin}"), open), Some(Open(None)));
     assert_eq!(passed("-----BEGIN CERTIFICATE-----", None), None);
     assert_eq!(passed("xyz", open), open);
+    assert_eq!(passed("MIIEvQIB<>ADANBgkq", None), Some(Open(None)));
+}
+
+#[test]
+fn an_edge_at_the_start_of_what_is_kept_of_a_line_is_passed_over() {
+    let lines = Lines::new().unwrap();
+    let cut = |text: &str, open| lines.passed(joined(text).as_bytes(), true, open);
+    let begin = "-----BEGIN RSA PRIV<>ATE KEY-----";
+    let end = "-----END RSA PRIV<>ATE KEY-----";
+    let open = Some(Open(Some(3)));
+    // A word the line began before the cut is no body that begins.
+    assert_eq!(cut("MIIEvQIB<>ADANBgkq", None), None);
+    assert_eq!(cut("AMIIEvQIB<>ADANBgkq", None), None);
+    assert_eq!(cut(" MIIEvQIB<>ADANBgkq", None), Some(Open(None)));
+    // What the edge at the cut says was said when it was read whole.
+    assert_eq!(cut(begin, None), None);
+    assert_eq!(cut(end, open), open);
+    assert_eq!(cut(&format!("{end}{begin}"), None), Some(Open(None)));
+    assert_eq!(cut(&format!("{begin}{end}"), open), None);
 }
 
 #[test]

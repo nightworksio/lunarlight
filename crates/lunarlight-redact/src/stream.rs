@@ -61,6 +61,9 @@ pub struct Stream {
     covered: usize,
     /// Whether `held` starts within a line that is too long.
     overlong: bool,
+    /// Whether the front of that line is forgotten, so that `held` may start
+    /// within a word of it.
+    cut: bool,
     /// How much of the front of `held` is known to be one line, so that a line in
     /// many pieces is not read again for each of them.
     unbroken: usize,
@@ -98,6 +101,7 @@ impl Stream {
             held: Vec::new(),
             covered: 0,
             overlong: false,
+            cut: false,
             unbroken: 0,
             broken: 0,
             carried: Carried::default(),
@@ -187,8 +191,9 @@ impl Stream {
         self.overlong = true;
         self.covered = self.covered.max(line);
         if !ended {
-            self.rules.passed(&self.held, &mut self.carried);
+            self.rules.passed(&self.held, self.cut, &mut self.carried);
             let forgotten = line.saturating_sub(self.rules.kept());
+            self.cut |= forgotten > 0;
             self.held.drain(..forgotten);
             self.hold = None;
             self.broken = self.broken.saturating_sub(forgotten);
@@ -213,7 +218,7 @@ impl Stream {
         let unread = self.unread(until);
         let mut spans = self
             .rules
-            .spans(&self.held, until, &mut self.carried, &unread);
+            .spans(&self.held, until, &mut self.carried, &unread, self.cut);
         spans.extend(
             unread
                 .into_iter()
@@ -223,6 +228,7 @@ impl Stream {
         if self.rules.by_line() {
             // A line is let go of whole, so what is next is another.
             self.overlong &= until == 0;
+            self.cut &= until == 0;
         } else if let Some(cut) = Rules::cut(&spans, until) {
             // A marker that is already there is let go of whole, or the rest
             // of it would be read as text.
