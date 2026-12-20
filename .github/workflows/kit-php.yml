@@ -114,7 +114,7 @@ on:
         type: string
         default: |
           vendor/bin/phpunit --coverage-clover "${RUNNER_TEMP}/clover.xml"
-          python3 "${KIT}/.github/scripts/kit-coverage.py" "${RUNNER_TEMP}/clover.xml" 100
+          cd "${RUNNER_TEMP}" && python3 "${KIT}/.github/scripts/kit-coverage.py" clover.xml 100
       mutants:
         description: The mutants tier's commands, which read EVENT and BASE
         type: string

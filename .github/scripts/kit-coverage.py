@@ -7,7 +7,10 @@ lcov, a line is run when any instance of its function runs it: `DA:<line>,
 <count>` is a line and how often an instance ran it, and a line written
 more than once, for each instance or each run, is run when any count of it
 is more than nought. A report that begins with `<` is Clover, and any other
-is lcov. The report passes when the share run is at least <floor> percent,
+is lcov. The report is a file below the working directory, where the
+project's suite left it: a path that leads out of it, by `..`, a symlink or
+from the root, is refused, so the script reads no file it was not run
+beside. The report passes when the share run is at least <floor> percent,
 and fails naming each statement or line no test ran, as `<file>:<line>`, a
 file below the working directory named from it. A report with nothing in
 it is no proof that everything ran, and fails too. Lunarlight's own gate
@@ -66,11 +69,25 @@ def named(file: str, here: pathlib.Path) -> str:
         return file
 
 
+def below_here(given: str) -> pathlib.Path:
+    """`given` as the path it names below the working directory, its
+    symlinks followed, or ValueError where that is not below it."""
+    here = os.path.realpath(os.getcwd())
+    found = os.path.realpath(os.path.join(here, given))
+    if os.path.commonpath([here, found]) != here:
+        raise ValueError(f"{given} is not below the working directory {here}")
+    return pathlib.Path(found)
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 3:
         print("usage: kit-coverage.py <report> <floor>", file=sys.stderr)
         return 2
-    text = pathlib.Path(argv[1]).read_text()
+    try:
+        text = below_here(argv[1]).read_text()
+    except ValueError as error:
+        print(f"kit-coverage: {error}", file=sys.stderr)
+        return 2
     xml = text.lstrip().startswith("<")
     what = "statements" if xml else "lines"
     total, found = clover(text) if xml else lcov(text)

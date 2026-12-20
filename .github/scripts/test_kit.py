@@ -365,8 +365,8 @@ class Coverage(Scratch):
     def floor(self, count: int, floor: str = "100", report: str = "") -> subprocess.CompletedProcess:
         path = self.root / "clover.xml"
         path.write_text(report or self.REPORT.format(count=count))
-        return subprocess.run([sys.executable, str(HERE / "kit-coverage.py"), str(path), floor],
-                              capture_output=True, text=True, check=False)
+        return subprocess.run([sys.executable, str(HERE / "kit-coverage.py"), path.name, floor],
+                              capture_output=True, text=True, check=False, cwd=self.root)
 
     def test_every_statement_run_meets_the_floor(self):
         run = self.floor(1)
@@ -409,6 +409,22 @@ class Coverage(Scratch):
                              capture_output=True, text=True, check=False, cwd=self.root)
         self.assertIn("  src/lib.rs:1\n", run.stdout)
         self.assertIn("  /elsewhere/lib.rs:2\n", run.stdout)
+
+    def test_a_report_is_read_below_the_working_directory_alone(self):
+        (self.root / "reports").mkdir()
+        (self.root / "reports/clover.xml").write_text(self.REPORT.format(count=1))
+        (self.root / "here").mkdir()
+        (self.root / "here/inside").symlink_to(self.root / "reports")
+        for given in ["../reports/clover.xml", str(self.root / "reports/clover.xml"), "inside/clover.xml",
+                      "reports/../../reports/clover.xml"]:
+            with self.subTest(given=given):
+                run = subprocess.run([sys.executable, str(HERE / "kit-coverage.py"), given, "100"],
+                                     capture_output=True, text=True, check=False, cwd=self.root / "here")
+                self.assertEqual(run.returncode, 2, run.stdout)
+                self.assertIn("is not below the working directory", run.stderr)
+        run = subprocess.run([sys.executable, str(HERE / "kit-coverage.py"), "reports/clover.xml", "100"],
+                             capture_output=True, text=True, check=False, cwd=self.root)
+        self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_an_lcov_report_with_no_line_proves_nothing(self):
         run = self.floor(0, report="TN:\nend_of_record\n")
