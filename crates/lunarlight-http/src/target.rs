@@ -240,27 +240,43 @@ fn pieces(decoded: &[u8]) -> Vec<&[u8]> {
 
 /// The first fault of an escape in `raw`: a `%` without two hexadecimal
 /// digits, a backslash or a control character in the path, or a byte that
-/// needs no escape.
+/// needs no escape. An escape after the path, in the query or the
+/// fragment, is held to its two digits alone.
 fn escape_fault(raw: &str, path_end: usize) -> Option<(TargetKind, usize)> {
-    raw.match_indices('%').find_map(|(at, _)| {
-        let digits = raw
-            .get(at.saturating_add(1)..at.saturating_add(3))
-            .unwrap_or_default();
-        let Ok(named) = u8::from_str_radix(digits, 16) else {
-            return Some((TargetKind::Escape, at));
+    let path = raw.get(..path_end).unwrap_or(raw);
+    let in_path = path.match_indices('%').find_map(|(at, _)| {
+        let named = match escaped(raw, at) {
+            Ok(named) => named,
+            Err(fault) => return Some(fault),
         };
-        if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Some((TargetKind::Escape, at));
-        }
-        if at < path_end && named == b'\\' {
+        if named == b'\\' {
             return Some((TargetKind::Segment, at));
         }
-        if at < path_end && named.is_ascii_control() {
+        if named.is_ascii_control() {
             return Some((TargetKind::Control, at));
         }
         let needless = percent::Kept::UNRESERVED.keeps(named) || named == b'%';
-        (at < path_end && needless).then_some((TargetKind::NeedlessEscape, at))
+        needless.then_some((TargetKind::NeedlessEscape, at))
+    });
+    in_path.or_else(|| {
+        let after = raw.get(path_end..).unwrap_or_default();
+        after
+            .match_indices('%')
+            .find_map(|(at, _)| escaped(raw, path_end.saturating_add(at)).err())
     })
+}
+
+/// The byte the escape whose `%` is at `at` in `raw` names, or the fault
+/// where it has no two hexadecimal digits. The digits are read from the
+/// whole of `raw`, so an escape that the query's `?` cuts short is one.
+fn escaped(raw: &str, at: usize) -> Result<u8, (TargetKind, usize)> {
+    let digits = raw
+        .get(at.saturating_add(1)..at.saturating_add(3))
+        .unwrap_or_default();
+    match u8::from_str_radix(digits, 16) {
+        Ok(named) if digits.bytes().all(|byte| byte.is_ascii_hexdigit()) => Ok(named),
+        _ => Err((TargetKind::Escape, at)),
+    }
 }
 
 /// Whether `byte` may stand in a path as it is: a path character, `/` or
