@@ -7,9 +7,11 @@
 //! and the digits, so a copy of the store without the key opens nothing,
 //! and a code kept for one person or one purpose holds for no other.
 //!
-//! A code of six digits is guessed once in a million tries, so the caller
-//! counts the tries and ends a code after a few: nothing here keeps a
-//! count, as nothing here keeps a store.
+//! A code of six digits is guessed once in a million tries. It carries no
+//! time and no count, as nothing here keeps a store: the caller keeps the
+//! kept code minutes, takes it out at its first hold, and counts the tries
+//! per purpose and subject across every code it mints for them, as the
+//! crate's documentation says.
 
 use std::fmt;
 
@@ -158,10 +160,12 @@ impl Codes {
     ///
     /// The tag is checked by the HMAC itself, whatever its first
     /// difference, so the time taken says nothing of how close a guess
-    /// came, and a fault in working it out holds nothing. A presented code that
-    /// is not as many ASCII digits as these codes have holds nothing, and
-    /// is not an error: it is what a person typed. Each try counts, and the
-    /// caller ends the code after a few.
+    /// came, and a fault in working it out holds nothing. A presented code
+    /// that is not as many ASCII digits as these codes have holds nothing,
+    /// and is not an error: it is what a person typed. Each try counts
+    /// against the purpose and subject, whichever code it was made at, and
+    /// the caller ends the code after a few; a code that holds is taken out
+    /// of the store as it is held, so it holds once.
     ///
     /// # Errors
     ///

@@ -177,9 +177,25 @@ undone by trying every code; under the key, a copy of the store opens
 nothing, and a code kept for one person or purpose holds for no other.
 
 A presented code is checked in constant time, and one that is not as
-many digits as the codes have holds nothing. A guess of six digits
-comes right once in a million, so the caller counts the tries and ends
-a code after a few: nothing here keeps a count or a store.
+many digits as the codes have holds nothing.
+
+A code carries no time and no count. What is kept of it lives in the
+caller's store, which decides how long it holds and how often it is
+tried, so the caller:
+
+- keeps the kept code a few minutes, under a time-to-live, and finds
+  none once it is past;
+- takes the kept code out at its first hold, with one compare-and-delete,
+  so a code holds once;
+- counts the tries per purpose and subject, across every code minted for
+  them, and ends the code after a few: a new code does not start the
+  count again, so a guesser is not given a fresh million each time.
+
+A token carries its expiry because nothing is looked up to read it. A
+code is only ever checked against a record the caller looked up, which
+holds its use and its tries as well, so its time is kept there too: a
+time bound into the tag would leave the use and the count to the store
+all the same, and add a clock to a check that needs none.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
