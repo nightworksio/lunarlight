@@ -41,7 +41,7 @@ The share of lines the suite runs, held to a floor, 100 by default, as
 Lunarlight's own gate holds its workspace: the suite runs under `cargo
 llvm-cov --workspace --all-features --locked`, or under the project's
 commands, which leave an lcov report where `--report` names it,
-`lcov.info` by default.
+`lcov.info` by default, a file below the project.
 
 A line counts as run where any instance of its function runs it, and
 each line none runs is named. The kit's `kit-coverage.py` reads the
