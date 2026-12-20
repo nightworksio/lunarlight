@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/single/a-title-of-another-package-than-the-text-is-an-update-of-its-own",
+  "input": {
+    "message": "Bump a from 1 to 2\n\nUpdates `b` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": {
+      "complete": true,
+      "declared": null,
+      "group": null,
+      "left_out": 0,
+      "updates": [
+        {
+          "dependency_type": null,
+          "evidence": "text",
+          "from": "1",
+          "group": null,
+          "package": "b",
+          "semver_step": null,
+          "to": "2",
+          "update_type": null
+        },
+        {
+          "dependency_type": null,
+          "evidence": "text",
+          "from": "1",
+          "group": null,
+          "package": "a",
+          "semver_step": null,
+          "to": "2",
+          "update_type": null
+        }
+      ]
+    }
+  }
+}

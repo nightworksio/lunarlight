@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/left-out/a-name-key-after-two-dashes-outside-a-block",
+  "input": {
+    "message": "Bump a from 1 to 2\n\n--dependency-name: b\n"
+  },
+  "expect": {
+    "ok": {
+      "complete": false,
+      "declared": null,
+      "group": null,
+      "left_out": 1,
+      "updates": [
+        {
+          "dependency_type": null,
+          "evidence": "text",
+          "from": "1",
+          "group": null,
+          "package": "a",
+          "semver_step": null,
+          "to": "2",
+          "update_type": null
+        }
+      ]
+    }
+  }
+}

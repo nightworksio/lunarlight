@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/metadata/a-version-on-the-dash-line-is-read",
+  "input": {
+    "message": "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n- dependency-version: 2.0.0\n  dependency-name: a\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "complete": true,
+      "declared": 1,
+      "group": "x",
+      "left_out": 0,
+      "updates": [
+        {
+          "dependency_type": null,
+          "evidence": "metadata",
+          "from": null,
+          "group": null,
+          "package": "a",
+          "semver_step": null,
+          "to": "2.0.0",
+          "update_type": null
+        }
+      ]
+    }
+  }
+}

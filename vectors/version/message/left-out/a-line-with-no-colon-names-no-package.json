@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/left-out/a-line-with-no-colon-names-no-package",
+  "input": {
+    "message": "Bump a from 1 to 2\n\ndependency-names\n"
+  },
+  "expect": {
+    "ok": {
+      "complete": true,
+      "declared": null,
+      "group": null,
+      "left_out": 0,
+      "updates": [
+        {
+          "dependency_type": null,
+          "evidence": "text",
+          "from": "1",
+          "group": null,
+          "package": "a",
+          "semver_step": null,
+          "to": "2",
+          "update_type": null
+        }
+      ]
+    }
+  }
+}

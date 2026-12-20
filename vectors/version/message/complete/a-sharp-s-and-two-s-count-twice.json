@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/complete/a-sharp-s-and-two-s-count-twice",
+  "input": {
+    "message": "Bump the x group with 2 updates\n\nUpdates `ß` from 1 to 2\nUpdates `ss` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": {
+      "complete": true,
+      "declared": 2,
+      "group": "x",
+      "left_out": 0,
+      "updates": [
+        {
+          "dependency_type": null,
+          "evidence": "text",
+          "from": "1",
+          "group": null,
+          "package": "ß",
+          "semver_step": null,
+          "to": "2",
+          "update_type": null
+        },
+        {
+          "dependency_type": null,
+          "evidence": "text",
+          "from": "1",
+          "group": null,
+          "package": "ss",
+          "semver_step": null,
+          "to": "2",
+          "update_type": null
+        }
+      ]
+    }
+  }
+}

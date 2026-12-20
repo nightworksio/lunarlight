@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/metadata/a-name-after-the-dots-is-outside-the-block",
+  "input": {
+    "message": "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2.0.0\n...\n- dependency-name: b\n"
+  },
+  "expect": {
+    "ok": {
+      "complete": false,
+      "declared": 1,
+      "group": "x",
+      "left_out": 1,
+      "updates": [
+        {
+          "dependency_type": null,
+          "evidence": "metadata",
+          "from": null,
+          "group": null,
+          "package": "a",
+          "semver_step": null,
+          "to": "2.0.0",
+          "update_type": null
+        }
+      ]
+    }
+  }
+}

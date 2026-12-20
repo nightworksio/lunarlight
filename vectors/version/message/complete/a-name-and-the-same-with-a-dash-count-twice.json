@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/complete/a-name-and-the-same-with-a-dash-count-twice",
+  "input": {
+    "message": "Bump the x group with 2 updates\n\nUpdates `ab` from 1 to 2\nUpdates `a-b` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": {
+      "complete": true,
+      "declared": 2,
+      "group": "x",
+      "left_out": 0,
+      "updates": [
+        {
+          "dependency_type": null,
+          "evidence": "text",
+          "from": "1",
+          "group": null,
+          "package": "ab",
+          "semver_step": null,
+          "to": "2",
+          "update_type": null
+        },
+        {
+          "dependency_type": null,
+          "evidence": "text",
+          "from": "1",
+          "group": null,
+          "package": "a-b",
+          "semver_step": null,
+          "to": "2",
+          "update_type": null
+        }
+      ]
+    }
+  }
+}
