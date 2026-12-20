@@ -62,7 +62,8 @@ sent. Of a request of `method`:
 5. a request that says neither is `unsaid`: let through where it carries
    no session, so the case names no `form`, and where `form.presented` is
    `form.expected`, compared byte for byte; refused as `form_token`
-   where it is anything else or `null`.
+   where it is anything else or `null`, and wherever `form.expected` is
+   empty, which is no token.
 
 ## The cases
 
