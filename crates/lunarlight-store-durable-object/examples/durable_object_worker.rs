@@ -7,13 +7,13 @@ mod worker {
     use lunarlight_store::{Sql, Statement};
     use lunarlight_store_durable_object::{DurableObject, Reached};
     use lunarlight_testkit::conformance::{sql_conformance, sql_kv_conformance};
-    use lunarlight_testkit::hosted::{CONFORMS, said};
+    use lunarlight_testkit::hosted::{CONFORMS, kind_alone, said};
     use wasm_bindgen::prelude::*;
 
     /// Runs the suites over `storage`, in the object, and answers what failed.
     #[wasm_bindgen]
     pub async fn conformance(storage: JsValue) -> String {
-        suites(&DurableObject::new(storage)).await
+        suites(&DurableObject::new(storage), "DurableObject").await
     }
 
     /// Runs the suites over the object `reached` of `namespace`, from the
@@ -27,7 +27,7 @@ mod worker {
             Ok(_) => Err("a stub calling a method its class lacks was answered".to_owned()),
             Err(_) => Ok(()),
         };
-        let ran = suites(&Reached::new(namespace, "reached")).await;
+        let ran = suites(&Reached::new(namespace, "reached"), "Reached").await;
         said(
             [called]
                 .into_iter()
@@ -41,10 +41,20 @@ mod worker {
         DurableObject::new(storage).answer(asked)
     }
 
-    async fn suites(sql: &impl Sql) -> String {
+    /// Runs the suites over `sql`, and answers what failed, and whether it
+    /// shows more of itself than `kind`.
+    async fn suites(sql: &(impl Sql + std::fmt::Debug), kind: &str) -> String {
+        let showing = kind_alone(sql, kind);
         said([
-            sql_conformance().run(sql).await,
-            sql_kv_conformance().run(sql).await,
+            sql_conformance()
+                .run(sql)
+                .await
+                .map_err(|failed| failed.to_string()),
+            sql_kv_conformance()
+                .run(sql)
+                .await
+                .map_err(|failed| failed.to_string()),
+            showing,
         ])
     }
 }
