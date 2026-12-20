@@ -175,7 +175,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // path written back from what the wildcards took, each text held to what its wildcard takes,
     // and for a word, which the walk keeps two places for, and white space is `bytes`'.
     glob: 5_500,
-    handoff: 800,
+    // The module a package was given, and why it has none; raised for a module that is required,
+    // and the refusal of the package's own code in its place.
+    handoff: 900,
     // A playlist read line by line within its limits, the known tags with their forms and the
     // attributes that are addresses, an attribute list split by its grammar, the types a value is
     // read as, variables defined and their references replaced within a budget, and a rewrite of
@@ -312,8 +314,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     secret: 3_000,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `bytes`', and an
-    // origin's reading `http`'s.
-    session: 2_200,
+    // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,
+    // and the refusal where a package requires it and none is given.
+    session: 2_900,
     shown: 600,
     // A WebSocket's frames read and written as the Rust crate does, with UTF-8 checked as a text
     // arrives, where a handshake's URL leads, a dial and what a handshake cannot send; a header is
@@ -326,8 +329,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     statement: 17_000,
     // The form of a token read and written as the Rust crate does, the ring of keys and the claims;
     // its signatures are made and checked by `crypto-rustcrypto`, and SHA-256 is `bytes`'. Raised
-    // for one-time codes: their draw, the HMAC kept of each and the check of one presented.
-    token: 4_400,
+    // for one-time codes: their draw, the HMAC kept of each and the check of one presented, and
+    // for the module it hands its tokens and codes to, and the refusal where it is required.
+    token: 5_500,
     // W3C Trace Context read and written, a tracer, a meter and a logger with their queues and
     // limits, OTLP written in JSON and in protobuf with gRPC's framing, Prometheus' text, and each
     // attribute through the caller's redactor; the clock and the random bytes are `clock`'s and
