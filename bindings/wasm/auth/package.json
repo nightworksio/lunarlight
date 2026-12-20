@@ -3,6 +3,11 @@
   "version": "0.0.0",
   "description": "Sign-in, whole: passkeys, signed tokens and one-time codes, sessions, the cross-site check and request signing, answered by Lunarlight's wasm module.",
   "license": "LicenseRef-Hippocratic-3.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "bindings/wasm/auth"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": {
@@ -25,5 +30,8 @@
     "./engines_bg.wasm": "./engines_bg.wasm",
     "./package.json": "./package.json"
   },
-  "types": "./types/node.d.ts"
+  "types": "./types/node.d.ts",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
 }
