@@ -238,6 +238,10 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         for path in ["silent", "stalled"] {
             self.sent(&waiting, self.get(path), "timed_out").await;
         }
+        // What keeps coming a part at a time is waited for past the idle,
+        // as each part sets it again.
+        let trickled = format!("200 {}", "a".repeat(40));
+        self.sent(&waiting, self.get("trickling"), &trickled).await;
         Ok(())
     }
 

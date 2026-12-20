@@ -121,6 +121,7 @@ fn a_host_that_answers_unlike_the_service_is_told_each_answer_in_its_order() {
         String::new(),
         format!("1048576 bytes: 500 unlike POST None, not {large:.200}"),
     ]);
+    let trickled = format!("200 {}", "a".repeat(40));
     expected.extend(told(&[
         ("GET", "empty", "204 "),
         ("GET", "moved", "302 over there"),
@@ -139,6 +140,7 @@ fn a_host_that_answers_unlike_the_service_is_told_each_answer_in_its_order() {
         ("GET", "torrent", "timed_out"),
         ("GET", "silent", "timed_out"),
         ("GET", "stalled", "timed_out"),
+        ("GET", "trickling", trickled.as_str()),
         ("GET", "broken", "broken"),
         // What nothing listens at is unanswered, and shows nothing of its
         // URL's secret, so no failure is told of it.
