@@ -108,7 +108,7 @@ def outputs(root: pathlib.Path) -> dict[str, str]:
     path = root / "outputs"
     if not path.exists():
         return {}
-    return {key: value for key, value in (line.split("=", 1) for line in path.read_text().splitlines())}
+    return dict(line.split("=", 1) for line in path.read_text().splitlines())
 
 
 def api_calls(log: pathlib.Path) -> list[dict]:
