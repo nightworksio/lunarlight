@@ -133,6 +133,7 @@ fn a_kept_code_is_written_one_way_and_read_back_so() {
     assert!(written.starts_with(KEPT_PREFIX));
     assert_eq!(written.len(), KEPT_PREFIX.len() + 64);
     assert_eq!(KeptCode::read(&written), Ok(kept));
+    assert_ne!(codes().kept("sign-in", "a", "654321").unwrap(), kept);
     assert_eq!(format!("{kept:?}"), format!("KeptCode({written})"));
     for unread in [
         written.to_uppercase(),
