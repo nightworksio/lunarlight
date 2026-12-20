@@ -57,8 +57,8 @@ export function handoff<M>(
     version: string,
     exported: readonly string[],
 ): Handoff<M> {
-    let held: M | undefined;
-    let why: string | undefined = 'no module was given';
+    // The module in use, or why there is none: never both, and never neither.
+    let state: { readonly held: M } | { readonly why: string } = { why: 'no module was given' };
     // The last call made: a call that finds another in its place knows a later one was made.
     let last: object | undefined;
     let required = false;
@@ -103,8 +103,7 @@ export function handoff<M>(
         if (call !== last) {
             return undefined;
         }
-        why = refused;
-        held = refused === undefined ? (module as M) : undefined;
+        state = refused === undefined ? { held: module as M } : { why: refused };
         return refused === undefined;
     };
 
@@ -116,17 +115,20 @@ export function handoff<M>(
             if (used === undefined) {
                 throw new ModuleRequired(engine, 'a later call was made in its place');
             }
-            if (!used) {
-                throw new ModuleRequired(engine, why ?? 'no module was given');
+            if ('why' in state) {
+                throw new ModuleRequired(engine, state.why);
             }
         },
         module() {
-            if (required && held === undefined) {
-                throw new ModuleRequired(engine, why ?? 'no module was given');
+            if ('held' in state) {
+                return state.held;
             }
-            return held;
+            if (required) {
+                throw new ModuleRequired(engine, state.why);
+            }
+            return undefined;
         },
         required: () => required,
-        whyNot: () => why,
+        whyNot: () => ('why' in state ? state.why : undefined),
     };
 }
