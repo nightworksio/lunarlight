@@ -197,20 +197,12 @@ export function readBumps(message: string): Bumps | undefined {
     // another package, or the same one to another version, is not passed over for the body's milder
     // one.
     if (read.kind === 'single' && !texts.some((text) => saidBy(read.bump, text))) {
-        if (texts.length < MOST_UPDATES) {
-            texts.push(read.bump);
-        } else {
-            leftOut += 1;
-        }
+        leftOut += kept(texts, read.bump);
     }
     const updates = texts.map((bump) => merged(bump, entries));
     for (const entry of entries.filter((left) => !left.used)) {
-        if (updates.length >= MOST_UPDATES) {
-            leftOut += 1;
-            continue;
-        }
         const to = entry.version === undefined ? undefined : version(entry.version, false);
-        updates.push({
+        leftOut += kept(updates, {
             bump: { package: entry.name, from: undefined, to },
             dependencyType: entry.dependencyType,
             updateType: entry.updateType,
@@ -221,11 +213,7 @@ export function readBumps(message: string): Bumps | undefined {
     // A sentence that does not read is kept beside what else names its package, as it may be the
     // same package in another directory.
     for (const named of unread) {
-        if (updates.length >= MOST_UPDATES) {
-            leftOut += 1;
-            continue;
-        }
-        updates.push({
+        leftOut += kept(updates, {
             bump: { package: named, from: undefined, to: undefined },
             dependencyType: undefined,
             updateType: undefined,
@@ -290,13 +278,8 @@ function bodyOf(lines: readonly string[]): Body {
             continue;
         }
         const { bump } = said;
-        if (texts.some((text) => sameBump(text, bump))) {
-            continue;
-        }
-        if (texts.length < MOST_UPDATES) {
-            texts.push(bump);
-        } else {
-            leftOut += 1;
+        if (!texts.some((text) => sameBump(text, bump))) {
+            leftOut += kept(texts, bump);
         }
     }
     return { texts, unread, entries, leftOut };
@@ -307,12 +290,19 @@ function bodyOf(lines: readonly string[]): Body {
  * not there already, and there is room, and the number it leaves out, one or none.
  */
 function unreadKept(named: string, unread: string[]): number {
-    const usable = namedPackage(named) && !longerThan(named, MOST_FIELD_BYTES);
-    if (usable && unread.includes(named)) {
-        return 0;
+    if (!namedPackage(named) || longerThan(named, MOST_FIELD_BYTES)) {
+        return 1;
     }
-    if (usable && unread.length < MOST_UPDATES) {
-        unread.push(named);
+    return unread.includes(named) ? 0 : kept(unread, named);
+}
+
+/**
+ * Puts `item` after `into` while it holds fewer than {@link MOST_UPDATES}, so that no list grows
+ * past the bound, and the number it leaves out, one or none, so that nothing past it goes unsaid.
+ */
+function kept<T>(into: T[], item: T): number {
+    if (into.length < MOST_UPDATES) {
+        into.push(item);
         return 0;
     }
     return 1;
@@ -525,23 +515,19 @@ function bumpsNamed(after: string): Named {
  * line that is none of its, put after `entries`, and how many it leaves out: those whose name is no
  * package's, those past {@link MOST_UPDATES}, a second name in one entry, and a name outside every
  * entry. An entry starts at `- `, at the line's start or indented, as YAML writes a list either way.
- * The line that ends the block, but for `...`, is left to be read as text. An entry past the bound
- * is read to its end all the same, so that it is counted and the block's lines are not read as
- * text.
+ * The line that ends the block is left to be read as text, where its closing `...` says nothing. An
+ * entry past the bound is read to its end all the same, so that it is counted and the block's lines
+ * are not read as text.
  */
 function block(lines: readonly string[], from: number, entries: Entry[]): BlockRead {
     let leftOut = 0;
     let open: Open | undefined;
     let at = from;
     for (let line = lines[at]; line !== undefined; line = lines[at]) {
-        const closes = trimmedWhiteEnd(line) === '...';
-        if (!closes && !line.startsWith('- ') && !line.startsWith(' ')) {
+        if (!line.startsWith('- ') && !line.startsWith(' ')) {
             break;
         }
         at += 1;
-        if (closes) {
-            break;
-        }
         const trimmed = trimmedWhiteStart(line);
         const opens = trimmed.startsWith('- ');
         if (opens) {
