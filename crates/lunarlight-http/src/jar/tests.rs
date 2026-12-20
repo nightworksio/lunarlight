@@ -271,6 +271,7 @@ fn a_cookie_lives_as_its_max_age_or_its_expires_says() {
     assert_eq!(sent(&jar, url).as_deref(), Some("e=1; s=1"));
     clock.advance(Duration::from_secs(10));
     assert_eq!(sent(&jar, url).as_deref(), Some("s=1"));
+    assert!(!jar.is_empty(), "a jar holding a cookie is not empty");
     jar.set(url, &cookie("s=; Max-Age=0")).unwrap();
     assert_eq!(sent(&jar, url), None);
     assert!(jar.is_empty());
