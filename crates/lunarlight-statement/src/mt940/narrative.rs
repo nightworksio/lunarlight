@@ -115,18 +115,14 @@ fn keywords(purpose: &str) -> Vec<(&'static str, String)> {
         }
         at = end;
     }
-    // Only the first `BIC ` that has anything after it is read, and a value
-    // of nothing but spaces is no value.
-    let starts = purpose
-        .match_indices(BIC)
-        .map(|(start, _)| start.saturating_add(BIC.len()));
-    let bic = starts
-        .into_iter()
-        .find(|from| *from < purpose.len())
-        .and_then(|from| {
-            let first = purpose.get(from..)?.chars().next()?.len_utf8();
-            stated(purpose.get(from..value_end(purpose, from.saturating_add(first)))?)
-        });
+    // Only the first `BIC ` is read: one that ends the text has nothing
+    // after it, and no other after it either. A value of nothing but
+    // spaces is no value.
+    let bic = purpose.find(BIC).and_then(|start| {
+        let from = start.saturating_add(BIC.len());
+        let first = purpose.get(from..)?.chars().next()?.len_utf8();
+        stated(purpose.get(from..value_end(purpose, from.saturating_add(first)))?)
+    });
     found.sort_by_key(|(keyword, _)| KEYWORDS.iter().position(|known| known == keyword));
     found.extend(bic.map(|value| ("BIC", value)));
     found
