@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "stream/a-word-cut-where-a-line-too-long-is-forgotten",
+  "input": {
+    "longest_line": 24,
+    "pieces": [
+      "a AMIIEvQIB<>AD yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+      "y",
+      "\nb c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]\nb c",
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}

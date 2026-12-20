@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "stream/a-line-too-long-that-ends-where-a-word-of-it-was-cut",
+  "input": {
+    "longest_line": 24,
+    "pieces": [
+      "a AMIIEvQIB<>AD yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+      "\nb c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]\nb c",
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}
