@@ -37,7 +37,7 @@ function throwing(thrown: unknown) {
 }
 
 test('every vector is answered through the module, and each reaches it', async () => {
-    const count = counted(fake());
+    const count = counted({ ...fake() });
     expect(await useWasm(count.module)).toBe(true);
     expect(whyNot()).toBeUndefined();
     const all = cases().filter((vector) => !String(vector.input['kind']).startsWith('hash'));
