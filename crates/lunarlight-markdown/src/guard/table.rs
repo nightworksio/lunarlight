@@ -224,9 +224,11 @@ impl Table {
     /// Whether a line that starts as `start` says is in the containers that
     /// hold the table, and opens none: where block quotes alone hold it,
     /// as many `>` and no other marker.
+    ///
+    /// It is asked of a line that pierces none of them, whose markers are
+    /// all `>`s that lead it, so its marks are its `>`s.
     fn holds(&self, start: &Start) -> bool {
-        self.quotes
-            .is_some_and(|quotes| start.marks == quotes && start.leading == quotes)
+        self.quotes == Some(start.marks)
     }
 
     /// Whether a line that starts as `start` says ends the table for
@@ -291,7 +293,11 @@ fn readings<'t>(
 /// quotes are not read, none.
 fn quoted(content: &[u8], constructs: &Constructs) -> (usize, RangeInclusive<usize>) {
     let (mut quotes, mut at, mut after) = (0_usize, 0_usize, 0_usize);
-    while constructs.block_quote && content.get(at) == Some(&b'>') {
+    // Each round takes a `>`, so there are no more of them than bytes.
+    for _ in content {
+        if !constructs.block_quote || content.get(at) != Some(&b'>') {
+            break;
+        }
         quotes = quotes.saturating_add(1);
         at = at.saturating_add(1);
         after = at;

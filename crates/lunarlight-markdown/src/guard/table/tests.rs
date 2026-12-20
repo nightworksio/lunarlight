@@ -117,11 +117,23 @@ fn a_last_line_the_parser_reads_whole_is_read() {
 
 #[test]
 fn a_line_that_opens_no_container_is_read() {
-    for text in ["a\n-|\n<", "a\n-|\n  <x", "a\n-|\n--", "a\n-|\n\\><"] {
+    for text in [
+        "a\n-|\n<",
+        "a\n-|\n<b",
+        "a\n-|\n  <x",
+        "a\n-|\n--",
+        "a\n-|\n\\><",
+    ] {
         read(text);
     }
     // Within the block quote that holds the table, `>` opens nothing.
     read("> a\n> -|\n> <");
+    read("> a\n> -|\n> <b");
+    // Nor where a row of one table is the header of the next, both in the
+    // one block quote.
+    read("> a\n> -|\n> b\n> -|\n> <b");
+    // A blank line within a fence closes none of it.
+    read("```\n\na\n-|\n- <");
     read("> > a\n> > -|\n> > <");
 }
 
@@ -378,6 +390,15 @@ fn mdx_reads_a_row_on_into_the_lines_after_it() {
         // A row that starts a tag within one a row before it left open
         // tells the end of neither, so one close ends nothing.
         ("a\n-|\n<a b\n<c d\n/>\n- e", 18),
+        // An expression that ends in `}` with fewer of them than `{` is
+        // read on past its line.
+        ("a\n-|\n {{a}\n- c", 11),
+        // A `}` in a tag, with no brace open, closes nothing.
+        ("a\n-|\n<a b\n}\n- c", 12),
+        // A line out of the block quotes that hold the table is let
+        // through only where it closes what it opens: a string may hide
+        // the `}` that closes an expression.
+        ("> a\n> -|\n {\"a\"}", 9),
     ] {
         assert_eq!(line(text, &mdx()), Some(at), "{text:?}");
     }
@@ -396,6 +417,11 @@ fn mdx_reads_a_row_on_into_the_lines_after_it() {
         "a\n-|\n  {a}\n- c",
         "a\n-|\n{a\n- c",
         "a\n-|\n\n<a\n- c",
+        // Out of the table's block quotes, a line that closes what it
+        // opens: a tag at its last `>`, an expression at a last `}` after
+        // as many `{`.
+        "> a\n> -|\n<a/>",
+        "> a\n> -|\n {a}",
         // In the table's own containers, a line after it opens none.
         "a\n-|\n<a b\nx\ny",
         "> a\n> -|\n> <a b\nx",
@@ -414,6 +440,17 @@ fn without_tables_nothing_is_refused() {
 }
 
 #[test]
+fn a_footnote_s_label_takes_no_space_a_backslash_does_not_keep() {
+    let label = |rest: &str| {
+        let length = rest.find("]:").map_or(0, |at| at.saturating_add(2));
+        taken(rest.as_bytes(), length, Mark::Note, &gfm())
+    };
+    assert!(label("[^a\\]b]: <"));
+    assert!(!label("[^a\\ b]: <"));
+    assert!(!label("[^a b]: <"));
+}
+
+#[test]
 fn a_footnote_s_definition_opens_one_only_where_footnotes_are_read() {
     let mut constructs = gfm();
     assert_eq!(line("a\n-|\n[^x]: <", &constructs), Some(5));
@@ -423,12 +460,20 @@ fn a_footnote_s_definition_opens_one_only_where_footnotes_are_read() {
 
 #[test]
 fn either_of_mdx_s_flow_constructs_reads_on_past_a_line() {
-    let text = "a\n-|\n> <x\n";
     for jsx in [false, true] {
         let mut constructs = mdx();
         constructs.mdx_jsx_flow = jsx;
         constructs.mdx_expression_flow = !jsx;
-        assert_eq!(line(text, &constructs), Some(5), "{jsx}");
+        for (text, at) in [
+            ("a\n-|\n> <x\n", 5),
+            // At the line, which may read on whole.
+            ("a\n-|\n- <x>\n", 5),
+            // At the line after a row read on into it.
+            ("a\n-|\n<a b\n- c", 10),
+            ("a\n-|\n  {a\n- c", 10),
+        ] {
+            assert_eq!(line(text, &constructs), Some(at), "{jsx} {text:?}");
+        }
     }
 }
 

@@ -114,8 +114,9 @@ pub(crate) fn closing(written: &str) -> Option<std::ops::Range<usize>> {
     let trimmed = written.trim_end_matches([' ', '\t']);
     let before = trimmed.trim_end_matches('#');
     let opened = !before.trim_start_matches([' ', '\t']).is_empty();
-    (before.len() < trimmed.len() && before.ends_with([' ', '\t']) && opened)
-        .then_some(before.len()..trimmed.len())
+    // `trimmed` ends in neither, so `before` ends in one only where it
+    // is shorter, by the `#`s.
+    (before.ends_with([' ', '\t']) && opened).then_some(before.len()..trimmed.len())
 }
 
 /// Whether `rest`, what a line holds after its indent and its markers, is

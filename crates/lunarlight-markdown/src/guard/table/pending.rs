@@ -56,7 +56,9 @@ impl Pending {
                     }
                 }
                 (None, b'{') => self.braces = self.braces.saturating_add(1),
-                (None, b'}') if self.braces > 0 => {
+                // In a tag with no brace open, there is none to close,
+                // and the count stays at none.
+                (None, b'}') => {
                     self.braces = self.braces.saturating_sub(1);
                     if !self.tag && self.braces == 0 {
                         return true;

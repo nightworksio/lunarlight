@@ -12,46 +12,41 @@
 /// and a backslash keeps a `|` or a backslash after it within its cell.
 /// A row of one `|` alone, or of nothing, is no header.
 pub(super) fn header(row: &[u8]) -> Option<usize> {
-    let mut at = spaces(row, 0);
+    let at = spaces(row, 0);
     // Whether a cell may start at the next thing in the row.
     let mut open = row.get(at) != Some(&b'|');
     // How many things the row holds, a `|` or a run of text each, with
     // one more for a first cell that no `|` opens.
     let mut things = usize::from(open);
     let mut cells = 0_usize;
-    while let Some(&byte) = row.get(at) {
-        if matches!(byte, b' ' | b'\t') {
-            at = at.saturating_add(1);
+    // Whether the byte before was text, so this one goes on its run.
+    let mut running = false;
+    // Whether a backslash before takes this byte into its run. One before
+    // a `|` or a backslash keeps it in the cell; one before anything else
+    // is text, and so is what follows it, which joins two runs of a cell
+    // into one and leaves the count of cells as it is.
+    let mut kept = false;
+    for &byte in row.get(at..).unwrap_or_default() {
+        if kept {
+            kept = false;
             continue;
         }
-        things = things.saturating_add(1);
-        if open {
-            cells = cells.saturating_add(1);
-            open = false;
+        let pipe = byte == b'|';
+        if matches!(byte, b' ' | b'\t') {
+            running = false;
+            continue;
         }
-        if byte == b'|' {
-            open = true;
-            at = at.saturating_add(1);
-        } else {
-            at = text(row, at);
+        if pipe || !running {
+            things = things.saturating_add(1);
+            if open {
+                cells = cells.saturating_add(1);
+            }
+            open = pipe;
         }
+        running = !pipe;
+        kept = byte == b'\\';
     }
     (things > 1).then_some(cells)
-}
-
-/// Where the run of a cell's text that starts at `at` ends: at a space, a
-/// tab or a `|` that no backslash keeps.
-fn text(row: &[u8], mut at: usize) -> usize {
-    while let Some(&byte) = row.get(at) {
-        match byte {
-            b' ' | b'\t' | b'|' => break,
-            b'\\' if matches!(row.get(at.saturating_add(1)), Some(b'\\' | b'|')) => {
-                at = at.saturating_add(2);
-            }
-            _ => at = at.saturating_add(1),
-        }
-    }
-    at
 }
 
 /// How many cells `row` has as a table's delimiter row, if it is one.
