@@ -119,9 +119,12 @@ fn refuses_each_part_that_is_not_written_as_the_grammar_says() {
     let long_on_hub = "a".repeat(240);
     let long = "a".repeat(1025);
     assert!(long.len() > MOST_REFERENCE);
+    // Past the bound in its tag alone, which would be read as a bad tag.
+    let long_tag = format!("a:{}", "0".repeat(MOST_REFERENCE - 1));
     for (text, kind) in [
         ("", Kind::Empty),
         (long.as_str(), Kind::TooLong),
+        (long_tag.as_str(), Kind::TooLong),
         (long_name.as_str(), Kind::TooLong),
         (long_on_hub.as_str(), Kind::TooLong),
         ("Alpine", Kind::BadRepository),
