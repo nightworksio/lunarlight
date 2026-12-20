@@ -457,6 +457,10 @@ fn a_frame_not_written_as_discord_writes_one_is_refused_and_changes_nothing() {
         ("[1]", "malformed"),
         (r#"{"d": 1}"#, "malformed"),
         (r#"{"op": "1"}"#, "malformed"),
+        (r#"{"op": -1}"#, "malformed"),
+        (r#"{"op": 1.0}"#, "malformed"),
+        (r#"{"op": 1e1}"#, "malformed"),
+        (r#"{"op": 11, "s": 1E+1}"#, "malformed"),
         (r#"{"op": 0, "s": 2}"#, "malformed"),
         (r#"{"op": 0, "t": 1}"#, "malformed"),
         (r#"{"op": 11, "s": "2"}"#, "malformed"),
@@ -497,6 +501,16 @@ fn what_the_caller_sends_waits_for_the_session_and_keeps_to_the_rate_limit() {
         session.send(at(0), 3, "{}").map_err(|error| error.kind()),
         Err("not_ready"),
         "not before Discord takes the session up"
+    );
+    received(
+        &mut session,
+        0,
+        &serde_json::json!({ "op": 0, "s": 1, "t": "GUILD_CREATE", "d": {} }),
+    );
+    assert_eq!(
+        session.send(at(0), 3, "{}").map_err(|error| error.kind()),
+        Err("not_ready"),
+        "an event that is not READY or RESUMED takes nothing up"
     );
     ready(&mut session, 0);
     let presence = r#" {"status": "idle", "afk": false} "#;
@@ -547,6 +561,20 @@ fn what_the_caller_sends_waits_for_the_session_and_keeps_to_the_rate_limit() {
         matches!(beat.as_slice(), [Effect::Send(_)]),
         "a beat always goes"
     );
+}
+
+#[test]
+fn a_frame_of_the_most_bytes_is_sent() {
+    let mut session = held();
+    // Discord takes a frame of 4096 bytes at most: `{"op":3,"d":` before
+    // the payload and `}` after it, and the payload a text of the rest.
+    let payload = "a".repeat(4_096 - 15);
+    let effects = session.send(at(11), 3, &format!("\"{payload}\"")).unwrap();
+    let [Effect::Send(text)] = effects.as_slice() else {
+        panic!("{effects:?} sends no frame");
+    };
+    assert_eq!(text.expose().len(), 4_096);
+    assert_eq!(*text.expose(), format!("{{\"op\":3,\"d\":\"{payload}\"}}"));
 }
 
 #[test]
@@ -673,6 +701,13 @@ fn a_session_taken_up_hands_over_what_resumes_it() {
         "Resumable { id: [REDACTED], sequence: 1, url: Some(\"wss://resume.discord.gg/\") }"
     );
     let shown = format!("{resumable:?} {session:?}");
+    assert_eq!(
+        format!("{session:?}"),
+        "Session { token: [REDACTED], identify: Identify { intents: 513, os: \"linux\", \
+         browser: \"bot\", device: \"bot\", shard: None }, state: Open(Beat { every: 41.25s, \
+         next: 1970-01-01T00:00:41.25Z, acknowledged: true, ready: true }), sequence: Some(1), \
+         id: Some([REDACTED]), resuming: false, failures: 0, .. }"
+    );
     assert!(!shown.contains("\"session\""), "{shown}");
     assert!(shown.contains("[REDACTED]"));
     assert_eq!(session.suspend(), [Effect::Close(RESUMING_CLOSE)]);
