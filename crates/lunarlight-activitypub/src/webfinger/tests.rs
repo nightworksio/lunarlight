@@ -46,6 +46,9 @@ fn an_account_is_read_as_each_place_writes_it() {
         Resource::parse(&long).map_err(|e| e.kind()),
         Err("bad_resource")
     );
+    let host = "@social.example";
+    let longest = format!("{}{host}", "a".repeat(MOST_RESOURCE - host.len()));
+    assert!(Account::parse(&longest).is_ok());
     let base = "https://social.example/";
     let longest = format!("{base}{}", "a".repeat(MOST_RESOURCE - base.len()));
     assert_eq!(
