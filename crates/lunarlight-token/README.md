@@ -163,11 +163,12 @@ A token read later is found by `Claims::hash`, the same value.
 
 A code is a few digits a person types from a mail, beside the link
 that carries a token: `DIGITS` of them unless the caller asks for
-`FEWEST_DIGITS` to `MOST_DIGITS`. Each is drawn from
-`DRAWN_BYTES` random bytes read as a big-endian number, as its
-remainder by ten to the power of the digits, with its leading zeros; a
-draw in the last, shorter run of the remainders is put back, so every
-code is as likely as any other.
+`FEWEST_DIGITS` to `MOST_DIGITS`.
+
+Each is drawn from `DRAWN_BYTES` random bytes read as a big-endian
+number, as its remainder by ten to the power of the digits, with its
+leading zeros; a draw in the last, shorter run of the remainders is
+put back, so every code is as likely as any other.
 
 The application keeps its `KeptCode`, never the code: the
 HMAC-SHA-256 under the codes' key of `CODE_LABEL`, the purpose, a line

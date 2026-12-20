@@ -86,20 +86,23 @@ length is `bad_hash`.
 ## One-time codes
 
 A code is 6 digits unless a case names `digits`, from 6 to 10. It is drawn
-from 8 bytes at a time, read as a big-endian unsigned number `n`. With
-`codes` ten to the power of the digits, and `whole` the largest multiple
-of `codes` that is at most 2^64 − 1, a draw with `n < whole` gives the
-code `n mod codes`, written in decimal with leading zeros to the digits;
-a draw with `n >= whole` is put back and the next 8 bytes are drawn. Four
-draws put back, or fewer than 8 bytes to draw, are `unrandom`.
+from 8 bytes at a time, read as a big-endian unsigned number `n`.
+
+With `codes` ten to the power of the digits, and `whole` the largest
+multiple of `codes` that is at most 2^64 − 1, a draw with `n < whole`
+gives the code `n mod codes`, written in decimal with leading zeros to the
+digits; a draw with `n >= whole` is put back and the next 8 bytes are
+drawn. Four draws put back, or fewer than 8 bytes to draw, are `unrandom`.
 
 The kept code is `hmac-sha256:` and the 64 lowercase hex digits of the
 HMAC-SHA-256, under the key, of the bytes of `lunarlight-token-code` and a
 line feed, the purpose, a line feed, the code, a line feed and the
-subject's UTF-8. The purpose is a name as a token's is, and the subject 1
-to 128 bytes of UTF-8. A presented code holds where it is exactly as many
-ASCII digits as the codes have and its kept code, worked out the same way,
-is the one kept; any other text holds nothing and is no error.
+subject's UTF-8.
+
+The purpose is a name as a token's is, and the subject 1 to 128 bytes of
+UTF-8. A presented code holds where it is exactly as many ASCII digits as
+the codes have and its kept code, worked out the same way, is the one
+kept; any other text holds nothing and is no error.
 
 ## The cases
 
