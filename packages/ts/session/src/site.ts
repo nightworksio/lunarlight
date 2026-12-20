@@ -68,10 +68,18 @@ export class Form {
                 : new Secret(SecretText.of(presented).expose());
     }
 
-    /** Whether the request carried back its session's token, compared whatever the first difference. */
+    /**
+     * Whether the request carried back its session's token, compared whatever the first difference.
+     * An empty token is none: a session kept without one, or with one read back as nothing, is held
+     * by no request, rather than by every request that carries an empty field.
+     */
     holds(): boolean {
         const presented = this.#presented;
-        return presented !== undefined && this.#expected.matches(utf8(presented.expose()));
+        return (
+            this.#expected.expose() !== '' &&
+            presented !== undefined &&
+            this.#expected.matches(utf8(presented.expose()))
+        );
     }
 
     /** The redaction of each token, and `null` where the request carried none. */

@@ -47,7 +47,8 @@ site.check(
   as `own`; another `Origin`, and a `Sec-Fetch-Site` with none, are
   `elsewhere`; a request that says neither is `unsaid`. `check` refuses
   `elsewhere` as `cross_origin`, and an `unsaid` request that carries a
-  session and not its form token as `form_token`. A header the platform
+  session and not its form token as `form_token`; an empty form token is
+  none, and is carried back by no request. A header the platform
   gives as one text is passed as it is; where it may have been sent
   twice, its values are passed as a list.
 - A `Form` holds the session's token and the one a request carried back

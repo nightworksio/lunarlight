@@ -94,6 +94,11 @@ test('the browser says where a request was sent from, and a form token decides t
     expect(site.check('POST', null, null, new Form(expected, new Secret('form-token')))).toBe(
         'unsaid',
     );
+    for (const presented of [undefined, '']) {
+        expect(() => site.check('POST', null, null, new Form(new Secret(''), presented))).toThrow(
+            expect.objectContaining({ kind: 'form_token' }),
+        );
+    }
     expect(() => site.check('POST', null, null, new Form(expected))).toThrow(
         expect.objectContaining({ kind: 'form_token' }),
     );
