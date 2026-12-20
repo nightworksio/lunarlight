@@ -446,6 +446,17 @@ fn xhtml_is_given_as_written_with_each_line_s_end_made_one() {
 }
 
 #[test]
+fn xhtml_held_in_no_div_is_given_whole() {
+    let feed = read(&atom(
+        "<entry><content type=\"xhtml\"> <p>a</p> </content></entry>",
+    ));
+    assert_eq!(
+        shown(feed.entries()[0].content()),
+        Some((Markup::Xhtml, "<p>a</p>"))
+    );
+}
+
+#[test]
 fn a_character_xml_does_not_allow_is_refused_however_it_is_written() {
     for reference in ["&#0;", "&#xD800;", "&#99999999;"] {
         let text = rss(&format!("<item><title>a{reference}b</title></item>"));
