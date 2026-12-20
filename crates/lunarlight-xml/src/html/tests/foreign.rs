@@ -197,3 +197,78 @@ fn an_end_tag_in_svg_closes_the_nearest_of_its_name() {
         ["<<div>", "<<svg>", "x</x>", ">@14", "></div>", "eof"]
     );
 }
+
+#[test]
+fn html_is_read_where_mathml_text_and_an_annotation_hold_it() {
+    let cases: &[(&str, &[&str])] = &[
+        // A void HTML element in MathML text is void.
+        (
+            "<math><mi><input>x</mi></math>",
+            &[
+                "<<math>", "<<mi>", "<<input>", ">@17", "tx", "></mi>", "></math>", "eof",
+            ],
+        ),
+        // An svg in an annotation is SVG, in whose foreignObject HTML is read.
+        (
+            "<math><annotation-xml><svg><foreignObject><div>x</div></foreignObject></svg></annotation-xml></math>",
+            &[
+                "<<math>",
+                "<<annotation-xml>",
+                "<<svg>",
+                "<<foreignObject>",
+                "<<div>",
+                "tx",
+                "></div>",
+                "></foreignObject>",
+                "></svg>",
+                "></annotation-xml>",
+                "></math>",
+                "eof",
+            ],
+        ),
+        // An annotation holds HTML only where its encoding says so.
+        (
+            "<math><annotation-xml x=text/html><p>x</p></annotation-xml></math>",
+            &[
+                "<<math>",
+                "<<annotation-xml x=text/html>",
+                ">@34",
+                ">@34",
+                "<<p>",
+                "tx",
+                "></p>",
+                "x</annotation-xml>",
+                "x</math>",
+                "eof",
+            ],
+        ),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(steps(text), *expected, "{text}");
+    }
+}
+
+#[test]
+fn breaking_out_of_svg_stops_at_html_and_at_mathml_text() {
+    assert_eq!(
+        steps("<div><svg><b>x</b></svg></div>"),
+        [
+            "<<div>", "<<svg>", ">@10", "<<b>", "tx", "></b>", "x</svg>", "></div>", "eof"
+        ]
+    );
+    assert_eq!(
+        steps("<math><mi><svg><b>x</b></svg></mi></math>"),
+        [
+            "<<math>", "<<mi>", "<<svg>", ">@15", "<<b>", "tx", "></b>", "x</svg>", "></mi>",
+            "></math>", "eof"
+        ]
+    );
+    // An end tag in SVG looks for its element no further than the nearest
+    // HTML one, and then HTML's rules decide.
+    assert_eq!(
+        steps("<b><div><svg></b></svg></div></b>"),
+        [
+            "<<b>", "<<div>", "<<svg>", "x</b>", "></svg>", "></div>", "></b>", "eof"
+        ]
+    );
+}

@@ -450,3 +450,106 @@ fn a_button_link_or_nobr_ends_at_the_next_of_its_kind() {
     let templated = "<form><template><form></form></template></form>";
     assert_eq!(outer_of(templated, "form", 1), "<form></form>");
 }
+
+#[test]
+fn what_a_table_holds_ends_as_the_part_it_is_in_says() {
+    let cases: &[(&str, &[&str])] = &[
+        // A caption holds what is no table part, a table among it.
+        (
+            "<table><caption><b>x</b></caption></table>",
+            &[
+                "<<table>",
+                "<<caption>",
+                "<<b>",
+                "tx",
+                "></b>",
+                "></caption>",
+                "></table>",
+                "eof",
+            ],
+        ),
+        (
+            "<table><caption><table></table></caption></table>",
+            &[
+                "<<table>",
+                "<<caption>",
+                "<<table>",
+                "></table>",
+                "></caption>",
+                "></table>",
+                "eof",
+            ],
+        ),
+        // A table part ends what is open inside its table.
+        (
+            "<table><b><tr><td>x",
+            &[
+                "<<table>", "<<b>", ">@10", "<<tr>", "<<td>", "tx", ">@19", ">@19", ">@19", "eof",
+            ],
+        ),
+        // A section outside a table ends at the next part, which the body
+        // then holds.
+        (
+            "<div><tbody><caption>x",
+            &[
+                "<<div>",
+                "<<tbody>",
+                ">@12",
+                "<<caption>",
+                "tx",
+                ">@22",
+                ">@22",
+                "eof",
+            ],
+        ),
+        // A form in a table is closed by its own tag.
+        (
+            "<table><form>x</table>",
+            &["<<table>", "<<form>", ">@13", "tx", "></table>", "eof"],
+        ),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(steps(text), *expected, "{text}");
+    }
+}
+
+#[test]
+fn a_select_holds_what_is_no_table_part_and_a_second_head_is_stray() {
+    assert_eq!(
+        steps("<select><b>x</b></select>"),
+        ["<<select>", "<<b>", "tx", "></b>", "></select>", "eof"]
+    );
+    assert_eq!(
+        steps("<html><head></head><head></head></html>"),
+        [
+            "<<html>", "<<head>", "></head>", "x<head>", "x</head>", "></html>", "eof"
+        ]
+    );
+}
+
+#[test]
+fn a_list_or_a_button_stands_between_an_end_tag_and_what_it_would_close() {
+    assert_eq!(
+        steps("<ul><li><ol></li></ol></li></ul>"),
+        [
+            "<<ul>", "<<li>", "<<ol>", "x</li>", "></ol>", "></li>", "></ul>", "eof"
+        ]
+    );
+    assert_eq!(
+        steps("<p><button></p></button></p>"),
+        ["<<p>", "<<button>", "x</p>", "></button>", "></p>", "eof"]
+    );
+    // What else stands between them is closed with the `p`.
+    assert_eq!(
+        steps("<b><p><colgroup></p>"),
+        [
+            "<<b>",
+            "<<p>",
+            "<<colgroup>",
+            ">@16",
+            "></p>",
+            ">@20",
+            "eof"
+        ]
+    );
+}

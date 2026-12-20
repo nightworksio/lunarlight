@@ -85,6 +85,8 @@ fn a_prefix_is_not_part_of_the_local_name() {
         (root.name(), root.local(), root.prefix()),
         ("x:a", "a", Some("x"))
     );
+    // Read as XML, its names are compared as written.
+    assert!(!root.is_html());
     assert_eq!(root.child("b").map(Element::local), Some("b"));
     assert_eq!(root.children_named("b").count(), 3);
     assert_eq!(root.child("x:b"), None);
