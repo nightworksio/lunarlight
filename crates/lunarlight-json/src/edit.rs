@@ -405,7 +405,11 @@ fn step_into<'a>(node: Node<'a>, step: Step<'_>) -> Result<Node<'a>, Kind> {
 fn ordered(object: Node<'_>, key: &str) -> usize {
     let keys: Vec<&str> = object.children().map(|child| child.name()).collect();
     if keys.len() > 1 && keys.is_sorted() {
-        keys.partition_point(|other| *other < key)
+        // The key is none of theirs, so a search for it ends where it
+        // belongs among them.
+        match keys.binary_search(&key) {
+            Ok(at) | Err(at) => at,
+        }
     } else {
         keys.len()
     }
