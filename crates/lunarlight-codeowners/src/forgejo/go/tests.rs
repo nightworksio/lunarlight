@@ -68,6 +68,7 @@ fn a_class_go_refuses_is_refused() {
     assert!(refused("[]").starts_with("missing closing ]"));
     assert!(refused("[a-").starts_with("missing closing ]"));
     assert!(refused("[z-a]").starts_with("invalid character class range"));
+    assert!(takes("[a-a]", "a"));
     assert!(refused("[[:foo:]]").starts_with("invalid character class range"));
     assert!(refused("[\\pL]").starts_with("Unicode classes are not read"));
     assert!(refused("[\\q]").starts_with("invalid escape sequence"));
@@ -110,6 +111,7 @@ fn escapes_are_read_as_go_reads_them() {
         assert!(rust(escape).is_err(), "{escape}");
     }
     assert!(refused("a\\").starts_with("trailing backslash"));
+    assert_eq!(refused("\\C"), "invalid escape sequence: `\\C`");
     assert!(refused("\\pL").starts_with("Unicode classes are not read"));
     assert!(refused("\\P{Greek}").starts_with("Unicode classes are not read"));
 }

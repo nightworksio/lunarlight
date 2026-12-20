@@ -75,13 +75,15 @@ fn forgejo_anchors_its_expression_ungrouped() {
 
 #[test]
 fn forgejo_stops_reading_at_a_line_of_sixty_four_kibibytes() {
-    let long = "a".repeat(MOST_SCANNED);
+    // Go's bound, written out rather than read from the crate's own.
+    let most = 65_536;
+    let long = "a".repeat(most);
     let text = format!(".* @a\n{long} @b\nb @c\n");
     let limits = Limits::new().line_bytes(usize::MAX);
     let read = Codeowners::with(Forge::Forgejo, &text, limits).unwrap();
     assert_eq!(skipped(&read), [(2, "ends_reading")]);
     assert_eq!(owners(&read, &["b"]), ["@a"]);
-    let spaces = " ".repeat(MOST_SCANNED - 1 - "b @c".len());
+    let spaces = " ".repeat(most - 1 - "b @c".len());
     let text = format!("b{spaces} @c\n");
     let read = Codeowners::with(Forge::Forgejo, &text, limits).unwrap();
     assert_eq!(skipped(&read), []);
