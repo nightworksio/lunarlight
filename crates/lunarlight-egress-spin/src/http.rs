@@ -21,8 +21,8 @@ use wasip2::io::streams::StreamError;
 use crate::asked::{Asked, nanoseconds};
 use crate::error::unanswered;
 
-/// The most of a body that is asked of the host at once.
-const PART: u64 = 1 << 16;
+/// The most of a body that is asked of the host at once: 64 KiB.
+const PART: u64 = 65_536;
 
 /// [`Http`] over the `wasi:http` of the host this runs on.
 ///
@@ -89,20 +89,33 @@ struct Deadline {
 }
 
 impl Deadline {
+    /// The idle, from now: what a wait goes no longer than with nothing
+    /// coming or going.
+    fn quiet(&self) -> Pollable {
+        subscribe_duration(nanoseconds(self.idle))
+    }
+
     /// Waits for `awaited`, and no longer than the idle or than the moment
-    /// allows. Whether the moment has passed is asked even where there is
-    /// more to read, or an answer that is sent a little at a time would
-    /// never end.
+    /// allows.
     fn wait(&self, awaited: &Pollable) -> Result<(), Failed> {
-        let quiet = subscribe_duration(nanoseconds(self.idle));
-        let mut waited = vec![awaited, &quiet];
+        self.wait_within(awaited, &self.quiet())
+    }
+
+    /// Waits for `awaited`, and no longer than `quiet` or than the moment
+    /// allows. Whether either has passed is asked even where `awaited` is
+    /// ready, or an answer that is sent a little at a time would never
+    /// end, nor would a stream that says it is ready and moves nothing.
+    fn wait_within(&self, awaited: &Pollable, quiet: &Pollable) -> Result<(), Failed> {
+        let mut waited = vec![awaited, quiet];
         waited.extend(&self.total);
         let ready = poll(&waited);
         if ready.contains(&2) {
             let why = Policy::TOTAL_PASSED.to_owned();
             return Err(Failed(UnansweredKind::TimedOut, why));
         }
-        if !ready.contains(&0) {
+        // A poll ends once one of them is ready, so where neither the moment
+        // nor the idle has passed, it is `awaited` that is.
+        if ready.contains(&1) {
             let why = Policy::IDLE_PASSED.to_owned();
             return Err(Failed(UnansweredKind::TimedOut, why));
         }
@@ -173,8 +186,11 @@ fn write(body: OutgoingBody, mut bytes: &[u8], deadline: &Deadline) -> Result<()
         return Ok(());
     };
     let ready = stream.subscribe();
+    // The idle runs from the last byte the host took, so a stream that
+    // says it is ready and has no room is waited on no longer than that.
+    let mut quiet = deadline.quiet();
     while !bytes.is_empty() {
-        deadline.wait(&ready)?;
+        deadline.wait_within(&ready, &quiet)?;
         let Ok(room) = stream.check_write() else {
             return Ok(());
         };
@@ -182,6 +198,9 @@ fn write(body: OutgoingBody, mut bytes: &[u8], deadline: &Deadline) -> Result<()
         let (part, rest) = bytes.split_at(room.min(bytes.len()));
         if stream.write(part).is_err() {
             return Ok(());
+        }
+        if !part.is_empty() {
+            quiet = deadline.quiet();
         }
         bytes = rest;
     }
@@ -228,10 +247,16 @@ fn body(
     let incoming = response.consume().map_err(unread)?;
     let stream = incoming.stream().map_err(unread)?;
     let ready = stream.subscribe();
+    // The idle runs from the last byte that came, so a stream that says it
+    // is ready and hands over nothing is waited on no longer than that.
+    let mut quiet = deadline.quiet();
     loop {
-        deadline.wait(&ready)?;
+        deadline.wait_within(&ready, &quiet)?;
         match stream.read(PART) {
             Ok(part) => {
+                if !part.is_empty() {
+                    quiet = deadline.quiet();
+                }
                 if body.push(&part).is_err() {
                     break;
                 }
