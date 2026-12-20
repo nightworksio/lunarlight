@@ -36,10 +36,10 @@ environment = { LUNARLIGHT_TEST_POSTGRES = ${JSON.stringify(address)} }
 
 const built = execFileSync(
   "cargo",
-  ["build", "--example", "spin_component", "--target", "wasm32-wasip2", "--message-format", "json"],
+  ["build", "--example", "store_spin_component", "--target", "wasm32-wasip2", "--message-format", "json"],
   { cwd: join(import.meta.dirname, ".."), encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
 );
-const wasm = JSON.parse(built.match(/"[^"]*spin_component\.wasm"/)[0]);
+const wasm = JSON.parse(built.match(/"[^"]*store_spin_component\.wasm"/)[0]);
 
 // Spin keeps the store and the database `default` in `.spin` beside the manifest, so an
 // application in a directory of its own starts with empty ones.
