@@ -873,6 +873,7 @@ fn a_connect_rounds_down_to_one_of_four_steps_in_each_doubling() {
         (0, 0),
         (999, 0),
         (1_000, 1),
+        (2_000, 2),
         (3_999, 3),
         (4_000, 4),
         (7_999, 7),

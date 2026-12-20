@@ -306,11 +306,13 @@ fn used(kept: &mut Vec<(Duration, reqwest::Client)>, connect: Duration) -> Optio
 /// connection is given up on at once.
 fn step(connect: Duration) -> Duration {
     let millis = u64::try_from(connect.as_millis()).unwrap_or(u64::MAX);
-    if millis < 4 {
-        return Duration::from_millis(millis);
-    }
-    let doubling = 1_u64 << millis.ilog2();
-    let quarter = doubling / 4;
+    let Some(power) = millis.checked_ilog2() else {
+        return Duration::ZERO;
+    };
+    let doubling = 1_u64 << power;
+    // Below 4 ms a quarter of the doubling is less than one, and each
+    // millisecond is a step.
+    let quarter = (doubling / 4).max(1);
     let steps = millis.saturating_sub(doubling) / quarter;
     Duration::from_millis(doubling.saturating_add(steps.saturating_mul(quarter)))
 }
