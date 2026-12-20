@@ -7,7 +7,7 @@ use zeroize::Zeroizing;
 use crate::algorithm::{Algorithm, Curve, KeyKind};
 use crate::base64url::decode_base64url;
 use crate::error::{KeyError, Reason};
-use crate::private::{ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey};
+use crate::private::{PrivateKey, SharedKey, SigningKey, VerifyingKey};
 use crate::public::{ED25519_LENGTH, MOST_TEXT_BYTES, PublicKey};
 
 /// How much of a JWK set is read.
@@ -515,18 +515,19 @@ fn ec(object: &mut Map<String, Value>, name: Option<&str>) -> Result<Held, KeyEr
     let y = required(object, "y")?;
     // RFC 7518 has each coordinate written at the full length of the curve,
     // so a shorter one is a mistake and not a smaller number.
-    if x.len() != curve.length() || y.len() != curve.length() {
+    if [x.len(), y.len()] != [curve.length(); 2] {
         return Err(Reason::Invalid.into());
     }
     let point: Vec<u8> = [[0x04].as_slice(), x.as_slice(), y.as_slice()].concat();
     let public = PublicKey::ec(curve, &point)?;
+    // A private value not at the curve's length is refused as the key is
+    // read, as one from PKCS#8 is.
     match bytes(object, "d")? {
         None => Ok(Held::Public(public)),
-        Some(private) if private.len() == curve.length() => Ok(Held::Private(
+        Some(private) => Ok(Held::Private(
             PrivateKey::ec(curve, &private, &point, name)?,
             public,
         )),
-        Some(_) => Err(Reason::Invalid.into()),
     }
 }
 
@@ -541,12 +542,11 @@ fn okp(object: &mut Map<String, Value>, name: Option<&str>) -> Result<Held, KeyE
         return Err(Reason::Invalid.into());
     }
     let public = PublicKey::ed25519(&x)?;
+    // A seed not of its length is refused as the key is read, as one from
+    // PKCS#8 is.
     match bytes(object, "d")? {
         None => Ok(Held::Public(public)),
-        Some(seed) if seed.len() == ED25519_SEED_LENGTH => {
-            Ok(Held::Private(PrivateKey::ed25519(&seed, name)?, public))
-        }
-        Some(_) => Err(Reason::Invalid.into()),
+        Some(seed) => Ok(Held::Private(PrivateKey::ed25519(&seed, name)?, public)),
     }
 }
 
