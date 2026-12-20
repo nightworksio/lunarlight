@@ -322,35 +322,32 @@ fn attribute(text: &str, at: usize) -> Option<(Attribute<'_>, usize)> {
         return Some((attribute, next));
     }
     let opening = skip_space(bytes, equals.saturating_add(1));
-    let (value, written, after) = match *bytes.get(opening)? {
-        quote @ (b'"' | b'\'') => {
-            let close = opening
-                .saturating_add(1)
-                .saturating_add(find(bytes.get(opening.saturating_add(1)..)?, quote)?);
-            let quote = if quote == b'"' {
-                Quote::Double
-            } else {
-                Quote::Single
-            };
-            (
-                opening.saturating_add(1)..close,
-                Written::Quoted(quote),
-                close.saturating_add(1),
-            )
+    let (value, written, after) = if let quote @ (b'"' | b'\'') = *bytes.get(opening)? {
+        let close = opening
+            .saturating_add(1)
+            .saturating_add(find(bytes.get(opening.saturating_add(1)..)?, quote)?);
+        let quote = if quote == b'"' {
+            Quote::Double
+        } else {
+            Quote::Single
+        };
+        (
+            opening.saturating_add(1)..close,
+            Written::Quoted(quote),
+            close.saturating_add(1),
+        )
+    } else {
+        // An unquoted value runs to a space or a `>`, which ends the tag:
+        // `a=>` has an empty one.
+        let mut end = opening;
+        while bytes
+            .get(end)
+            .is_some_and(|byte| !is_space(*byte) && *byte != b'>')
+        {
+            end = end.saturating_add(1);
         }
-        // `a=>` has an empty value, and the `>` ends the tag.
-        b'>' => (opening..opening, Written::Unquoted, opening),
-        _ => {
-            let mut end = opening;
-            while bytes
-                .get(end)
-                .is_some_and(|byte| !is_space(*byte) && *byte != b'>')
-            {
-                end = end.saturating_add(1);
-            }
-            bytes.get(end)?;
-            (opening..end, Written::Unquoted, end)
-        }
+        bytes.get(end)?;
+        (opening..end, Written::Unquoted, end)
     };
     let said = html(text.get(value.clone()).unwrap_or_default(), true);
     Some((Attribute::html(name, at, value, written, said), after))
@@ -393,7 +390,7 @@ fn script_end(bytes: &[u8], at: usize, closes: impl Fn(usize) -> bool) -> usize 
     }
     let mut state = State::Data;
     let mut from = at;
-    while from < bytes.len() {
+    while let Some(&byte) = bytes.get(from) {
         let dashed =
             from >= at.saturating_add(2) && bytes.get(from.saturating_sub(2)..from) == Some(b"--");
         match state {
@@ -403,7 +400,7 @@ fn script_end(bytes: &[u8], at: usize, closes: impl Fn(usize) -> bool) -> usize 
                 from = from.saturating_add(4);
                 continue;
             }
-            State::Escaped | State::Doubled if dashed && bytes.get(from) == Some(&b'>') => {
+            State::Escaped | State::Doubled if dashed && byte == b'>' => {
                 state = State::Data;
             }
             State::Escaped if closes(from) => return from,

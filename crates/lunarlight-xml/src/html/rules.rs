@@ -190,10 +190,10 @@ impl<'t> Html<'t> {
                 self.clear_to(SECTION, at);
                 Step::Give(HTML)
             }
-            "caption" | "col" | "colgroup" | "tbody" | "tfoot" | "thead" => self.close_scoped(
-                |open| open.space == Space::Html && names::is_section(open.name),
-                at,
-            ),
+            // The search looks for HTML elements alone.
+            "caption" | "col" | "colgroup" | "tbody" | "tfoot" | "thead" => {
+                self.close_scoped(|open| names::is_section(open.name), at)
+            }
             _ => self.in_table(name, at),
         }
     }
@@ -414,16 +414,13 @@ impl<'t> Html<'t> {
             }
         }
         let same = |open: &Open<'t>| open.name == name;
+        // A `head` holds nothing open but an element that is special, a
+        // `colgroup` nothing but a `template`, and a `br` is void, so the
+        // arms below close each as WHATWG's rules of their own do.
         match name.as_str() {
             "p" => self.scope(same, Scope::Button),
             "li" => self.scope(same, Scope::ListItem),
-            "head" | "colgroup" => self
-                .open
-                .len()
-                .checked_sub(1)
-                .filter(|_| self.open.last().is_some_and(|open| open.is(name.as_str()))),
             "template" => self.open.iter().rposition(|open| open.is("template")),
-            "br" => None,
             _ if names::is_table_part(name) || name.as_str() == "table" => {
                 self.scope(same, Scope::Table)
             }
