@@ -49,6 +49,20 @@ const paths = {
     response.on("close", () => clearInterval(drip));
   },
   stalled: (_, response) => response.write("a"),
+  // Forty bytes a fortieth of a second apart, and then its end: longer in all than a reader that
+  // waits a little between two parts waits, and never near that long between two.
+  trickling(_, response) {
+    let sent = 0;
+    const drip = setInterval(() => {
+      response.write("a");
+      sent += 1;
+      if (sent === 40) {
+        clearInterval(drip);
+        response.end();
+      }
+    }, 25);
+    response.on("close", () => clearInterval(drip));
+  },
   broken: (request) => request.socket.destroy(),
 };
 
