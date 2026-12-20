@@ -7,6 +7,7 @@ import { Secret, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 import { RANDOM_BYTES } from './bounds.ts';
 import { TokenError } from './error.ts';
 import { Hash } from './hash.ts';
+import { handed, randomToken } from './wasm.ts';
 
 /**
  * `count` bytes from `random`, the host's own where none is given; refused as `unrandom` where it
@@ -44,6 +45,10 @@ export class Token {
      * bytes to give.
      */
     static random(random?: Random): Token {
+        const asked = handed();
+        if (asked !== undefined) {
+            return randomToken(asked, random);
+        }
         const bytes = drawn(random, RANDOM_BYTES);
         const token = new Token(base64url(bytes));
         bytes.fill(0);

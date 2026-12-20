@@ -11,6 +11,7 @@ import { TokenError } from './error.ts';
 import { at, name, read, signed } from './format.ts';
 import { Hash } from './hash.ts';
 import { keyId, strong } from './signing.ts';
+import { handed, read as readThrough } from './wasm.ts';
 
 /**
  * What a token is read for: the purpose it must carry, and how far the clocks may be apart. The
@@ -146,6 +147,26 @@ export class Keys {
      * (`not_yet_valid`, `expired`). Nothing a token claims is believed before its signature holds.
      */
     async read(clock: Clock, presented: string, expect: Expect): Promise<Claims> {
+        const asked = handed();
+        if (asked !== undefined) {
+            const leeway = leewayOf(expect.leeway ?? LEEWAY);
+            const said = await readThrough(
+                asked,
+                this.#keys,
+                clock,
+                presented,
+                expect.purpose,
+                leeway,
+            );
+            return new Claims(
+                said.key_id,
+                said.purpose,
+                at(said.issued),
+                at(said.expires),
+                said.subject ?? undefined,
+                { hash: Hash.read(said.hash), until: at(said.until) },
+            );
+        }
         if (!name(expect.purpose)) {
             throw new TokenError('bad_purpose');
         }

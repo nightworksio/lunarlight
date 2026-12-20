@@ -1,0 +1,54 @@
+// A module required: the package's own code never answers in its place. The requirement stays for as
+// long as the package is loaded, so these run in a file of their own, in the order written.
+import { SharedKey } from '@nightworksio/lunarlight-crypto';
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { SecretBytes } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import {
+    Codes,
+    Keys,
+    ModuleRequired,
+    Signing,
+    Token,
+    TokenError,
+    requireWasm,
+    useWasm,
+} from '../src/index.ts';
+import { fake } from './fake.ts';
+
+const KEY = SharedKey.of(new SecretBytes(new Uint8Array(32).fill(7), 'KEY'));
+const NOW = new StoppedClock(new Date(1_800_000_000_000));
+
+test('a module that is refused where one is required is thrown at, and so is every call', async () => {
+    await expect(requireWasm(fake('0.0.0-other'))).rejects.toThrow(ModuleRequired);
+    await expect(
+        Signing.hmac('k1', KEY).mint(NOW, { purpose: 'invite', lasts: 60 }),
+    ).rejects.toThrow('the module is required for token');
+    expect(() => Token.random()).toThrow(ModuleRequired);
+    await expect(Codes.of(KEY).mint('sign-in', 'ada')).rejects.toThrow(ModuleRequired);
+});
+
+test('a module that is taken answers every call', async () => {
+    const module = fake();
+    expect(await useWasm(module, { required: true })).toBe(true);
+    const minted = await Signing.hmac('k1', KEY).mint(NOW, { purpose: 'invite', lasts: 60 });
+    const claims = await Keys.none()
+        .hmac('k1', KEY)
+        .read(NOW, minted.token.expose(), { purpose: 'invite' });
+    expect(claims.hash().equals(minted.hash)).toBe(true);
+    expect(module.asked).toHaveLength(2);
+});
+
+test('the requirement stays where no module is given after', async () => {
+    expect(await useWasm(undefined)).toBe(false);
+    const thrown = (() => {
+        try {
+            return Token.random();
+        } catch (error) {
+            return error;
+        }
+    })();
+    expect(thrown).toBeInstanceOf(ModuleRequired);
+    expect(thrown).not.toBeInstanceOf(TokenError);
+});

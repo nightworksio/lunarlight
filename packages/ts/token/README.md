@@ -86,3 +86,30 @@ const holds = await codes.holds(KeptCode.read(stored), 'sign-in', 'ada@example.t
 - A token carries its expiry because nothing is looked up to read it. A
   code is only checked against a record the caller looked up, which holds
   its use and its tries too, so its time is kept there as well.
+
+The Rust crate, built as `@nightworksio/lunarlight-wasm` with `token`, is the
+engine wherever it can be loaded. Hand it over once, started:
+
+```ts
+import { requireWasm, useWasm } from '@nightworksio/lunarlight-token';
+
+await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
+
+// Or, where the package's own code must never answer in its place:
+await requireWasm(import('@nightworksio/lunarlight-wasm'));
+```
+
+- From then on `Signing.mint`, `Keys.read`, `Token.random` and the
+  `Codes`' `mint`, `kept` and `holds` answer through the module, with the
+  same arguments, answers and refusals. Every key, token and code crosses
+  beside the request as a secret, named in its JSON by its place; the
+  random bytes are drawn here, from the caller's random or the host's, and
+  handed beside them. A `Hash` is worked out by the package's own code.
+- A module that is missing, not started, built without `token`, or of
+  another version than this package is refused, and the package's own code
+  answers: `whyNot()` says which of those it was, in words for a log.
+- `requireWasm(module)`, or `useWasm(module, { required: true })`, requires
+  the module for as long as the package is loaded: a module that is refused
+  rejects with a `ModuleRequired`, and so does every call that finds no
+  module in use. Its `kind` is `module_required`, and its message says why
+  no module is in use.

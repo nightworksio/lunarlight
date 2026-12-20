@@ -20,6 +20,7 @@ import { TokenError } from './error.ts';
 import { name } from './format.ts';
 import { strong } from './signing.ts';
 import { drawn } from './token.ts';
+import { codeHolds, codeKept, codeMinted, handed } from './wasm.ts';
 
 /**
  * What a code's HMAC is made over before its purpose: a tag made with the same key for a token, or
@@ -192,6 +193,18 @@ export class Codes {
      * to give, or gave `MOST_DRAWS` that were put back.
      */
     async mint(purpose: string, subject: string, random?: Random): Promise<MintedCode> {
+        const module = handed();
+        if (module !== undefined) {
+            const minted = await codeMinted(
+                module,
+                this.#key,
+                this.#digits,
+                purpose,
+                subject,
+                random,
+            );
+            return { code: new Code(minted.code), kept: KeptCode.read(minted.kept) };
+        }
         asked(purpose, subject);
         const code = new Code(this.#drawn(random));
         const kept = await this.kept(purpose, subject, code.expose());
@@ -207,6 +220,12 @@ export class Codes {
      * SHA-256 digest: no tag is made up in its place.
      */
     async kept(purpose: string, subject: string, code: string): Promise<KeptCode> {
+        const module = handed();
+        if (module !== undefined) {
+            return KeptCode.read(
+                await codeKept(module, this.#key, this.#digits, purpose, subject, code),
+            );
+        }
         asked(purpose, subject);
         if (!this.#fits(code)) {
             throw new TokenError('bad_code');
@@ -230,6 +249,11 @@ export class Codes {
         subject: string,
         presented: string,
     ): Promise<boolean> {
+        const module = handed();
+        if (module !== undefined) {
+            const written = kept.toString();
+            return codeHolds(module, this.#key, this.#digits, written, purpose, subject, presented);
+        }
         asked(purpose, subject);
         if (!this.#fits(presented)) {
             return false;

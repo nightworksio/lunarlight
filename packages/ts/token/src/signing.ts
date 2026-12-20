@@ -16,6 +16,7 @@ import { TokenError } from './error.ts';
 import { at, name, signed, unsigned } from './format.ts';
 import type { Hash } from './hash.ts';
 import { Token, drawn } from './token.ts';
+import { handed, minted } from './wasm.ts';
 
 /** What a token is minted for. */
 export interface Mint {
@@ -122,6 +123,10 @@ export class Signing {
      * bytes to give, and `crypto` where the key could not sign.
      */
     async mint(clock: Clock, mint: Mint, random?: Random): Promise<Minted> {
+        const asked = handed();
+        if (asked !== undefined) {
+            return minted(asked, this.#id, this.#key, clock, mint, random);
+        }
         const { purpose, subject } = mint;
         const lasts = Math.floor(mint.lasts);
         if (!name(purpose)) {

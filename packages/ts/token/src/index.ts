@@ -49,6 +49,8 @@ export {
     MOST_DRAWS,
     type MintedCode,
 } from './code.ts';
+export { type Module, VERSION, requireWasm, useWasm, whyNot } from './wasm.ts';
+export { ModuleRequired } from '@nightworksio/lunarlight-handoff';
 export { KINDS, type Kind, TokenError, refused, says } from './error.ts';
 export { Hash } from './hash.ts';
 export { Claims, type Expect, Keys, type Spend } from './keys.ts';
