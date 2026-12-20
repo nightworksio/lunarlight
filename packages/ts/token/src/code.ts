@@ -141,8 +141,9 @@ export interface MintedCode {
  * asks for more. The key is the one secret of a code: whoever holds it can work out the kept form
  * of every code, so it is at least `FEWEST_KEY_BYTES` long, as a token's is.
  *
- * A guess of six digits comes right once in a million, so the caller counts the tries and ends a
- * code after a few: nothing here keeps a count or a store.
+ * A guess of six digits comes right once in a million. A code carries no time and no count, as
+ * nothing here keeps a store: the caller keeps the kept code minutes, takes it out at its first
+ * hold, and counts the tries per purpose and subject across every code it mints for them.
  */
 export class Codes {
     readonly #key: SharedKey;

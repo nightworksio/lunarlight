@@ -78,3 +78,11 @@ const holds = await codes.holds(KeptCode.read(stored), 'sign-in', 'ada@example.t
   and a code kept for one person or purpose holds for no other. A
   presented code is compared in constant time, and one that is not as many
   digits holds nothing.
+- A code carries no time and no count: its kept form lives in the
+  caller's store, which keeps it a few minutes under a time-to-live, takes
+  it out at its first hold with one compare-and-delete, and counts the
+  tries per purpose and subject across every code minted for them, so a
+  new code does not start the count again.
+- A token carries its expiry because nothing is looked up to read it. A
+  code is only checked against a record the caller looked up, which holds
+  its use and its tries too, so its time is kept there as well.
