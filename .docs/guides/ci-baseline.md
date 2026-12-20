@@ -188,7 +188,7 @@ kit runs it.
   a line counting as run where any instance of its function runs it, as
   `coverage.sh` holds Lunarlight's: the suite runs under `cargo llvm-cov`,
   or under the project's commands, which leave the lcov report
-  `--report` names, and `kit-coverage.py` reads it.
+  `--report` names below the project, and `kit-coverage.py` reads it.
 - `mutants` runs `cargo mutants --workspace --no-shuffle --in-place`, or
   the command after `--`, over the change since where HEAD parts from
   `--base`, or over everything, by `kit-mutants.sh`, each test held to a
