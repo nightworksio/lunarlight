@@ -19,7 +19,7 @@ import {
     SessionId,
     SessionKey,
     holds,
-    refused,
+    says,
 } from '../src/index.ts';
 
 const SIGNED_IN = 1_800_000_000;
@@ -31,8 +31,15 @@ test('an id is 32 drawn bytes in base64url, and never prints', () => {
     expect(id.expose()).toBe(`${'-_v7'.repeat(10)}-_s`);
     expect(String(id)).toBe('[REDACTED]');
     expect(JSON.stringify({ id })).toBe('{"id":"[REDACTED]"}');
-    expect(inspect(id)).not.toContain('-_v7');
+    expect(inspect(id)).toBe('[REDACTED]');
     expect(SessionId.draw().expose()).not.toBe(SessionId.draw().expose());
+    // The bytes the id was drawn from are wiped once it is written.
+    const handed: Uint8Array[] = [];
+    SessionId.draw((bytes) => {
+        handed.push(bytes);
+        bytes.fill(0xfb);
+    });
+    expect(handed.map((bytes) => [...bytes])).toEqual([new Array<number>(ID_BYTES).fill(0)]);
     expect(() =>
         SessionId.draw(() => {
             throw new Error('no entropy');
@@ -48,9 +55,18 @@ test('a key is the id’s SHA-256, written one way', () => {
     expect(written).toBe(`${KEY_PREFIX}${key.hex()}`);
     expect(SessionKey.read(written).equals(key)).toBe(true);
     expect(JSON.stringify({ key })).toBe(JSON.stringify({ key: written }));
-    expect(inspect(key)).toContain(written);
+    expect(inspect(key, { breakLength: Infinity })).toBe(`SessionKey { key: '${written}' }`);
     expect(SessionKey.of('another').equals(key)).toBe(false);
-    for (const unread of [written.toUpperCase(), key.hex(), written.slice(0, -1), `${written}0`]) {
+    for (const unread of [
+        written.toUpperCase(),
+        KEY_PREFIX + key.hex().toUpperCase(),
+        key.hex(),
+        `sha512:${key.hex()}`,
+        written.slice(0, -1),
+        written.slice(0, -2),
+        `${written}0`,
+        `${written}00`,
+    ]) {
         expect(() => SessionKey.read(unread)).toThrow(expect.objectContaining({ kind: 'bad_key' }));
     }
 });
@@ -79,10 +95,22 @@ test('a session is touched about once a minute, idle when left, and expired firs
     expect(far.left(Number.MAX_SAFE_INTEGER, -1)).toBe(9_007_199_254_740_994);
     expect(far.standing(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, -1)).toBe('live');
     expect(Limits.of().absolute(0).standing(0, 0, 0)).toBe('expired');
-    expect(() => limits.idle(1.5)).toThrow(RangeError);
-    expect(() => limits.absolute(-1)).toThrow(RangeError);
-    expect(() => limits.idle(-1)).toThrow(RangeError);
-    expect(() => limits.standing(SIGNED_IN, SIGNED_IN, Number.NaN)).toThrow(RangeError);
+    expect(limits.idle(0).mostIdle()).toBe(0);
+    expect(limits.absolute(0).mostAbsolute()).toBe(0);
+    // Each time and each lifetime the caller hands is named where it is refused.
+    for (const [refusing, said] of [
+        [() => limits.idle(1.5), 'an idle time is no whole number of seconds'],
+        [() => limits.absolute(0.5), 'a lifetime is no whole number of seconds'],
+        [() => limits.idle(-1), 'an idle time is no shorter than none'],
+        [() => limits.absolute(-1), 'a lifetime is no shorter than none'],
+        [() => limits.standing(Number.NaN, 0, 0), 'a sign-in is no whole number of seconds'],
+        [() => limits.standing(0, Number.NaN, 0), 'a last use is no whole number of seconds'],
+        [() => limits.standing(0, 0, Number.NaN), 'the time is no whole number of seconds'],
+        [() => limits.left(Number.NaN, 0), 'a sign-in is no whole number of seconds'],
+        [() => limits.left(0, Number.NaN), 'the time is no whole number of seconds'],
+    ] as const) {
+        expect(refusing).toThrow(new RangeError(said));
+    }
 });
 
 test('the browser says where a request was sent from, and a form token decides the rest', () => {
@@ -152,21 +180,46 @@ test('each kind explains itself as the crate does', () => {
     const { SESSION: code } = codes('https://acme.example/errors', {
         SESSION: { code: 'ACME-5', status: 403, title: 'Session', docs: 'Sign in again.' },
     });
-    const said = [
-        "Another site's page",
-        'The request does not carry',
-        "A session's kept key",
-        'An origin the application',
-        'No random bytes',
-    ];
-    KINDS.forEach((kind, at) => {
+    const refusedHere = 'Nothing the request asked for was done.';
+    const unmade = 'No session was begun, found or checked.';
+    const explained: Record<string, readonly [string, string, string]> = {
+        cross_origin: [
+            "Another site's page sent the request.",
+            refusedHere,
+            "Send it again from the application's own page.",
+        ],
+        form_token: [
+            "The request does not carry its form's token.",
+            refusedHere,
+            'Reload the page and send the form again.',
+        ],
+        bad_key: [
+            "A session's kept key is not written as one.",
+            unmade,
+            "Keep it as `sha256:` and the 64 lowercase hex digits of the id's SHA-256.",
+        ],
+        bad_origin: [
+            'An origin the application names as its own is not one.',
+            unmade,
+            'Name each origin as a browser does, such as `https://notes.example`.',
+        ],
+        unrandom: [
+            'No random bytes could be drawn.',
+            unmade,
+            'Check that the host has a source of random bytes; no id is made from a weaker one.',
+        ],
+    };
+    expect(Object.keys(explained)).toEqual(KINDS);
+    for (const kind of KINDS) {
         const problem = new SessionError(kind).explain(code);
-        expect(problem.what.startsWith(said[at] ?? '')).toBe(true);
-        expect(problem.detail).toBe(new SessionError(kind).message);
-        expect(problem.means).toBe(
-            refused(kind)
-                ? 'Nothing the request asked for was done.'
-                : 'No session was begun, found or checked.',
-        );
-    });
+        expect([problem.what, problem.means, problem.todo], kind).toEqual(explained[kind]);
+        expect(problem.detail).toBe(says(kind));
+    }
+});
+
+test('an error is named, and says its kind and what caused it', () => {
+    const plain = new SessionError('bad_key');
+    expect([plain.name, plain.message]).toEqual(['SessionError', says('bad_key')]);
+    const caused = new SessionError('unrandom', 'Error: no entropy');
+    expect(caused.message).toBe(`${says('unrandom')}: Error: no entropy`);
 });

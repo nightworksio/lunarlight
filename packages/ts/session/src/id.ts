@@ -6,6 +6,7 @@ import {
     type Random,
     fromHex,
     hex,
+    isLowerHex,
     sha256,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
@@ -24,8 +25,8 @@ export const ID_BYTES = 32;
 /** How a kept key is written before its hex digits. */
 export const KEY_PREFIX = 'sha256:';
 
-/** A kept key, as it is written. */
-const WRITTEN = /^sha256:[0-9a-f]{64}$/;
+/** The bytes of a SHA-256 digest, which a key is. */
+const DIGEST_BYTES = 32;
 
 /**
  * A session's id, as the cookie carries it: {@link ID_BYTES} random bytes in base64url, and nothing
@@ -129,10 +130,13 @@ export class SessionKey {
 
     /** The key `written` names, as `toString` writes one; refused as `bad_key` where it is not so. */
     static read(written: string): SessionKey {
-        if (!WRITTEN.test(written)) {
+        const digits = written.slice(KEY_PREFIX.length);
+        const digest =
+            written.startsWith(KEY_PREFIX) && isLowerHex(digits) ? fromHex(digits) : undefined;
+        if (digest?.length !== DIGEST_BYTES) {
             throw new SessionError('bad_key');
         }
-        return new SessionKey(fromHex(written.slice(KEY_PREFIX.length)) ?? new Uint8Array());
+        return new SessionKey(digest);
     }
 
     /** Its 64 lowercase hex digits, without the prefix. */

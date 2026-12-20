@@ -38,7 +38,7 @@ function whole(seconds: number, what: string): number {
  */
 function kept(created: number, absolute: number, now: number): number {
     const left = BigInt(created) + BigInt(absolute) - BigInt(now);
-    return left > 0n ? Number(left) : 0;
+    return Math.max(Number(left), 0);
 }
 
 /**
