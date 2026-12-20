@@ -120,14 +120,12 @@ impl Mixed {
         })
     }
 
-    /// `length` bytes of what was mixed.
+    /// `length` bytes of what was mixed, eight to a step.
     fn bytes(mut self, length: usize) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(length);
-        while bytes.len() < length {
-            bytes.extend(next(&mut self.0).to_le_bytes());
-        }
-        bytes.truncate(length);
-        bytes
+        std::iter::repeat_with(|| next(&mut self.0).to_le_bytes())
+            .flatten()
+            .take(length)
+            .collect()
     }
 }
 
