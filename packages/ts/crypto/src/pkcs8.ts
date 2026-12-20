@@ -111,7 +111,7 @@ export class Ed25519Pkcs8 extends HoldsSecret {
             }
             public_ = point.slice();
         }
-        return new Ed25519Pkcs8(new SecretBytes(seed.slice()), public_);
+        return new Ed25519Pkcs8(new SecretBytes(seed), public_);
     }
 
     /** The seed, which the key is made from, for the code that signs with it. A copy. */

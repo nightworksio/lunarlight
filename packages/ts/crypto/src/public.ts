@@ -305,15 +305,13 @@ export class PublicKey {
      * no public key, is refused as `unsupported`: a `SharedKey` holds one.
      */
     static raw(kind: KeyKind, raw: Bytes): PublicKey {
-        if (kind === 'shared') {
-            throw new KeyError('unsupported');
-        }
         if (kind === 'rsa') {
             return PublicKey.fromPkcs1(raw);
         }
         if (kind === 'ed25519') {
             return PublicKey.ed25519(raw);
         }
+        // A shared secret is no kind of ML-DSA either, which refuses it as `unsupported`.
         const curve = curveOf(kind);
         return curve === undefined ? PublicKey.mlDsa(kind, raw) : PublicKey.ec(curve, raw);
     }
