@@ -277,11 +277,9 @@ fn digits(text: &str) -> u64 {
         let number = number
             .saturating_mul(10)
             .saturating_add(u64::from(digit.saturating_sub(b'0')));
-        if number < LONG {
-            number
-        } else {
-            (number % LONG).saturating_add(LONG)
-        }
+        number
+            .checked_sub(LONG)
+            .map_or(number, |over| (over % LONG).saturating_add(LONG))
     })
 }
 

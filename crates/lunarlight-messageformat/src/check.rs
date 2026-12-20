@@ -146,16 +146,22 @@ fn named<'a>(arguments: &'a [Argument], name: &str) -> Option<&'a Argument> {
 
 /// Every markup of a message by its name, and where it is first.
 fn all_marks(message: &Message) -> BTreeMap<&str, Span> {
-    let mut found = BTreeMap::new();
+    let mut all = Vec::new();
     let mut patterns = vec![message.pattern()];
     while let Some(pattern) = patterns.pop() {
-        for Mark { name, span, .. } in marks(pattern) {
-            let first = found.entry(name).or_insert_with(|| span.clone());
-            if span.start < first.start {
-                *first = span;
-            }
-        }
+        all.extend(
+            marks(pattern)
+                .into_iter()
+                .map(|Mark { name, span, .. }| (name, span)),
+        );
         patterns.extend(variants(pattern));
+    }
+    // In the order they are written, the first of each name is where it is
+    // first.
+    all.sort_by_key(|(_, span)| span.start);
+    let mut found = BTreeMap::new();
+    for (name, span) in all {
+        found.entry(name).or_insert(span);
     }
     found
 }
