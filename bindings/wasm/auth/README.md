@@ -1,7 +1,7 @@
 # @nightworksio/lunarlight-auth
 
-Sign-in, whole, in one package: passkeys, short signed tokens and one-time
-codes, sessions and the cross-site check, and the signing and checking of a
+Sign-in, whole, in one package: passkeys, short signed tokens, one-time
+codes and TOTP (RFC 6238) codes of an authenticator app, sessions and the cross-site check, and the signing and checking of a
 request, each answered by Lunarlight's wasm module built with `auth`
 (ADR-0015). It holds the module and its glue, the packages of sign-in and
 everything they depend on, bundled, and their declarations, so it needs no
@@ -14,6 +14,8 @@ await requireModule(); // once, before the first request is answered
 
 const id = session.SessionId.draw();
 const codes = token.Codes.of(key);
+const totp = token.Totp.fromBase32(kept); // the secret an authenticator app was given
+const step = await totp.check(clock, typed, lastStep); // the step it holds at, once
 const party = webauthn.RelyingParty.of({ id: 'example.org', name: 'Example', origins: ['https://example.org'] });
 ```
 

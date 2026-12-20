@@ -1,7 +1,7 @@
 {
   "name": "@nightworksio/lunarlight-auth",
   "version": "0.0.0",
-  "description": "Sign-in, whole: passkeys, signed tokens and one-time codes, sessions, the cross-site check and request signing, answered by Lunarlight's wasm module.",
+  "description": "Sign-in, whole: passkeys, signed tokens, one-time codes and TOTP codes, sessions, the cross-site check and request signing, answered by Lunarlight's wasm module.",
   "license": "LicenseRef-Hippocratic-3.0",
   "repository": {
     "type": "git",

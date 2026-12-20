@@ -17,7 +17,7 @@ carries follows from what each one is:
 | `redact` | yes | An engine: the TS package answers on its own, and the module is the faster way to the same answers. The redactor, the gate, the spellings, the values learned and the matching by shape are all in it. |
 | `webhook` | yes | An engine: the TS package verifies, checks an ID token and signs on WebCrypto, and the module answers the same. |
 | `statement` | yes | An engine: the TS package reads every format with its own reader, and the module reads the same, sooner. A Worker that reads bank exports takes one or the other. |
-| `webauthn`, `token`, `session` | yes | Sign-in (ADR-0015): passkey ceremonies, signed tokens and one-time codes, a session's id, limits and cross-site check. One answer in production: the TS packages hand their work to the module, and can require it. |
+| `webauthn`, `token`, `session` | yes | Sign-in (ADR-0015): passkey ceremonies, signed tokens, one-time codes and TOTP codes, a session's id, limits and cross-site check. One answer in production: the TS packages hand their work to the module, and can require it. |
 | `messageformat` | no | An engine whose TS package is the engine on its own, in pure TS: the module carries no glue for it. |
 | `locale`, `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `crypto`, `oauth`, `mail`, `gateway`, `forge`, `activitypub`, `cassette`, `doctor` | no | Values, formats, and requests that wait on a network, small and fast in TS. Their packages are pure TS: crossing into the module would cost more than the work. |
 | every other component | no | Rust only (ADR-0007). |
@@ -190,8 +190,10 @@ about a header or a claim names it as `what`.
   random bytes alone, and `tokenHash(request, secrets)` works out a
   token's hash or holds a token to one. `codeMint(request, random, secrets)`
   mints a one-time code and its kept form, `codeKept` keeps a code, and
-  `codeHolds` holds a presented one to what was kept. Every key, token and
-  code is the text at its place in `secrets`.
+  `codeHolds` holds a presented one to what was kept. `totpCode(request,
+  secrets)` works out a TOTP code of a step, and `totpCheck(request,
+  secrets)` answers the step a presented one holds at, or `null`. Every
+  key, token, code and TOTP secret is the text at its place in `secrets`.
 - In a build with `session`, `sessionDraw(random)` draws a session's id
   from the bytes handed and answers it with its key,
   `sessionKey(request, secrets)` works out or reads a key,

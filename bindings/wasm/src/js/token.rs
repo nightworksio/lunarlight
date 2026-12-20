@@ -1,5 +1,5 @@
-//! `token`: what the module exports of short signed tokens and one-time
-//! codes, each a thin turn of what the bridge answers.
+//! `token`: what the module exports of short signed tokens, one-time
+//! codes and TOTP codes, each a thin turn of what the bridge answers.
 
 use lunarlight_bridge::token;
 use wasm_bindgen::prelude::*;
@@ -84,4 +84,27 @@ pub fn code_kept(request: &str, secrets: Vec<String>) -> Result<String, JsValue>
 pub fn code_holds(request: &str, secrets: Vec<String>) -> Result<String, JsValue> {
     let secrets = held(secrets, Vec::new());
     token::code_holds(request, &lent(&secrets)).map_err(thrown)
+}
+
+/// The TOTP code of the step `request` names, as JSON, the secret the
+/// value at its place in `secrets`.
+///
+/// # Errors
+///
+/// An `Error` of the kind the engine refuses with, or of kind `request`.
+#[wasm_bindgen(js_name = totpCode)]
+pub fn totp_code(request: &str, secrets: Vec<String>) -> Result<String, JsValue> {
+    let secrets = held(secrets, Vec::new());
+    token::totp_code(request, &lent(&secrets)).map_err(thrown)
+}
+
+/// The step the TOTP code `request` presents holds at, or `null`, as JSON.
+///
+/// # Errors
+///
+/// An `Error` of the kind the engine refuses with, or of kind `request`.
+#[wasm_bindgen(js_name = totpCheck)]
+pub fn totp_check(request: &str, secrets: Vec<String>) -> Result<String, JsValue> {
+    let secrets = held(secrets, Vec::new());
+    token::totp_check(request, &lent(&secrets)).map_err(thrown)
 }
