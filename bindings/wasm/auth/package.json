@@ -1,0 +1,29 @@
+{
+  "name": "@nightworksio/lunarlight-auth",
+  "version": "0.0.0",
+  "description": "Sign-in, whole: passkeys, signed tokens and one-time codes, sessions, the cross-site check and request signing, answered by Lunarlight's wasm module.",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/node.d.ts",
+      "workerd": {
+        "types": "./types/workers.d.ts",
+        "default": "./workers.js"
+      },
+      "worker": {
+        "types": "./types/workers.d.ts",
+        "default": "./workers.js"
+      },
+      "node": "./node.js",
+      "default": "./node.js"
+    },
+    "./engines_bg.wasm": "./engines_bg.wasm",
+    "./package.json": "./package.json"
+  },
+  "types": "./types/node.d.ts"
+}

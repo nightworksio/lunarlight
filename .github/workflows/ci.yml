@@ -731,6 +731,34 @@ jobs:
       - run: .github/scripts/wasm.sh
       - *save
 
+  # @nightworksio/lunarlight-auth, the one package a sign-in service installs
+  # (ADR-0015): the module built with `auth`, the packages of sign-in bundled
+  # beside it, built by bindings/wasm/auth.sh, its SHA256SUMS checked, and
+  # kept as the run's artifact. `bindings/wasm/auth.sh --commit <tag>` tags
+  # the same build, locally, for a service to install from.
+  auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: vectors
+          bin: "true"
+      - run: .github/scripts/wasm-bindgen.sh --install
+      - run: .github/scripts/install-tool.sh wasm-opt
+      - run: bindings/wasm/auth.sh
+      - run: sha256sum -c SHA256SUMS
+        working-directory: target/lunarlight-auth
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lunarlight-auth
+          path: target/lunarlight-auth
+
   # Each of Moth's hosts built for the target it runs on, without a warning
   # (SPEC 2.4): a host reaches its runtime, so the wasm job builds none of
   # them. The script asks `lunarlight-arch` for each host and its target.
