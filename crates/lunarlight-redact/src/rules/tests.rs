@@ -205,6 +205,11 @@ fn an_end_with_no_beginning_runs_back_over_the_body_above_it() {
             format!("{full}\n[X]"),
         ),
         (format!("QUI=\n{full}\nQUI=\n{end}"), "QUI=\n[X]".to_owned()),
+        // A short line above the nearest ends the run, whatever is above it.
+        (
+            format!("{full}\nQUI=\n{full}\n{end}"),
+            format!("{full}\nQUI=\n[X]"),
+        ),
         (format!("a b\n{full}\n{full}\n{end}"), "a b\n[X]".to_owned()),
         (
             format!("{}{end}", format!("{full}\n").repeat(RUN + 2)),
