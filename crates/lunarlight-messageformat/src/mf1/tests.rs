@@ -46,6 +46,7 @@ fn an_argument_is_the_function_that_formats_it() {
             "{d, date, yyyy '{' HH}.",
             r#"[$d:icu:date style="yyyy '{' HH"]".""#,
         ),
+        ("{d, date, {a'}'b}}.", r#"[$d:icu:date style="{a'}'b}"]".""#),
     ]);
 }
 
