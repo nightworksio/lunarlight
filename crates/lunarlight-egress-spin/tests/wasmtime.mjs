@@ -6,10 +6,10 @@ import { served } from "../../lunarlight-egress/tests/hosted/service.mjs";
 
 const built = execFileSync(
   "cargo",
-  ["build", "--example", "spin_component", "--target", "wasm32-wasip2", "--message-format", "json"],
+  ["build", "--example", "egress_spin_component", "--target", "wasm32-wasip2", "--message-format", "json"],
   { cwd: join(import.meta.dirname, ".."), encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
 );
-const wasm = JSON.parse(built.match(/"[^"]*spin_component\.wasm"/)[0]);
+const wasm = JSON.parse(built.match(/"[^"]*egress_spin_component\.wasm"/)[0]);
 
 const service = await served();
 // The on-demand allocator, since the pooling one `serve` takes by default maps its pool of stacks,

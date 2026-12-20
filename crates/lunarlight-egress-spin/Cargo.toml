@@ -11,7 +11,7 @@ publish.workspace = true
 
 # What the test runs under a component host: a component that serves the suite.
 [[example]]
-name = "spin_component"
+name = "egress_spin_component"
 crate-type = ["cdylib"]
 
 [dependencies]
