@@ -303,8 +303,7 @@ impl Writing {
     fn write(&self, message: &lunarlight_messageformat::Message, answers: &Answers) -> Ran<String> {
         let asked = Asked {
             answers,
-            missing: RefCell::new(None),
-            unreadable: RefCell::new(None),
+            thrown: RefCell::new(None),
         };
         let hosted: Vec<Hosted> = self
             .functions
@@ -322,11 +321,10 @@ impl Writing {
             engine = engine.isolating(isolate);
         }
         let formatted = engine.format(message, &self.arguments);
-        if let Some(failure) = asked.unreadable.into_inner() {
-            return Ran::Done(Err(failure));
-        }
-        if let Some(question) = asked.missing.into_inner() {
-            return Ran::Asks(question);
+        match asked.thrown.into_inner() {
+            Some(Thrown::Unreadable(failure)) => return Ran::Done(Err(failure)),
+            Some(Thrown::Missing(question)) => return Ran::Asks(question),
+            None => {}
         }
         let parts: Vec<Json> = formatted.parts.iter().map(part).collect();
         Ran::Done(Ok(written(&json!({
@@ -342,8 +340,17 @@ impl Writing {
 /// away: what it wrote stands in for the answer that is not there.
 struct Asked<'a> {
     answers: &'a Answers,
-    missing: RefCell<Option<String>>,
-    unreadable: RefCell<Option<Failure>>,
+    /// Why the run is thrown away, which the first call that is not
+    /// answered says.
+    thrown: RefCell<Option<Thrown>>,
+}
+
+/// Why a run is thrown away.
+enum Thrown {
+    /// A call has no answer yet, and is asked this question.
+    Missing(String),
+    /// A call's answer could not be read.
+    Unreadable(Failure),
 }
 
 impl Asked<'_> {
@@ -357,7 +364,7 @@ impl Asked<'_> {
         let standing = Err(FunctionErrorKind::UnsupportedOperation);
         // A run that asks or fails is thrown away, so no question is written
         // for a call after it: each run costs one question at most.
-        if self.missing.borrow().is_some() || self.unreadable.borrow().is_some() {
+        if self.thrown.borrow().is_some() {
             return standing;
         }
         let question = written(question);
@@ -365,12 +372,12 @@ impl Asked<'_> {
             Some(Answer::Ok(given)) => read(given).map(Ok),
             Some(Answer::Error(kind)) => self::kind(kind).map(Err),
             None => {
-                self.missing.borrow_mut().get_or_insert(question);
+                *self.thrown.borrow_mut() = Some(Thrown::Missing(question));
                 return standing;
             }
         };
         answered.unwrap_or_else(|failure| {
-            self.unreadable.borrow_mut().get_or_insert(failure);
+            *self.thrown.borrow_mut() = Some(Thrown::Unreadable(failure));
             standing
         })
     }
