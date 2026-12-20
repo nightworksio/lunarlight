@@ -724,6 +724,15 @@ fn a_file_that_does_not_open_with_a_header_of_version_two_is_not_coda() {
 }
 
 #[test]
+fn a_later_header_of_another_version_is_malformed() {
+    let mut records = around(&[]);
+    let later = records.len().saturating_add(1);
+    let first = format!("{}1", header().split_at(127).0);
+    records.extend(closed(&[first, old("0", "000000001000000", "010426")]));
+    assert_eq!(attempt(&records), Err(Error::Malformed { line: later }));
+}
+
+#[test]
 fn a_line_that_is_not_as_wide_as_a_record_is_malformed() {
     let entry = movement("0001", "0000", "0", "000000000012340", &[]);
     let long = format!("{entry} ");
