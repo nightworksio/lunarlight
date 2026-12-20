@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # What SonarCloud holds on this pull request, or on main for a push to it,
-# judged by sonar.py: on main, an issue created since the last green run of
-# this workflow on main, or a rule whose count rises past
+# judged by sonar.py: SonarCloud's quality gate for the analysis, which
+# fails where it is not OK; on main, an issue created since the last green
+# run of this workflow on main, or a rule whose count rises past
 # .github/sonar-baseline.json; on a pull request, any issue; and on either,
-# not the rules the baseline names as approved by the owner. It waits until
-# SonarCloud's latest analysis of that pull request or branch is of COMMIT
-# itself, so what it reads is about that commit and not one pushed before
-# it. An analysis that never reports fails too: a check that read nothing
-# has not passed.
+# not a rule's issues in the files the baseline names as approved for it by
+# the owner. It waits until SonarCloud's latest analysis of that pull
+# request or branch is of COMMIT itself, so what it reads, the gate and the
+# issues, is about that commit and not one pushed before it. An analysis
+# that never reports fails too: a check that read nothing has not passed.
 #
 # The last green run is asked of GitHub (GH_TOKEN, GITHUB_REPOSITORY), and
 # where main has none, the time of BASE, the commit main was at before the
@@ -59,10 +60,15 @@ if [[ "${sha}" != "${COMMIT}" ]]; then
   exit 1
 fi
 
-# Every open issue, a page of 500 at a time; SonarCloud gives no more than
-# 10000 by this call.
 here="$(mktemp -d)"
 trap 'rm -rf "$here"' EXIT
+
+# The quality gate as SonarCloud worked it out for the analysis of COMMIT.
+curl --fail --silent --show-error --max-time 30 --output "${here}/gate.json" \
+  "https://sonarcloud.io/api/qualitygates/project_status?projectKey=${PROJECT}&${scope}"
+
+# Every open issue, a page of 500 at a time; SonarCloud gives no more than
+# 10000 by this call.
 issues="${here}/issues.json"
 echo '[]' > "$issues"
 for ((page = 1; page <= 20; page++)); do
@@ -73,8 +79,14 @@ for ((page = 1; page <= 20; page++)); do
   [[ "$((page * 500))" -lt "$(jq '.paging.total' "${here}/page.json")" ]] || break
 done
 
+# sonar.py reads the issues and the gate as one object on its standard input.
+judged() {
+  jq --null-input --slurpfile issues "$issues" --slurpfile gate "${here}/gate.json" \
+    '{issues: $issues[0], gate: $gate[0]}' | python3 "$(dirname "$0")/sonar.py" "$@"
+}
+
 if [[ -n "${PULL_REQUEST:-}" ]]; then
-  python3 "$(dirname "$0")/sonar.py" "$issues"
+  judged
   exit
 fi
 
@@ -91,4 +103,4 @@ if [[ -z "${since}" ]]; then
 else
   echo "sonar: what was opened since the last green run on main ended (${since}) is new."
 fi
-python3 "$(dirname "$0")/sonar.py" "$issues" --since "${since}"
+judged --since "${since}"
