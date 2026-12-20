@@ -228,10 +228,10 @@ impl<R> RustCrypto<R> {
     /// key of fewer than 1024 bits is taken whatever is said here.
     #[must_use]
     pub const fn taking_rsa_from(mut self, bits: usize) -> Self {
-        self.rsa.fewest_bits = if bits < rsa::PublicKey::MIN_SIZE {
-            rsa::PublicKey::MIN_SIZE
-        } else {
-            bits
+        // A floor below the least the crate takes is lifted to that least.
+        self.rsa.fewest_bits = match bits.checked_sub(rsa::PublicKey::MIN_SIZE) {
+            Some(_) => bits,
+            None => rsa::PublicKey::MIN_SIZE,
         };
         self
     }
