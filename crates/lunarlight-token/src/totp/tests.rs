@@ -72,7 +72,14 @@ fn a_code_is_taken_once() {
 fn what_is_not_the_digits_holds_nothing() {
     let totp = rfc();
     let clock = at(59);
-    for presented in ["", "9428708", "942870820", "9428708a", " 94287082", "９４２８７０８２"] {
+    for presented in [
+        "",
+        "9428708",
+        "942870820",
+        "9428708a",
+        " 94287082",
+        "９４２８７０８２",
+    ] {
         assert_eq!(totp.check(&clock, presented, None), None, "{presented}");
     }
     // Before 1970 there is no step.
@@ -98,7 +105,11 @@ fn the_secret_is_read_and_written_in_base32() {
     let written = sixteen.base32().expose().to_owned();
     assert_eq!(written, "77777777777777777777777774");
     assert_eq!(
-        Totp::from_base32(&written).unwrap().base32().expose().as_str(),
+        Totp::from_base32(&written)
+            .unwrap()
+            .base32()
+            .expose()
+            .as_str(),
         written
     );
 }
