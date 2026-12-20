@@ -8,10 +8,18 @@ platform's random bytes, and needs nothing of Node's: it runs in a
 Worker as it does in Node.
 
 ```ts
-import { CrossSite, Form, Limits, SessionId, SessionKey } from '@nightworksio/lunarlight-session';
+import {
+    CrossSite,
+    FormToken,
+    Limits,
+    SessionId,
+    SessionKey,
+} from '@nightworksio/lunarlight-session';
 
-// At sign-in: a new id for the cookie, and the key the store keeps it by.
+// At sign-in: a new id for the cookie, the key the store keeps it by, and
+// the token its forms carry, kept beside it.
 const id = SessionId.draw();
+const formToken = FormToken.draw().expose();
 const kept = id.key().toString(); // 'sha256:…'; never the id
 
 // On each request: the cookie's id is looked up by its key alone.
@@ -26,7 +34,7 @@ site.check(
     request.method,
     headers.get('sec-fetch-site'),
     headers.get('origin'),
-    new Form(record.formToken, form.get('_csrf')),
+    FormToken.kept(record.formToken).form(form.get('_csrf')),
 );
 ```
 
@@ -51,6 +59,10 @@ site.check(
   none, and is carried back by no request. A header the platform
   gives as one text is passed as it is; where it may have been sent
   twice, its values are passed as a list.
+- A `FormToken` is 32 random bytes in base64url, drawn as an id is and
+  apart from it, and a `Secret` that names no session; `FormToken.kept`
+  takes one back from the store, and `form(presented)` pairs it with what
+  a request carried back as a `Form`.
 - A `Form` holds the session's token and the one a request carried back
   as secrets: printing, inspecting and encoding one write their
   redaction, so a form logged by mistake shows neither.

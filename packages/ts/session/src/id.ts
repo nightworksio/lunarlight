@@ -1,4 +1,5 @@
-// A session's id, which the browser holds, and the key it is kept under, which the store holds.
+// A session's id, which the browser holds, and the key it is kept under, which the store holds; and
+// the token its forms carry.
 
 import {
     HOST_RANDOM,
@@ -9,9 +10,10 @@ import {
     utf8,
 } from '@nightworksio/lunarlight-bytes';
 import { base64url } from '@nightworksio/lunarlight-crypto';
-import { Secret, inspectedAs, same } from '@nightworksio/lunarlight-secret';
+import { Secret, type SecretTextLike, inspectedAs, same } from '@nightworksio/lunarlight-secret';
 
 import { SessionError } from './error.ts';
+import { Form } from './site.ts';
 
 /**
  * The random bytes of a session's id: 256 bits, written in 43 characters of base64url, so an id is
@@ -44,21 +46,63 @@ export class SessionId extends Secret {
      * ever taken as one. Refused as `unrandom` where `random` had no bytes to give.
      */
     static draw(random: Random = HOST_RANDOM): SessionId {
-        const bytes = new Uint8Array(ID_BYTES);
-        try {
-            random(bytes);
-        } catch (error) {
-            throw new SessionError('unrandom', String(error));
-        }
-        const id = new SessionId(base64url(bytes));
-        bytes.fill(0);
-        return id;
+        return new SessionId(drawn64(random));
     }
 
     /** The key the store keeps the session under. */
     key(): SessionKey {
         return SessionKey.of(this.expose());
     }
+}
+
+/**
+ * The token a session's forms carry: {@link ID_BYTES} random bytes in base64url, drawn as an id is
+ * and apart from it, which a request that says nothing of where it was sent from carries back, in a
+ * form's hidden field or a header a page's script sends.
+ *
+ * It is no id, and names no session. It is a `Secret`: printing, inspecting and encoding it write
+ * the redaction and never the token. It leaves only through `expose`, where the caller writes it
+ * into the session's record or a page.
+ */
+export class FormToken extends Secret {
+    private constructor(token: string) {
+        super(token);
+    }
+
+    /**
+     * A new token, its bytes drawn from `random`, the host's own where none is given, at the
+     * session's beginning and wherever its id is drawn anew. Refused as `unrandom` where `random`
+     * had no bytes to give.
+     */
+    static draw(random: Random = HOST_RANDOM): FormToken {
+        return new FormToken(drawn64(random));
+    }
+
+    /**
+     * The token a session's record keeps, as the store gave it back. An empty one is none, and no
+     * request carries it back.
+     */
+    static kept(token: string): FormToken {
+        return new FormToken(token);
+    }
+
+    /** The token, and the one a request carried back, where it carried one, for `CrossSite.check`. */
+    form(presented?: SecretTextLike | null): Form {
+        return new Form(this, presented);
+    }
+}
+
+/** {@link ID_BYTES} bytes drawn from `random`, in base64url; refused as `unrandom` where none are. */
+function drawn64(random: Random): string {
+    const bytes = new Uint8Array(ID_BYTES);
+    try {
+        random(bytes);
+    } catch (error) {
+        throw new SessionError('unrandom', String(error));
+    }
+    const written = base64url(bytes);
+    bytes.fill(0);
+    return written;
 }
 
 /**

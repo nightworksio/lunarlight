@@ -9,6 +9,8 @@ import {
     ABSOLUTE,
     CrossSite,
     Form,
+    FormToken,
+    ID_BYTES,
     IDLE,
     KEY_PREFIX,
     KINDS,
@@ -113,6 +115,27 @@ test('the browser says where a request was sent from, and a form token decides t
     expect(() => CrossSite.of(['notes.example'])).toThrow(
         expect.objectContaining({ kind: 'bad_origin' }),
     );
+});
+
+test('a form token is drawn as an id is, and never prints', () => {
+    const token = FormToken.draw((bytes) => {
+        bytes.fill(0xfb);
+    });
+    expect(token.expose()).toBe(`${'-_v7'.repeat(10)}-_s`);
+    expect(String(token)).toBe('[REDACTED]');
+    expect(JSON.stringify({ token })).toBe('{"token":"[REDACTED]"}');
+    expect(inspect(token)).not.toContain('-_v7');
+    expect(() =>
+        FormToken.draw(() => {
+            throw new Error('no bytes');
+        }),
+    ).toThrow(expect.objectContaining({ kind: 'unrandom' }));
+    const kept = FormToken.kept(token.expose());
+    expect(kept.form(token.expose()).holds()).toBe(true);
+    expect(kept.form('another').holds()).toBe(false);
+    expect(kept.form().holds()).toBe(false);
+    expect(FormToken.kept('').form('').holds()).toBe(false);
+    expect(ID_BYTES).toBe(32);
 });
 
 test('a form prints neither token', () => {

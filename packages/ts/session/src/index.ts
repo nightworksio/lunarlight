@@ -11,11 +11,13 @@
  *   caller says, and {@link Limits.standing} says whether a session is `live`, to be written as used
  *   again (`touch`), `idle` or `expired`.
  * - {@link CrossSite} checks that a request which changes something was sent by the application's
- *   own pages, by its `Sec-Fetch-Site` and `Origin`, and else by its session's form token.
+ *   own pages, by its `Sec-Fetch-Site` and `Origin`, and else by its session's {@link FormToken},
+ *   drawn as an id is and apart from it, which {@link FormToken.form} pairs with what the request
+ *   carried back as a {@link Form}.
  * - Each refusal is a {@link SessionError} whose kind is the same in every language.
  */
 
 export { KINDS, type Kind, SessionError, refused, says } from './error.ts';
-export { ID_BYTES, KEY_PREFIX, SessionId, SessionKey } from './id.ts';
+export { FormToken, ID_BYTES, KEY_PREFIX, SessionId, SessionKey } from './id.ts';
 export { ABSOLUTE, IDLE, Limits, type Standing, TOUCH, holds } from './limits.ts';
 export { type Carried, CrossSite, Form, SAFE_METHODS, type Sent } from './site.ts';
