@@ -178,13 +178,19 @@ mod tests {
     use super::*;
 
     /// RFC 3492's samples (section 7.1), and a label of each kind besides.
-    const SAMPLES: [(&str, &str); 6] = [
+    /// The last two meet the edges of a step: in `本日어本c` a digit's value
+    /// is its threshold, which takes one more digit, and in
+    /// `ab\u{f954}c\u{f954}` the delta the bias is adapted from is the most
+    /// that takes no further division.
+    const SAMPLES: [(&str, &str); 8] = [
         ("bücher", "bcher-kva"),
         ("ليهمابتكلموشعربي؟", "egbpdaj6bu4bxfgehfvwxn"),
         ("他们为什么不说中文", "ihqwcrb4cv8a8dqg056pqjye"),
         ("Pročprostěnemluvíčesky", "Proprostnemluvesky-uyb24dma41a"),
         ("실례", "9n2bp8q"),
         ("abc", "abc-"),
+        ("本日어本c", "c-jn6bs1bba3112j"),
+        ("ab\u{f954}c\u{f954}", "abc-c91sb"),
     ];
 
     #[test]
