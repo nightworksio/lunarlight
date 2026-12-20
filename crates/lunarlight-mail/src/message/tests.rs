@@ -221,6 +221,8 @@ fn a_recipient_is_named_by_its_place_in_its_list() {
     assert_eq!(places, ["to[0]", "cc[0]", "cc[1]", "bcc[0]"]);
     let place = recipients.position(2).unwrap();
     assert_eq!((place.list(), place.at()), (List::Cc, 1));
+    let last = recipients.position(3).unwrap();
+    assert_eq!((last.list(), last.at()), (List::Bcc, 0));
     assert_eq!(place.list().name(), "cc");
     assert_eq!(recipients.position(4), None);
 }
