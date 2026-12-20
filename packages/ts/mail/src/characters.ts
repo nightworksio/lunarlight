@@ -2,7 +2,7 @@
 // space is Unicode's `White_Space`, a length is in bytes of UTF-8, and a text that holds half a
 // character is read with U+FFFD in its place, as a string of Rust holds it.
 
-import { holdsControl, isHostName, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /** The printable ASCII an atom holds besides letters and digits (RFC 5322 §3.2.3, `atext`). */
 export const ATEXT = "!#$%&'*+-/=?^_`{|}~";
@@ -60,7 +60,7 @@ export function plain(text: string): boolean {
  * single dots, at most `MOST_DOMAIN` bytes in all, the last no number. No trailing dot, no `_`, no
  * character beyond ASCII, and no address, bare or in brackets as RFC 5321 §4.1.3 writes one.
  */
-export { isHostName };
+export { isHostName } from '@nightworksio/lunarlight-bytes';
 
 /**
  * Whether `text` is a dot-atom: runs of `atext`, and where `utf8` says so of characters beyond

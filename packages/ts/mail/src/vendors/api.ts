@@ -25,12 +25,11 @@ import {
 import { NewValue } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
-import type { Mailbox } from '../address.ts';
+import type { Mailbox, MessageId } from '../address.ts';
 import type { Attachment } from '../attachment.ts';
 import { isHostName } from '../characters.ts';
 import type { MailError } from '../error.ts';
 import { type Message, type Parts, type Written, partsOf } from '../message.ts';
-import type { MessageId } from '../address.ts';
 import { MOST_ANSWER_BYTES, type Sent, keptId, read } from './answer.ts';
 import { type Provider, VendorError } from './error.ts';
 import { messageIdPath, mostReadBack, readMessageId } from './readback.ts';
