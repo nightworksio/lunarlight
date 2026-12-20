@@ -13,10 +13,11 @@
 //! is let through: whatever else it carries, such as a bearer token, no
 //! page sends on its own.
 
+use std::fmt;
 use std::sync::Arc;
 
 use lunarlight_http::base::origin_of;
-use lunarlight_secret::Secret;
+use lunarlight_secret::{REDACTED, Secret};
 
 use crate::error::{Error, Kind};
 
@@ -91,7 +92,10 @@ impl Sent {
 
 /// The synchronizer token of the session a request carries, and the one
 /// the request carried back, in its form's field or its script's header.
-#[derive(Debug, Clone, Copy)]
+///
+/// Its `Debug` writes the redaction of each, and whether the request
+/// carried one: what was carried back is the token itself where it holds.
+#[derive(Clone, Copy)]
 pub struct Form<'a> {
     expected: &'a Secret<String>,
     presented: Option<&'a str>,
@@ -115,6 +119,25 @@ impl<'a> Form<'a> {
         self.presented.is_some_and(|presented| {
             lunarlight_secret::same(self.expected.expose().as_bytes(), presented.as_bytes())
         })
+    }
+}
+
+/// The redaction of each token, and whether the request carried one.
+impl fmt::Debug for Form<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Form")
+            .field("expected", self.expected)
+            .field("presented", &self.presented.map(|_| Withheld))
+            .finish()
+    }
+}
+
+/// What a `Debug` writes in place of a token carried as plain text.
+struct Withheld;
+
+impl fmt::Debug for Withheld {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(REDACTED)
     }
 }
 

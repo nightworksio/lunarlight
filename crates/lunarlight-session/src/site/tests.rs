@@ -112,3 +112,15 @@ fn what_a_request_carries_of_a_header_is_counted() {
     assert_eq!(Carried::One("a\tb").text(), Some("a\tb"));
     assert_eq!(Carried::One("a\nb").text(), None);
 }
+
+#[test]
+fn a_form_prints_neither_token() {
+    let expected = Secret::new("form-token".to_owned());
+    let carried = format!("{:?}", Form::new(&expected, Some("form-tokem")));
+    assert_eq!(
+        carried,
+        "Form { expected: [REDACTED], presented: Some([REDACTED]) }"
+    );
+    let none = format!("{:?}", Form::new(&expected, None));
+    assert_eq!(none, "Form { expected: [REDACTED], presented: None }");
+}
