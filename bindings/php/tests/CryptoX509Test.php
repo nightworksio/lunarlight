@@ -93,6 +93,10 @@ final class CryptoX509Test extends TestCase
 
         $subject = $read->subject();
         self::assertSame($subject->der(), $read->issuer()->der());
+        // The subject's DER is a SEQUENCE, written whole inside the certificate's.
+        self::assertSame("\x30", $subject->der()[0]);
+        self::assertStringContainsString($subject->der(), $made->der());
+        self::assertGreaterThan(10, strlen($subject->der()));
         self::assertSame(
             ['Database', null, false],
             [$subject->text('2.5.4.3'), $subject->text('2.5.4.6'), $subject->isEmpty()],

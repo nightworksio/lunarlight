@@ -156,6 +156,12 @@ final class HttpMessagesAnswersTest extends TestCase
         self::assertSame('2026-03-04T08:00:00Z', $cursor->mark);
         self::assertSame('"rev-91"', $cursor->asked($request)->headers()->get('If-None-Match')?->expose());
         self::assertSame([], new Cursor()->asked($request)->headers()->pairs());
+        self::assertSame(
+            ['etag' => '"rev-91"', 'last_modified' => 'Wed, 04 Mar 2026 08:00:00 GMT', 'mark' => '2026-03-04T08:00:00Z', 'seen' => 0],
+            $cursor->__debugInfo(),
+        );
+        self::assertSame(['done' => true], Step::done('found')->__debugInfo());
+        self::assertSame(['done' => false], Step::send($request)->__debugInfo());
     }
 
     public function testAProxyIsTrustedOnlyAsARange(): void

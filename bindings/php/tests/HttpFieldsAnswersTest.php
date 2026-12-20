@@ -67,6 +67,7 @@ final class HttpFieldsAnswersTest extends TestCase
 
         self::assertSame('Token k-5521', $credential->under('Token')->expose());
         self::assertSame('k-5521', $credential->secret()->expose());
+        self::assertSame(['credential' => '[REDACTED:API_KEY]'], $credential->__debugInfo());
 
         $this->expectException(ValueError::class);
         $this->expectExceptionMessage('a scheme is a token of RFC 9110');
