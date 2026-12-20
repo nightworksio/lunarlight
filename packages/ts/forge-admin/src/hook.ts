@@ -6,7 +6,7 @@
 // events by their own names; GitLab writes a flag for each kind of event, which is read as the
 // name of each flag that is on.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { byUnits, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Create,
     type Forge,
@@ -397,7 +397,8 @@ function flagged(node: Node): string[] {
             throw malformed();
         }
     }
-    return events.sort();
+    // The names are ASCII, so the order of their units of UTF-16 is that of their bytes.
+    return events.sort(byUnits);
 }
 
 /** The hook `node` is, as GitLab writes one. */
