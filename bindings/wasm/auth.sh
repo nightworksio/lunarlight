@@ -46,7 +46,7 @@ if [[ "${1:-}" == "--commit" ]]; then
   tree="$(GIT_INDEX_FILE="$index" git write-tree)"
   version="$(node -p "require('./${out}/package.json').version")"
   commit="$(git commit-tree "$tree" -m "build(wasm): @nightworksio/lunarlight-auth ${version}" -m "Built by bindings/wasm/auth.sh from $(git rev-parse HEAD).")"
-  git tag "$tag" "$commit"
+  git tag -m "@nightworksio/lunarlight-auth ${version}" "$tag" "$commit"
   echo "tagged ${tag} at ${commit}" >&2
 fi
 
