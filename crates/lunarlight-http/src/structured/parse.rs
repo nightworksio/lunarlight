@@ -395,7 +395,9 @@ impl<'t> Reader<'t> {
                     let (Some(high), Some(low)) = (high, low) else {
                         return Err(self.malformed());
                     };
-                    bytes.push((high << 4) | low);
+                    // The high digit shifted has its low four bits
+                    // clear, so adding the low one joins the two.
+                    bytes.push((high << 4).wrapping_add(low));
                 }
                 byte @ b' '..=b'~' => bytes.push(byte),
                 _ => return Err(self.malformed()),

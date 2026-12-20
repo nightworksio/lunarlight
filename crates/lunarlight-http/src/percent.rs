@@ -72,11 +72,13 @@ impl Kept {
     }
 }
 
-/// The bit of the set that stands for `byte`, none for a byte past ASCII.
+/// The bit of the set that stands for `byte`, none for a byte past ASCII:
+/// the set has a bit for each of the 128 ASCII bytes, and a shift past
+/// them is none.
 const fn bit(byte: u8) -> u128 {
     match 1u128.checked_shl(byte as u32) {
-        Some(bit) if byte.is_ascii() => bit,
-        _ => 0,
+        Some(bit) => bit,
+        None => 0,
     }
 }
 
