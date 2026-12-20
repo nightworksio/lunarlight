@@ -232,7 +232,9 @@ impl Parser {
             return self.lines(chunk, events);
         }
         self.pending.extend_from_slice(chunk);
-        if self.pending.len() < BOM.len() && BOM.starts_with(&self.pending) {
+        // What could still be the BOM is held, the BOM itself too: a BOM
+        // alone is no line, whether it is read now or with what follows.
+        if BOM.starts_with(&self.pending) {
             return Ok(());
         }
         self.opening = false;
