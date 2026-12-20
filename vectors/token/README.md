@@ -2,9 +2,9 @@
 
 Short signed tokens for a purpose, with an expiry: minted, read back
 against a ring of keys, spent once, and kept as the SHA-256 of
-themselves; and one-time codes, kept as a keyed hash. An implementation in any language that writes and reads the
-form below, and answers every case here, makes and opens the same tokens
-as the crate.
+themselves; and one-time codes, kept as a keyed hash. An implementation
+in any language that writes and reads the form below, and answers every
+case here, makes and opens the same tokens and codes as the crate.
 
 Every token, hash, code and kept code a case expects was worked out by
 Python's `hmac` and `hashlib`, and every Ed25519 signature by OpenSSL, so no case expects what
