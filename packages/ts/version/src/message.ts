@@ -149,6 +149,9 @@ interface Entry {
     used: boolean;
 }
 
+/** An entry the block is still reading, which has no name until a `dependency-name` gives one. */
+type Open = Omit<Entry, 'name'> & { name: string | undefined };
+
 /** What the subject of a message is. */
 type Subject =
     | { readonly kind: 'single'; readonly bump: Bump }
@@ -528,7 +531,7 @@ function bumpsNamed(after: string): Named {
  */
 function block(lines: readonly string[], from: number, entries: Entry[]): BlockRead {
     let leftOut = 0;
-    let open: Entry | undefined;
+    let open: Open | undefined;
     let at = from;
     for (let line = lines[at]; line !== undefined; line = lines[at]) {
         const closes = trimmedWhiteEnd(line) === '...';
@@ -544,7 +547,7 @@ function block(lines: readonly string[], from: number, entries: Entry[]): BlockR
         if (opens) {
             leftOut += closed(open, entries);
             open = {
-                name: '',
+                name: undefined,
                 version: undefined,
                 dependencyType: undefined,
                 updateType: undefined,
@@ -568,12 +571,13 @@ interface BlockRead {
  * `entry`, one the block has read to its end, put after `entries` where its name is a package's and
  * there is room, and the number it leaves out, one or none.
  */
-function closed(entry: Entry | undefined, entries: Entry[]): number {
+function closed(entry: Open | undefined, entries: Entry[]): number {
     if (entry === undefined) {
         return 0;
     }
-    if (namedPackage(entry.name) && entries.length < MOST_UPDATES) {
-        entries.push(entry);
+    const { name } = entry;
+    if (name !== undefined && namedPackage(name) && entries.length < MOST_UPDATES) {
+        entries.push({ ...entry, name });
         return 0;
     }
     return 1;
@@ -583,7 +587,7 @@ function closed(entry: Entry | undefined, entries: Entry[]): number {
  * `entry` with what `field`, a line of the block without its indent, says of it, where it is read,
  * and the number of names it leaves out: a second name in one entry, or a name outside every entry.
  */
-function filled(entry: Entry | undefined, field: string): number {
+function filled(entry: Open | undefined, field: string): number {
     const colon = field.indexOf(':');
     if (colon === -1) {
         return 0;
@@ -620,7 +624,7 @@ function filled(entry: Entry | undefined, field: string): number {
  * out: a second one, or one outside every entry. A name past the bytes is kept as none, so that the
  * entry is counted when it closes.
  */
-function named(entry: Entry | undefined, key: string, written: string): number {
+function named(entry: Open | undefined, key: string, written: string): number {
     if (!isNameKey(key)) {
         return 0;
     }
