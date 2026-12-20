@@ -37,7 +37,7 @@ BRANCH = "main"
 GREEN = {"success", "skipped", "neutral"}
 # A pull request's number, and a remote's name, as git takes one: never a
 # flag, and nothing a shell or a refspec reads as more than a name.
-NUMBER = re.compile(r"[1-9][0-9]{0,9}")
+NUMBER = re.compile(r"[1-9]\d{0,9}", re.ASCII)
 REMOTE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 
 
@@ -95,17 +95,25 @@ def remote_name() -> str:
     return name
 
 
+def open_pull(repository: str, number: int) -> dict:
+    """The open pull request to BRANCH that `number` names, found among
+    those the API lists. The number given is only compared, so what is
+    fetched and pushed is named by the API's answer, never by the caller."""
+    pages = api(f"repos/{repository}/pulls?state=open&base={BRANCH}&per_page=100", pages=True)
+    for pull in (pull for page in pages for pull in page):
+        if (type(pull.get("number")) is int and pull["number"] == number and pull.get("state") == "open"
+                and pull.get("base", {}).get("ref") == BRANCH):
+            return pull
+    raise Stop(f"#{number} is no open pull request to {BRANCH}")
+
+
 def land(number: int) -> str:
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository):
         raise Stop("GITHUB_REPOSITORY names no repository")
     remote = remote_name()
-    pull = api(f"repos/{repository}/pulls/{number}")
+    pull = open_pull(repository, number)
     head = pull["head"]["sha"]
-    if pull.get("state") != "open":
-        raise Stop(f"#{number} is {pull.get('state')}")
-    if pull["base"]["ref"] != BRANCH:
-        raise Stop(f"#{number} is to {pull['base']['ref']}, not {BRANCH}")
     if not re.fullmatch(r"[0-9a-f]{40}", head):
         raise Stop(f"#{number} names no head commit")
     wanted = required(repository)
@@ -115,7 +123,7 @@ def land(number: int) -> str:
     failed = unchecked(repository, head, wanted)
     if failed:
         raise Stop(f"the checks on {head[:12]} have not all passed: {'; '.join(failed)}")
-    for ref in [f"refs/heads/{BRANCH}", f"refs/pull/{number}/head"]:
+    for ref in [f"refs/heads/{BRANCH}", f"refs/pull/{pull['number']}/head"]:
         fetched = git("fetch", "--quiet", remote, ref)
         if fetched.returncode != 0:
             raise Stop(f"{ref} could not be fetched from {remote}: {fetched.stderr.strip()}")

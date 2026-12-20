@@ -49,11 +49,12 @@ class Land(unittest.TestCase):
         return self.git(self.root / "remote.git", "rev-parse", "main")
 
     def land(self, runs: list | None = None, statuses: list | None = None, **more) -> subprocess.CompletedProcess:
-        pull = {"state": "open", "base": {"ref": "main"}, "head": {"sha": self.head}, **more.pop("pull", {})}
+        pull = {"number": 5, "state": "open", "base": {"ref": "main"}, "head": {"sha": self.head},
+                **more.pop("pull", {})}
         rules = more.pop("rules", [{"type": "deletion"}, {"type": "required_status_checks", "parameters": {
             "required_status_checks": [{"context": "test"}], "strict_required_status_checks_policy": False}}])
         answers = {
-            f"repos/{REPOSITORY}/pulls/5": pull,
+            f"repos/{REPOSITORY}/pulls?state=open&base=main&per_page=100": more.pop("pulls", [pull]),
             f"repos/{REPOSITORY}/rules/branches/main?per_page=100": rules,
             f"repos/{REPOSITORY}/commits/{self.head}/check-runs?per_page=100": {"check_runs": [
                 {"name": "test", "status": "completed", "conclusion": "success"},
@@ -130,16 +131,17 @@ class Land(unittest.TestCase):
         self.assertIn("does not stand on main", run.stderr)
         self.assertEqual(self.remote_main(), moved)
 
-    def test_a_pull_request_that_is_closed_or_to_another_branch_is_refused(self):
-        for pull, said in [({"state": "closed"}, "#5 is closed"), ({"base": {"ref": "next"}}, "is to next")]:
-            with self.subTest(said=said):
-                run = self.land(pull=pull)
+    def test_a_pull_request_that_is_closed_to_another_branch_or_not_listed_is_refused(self):
+        for more in [{"pull": {"state": "closed"}}, {"pull": {"base": {"ref": "next"}}}, {"pull": {"number": 6}},
+                     {"pull": {"number": "5"}}, {"pulls": []}]:
+            with self.subTest(more=more):
+                run = self.land(**more)
                 self.assertEqual(run.returncode, 1)
-                self.assertIn(said, run.stderr)
+                self.assertIn("#5 is no open pull request to main", run.stderr)
                 self.assertEqual(self.remote_main(), self.base)
 
     def test_a_number_that_is_no_number_is_refused(self):
-        for number in ["five", "²", "05", "-5", "5 6", ""]:
+        for number in ["five", "²", "1٥", "05", "-5", "5 6", ""]:
             with self.subTest(number=number):
                 run = subprocess.run([sys.executable, str(SCRIPT), number], capture_output=True, text=True,
                                      check=False)
