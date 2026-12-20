@@ -3,7 +3,7 @@
   "case": "script/javascript/positions",
   "input": {
     "language": "javascript",
-    "source": "if (kind === 'one' || kind < 'two') {}\nswitch (kind) { case 'three': stop(); default: go(); }\nconst label = open ? 'open' : 'closed', other = given ?? 'default', also = open && 'shown', sum = 'a' + b + 'c';\nconst found = list['key'], has = 'name' in list, kinds = list?.['deep'];\nlabel = 'stored';\nlist['to'] = 'kept';\nlist.of += 'more';\n({ made = 'of' } = list);\nfunction say(name = 'nobody', { last = 'none' } = {}) {\n  if (!name) throw new Error('no name');\n  return name === 'x' ? 'is x' : 'not x';\n}\nconst short = () => 'short', long = async () => { return; };\nfor (const each of ['a', 'b']) {}\n`${'inside'}`;\n"
+    "source": "if (kind === 'one' || kind < 'two') {}\nswitch (kind) { case 'three': stop(); default: go(); }\nconst label = open ? 'open' : 'closed', other = given ?? 'default', also = open && 'shown', sum = 'a' + b + 'c';\nconst found = list['key'], has = 'name' in list, kinds = list?.['deep'];\nlabel = 'stored';\nlist['to'] = 'kept';\nlist.of += 'more';\n({ made = 'of' } = list);\nfunction say(name = 'nobody', { last = 'none' } = {}) {\n  if (!name) throw new Error('no name');\n  return name === 'x' ? 'is x' : 'not x';\n}\nconst short = () => 'short', long = async () => { return; };\nfor (const each of ['a', 'b']) {}\n`${'inside'}`;\nasync function wait() {\n  return await 'awaited';\n}\n"
   },
   "expect": {
     "ok": {
@@ -594,6 +594,16 @@
           ],
           "kind": "function",
           "within": 10
+        },
+        {
+          "at": [
+            615,
+            666,
+            16,
+            1
+          ],
+          "kind": "function",
+          "name": "wait"
         }
       ],
       "exits": [
@@ -697,6 +707,25 @@
           ],
           "kind": "return",
           "within": 11
+        },
+        {
+          "at": [
+            641,
+            664,
+            17,
+            3
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              648,
+              663,
+              17,
+              10
+            ],
+            "is": "other"
+          },
+          "within": 12
         }
       ],
       "strings": [
@@ -1153,6 +1182,22 @@
             ],
             "quote": "single"
           }
+        },
+        {
+          "at": [
+            654,
+            663,
+            17,
+            16
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "awaited"
+            ],
+            "quote": "single"
+          },
+          "within": 12
         }
       ]
     }
