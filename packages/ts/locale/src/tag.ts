@@ -1,4 +1,4 @@
-import { lower as lowered, upper as raised } from '@nightworksio/lunarlight-bytes';
+import { byUnits, lower as lowered, upper as raised } from '@nightworksio/lunarlight-bytes';
 
 import { RTL } from './cldr.ts';
 import { MOST_BYTES, TagError, textOf, tooLong } from './error.ts';
@@ -463,5 +463,6 @@ function sorted(extensions: string | undefined): string[] {
     for (const subtag of extensions?.split('-') ?? []) {
         all.push(subtag.length > 1 ? `${String(all.pop())}-${subtag}` : subtag);
     }
-    return all.sort();
+    // Subtags are ASCII, so the order of their units of UTF-16 is that of their bytes.
+    return all.sort(byUnits);
 }

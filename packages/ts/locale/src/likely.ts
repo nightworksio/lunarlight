@@ -4,7 +4,7 @@
 // That canonical form is not the one of RFC 5646 that `Tag.canonical` gives. CLDR also replaces a
 // code of three letters where one of two exists (`eng` is `en`), an individual language by its
 // macrolanguage (`cmn` is `zh`), and a legacy one by what it meant (`sh` is `sr-Latn`).
-import { lower as lowered } from '@nightworksio/lunarlight-bytes';
+import { byUnits, lower as lowered } from '@nightworksio/lunarlight-bytes';
 
 import { legacy, likely, rule } from './cldr.ts';
 import { TagError } from './error.ts';
@@ -147,7 +147,8 @@ function partsOf(tag: Tag): Id {
         language: language === 'und' ? undefined : language,
         script: tag.script,
         region: tag.region,
-        variants: tag.variants.sort(),
+        // Variants are ASCII, so the order of their units of UTF-16 is that of their bytes.
+        variants: tag.variants.sort(byUnits),
         rest: rest === '' ? undefined : rest,
     };
 }
@@ -200,7 +201,7 @@ function replaced(id: Id): Id | undefined {
         language: field('language', id.language, by.language),
         script: field('script', id.script, by.script),
         region: field('region', id.region, by.region),
-        variants: [...new Set(variants)].sort(),
+        variants: [...new Set(variants)].sort(byUnits),
         rest: id.rest,
     };
 }
