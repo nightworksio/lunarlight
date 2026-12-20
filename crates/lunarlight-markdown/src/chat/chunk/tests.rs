@@ -81,6 +81,14 @@ fn a_long_paragraph_is_cut_at_lines_then_words() {
 }
 
 #[test]
+fn the_end_of_a_mark_is_no_place_between_blocks() {
+    // The words pack past the emphasis, which a cut between blocks would
+    // end a part at.
+    assert_eq!(cut("*a* b c d", &room(backslash(), 7, 7)), ["*a* b c", "d"]);
+    assert_eq!(cut("a *b* c d e", &room(plain(), 7, 7)), ["a b c d", "e"]);
+}
+
+#[test]
 fn a_long_word_is_cut_between_graphemes_and_never_inside_one() {
     let family = "👨\u{200d}👩\u{200d}👧";
     let markdown = format!("{family}{family}{family}");
