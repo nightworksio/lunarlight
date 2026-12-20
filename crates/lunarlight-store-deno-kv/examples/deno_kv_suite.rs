@@ -6,7 +6,7 @@ mod suite {
     use lunarlight_store::{Kv as _, StoreError, Versionstamp};
     use lunarlight_store_deno_kv::DenoKv;
     use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
-    use lunarlight_testkit::hosted::said;
+    use lunarlight_testkit::hosted::{kind_alone, said};
     use wasm_bindgen::prelude::*;
 
     /// Runs the suite of a store over `deno`, and the suites of a lease and
@@ -18,11 +18,14 @@ mod suite {
         let mut ran = Vec::new();
         for opened in [deno, counting] {
             let kv = DenoKv::new(opened);
-            ran.extend([
+            ran.push(kind_alone(&kv, "DenoKv"));
+            for suite in [
                 kv_conformance().run(&kv).await,
                 lease_conformance().run(&kv).await,
                 limit_conformance().run(&kv).await,
-            ]);
+            ] {
+                ran.push(suite.map_err(|failed| failed.to_string()));
+            }
         }
         said(ran)
     }
