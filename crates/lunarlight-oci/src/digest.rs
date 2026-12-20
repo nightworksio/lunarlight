@@ -223,6 +223,10 @@ mod tests {
             ("sha256+:abc", Kind::BadDigest),
             ("sha256:a b", Kind::BadDigest),
             ("sha256:abc", Kind::BadDigest),
+            // Not written as the grammar says, before it is asked whether
+            // the algorithm is one that is checked.
+            ("md5:", Kind::BadDigest),
+            ("md5:a!", Kind::BadDigest),
             (
                 "md5:d41d8cd98f00b204e9800998ecf8427e",
                 Kind::UnsupportedAlgorithm,

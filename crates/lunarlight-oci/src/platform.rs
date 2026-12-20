@@ -195,6 +195,7 @@ mod tests {
             ("linux/arm64/8", "linux/arm64"),
             ("linux/arm64/v8.0", "linux/arm64"),
             ("linux/arm64/v9", "linux/arm64/v9"),
+            ("linux/aarch64/v9", "linux/arm64/v9"),
             ("linux/arm", "linux/arm/v7"),
             ("linux/arm/7", "linux/arm/v7"),
             ("linux/arm/v7", "linux/arm/v7"),
