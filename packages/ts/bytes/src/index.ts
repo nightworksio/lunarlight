@@ -70,6 +70,7 @@ export {
 export {
     type Bytes,
     byBytes,
+    byUnits,
     byteLength,
     bytewise,
     cut,

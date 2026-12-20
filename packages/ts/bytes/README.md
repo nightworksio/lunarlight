@@ -21,7 +21,7 @@ the Rust crates do:
 - `joined`, `same` and `bytewise`: several runs of bytes as one, whether two
   hold the same, and their order as bytes compare; `byBytes` orders two texts
   by their bytes of UTF-8, which is the order of their code points, without
-  encoding either.
+  encoding either, and `byUnits` by their units of UTF-16, as RFC 8785 does.
 - `base64`, `fromBase64` and `fromLenientBase64`: standard Base64, written
   padded or not, read back only where it is written exactly as an encoder
   writes it, or as leniently as a secret may be hidden in it;

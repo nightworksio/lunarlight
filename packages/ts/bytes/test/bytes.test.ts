@@ -6,6 +6,7 @@ import {
     BASE64URL_ALPHABET,
     base64,
     byBytes,
+    byUnits,
     bytewise,
     counted,
     counts,
@@ -201,6 +202,17 @@ test('texts are ordered by their bytes of UTF-8, a character past U+FFFF after U
     expect(byBytes('a', 'a')).toBe(0);
     expect(byBytes('\ud800\udc00', '\ue000')).toBeGreaterThan(0);
     expect(byBytes('\udbff\udfff', '\ud800\udc00')).toBeGreaterThan(0);
+});
+
+test('texts are ordered by their units of UTF-16, a character past U+FFFF before U+E000', () => {
+    const texts = ['\u{10000}', '\uffff', '\ue000', '\ud7ff', 'z', 'za', 'é', '', 'a'];
+    const ordered = ['', 'a', 'z', 'za', 'é', '\ud7ff', '\u{10000}', '\ue000', '\uffff'];
+    expect(texts.sort(byUnits)).toEqual(ordered);
+    for (const [at, one] of ordered.entries()) {
+        for (const [where, other] of ordered.entries()) {
+            expect(byUnits(one, other), `${one} ${other}`).toBe(Math.sign(at - where));
+        }
+    }
 });
 
 test('each alphabet holds every character of Base64 at the place of its value', () => {

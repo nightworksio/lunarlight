@@ -292,6 +292,17 @@ export function byBytes(one: string, other: string): number {
     return one.length - other.length;
 }
 
+/**
+ * The order of the texts `one` and `other` by their units of UTF-16, which is the order `<` puts
+ * them in and the one RFC 8785 sorts an object's members by: below zero where `one` comes first,
+ * zero where they are the same, above zero where `other` does. It is {@link byBytes}'s order until
+ * a character past U+FFFF, which it puts before U+E000. A sort is given it, never left to its own
+ * order, so that the order it relies on is written where it is used.
+ */
+export function byUnits(one: string, other: string): number {
+    return Number(one > other) - Number(one < other);
+}
+
 /** Where a unit of UTF-16 is among the code points: a surrogate after every other unit. */
 function placed(unit: number): number {
     if (unit < 0xd800) {
