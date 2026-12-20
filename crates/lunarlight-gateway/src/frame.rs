@@ -69,11 +69,12 @@ pub(crate) fn optional<'a, T>(
 }
 
 /// A whole number from 0 to 2⁶⁴ − 1, as JSON writes one: digits alone.
+/// JSON writes no `+` before a number, the one thing besides digits the
+/// parse of a whole number takes, so a sign, a fraction or an exponent is
+/// refused by the parse.
 pub(crate) fn count(value: Value<'_>) -> Option<u64> {
     match value {
-        Value::Number(written) if written.bytes().all(|byte| byte.is_ascii_digit()) => {
-            written.parse().ok()
-        }
+        Value::Number(written) => written.parse().ok(),
         _ => None,
     }
 }
