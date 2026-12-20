@@ -241,6 +241,9 @@ fn a_table_held_by_block_quotes_ends_where_a_line_leaves_them() {
     }
     // Where what holds the table is not told, a `>` may continue it.
     assert_eq!(line("- a\n  -|\n  > b\n- <", &gfm()), Some(15));
+    // A row that is a delimiter row too, after spaces, leaves what holds
+    // the table untold.
+    assert_eq!(refused("a\n-|\nb\n  -|\n> c\n- <"), 16);
     assert_eq!(line(">  a\n>  -|\n> b\n- <", &gfm()), Some(15));
 }
 
@@ -372,6 +375,9 @@ fn mdx_reads_a_row_on_into_the_lines_after_it() {
         ("a\n-|\n  {a {\nb}\n- c", 15),
         // A later table's line is held to its own containers.
         ("a\n-|\n<a b\nx\n\nc\n  -|\n<d e\nx", 20),
+        // A row that starts a tag within one a row before it left open
+        // tells the end of neither, so one close ends nothing.
+        ("a\n-|\n<a b\n<c d\n/>\n- e", 18),
     ] {
         assert_eq!(line(text, &mdx()), Some(at), "{text:?}");
     }

@@ -78,13 +78,10 @@ fn line(text: &str, constructs: &Constructs) -> Option<usize> {
     let mut carried: Option<Carried> = None;
     for line in lunarlight_lines::split(text, Ends::All) {
         let content = text.get(line.content.clone()).unwrap_or_default();
+        // A fence is told only where MDX is not read, and only MDX reads a
+        // row on into the lines after it, so nothing is carried here.
         if code.within(content) {
             (table, header) = (None, None);
-            // What the line holds is not read, so where the tag or the
-            // expression ends is no longer told.
-            if let Some(held) = carried.as_mut() {
-                held.pending = None;
-            }
             continue;
         }
         let bytes = content.as_bytes();
