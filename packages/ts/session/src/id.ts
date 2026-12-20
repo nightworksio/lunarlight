@@ -15,6 +15,7 @@ import { Secret, type SecretTextLike, inspectedAs, same } from '@nightworksio/lu
 
 import { SessionError } from './error.ts';
 import { Form } from './site.ts';
+import { drawn, handed, keyed } from './wasm.ts';
 
 /**
  * The random bytes of a session's id: 256 bits, written in 43 characters of base64url, so an id is
@@ -47,6 +48,10 @@ export class SessionId extends Secret {
      * ever taken as one. Refused as `unrandom` where `random` had no bytes to give.
      */
     static draw(random: Random = HOST_RANDOM): SessionId {
+        const asked = handed();
+        if (asked !== undefined) {
+            return new SessionId(drawn(asked, ID_BYTES, random));
+        }
         return new SessionId(drawn64(random));
     }
 
@@ -125,11 +130,24 @@ export class SessionKey {
      * is, so an id the store does not hold is looked up and found missing, and never begun.
      */
     static of(presented: string): SessionKey {
+        const asked = handed();
+        if (asked !== undefined) {
+            return SessionKey.#written(keyed(asked, { presented }));
+        }
         return new SessionKey(sha256(utf8(presented)));
     }
 
     /** The key `written` names, as `toString` writes one; refused as `bad_key` where it is not so. */
     static read(written: string): SessionKey {
+        const asked = handed();
+        if (asked !== undefined) {
+            return SessionKey.#written(keyed(asked, { written }));
+        }
+        return SessionKey.#written(written);
+    }
+
+    /** The key `written` names; refused as `bad_key` where it is not so. */
+    static #written(written: string): SessionKey {
         const digits = written.slice(KEY_PREFIX.length);
         const digest =
             written.startsWith(KEY_PREFIX) && isLowerHex(digits) ? fromHex(digits) : undefined;

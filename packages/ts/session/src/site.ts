@@ -12,6 +12,7 @@ import {
 } from '@nightworksio/lunarlight-secret';
 
 import { SessionError } from './error.ts';
+import { checked, handed } from './wasm.ts';
 
 /** The methods that change nothing, and are let through whoever sent them. */
 export const SAFE_METHODS: readonly string[] = ['GET', 'HEAD', 'OPTIONS', 'TRACE'];
@@ -80,6 +81,11 @@ export class Form {
             presented !== undefined &&
             this.#expected.matches(utf8(presented.expose()))
         );
+    }
+
+    /** Each token, the one carried back where there is one, to hand the module. @internal */
+    tokens(): readonly [expected: string, presented: string | undefined] {
+        return [this.#expected.expose(), this.#presented?.expose()];
     }
 
     /** The redaction of each token, and `null` where the request carried none. */
@@ -153,6 +159,10 @@ export class CrossSite {
      * not carry back its token.
      */
     check(method: string, site: Carried, origin: Carried, form?: Form): Sent {
+        const asked = handed();
+        if (asked !== undefined) {
+            return checked(asked, this.#origins, method, site, origin, form?.tokens());
+        }
         const sent = this.sent(method, site, origin);
         if (sent === 'elsewhere') {
             throw new SessionError('cross_origin');

@@ -17,6 +17,8 @@
  * - Each refusal is a {@link SessionError} whose kind is the same in every language.
  */
 
+export { type Module, VERSION, requireWasm, useWasm, whyNot } from './wasm.ts';
+export { ModuleRequired } from '@nightworksio/lunarlight-handoff';
 export { KINDS, type Kind, SessionError, refused, says } from './error.ts';
 export { FormToken, ID_BYTES, KEY_PREFIX, SessionId, SessionKey } from './id.ts';
 export { ABSOLUTE, IDLE, Limits, type Standing, TOUCH, holds } from './limits.ts';

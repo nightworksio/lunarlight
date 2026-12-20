@@ -1,5 +1,7 @@
 // How long a session is kept: unused, and at all.
 
+import { handed, stood } from './wasm.ts';
+
 /** How long a session is kept unused unless the caller says, in seconds: two hours. */
 export const IDLE = 7_200;
 
@@ -98,6 +100,10 @@ export class Limits {
         whole(created, 'a sign-in');
         whole(seen, 'a last use');
         whole(now, 'the time');
+        const asked = handed();
+        if (asked !== undefined) {
+            return stood(asked, { ...this.#asked(), created, seen, now }).standing;
+        }
         if (BigInt(now) >= BigInt(created) + BigInt(this.#absolute)) {
             return 'expired';
         }
@@ -113,7 +119,18 @@ export class Limits {
      * `Number.MAX_SAFE_INTEGER` is the number nearest the exact one, as JSON reads the crate's.
      */
     left(created: number, now: number): number {
-        return kept(whole(created, 'a sign-in'), this.#absolute, whole(now, 'the time'));
+        whole(created, 'a sign-in');
+        whole(now, 'the time');
+        const asked = handed();
+        if (asked !== undefined) {
+            return stood(asked, { ...this.#asked(), created, seen: created, now }).left;
+        }
+        return kept(created, this.#absolute, now);
+    }
+
+    /** The limits, as the module reads them. */
+    #asked(): { readonly idle: number; readonly absolute: number } {
+        return { idle: this.#idle, absolute: this.#absolute };
     }
 
     /** How long a session goes unused before its use is written again. */

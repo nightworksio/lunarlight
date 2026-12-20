@@ -1,0 +1,79 @@
+// What the package hands a module and how it reads the answers, with a module of its own making that
+// answers with the package's own code: every vector drawn, keyed, judged and checked through it, and
+// the module's refusals read as the package's.
+import { Secret } from '@nightworksio/lunarlight-secret';
+import { afterEach, expect, test } from 'vitest';
+
+import { counted, reaching } from '../../tools/module.ts';
+import { failures } from '../../tools/vectors.ts';
+import {
+    CrossSite,
+    Form,
+    Limits,
+    SessionError,
+    SessionId,
+    SessionKey,
+    useWasm,
+    whyNot,
+} from '../src/index.ts';
+import { answer } from './answer.ts';
+import { cases } from './cases.ts';
+import { fake } from './fake.ts';
+
+afterEach(async () => {
+    await useWasm(undefined);
+});
+
+test('every vector is answered through the module, and each reaches it', async () => {
+    const count = counted(fake());
+    expect(await useWasm(count.module)).toBe(true);
+    expect(whyNot()).toBeUndefined();
+    const all = cases().filter((vector) => !vector.path.includes('bad-origin'));
+    expect(all.length).toBeGreaterThan(50);
+    expect(await failures(all, reaching(count, answer))).toEqual([]);
+});
+
+test('a module of another version is refused, and the own code answers', async () => {
+    expect(await useWasm(fake('0.0.0-other'))).toBe(false);
+    expect(whyNot()).toContain('0.0.0-other');
+    expect(SessionKey.of('id').toString()).toMatch(/^sha256:/u);
+});
+
+test('what the host could not draw is handed as too few bytes, and refused', async () => {
+    const module = fake();
+    expect(await useWasm(module)).toBe(true);
+    const failing = () => {
+        throw new Error('no random');
+    };
+    expect(() => SessionId.draw(failing)).toThrow(new SessionError('unrandom'));
+    expect(SessionId.draw().key()).toBeInstanceOf(SessionKey);
+    expect(module.asked).toEqual([0, 32, { presented: { secret: 0 } }]);
+});
+
+test('every part of a request is handed over, a form with its tokens and without one', async () => {
+    const module = fake();
+    expect(await useWasm(module)).toBe(true);
+    const site = CrossSite.of(['https://notes.example']);
+    const expected = new Secret('token');
+    expect(site.check('POST', null, undefined, new Form(expected, 'token'))).toBe('unsaid');
+    expect(() => site.check('POST', undefined, null, new Form(expected))).toThrow(
+        new SessionError('form_token'),
+    );
+    expect(site.check('POST', ['same-origin'], 'https://elsewhere.example')).toBe('own');
+    expect(Limits.of().left(0, 10)).toBe(86_390);
+    expect(SessionKey.read(SessionKey.of('id').toString()).equals(SessionKey.of('id'))).toBe(true);
+    expect(() => SessionKey.read('sha256:no')).toThrow(new SessionError('bad_key'));
+});
+
+test("what is none of the module's kinds is not read as the package's", async () => {
+    const other = Object.assign(new Error('what'), { kind: 'other' });
+    expect(
+        await useWasm({
+            ...fake(),
+            sessionStanding: () => {
+                throw other;
+            },
+        }),
+    ).toBe(true);
+    expect(() => Limits.of().standing(0, 0, 0)).toThrow(other);
+});

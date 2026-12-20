@@ -23,11 +23,12 @@
   ],
   "scripts": {
     "build": "tsc -p .",
-    "vectors": "vitest run --root .. session/test/vectors.test.ts"
+    "vectors": "vitest run --root .. session/test/vectors.test.ts && ../../../bindings/wasm/build.sh session > /dev/null && vitest run --root .. --config vitest.wasm.config.js session/"
   },
   "dependencies": {
     "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-crypto": "workspace:^",
+    "@nightworksio/lunarlight-handoff": "workspace:^",
     "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-problem": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^"

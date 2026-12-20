@@ -828,6 +828,9 @@ importers:
       '@nightworksio/lunarlight-crypto':
         specifier: workspace:^
         version: link:../crypto
+      '@nightworksio/lunarlight-handoff':
+        specifier: workspace:^
+        version: link:../handoff
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
