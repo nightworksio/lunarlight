@@ -348,12 +348,8 @@ fn arguments(text: &str, at: usize) -> Vec<i32> {
 /// 0 for anything else.
 fn number(item: &str) -> i32 {
     // Qt trims what `QChar::isSpace` calls space, Unicode's white space.
-    let trimmed = item.trim();
-    let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
-    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        return 0;
-    }
-    trimmed.parse().unwrap_or(0)
+    // Rust reads an `i32` as Qt does: one sign or none, then decimal digits.
+    item.trim().parse().unwrap_or(0)
 }
 
 /// `value` as Qt writes it after a key's `=`.

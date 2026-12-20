@@ -256,13 +256,21 @@ impl Ini {
     /// Where the line that would take in what is written at byte `at`
     /// starts: the last line of the file that starts before it.
     fn taking(&self, at: usize) -> usize {
-        let mut last = at;
+        let mut starts = Vec::new();
         let mut from = 0;
-        while let Some(line) = logical(&self.text, from).filter(|line| line.start < at) {
-            last = line.start;
+        while let Some(line) = logical(&self.text, from) {
+            starts.push(line.start);
             from = line.end;
         }
-        last
+        // The last line that starts before `at` is the one before where a
+        // search for it ends, and where no line does, `at` itself.
+        match starts.binary_search(&at) {
+            Ok(found) | Err(found) => found
+                .checked_sub(1)
+                .and_then(|line| starts.get(line))
+                .copied()
+                .unwrap_or(at),
+        }
     }
 
     /// Takes out every line that sets `key` in `section`, so that no value
