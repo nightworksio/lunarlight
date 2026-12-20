@@ -61,7 +61,12 @@ impl Explain for Error {
             Kind::BadDigits | Kind::BadCode | Kind::BadKept => (
                 "A one-time code is not written as one.",
                 UNMADE,
-                "Give codes 6 to 10 digits, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.",
+                "Give codes 6 to 10 digits, and TOTP codes 6 to 8, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.",
+            ),
+            Kind::BadSecret => (
+                "A TOTP secret is not written as one.",
+                UNMADE,
+                "Give the secret as the base32 an authenticator app shows, of 16 to 64 bytes; draw a new one as 20 random bytes.",
             ),
             Kind::Crypto => (
                 "The key could not sign or check a token here.",
@@ -109,6 +114,7 @@ mod tests {
             (Kind::BadDigits, "A one-time code"),
             (Kind::BadCode, "A one-time code"),
             (Kind::BadKept, "A one-time code"),
+            (Kind::BadSecret, "A TOTP secret"),
             (Kind::Crypto, "The key could not"),
             (Kind::Unrandom, "No random bytes"),
         ] {

@@ -8,6 +8,9 @@ use lunarlight_rand::RandomError;
 use crate::code::{FEWEST_DIGITS, MOST_DIGITS};
 use crate::format::{MOST_LIFE, MOST_NAME_BYTES, MOST_SUBJECT_BYTES};
 use crate::keys::FEWEST_KEY_BYTES;
+use crate::totp::{
+    TOTP_DIGITS, TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_DIGITS, TOTP_MOST_SECRET_BYTES,
+};
 
 /// What went wrong.
 ///
@@ -63,12 +66,18 @@ pub enum Kind {
     BadHash,
     /// A code is asked to have fewer than
     /// [`FEWEST_DIGITS`](crate::FEWEST_DIGITS) or more than
-    /// [`MOST_DIGITS`](crate::MOST_DIGITS) digits.
+    /// [`MOST_DIGITS`](crate::MOST_DIGITS) digits, or a TOTP code fewer than
+    /// [`TOTP_DIGITS`](crate::TOTP_DIGITS) or more than
+    /// [`TOTP_MOST_DIGITS`](crate::TOTP_MOST_DIGITS).
     BadDigits,
     /// A code to be kept is not as many ASCII digits as the codes have.
     BadCode,
     /// A kept code is not `hmac-sha256:` and 64 lowercase hex digits.
     BadKept,
+    /// A TOTP secret is not base32 of whole bytes, or is fewer than
+    /// [`TOTP_FEWEST_SECRET_BYTES`](crate::TOTP_FEWEST_SECRET_BYTES) or more
+    /// than [`TOTP_MOST_SECRET_BYTES`](crate::TOTP_MOST_SECRET_BYTES) bytes.
+    BadSecret,
     /// The signer or the verifier could not sign or check with the key, as
     /// its [`CryptoError`] says, or a code's HMAC came back of another
     /// length than a SHA-256 digest.
@@ -102,6 +111,7 @@ impl Kind {
             Self::BadDigits => "bad_digits",
             Self::BadCode => "bad_code",
             Self::BadKept => "bad_kept",
+            Self::BadSecret => "bad_secret",
             Self::Crypto => "crypto",
             Self::Unrandom => "unrandom",
         }
@@ -163,11 +173,18 @@ impl fmt::Display for Kind {
             Self::BadHash => {
                 f.write_str("a kept hash is not `sha256:` and 64 lowercase hex digits")
             }
-            Self::BadDigits => write!(f, "a code has {FEWEST_DIGITS} to {MOST_DIGITS} digits"),
+            Self::BadDigits => write!(
+                f,
+                "a code has {FEWEST_DIGITS} to {MOST_DIGITS} digits, and a TOTP code {TOTP_DIGITS} to {TOTP_MOST_DIGITS}"
+            ),
             Self::BadCode => f.write_str("the code is not as many ASCII digits as the codes have"),
             Self::BadKept => {
                 f.write_str("a kept code is not `hmac-sha256:` and 64 lowercase hex digits")
             }
+            Self::BadSecret => write!(
+                f,
+                "a TOTP secret is not base32 of {TOTP_FEWEST_SECRET_BYTES} to {TOTP_MOST_SECRET_BYTES} bytes"
+            ),
             Self::Crypto => f.write_str("the key could not sign or check the token"),
             Self::Unrandom => f.write_str("no random bytes could be drawn"),
         }

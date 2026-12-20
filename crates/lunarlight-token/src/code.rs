@@ -257,6 +257,11 @@ fn asked(purpose: &str, subject: &str) -> Result<(), Error> {
 pub struct Code(Secret<String>);
 
 impl Code {
+    /// The code of `digits`, worked out here.
+    pub(crate) fn of(digits: String) -> Self {
+        Self(Secret::new(digits))
+    }
+
     /// The code's digits, to write into the mail it is sent in.
     #[must_use]
     pub fn expose(&self) -> &str {

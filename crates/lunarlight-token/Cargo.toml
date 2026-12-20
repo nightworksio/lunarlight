@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-token"
-description = "Short signed tokens for a purpose, with an expiry, read back against a ring of keys, spent once through the caller's store, and kept only as the SHA-256 of themselves; and one-time codes kept as a keyed hash"
+description = "Short signed tokens for a purpose, with an expiry, read back against a ring of keys, spent once through the caller's store, and kept only as the SHA-256 of themselves; one-time codes kept as a keyed hash; and TOTP (RFC 6238) codes of an authenticator app"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

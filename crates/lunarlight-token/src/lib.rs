@@ -70,6 +70,10 @@
 //!   answers the [`KeptCode`] the application keeps in its place, the
 //!   HMAC of the three, which [`Codes::holds`] checks a presented code
 //!   against in constant time.
+//! - [`Totp`], TOTP (RFC 6238): a secret shared with an authenticator app,
+//!   drawn as [`TOTP_SECRET_BYTES`] bytes and shown as base32, whose
+//!   [`Totp::check`] answers the step a code of [`TOTP_DIGITS`] digits
+//!   holds at, so the caller takes each code once.
 //! - [`Error`], whose [`Kind`] tells a malformed token, one of a version
 //!   not read here, one under a key not held, a signature that does not
 //!   hold, the wrong purpose, a token not valid yet, an expired one and one
@@ -199,6 +203,30 @@
 //! time bound into the tag would leave the use and the count to the store
 //! all the same, and add a clock to a check that needs none.
 //!
+//! # TOTP
+//!
+//! A TOTP code (RFC 6238) is the HMAC-SHA-1, under a secret shared with an
+//! authenticator app, of the number of [`TOTP_STEP`]-second steps since
+//! 1970 as eight big-endian bytes, truncated as RFC 4226 says: the low four
+//! bits of the tag's last byte say where four of its bytes are read, the
+//! top bit of those is dropped, and the code is the number's remainder by
+//! ten to the power of the digits, with its leading zeros. A code is
+//! [`TOTP_DIGITS`] digits, or up to [`TOTP_MOST_DIGITS`] where the caller
+//! asks.
+//!
+//! The secret is [`TOTP_FEWEST_SECRET_BYTES`] to [`TOTP_MOST_SECRET_BYTES`]
+//! bytes, read and written in base32 (RFC 4648): written in capitals with
+//! no padding, read in either case, with spaces anywhere and `=` only at
+//! the end, and with no bits set past its last byte, so a secret has one
+//! spelling.
+//!
+//! [`Totp::check`] holds a code of the step now or of [`TOTP_WINDOW`] step
+//! either side, and answers the latest step it holds at. The caller keeps
+//! that step and hands it back as `after`: a code at or before it holds
+//! nothing, so each code is taken once. Like a one-time code, it carries no
+//! count: the caller counts the wrong tries and stops taking codes after a
+//! few.
+//!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
@@ -224,6 +252,7 @@ mod tables;
 #[cfg(test)]
 mod testing;
 mod token;
+mod totp;
 
 pub use code::{
     CODE_LABEL, Code, Codes, DIGITS, DRAWN_BYTES, FEWEST_DIGITS, KEPT_PREFIX, KeptCode,
@@ -239,3 +268,7 @@ pub use keys::{FEWEST_KEY_BYTES, Keys, Signing};
 pub use mint::{Mint, Minted};
 pub use read::{Claims, Expect, LEEWAY, Spend};
 pub use token::{RANDOM_BYTES, Token};
+pub use totp::{
+    TOTP_DIGITS, TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_DIGITS, TOTP_MOST_SECRET_BYTES,
+    TOTP_SECRET_BYTES, TOTP_STEP, TOTP_WINDOW, Totp,
+};
