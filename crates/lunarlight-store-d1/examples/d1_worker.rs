@@ -6,16 +6,25 @@
 mod worker {
     use lunarlight_store_d1::D1;
     use lunarlight_testkit::conformance::{sql_conformance, sql_kv_conformance};
-    use lunarlight_testkit::hosted::said;
+    use lunarlight_testkit::hosted::{kind_alone, said};
     use wasm_bindgen::prelude::*;
 
-    /// Runs the suites over `database`, and answers what failed.
+    /// Runs the suites over `database`, and answers what failed, and
+    /// whether the binding shows more of itself than its kind.
     #[wasm_bindgen]
     pub async fn conformance(database: JsValue) -> String {
         let sql = D1::new(database);
+        let shown = kind_alone(&sql, "D1");
         said([
-            sql_conformance().run(&sql).await,
-            sql_kv_conformance().run(&sql).await,
+            sql_conformance()
+                .run(&sql)
+                .await
+                .map_err(|failed| failed.to_string()),
+            sql_kv_conformance()
+                .run(&sql)
+                .await
+                .map_err(|failed| failed.to_string()),
+            shown,
         ])
     }
 }
