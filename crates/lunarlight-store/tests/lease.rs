@@ -194,6 +194,8 @@ mod lease {
         assert!(!shown.contains("jobs"), "{shown}");
         let lifetime = jiff::SignedDuration::from_mins(10);
         assert_eq!(shown, format!("Leases {{ lifetime: {lifetime:?}, .. }}"));
+        let shown = format!("{:?}", leases.lease("invoice-41"));
+        assert_eq!(shown, format!("Lease {{ lifetime: {lifetime:?}, .. }}"));
         assert_eq!(
             Leases::new(&kv, &clock, work("a"), Duration::ZERO).unwrap_err(),
             NoLifetime
