@@ -202,6 +202,25 @@ test('a learner says how many values are many, before and past them', () => {
     expect(learned.many()).toBe(1);
 });
 
+test('a redactor is made once while no value is past its time, that time itself included', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock).margin(0);
+    learned.keepUntil(new Secret(SECRET), new Date('1970-01-01T00:00:10Z'));
+    const made = learned.redactor();
+    expect(learned.redactor()).toBe(made);
+    clock.set(new Date('1970-01-01T00:00:10Z'));
+    expect(learned.redactor()).toBe(made);
+    clock.set(new Date('1970-01-01T00:00:11Z'));
+    expect(learned.redactor()).not.toBe(made);
+    expect(learned.redactor().text(SECRET)).toBe(SECRET);
+});
+
+test('a value that ends in a line break is held, and its line', () => {
+    const learned = new Learned(1);
+    learned.keep(new Secret('first\n'));
+    expect(learned.redactor().text('first|first\n')).toBe('[REDACTED]|[REDACTED]');
+});
+
 test('a gate holds no value whose time is past', () => {
     const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
     const learned = new Learned(8).timed(clock).margin(0);

@@ -283,7 +283,8 @@ export class Learned {
 
     /**
      * Every value held until a time already past let go, where there is a clock: a value is held
-     * through its time.
+     * through its time. Until the earliest time a value is held to has passed, nothing is let go,
+     * and the redactor made stays.
      */
     #prune(): void {
         const [now, next] = [this.#now(), this.#next];
@@ -291,9 +292,7 @@ export class Learned {
             return;
         }
         const kept = this.#values.filter((entry) => entry.until >= now);
-        if (kept.length !== this.#values.length) {
-            this.#built = undefined;
-        }
+        this.#built = undefined;
         this.#values.splice(0, this.#values.length, ...kept);
         const timed = kept.map((entry) => entry.until).filter((until) => until !== EVER);
         this.#next = timed.length === 0 ? undefined : Math.min(...timed);
@@ -341,12 +340,9 @@ function after(from: number, by: number): number {
 /** `secret`, and each of its lines where it has more than one, by its name. */
 function parts(secret: Secret): Secret[] {
     const value = secret.expose();
-    // As Rust's `lines` reads them: a `\r` ends a line only before a `\n`, and the last `\n` ends
-    // the last line rather than beginning one.
+    // As Rust's `lines` reads them: a `\r` ends a line only before a `\n`. The empty line after a
+    // last `\n` is blank, and no blank value is held.
     const lines = value.split(/\r?\n/);
-    if (lines.at(-1) === '') {
-        lines.pop();
-    }
     const each = lines.filter((line) => line !== value);
     return [value, ...each].map((part) => new Secret(part, secret.name));
 }
