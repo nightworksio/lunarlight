@@ -11,6 +11,10 @@ metadata, its alias data and its names of languages.
         | tar -xz -C cldr
     python3 -I crates/lunarlight-locale/data/regenerate-cldr.py cldr
 
+The CLDR directory is below the working directory, where the commands above make it: a path
+that leads out of it, by `..`, a symlink or from the root, is refused, so the script reads no file
+it was not run beside.
+
 The folding table of names.txt is what Python's `unicodedata` says of each character, and its
 Unicode version is written beside it, so that a run with another one shows in the diff.
 
@@ -18,6 +22,7 @@ Unicode releases CLDR under the Unicode License v3. README.md says what the line
 """
 
 import json
+import os
 import re
 import string
 import sys
@@ -264,8 +269,18 @@ def names(main, version):
     )
 
 
+def below_here(given):
+    """`given` as the path it names below the working directory, its symlinks followed, or exit
+    where that is not below it."""
+    here = os.path.realpath(os.getcwd())
+    found = os.path.realpath(os.path.join(here, given))
+    if os.path.commonpath([here, found]) != here:
+        sys.exit(f"regenerate-cldr.py: {given} is not below the working directory {here}")
+    return Path(found)
+
+
 def main():
-    source = Path(sys.argv[1])
+    source = below_here(sys.argv[1])
     likely_data = json.loads((source / "likelySubtags.json").read_text())
     alias_data = json.loads((source / "aliases.json").read_text())
     script_data = json.loads((source / "scriptMetadata.json").read_text())
