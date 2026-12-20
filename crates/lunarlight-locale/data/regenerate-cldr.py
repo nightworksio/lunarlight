@@ -269,18 +269,12 @@ def names(main, version):
     )
 
 
-def below_here(given):
-    """`given` as the path it names below the working directory, its symlinks followed, or exit
-    where that is not below it."""
-    here = os.path.realpath(os.getcwd())
-    found = os.path.realpath(os.path.join(here, given))
-    if os.path.commonpath([here, found]) != here:
-        sys.exit(f"regenerate-cldr.py: {given} is not below the working directory {here}")
-    return Path(found)
-
-
 def main():
-    source = below_here(sys.argv[1])
+    here = os.path.realpath(os.getcwd())
+    found = os.path.realpath(os.path.join(here, sys.argv[1]))
+    if os.path.commonpath([here, found]) != here:
+        sys.exit(f"regenerate-cldr.py: {sys.argv[1]} is not below the working directory {here}")
+    source = Path(found)
     likely_data = json.loads((source / "likelySubtags.json").read_text())
     alias_data = json.loads((source / "aliases.json").read_text())
     script_data = json.loads((source / "scriptMetadata.json").read_text())
