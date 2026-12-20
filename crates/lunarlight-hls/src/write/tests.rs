@@ -95,6 +95,13 @@ fn a_rewrite_is_held_to_the_bytes_it_was_read_within() {
         playlist.rewrite(|_| Some("aa".to_owned())),
         Ok("#EXTM3U\n#EXTINF:1,\naa\n#EXTINF:1,\naa\n".to_owned())
     );
+    // Where an address ends the text, the rewrite may reach the limit.
+    let ended = text.trim_end();
+    let playlist = read(ended.as_bytes(), &limits(ended.len() + 2)).unwrap();
+    assert_eq!(
+        playlist.rewrite(|_| Some("aa".to_owned())),
+        Ok("#EXTM3U\n#EXTINF:1,\naa\n#EXTINF:1,\naa".to_owned())
+    );
     let tight = read(text.as_bytes(), &limits(text.len() + 1)).unwrap();
     let error = tight.rewrite(|_| Some("aa".to_owned())).unwrap_err();
     assert_eq!(
