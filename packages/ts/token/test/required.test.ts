@@ -45,6 +45,17 @@ test('a module that is taken answers every call', async () => {
     const totp = Totp.fromBase32('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ').digits(8);
     expect(await totp.check(new StoppedClock(new Date(59_000)), '94287082')).toBe(1);
     expect(module.asked).toHaveLength(3);
+    // A step taken that is no step is refused before the module is asked, as the package's own
+    // code refuses it: none is handed on as no step taken.
+    for (const after of [-1, 1.5, Number.NaN, Infinity, 2 ** 53, '12', null]) {
+        await expect(
+            totp.check(new StoppedClock(new Date(59_000)), '94287082', after as number),
+        ).rejects.toThrow(new TokenError('bad_step'));
+        await expect(totp.code(after as number)).rejects.toThrow(new TokenError('bad_step'));
+    }
+    expect(module.asked).toHaveLength(3);
+    expect(await totp.check(new StoppedClock(new Date(59_000)), '94287082', 1)).toBeUndefined();
+    expect(module.asked).toHaveLength(4);
 });
 
 test('the requirement stays where no module is given after', async () => {

@@ -281,6 +281,11 @@ test('each kind explains what happened, what it means and what to do, as the cra
             unmade,
             'Give the secret as the base32 an authenticator app shows, of 16 to 64 bytes; draw a new one as 20 random bytes.',
         ],
+        bad_step: [
+            'A TOTP step is not one a code is worked out at.',
+            unmade,
+            'Give a step as a whole number from 0 to 2^53 - 1: the step a check answered, kept as it was answered.',
+        ],
         crypto: [
             'The key could not sign or check a token here.',
             unmade,

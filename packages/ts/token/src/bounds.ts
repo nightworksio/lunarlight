@@ -92,3 +92,9 @@ export const TOTP_FEWEST_SECRET_BYTES = 16;
 
 /** The most bytes of a secret: an HMAC-SHA-1 key's block, past which a key is only hashed first. */
 export const TOTP_MOST_SECRET_BYTES = 64;
+
+/**
+ * The last step a code is worked out at or taken after: 2^53 − 1, the largest whole number every
+ * language holds exactly, so a step one twin writes is the step another reads.
+ */
+export const TOTP_MOST_STEP = 9_007_199_254_740_991;

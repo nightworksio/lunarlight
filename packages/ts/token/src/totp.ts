@@ -115,9 +115,11 @@ export class Totp {
 
     /**
      * The code of `step`: the HMAC-SHA-1 of the step's eight big-endian bytes under the secret,
-     * truncated as RFC 4226 says, written in decimal with its leading zeros.
+     * truncated as RFC 4226 says, written in decimal with its leading zeros. Refused as
+     * `bad_step` where `step` is no whole number from 0 to `TOTP_MOST_STEP`.
      */
     async code(step: number): Promise<Code> {
+        stepped(step);
         const module = handed();
         if (module !== undefined) {
             return new Code(await totpCoded(module, this.base32(), this.#digits, step));
@@ -133,8 +135,16 @@ export class Totp {
      * before it holds nothing, though it is the code shown. Each code of the window is compared in
      * constant time. A presented code that is not as many ASCII digits as the codes have holds
      * nothing and is no error: it is what a person typed.
+     *
+     * An `after` that is no whole number from 0 to `TOTP_MOST_STEP`, `null`, text, a fraction or
+     * one below zero among them, is refused as `bad_step` before any code is worked out, here and
+     * through the module alike: a step taken is never read as none or as another step, so no code
+     * is taken twice.
      */
     async check(clock: Clock, presented: string, after?: number): Promise<number | undefined> {
+        if (after !== undefined) {
+            stepped(after);
+        }
         const module = handed();
         if (module !== undefined) {
             return totpChecked(module, this.base32(), this.#digits, clock, presented, after);
@@ -174,6 +184,13 @@ export class Totp {
 
 inspectedAs(Totp, 'Totp', (totp) => totp.toJSON());
 
+/** Refuses `step` as `bad_step` where it is no whole number from 0 to `TOTP_MOST_STEP`. */
+function stepped(step: unknown): asserts step is number {
+    if (typeof step !== 'number' || !Number.isSafeInteger(step) || step < 0) {
+        throw new TokenError('bad_step');
+    }
+}
+
 /** The step of the moment `millis` since 1970, or nothing before 1970 or where it is no time. */
 function stepAt(millis: number): number | undefined {
     // A second is read as the crate reads one: its milliseconds cut toward zero.
@@ -206,7 +223,13 @@ function base32(bytes: Bytes): string {
 
 /** The bytes `text` writes in base32, or nothing where it is no base32 of whole bytes. */
 function unbase32(text: string): Uint8Array<ArrayBuffer> | undefined {
-    const letters = text.replaceAll(' ', '').replace(/=+$/u, '');
+    const spaced = text.replaceAll(' ', '');
+    // The padding at its end, `=` by `=`: a pattern of a run at the end reads it again from each.
+    let end = spaced.length;
+    while (end > 0 && spaced[end - 1] === '=') {
+        end--;
+    }
+    const letters = spaced.slice(0, end);
     const bytes: number[] = [];
     let buffer = 0;
     let bits = 0;

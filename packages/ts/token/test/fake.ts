@@ -226,7 +226,9 @@ export function fake(version: string = VERSION): Fake {
             answering(async () => {
                 const totping = JSON.parse(request) as Totping;
                 asked.push(totping);
-                if (totping.step === undefined || totping.step < 0) {
+                // A step left out is no request; any other that is no step the package refuses as
+                // `bad_step`, as the bridge does.
+                if (totping.step === undefined) {
                     throw Object.assign(new Error('the request names no step'), {
                         kind: 'request',
                     });

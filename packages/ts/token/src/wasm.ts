@@ -330,10 +330,11 @@ export function totpCoded(
     step: number,
 ): Promise<string> {
     const secrets: string[] = [];
-    // A step no number of steps is, is handed as what the module refuses as no request.
+    // `Totp.code` refused any step that is no whole number before asking; one that is still
+    // reaches the module as `null`, which it refuses as `bad_step` too.
     const request = {
         ...totping(secret, digits, secrets),
-        step: Number.isSafeInteger(step) && step >= 0 ? step : -1,
+        step: Number.isSafeInteger(step) && step >= 0 ? step : null,
     };
     return asking(() => asked.totpCode(JSON.stringify(request), secrets));
 }
@@ -348,11 +349,16 @@ export async function totpChecked(
     after: number | undefined,
 ): Promise<number | undefined> {
     const secrets: string[] = [];
+    // `Totp.check` refused any `after` that is no whole number before asking. One that is still
+    // reaches the module as `null`, which it refuses as `bad_step`: it is never left out of the
+    // request, which would take every code again.
     const request = {
         ...totping(secret, digits, secrets),
         now: millis(clock),
         presented: lent(presented, secrets),
-        after,
+        ...(after === undefined
+            ? {}
+            : { after: Number.isSafeInteger(after) && after >= 0 ? after : null }),
     };
     const held = await asking<number | null>(() =>
         asked.totpCheck(JSON.stringify(request), secrets),

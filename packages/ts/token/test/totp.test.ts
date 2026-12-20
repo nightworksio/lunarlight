@@ -6,7 +6,7 @@ import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { TOTP_DIGITS, TOTP_SECRET_BYTES, TokenError, Totp } from '../src/index.ts';
+import { TOTP_DIGITS, TOTP_MOST_STEP, TOTP_SECRET_BYTES, TokenError, Totp } from '../src/index.ts';
 
 /** RFC 6238's secret for SHA-1, the ASCII of "12345678901234567890", in base32. */
 const RFC = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
@@ -52,6 +52,22 @@ test('a code holds a step either side, once, and nothing else holds', async () =
     }
     expect(await totp.check(at(-60), code)).toBeUndefined();
     expect(await totp.check(new StoppedClock(new Date(Number.NaN)), code)).toBeUndefined();
+});
+
+test('a step that is no whole number up to 2^53 - 1 is refused, and a code is taken once', async () => {
+    const totp = Totp.fromBase32(RFC).digits(8);
+    const odd = [-1, -0.5, 1.5, Number.NaN, Infinity, -Infinity, 2 ** 53, '12', null, {}];
+    for (const after of odd) {
+        await expect(totp.check(at(59), '94287082', after as number)).rejects.toThrow(
+            new TokenError('bad_step'),
+        );
+        await expect(totp.code(after as number)).rejects.toThrow(new TokenError('bad_step'));
+    }
+    expect(await totp.check(at(59), '94287082', undefined)).toBe(1);
+    expect(await totp.check(at(59), '94287082', 0)).toBe(1);
+    expect(await totp.check(at(59), '94287082', 1)).toBeUndefined();
+    expect(await totp.check(at(59), '94287082', TOTP_MOST_STEP)).toBeUndefined();
+    expect((await totp.code(TOTP_MOST_STEP)).expose()).toHaveLength(8);
 });
 
 test('a secret is read in either spelling and written in one', () => {

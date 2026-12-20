@@ -170,7 +170,8 @@ function totpOf(secret: unknown, digits: unknown): Totp {
 
 async function totpCode(input: Fields): Promise<unknown> {
     const { secret, digits, step } = fields(input, ['secret', 'digits', 'step']);
-    return (await totpOf(secret, digits).code(whole(step))).expose();
+    // A step as the case writes it, whatever it is: the package refuses one that is no step.
+    return (await totpOf(secret, digits).code(step as number)).expose();
 }
 
 async function totpCheck(input: Fields): Promise<unknown> {
@@ -184,7 +185,8 @@ async function totpCheck(input: Fields): Promise<unknown> {
     const held = await totpOf(secret, digits).check(
         clock(now),
         text(presented),
-        after === undefined ? undefined : whole(after),
+        // As the case writes it, `null` and text among them: the package refuses what is no step.
+        after as number | undefined,
     );
     return held ?? null;
 }

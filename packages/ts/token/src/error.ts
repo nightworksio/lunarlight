@@ -13,6 +13,7 @@ import {
     TOTP_FEWEST_SECRET_BYTES,
     TOTP_MOST_DIGITS,
     TOTP_MOST_SECRET_BYTES,
+    TOTP_MOST_STEP,
 } from './bounds.ts';
 
 /**
@@ -41,6 +42,7 @@ export type Kind =
     | 'bad_code'
     | 'bad_kept'
     | 'bad_secret'
+    | 'bad_step'
     | 'crypto'
     | 'unrandom';
 
@@ -66,6 +68,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_code: 'the code is not as many ASCII digits as the codes have',
     bad_kept: 'a kept code is not `hmac-sha256:` and 64 lowercase hex digits',
     bad_secret: `a TOTP secret is not base32 of ${TOTP_FEWEST_SECRET_BYTES} to ${TOTP_MOST_SECRET_BYTES} bytes`,
+    bad_step: `a TOTP step is not a whole number from 0 to ${TOTP_MOST_STEP}`,
     crypto: 'the key could not sign or check the token',
     unrandom: 'no random bytes could be drawn',
 };
@@ -154,6 +157,12 @@ function explained(kind: Kind): readonly [string, string, string] {
                 'A TOTP secret is not written as one.',
                 UNMADE,
                 'Give the secret as the base32 an authenticator app shows, of 16 to 64 bytes; draw a new one as 20 random bytes.',
+            ];
+        case 'bad_step':
+            return [
+                'A TOTP step is not one a code is worked out at.',
+                UNMADE,
+                'Give a step as a whole number from 0 to 2^53 - 1: the step a check answered, kept as it was answered.',
             ];
         case 'crypto':
             return [
