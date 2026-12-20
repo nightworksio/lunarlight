@@ -69,22 +69,24 @@ present.
 An id is drawn anew at every sign-in, and the one the browser carried
 before is ended, so an id somebody planted in the browser before the
 person signed in, or one copied from it, is not the one they are signed
-in under; it is drawn anew too where a session's rights change. Nothing
-presented is ever taken as an id: `SessionKey::of` hashes whatever a
-cookie carries, and one the store does not hold is refused, never
-begun.
+in under; it is drawn anew too where a session's rights change.
+
+Nothing presented is ever taken as an id: `SessionKey::of` hashes
+whatever a cookie carries, and one the store does not hold is refused,
+never begun.
 
 ## Its limits
 
 Each time is counted in whole seconds since the Unix epoch, as the
-store keeps it. A session is
-`Standing::Expired` from its sign-in and its absolute lifetime on,
-which is asked first, so a session used all along still ends, and
-`Standing::Idle` from its last use and its idle time on. A live one
-is `Standing::Touch` where its last use was written `TOUCH` ago or
-more, or half its idle time where that is less, so its use is written
-about once a minute and not on every request. `Limits::left` says how
-long its cookie is kept.
+store keeps it. A session is `Standing::Expired` from its sign-in and
+its absolute lifetime on, which is asked first, so a session used all
+along still ends, and `Standing::Idle` from its last use and its idle
+time on.
+
+A live one is `Standing::Touch` where its last use was written
+`TOUCH` ago or more, or half its idle time where that is less, so its
+use is written about once a minute and not on every request.
+`Limits::left` says how long its cookie is kept.
 
 ## The cross-site check
 
@@ -92,12 +94,15 @@ A request of a safe method changes nothing and is let through. Of any
 other, a `Sec-Fetch-Site` of `same-origin` or `none` is the
 application's own; then an `Origin` is its own where it is one of the
 application's origins, and another site's where it is not, `null`
-among them; a `Sec-Fetch-Site` with no `Origin` is another site's. A
-request that says neither is let through where it carries no session,
-and else where it carries back its session's form token, compared in
-constant time; an empty form token is none, and is carried back by no
-request. A header sent twice, or whose value is not visible ASCII,
-is none a browser sent.
+among them; a `Sec-Fetch-Site` with no `Origin` is another site's.
+
+A request that says neither is let through where it carries no
+session, and else where it carries back its session's form token,
+compared in constant time; an empty form token is none, and is
+carried back by no request.
+
+A header sent twice, or whose value is not visible ASCII, is none
+a browser sent.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.

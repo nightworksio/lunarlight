@@ -17,11 +17,12 @@ a credential.
 
 An id is 32 random bytes in base64url, RFC 4648's alphabet of section 5
 without padding: 43 characters. Its key is `sha256:` and the 64 lowercase
-hex digits of the SHA-256 of the id's UTF-8. The key of whatever a cookie
-presents is worked out the same way, so a presented value the store does
-not hold is looked up and found missing. A kept key is read back only as
-it is written: capitals, another prefix, or another number of digits are
-`bad_key`.
+hex digits of the SHA-256 of the id's UTF-8.
+
+The key of whatever a cookie presents is worked out the same way, so a
+presented value the store does not hold is looked up and found missing. A
+kept key is read back only as it is written: capitals, another prefix, or
+another number of digits are `bad_key`.
 
 ## Its limits
 
@@ -48,10 +49,12 @@ from its neighbour.
 `origins` are the application's, each read as a browser's `Origin` names
 one: the scheme, `https` or `http`, the host in lowercase, and the port
 where it is not the scheme's own. One that is no such URL is
-`bad_origin`. A header a request carries is written `null` where it is
-absent, a string where it is sent once, and a list where it is sent more
-often; a value of anything but visible ASCII and tabs is none a browser
-sent. Of a request of `method`:
+`bad_origin`.
+
+A header a request carries is written `null` where it is absent, a
+string where it is sent once, and a list where it is sent more often; a
+value of anything but visible ASCII and tabs is none a browser sent. Of
+a request of `method`:
 
 1. `GET`, `HEAD`, `OPTIONS` and `TRACE`, compared as written, change
    nothing and are `own`;
