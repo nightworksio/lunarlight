@@ -17,12 +17,12 @@ mod worker {
     use lunarlight_egress_workers::{Workers, client};
     use lunarlight_port::poll_once;
     use lunarlight_socket::{
-        Boxed, Dial, Dialer as _, Handshake, Received, Stream as _, WebSockets as _,
+        Boxed, Dial, Dialer as _, Handshake, Received, Stream as _, WebSocket as _, WebSockets as _,
     };
     use lunarlight_testkit::conformance::{
         Acts, Failure, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance,
     };
-    use lunarlight_testkit::hosted;
+    use lunarlight_testkit::hosted::{self, Timers};
     use send_wrapper::SendWrapper;
     use wasm_bindgen::prelude::*;
     use wasm_bindgen_futures::JsFuture;
@@ -34,6 +34,17 @@ mod worker {
     /// The one case of the WebSocket suite a Worker cannot keep: the
     /// platform answers a ping itself and shows neither it nor the pong.
     const UNSEEN: &str = "a ping is heard and answered";
+
+    /// Why TLS does not begin where bytes came that were not read.
+    const AHEAD: &str = "more was received than was read before TLS began";
+
+    /// The script of a server that hears nothing until the stream ends.
+    const ENDS: &str = r#"{"kind":"stream","tls":false,"script":[["ends"]]}"#;
+
+    /// How long a case waits, once its server sent its last bytes and is
+    /// done, for them to reach the Worker: a second, ten times the pause
+    /// a server takes, so that a busy machine still has them there.
+    const ARRIVED: i32 = 1_000;
 
     #[wasm_bindgen]
     extern "C" {
@@ -329,16 +340,176 @@ mod worker {
         drop(served.await);
     }
 
+    /// What a stream does where the suites ask nothing of it: a dial that
+    /// leaves no timer behind, a chunk read in parts, bytes that came
+    /// while a read waited held as TLS is asked for, a chunk of nothing
+    /// that is not, and a stream dropped open that is closed. A line for
+    /// each that is not as it should be.
+    async fn streamed(
+        peer: &Peer,
+        chunky: Function,
+        timers: &Function,
+        failures: &mut Vec<String>,
+    ) {
+        let count = || timers.call0(&JsValue::UNDEFINED).ok()?.as_string();
+        let before = Timers::counted(count);
+        let (dial, served) = StreamPeer::serve(peer, vec![Said::Pauses], false);
+        match peer.workers.dial(dial).await {
+            Ok(mut stream) => stream.close().await,
+            Err(error) => failures.push(format!("a stream was not dialled: {error}")),
+        }
+        drop(served.await);
+        failures.extend(Timers::left("a dial", before, Timers::counted(count)));
+
+        let script = vec![Said::Sends(b"hello".to_vec()), Said::Pauses, Said::Closes];
+        let (dial, served) = StreamPeer::serve(peer, script, false);
+        match peer.workers.dial(dial).await {
+            Ok(mut stream) => {
+                let mut part = [0; 2];
+                let mut rest = [0; 8];
+                let first = stream.read(&mut part).await;
+                let second = stream.read(&mut rest).await;
+                match (first, second) {
+                    (Ok(2), Ok(3)) if part == *b"he" && rest.starts_with(b"llo") => {}
+                    read => failures.push(format!("a chunk read in parts read {read:?}")),
+                }
+                stream.close().await;
+            }
+            Err(error) => failures.push(format!("a stream was not dialled: {error}")),
+        }
+        drop(served.await);
+
+        let script = vec![Said::Pauses, Said::Sends(b"x".to_vec())];
+        let (dial, served) = StreamPeer::serve(peer, script, false);
+        match peer.workers.dial(dial).await {
+            Ok(mut stream) => {
+                let mut buffer = [0; 8];
+                let early = poll_once(stream.read(&mut buffer));
+                drop(served.await);
+                sleep(ARRIVED).await;
+                match (early.is_pending(), stream.start_tls().await) {
+                    (true, Err(error)) if error.reason() == AHEAD => {}
+                    (pending, began) => failures.push(format!(
+                        "TLS was asked for over bytes a waiting read brought, the read waiting {pending}: {began:?}"
+                    )),
+                }
+                stream.close().await;
+            }
+            Err(error) => failures.push(format!("a stream was not dialled: {error}")),
+        }
+
+        let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+        match client(policy, chunky) {
+            Ok(workers) => {
+                // The chunk of nothing comes first, and is all the waiting
+                // read brings, so TLS is not refused for bytes held: it is
+                // begun over the socket `chunky` wraps, and as the server
+                // speaks no TLS, it never begins, and the connection's time
+                // runs out.
+                let script = vec![Said::Pauses, Said::Sends(b"x".to_vec())];
+                let (dial, served) = StreamPeer::serve(peer, script, false);
+                match workers.dial(dial).await {
+                    Ok(mut stream) => {
+                        let mut buffer = [0; 8];
+                        let early = poll_once(stream.read(&mut buffer));
+                        drop(served.await);
+                        sleep(ARRIVED).await;
+                        match (early.is_pending(), stream.start_tls().await) {
+                            (true, Err(error)) if error.reason() == "TLS did not begin in time" => {}
+                            (pending, began) => failures.push(format!(
+                                "TLS was asked for over a chunk of nothing a waiting read brought, the read waiting {pending}: {began:?}"
+                            )),
+                        }
+                        stream.close().await;
+                    }
+                    Err(error) => failures.push(format!("a stream was not dialled: {error}")),
+                }
+            }
+            Err(unkept) => failures.push(unkept.to_string()),
+        }
+
+        let (server, served) = peer.next(ENDS.to_owned());
+        if let Some(server) = server {
+            match peer.workers.dial(server.plain.clone()).await {
+                Ok(stream) => drop(stream),
+                Err(error) => failures.push(format!("a stream was not dialled: {error}")),
+            }
+        }
+        if let Err(failed) = served.await {
+            failures.push(format!("a stream dropped open was not closed: {failed}"));
+        }
+    }
+
+    /// What a WebSocket does where the suites ask nothing of it: one that
+    /// offers a sub-protocol says so, one closed sends nothing more, and
+    /// one dropped open goes away. A line for each that is not as it
+    /// should be.
+    async fn socketed(peer: &Peer, failures: &mut Vec<String>) {
+        let protocol = "sec-websocket-protocol".to_owned();
+        let script = [
+            Acts::Checks(protocol, "chat".to_owned()),
+            Acts::Hears(Received::Closed(Some(1000))),
+        ];
+        let (server, served) = peer.next(socket_script(&script));
+        if let Some(server) = server {
+            let url = format!("wss://{HOST}:{}/", server.port);
+            match peer
+                .workers
+                .open(Handshake::new(url).protocol("chat"))
+                .await
+            {
+                Ok(mut socket) => {
+                    socket.close(1000).await;
+                    match socket.ping().await {
+                        Err(error) if error.reason() == "it is closed" => {}
+                        pinged => failures.push(format!("a closed WebSocket pinged {pinged:?}")),
+                    }
+                }
+                Err(error) => failures.push(format!("a sub-protocol was not offered: {error}")),
+            }
+        }
+        if let Err(failed) = served.await {
+            failures.push(format!("a WebSocket that offered a sub-protocol: {failed}"));
+        }
+
+        let script = [Acts::Hears(Received::Closed(Some(1001)))];
+        let (server, served) = peer.next(socket_script(&script));
+        if let Some(server) = server {
+            let url = format!("wss://{HOST}:{}/", server.port);
+            match peer.workers.open(Handshake::new(url)).await {
+                Ok(socket) => drop(socket),
+                Err(error) => failures.push(format!("a WebSocket was not opened: {error}")),
+            }
+        }
+        if let Err(failed) = served.await {
+            failures.push(format!(
+                "a WebSocket dropped open did not go away: {failed}"
+            ));
+        }
+
+        // The connections show how long one may take to open, and the
+        // client around them shows its policy, as it shows any.
+        let shown = format!("{:?}", peer.workers);
+        let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+        let expected = format!(
+            "Egress {{ client: Workers {{ connect: Timeout(10s), .. }}, resolver: NoResolver, policy: {policy:?} }}"
+        );
+        if shown != expected {
+            failures.push(format!("a Worker's connections are shown as {shown}"));
+        }
+    }
+
     /// Runs the suites against the servers at `ports`, told their scripts
     /// at `control`, with `connect`, and with `chunky`, a `connect` whose
     /// sockets hand out a chunk of nothing before each chunk, and answers
-    /// what failed.
+    /// what failed. `timers` counts the timers the Worker set that wait.
     #[wasm_bindgen]
     pub async fn conformance(
         control: String,
         ports: String,
         connect: Function,
         chunky: Function,
+        timers: Function,
     ) -> String {
         let mut servers = Vec::new();
         for port in ports.split(',').filter_map(|port| port.parse::<u16>().ok()) {
@@ -375,7 +546,9 @@ mod worker {
             failures.push(failed.to_string());
         }
         worded(&peer, &mut failures).await;
-        nothing_first(&peer, chunky, &mut failures).await;
+        nothing_first(&peer, chunky.clone(), &mut failures).await;
+        streamed(&peer, chunky, &timers, &mut failures).await;
+        socketed(&peer, &mut failures).await;
         hosted::said(failures.into_iter().map(Err::<(), String>))
     }
 }

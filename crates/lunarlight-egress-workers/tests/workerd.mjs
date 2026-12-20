@@ -24,7 +24,7 @@ const { Miniflare } = required("miniflare");
 const { WebSocketServer } = required("ws");
 
 // How many servers wait for a case: more than the suites have cases.
-const SERVERS = 24;
+const SERVERS = 32;
 // How long a pause is: long enough for a read begun before it to wait.
 const PAUSE = 100;
 // How long a server waits for its script, and then for a case to keep it.
@@ -38,6 +38,7 @@ const STUCK = 3 * PATIENCE;
 // reads.
 const WORKER = `
 import { connect } from "cloudflare:sockets";
+import { timers } from "./timers.mjs";
 import { conformance, initSync } from "./suite.js";
 import module from "./suite_bg.wasm";
 initSync({ module });
@@ -61,9 +62,12 @@ function chunky(address, options) {
 export default {
   async fetch(request) {
     const { control, ports } = await request.json();
-    return new Response(await conformance(control, ports, connect, chunky));
+    return new Response(await conformance(control, ports, connect, chunky, timers));
   },
 };`;
+
+// The module that counts the timers the suites set, beside the hosted service.
+const TIMERS = join(import.meta.dirname, "../../lunarlight-egress/tests/hosted/timers.mjs");
 
 const [authority, served, key] = process.argv.slice(2).map((path) => readFileSync(path));
 const shown = {
@@ -139,6 +143,12 @@ class Reader {
     return taken;
   }
 
+  /** Done once the other side ended the stream, with nothing sent before. */
+  async finished() {
+    while (!this.ended) await new Promise((resolve) => (this.waiting = resolve));
+    if (this.held.length > 0) throw new Error(`it heard ${quoted(this.held)} before the stream ended`);
+  }
+
   /** Leaves the socket to what takes it over next, with nothing it received unread. */
   leave() {
     this.socket.off("data", this.data);
@@ -176,6 +186,8 @@ async function stream(socket, { tls, script }) {
       await sleep(PAUSE);
     } else if (step === "closes") {
       at.end();
+    } else if (step === "ends") {
+      await reader.finished();
     }
   }
 }
@@ -327,6 +339,7 @@ try {
   const worker = new Miniflare({
     modules: [
       { type: "ESModule", path: "worker.js", contents: WORKER },
+      { type: "ESModule", path: "timers.mjs", contents: readFileSync(TIMERS, "utf8") },
       { type: "ESModule", path: "suite.js", contents: readFileSync(join(out, "suite.js"), "utf8") },
       { type: "CompiledWasm", path: "suite_bg.wasm", contents: readFileSync(join(out, "suite_bg.wasm")) },
     ],
