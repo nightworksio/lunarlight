@@ -78,6 +78,8 @@ SKIPPED = {"node_modules", "dist", "target", "vendor", ".stryker-tmp"}
 # of code holds no fence of its own in these pages.
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([^`\s]*)")
 MARKER = re.compile(r"^\s*<!--\s*from:\s*(\S+)\s*-->\s*$")
+# What opens the marker of an example that is not run, before the reason.
+NOT_RUN = "not run:"
 # The names a language is written by in an info string.
 LANGUAGES = {"rust": "rust", "rs": "rust", "php": "php", "ts": "ts", "typescript": "ts",
              "tsx": "ts", "js": "js", "javascript": "js", "jsx": "js", "mjs": "js"}
@@ -127,7 +129,7 @@ def not_run(line: str) -> str | None:
     if not (text.startswith("<!--") and text.endswith("-->")):
         return None
     inner = text[4:-3].strip()
-    return inner.removeprefix("not run:").strip() if inner.startswith("not run:") else None
+    return inner.removeprefix(NOT_RUN).strip() if inner.startswith(NOT_RUN) else None
 
 
 def lines_outside_code(text: str, spans: bool = False) -> list[tuple[int, str]]:
@@ -346,7 +348,7 @@ def blocks(text: str) -> list[tuple[int, str, list[str], str | None]]:
         if named:
             marker = named.group(1)
         elif unrun is not None:
-            marker = f"not run: {unrun}"
+            marker = f"{NOT_RUN} {unrun}"
         elif opened:
             fence, language = opened.group(1), language_of(opened.group(2))
             start, body = index + 1, []
@@ -482,8 +484,8 @@ def snippet_findings(page: pathlib.Path, root: pathlib.Path = ROOT) -> list[str]
         if marker is None:
             findings.extend(unmarked_findings(shown, number, language, body, root))
             continue
-        if marker.startswith("not run:"):
-            if not marker[len("not run:"):].strip():
+        if marker.startswith(NOT_RUN):
+            if not marker.removeprefix(NOT_RUN).strip():
                 findings.append(f"{shown}:{number}: an example not run says no reason why")
             continue
         source = root / marker
