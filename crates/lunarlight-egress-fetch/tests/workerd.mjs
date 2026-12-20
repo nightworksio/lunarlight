@@ -14,14 +14,18 @@ import { served } from "../../lunarlight-egress/tests/hosted/service.mjs";
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
 
 const WORKER = `
+import { timers } from "./timers.mjs";
 import { conformance, initSync } from "./suite.js";
 import module from "./suite_bg.wasm";
 initSync({ module });
 export default {
   async fetch(request) {
-    return new Response(await conformance(await request.text()));
+    return new Response(await conformance(await request.text(), timers));
   },
 };`;
+
+// The module that counts the timers the suite sets, beside the service.
+const TIMERS = join(import.meta.dirname, "../../lunarlight-egress/tests/hosted/timers.mjs");
 
 const built = execFileSync(
   "cargo",
@@ -37,6 +41,7 @@ try {
   const worker = new Miniflare({
     modules: [
       { type: "ESModule", path: "worker.js", contents: WORKER },
+      { type: "ESModule", path: "timers.mjs", contents: readFileSync(TIMERS, "utf8") },
       { type: "ESModule", path: "suite.js", contents: readFileSync(join(out, "suite.js"), "utf8") },
       { type: "CompiledWasm", path: "suite_bg.wasm", contents: readFileSync(join(out, "suite_bg.wasm")) },
     ],
