@@ -94,7 +94,10 @@ mod tests {
             versions,
             serde_json::json!({
                 "redact": version,
+                "session": version,
                 "statement": version,
+                "token": version,
+                "webauthn": version,
                 "webhook": version,
                 "webhook-id-token": version,
                 "webhook-sign": version,
