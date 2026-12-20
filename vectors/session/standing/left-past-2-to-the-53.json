@@ -1,0 +1,16 @@
+{
+  "component": "session",
+  "case": "standing/left-past-2-to-the-53",
+  "input": {
+    "created": 9007199254740991,
+    "seen": 9007199254740991,
+    "now": -1,
+    "absolute": 2
+  },
+  "expect": {
+    "ok": {
+      "standing": "live",
+      "left": { "$integer": "9007199254740994" }
+    }
+  }
+}

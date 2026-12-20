@@ -51,9 +51,16 @@ mod runner {
             second(&input["seen"]),
             second(&input["now"]),
         );
+        // Past what a double holds apart, the README writes it tagged.
+        let left = limits.left(created, now).as_secs();
+        let left = if left < 1 << 53 {
+            json!(left)
+        } else {
+            json!({ "$integer": left.to_string() })
+        };
         json!({
             "standing": limits.standing(created, seen, now).name(),
-            "left": limits.left(created, now).as_secs(),
+            "left": left,
         })
     }
 

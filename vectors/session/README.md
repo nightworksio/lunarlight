@@ -39,7 +39,9 @@ written as used at `seen` is:
 4. `live` otherwise.
 
 `left` is the seconds from `now` to `created` and the absolute lifetime,
-and 0 once that is past: what the cookie's `Max-Age` says.
+and 0 once that is past: what the cookie's `Max-Age` says. Past 2⁵³ − 1
+it is written `{ "$integer": "<decimal>" }`, which no double tells apart
+from its neighbour.
 
 ## The cross-site check
 
