@@ -7,7 +7,8 @@
 //! every Ed25519 signature by OpenSSL, so no case expects what this crate
 //! made itself. The Ed25519 key is RFC 8037's appendix A.1, and the P-256
 //! key a case refuses is RFC 7515's appendix A.3. Every code and kept code
-//! was worked out by Python's `hmac` from the drawn bytes.
+//! was worked out by Python's `hmac` from the drawn bytes, and every TOTP
+//! code by Python's `hmac` over SHA-1, RFC 6238's printed among them.
 
 #[cfg(test)]
 mod runner {
@@ -19,7 +20,9 @@ mod runner {
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{self, Vector};
     use lunarlight_testkit::{FakeClock, FakeRandom, answered};
-    use lunarlight_token::{Codes, Error, Expect, Hash, KeptCode, Keys, Mint, Signing, Token};
+    use lunarlight_token::{
+        Codes, Error, Expect, Hash, KeptCode, Keys, Mint, Signing, Token, Totp,
+    };
     use serde_json::{Value, json};
 
     fn text(value: &Value) -> &str {
@@ -167,6 +170,31 @@ mod runner {
         Ok(json!(holds))
     }
 
+    /// The TOTP secret `input` names in base32, of the digits it names.
+    fn totp(input: &Value) -> Result<Totp, Error> {
+        let totp = Totp::from_base32(text(&input["secret"]))?;
+        match input.get("digits") {
+            Some(digits) => totp.digits(usize::try_from(whole(digits)).unwrap()),
+            None => Ok(totp),
+        }
+    }
+
+    fn totp_case(path: &str, input: &Value) -> Result<Value, Error> {
+        let totp = totp(input)?;
+        if path.starts_with("totp/code/") {
+            return Ok(json!(totp.code(whole(&input["step"])).expose()));
+        }
+        if path.starts_with("totp/base32/") {
+            let written = totp.base32();
+            let again = Totp::from_base32(written.expose())?;
+            assert_eq!(again.base32().expose(), written.expose());
+            return Ok(json!(written.expose()));
+        }
+        let clock = FakeClock::at(time(&input["now"]));
+        let after = input.get("after").map(whole);
+        Ok(json!(totp.check(&clock, text(&input["presented"]), after)))
+    }
+
     fn answer(path: &str, input: &Value) -> Value {
         let answer = match path.split('/').next().unwrap() {
             "mint" => mint(input),
@@ -174,6 +202,7 @@ mod runner {
             "hash" => hash(path, input),
             "random" => random(input),
             "code" => code(path, input),
+            "totp" => totp_case(path, input),
             other => panic!("{other} is no kind of case of token"),
         };
         match answer {

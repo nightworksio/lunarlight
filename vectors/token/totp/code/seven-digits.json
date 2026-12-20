@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/code/seven-digits",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "digits": 7,
+    "step": 1
+  },
+  "expect": {
+    "ok": "4287082"
+  }
+}

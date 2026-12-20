@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/check/at-1970",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "now": "1970-01-01T00:00:00Z",
+    "presented": "755224"
+  },
+  "expect": {
+    "ok": 0
+  }
+}

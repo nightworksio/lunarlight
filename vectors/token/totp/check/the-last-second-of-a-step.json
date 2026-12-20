@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/check/the-last-second-of-a-step",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "now": "2027-01-15T08:00:29Z",
+    "presented": "050219"
+  },
+  "expect": {
+    "ok": 60000001
+  }
+}

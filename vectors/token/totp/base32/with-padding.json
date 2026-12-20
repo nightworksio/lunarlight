@@ -1,0 +1,10 @@
+{
+  "component": "token",
+  "case": "totp/base32/with-padding",
+  "input": {
+    "secret": "77777777777777777777777774======"
+  },
+  "expect": {
+    "ok": "77777777777777777777777774"
+  }
+}

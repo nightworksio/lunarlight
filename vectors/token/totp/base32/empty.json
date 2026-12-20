@@ -1,0 +1,10 @@
+{
+  "component": "token",
+  "case": "totp/base32/empty",
+  "input": {
+    "secret": ""
+  },
+  "expect": {
+    "error": "bad_secret"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/check/two-steps-after",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "now": "2027-01-15T08:00:00Z",
+    "presented": "687638"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -2,7 +2,8 @@
 
 Short signed tokens for a purpose, with an expiry: minted, read back
 against a ring of keys, spent once, and kept as the SHA-256 of
-themselves; and one-time codes, kept as a keyed hash. An implementation
+themselves; one-time codes, kept as a keyed hash; and TOTP (RFC 6238)
+codes, as an authenticator app shows them. An implementation
 in any language that writes and reads the form below, and answers every
 case here, makes and opens the same tokens and codes as the crate.
 
@@ -104,6 +105,31 @@ UTF-8. A presented code holds where it is exactly as many ASCII digits as
 the codes have and its kept code, worked out the same way, is the one
 kept; any other text holds nothing and is no error.
 
+## TOTP
+
+A TOTP code (RFC 6238) is worked out from a secret and a step: the number
+of 30-second steps since 1970. It is the HMAC-SHA-1, under the secret, of
+the step as eight big-endian bytes; the low four bits of the tag's last
+byte are an offset, the four bytes of the tag from it are read as a
+big-endian number with its top bit cleared, and the code is that number's
+remainder by ten to the power of the digits, written with leading zeros.
+A code is 6 digits unless a case names `digits`, from 6 to 8; any other
+count is `bad_digits`. The cases of `rfc-6238-…` are RFC 6238's appendix
+B for SHA-1, its secret the ASCII of `12345678901234567890`.
+
+The secret is base32 (RFC 4648) of 16 to 64 bytes. It is written in
+capitals without padding, and read in either case, with spaces anywhere
+and `=` only at its end. Text with any other character, a last letter
+that carries bits past the last whole byte, or a length of letters that
+leaves five bits or more is `bad_secret`, and so is a secret of fewer than
+16 or more than 64 bytes.
+
+A presented code holds at a step where it is exactly as many ASCII digits
+as the codes have and is the code of that step, among the step of `now`
+and the step either side, and the step is past `after` where a case names
+one. The answer is the latest step it holds at, or `null`; any other text
+holds nothing and is no error.
+
 ## The cases
 
 Times are RFC 3339 in UTC, and an answer writes each to the second, as
@@ -158,3 +184,13 @@ private half where it signs and its public half where it reads.
   `weak_key`, `bad_digits`, `bad_kept` for a kept code that is not
   `hmac-sha256:` and 64 lowercase hex digits, `bad_purpose` and
   `bad_subject`.
+- `totp/code/…`: `input` is `{ "secret", "digits", "step" }`, the secret
+  in base32, the digits where they are not 6, and the step. `expect` is
+  `{ "ok": "<the code>" }`, or `bad_secret` and then `bad_digits`.
+- `totp/check/…`: `input` is `{ "secret", "digits", "now", "presented",
+  "after" }`, `after` where a step was taken before. `expect` is `{ "ok":
+  <the step> }` where the code holds, `{ "ok": null }` where it does
+  not, or `bad_secret` and then `bad_digits`.
+- `totp/base32/…`: `input` is `{ "secret" }`, as a person may type it.
+  `expect` is `{ "ok": "<the secret as it is written>" }`, or
+  `bad_secret`.

@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/check/another-code",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "now": "2027-01-15T08:00:00Z",
+    "presented": "768148"
+  },
+  "expect": {
+    "ok": null
+  }
+}

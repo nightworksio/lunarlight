@@ -1,0 +1,10 @@
+{
+  "component": "token",
+  "case": "totp/base32/padding-inside",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQ=GEZDGNBVGY3TQOJQ"
+  },
+  "expect": {
+    "error": "bad_secret"
+  }
+}

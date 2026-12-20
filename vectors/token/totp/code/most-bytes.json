@@ -1,0 +1,11 @@
+{
+  "component": "token",
+  "case": "totp/code/most-bytes",
+  "input": {
+    "secret": "AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYPSAIJCEMSCKJRHFAUSUKZMFUXC6MBRGIZTINJWG44DSOR3HQ6T4PY",
+    "step": 1
+  },
+  "expect": {
+    "ok": "602149"
+  }
+}

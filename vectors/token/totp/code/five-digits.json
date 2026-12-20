@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/code/five-digits",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "digits": 5,
+    "step": 1
+  },
+  "expect": {
+    "error": "bad_digits"
+  }
+}

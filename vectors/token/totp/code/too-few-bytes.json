@@ -1,0 +1,11 @@
+{
+  "component": "token",
+  "case": "totp/code/too-few-bytes",
+  "input": {
+    "secret": "AAAAAAAAAAAAAAAAAAAAAAAA",
+    "step": 1
+  },
+  "expect": {
+    "error": "bad_secret"
+  }
+}

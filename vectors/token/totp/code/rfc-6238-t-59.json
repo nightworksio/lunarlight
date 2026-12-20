@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/code/rfc-6238-t-59",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "digits": 8,
+    "step": 1
+  },
+  "expect": {
+    "ok": "94287082"
+  }
+}

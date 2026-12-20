@@ -1,0 +1,10 @@
+{
+  "component": "token",
+  "case": "totp/base32/lower-case",
+  "input": {
+    "secret": "gezdgnbvgy3tqojqgezdgnbvgy3tqojq"
+  },
+  "expect": {
+    "ok": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+  }
+}

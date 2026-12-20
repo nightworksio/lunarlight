@@ -1,0 +1,13 @@
+{
+  "component": "token",
+  "case": "totp/check/rfc-6238-t-20000000000",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "digits": 8,
+    "now": "2603-10-11T11:33:20Z",
+    "presented": "65353130"
+  },
+  "expect": {
+    "ok": 666666666
+  }
+}

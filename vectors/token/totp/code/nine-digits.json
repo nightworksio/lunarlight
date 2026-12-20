@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/code/nine-digits",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "digits": 9,
+    "step": 1
+  },
+  "expect": {
+    "error": "bad_digits"
+  }
+}

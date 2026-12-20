@@ -1,0 +1,10 @@
+{
+  "component": "token",
+  "case": "totp/base32/sixty-five-bytes",
+  "input": {
+    "secret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "expect": {
+    "error": "bad_secret"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/check/empty",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "now": "2027-01-15T08:00:00Z",
+    "presented": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

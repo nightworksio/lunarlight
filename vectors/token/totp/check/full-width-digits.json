@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/check/full-width-digits",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "now": "2027-01-15T08:00:00Z",
+    "presented": "７６８１４７"
+  },
+  "expect": {
+    "ok": null
+  }
+}

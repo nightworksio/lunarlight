@@ -1,0 +1,10 @@
+{
+  "component": "token",
+  "case": "totp/base32/a-digit-outside-the-alphabet",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJ1"
+  },
+  "expect": {
+    "error": "bad_secret"
+  }
+}

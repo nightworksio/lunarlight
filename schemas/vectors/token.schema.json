@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:mint/|read/|once/|hash/of/|hash/read/|random/|code/mint/|code/holds/)"
+      "pattern": "^(?:mint/|read/|once/|hash/of/|hash/read/|random/|code/mint/|code/holds/|totp/code/|totp/check/|totp/base32/)"
     },
     "component": {
       "const": "token"

@@ -1,0 +1,10 @@
+{
+  "component": "token",
+  "case": "totp/base32/a-letter-too-many",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQG"
+  },
+  "expect": {
+    "error": "bad_secret"
+  }
+}
