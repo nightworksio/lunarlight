@@ -1,9 +1,17 @@
 // One-time codes: a few digits a person types from a mail, kept as a keyed hash of what they are
 // for, whose they are and the digits.
 
-import { type Random, hex, longerThan, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
+import {
+    type Bytes,
+    type Random,
+    fromHex,
+    hex,
+    longerThan,
+    utf8,
+    wellFormed,
+} from '@nightworksio/lunarlight-bytes';
 import type { SharedKey } from '@nightworksio/lunarlight-crypto';
-import { hmac } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { hmac, hmacHolds } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { Secret, inspectedAs, inspectedAsRedacted, same } from '@nightworksio/lunarlight-secret';
 
 import { FEWEST_DIGITS, MOST_DIGITS, MOST_SUBJECT_BYTES } from './bounds.ts';
@@ -36,6 +44,9 @@ export const MOST_DRAWS = 4;
 
 /** The largest number eight bytes write. */
 const MOST_DRAWN = 2n ** 64n - 1n;
+
+/** The bytes of an HMAC-SHA-256: as many as a SHA-256 digest has. */
+const TAG_BYTES = 32;
 
 /** A kept code, as it is written. */
 const WRITTEN = /^hmac-sha256:[0-9a-f]{64}$/;
@@ -181,20 +192,25 @@ export class Codes {
      * What is kept of `code` for `purpose` and `subject`: the HMAC-SHA-256 under the key of
      * `CODE_LABEL`, the purpose, a line feed, the code, a line feed and the subject's UTF-8.
      * Refused as `bad_purpose` where the purpose is not a name, `bad_subject` where the subject is
-     * empty or longer than `MOST_SUBJECT_BYTES`, and `bad_code` where `code` is not as many ASCII
-     * digits as these codes have.
+     * empty or longer than `MOST_SUBJECT_BYTES`, `bad_code` where `code` is not as many ASCII
+     * digits as these codes have, and `crypto` where the HMAC came back of another length than a
+     * SHA-256 digest: no tag is made up in its place.
      */
     async kept(purpose: string, subject: string, code: string): Promise<KeptCode> {
         asked(purpose, subject);
         if (!this.#fits(code)) {
             throw new TokenError('bad_code');
         }
-        return new KeptCode(hex(await this.#tag(purpose, subject, code)));
+        const tag = await hmac(this.#key, 'SHA-256', message(purpose, subject, code));
+        if (tag.length !== TAG_BYTES) {
+            throw new TokenError('crypto');
+        }
+        return new KeptCode(hex(tag));
     }
 
     /**
-     * Whether `presented` is the code `kept` keeps for `purpose` and `subject`, compared in
-     * constant time. A presented code that is not as many ASCII digits as these codes have holds
+     * Whether `presented` is the code `kept` keeps for `purpose` and `subject`, checked by the HMAC
+     * itself in constant time, so a fault in working it out holds nothing. A presented code that is not as many ASCII digits as these codes have holds
      * nothing and is no error: it is what a person typed. Refused as `bad_purpose` and
      * `bad_subject` as `kept` says.
      */
@@ -208,8 +224,8 @@ export class Codes {
         if (!this.#fits(presented)) {
             return false;
         }
-        const tag = new KeptCode(hex(await this.#tag(purpose, subject, presented)));
-        return kept.equals(tag);
+        const tag = fromHex(kept.toString().slice(KEPT_PREFIX.length)) ?? new Uint8Array();
+        return hmacHolds(this.#key, 'SHA-256', message(purpose, subject, presented), tag);
     }
 
     /** How many digits, never the key. */
@@ -219,10 +235,6 @@ export class Codes {
 
     #fits(code: string): boolean {
         return code.length === this.#digits && /^[0-9]*$/.test(code);
-    }
-
-    #tag(purpose: string, subject: string, code: string): Promise<Uint8Array> {
-        return hmac(this.#key, 'SHA-256', utf8(`${CODE_LABEL}${purpose}\n${code}\n${subject}`));
     }
 
     #drawn(random: Random | undefined): string {
@@ -242,6 +254,11 @@ export class Codes {
 }
 
 inspectedAs(Codes, 'Codes', (codes) => codes.toJSON());
+
+/** What the tag of `code` for `purpose` and `subject` is made over. */
+function message(purpose: string, subject: string, code: string): Bytes {
+    return utf8(`${CODE_LABEL}${purpose}\n${code}\n${subject}`);
+}
 
 /** `purpose` and `subject`, where a code is kept for them. */
 function asked(purpose: string, subject: string): void {

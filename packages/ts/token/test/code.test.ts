@@ -87,6 +87,15 @@ test('the callers own mistakes are refused by name', async () => {
     }
 });
 
+test('a kept code of zeros holds no code', async () => {
+    // A tag that fell back to zeros would hold whatever was typed against it: the HMAC is checked
+    // as such, and no zeros stand in for it.
+    const zeros = KeptCode.read(`${KEPT_PREFIX}${'0'.repeat(64)}`);
+    for (const presented of ['000000', '123456', '999999']) {
+        expect(await Codes.of(key(7)).holds(zeros, 'sign-in', 'a', presented)).toBe(false);
+    }
+});
+
 test('a kept code is written one way and read back so', async () => {
     const kept = await Codes.of(key(7)).kept('sign-in', 'a', '123456');
     const written = kept.toString();
