@@ -197,7 +197,7 @@ const QUALIFIERS: &[&str] = &["async", "const", "unsafe"];
 fn items(file: &str, tokens: &[TokenTree]) -> Vec<Item> {
     let mut found = Vec::new();
     let mut at = 0;
-    while at < tokens.len() {
+    while tokens.get(at).is_some() {
         let mut attributes = Vec::new();
         let mut next = at;
         while let Some(attribute) = Attribute::at(tokens, next) {
@@ -266,12 +266,12 @@ struct Implemented {
 /// Reads an `impl` item: the last name at its own level before `for` is
 /// the trait's, the last one after it, or in all of it when there is no
 /// `for`, the type's. Its own generics and a `where` clause name neither.
+/// Its body is its last token, as an item's is.
 fn implemented(item: &Item) -> Implemented {
     let mut trait_name = None;
     let mut last = String::new();
     let mut depth = 0_usize;
     let mut bounds = false;
-    let mut body = Vec::new();
     for (at, tree) in item.tokens.iter().enumerate().skip(1) {
         let arrow = at
             .checked_sub(1)
@@ -286,16 +286,15 @@ fn implemented(item: &Item) -> Implemented {
                 "where" => bounds = true,
                 name => name.clone_into(&mut last),
             },
-            TokenTree::Group(inner) if inner.delimiter() == Delimiter::Brace && depth == 0 => {
-                body = items(&item.file, &trees(inner.stream()));
-            }
             _ => {}
         }
     }
     Implemented {
         trait_name,
         self_name: last,
-        body,
+        body: group(item.tokens.last(), Delimiter::Brace)
+            .map(|body| items(&item.file, &body))
+            .unwrap_or_default(),
     }
 }
 

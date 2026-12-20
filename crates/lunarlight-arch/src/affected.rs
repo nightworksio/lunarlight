@@ -19,21 +19,11 @@ use std::path::Path;
 
 use crate::workspace::{Kind, ReadError, Workspace, entries};
 
-/// The files every check reads: a change to one reaches everything.
-const SHARED_FILES: [&str; 9] = [
-    "Cargo.toml",
-    "Cargo.lock",
-    "rust-toolchain.toml",
-    "deny.toml",
-    "clippy.toml",
-    "rustfmt.toml",
-    "justfile",
-    "vectors/README.md",
-    "vectors/run.sh",
-];
-
 /// The directories every check reads a file of, the bindings, which carry
-/// every component, and the workspaces of their own beside the root's.
+/// every component, and the workspaces of their own beside the root's. The
+/// files every check reads, the manifest, the lockfile, the toolchain, the
+/// configs at the root and the vectors' format, are in no crate, package or
+/// component's vectors, and reach everything as any file not known does.
 const SHARED_DIRECTORIES: [&str; 8] = [
     ".cargo/",
     ".config/",
@@ -147,10 +137,9 @@ pub fn reached(paths: &[&str], graph: &Graph) -> Reach {
     let mut components = BTreeSet::new();
     let mut rules = false;
     for path in paths {
-        if SHARED_FILES.contains(path)
-            || SHARED_DIRECTORIES
-                .iter()
-                .any(|directory| path.starts_with(directory))
+        if SHARED_DIRECTORIES
+            .iter()
+            .any(|directory| path.starts_with(directory))
         {
             return Reach::Everything;
         }

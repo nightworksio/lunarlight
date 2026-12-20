@@ -835,8 +835,15 @@ pub fn compare(found: &[Vec<&Function>], known: &[Known]) -> Vec<String> {
     let mut sentences = Vec::new();
     let mut paired: Vec<String> = Vec::new();
     for set in found {
+        // What follows each function in its set, itself among it: it is of
+        // its own file, and passed over with the rest of that file.
         for (first, a) in set.iter().enumerate() {
-            for b in set.iter().skip(first + 1).filter(|b| b.file != a.file) {
+            for b in set
+                .get(first..)
+                .unwrap_or_default()
+                .iter()
+                .filter(|b| b.file != a.file)
+            {
                 let (one, other) = (a.label(), b.label());
                 let held = group_of
                     .get(one.as_str())
