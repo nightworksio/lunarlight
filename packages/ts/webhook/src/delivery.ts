@@ -2,6 +2,7 @@
 
 import {
     type Bytes,
+    byUnits,
     cut,
     fromBase64,
     fromHex,
@@ -435,6 +436,6 @@ function fields(body: Uint8Array): Bytes | undefined {
     // hex, with a space between name and value, a pair is ASCII, whose units sort as its bytes
     // do, and the space before every digit puts a name before the names it begins.
     const pairs = formFields(body).map(([name, value]) => `${hex(utf8(name))} ${hex(utf8(value))}`);
-    const sorted = Array.from(new Set(pairs)).sort();
+    const sorted = Array.from(new Set(pairs)).sort(byUnits);
     return fromHex(sorted.join('').replaceAll(' ', ''));
 }
