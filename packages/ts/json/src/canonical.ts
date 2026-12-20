@@ -8,6 +8,8 @@
 // author meant has none: an object that has a key twice, a number past the largest double, and,
 // unless the caller asks otherwise, an integer that no double holds.
 
+import { byUnits } from '@nightworksio/lunarlight-bytes';
+
 import type { ReadNode, Source } from './document.ts';
 import { JsonError } from './error.ts';
 import { number, quoted } from './write.ts';
@@ -82,7 +84,7 @@ function between(groups: readonly Pending[][]): Pending[] {
 
 /**
  * The members of the object `node` in the order RFC 8785 writes them: by their keys' UTF-16 code
- * units, which is the order `toSorted` puts strings in and differs from the order of their bytes
+ * units, which is `byUnits`'s order and differs from the order of their bytes
  * past U+FFFF. Members of one key keep the order they are written in, and the later of the first
  * two that are is where the object is refused.
  */
@@ -90,7 +92,7 @@ function sorted(source: Source, node: ReadNode): ReadNode[] {
     const groups = new Map<string, ReadNode[]>(
         node.children
             .map((member) => member.name())
-            .toSorted()
+            .toSorted(byUnits)
             .map((name) => [name, []]),
     );
     for (const member of node.children) {
