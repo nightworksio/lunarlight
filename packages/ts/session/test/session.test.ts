@@ -72,6 +72,11 @@ test('a session is touched about once a minute, idle when left, and expired firs
         false,
         false,
     ]);
+    // Each sum is exact past 2^53, where adding numbers would round 2^53 + 1 down to 2^53.
+    const far = Limits.of().absolute(2);
+    expect(far.left(Number.MAX_SAFE_INTEGER, -1)).toBe(9_007_199_254_740_994);
+    expect(far.standing(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, -1)).toBe('live');
+    expect(Limits.of().absolute(0).standing(0, 0, 0)).toBe('expired');
     expect(() => limits.idle(1.5)).toThrow(RangeError);
     expect(() => limits.absolute(-1)).toThrow(RangeError);
     expect(() => limits.idle(-1)).toThrow(RangeError);

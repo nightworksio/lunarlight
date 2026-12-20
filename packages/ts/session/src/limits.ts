@@ -30,6 +30,18 @@ function whole(seconds: number, what: string): number {
 }
 
 /**
+ * The seconds from `now` to `created` and `absolute`, none where that is past.
+ *
+ * Each sum of seconds is worked out whole, as a `bigint`, so one past 2^53 is exact, as the crate's
+ * `i64` sums are; none reaches the bounds the crate saturates at, since each time and each lifetime
+ * here is a safe integer. Only the answer is rounded, to the number nearest it.
+ */
+function kept(created: number, absolute: number, now: number): number {
+    const left = BigInt(created) + BigInt(absolute) - BigInt(now);
+    return left > 0n ? Number(left) : 0;
+}
+
+/**
  * How long a session is kept unused, and how long from its sign-in, each in whole seconds, as a
  * session's times are kept. A session is ended once it is older than its absolute lifetime, and
  * before that once it is left unused for its idle time: both are asked of every request that
@@ -86,21 +98,22 @@ export class Limits {
         whole(created, 'a sign-in');
         whole(seen, 'a last use');
         whole(now, 'the time');
-        if (now >= created + this.#absolute) {
+        if (BigInt(now) >= BigInt(created) + BigInt(this.#absolute)) {
             return 'expired';
         }
-        if (now >= seen + this.#idle) {
+        if (BigInt(now) >= BigInt(seen) + BigInt(this.#idle)) {
             return 'idle';
         }
-        return now - seen >= this.#touch() ? 'touch' : 'live';
+        return BigInt(now) - BigInt(seen) >= BigInt(this.#touch()) ? 'touch' : 'live';
     }
 
     /**
      * How long a session signed in to at `created` is kept from `now`, each in whole seconds, at
-     * most: what its cookie's `Max-Age` says, none where it has expired.
+     * most: what its cookie's `Max-Age` says, none where it has expired. An answer past
+     * `Number.MAX_SAFE_INTEGER` is the number nearest the exact one, as JSON reads the crate's.
      */
     left(created: number, now: number): number {
-        return Math.max(0, whole(created, 'a sign-in') + this.#absolute - whole(now, 'the time'));
+        return kept(whole(created, 'a sign-in'), this.#absolute, whole(now, 'the time'));
     }
 
     /** How long a session goes unused before its use is written again. */

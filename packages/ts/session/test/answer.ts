@@ -51,9 +51,11 @@ function standing(input: Fields): unknown {
     if (absolute !== undefined) {
         limits = limits.absolute(number(absolute));
     }
+    // Past what a double holds apart, the README writes it tagged.
+    const left = limits.left(number(created), number(now));
     return {
         standing: limits.standing(number(created), number(seen), number(now)),
-        left: limits.left(number(created), number(now)),
+        left: Number.isSafeInteger(left) ? left : { $integer: BigInt(left).toString() },
     };
 }
 
