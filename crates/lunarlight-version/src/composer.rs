@@ -341,34 +341,30 @@ fn date_ends(text: &str, at: usize, pairs: usize, tails: usize, ends: &mut Vec<u
     if pairs >= 1 {
         ends.push(at);
     }
+    // A separator before the next part is passed over: read from the
+    // separator itself, the part would start with no digit.
     let rest = text.get(at..).unwrap_or_default();
-    let separated = usize::from(rest.starts_with(['.', ':', '-']));
-    for skip in [separated, 0] {
-        let after = rest.get(skip..).unwrap_or_default();
-        let run = digits(after);
-        let start = at.saturating_add(skip);
-        if tails == 0 && pairs < 6 && run >= 2 {
+    let skip = usize::from(rest.starts_with(['.', ':', '-']));
+    let run = digits(rest.get(skip..).unwrap_or_default());
+    let start = at.saturating_add(skip);
+    if tails == 0 && pairs < 6 && run >= 2 {
+        date_ends(
+            text,
+            start.saturating_add(2),
+            pairs.saturating_add(1),
+            0,
+            ends,
+        );
+    }
+    if pairs >= 1 && tails < 2 {
+        for length in 1..=run.min(3) {
             date_ends(
                 text,
-                start.saturating_add(2),
-                pairs.saturating_add(1),
-                0,
+                start.saturating_add(length),
+                pairs,
+                tails.saturating_add(1),
                 ends,
             );
-        }
-        if pairs >= 1 && tails < 2 {
-            for length in 1..=run.min(3) {
-                date_ends(
-                    text,
-                    start.saturating_add(length),
-                    pairs,
-                    tails.saturating_add(1),
-                    ends,
-                );
-            }
-        }
-        if separated == 0 {
-            break;
         }
     }
 }

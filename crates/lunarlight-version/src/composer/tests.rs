@@ -126,6 +126,16 @@ fn what_composer_does_not_read_is_refused() {
         assert!(matches!(read(text), Err(Error::Syntax { .. })), "{text:?}");
     }
     assert_eq!(read("1.0.0-meh"), Err(Error::Syntax { at: 5 }));
+    // A date holds six parts of two digits after its year, and two of one
+    // to three after those: one more is no date.
+    assert_eq!(
+        normalized("2010.01.02.03.04.05.06.07.08"),
+        "2010.01.02.03.04.05.06.07.08"
+    );
+    assert!(matches!(
+        read("2010.01.02.03.04.05.06.07.08.09"),
+        Err(Error::Syntax { .. })
+    ));
     // PHP's trim takes NUL off the ends as it takes space.
     assert_eq!(normalized("\u{0}1.0\u{0}"), "1.0.0.0");
     assert_eq!(read(""), Err(Error::Empty));
