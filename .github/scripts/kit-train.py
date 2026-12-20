@@ -332,6 +332,23 @@ def start(sweep: tuple[str, str, list[str]], value: str, branch: str, head: str)
     print(f"train: started {label(sweep, value)} on {head[:12]}, the head of {branch}")
 
 
+def fill_sweep(sweep: tuple[str, str, list[str]], branch: str, head: str,
+               started: list[str], waiting: list[str]) -> None:
+    """Each part of `sweep` that `head` lacks, started, and named in
+    `started`; each part that has not ended, the ones started included,
+    named in `waiting`."""
+    ran = nights(sweep, branch)
+    for value in sweep[2] or [""]:
+        part = label(sweep, value)
+        if head in ran[part] and ended(ran[part][head]) != "cancelled":
+            if ran[part][head].get("status") != "completed":
+                waiting.append(part)
+            continue
+        start(sweep, value, branch, head)
+        started.append(part)
+        waiting.append(part)
+
+
 def fill() -> None:
     """Each sweep, or share of one, the head of the default branch lacks,
     started on it by dispatch. A run started so runs on the branch's head,
@@ -356,16 +373,7 @@ def fill() -> None:
     started: list[str] = []
     waiting: list[str] = []
     for sweep in named:
-        ran = nights(sweep, branch)
-        for value in sweep[2] or [""]:
-            part = label(sweep, value)
-            if head in ran[part] and ended(ran[part][head]) != "cancelled":
-                if ran[part][head].get("status") != "completed":
-                    waiting.append(part)
-                continue
-            start(sweep, value, branch, head)
-            started.append(part)
-            waiting.append(part)
+        fill_sweep(sweep, branch, head, started, waiting)
     if not started:
         print(f"train: no sweep is missing on {head[:12]}, the head of {branch}")
     output(sha=head, filled=str(len(started)), started=" ".join(started), waiting=str(len(waiting)))
