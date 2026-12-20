@@ -45,7 +45,12 @@ if [[ "${1:-}" == "--commit" ]]; then
   GIT_INDEX_FILE="$index" git -C "$out" --work-tree=. add --all --force .
   tree="$(GIT_INDEX_FILE="$index" git write-tree)"
   version="$(node -p "require('./${out}/package.json').version")"
-  commit="$(git commit-tree "$tree" -m "build(wasm): @nightworksio/lunarlight-auth ${version}" -m "Built by bindings/wasm/auth.sh from $(git rev-parse HEAD).")"
+  # Signed as every commit is, where the checkout signs its commits.
+  signed=()
+  if [[ "$(git config --bool commit.gpgsign || true)" == true ]]; then
+    signed=(-S)
+  fi
+  commit="$(git commit-tree ${signed[@]+"${signed[@]}"} "$tree" -m "build(wasm): @nightworksio/lunarlight-auth ${version}" -m "Built by bindings/wasm/auth.sh from $(git rev-parse HEAD).")"
   git tag -m "@nightworksio/lunarlight-auth ${version}" "$tag" "$commit"
   echo "tagged ${tag} at ${commit}" >&2
 fi
