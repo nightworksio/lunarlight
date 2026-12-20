@@ -29,7 +29,8 @@ sure of it.
 
 ## Decision
 
-1. **The module carries sign-in.** `token`, with its one-time codes;
+1. **The module carries sign-in.** `token`, with its one-time codes and
+   its TOTP codes;
    `webauthn`, the passkey ceremonies of a relying party; `session`, a
    session's id, its limits and the cross-site check; and `webhook-sign`
    beside `webhook`, the signature of a call between services. Each is a
@@ -55,7 +56,10 @@ sure of it.
 
 4. **What is new is built as every component is.** One-time codes go into
    `token`, since a code is kept and checked as a token's hash is, with
-   the same key rules. The session's id, its limits and the cross-site
+   the same key rules, and so do TOTP codes (RFC 6238), the second factor
+   an authenticator app shows: a code is worked out from a secret and the
+   time, and the caller's record of the last step it took makes it hold
+   once, as its record of a one-time code does. The session's id, its limits and the cross-site
    check are lifted out of `moth-auth` into `session`, a component of the
    engines' layer with no store and no cookie, which `moth-auth` uses
    and the TypeScript twin answers. Each has its vectors in
