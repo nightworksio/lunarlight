@@ -6,6 +6,7 @@ import {
     type Random,
     fromHex,
     hex,
+    isLowerHex,
     longerThan,
     utf8,
     wellFormed,
@@ -42,14 +43,11 @@ export const DRAWN_BYTES = 8;
  */
 export const MOST_DRAWS = 4;
 
-/** The largest number eight bytes write. */
-const MOST_DRAWN = 2n ** 64n - 1n;
+/** How many numbers eight bytes write. */
+const DRAWABLE = 2n ** 64n;
 
 /** The bytes of an HMAC-SHA-256: as many as a SHA-256 digest has. */
 const TAG_BYTES = 32;
-
-/** A kept code, as it is written. */
-const WRITTEN = /^hmac-sha256:[0-9a-f]{64}$/;
 
 /**
  * A code, which lets whoever types it in for as long as the caller keeps it. It never prints, and
@@ -86,17 +84,25 @@ export class Code {
 
 inspectedAsRedacted(Code);
 
+/** The tag a kept code holds, for `Codes.holds`; set by `KeptCode` itself. */
+let tagOf: (kept: KeptCode) => Uint8Array<ArrayBuffer>;
+
 /**
  * What an application keeps of a code: the HMAC-SHA-256 of it, its purpose and its subject, written
  * `hmac-sha256:` and 64 lowercase hex digits. Without the key it opens nothing, so it prints as it
  * is written; two are compared in constant time.
  */
 export class KeptCode {
-    readonly #hex: string;
+    /** The HMAC's 32 bytes, decoded once where it is made or read. */
+    readonly #tag: Uint8Array<ArrayBuffer>;
+
+    static {
+        tagOf = (kept) => kept.#tag;
+    }
 
     /** @internal */
-    constructor(hexDigits: string) {
-        this.#hex = hexDigits;
+    constructor(tag: Uint8Array<ArrayBuffer>) {
+        this.#tag = tag;
     }
 
     /**
@@ -104,20 +110,23 @@ export class KeptCode {
      * not `hmac-sha256:` and 64 lowercase hex digits.
      */
     static read(written: string): KeptCode {
-        if (!WRITTEN.test(written)) {
+        const digits = written.slice(KEPT_PREFIX.length);
+        const tag =
+            written.startsWith(KEPT_PREFIX) && isLowerHex(digits) ? fromHex(digits) : undefined;
+        if (tag?.length !== TAG_BYTES) {
             throw new TokenError('bad_kept');
         }
-        return new KeptCode(written.slice(KEPT_PREFIX.length));
+        return new KeptCode(tag);
     }
 
     /** Whether the two are the same kept code, compared in constant time. */
     equals(other: KeptCode): boolean {
-        return same(utf8(this.#hex), utf8(other.#hex));
+        return same(this.#tag, other.#tag);
     }
 
     /** `hmac-sha256:` and the hex digits. */
     toString(): string {
-        return KEPT_PREFIX + this.#hex;
+        return KEPT_PREFIX + hex(this.#tag);
     }
 
     /** As `toString` writes it. */
@@ -206,7 +215,7 @@ export class Codes {
         if (tag.length !== TAG_BYTES) {
             throw new TokenError('crypto');
         }
-        return new KeptCode(hex(tag));
+        return new KeptCode(tag);
     }
 
     /**
@@ -225,8 +234,8 @@ export class Codes {
         if (!this.#fits(presented)) {
             return false;
         }
-        const tag = fromHex(kept.toString().slice(KEPT_PREFIX.length)) ?? new Uint8Array();
-        return hmacHolds(this.#key, 'SHA-256', message(purpose, subject, presented), tag);
+        const tag = tagOf(kept);
+        return await hmacHolds(this.#key, 'SHA-256', message(purpose, subject, presented), tag);
     }
 
     /** How many digits, never the key. */
@@ -235,13 +244,13 @@ export class Codes {
     }
 
     #fits(code: string): boolean {
-        return code.length === this.#digits && /^[0-9]*$/.test(code);
+        return code.length === this.#digits && /^\d*$/.test(code);
     }
 
     #drawn(random: Random | undefined): string {
         const codes = 10n ** BigInt(this.#digits);
         // Every whole run of the remainders is below this, and none past it.
-        const whole = MOST_DRAWN - (MOST_DRAWN % codes);
+        const whole = DRAWABLE - (DRAWABLE % codes);
         for (let draw = 0; draw < MOST_DRAWS; draw++) {
             const bytes = drawn(random, DRAWN_BYTES);
             const number = new DataView(bytes.buffer).getBigUint64(0);
