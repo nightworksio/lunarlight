@@ -2,7 +2,7 @@
   "component": "config",
   "case": "ini/read/types",
   "input": {
-    "text": "b=@ByteArray(\\xff\\0\\x20ac)\ns=@String(a\\0b)\nv=@Variant(\\0\\0\\0\\x7f)\nd=@DateTime(x)\nr=@Rect(1 -2 +3 x)\nr3=@Rect(1 2 3)\nz=@Size(1)2)\np=@Point(9999999999 7)\ni=@Invalid()\nat=@@Invalid()\nu=@Unknown(1)\no=@ByteArray(open\n"
+    "text": "b=@ByteArray(\\xff\\0\\x20ac)\ns=@String(a\\0b)\nv=@Variant(\\0\\0\\0\\x7f)\nd=@DateTime(x)\nr=@Rect(1 -2 +3 x)\nr3=@Rect(1 2 3)\nz=@Size(1)2)\np=@Point(9999999999 7)\ni=@Invalid()\nat=@@Invalid()\nu=@Unknown(1)\no=@ByteArray(open\nvo=@Variant(open\n"
   },
   "expect": {
     "ok": {
@@ -101,6 +101,13 @@
           "key": "o",
           "value": {
             "text": "@ByteArray(open"
+          }
+        },
+        {
+          "section": null,
+          "key": "vo",
+          "value": {
+            "text": "@Variant(open"
           }
         }
       ]
