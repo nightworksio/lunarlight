@@ -111,16 +111,14 @@ function keywords(purpose: string): [string, string][] {
         }
         at = end;
     }
-    // Only the first `BIC ` that has anything after it is read, and a value of nothing but spaces
-    // is no value.
+    // Only the first `BIC ` is read: one that ends the text has nothing after it, and no other
+    // after it either. A value of nothing but spaces is no value.
     let bic: string | undefined;
-    for (let start = purpose.indexOf(BIC); start >= 0; start = purpose.indexOf(BIC, start + 1)) {
-        const from = start + BIC.length;
-        if (from < purpose.length) {
-            const first = String.fromCodePoint(Number(purpose.codePointAt(from))).length;
-            bic = stated(purpose.slice(from, valueEnd(purpose, from + first)));
-            break;
-        }
+    const start = purpose.indexOf(BIC);
+    const from = start + BIC.length;
+    if (start >= 0 && from < purpose.length) {
+        const first = String.fromCodePoint(Number(purpose.codePointAt(from))).length;
+        bic = stated(purpose.slice(from, valueEnd(purpose, from + first)));
     }
     found.sort(([one], [other]) => KEYWORDS.indexOf(one) - KEYWORDS.indexOf(other));
     if (bic !== undefined) {
