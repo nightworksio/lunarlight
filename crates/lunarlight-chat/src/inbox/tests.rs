@@ -794,6 +794,12 @@ fn an_answer_to_discord_edits_the_deferred_word_then_follows_it() {
             .reason(),
         Kind::TooManyParts
     );
+    // An answer of as many parts as one may have, five, each of the 2000
+    // characters a message of Discord holds, is sent whole.
+    let full = "x".repeat(2_000);
+    let most = [full.as_str(); 5].join("\n\n");
+    let sent = target.answer(asked.reply(), &most, Seen::Asker).unwrap();
+    assert_eq!(sent.len(), 5);
 }
 
 #[test]
