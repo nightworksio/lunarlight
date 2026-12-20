@@ -11,11 +11,14 @@
 //! code_mint   { "key", "digits"?, "purpose", "subject" }, random       → { "code", "kept" }
 //! code_kept   { "key", "digits"?, "purpose", "subject", "code" }        → "hmac-sha256:…"
 //! code_holds  { "key", "digits"?, "purpose", "subject", "kept", "presented" } → true | false
+//! totp_code   { "secret", "digits"?, "step" }                           → "digits"
+//! totp_check  { "secret", "digits"?, "now", "presented", "after"? }     → step | null
 //! ```
 //!
 //! A key is `{ "id", "jwk": { "secret": n } }`: its JWK, an `oct` key, an
 //! Ed25519 private key to sign or an Ed25519 public key to read, handed
-//! as a secret by its place, as is the key of codes, `{ "secret": n }`. A
+//! as a secret by its place, as is the key of codes, `{ "secret": n }`, and
+//! a TOTP secret, its base32 text. A
 //! private key to sign with may be its PKCS #8 PEM instead, `{ "id",
 //! "pem": { "secret": n } }`.
 //! Every token and code presented or held is a secret by its place too, so
@@ -26,7 +29,8 @@
 //! it, read to its whole second; `lasts` and `leeway` are seconds, and
 //! `issued`, `expires` and `until` whole seconds since 1970. The random
 //! bytes a host hands are the nonce's 16, a token's 32, or a code's draws
-//! of 8 each, up to 4. Each signature is made and checked by the pure
+//! of 8 each, up to 4. A TOTP `step` and `after` are steps of 30 seconds
+//! since 1970. Each signature is made and checked by the pure
 //! implementation of `crypto`'s ports, which answers at once.
 //!
 //! Each refusal is a [`Failure`] of the kind of `lunarlight_token::Kind`,
@@ -39,7 +43,7 @@ use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Jwk, PrivateKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_token::{Codes, Error, Expect, Hash, KeptCode, Keys, Mint, Signing, Token};
+use lunarlight_token::{Codes, Error, Expect, Hash, KeptCode, Keys, Mint, Signing, Token, Totp};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -105,6 +109,18 @@ struct Coding {
     code: Option<Place>,
     kept: Option<String>,
     presented: Option<Place>,
+}
+
+/// A TOTP secret, its digits, and a step or a code to check.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Totping {
+    secret: Place,
+    digits: Option<usize>,
+    step: Option<u64>,
+    now: Option<i64>,
+    presented: Option<Place>,
+    after: Option<u64>,
 }
 
 /// The instant a host told, as a clock reads it.
@@ -359,6 +375,52 @@ pub fn code_holds(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
         .holds(&kept, &coding.purpose, &coding.subject, presented.expose())
         .map_err(|error| Failure::of(&error))?;
     Ok(written(&holds))
+}
+
+/// The TOTP secret `totping` names, of the digits it names.
+fn totp(totping: &Totping, secrets: &[&Secret]) -> Result<Totp, Failure> {
+    let secret = whole(secrets, totping.secret.secret)?;
+    let totp = Totp::from_base32(secret.expose()).map_err(|error| Failure::of(&error))?;
+    match totping.digits {
+        Some(digits) => totp.digits(digits).map_err(|error| Failure::of(&error)),
+        None => Ok(totp),
+    }
+}
+
+/// The TOTP code of the step `request` names.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind the engine refuses with, or of kind
+/// `request`.
+pub fn totp_code(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
+    let totping: Totping = read(request)?;
+    let totp = totp(&totping, secrets)?;
+    let step = totping
+        .step
+        .ok_or_else(|| Failure::new(Failure::REQUEST, "the request names no `step`"))?;
+    Ok(written(&totp.code(step).expose()))
+}
+
+/// The step the TOTP code `request` presents holds at, or `null`.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind the engine refuses with, or of kind
+/// `request`.
+pub fn totp_check(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
+    let totping: Totping = read(request)?;
+    let totp = totp(&totping, secrets)?;
+    let now = totping
+        .now
+        .ok_or_else(|| Failure::new(Failure::REQUEST, "the request names no `now`"))?;
+    let clock = told(now)?;
+    let presented = named(totping.presented.as_ref(), "presented", secrets)?;
+    Ok(written(&totp.check(
+        &clock,
+        presented.expose(),
+        totping.after,
+    )))
 }
 
 #[cfg(test)]

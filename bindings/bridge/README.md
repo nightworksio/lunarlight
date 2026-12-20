@@ -59,7 +59,8 @@ binding carries the components it chooses:
 - `statement`: detecting and reading a bank's export, and its
   self-check;
 - `token`: a short signed token minted and read under a ring of keys,
-  its hash, and one-time codes minted and held to their kept form;
+  its hash, one-time codes minted and held to their kept form, and TOTP
+  codes worked out and checked at a step;
 - `trace`: a span's context read from a request and carried on, and a
   tracer, a meter and a logger that keep what they are told, each text
   through a redactor, until the host sends it to its collector as OTLP,

@@ -103,3 +103,40 @@ fn a_token_signed_under_the_pem_of_a_private_key_is_read_under_its_public_half()
         "request"
     );
 }
+
+#[test]
+fn a_totp_code_holds_at_its_step_once() {
+    let secret = Secret::new(b"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", None);
+    let request = r#"{ "secret": { "secret": 0 }, "digits": 8, "step": 1 }"#;
+    assert_eq!(
+        answered(&totp_code(request, &[&secret]).unwrap()),
+        "94287082"
+    );
+    let code = Secret::new(b"94287082", None);
+    let check =
+        r#"{ "secret": { "secret": 0 }, "digits": 8, "now": 59000, "presented": { "secret": 1 } }"#;
+    assert_eq!(answered(&totp_check(check, &[&secret, &code]).unwrap()), 1);
+    let taken = r#"{ "secret": { "secret": 0 }, "digits": 8, "now": 59000, "presented": { "secret": 1 }, "after": 1 }"#;
+    assert_eq!(
+        answered(&totp_check(taken, &[&secret, &code]).unwrap()),
+        Value::Null
+    );
+    let bad = Secret::new(b"not base32!", None);
+    assert_eq!(totp_code(request, &[&bad]).unwrap_err().kind, "bad_secret");
+    let stepless = r#"{ "secret": { "secret": 0 } }"#;
+    assert_eq!(totp_code(stepless, &[&secret]).unwrap_err().kind, "request");
+    assert_eq!(
+        totp_check(stepless, &[&secret]).unwrap_err().kind,
+        "request"
+    );
+    let unpresented = r#"{ "secret": { "secret": 0 }, "now": 0 }"#;
+    assert_eq!(
+        totp_check(unpresented, &[&secret]).unwrap_err().kind,
+        "request"
+    );
+    let far = r#"{ "secret": { "secret": 0 }, "now": 9223372036854775807, "presented": { "secret": 1 } }"#;
+    assert_eq!(
+        totp_check(far, &[&secret, &code]).unwrap_err().kind,
+        "request"
+    );
+}

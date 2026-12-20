@@ -8,8 +8,11 @@ use jiff::Timestamp;
 use lunarlight_testkit::vectors::{self, Vector};
 use serde_json::{Value, json};
 
+use crate::surface::Failure;
 use crate::surface::secret::Secret;
-use crate::surface::token::{code_holds, code_kept, code_mint, hash, mint, random, read_token};
+use crate::surface::token::{
+    code_holds, code_kept, code_mint, hash, mint, random, read_token, totp_check, totp_code,
+};
 
 /// The directory of the vectors, read whole when the test runs.
 const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/token");
@@ -66,6 +69,51 @@ fn coding(input: &Value, lent: &mut Lent) -> Value {
         request["digits"] = digits.clone();
     }
     request
+}
+
+/// A secret as base32 writes it: in capitals, without spaces or padding.
+fn expected_base32(typed: &str) -> String {
+    typed
+        .chars()
+        .filter(|letter| *letter != ' ' && *letter != '=')
+        .collect::<String>()
+        .to_uppercase()
+}
+
+/// What the surface answers for a TOTP case: a code of a step, the step a
+/// presented code holds at, or a secret read in base32.
+fn totp(case: &str, input: &Value, lent: &mut Lent) -> Result<Value, Failure> {
+    if case.starts_with("totp/check/") {
+        let mut request = json!({
+            "secret": lent.lend(input["secret"].as_str().unwrap()),
+            "now": milliseconds(&input["now"]),
+            "presented": lent.lend(input["presented"].as_str().unwrap()),
+        });
+        for optional in ["digits", "after"] {
+            if let Some(given) = input.get(optional) {
+                request[optional] = given.clone();
+            }
+        }
+        return totp_check(&request.to_string(), &lent.all())
+            .map(|written| serde_json::from_str(&written).unwrap());
+    }
+    let mut request = json!({
+        "secret": lent.lend(input["secret"].as_str().unwrap()),
+        "step": input.get("step").cloned().unwrap_or(json!(0)),
+    });
+    if let Some(digits) = input.get("digits") {
+        request["digits"] = digits.clone();
+    }
+    let code = totp_code(&request.to_string(), &lent.all())?;
+    if !case.starts_with("totp/base32/") {
+        return Ok(serde_json::from_str(&code).unwrap());
+    }
+    // The bridge carries no writing of a secret: a secret as it is
+    // written works out the same code as the spelling that was read.
+    let written = expected_base32(input["secret"].as_str().unwrap());
+    let again = json!({ "secret": lent.lend(&written), "step": 0 });
+    assert_eq!(totp_code(&again.to_string(), &lent.all()).ok(), Some(code));
+    Ok(json!(written))
 }
 
 fn answer(case: &str, input: &Value) -> Value {
@@ -148,6 +196,7 @@ fn answer(case: &str, input: &Value) -> Value {
             code_holds(&request.to_string(), &lent.all())
                 .map(|written| serde_json::from_str(&written).unwrap())
         }
+        "totp" => totp(case, input, &mut lent),
         other => panic!("{other} is no kind of case of token"),
     };
     match answered {
