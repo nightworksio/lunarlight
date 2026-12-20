@@ -74,6 +74,10 @@ fn parameters_are_apart_by_commas_with_space_around_them() {
         Some(vec![("keyId", "a, b=c")])
     );
     assert_eq!(parameters("a=1"), Some(vec![("a", "1")]));
+    // A bare value is not empty and holds no quote, `=` or space.
+    for refused in ["a=", "a= ,b=1", "a=b c", "a=b\tc", "a=b\"c", "a=b=c"] {
+        assert_eq!(parameters(refused), None, "{refused:?}");
+    }
     assert_eq!(parameters(""), None);
     assert_eq!(parameters(" \t"), None);
 }

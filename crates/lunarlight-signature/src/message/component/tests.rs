@@ -410,6 +410,14 @@ fn an_identifier_this_crate_does_not_derive_names_nothing() {
         ],
     };
     assert_eq!(Component::from_identifier(&bs_twice), None);
+    let key_twice = Item {
+        bare: Bare::String("x".to_owned()),
+        parameters: vec![
+            ("key".to_owned(), Bare::String("a".to_owned())),
+            ("key".to_owned(), Bare::String("b".to_owned())),
+        ],
+    };
+    assert_eq!(Component::from_identifier(&key_twice), None);
 }
 
 #[test]
