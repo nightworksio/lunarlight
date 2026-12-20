@@ -9,7 +9,7 @@ use crate::code::{FEWEST_DIGITS, MOST_DIGITS};
 use crate::format::{MOST_LIFE, MOST_NAME_BYTES, MOST_SUBJECT_BYTES};
 use crate::keys::FEWEST_KEY_BYTES;
 use crate::totp::{
-    TOTP_DIGITS, TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_DIGITS, TOTP_MOST_SECRET_BYTES,
+    TOTP_DIGITS, TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_DIGITS, TOTP_MOST_SECRET_BYTES, TOTP_MOST_STEP,
 };
 
 /// What went wrong.
@@ -78,6 +78,9 @@ pub enum Kind {
     /// [`TOTP_FEWEST_SECRET_BYTES`](crate::TOTP_FEWEST_SECRET_BYTES) or more
     /// than [`TOTP_MOST_SECRET_BYTES`](crate::TOTP_MOST_SECRET_BYTES) bytes.
     BadSecret,
+    /// A TOTP step, one to work a code out at or one taken before, is not a
+    /// whole number from 0 to [`TOTP_MOST_STEP`](crate::TOTP_MOST_STEP).
+    BadStep,
     /// The signer or the verifier could not sign or check with the key, as
     /// its [`CryptoError`] says, or a code's HMAC came back of another
     /// length than a SHA-256 digest.
@@ -112,6 +115,7 @@ impl Kind {
             Self::BadCode => "bad_code",
             Self::BadKept => "bad_kept",
             Self::BadSecret => "bad_secret",
+            Self::BadStep => "bad_step",
             Self::Crypto => "crypto",
             Self::Unrandom => "unrandom",
         }
@@ -184,6 +188,10 @@ impl fmt::Display for Kind {
             Self::BadSecret => write!(
                 f,
                 "a TOTP secret is not base32 of {TOTP_FEWEST_SECRET_BYTES} to {TOTP_MOST_SECRET_BYTES} bytes"
+            ),
+            Self::BadStep => write!(
+                f,
+                "a TOTP step is not a whole number from 0 to {TOTP_MOST_STEP}"
             ),
             Self::Crypto => f.write_str("the key could not sign or check the token"),
             Self::Unrandom => f.write_str("no random bytes could be drawn"),

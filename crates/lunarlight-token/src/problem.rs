@@ -68,6 +68,11 @@ impl Explain for Error {
                 UNMADE,
                 "Give the secret as the base32 an authenticator app shows, of 16 to 64 bytes; draw a new one as 20 random bytes.",
             ),
+            Kind::BadStep => (
+                "A TOTP step is not one a code is worked out at.",
+                UNMADE,
+                "Give a step as a whole number from 0 to 2^53 - 1: the step a check answered, kept as it was answered.",
+            ),
             Kind::Crypto => (
                 "The key could not sign or check a token here.",
                 UNMADE,
@@ -115,6 +120,7 @@ mod tests {
             (Kind::BadCode, "A one-time code"),
             (Kind::BadKept, "A one-time code"),
             (Kind::BadSecret, "A TOTP secret"),
+            (Kind::BadStep, "A TOTP step"),
             (Kind::Crypto, "The key could not"),
             (Kind::Unrandom, "No random bytes"),
         ] {

@@ -179,20 +179,36 @@ mod runner {
         }
     }
 
+    /// A step as a case writes it: a whole number, or none where it is
+    /// another number or no number at all, which a host's reading of it
+    /// refuses as the crate refuses a step past its last.
+    fn step(value: &Value) -> Option<u64> {
+        value.as_u64()
+    }
+
     fn totp_case(path: &str, input: &Value) -> Result<Value, Error> {
         let totp = totp(input)?;
         if path.starts_with("totp/code/") {
-            return Ok(json!(totp.code(whole(&input["step"])).expose()));
+            let Some(step) = step(&input["step"]) else {
+                return Ok(json!({ "error": "bad_step" }));
+            };
+            return Ok(json!({ "ok": totp.code(step)?.expose() }));
         }
         if path.starts_with("totp/base32/") {
             let written = totp.base32();
             let again = Totp::from_base32(written.expose())?;
             assert_eq!(again.base32().expose(), written.expose());
-            return Ok(json!(written.expose()));
+            return Ok(json!({ "ok": written.expose() }));
         }
         let clock = FakeClock::at(time(&input["now"]));
-        let after = input.get("after").map(whole);
-        Ok(json!(totp.check(&clock, text(&input["presented"]), after)))
+        let after = match input.get("after") {
+            None => None,
+            Some(after) => match step(after) {
+                Some(after) => Some(after),
+                None => return Ok(json!({ "error": "bad_step" })),
+            },
+        };
+        Ok(json!({ "ok": totp.check(&clock, text(&input["presented"]), after)? }))
     }
 
     fn answer(path: &str, input: &Value) -> Value {
@@ -202,7 +218,10 @@ mod runner {
             "hash" => hash(path, input),
             "random" => random(input),
             "code" => code(path, input),
-            "totp" => totp_case(path, input),
+            "totp" => {
+                return totp_case(path, input)
+                    .unwrap_or_else(|error| json!({ "error": error.kind() }));
+            }
             other => panic!("{other} is no kind of case of token"),
         };
         match answer {

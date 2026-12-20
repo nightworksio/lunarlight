@@ -134,6 +134,32 @@ fn a_totp_code_holds_at_its_step_once() {
         totp_check(unpresented, &[&secret]).unwrap_err().kind,
         "request"
     );
+    // A step taken that is no whole number up to 2^53 - 1 is refused, never
+    // read as none: `null` would otherwise take the code again.
+    for after in [
+        "-1",
+        "1.5",
+        "null",
+        r#""1""#,
+        "9007199254740992",
+        "18446744073709551615",
+        "[]",
+    ] {
+        let odd = format!(
+            r#"{{ "secret": {{ "secret": 0 }}, "digits": 8, "now": 59000, "presented": {{ "secret": 1 }}, "after": {after} }}"#
+        );
+        assert_eq!(
+            totp_check(&odd, &[&secret, &code]).unwrap_err().kind,
+            "bad_step",
+            "{after}"
+        );
+        let stepped = format!(r#"{{ "secret": {{ "secret": 0 }}, "step": {after} }}"#);
+        assert_eq!(
+            totp_code(&stepped, &[&secret]).unwrap_err().kind,
+            "bad_step",
+            "{after}"
+        );
+    }
     let far = r#"{ "secret": { "secret": 0 }, "now": 9223372036854775807, "presented": { "secret": 1 } }"#;
     assert_eq!(
         totp_check(far, &[&secret, &code]).unwrap_err().kind,

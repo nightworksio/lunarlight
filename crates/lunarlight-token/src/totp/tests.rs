@@ -30,11 +30,11 @@ fn the_codes_are_rfc_6238s() {
         (20_000_000_000, "65353130"),
     ] {
         let step = Totp::step_of(Timestamp::from_second(second).unwrap()).unwrap();
-        assert_eq!(rfc().code(step).expose(), code, "{second}");
+        assert_eq!(rfc().code(step).unwrap().expose(), code, "{second}");
         // Six digits are the last six of the eight.
         let six = Totp::new(Secret::new(RFC.to_vec())).unwrap();
-        assert_eq!(six.code(step).expose(), &code[2..], "{second}");
-        assert_eq!(rfc().check(&at(second), code, None), Some(step));
+        assert_eq!(six.code(step).unwrap().expose(), &code[2..], "{second}");
+        assert_eq!(rfc().check_ok(&at(second), code, None), Some(step));
     }
 }
 
@@ -49,8 +49,8 @@ fn a_code_holds_a_step_either_side_and_no_further() {
         (now + 1, true),
         (now + 2, false),
     ] {
-        let code = totp.code(step);
-        let held = totp.check(&at(1_111_111_111), code.expose(), None);
+        let code = totp.code(step).unwrap();
+        let held = totp.check_ok(&at(1_111_111_111), code.expose(), None);
         assert_eq!(held, holds.then_some(step), "{step}");
     }
 }
@@ -59,13 +59,13 @@ fn a_code_holds_a_step_either_side_and_no_further() {
 fn a_code_is_taken_once() {
     let totp = rfc();
     let clock = at(59);
-    assert_eq!(totp.check(&clock, "94287082", Some(0)), Some(1));
-    assert_eq!(totp.check(&clock, "94287082", Some(1)), None);
-    assert_eq!(totp.check(&clock, "94287082", Some(2)), None);
+    assert_eq!(totp.check_ok(&clock, "94287082", Some(0)), Some(1));
+    assert_eq!(totp.check_ok(&clock, "94287082", Some(1)), None);
+    assert_eq!(totp.check_ok(&clock, "94287082", Some(2)), None);
     // The step before still holds where it is past `after`.
-    let before = totp.code(0);
-    assert_eq!(totp.check(&clock, before.expose(), None), Some(0));
-    assert_eq!(totp.check(&clock, before.expose(), Some(0)), None);
+    let before = totp.code(0).unwrap();
+    assert_eq!(totp.check_ok(&clock, before.expose(), None), Some(0));
+    assert_eq!(totp.check_ok(&clock, before.expose(), Some(0)), None);
 }
 
 #[test]
@@ -80,10 +80,10 @@ fn what_is_not_the_digits_holds_nothing() {
         " 94287082",
         "９４２８７０８２",
     ] {
-        assert_eq!(totp.check(&clock, presented, None), None, "{presented}");
+        assert_eq!(totp.check_ok(&clock, presented, None), None, "{presented}");
     }
     // Before 1970 there is no step.
-    assert_eq!(totp.check(&at(-30), "94287082", None), None);
+    assert_eq!(totp.check_ok(&at(-30), "94287082", None), None);
     assert_eq!(Totp::step_of(Timestamp::from_second(-1).unwrap()), None);
 }
 
@@ -91,7 +91,7 @@ fn what_is_not_the_digits_holds_nothing() {
 fn the_secret_is_read_and_written_in_base32() {
     let totp = Totp::from_base32("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ").unwrap();
     assert_eq!(totp.base32().expose(), "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
-    assert_eq!(totp.code(1).expose(), "287082");
+    assert_eq!(totp.code(1).unwrap().expose(), "287082");
     for spelling in [
         "gezdgnbvgy3tqojqgezdgnbvgy3tqojq",
         "GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ",
@@ -157,7 +157,10 @@ fn the_digits_are_six_to_eight() {
     for digits in [5, 9] {
         assert_eq!(rfc().digits(digits).unwrap_err().kind(), "bad_digits");
     }
-    assert_eq!(rfc().digits(7).unwrap().code(1).expose(), "4287082");
+    assert_eq!(
+        rfc().digits(7).unwrap().code(1).unwrap().expose(),
+        "4287082"
+    );
 }
 
 #[test]
@@ -165,5 +168,32 @@ fn nothing_prints_the_secret() {
     let totp = rfc();
     assert_eq!(format!("{totp:?}"), "Totp { digits: 8, .. }");
     assert!(!format!("{:?}", totp.base32()).contains("GEZD"));
-    assert!(!format!("{}", totp.code(1)).contains("9428"));
+    assert!(!format!("{}", totp.code(1).unwrap()).contains("9428"));
+}
+
+impl Totp {
+    /// What [`Totp::check`] answers of a step taken that is a step.
+    fn check_ok(&self, clock: &FakeClock, presented: &str, after: Option<u64>) -> Option<u64> {
+        self.check(clock, presented, after).unwrap()
+    }
+}
+
+#[test]
+fn a_step_past_the_most_is_refused() {
+    let totp = rfc();
+    let clock = at(59);
+    for step in [TOTP_MOST_STEP + 1, u64::MAX] {
+        assert_eq!(
+            totp.check(&clock, "94287082", Some(step))
+                .unwrap_err()
+                .kind(),
+            "bad_step"
+        );
+        assert_eq!(totp.code(step).unwrap_err().kind(), "bad_step");
+    }
+    assert_eq!(
+        totp.check(&clock, "94287082", Some(TOTP_MOST_STEP)),
+        Ok(None)
+    );
+    assert!(totp.code(TOTP_MOST_STEP).is_ok());
 }

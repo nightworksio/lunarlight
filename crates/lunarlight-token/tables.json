@@ -110,6 +110,11 @@
       false
     ],
     [
+      "bad_step",
+      "a TOTP step is not a whole number from 0 to 9007199254740991",
+      false
+    ],
+    [
       "crypto",
       "the key could not sign or check the token",
       false
@@ -135,6 +140,7 @@
   "TOTP_FEWEST_SECRET_BYTES": 16,
   "TOTP_MOST_DIGITS": 8,
   "TOTP_MOST_SECRET_BYTES": 64,
+  "TOTP_MOST_STEP": 9007199254740991,
   "TOTP_SECRET_BYTES": 20,
   "TOTP_STEP": 30,
   "TOTP_WINDOW": 1,

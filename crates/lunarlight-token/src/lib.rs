@@ -223,7 +223,10 @@
 //! [`Totp::check`] holds a code of the step now or of [`TOTP_WINDOW`] step
 //! either side, and answers the latest step it holds at. The caller keeps
 //! that step and hands it back as `after`: a code at or before it holds
-//! nothing, so each code is taken once. Like a one-time code, it carries no
+//! nothing, so each code is taken once. A step, worked out at or taken, is
+//! at most [`TOTP_MOST_STEP`], 2^53 − 1, so every language holds it
+//! exactly; one past it is refused, never read as another. Like a one-time
+//! code, it carries no
 //! count: the caller counts the wrong tries and stops taking codes after a
 //! few.
 //!
@@ -270,5 +273,5 @@ pub use read::{Claims, Expect, LEEWAY, Spend};
 pub use token::{RANDOM_BYTES, Token};
 pub use totp::{
     TOTP_DIGITS, TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_DIGITS, TOTP_MOST_SECRET_BYTES,
-    TOTP_SECRET_BYTES, TOTP_STEP, TOTP_WINDOW, Totp,
+    TOTP_MOST_STEP, TOTP_SECRET_BYTES, TOTP_STEP, TOTP_WINDOW, Totp,
 };

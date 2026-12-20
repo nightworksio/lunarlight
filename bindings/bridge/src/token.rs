@@ -13,6 +13,9 @@
 //! code_holds  { "key", "digits"?, "purpose", "subject", "kept", "presented" } → true | false
 //! totp_code   { "secret", "digits"?, "step" }                           → "digits"
 //! totp_check  { "secret", "digits"?, "now", "presented", "after"? }     → step | null
+//!
+//! A TOTP `step` or `after` that is no whole number, `null` among them,
+//! is a failure of kind `bad_step`, as is one past 2^53 − 1.
 //! ```
 //!
 //! A key is `{ "id", "jwk": { "secret": n } }`: its JWK, an `oct` key, an
@@ -43,8 +46,11 @@ use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Jwk, PrivateKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_token::{Codes, Error, Expect, Hash, KeptCode, Keys, Mint, Signing, Token, Totp};
+use lunarlight_token::{
+    Codes, Error, Expect, Hash, KeptCode, Keys, Kind, Mint, Signing, Token, Totp,
+};
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, Kinded, at_once, read, written};
@@ -117,10 +123,14 @@ struct Coding {
 struct Totping {
     secret: Place,
     digits: Option<usize>,
-    step: Option<u64>,
     now: Option<i64>,
     presented: Option<Place>,
-    after: Option<u64>,
+    /// Named here so no other field is taken; read by [`step`].
+    #[serde(rename = "step")]
+    _step: Option<IgnoredAny>,
+    /// Named here so no other field is taken; read by [`step`].
+    #[serde(rename = "after")]
+    _after: Option<IgnoredAny>,
 }
 
 /// The instant a host told, as a clock reads it.
@@ -387,6 +397,24 @@ fn totp(totping: &Totping, secrets: &[&Secret]) -> Result<Totp, Failure> {
     }
 }
 
+/// The step `request` names as `name`, read from the request as JSON rather
+/// than as a field of [`Totping`]: serde reads a `null` of an `Option` as
+/// no value at all, and an `after` of `null` would take every code again.
+/// A step is a whole number; any other value the request names, text, a
+/// fraction, one below zero or `null`, is refused as `bad_step`, never read
+/// as none or as another step.
+fn step(request: &str, name: &str) -> Result<Option<u64>, Failure> {
+    let named: Value = read(request)?;
+    named
+        .get(name)
+        .map(|value| {
+            value
+                .as_u64()
+                .ok_or_else(|| Failure::new(Kind::BadStep.name(), Kind::BadStep))
+        })
+        .transpose()
+}
+
 /// The TOTP code of the step `request` names.
 ///
 /// # Errors
@@ -396,10 +424,10 @@ fn totp(totping: &Totping, secrets: &[&Secret]) -> Result<Totp, Failure> {
 pub fn totp_code(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
     let totping: Totping = read(request)?;
     let totp = totp(&totping, secrets)?;
-    let step = totping
-        .step
+    let step = step(request, "step")?
         .ok_or_else(|| Failure::new(Failure::REQUEST, "the request names no `step`"))?;
-    Ok(written(&totp.code(step).expose()))
+    let code = totp.code(step).map_err(|error| Failure::of(&error))?;
+    Ok(written(&code.expose()))
 }
 
 /// The step the TOTP code `request` presents holds at, or `null`.
@@ -410,17 +438,17 @@ pub fn totp_code(request: &str, secrets: &[&Secret]) -> Result<String, Failure> 
 /// `request`.
 pub fn totp_check(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
     let totping: Totping = read(request)?;
+    let after = step(request, "after")?;
     let totp = totp(&totping, secrets)?;
     let now = totping
         .now
         .ok_or_else(|| Failure::new(Failure::REQUEST, "the request names no `now`"))?;
     let clock = told(now)?;
     let presented = named(totping.presented.as_ref(), "presented", secrets)?;
-    Ok(written(&totp.check(
-        &clock,
-        presented.expose(),
-        totping.after,
-    )))
+    let held = totp
+        .check(&clock, presented.expose(), after)
+        .map_err(|error| Failure::of(&error))?;
+    Ok(written(&held))
 }
 
 #[cfg(test)]

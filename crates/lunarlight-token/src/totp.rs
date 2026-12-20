@@ -51,6 +51,12 @@ pub const TOTP_FEWEST_SECRET_BYTES: usize = 16;
 /// is only hashed first.
 pub const TOTP_MOST_SECRET_BYTES: usize = 64;
 
+/// The last step a code is worked out at or taken after: 2^53 − 1, the
+/// largest whole number every language holds exactly, so a step one twin
+/// writes is the step another reads. It is some 8.6 billion years past
+/// 1970.
+pub const TOTP_MOST_STEP: u64 = (1 << 53) - 1;
+
 /// The base32 alphabet of RFC 4648.
 const ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
@@ -148,9 +154,12 @@ impl Totp {
     /// The code of `step`: the HMAC-SHA-1 of the step's eight big-endian
     /// bytes under the secret, truncated as RFC 4226 says, written in
     /// decimal with its leading zeros.
-    #[must_use]
-    pub fn code(&self, step: u64) -> Code {
-        Code::of(self.worked_out(step))
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadStep`] where `step` is past [`TOTP_MOST_STEP`].
+    pub fn code(&self, step: u64) -> Result<Code, Error> {
+        Ok(Code::of(self.worked_out(stepped(step)?)))
     }
 
     /// The step a presented code holds at, against the clock: the latest of
@@ -165,8 +174,27 @@ impl Totp {
     /// the codes have holds nothing, and is no error: it is what a person
     /// typed. The caller counts the wrong tries and stops taking codes
     /// after a few.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadStep`] where `after` is past [`TOTP_MOST_STEP`]: a step
+    /// taken that no twin writes is the caller's mistake, refused rather
+    /// than read as a step, so no code is taken twice by a step written
+    /// two ways.
     pub fn check<C: Clock + ?Sized>(
+        &self,
+        clock: &C,
+        presented: &str,
+        after: Option<u64>,
+    ) -> Result<Option<u64>, Error> {
+        if let Some(after) = after {
+            stepped(after)?;
+        }
+        Ok(self.held(clock, presented, after))
+    }
+
+    /// The step a presented code holds at, as [`check`](Totp::check) says.
+    fn held<C: Clock + ?Sized>(
         &self,
         clock: &C,
         presented: &str,
@@ -206,6 +234,14 @@ impl Totp {
         let code = number.checked_rem(codes).unwrap_or_default();
         format!("{code:0width$}", width = self.digits)
     }
+}
+
+/// `step`, where it is at most [`TOTP_MOST_STEP`].
+fn stepped(step: u64) -> Result<u64, Error> {
+    if step > TOTP_MOST_STEP {
+        return Err(Error::new(Kind::BadStep));
+    }
+    Ok(step)
 }
 
 /// How many digits, never the secret.
