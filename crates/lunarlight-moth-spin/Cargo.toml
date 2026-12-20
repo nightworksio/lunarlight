@@ -46,7 +46,7 @@ wit-bindgen.workspace = true
 
 # The component `tests/component.rs` runs in Spin.
 [[example]]
-name = "spin_component"
+name = "moth_spin_component"
 crate-type = ["cdylib"]
 
 [[example]]

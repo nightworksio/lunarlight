@@ -49,10 +49,10 @@ environment = { DATABASE_URL = ${JSON.stringify(address)} }
 
 const built = execFileSync(
   "cargo",
-  ["build", "--example", "spin_component", "--target", "wasm32-wasip2", "--message-format", "json"],
+  ["build", "--example", "moth_spin_component", "--target", "wasm32-wasip2", "--message-format", "json"],
   { cwd: join(import.meta.dirname, ".."), encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
 );
-const wasm = JSON.parse(built.match(/"[^"]*spin_component\.wasm"/)[0]);
+const wasm = JSON.parse(built.match(/"[^"]*moth_spin_component\.wasm"/)[0]);
 
 // The one component, as each trigger runs it.
 const component = (name) => `[component.${name}]
