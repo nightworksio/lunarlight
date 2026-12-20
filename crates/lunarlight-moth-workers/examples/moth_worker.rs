@@ -478,7 +478,8 @@ mod worker {
 
     /// The rooms: a socket or a stream for each, every text a socket sends
     /// handed to each socket and each stream of its room, and the room's
-    /// streams let go of where the text is `end`.
+    /// streams let go of where the text is `end`. A socket's close is told
+    /// to the streams of its room.
     struct Rooms;
 
     impl Connections for Rooms {
@@ -517,6 +518,21 @@ mod worker {
                 let Said::Text(text) = said else {
                     return;
                 };
+                // The text `bytes` is answered with three bytes; `unsent`
+                // with what a close with a code no endpoint sends says,
+                // and its kind; `close` with a close of the object's own.
+                let _sent = match text.as_str() {
+                    "bytes" => socket.send_bytes(&[1, 2, 3]),
+                    "unsent" => match socket.close(1, "") {
+                        Err(unsent) => socket.send_text(&format!("{} {unsent}", unsent.kind())),
+                        Ok(()) => socket.send_text("closed with 1"),
+                    },
+                    "close" => socket.close(4000, "bye"),
+                    _ => Ok(()),
+                };
+                if ["bytes", "unsent", "close"].contains(&text.as_str()) {
+                    return;
+                }
                 for room in socket.tags() {
                     if text == "end" {
                         object.let_go(room);
@@ -532,6 +548,23 @@ mod worker {
                         // A stream that keeps as many events as it may
                         // misses this one, so that no client that reads
                         // slowly holds the room back.
+                        let _published = stream.try_send(&event);
+                    }
+                }
+            })
+        }
+
+        fn closed<'a>(
+            &'a self,
+            object: &'a Object,
+            socket: Socket,
+            code: u16,
+            reason: &'a str,
+        ) -> Handled<'a> {
+            Box::pin(async move {
+                let event = Frame::message(&format!("closed {code} {reason}"));
+                for room in socket.tags() {
+                    for stream in object.streams(room) {
                         let _published = stream.try_send(&event);
                     }
                 }
@@ -640,7 +673,7 @@ mod worker {
                     match word.as_str() {
                         "never" => return Err(Failure::never("gone")),
                         "again" if attempt == 1 => {
-                            return Err(Failure::after("busy", Duration::from_secs(1)));
+                            return Err(Failure::after("busy", Duration::from_secs(3)));
                         }
                         _ => {}
                     }
@@ -709,7 +742,7 @@ mod worker {
         let unbound = env
             .binding("NOWHERE")
             .err()
-            .map(|unbound| unbound.to_string());
+            .map(|unbound| format!("{} {} {unbound}", unbound.kind(), unbound.name()));
         let _set = shown.set(format!("{env:?}\n{served:?}\n{unbound:?}"));
         Ok(served)
     }

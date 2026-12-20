@@ -60,8 +60,73 @@ const minted = ({ key = tokenKey, purpose = "operator", subject = "operator", ag
 // seconds.
 const within = (promise) => Promise.race([promise, sleep(5000).then(() => undefined)]);
 
+// Whether `holds` comes to hold within `ms` milliseconds, asked again every
+// fifty: what the Worker writes to its console reaches this script a while
+// after the answer it wrote it in.
+const eventually = async (holds, ms = 5000) => {
+  const deadline = Date.now() + ms;
+  while (!holds()) {
+    if (Date.now() >= deadline) return false;
+    await sleep(50);
+  }
+  return true;
+};
+
 // Each line the Worker wrote to its console, with the console's level.
 const logged = [];
+
+// The main module of the tests, in front of worker.js: it hands each event
+// on as worker.js would take it, but with the WORK producer and each message
+// of a batch watched, so that what the glue asks of the runtime is written
+// to the console as a line of its own, and held to here exactly. The glue
+// reaches a binding and a message by their members alone, so a stand-in of
+// the same members is one to it.
+const watch = `import worker from "./worker.js";
+export * from "./worker.js";
+
+const said = (what, value) => console.log("watched " + what + " " + JSON.stringify(value));
+const delay = (options) => (options === undefined ? "none" : options);
+const work = (queue) => ({
+  send(body, options) {
+    said("send", { body, delaySeconds: delay(options?.delaySeconds) });
+    return queue.send(body, options);
+  },
+  sendBatch(messages, options) {
+    for (const { body, delaySeconds } of messages) said("send", { body, delaySeconds: delay(delaySeconds) });
+    return queue.sendBatch(messages, options);
+  },
+});
+const watched = (env) => new Proxy(env, { get: (env, name) => (name === "WORK" ? work(env.WORK) : env[name]) });
+const member = (target, name) => {
+  const value = Reflect.get(target, name, target);
+  return typeof value === "function" ? value.bind(target) : value;
+};
+const message = (one) =>
+  new Proxy(one, {
+    get(one, name) {
+      if (name !== "retry") return member(one, name);
+      return (options) => {
+        said("retry", { body: one.body, attempts: one.attempts, options: delay(options) });
+        return one.retry(options);
+      };
+    },
+  });
+const batch = (all) => new Proxy(all, { get: (all, name) => (name === "messages" ? all.messages.map(message) : member(all, name)) });
+
+export default {
+  fetch: (request, env, ctx) => worker.fetch(request, watched(env), ctx),
+  scheduled: (event, env, ctx) => worker.scheduled(event, watched(env), ctx),
+  queue: (all, env, ctx) => worker.queue(batch(all), watched(env), ctx),
+};
+`;
+
+// What the watching main module wrote of what the glue asked, each line's
+// value read back, of the kind `what`.
+const watchedOf = (what) =>
+  logged
+    .map(({ message }) => message.match(new RegExp(`watched ${what} (.*)$`))?.[1])
+    .filter((value) => value !== undefined)
+    .map((value) => JSON.parse(value));
 
 const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
 try {
@@ -114,6 +179,7 @@ try {
         name: "app",
         bindings: { PORT: String(port), TOKEN_KEY: tokenKey, SESSION_SECONDS: String(sessionSeconds) },
         modules: [
+          { type: "ESModule", path: "watch.js", contents: watch },
           { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
           { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
           { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
@@ -138,10 +204,11 @@ try {
     check("a request is answered by the application", answer.status === 200 && (await answer.text()) === "hello from a Worker");
     check("a request is answered with its id", answer.headers.has("x-request-id"));
     // Each line of the application's is written at the console's level of its own.
-    await sleep(100);
-    for (const [level, console] of [["debug", "debug"], ["info", "info"], ["warning", "warn"], ["error", "error"]]) {
-      const line = logged.find(({ message }) => message.includes(`hello, at ${level}`));
-      check(`a line at ${level} is written at the console's ${console}, not ${line?.level}`, line?.level === console);
+    const levels = [["debug", "debug"], ["info", "info"], ["warning", "warn"], ["error", "error"]];
+    const line = (level) => logged.find(({ message }) => message.includes(`hello, at ${level}`));
+    await eventually(() => levels.every(([level]) => line(level) !== undefined));
+    for (const [level, console] of levels) {
+      check(`a line at ${level} is written at the console's ${console}, not ${line(level)?.level}`, line(level)?.level === console);
     }
 
     // A counter's points, written to Analytics Engine once each request is
@@ -164,7 +231,7 @@ try {
         [
           "Env { .. }",
           'Worker { every: 60s, dead_letters: Some("DEAD"), .. }',
-          'Some("the Worker has no binding `NOWHERE`")',
+          'Some("unbound NOWHERE the Worker has no binding `NOWHERE`")',
           'WorkersQueues { queues: [QueueName("work")] }',
           "WorkersWorkflows { .. }",
         ].join("\n"),
@@ -254,11 +321,11 @@ try {
     answer = await ask("/fired");
     check("the job due at a firing ran once, for the instant it was due at", (await answer.text()) === `tick ${due}`);
 
-    // A queue: a message done, one tried again after the wait its handler
-    // named, one set aside, whose letter the dead-letter queue takes, one
-    // held back two seconds before it is first delivered, and one of bytes,
-    // which no message is read from, set aside with no text.
-    const sent = Date.now();
+    // A queue: a message done, sent with no delay of its own, which the
+    // queue's would hold it back; one tried again after the three seconds
+    // its handler named; one set aside, whose letter the dead-letter queue
+    // takes; one held back two seconds before it is first delivered; and
+    // one of bytes, which no message is read from, set aside with no text.
     for (const word of ["done", "again", "never", "later"]) {
       answer = await ask(`/queue/${word}`, { method: "POST" });
       check(`the message ${word} is sent`, answer.status === 202);
@@ -268,14 +335,26 @@ try {
     await producer.send(new Uint8Array([1, 2, 3]), { contentType: "bytes" });
     const all = "again:2,dead:never,dead:unread,done:1,later:1";
     let queued = "";
-    let later;
     for (let tries = 0; tries < 60 && queued !== all; tries += 1) {
       await sleep(250);
       queued = await (await ask("/queued")).text();
-      if (later === undefined && queued.includes("later:1")) later = Date.now() - sent;
     }
     check(`the messages are done, tried again and set aside, not ${JSON.stringify(queued)}`, queued === all);
-    check(`the message held back is delivered two seconds on at least, not ${later} ms`, later >= 2000);
+    // What the glue asked of the queue, word by word: the delay each
+    // message was sent with, and the options of the first retry of the one
+    // its handler tried again.
+    const sentOf = (word) => watchedOf("send").filter(({ body }) => body.includes(`"${word}"`));
+    const retriedOf = (word) => watchedOf("retry").filter(({ body }) => body.includes(`"${word}"`));
+    await eventually(() => ["done", "later"].every((word) => sentOf(word).length > 0) && retriedOf("again").length > 0);
+    const delays = (word) => JSON.stringify(sentOf(word).map(({ delaySeconds }) => delaySeconds));
+    check(`the message with no delay is sent with none, not ${delays("done")}`, delays("done") === '["none"]');
+    check(`the message held back is sent with its two seconds, not ${delays("later")}`, delays("later") === "[2]");
+    const retried = retriedOf("again")[0];
+    const retriedWith = JSON.stringify([retried?.attempts, retried?.options]);
+    check(
+      `the message tried again is retried at its first try after the three seconds named, not ${retriedWith}`,
+      retriedWith === JSON.stringify([1, { delaySeconds: 3 }]),
+    );
 
     // A workflow: an order whose charge is busy at its first try and done at
     // its second, a second later, and which cools off three seconds before it
@@ -372,6 +451,16 @@ try {
     answer = await ask("/rooms/lobby/socket");
     check("a socket asked for without its upgrade is refused 426", answer.status === 426);
     await answer.arrayBuffer();
+    check(
+      "the host says at the console's error that a socket was asked for without its upgrade",
+      await eventually(() =>
+        logged.some(
+          ({ level, message }) =>
+            level === "error" &&
+            message.includes("lunarlight-moth-workers: a WebSocket was opened for a request that asks for no upgrade"),
+        ),
+      ),
+    );
     answer = await ask("/rooms/lobby/socket", { headers: { Upgrade: "websocket", Origin: "https://evil.example" } });
     check(`a socket the object holds, opened from a page of another site, is refused 403, not ${answer.status}`, answer.status === 403);
     await answer.arrayBuffer();
@@ -401,6 +490,25 @@ try {
       check("a socket's text reaches the sockets of its room", (await within(echoed)) === "hi");
       const event = await within(events.read());
       check("a socket's text reaches the streams of its room", new TextDecoder().decode(event?.value) === "data: hi\n\n");
+      // A frame of three bytes, what a close with a code no endpoint sends
+      // says, and a close of the object's own, each to its socket alone.
+      const binary = new Promise((resolve) => socket.addEventListener("message", (event) => resolve(event.data), { once: true }));
+      socket.send("bytes");
+      const three = await within(binary);
+      check(`a socket is sent bytes, not ${three}`, three instanceof ArrayBuffer && [...new Uint8Array(three)].join() === "1,2,3");
+      const unsent = await shows("unsent");
+      check(`a close with a code no endpoint sends is unsent, and says why, not ${unsent}`, /^unsent the connection took nothing: \S/.test(unsent ?? ""));
+      const other = (await ask("/rooms/lobby/socket", { headers: { Upgrade: "websocket" } })).webSocket;
+      check("a second socket is opened", other);
+      if (other) {
+        other.accept();
+        const shut = new Promise((resolve) => other.addEventListener("close", (event) => resolve(`${event.code} ${event.reason}`), { once: true }));
+        other.send("close");
+        const closed = await within(shut);
+        check(`the object closes a socket, not ${closed}`, closed === "4000 bye");
+        const told = await within(events.read());
+        check(`a socket's close reaches the streams of its room, not ${told?.value}`, new TextDecoder().decode(told?.value) === "data: closed 4000 bye\n\n");
+      }
       socket.send("end");
       const ended = await within(events.read());
       check("a stream the object lets go of ends", ended?.done === true);

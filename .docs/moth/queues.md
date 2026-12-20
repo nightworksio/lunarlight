@@ -77,7 +77,7 @@ move |received: Received<Word>| {
         match word.as_str() {
             "never" => return Err(Failure::never("gone")),
             "again" if attempt == 1 => {
-                return Err(Failure::after("busy", Duration::from_secs(1)));
+                return Err(Failure::after("busy", Duration::from_secs(3)));
             }
             _ => {}
         }
