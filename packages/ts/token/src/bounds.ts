@@ -68,3 +68,27 @@ export const FEWEST_DIGITS = 6;
 
 /** The most digits a one-time code has: every one of them is drawn from eight random bytes. */
 export const MOST_DIGITS = 10;
+
+/** The seconds of a step: a code changes every half minute, as every authenticator app counts. */
+export const TOTP_STEP = 30;
+
+/**
+ * The steps either side of now whose code also holds: a clock a little off, or a code typed as it
+ * changed, still holds, and a code holds for at most a minute and a half.
+ */
+export const TOTP_WINDOW = 1;
+
+/** The digits of a code unless the caller asks for more: what every authenticator app shows. */
+export const TOTP_DIGITS = 6;
+
+/** The most digits a TOTP code has: RFC 6238 prints its codes in eight. */
+export const TOTP_MOST_DIGITS = 8;
+
+/** The bytes of a drawn secret: 160 bits, as RFC 4226 recommends. */
+export const TOTP_SECRET_BYTES = 20;
+
+/** The fewest bytes of a secret: RFC 4226 asks for 128 bits at least. */
+export const TOTP_FEWEST_SECRET_BYTES = 16;
+
+/** The most bytes of a secret: an HMAC-SHA-1 key's block, past which a key is only hashed first. */
+export const TOTP_MOST_SECRET_BYTES = 64;

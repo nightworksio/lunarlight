@@ -12,6 +12,7 @@ import {
     Signing,
     Token,
     TokenError,
+    Totp,
     requireWasm,
     useWasm,
 } from '../src/index.ts';
@@ -27,6 +28,9 @@ test('a module that is refused where one is required is thrown at, and so is eve
     ).rejects.toThrow('the module is required for token');
     expect(() => Token.random()).toThrow(ModuleRequired);
     await expect(Codes.of(KEY).mint('sign-in', 'ada')).rejects.toThrow(ModuleRequired);
+    const totp = Totp.fromBase32('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+    await expect(totp.check(NOW, '123456')).rejects.toThrow(ModuleRequired);
+    await expect(totp.code(1)).rejects.toThrow(ModuleRequired);
 });
 
 test('a module that is taken answers every call', async () => {
@@ -38,6 +42,9 @@ test('a module that is taken answers every call', async () => {
         .read(NOW, minted.token.expose(), { purpose: 'invite' });
     expect(claims.hash().equals(minted.hash)).toBe(true);
     expect(module.asked).toHaveLength(2);
+    const totp = Totp.fromBase32('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ').digits(8);
+    expect(await totp.check(new StoppedClock(new Date(59_000)), '94287082')).toBe(1);
+    expect(module.asked).toHaveLength(3);
 });
 
 test('the requirement stays where no module is given after', async () => {

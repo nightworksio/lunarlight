@@ -33,6 +33,8 @@ function throwing(thrown: unknown) {
         codeMint: fails,
         codeKept: fails,
         codeHolds: fails,
+        totpCode: fails,
+        totpCheck: fails,
     };
 }
 

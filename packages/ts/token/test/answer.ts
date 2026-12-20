@@ -5,7 +5,7 @@ import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Jwk } from '@nightworksio/lunarlight-crypto';
 
 import { type Fields, drawing, fields, list, optional, text } from '../../tools/vectors.ts';
-import { Codes, Hash, KeptCode, Keys, Signing, Token } from '../src/index.ts';
+import { Codes, Hash, KeptCode, Keys, Signing, Token, Totp } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export async function answer(input: Fields): Promise<unknown> {
@@ -24,6 +24,12 @@ export async function answer(input: Fields): Promise<unknown> {
             return mintCode(rest);
         case 'code/holds':
             return holdsCode(rest);
+        case 'totp/code':
+            return totpCode(rest);
+        case 'totp/check':
+            return totpCheck(rest);
+        case 'totp/base32':
+            return totpBase32(rest);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -154,6 +160,48 @@ async function holdsCode(input: Fields): Promise<unknown> {
     const codes = codesOf(key, digits);
     const read = KeptCode.read(text(kept));
     return codes.holds(read, text(purpose), text(subject), text(presented));
+}
+
+/** The TOTP secret `secret` writes in base32, of `digits` digits where it names them. */
+function totpOf(secret: unknown, digits: unknown): Totp {
+    const totp = Totp.fromBase32(text(secret));
+    return digits === undefined ? totp : totp.digits(whole(digits));
+}
+
+async function totpCode(input: Fields): Promise<unknown> {
+    const { secret, digits, step } = fields(input, ['secret', 'digits', 'step']);
+    return (await totpOf(secret, digits).code(whole(step))).expose();
+}
+
+async function totpCheck(input: Fields): Promise<unknown> {
+    const { secret, digits, now, presented, after } = fields(input, [
+        'secret',
+        'digits',
+        'now',
+        'presented',
+        'after',
+    ]);
+    const held = await totpOf(secret, digits).check(
+        clock(now),
+        text(presented),
+        after === undefined ? undefined : whole(after),
+    );
+    return held ?? null;
+}
+
+async function totpBase32(input: Fields): Promise<unknown> {
+    const { secret } = fields(input, ['secret']);
+    const totp = totpOf(secret, undefined);
+    const written = totp.base32().expose();
+    const again = Totp.fromBase32(written);
+    if (again.base32().expose() !== written) {
+        throw new TypeError('a secret does not read back as it is written');
+    }
+    // The code of a step reaches the module, where one is handed, as the reading's own answer.
+    if ((await again.code(1)).expose() !== (await totp.code(1)).expose()) {
+        throw new TypeError('a secret read again works out another code');
+    }
+    return written;
 }
 
 function clock(now: unknown): StoppedClock {

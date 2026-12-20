@@ -1,4 +1,4 @@
-// Tokens and one-time codes, which the wasm module mints and reads where it was given one that
+// Tokens, one-time codes and TOTP codes, which the wasm module mints and reads where it was given one that
 // matches this package, and the package's own code otherwise. The two answer the same.
 //
 // Every key, token and code crosses beside the request as a secret, named in its JSON by its place,
@@ -9,6 +9,7 @@
 
 import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
+import type { Secret } from '@nightworksio/lunarlight-secret';
 import { type PrivateKey, PublicKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
 import { handoff, through, translated } from '@nightworksio/lunarlight-handoff';
 
@@ -41,6 +42,8 @@ export interface Module {
     readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Answer;
     readonly codeKept: (request: string, secrets: string[]) => Answer;
     readonly codeHolds: (request: string, secrets: string[]) => Answer;
+    readonly totpCode: (request: string, secrets: string[]) => Answer;
+    readonly totpCheck: (request: string, secrets: string[]) => Answer;
 }
 
 const taken = handoff<Module>('token', VERSION, [
@@ -50,6 +53,8 @@ const taken = handoff<Module>('token', VERSION, [
     'codeMint',
     'codeKept',
     'codeHolds',
+    'totpCode',
+    'totpCheck',
 ]);
 
 /**
@@ -310,4 +315,47 @@ export function codeHolds(
         presented: lent(presented, secrets),
     };
     return asking(() => asked.codeHolds(JSON.stringify(request), secrets));
+}
+
+/** The request of a TOTP secret of `digits` digits, the secret lent as its base32. */
+function totping(secret: Secret, digits: number, secrets: string[]): Record<string, unknown> {
+    return { secret: lent(secret.expose(), secrets), digits };
+}
+
+/** The TOTP code of `step`, through the module, as `Totp.code` says. @internal */
+export function totpCoded(
+    asked: Module,
+    secret: Secret,
+    digits: number,
+    step: number,
+): Promise<string> {
+    const secrets: string[] = [];
+    // A step no number of steps is, is handed as what the module refuses as no request.
+    const request = {
+        ...totping(secret, digits, secrets),
+        step: Number.isSafeInteger(step) && step >= 0 ? step : -1,
+    };
+    return asking(() => asked.totpCode(JSON.stringify(request), secrets));
+}
+
+/** The step a presented TOTP code holds at, through the module, as `Totp.check` says. @internal */
+export async function totpChecked(
+    asked: Module,
+    secret: Secret,
+    digits: number,
+    clock: Clock,
+    presented: string,
+    after: number | undefined,
+): Promise<number | undefined> {
+    const secrets: string[] = [];
+    const request = {
+        ...totping(secret, digits, secrets),
+        now: millis(clock),
+        presented: lent(presented, secrets),
+        after,
+    };
+    const held = await asking<number | null>(() =>
+        asked.totpCheck(JSON.stringify(request), secrets),
+    );
+    return held ?? undefined;
 }

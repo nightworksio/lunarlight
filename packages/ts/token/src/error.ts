@@ -9,6 +9,10 @@ import {
     MOST_LIFE,
     MOST_NAME_BYTES,
     MOST_SUBJECT_BYTES,
+    TOTP_DIGITS,
+    TOTP_FEWEST_SECRET_BYTES,
+    TOTP_MOST_DIGITS,
+    TOTP_MOST_SECRET_BYTES,
 } from './bounds.ts';
 
 /**
@@ -36,6 +40,7 @@ export type Kind =
     | 'bad_digits'
     | 'bad_code'
     | 'bad_kept'
+    | 'bad_secret'
     | 'crypto'
     | 'unrandom';
 
@@ -57,9 +62,10 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_subject: `the subject is empty, or longer than ${MOST_SUBJECT_BYTES} bytes`,
     bad_time: 'the clock reads a time no token is written at',
     bad_hash: 'a kept hash is not `sha256:` and 64 lowercase hex digits',
-    bad_digits: `a code has ${FEWEST_DIGITS} to ${MOST_DIGITS} digits`,
+    bad_digits: `a code has ${FEWEST_DIGITS} to ${MOST_DIGITS} digits, and a TOTP code ${TOTP_DIGITS} to ${TOTP_MOST_DIGITS}`,
     bad_code: 'the code is not as many ASCII digits as the codes have',
     bad_kept: 'a kept code is not `hmac-sha256:` and 64 lowercase hex digits',
+    bad_secret: `a TOTP secret is not base32 of ${TOTP_FEWEST_SECRET_BYTES} to ${TOTP_MOST_SECRET_BYTES} bytes`,
     crypto: 'the key could not sign or check the token',
     unrandom: 'no random bytes could be drawn',
 };
@@ -141,7 +147,13 @@ function explained(kind: Kind): readonly [string, string, string] {
             return [
                 'A one-time code is not written as one.',
                 UNMADE,
-                'Give codes 6 to 10 digits, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.',
+                'Give codes 6 to 10 digits, and TOTP codes 6 to 8, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.',
+            ];
+        case 'bad_secret':
+            return [
+                'A TOTP secret is not written as one.',
+                UNMADE,
+                'Give the secret as the base32 an authenticator app shows, of 16 to 64 bytes; draw a new one as 20 random bytes.',
             ];
         case 'crypto':
             return [

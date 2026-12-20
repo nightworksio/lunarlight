@@ -17,6 +17,9 @@
  *   {@link KeptCode}, the HMAC of its purpose, its subject and its digits, which
  *   {@link Codes.holds} checks a presented code against in constant time. The caller counts the
  *   tries.
+ * - {@link Totp} is TOTP (RFC 6238), the code an authenticator app shows: a secret drawn as
+ *   `TOTP_SECRET_BYTES` bytes and shown in base32, whose {@link Totp.check} answers the step a code
+ *   of `TOTP_DIGITS` digits holds at, so the caller takes each code once.
  */
 
 export {
@@ -36,6 +39,13 @@ export {
     NONCE_BYTES,
     RANDOM_BYTES,
     TOKEN_VERSION,
+    TOTP_DIGITS,
+    TOTP_FEWEST_SECRET_BYTES,
+    TOTP_MOST_DIGITS,
+    TOTP_MOST_SECRET_BYTES,
+    TOTP_SECRET_BYTES,
+    TOTP_STEP,
+    TOTP_WINDOW,
     VERSION_PREFIX,
 } from './bounds.ts';
 export {
@@ -56,3 +66,4 @@ export { Hash } from './hash.ts';
 export { Claims, type Expect, Keys, type Spend } from './keys.ts';
 export { type Mint, type Minted, Signing } from './signing.ts';
 export { Token } from './token.ts';
+export { Totp } from './totp.ts';

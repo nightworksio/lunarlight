@@ -1,0 +1,231 @@
+// TOTP (RFC 6238): the six digits an authenticator app shows, worked out from a secret the app and
+// the application share and the time.
+
+import { type Bytes, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import type { Clock } from '@nightworksio/lunarlight-clock';
+import { SharedKey } from '@nightworksio/lunarlight-crypto';
+import { hmac } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { Secret, SecretBytes, inspectedAs, same } from '@nightworksio/lunarlight-secret';
+
+import {
+    TOTP_DIGITS,
+    TOTP_FEWEST_SECRET_BYTES,
+    TOTP_MOST_DIGITS,
+    TOTP_MOST_SECRET_BYTES,
+    TOTP_SECRET_BYTES,
+    TOTP_STEP,
+    TOTP_WINDOW,
+} from './bounds.ts';
+import { Code } from './code.ts';
+import { TokenError } from './error.ts';
+import { drawn } from './token.ts';
+import { handed, totpChecked, totpCoded } from './wasm.ts';
+
+/** The base32 alphabet of RFC 4648. */
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+/**
+ * A secret shared with an authenticator app, and the digits of its codes.
+ *
+ * The secret never prints, and leaves only through `base32`, where the application shows it once.
+ * A code carries no count and no record of its use: `check` answers the step a code holds at, and
+ * the caller keeps the last step it took for the person and hands it back as `after`, so a code is
+ * taken once, and counts the wrong tries.
+ */
+export class Totp {
+    readonly #secret: SharedKey;
+    readonly #digits: number;
+
+    private constructor(secret: SharedKey, digits: number) {
+        this.#secret = secret;
+        this.#digits = digits;
+    }
+
+    /**
+     * The codes of the bytes `secret` holds, of `TOTP_DIGITS` digits; refused as `bad_secret` where
+     * they are fewer than `TOTP_FEWEST_SECRET_BYTES` or more than `TOTP_MOST_SECRET_BYTES`.
+     */
+    static of(secret: SecretBytes): Totp {
+        const length = secret.expose().length;
+        if (length < TOTP_FEWEST_SECRET_BYTES || length > TOTP_MOST_SECRET_BYTES) {
+            throw new TokenError('bad_secret');
+        }
+        return new Totp(SharedKey.of(secret), TOTP_DIGITS);
+    }
+
+    /**
+     * A new secret of `TOTP_SECRET_BYTES` bytes drawn from `random`, the host's own where none is
+     * given; refused as `unrandom` where it had none to give.
+     */
+    static draw(random?: Random): Totp {
+        return Totp.of(new SecretBytes(drawn(random, TOTP_SECRET_BYTES), 'TOTP_SECRET'));
+    }
+
+    /**
+     * The secret `text` writes in base32 (RFC 4648), as an app's setup shows it or a person types
+     * it: letters in either case, spaces anywhere, and `=` only at its end. Refused as `bad_secret`
+     * where it is not base32, its last letter carries bits past the last byte, or it is not a
+     * secret of 16 to 64 bytes.
+     */
+    static fromBase32(text: string): Totp {
+        const bytes = unbase32(text);
+        if (bytes === undefined) {
+            throw new TokenError('bad_secret');
+        }
+        return Totp.of(new SecretBytes(bytes, 'TOTP_SECRET'));
+    }
+
+    /**
+     * The step `at` falls in: its whole seconds since 1970 divided by `TOTP_STEP`. Refused as
+     * `bad_time` before 1970, or where `at` is no time.
+     */
+    static stepOf(at: Date): number {
+        const step = stepAt(at.getTime());
+        if (step === undefined) {
+            throw new TokenError('bad_time');
+        }
+        return step;
+    }
+
+    /** The same secret, its codes of `digits` digits; refused as `bad_digits` outside 6 to 8. */
+    digits(digits: number): Totp {
+        if (!(Number.isInteger(digits) && digits >= TOTP_DIGITS && digits <= TOTP_MOST_DIGITS)) {
+            throw new TokenError('bad_digits');
+        }
+        return new Totp(this.#secret, digits);
+    }
+
+    /** How many digits a code has. */
+    length(): number {
+        return this.#digits;
+    }
+
+    /**
+     * The secret in base32, upper case and without padding: what the application shows once, and
+     * writes into the `otpauth://` address of a QR code. A `Secret`: it prints as its redaction.
+     */
+    base32(): Secret {
+        const bytes = this.#secret.exposeBytes();
+        try {
+            return new Secret(base32(bytes));
+        } finally {
+            bytes.fill(0);
+        }
+    }
+
+    /**
+     * The code of `step`: the HMAC-SHA-1 of the step's eight big-endian bytes under the secret,
+     * truncated as RFC 4226 says, written in decimal with its leading zeros.
+     */
+    async code(step: number): Promise<Code> {
+        const module = handed();
+        if (module !== undefined) {
+            return new Code(await totpCoded(module, this.base32(), this.#digits, step));
+        }
+        return new Code(await this.#workedOut(step));
+    }
+
+    /**
+     * The step `presented` holds at against `clock`: the latest of the step now and the
+     * `TOTP_WINDOW` either side whose code it is, past `after`, or nothing.
+     *
+     * `after` is the last step the caller took for this secret, so a code is taken once: one at or
+     * before it holds nothing, though it is the code shown. Each code of the window is compared in
+     * constant time. A presented code that is not as many ASCII digits as the codes have holds
+     * nothing and is no error: it is what a person typed.
+     */
+    async check(clock: Clock, presented: string, after?: number): Promise<number | undefined> {
+        const module = handed();
+        if (module !== undefined) {
+            return totpChecked(module, this.base32(), this.#digits, clock, presented, after);
+        }
+        const now = stepAt(clock.now().getTime());
+        if (now === undefined) {
+            return undefined;
+        }
+        const fits = presented.length === this.#digits && /^[0-9]*$/u.test(presented);
+        const typed = utf8(presented);
+        let held: number | undefined;
+        for (let step = Math.max(0, now - TOTP_WINDOW); step <= now + TOTP_WINDOW; step++) {
+            const code = utf8(await this.#workedOut(step));
+            if (same(code, typed) && fits && (after === undefined || step > after)) {
+                held = step;
+            }
+        }
+        return held;
+    }
+
+    /** How many digits, never the secret. */
+    toJSON(): { digits: number } {
+        return { digits: this.#digits };
+    }
+
+    async #workedOut(step: number): Promise<string> {
+        const counter = new Uint8Array(8);
+        new DataView(counter.buffer).setBigUint64(0, BigInt(step));
+        const tag = await hmac(this.#secret, 'SHA-1', counter);
+        // The low four bits of the last byte say where the four bytes read start.
+        const offset = (tag.at(-1) ?? 0) & 0x0f;
+        const number = new DataView(tag.buffer, tag.byteOffset).getUint32(offset) & 0x7fff_ffff;
+        tag.fill(0);
+        return String(number % 10 ** this.#digits).padStart(this.#digits, '0');
+    }
+}
+
+inspectedAs(Totp, 'Totp', (totp) => totp.toJSON());
+
+/** The step of the moment `millis` since 1970, or nothing before 1970 or where it is no time. */
+function stepAt(millis: number): number | undefined {
+    // A second is read as the crate reads one: its milliseconds cut toward zero.
+    const seconds = Math.trunc(millis / 1000);
+    if (!(seconds >= 0)) {
+        return undefined;
+    }
+    return Math.floor(seconds / TOTP_STEP) + 0;
+}
+
+/** `bytes` in base32, upper case and without padding. */
+function base32(bytes: Bytes): string {
+    let written = '';
+    let buffer = 0;
+    let bits = 0;
+    for (const byte of bytes) {
+        buffer = ((buffer << 8) | byte) & 0xffff;
+        bits += 8;
+        while (bits >= 5) {
+            bits -= 5;
+            written += ALPHABET.charAt((buffer >> bits) & 0x1f);
+        }
+        buffer &= (1 << bits) - 1;
+    }
+    if (bits > 0) {
+        written += ALPHABET.charAt((buffer << (5 - bits)) & 0x1f);
+    }
+    return written;
+}
+
+/** The bytes `text` writes in base32, or nothing where it is no base32 of whole bytes. */
+function unbase32(text: string): Uint8Array<ArrayBuffer> | undefined {
+    const letters = text.replaceAll(' ', '').replace(/=+$/u, '');
+    const bytes: number[] = [];
+    let buffer = 0;
+    let bits = 0;
+    for (const letter of letters) {
+        // Only ASCII letters are read in either case: no other character has a capital among them.
+        const value = /^[a-z]$/u.test(letter)
+            ? ALPHABET.indexOf(letter.toUpperCase())
+            : ALPHABET.indexOf(letter);
+        if (value < 0) {
+            return undefined;
+        }
+        buffer = (buffer << 5) | value;
+        bits += 5;
+        if (bits >= 8) {
+            bits -= 8;
+            bytes.push((buffer >> bits) & 0xff);
+            buffer &= (1 << bits) - 1;
+        }
+    }
+    // A last letter of whole bytes carries at most four bits past them, each of them zero.
+    return bits < 5 && buffer === 0 ? Uint8Array.from(bytes) : undefined;
+}

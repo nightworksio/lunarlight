@@ -238,7 +238,7 @@ test('each kind explains what happened, what it means and what to do, as the cra
     const coded = [
         'A one-time code is not written as one.',
         unmade,
-        'Give codes 6 to 10 digits, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.',
+        'Give codes 6 to 10 digits, and TOTP codes 6 to 8, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.',
     ];
     const explained: Readonly<Record<string, readonly string[]>> = {
         malformed: notMade,
@@ -276,6 +276,11 @@ test('each kind explains what happened, what it means and what to do, as the cra
         bad_digits: coded,
         bad_code: coded,
         bad_kept: coded,
+        bad_secret: [
+            'A TOTP secret is not written as one.',
+            unmade,
+            'Give the secret as the base32 an authenticator app shows, of 16 to 64 bytes; draw a new one as 20 random bytes.',
+        ],
         crypto: [
             'The key could not sign or check a token here.',
             unmade,

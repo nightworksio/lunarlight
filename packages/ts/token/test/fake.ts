@@ -23,6 +23,8 @@ export interface Fake {
     readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Promise<string>;
     readonly codeKept: (request: string, secrets: string[]) => Promise<string>;
     readonly codeHolds: (request: string, secrets: string[]) => Promise<string>;
+    readonly totpCode: (request: string, secrets: string[]) => Promise<string>;
+    readonly totpCheck: (request: string, secrets: string[]) => Promise<string>;
     readonly asked: unknown[];
 }
 
@@ -44,6 +46,20 @@ interface Coding {
     readonly code?: Place;
     readonly kept?: string;
     readonly presented?: Place;
+}
+
+interface Totping {
+    readonly secret: Place;
+    readonly digits: number;
+    readonly step?: number;
+    readonly now?: number;
+    readonly presented?: Place;
+    readonly after?: number;
+}
+
+/** The TOTP secret `totping` names among `secrets`. */
+function totp(totping: Totping, secrets: readonly string[]) {
+    return own.Totp.fromBase32(secrets[totping.secret.secret] ?? '').digits(totping.digits);
 }
 
 /** The random bytes the module draws from: `drawn`, in order, while it holds enough. */
@@ -205,6 +221,28 @@ export function fake(version: string = VERSION): Fake {
                     coding.subject,
                     secrets[coding.presented?.secret ?? 0] ?? '',
                 );
+            }),
+        totpCode: (request, secrets) =>
+            answering(async () => {
+                const totping = JSON.parse(request) as Totping;
+                asked.push(totping);
+                if (totping.step === undefined || totping.step < 0) {
+                    throw Object.assign(new Error('the request names no step'), {
+                        kind: 'request',
+                    });
+                }
+                return (await totp(totping, secrets).code(totping.step)).expose();
+            }),
+        totpCheck: (request, secrets) =>
+            answering(async () => {
+                const totping = JSON.parse(request) as Totping;
+                asked.push(totping);
+                const held = await totp(totping, secrets).check(
+                    new StoppedClock(new Date(totping.now ?? 0)),
+                    secrets[totping.presented?.secret ?? 0] ?? '',
+                    totping.after,
+                );
+                return held ?? null;
             }),
     };
 }

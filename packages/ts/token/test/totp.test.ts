@@ -1,0 +1,106 @@
+// TOTP as the crate works it out: RFC 6238's codes, the window, a code taken once, base32 in
+// either spelling, and a secret that never prints.
+import { inspect } from 'node:util';
+
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { SecretBytes } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import { TOTP_DIGITS, TOTP_SECRET_BYTES, TokenError, Totp } from '../src/index.ts';
+
+/** RFC 6238's secret for SHA-1, the ASCII of "12345678901234567890", in base32. */
+const RFC = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+
+const at = (second: number) => new StoppedClock(new Date(second * 1000));
+
+test('the codes are RFC 6238’s, and six digits are the last six of eight', async () => {
+    const eight = Totp.fromBase32(RFC).digits(8);
+    const six = Totp.fromBase32(RFC);
+    for (const [second, code] of [
+        [59, '94287082'],
+        [1_111_111_109, '07081804'],
+        [1_111_111_111, '14050471'],
+        [1_234_567_890, '89005924'],
+        [2_000_000_000, '69279037'],
+        [20_000_000_000, '65353130'],
+    ] as const) {
+        const step = Totp.stepOf(new Date(second * 1000));
+        expect((await eight.code(step)).expose()).toBe(code);
+        expect((await six.code(step)).expose()).toBe(code.slice(2));
+        expect(await eight.check(at(second), code)).toBe(step);
+    }
+});
+
+test('a code holds a step either side, once, and nothing else holds', async () => {
+    const totp = Totp.fromBase32(RFC);
+    const now = 1_800_000_000 / 30;
+    for (const [step, holds] of [
+        [now - 2, false],
+        [now - 1, true],
+        [now, true],
+        [now + 1, true],
+        [now + 2, false],
+    ] as const) {
+        const code = (await totp.code(step)).expose();
+        expect(await totp.check(at(1_800_000_000), code, undefined)).toBe(holds ? step : undefined);
+    }
+    const code = (await totp.code(now)).expose();
+    expect(await totp.check(at(1_800_000_000), code, now)).toBeUndefined();
+    expect(await totp.check(at(1_800_000_000), code, now - 1)).toBe(now);
+    for (const typed of ['', code.slice(1), `${code}0`, ` ${code.slice(1)}`, '１２３４５６']) {
+        expect(await totp.check(at(1_800_000_000), typed)).toBeUndefined();
+    }
+    expect(await totp.check(at(-60), code)).toBeUndefined();
+    expect(await totp.check(new StoppedClock(new Date(Number.NaN)), code)).toBeUndefined();
+});
+
+test('a secret is read in either spelling and written in one', () => {
+    for (const typed of [RFC.toLowerCase(), `${RFC}====`, RFC.replace(/(.{4})/gu, '$1 ')]) {
+        expect(Totp.fromBase32(typed).base32().expose()).toBe(RFC);
+    }
+    for (const bad of [
+        '',
+        `${RFC.slice(0, -1)}1`,
+        `${RFC}G`,
+        '7'.repeat(26),
+        `${RFC.slice(0, 16)}=${RFC.slice(16)}`,
+        `${RFC.slice(0, -1)}é`,
+    ]) {
+        expect(() => Totp.fromBase32(bad)).toThrow(new TokenError('bad_secret'));
+    }
+    expect(() => Totp.of(new SecretBytes(new Uint8Array(15)))).toThrow(
+        new TokenError('bad_secret'),
+    );
+    expect(() => Totp.of(new SecretBytes(new Uint8Array(65)))).toThrow(
+        new TokenError('bad_secret'),
+    );
+    expect(
+        Totp.of(new SecretBytes(new Uint8Array(16).fill(0xff)))
+            .base32()
+            .expose(),
+    ).toBe('77777777777777777777777774');
+});
+
+test('a drawn secret is twenty bytes, and digits are six to eight', () => {
+    const totp = Totp.draw((bytes) => bytes.fill(9));
+    expect(totp.base32().expose()).toHaveLength(Math.ceil((TOTP_SECRET_BYTES * 8) / 5));
+    expect(totp.length()).toBe(TOTP_DIGITS);
+    expect(() =>
+        Totp.draw(() => {
+            throw new Error('none');
+        }),
+    ).toThrow(expect.objectContaining({ kind: 'unrandom' }));
+    for (const digits of [5, 9, 6.5]) {
+        expect(() => totp.digits(digits)).toThrow(new TokenError('bad_digits'));
+    }
+    expect(() => Totp.stepOf(new Date(-1000))).toThrow(new TokenError('bad_time'));
+    expect(Totp.stepOf(new Date(-500))).toBe(0);
+});
+
+test('nothing prints the secret', async () => {
+    const totp = Totp.fromBase32(RFC).digits(8);
+    expect(JSON.stringify(totp)).toBe('{"digits":8}');
+    expect(inspect(totp)).not.toContain('GEZD');
+    expect(String(totp.base32())).not.toContain('GEZD');
+    expect(JSON.stringify(await totp.code(1))).not.toContain('9428');
+});

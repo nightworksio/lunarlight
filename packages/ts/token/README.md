@@ -87,6 +87,27 @@ const holds = await codes.holds(KeptCode.read(stored), 'sign-in', 'ada@example.t
   code is only checked against a record the caller looked up, which holds
   its use and its tries too, so its time is kept there as well.
 
+TOTP (RFC 6238) is the second factor an authenticator app shows:
+
+```ts
+import { Totp } from '@nightworksio/lunarlight-token';
+
+const totp = Totp.draw(); // 20 random bytes
+show(totp.base32().expose()); // once, as text and in an otpauth:// QR code; keep it sealed
+
+const step = await Totp.fromBase32(kept).check(systemClock, typed, lastStep);
+if (step !== undefined) saveLastStep(step); // a code at or before it holds nothing again
+```
+
+- A code is the HMAC-SHA-1 under the secret of the 30-second step since
+  1970, truncated as RFC 4226 says to 6 digits, or up to 8 with
+  `digits(n)`. `check` holds a code of the step now or one either side,
+  and answers the latest step it holds at, past `after`: the caller keeps
+  that step, so each code is taken once, and counts the wrong tries.
+- The secret is 16 to 64 bytes, drawn as 20, read and written in base32:
+  in capitals without padding, and read in either case with spaces and a
+  trailing `=`. It never prints, and leaves through `base32().expose()`.
+
 The Rust crate, built as `@nightworksio/lunarlight-wasm` with `token`, is the
 engine wherever it can be loaded. Hand it over once, started:
 
