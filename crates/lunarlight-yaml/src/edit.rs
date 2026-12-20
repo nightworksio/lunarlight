@@ -206,7 +206,8 @@ struct Target {
     /// The column of what holds it, which a block's indentation indicator
     /// counts from: a block mapping's keys, or the `-` of a block
     /// sequence's item where the `-` is on the scalar's line. None where
-    /// neither is.
+    /// neither is. Only a literal block reads it, which no flow collection
+    /// holds, so what a flow collection's says is never read.
     holder: Option<usize>,
 }
 
@@ -313,8 +314,8 @@ impl Walker<'_, '_> {
                 let member = self.open.last().is_some_and(|frame| frame.mapping);
                 let holder = match self.open.last() {
                     Some(frame) if frame.mapping => frame.column,
-                    Some(frame) if !frame.flow => dash(self.text, start),
-                    _ => None,
+                    Some(_) => dash(self.text, start),
+                    None => None,
                 };
                 let text = said.into_owned();
                 let target = Target {
