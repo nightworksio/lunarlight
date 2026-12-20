@@ -34,10 +34,10 @@ pub trait Connections: 'static {
     /// any request.
     fn opening(&self, head: &Parts) -> Opened;
 
-    /// Whether the request `head` may open the connection that
-    /// [`Connections::opening`] says it opens, a socket or a stream alike,
-    /// once the application's guards and admissions let it past: who
-    /// opened it is beside it in its extensions, as a bearer token or a
+    /// Whether the request whose head it is handed may open the
+    /// connection that [`Connections::opening`] says it opens, a socket or
+    /// a stream alike, once the application's guards and admissions let it
+    /// past: who opened it is beside it in its extensions, as a bearer token or a
     /// session an admission found, and a connection open to anyone
     /// answers `Ok`, as it is unless the application says. It is asked of
     /// every connection the object holds, so a room a socket may not open
@@ -47,8 +47,7 @@ pub trait Connections: 'static {
     ///
     /// The refusal the request is answered with in the connection's place,
     /// through the application's pipeline, as a refusal of a route's is.
-    fn admits(&self, head: &Parts) -> Result<(), Refusal> {
-        let _ = head;
+    fn admits(&self, _head: &Parts) -> Result<(), Refusal> {
         Ok(())
     }
 
