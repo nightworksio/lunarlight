@@ -187,9 +187,12 @@ The Rust crate, built as `@nightworksio/lunarlight-wasm`, is the engine
 wherever it can be loaded. Hand it over once, started:
 
 ```ts
-import { useWasm } from '@nightworksio/lunarlight-webhook';
+import { requireWasm, useWasm } from '@nightworksio/lunarlight-webhook';
 
 await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
+
+// Or, where the package's own code must never answer in its place:
+await requireWasm(import('@nightworksio/lunarlight-wasm'));
 ```
 
 From then on `verify`, `verifyToken`, `checkIdToken`, `screenIdToken`,
@@ -220,6 +223,16 @@ the module did not make, such as one written out by hand or a token the
 package's own code checked, is accepted by the package's own code, which answers
 the same. An `until` that is no time is refused, as a `TypeError`, with or
 without the module.
+
+`requireWasm(module)`, or `useWasm(module, { required: true })`, requires the
+module from then on, for as long as the package is loaded, so the package's
+own code never answers in its place. It rejects with a `ModuleRequired` where
+the verifier is refused, and every later call that finds no verifier in use
+throws one. Checking an ID token and signing are required too; where the
+module leaves one out it is not refused for that, and the calls of that part
+throw a `ModuleRequired` instead of answering with the package's own code.
+Its `kind` is `module_required`, and its message says why no module is in
+use.
 
 A time is one the Rust crate's clock names, from the year -9999 to the year
 9999, with or without the module: a time a clock tells outside them, or one

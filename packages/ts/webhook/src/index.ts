@@ -67,6 +67,7 @@ export {
     release,
     screenIdToken,
     sign,
+    requireWasm,
     useWasm,
     verify,
     verifyBotFramework,
@@ -75,3 +76,4 @@ export {
     whyNotCheckingIdTokens,
     whyNotSigning,
 } from './wasm.ts';
+export { ModuleRequired } from '@nightworksio/lunarlight-handoff';

@@ -136,14 +136,43 @@ const handles = new WeakMap<Verified, Handle>();
  * verifier or of another version is refused, and the package's own code is used, which answers the
  * same: {@link whyNot} says which of those it was. The call made last decides, whichever settles
  * first, and one that is refused puts the package's own code back.
+ *
+ * With `required`, it is {@link requireWasm}.
  */
-export async function useWasm(given: unknown): Promise<boolean> {
+export async function useWasm(
+    given: unknown,
+    options?: { readonly required?: boolean },
+): Promise<boolean> {
+    if (options?.required === true) {
+        await requireWasm(given);
+        return true;
+    }
     const [verifies] = await Promise.all([
         taken.use(given),
         checking.use(given),
         signing.use(given),
     ]);
     return verifies;
+}
+
+/**
+ * Takes `given` as {@link useWasm} does, and from now on requires a module, so that the package's own
+ * code never answers in the module's place, for as long as the package is loaded, whatever is given
+ * after.
+ *
+ * It rejects with a `ModuleRequired` where the verifier is refused. The check of an ID token and the
+ * signer are required too, and a build may leave them out: where the module carries none, it is not
+ * refused for that, and {@link checkIdToken}, {@link screenIdToken} or {@link sign} throws a
+ * `ModuleRequired` when called, which {@link whyNotCheckingIdTokens} and {@link whyNotSigning} say
+ * beforehand.
+ */
+export async function requireWasm(given: unknown): Promise<void> {
+    await Promise.all([
+        taken.require(given),
+        // What a build may leave out throws where it is called, and not here.
+        checking.require(given).catch(() => undefined),
+        signing.require(given).catch(() => undefined),
+    ]);
 }
 
 /** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
