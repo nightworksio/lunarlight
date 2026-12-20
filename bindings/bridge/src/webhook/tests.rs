@@ -469,3 +469,18 @@ fn a_time_says_what_the_engine_says_of_it() {
     }
     assert_eq!(super::timing("soon").unwrap_err().kind, "request");
 }
+
+#[test]
+fn a_signature_is_checked_with_an_rsa_key_of_the_fewest_bits_a_token_is() {
+    // A modulus of 256 bytes whose first is 1 has 2041 bits, the fewest a
+    // token is checked with; one of 255 bytes has 2040 at most.
+    let modulus = |length: usize, first: u8| {
+        let mut modulus = vec![0xff; length];
+        modulus[0] = first;
+        modulus
+    };
+    let fewest = lunarlight_crypto::PublicKey::rsa(&modulus(256, 1), &[1, 0, 1]).unwrap();
+    assert!(verifier().takes(&fewest));
+    let fewer = lunarlight_crypto::PublicKey::rsa(&modulus(255, 0xff), &[1, 0, 1]).unwrap();
+    assert!(!verifier().takes(&fewer));
+}
