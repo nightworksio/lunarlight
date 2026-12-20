@@ -257,12 +257,10 @@ fn drives_tasks() -> bool {
 /// Whether the yield of [`drives_tasks`] was woken.
 struct Woken(AtomicBool);
 
+/// A wake by reference, which a yield asks for, is one by a clone, as
+/// [`Wake`] writes it.
 impl Wake for Woken {
     fn wake(self: Arc<Self>) {
-        self.wake_by_ref();
-    }
-
-    fn wake_by_ref(self: &Arc<Self>) {
         self.0.store(true, Ordering::SeqCst);
     }
 }
