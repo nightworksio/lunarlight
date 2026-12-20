@@ -310,6 +310,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld, and
     // known secrets taken out of a text, the longest first; its count is held to be one by `bytes`.
     secret: 3_000,
+    // A session's id drawn and the key it is kept under, the limits of its standing, and the check
+    // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `bytes`', and an
+    // origin's reading `http`'s.
+    session: 2_200,
     shown: 600,
     // A WebSocket's frames read and written as the Rust crate does, with UTF-8 checked as a text
     // arrives, where a handshake's URL leads, a dial and what a handshake cannot send; a header is
@@ -321,8 +325,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // wasm module.
     statement: 17_000,
     // The form of a token read and written as the Rust crate does, the ring of keys and the claims;
-    // its signatures are made and checked by `crypto-rustcrypto`, and SHA-256 is `bytes`'.
-    token: 3_800,
+    // its signatures are made and checked by `crypto-rustcrypto`, and SHA-256 is `bytes`'. Raised
+    // for one-time codes: their draw, the HMAC kept of each and the check of one presented.
+    token: 4_400,
     // W3C Trace Context read and written, a tracer, a meter and a logger with their queues and
     // limits, OTLP written in JSON and in protobuf with gRPC's framing, Prometheus' text, and each
     // attribute through the caller's redactor; the clock and the random bytes are `clock`'s and
