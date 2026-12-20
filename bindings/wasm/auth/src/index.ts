@@ -14,6 +14,8 @@ export * as bytes from "@nightworksio/lunarlight-bytes";
 export * as clock from "@nightworksio/lunarlight-clock";
 export * as crypto from "@nightworksio/lunarlight-crypto";
 export * as secret from "@nightworksio/lunarlight-secret";
+// The ports `crypto`'s `sign` and `verify` take, and a private key's public half (signing.ts).
+export * as signing from "./signing.ts";
 
 /** The engines of sign-in, each of which the module carries in a build with `auth`. */
 export const ENGINES: readonly string[] = [

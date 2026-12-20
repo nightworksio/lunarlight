@@ -26,6 +26,10 @@ const party = webauthn.RelyingParty.of({ id: 'example.org', name: 'Example', ori
   each whole, under its own name. Their READMEs say what each does.
   `bytes`, `clock`, `crypto` and `secret` are the packages the values they
   take are made of: random bytes, a clock, a key and a secret.
+  `signing` holds the ports `crypto`'s `sign` and `verify` take, and
+  `publicOf`, from `@nightworksio/lunarlight-crypto-rustcrypto`: with them
+  `crypto`'s JWS, JWT and JWK sign a JWT, such as an OpenID Connect id
+  token, and publish the key it is checked with.
 - `requireModule()` starts the module that ships beside the package and
   requires it of every one of them: from then on none answers with its own
   code, for as long as it is loaded, and a call that finds no module in use
