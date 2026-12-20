@@ -1,6 +1,6 @@
 // JSON Web Keys (RFC 7517), one at a time and as a set.
 
-import { type Bytes, counts, jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, byUnits, counts, jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import {
@@ -190,7 +190,8 @@ export class Jwk {
                 members.set(name, value);
             }
         }
-        const names = [...members.keys()].sort();
+        // The names are ASCII, so the order of their units of UTF-16 is that of their bytes.
+        const names = [...members.keys()].sort(byUnits);
         return `{${names
             .map((name) => `${JSON.stringify(name)}:${JSON.stringify(members.get(name))}`)
             .join(',')}}`;
