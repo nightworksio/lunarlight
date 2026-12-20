@@ -70,7 +70,8 @@ pub enum Kind {
     /// A kept code is not `hmac-sha256:` and 64 lowercase hex digits.
     BadKept,
     /// The signer or the verifier could not sign or check with the key, as
-    /// its [`CryptoError`] says.
+    /// its [`CryptoError`] says, or a code's HMAC came back of another
+    /// length than a SHA-256 digest.
     Crypto,
     /// No random bytes could be drawn for the nonce or the token.
     Unrandom,

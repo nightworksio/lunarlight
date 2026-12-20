@@ -161,3 +161,13 @@ fn neither_a_code_nor_its_key_prints() {
     );
     assert_eq!(format!("{codes:?}"), "Codes { digits: 6, .. }");
 }
+
+#[test]
+fn a_kept_code_of_zeros_holds_no_code() {
+    // A tag that fell back to zeros would hold whatever was typed against
+    // it: the HMAC is checked as such, and no zeros stand in for it.
+    let zeros = KeptCode::read(&format!("{KEPT_PREFIX}{}", "0".repeat(64))).unwrap();
+    for presented in ["000000", "123456", "999999"] {
+        assert_eq!(codes().holds(&zeros, "sign-in", "a", presented), Ok(false));
+    }
+}

@@ -13,7 +13,7 @@
 
 use std::fmt;
 
-use lunarlight_crypto::{DIGEST_LENGTH, Hash as Digested, SharedKey, hmac};
+use lunarlight_crypto::{DIGEST_LENGTH, Hash as Digested, SharedKey, hmac, hmac_holds};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 
@@ -107,7 +107,7 @@ impl Codes {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadPurpose`] and [`Kind::BadSubject`] as
+    /// [`Kind::BadPurpose`], [`Kind::BadSubject`] and [`Kind::Crypto`] as
     /// [`kept`](Codes::kept) says, and [`Kind::Unrandom`] where `random` had
     /// no bytes to give, or gave [`MOST_DRAWS`] that were put back.
     pub fn mint<R: Random + ?Sized>(
@@ -132,21 +132,31 @@ impl Codes {
     /// [`Kind::BadPurpose`] where `purpose` is not 1 to
     /// [`MOST_NAME_BYTES`](crate::MOST_NAME_BYTES) of the ASCII letters,
     /// digits, `-` and `_`, [`Kind::BadSubject`] where `subject` is empty or
-    /// longer than [`MOST_SUBJECT_BYTES`], and [`Kind::BadCode`] where
-    /// `code` is not as many ASCII digits as these codes have.
+    /// longer than [`MOST_SUBJECT_BYTES`], [`Kind::BadCode`] where
+    /// `code` is not as many ASCII digits as these codes have, and
+    /// [`Kind::Crypto`] where the HMAC came back of another length than a
+    /// SHA-256 digest: no tag is made up in its place.
     pub fn kept(&self, purpose: &str, subject: &str, code: &str) -> Result<KeptCode, Error> {
         asked(purpose, subject)?;
         if !self.fits(code) {
             return Err(Error::new(Kind::BadCode));
         }
-        Ok(KeptCode(self.tag(purpose, subject, code)))
+        let tag = hmac(
+            &self.key,
+            Digested::Sha256,
+            &message(purpose, subject, code),
+        );
+        <[u8; DIGEST_LENGTH]>::try_from(tag.as_slice())
+            .map(KeptCode)
+            .map_err(|_| Error::new(Kind::Crypto))
     }
 
     /// Whether `presented` is the code `kept` keeps for `purpose` and
     /// `subject`.
     ///
-    /// The tags are compared whatever their first difference, so the time
-    /// taken says nothing of how close a guess came. A presented code that
+    /// The tag is checked by the HMAC itself, whatever its first
+    /// difference, so the time taken says nothing of how close a guess
+    /// came, and a fault in working it out holds nothing. A presented code that
     /// is not as many ASCII digits as these codes have holds nothing, and
     /// is not an error: it is what a person typed. Each try counts, and the
     /// caller ends the code after a few.
@@ -166,29 +176,13 @@ impl Codes {
         if !self.fits(presented) {
             return Ok(false);
         }
-        let tag = self.tag(purpose, subject, presented);
-        Ok(lunarlight_secret::same(&kept.0, &tag))
+        let message = message(purpose, subject, presented);
+        Ok(hmac_holds(&self.key, Digested::Sha256, &message, &kept.0))
     }
 
     /// Whether `code` is as many ASCII digits as these codes have.
     fn fits(&self, code: &str) -> bool {
         code.len() == self.digits && code.bytes().all(|byte| byte.is_ascii_digit())
-    }
-
-    /// The tag of `code` for `purpose` and `subject`.
-    fn tag(&self, purpose: &str, subject: &str, code: &str) -> [u8; DIGEST_LENGTH] {
-        let message = [
-            CODE_LABEL,
-            purpose.as_bytes(),
-            b"\n",
-            code.as_bytes(),
-            b"\n",
-            subject.as_bytes(),
-        ]
-        .concat();
-        // An HMAC-SHA-256 is as long as its digest, so the tag is whole.
-        <[u8; DIGEST_LENGTH]>::try_from(hmac(&self.key, Digested::Sha256, &message).as_slice())
-            .unwrap_or_default()
     }
 
     /// The digits of a code, drawn from `random` as [`mint`](Codes::mint)
@@ -222,6 +216,19 @@ impl fmt::Debug for Codes {
             .field("digits", &self.digits)
             .finish_non_exhaustive()
     }
+}
+
+/// What the tag of `code` for `purpose` and `subject` is made over.
+fn message(purpose: &str, subject: &str, code: &str) -> Vec<u8> {
+    [
+        CODE_LABEL,
+        purpose.as_bytes(),
+        b"\n",
+        code.as_bytes(),
+        b"\n",
+        subject.as_bytes(),
+    ]
+    .concat()
 }
 
 /// `purpose` and `subject`, where a code is kept for them.
