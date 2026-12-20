@@ -21,9 +21,16 @@ crate-type = ["cdylib", "rlib"]
 # coverage floor read every line. A variant is `just wasm redact`.
 [features]
 default = ["engines", "webhook-id-token", "webhook-sign"]
-engines = ["redact", "statement", "webhook"]
+engines = ["redact", "session", "statement", "token", "webauthn", "webhook"]
+# Sign-in, whole, as one module answers it (ADR-0015): passkeys, tokens and
+# one-time codes, sessions and the cross-site check, and the signing of a
+# request beside the check of its signature.
+auth = ["session", "token", "webauthn", "webhook-sign"]
 redact = ["lunarlight-bridge/redact"]
+session = ["lunarlight-bridge/session"]
 statement = ["lunarlight-bridge/statement"]
+token = ["lunarlight-bridge/token"]
+webauthn = ["lunarlight-bridge/webauthn"]
 webhook = ["lunarlight-bridge/webhook"]
 # The check of an ID token, or of a bearer token, against the rules a caller
 # states. A Worker that verifies vendors' deliveries alone leaves it out, and

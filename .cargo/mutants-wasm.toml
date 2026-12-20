@@ -196,6 +196,9 @@ tests = "vectors"
 files = [
     "bindings/wasm/src/js.rs",
     "bindings/wasm/src/js/redact.rs",
+    "bindings/wasm/src/js/session.rs",
     "bindings/wasm/src/js/statement.rs",
+    "bindings/wasm/src/js/token.rs",
+    "bindings/wasm/src/js/webauthn.rs",
     "bindings/wasm/src/js/webhook.rs",
 ]

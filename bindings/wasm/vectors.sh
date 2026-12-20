@@ -19,7 +19,9 @@ cd "$(dirname "$0")/../.."
 # is the regex compiler its callers' patterns need, and Aho-Corasick.
 # webhook-id-token holds the rules of an ID token and their claim patterns
 # beside webhook, and the ECDSA on P-256 and P-384 a token may be signed
-# with; webhook-sign the signer and the reader of a private key.
+# with; webhook-sign the signer and the reader of a private key. webauthn
+# holds ECDSA, RSA, Ed25519 and the SHA-1 of TPM attestations; auth is what a
+# sign-in service carries: webauthn, token, session and webhook-sign.
 budget() {
   case "$1" in
     redact) echo 290000 ;;
@@ -27,6 +29,10 @@ budget() {
     webhook-id-token) echo 295000 ;;
     webhook-sign) echo 290000 ;;
     statement) echo 165000 ;;
+    session) echo 78800 ;;
+    token) echo 180800 ;;
+    webauthn) echo 242100 ;;
+    auth) echo 413300 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
     redact,webhook) echo 423000 ;;
     *) return 1 ;;
@@ -44,7 +50,7 @@ fi
 pnpm --dir packages/ts --recursive run build > /dev/null
 
 failed=0
-for features in redact webhook webhook-id-token webhook-sign statement redact,webhook; do
+for features in redact webhook webhook-id-token webhook-sign statement session token webauthn auth redact,webhook; do
   built="$(bindings/wasm/build.sh "$features")"
   size="$(gzip -9 -c "${built}/engines_bg.wasm" | wc -c | tr -d ' ')"
   most="$(budget "$features")"
@@ -56,9 +62,13 @@ for features in redact webhook webhook-id-token webhook-sign statement redact,we
   # does, is run through with every vector of its engine, which the build
   # without it passes over the part's cases of. Signing, webhook-sign, is run
   # through by its package's own vectors script, which signs every signed
-  # vector again through it.
+  # vector again through it. session, token and webauthn are run through by
+  # their packages' tests of the module, which read the build from where
+  # build.sh wrote it; auth is the four of them together.
   case "$features" in
-    *,* | webhook-sign) ;;
+    *,* | webhook-sign | auth) ;;
+    session | token | webauthn)
+      (cd packages/ts && pnpm exec vitest run --root . --config vitest.wasm.config.js "${features}/") || failed=1 ;;
     *) node packages/ts/tools/wasm.ts "${features%%-*}" "$built" ${workerd[@]+"${workerd[@]}"} || failed=1 ;;
   esac
 done

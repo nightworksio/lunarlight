@@ -7,7 +7,12 @@
 
 use js_sys::{Error, Object, Reflect};
 use lunarlight_bridge::Failure;
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "redact",
+    feature = "session",
+    feature = "token",
+    feature = "webhook"
+))]
 use lunarlight_bridge::secret::{self, Secret, lent};
 use wasm_bindgen::prelude::*;
 
@@ -47,7 +52,12 @@ fn thrown(
 /// `values`, named as `names` names it there, held as the bridge's handles,
 /// which wipe each when dropped: a JavaScript host holds no handle of the
 /// module's, so a value crosses as a text, never written into the JSON.
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "redact",
+    feature = "session",
+    feature = "token",
+    feature = "webhook"
+))]
 fn held(values: Vec<String>, names: Vec<JsValue>) -> Vec<Secret> {
     secret::held(
         values,
@@ -72,8 +82,17 @@ fn named(value: String, name: Option<String>) -> Secret {
 #[cfg(feature = "redact")]
 mod redact;
 
+#[cfg(feature = "session")]
+mod session;
+
 #[cfg(feature = "statement")]
 mod statement;
+
+#[cfg(feature = "token")]
+mod token;
+
+#[cfg(feature = "webauthn")]
+mod webauthn;
 
 #[cfg(feature = "webhook")]
 mod webhook;

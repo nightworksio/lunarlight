@@ -17,12 +17,13 @@ carries follows from what each one is:
 | `redact` | yes | An engine: the TS package answers on its own, and the module is the faster way to the same answers. The redactor, the gate, the spellings, the values learned and the matching by shape are all in it. |
 | `webhook` | yes | An engine: the TS package verifies, checks an ID token and signs on WebCrypto, and the module answers the same. |
 | `statement` | yes | An engine: the TS package reads every format with its own reader, and the module reads the same, sooner. A Worker that reads bank exports takes one or the other. |
+| `webauthn`, `token`, `session` | yes | Sign-in (ADR-0015): passkey ceremonies, signed tokens and one-time codes, a session's id, limits and cross-site check. One answer in production: the TS packages hand their work to the module, and can require it. |
 | `messageformat` | no | An engine whose TS package is the engine on its own, in pure TS: the module carries no glue for it. |
 | `locale`, `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `crypto`, `oauth`, `mail`, `gateway`, `forge`, `activitypub`, `cassette`, `doctor` | no | Values, formats, and requests that wait on a network, small and fast in TS. Their packages are pure TS: crossing into the module would cost more than the work. |
 | every other component | no | Rust only (ADR-0007). |
 
-So the features are `redact`, `webhook` and `statement`, and two parts of
-`webhook`:
+So the features are `redact`, `webhook`, `statement`, `webauthn`, `token`
+and `session`, and two parts of `webhook`:
 
 - `webhook-id-token`, which is `webhook` with the check and the screen of an
   ID token against the rules a caller states;
@@ -31,7 +32,12 @@ So the features are `redact`, `webhook` and `statement`, and two parts of
 
 A Worker that verifies vendors' deliveries builds `webhook` and carries
 neither; the TS package then checks an ID token and signs with its own code.
-All five are on by default.
+Every engine and both parts of `webhook` are on by default.
+
+`auth` is what a sign-in service carries: `webauthn`, `token`, `session` and
+`webhook-sign`, so one module answers passkeys, tokens, codes, sessions, the
+cross-site check, and the signing of a request beside the check of its
+signature.
 
 ## Size
 
@@ -58,6 +64,10 @@ nor whoever built it.
 | `webhook-id-token` | 295 000 bytes |
 | `webhook-sign` | 290 000 bytes |
 | `statement` | 165 000 bytes |
+| `session` | 78 800 bytes |
+| `token` | 180 800 bytes |
+| `webauthn` | 242 100 bytes |
+| `auth` | 413 300 bytes |
 | `redact` + `webhook` | 445 000 bytes (SPEC 2.3) |
 
 A budget is raised on purpose, in the change that needs it. Each is the size
@@ -166,13 +176,36 @@ about a header or a claim names it as `what`.
   sign has the kind of the engine's `Unsigned`.
 - `detect(bytes)` names the format of a bank's export, and
   `readStatements(bytes, options)` reads it with its self-check.
+- In a build with `webauthn`, `webauthnBeginRegistration(request, random)`
+  and `webauthnBeginAuthentication(request, random)` begin a ceremony,
+  its challenge drawn from the bytes handed, and answer its options and
+  the ceremony to keep, as JSON; `webauthnFinishRegistration(request)` and
+  `webauthnFinishAuthentication(request)` check the browser's response
+  against the ceremony and answer the record, as JSON.
+  `webauthnConfiguration`, `webauthnRecord` and `webauthnCeremony` read
+  and write each as the crate does.
+- In a build with `token`, `tokenMint(request, random, secrets)` mints a
+  token, its nonce the bytes handed, `tokenRead(request, secrets)` reads
+  one under the keys the request names, `tokenRandom(random)` makes one of
+  random bytes alone, and `tokenHash(request, secrets)` works out a
+  token's hash or holds a token to one. `codeMint(request, random, secrets)`
+  mints a one-time code and its kept form, `codeKept` keeps a code, and
+  `codeHolds` holds a presented one to what was kept. Every key, token and
+  code is the text at its place in `secrets`.
+- In a build with `session`, `sessionDraw(random)` draws a session's id
+  from the bytes handed and answers it with its key,
+  `sessionKey(request, secrets)` works out or reads a key,
+  `sessionStanding(request)` says where a session stands against its idle
+  and absolute limits, and `sessionCheck(request, secrets)` says where a
+  request was sent from, refusing one sent by another site; a cookie's id
+  and the form tokens are texts at their places in `secrets`.
 
 ## Building
 
 `build.sh <features>` builds the module with the features named, into
 `target/wasm-bindgen/<features>`. A feature is an engine, `redact`; a part of
-one, `webhook-id-token` or `webhook-sign`; or the layer whose engines it turns
-on, `engines`.
+one, `webhook-id-token` or `webhook-sign`; the layer whose engines it turns
+on, `engines`; or `auth`, the engines of sign-in.
 
 The default is every engine with its parts, which is what a release attaches:
 `just wasm redact` builds a variant and says where it is. It needs the

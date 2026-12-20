@@ -14,7 +14,16 @@
 //!   verifies vendors' deliveries leaves out;
 //! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would,
 //!   which a Worker that only verifies leaves out;
-//! - `statement`: detecting and reading a bank's export, and its self-check.
+//! - `statement`: detecting and reading a bank's export, and its self-check;
+//! - `webauthn`: a passkey's registration and authentication, begun and
+//!   checked;
+//! - `token`: a short signed token minted and read, and one-time codes
+//!   minted and held to their kept form;
+//! - `session`: a session's id drawn and keyed, its standing against its
+//!   limits, and the check that a request came from the application's own
+//!   pages;
+//! - `auth`: what a sign-in service carries (ADR-0015), `webauthn`, `token`,
+//!   `session` and `webhook-sign` together.
 //!
 //! Every engine is reached through `lunarlight-bridge`, the surface of JSON
 //! and bytes that every binding is a layer over, and this crate is the glue
@@ -58,8 +67,14 @@ pub fn versions() -> String {
     lunarlight_bridge::versions_of(&[
         #[cfg(feature = "redact")]
         "redact",
+        #[cfg(feature = "session")]
+        "session",
         #[cfg(feature = "statement")]
         "statement",
+        #[cfg(feature = "token")]
+        "token",
+        #[cfg(feature = "webauthn")]
+        "webauthn",
         #[cfg(feature = "webhook")]
         "webhook",
         #[cfg(feature = "webhook-id-token")]
