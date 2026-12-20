@@ -72,6 +72,7 @@ fn a_float_is_digits_with_at_most_one_point() {
     for refused in [".", "1.2.3", "-1", "1e3", "1_0", "a"] {
         assert_eq!(value(refused).as_float(), None, "{refused}");
     }
+    assert_eq!(float(""), None);
     assert_eq!(value("-2.5").as_signed_float(), Some(-2.5));
     assert_eq!(value("2.5").as_signed_float(), Some(2.5));
     assert_eq!(value("--1").as_signed_float(), None);

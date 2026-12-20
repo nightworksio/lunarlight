@@ -135,13 +135,14 @@ impl Value {
         }
         nibbles.extend(digits.bytes().filter_map(nibble));
         // Every digit is a hexadecimal one and their number is even, so
-        // each chunk is a whole byte.
+        // each chunk is a whole byte. The high nibble shifted leaves the
+        // low four bits clear, so adding the low one joins the two.
         Some(
             nibbles
                 .as_chunks::<2>()
                 .0
                 .iter()
-                .map(|&[high, low]| high.wrapping_shl(4) | low)
+                .map(|&[high, low]| high.wrapping_shl(4).wrapping_add(low))
                 .collect(),
         )
     }
@@ -192,11 +193,13 @@ pub(crate) fn integer(text: &str) -> Option<u64> {
     text.parse().ok()
 }
 
-/// `text` as a decimal floating-point number of RFC 8216 §4.2.
+/// `text` as a decimal floating-point number of RFC 8216 §4.2. Only
+/// digits and at most one `.` are let through to the parse, which refuses
+/// the two of them that hold no digit: the empty text and `.` alone.
 pub(crate) fn float(text: &str) -> Option<f64> {
     let digits = text.bytes().filter(u8::is_ascii_digit).count();
     let points = text.bytes().filter(|byte| *byte == b'.').count();
-    let written = digits > 0 && points <= 1 && digits.saturating_add(points) == text.len();
+    let written = points <= 1 && digits.saturating_add(points) == text.len();
     if !written {
         return None;
     }
