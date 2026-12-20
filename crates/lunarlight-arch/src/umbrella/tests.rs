@@ -319,7 +319,9 @@ fn a_component_that_is_not_re_exported_by_its_short_name_is_named() {
 fn a_library_that_is_not_rust_re_exports_nothing() {
     assert_eq!(re_exports("pub use x_a as a; \""), BTreeSet::new());
     assert_eq!(
-        re_exports("pub use x_a as a;\npub use crate::b as c;\npub use \"d\" as d;\n"),
+        re_exports(
+            "pub use x_a as a;\npub use crate::b as c;\npub use \"d\" as d;\npub(crate) use x_e as e;\nuse x_f as f;\n"
+        ),
         BTreeSet::from([("x_a".to_owned(), "a".to_owned())])
     );
 }

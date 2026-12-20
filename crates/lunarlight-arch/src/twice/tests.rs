@@ -334,7 +334,7 @@ fn free() {}
 impl<T: Clone> Wrapper<T> where T: Default { fn new() {} }
 impl Pair<A, B> { fn pair() {} }
 impl fmt::Display for Quoted<'_> { fn fmt(&self) {} }
-trait Shown { fn shown(&self) -> u8 { 1 } fn bare(&self); }
+trait Shown { fn shown(&self) -> u8 { 1 } fn bare(&self); fn after(&self) {} }
 trait Bounded: Clone { fn bounded(&self) {} }
 trait Called: for<'a> Fn(&'a u8) { fn called(&self) {} }
 mod inner { fn helper() { fn nested() {} } }
@@ -342,6 +342,8 @@ mod inner { fn helper() { fn nested() {} } }
 #[cfg(not(a))] fn twice() {}
 type Pointer = fn(u8) -> u8;
 fn takes(f: impl Fn() -> u8) {}
+type Hidden = impl Sized;
+fn unhidden() {}
 ";
     let labels: Vec<String> = functions("f.rs", text, false)
         .iter()
@@ -355,6 +357,7 @@ fn takes(f: impl Fn() -> u8) {}
             "f.rs:Pair::pair",
             "f.rs:<Quoted as Display>::fmt",
             "f.rs:Shown::shown",
+            "f.rs:Shown::after",
             "f.rs:Bounded::bounded",
             "f.rs:Called::called",
             "f.rs:inner::helper",
@@ -362,6 +365,7 @@ fn takes(f: impl Fn() -> u8) {}
             "f.rs:twice",
             "f.rs:twice#2",
             "f.rs:takes",
+            "f.rs:unhidden",
         ]
     );
     assert_eq!(functions("f.rs", "fn a( {", false), [], "what is not Rust");
@@ -390,6 +394,27 @@ fn a_group_without_delimiters_is_written_as_its_tokens() {
     write(&[invisible], &mut Names::new(&kept), &mut grouped);
     assert_eq!(plain, ["$0", "+", "$1"]);
     assert_eq!(grouped, ["", "$0", "+", "$1", ""]);
+}
+
+/// A crate root outside the package's directory is read beside what lies
+/// under it, and one inside it is read once.
+#[test]
+fn a_root_outside_the_directory_is_read_with_what_is_under_it() {
+    let scratch = lunarlight_testkit::Scratch::new("lunarlight-arch-twice-files")
+        .expect("the directory is made");
+    for path in ["crates/a/src/lib.rs", "shared/root.rs"] {
+        scratch.write(path, "").expect("the file is written");
+    }
+    let directory = scratch.join("crates/a");
+    let package = Package {
+        roots: vec![directory.join("src/lib.rs"), scratch.join("shared/root.rs")],
+        directory: directory.clone(),
+        ..Package::default()
+    };
+    assert_eq!(
+        files(&package).expect("every file is read"),
+        [directory.join("src/lib.rs"), scratch.join("shared/root.rs")]
+    );
 }
 
 /// A list that cannot be read is all the rule says, and no source is read

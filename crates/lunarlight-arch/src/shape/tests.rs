@@ -180,7 +180,9 @@ fn an_item_is_read_with_its_keyword_name_visibility_and_line() {
         written! { pub struct Unread; }\n\
         mod nested {\n    pub async fn wait() {}\n}\n\
         #[cfg(test)]\n\
-        mod tests {\n    pub struct Fake;\n}\n";
+        mod tests {\n    pub struct Fake;\n}\n\
+        #[must_use]\n\
+        pub enum Open { A }\n";
     let found: Vec<(String, String, bool, bool, usize)> = read("src/lib.rs", text)
         .into_iter()
         .map(|item| {
@@ -201,6 +203,7 @@ fn an_item_is_read_with_its_keyword_name_visibility_and_line() {
         ("impl", "Send", false, false, 10),
         ("fn", "wait", true, false, 15),
         ("mod", "nested", false, false, 14),
+        ("enum", "Open", true, false, 22),
     ];
     let expected: Vec<(String, String, bool, bool, usize)> = expected
         .into_iter()

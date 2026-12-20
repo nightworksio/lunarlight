@@ -119,7 +119,14 @@ fn a_package_reaches_the_packages_that_require_it() {
 #[test]
 fn a_file_every_check_reads_or_one_not_known_reaches_everything() {
     for path in [
+        "Cargo.toml",
         "Cargo.lock",
+        "rust-toolchain.toml",
+        "deny.toml",
+        "clippy.toml",
+        "rustfmt.toml",
+        "justfile",
+        "vectors/run.sh",
         ".github/workflows/ci.yml",
         "packages/ts/tools/sizes.ts",
         "vectors/README.md",

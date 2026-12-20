@@ -171,6 +171,8 @@ fn a_bracket_within_code_starts_no_link() {
         body("//! [`a`] then `[` then [`b`](c)\n"),
         "`a` then `[` then `b`\n"
     );
+    // A span of two backticks ends with its closing two.
+    assert_eq!(body("//! x ``a`` [`b`]\n"), "x ``a`` `b`\n");
 }
 
 #[test]

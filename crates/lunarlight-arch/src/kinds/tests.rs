@@ -93,12 +93,16 @@ fn a_runner_s_words_are_its_code_and_not_its_docs() {
          #[derive(Debug)]\n\
          struct Input { id_token: String }\n\
          /// So is `unseen`.\n\
-         fn kind(case: &str) { match case { \"message-id/x\" => Op::RetryAfter, _ => panic!() } }\n",
+         fn kind(case: &str) { match case { \"message-id/x\" => Op::RetryAfter, _ => panic!() } }\n\
+         fn listed() -> Vec<u8> { vec![doc, listing] }\n",
     )
     .expect("it is Rust");
     for word in ["idtoken", "messageid", "retryafter", "derive", "x"] {
         assert!(words.contains(word), "{word}");
     }
+    // A macro's `!` before a group that starts with `doc` is no inner
+    // attribute: what the group holds is code.
+    assert!(words.contains("listing"));
     assert!(!words.contains("hidden"));
     assert!(!words.contains("unseen"));
     assert_eq!(code_words("fn a( {"), None);
