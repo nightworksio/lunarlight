@@ -374,6 +374,11 @@ fn a_key_put_into_a_mapping_of_a_sequence_takes_the_column_of_its_keys() {
         put_in(text, "0.c", Scalar::Integer(3)).unwrap(),
         "- a: 1\n  c: 3\n- b: 2\n"
     );
+    // The room after an item's dash is no step of the mappings'.
+    assert_eq!(
+        put_in("-   a: 1\n", "0.c.d", Scalar::Integer(3)).unwrap(),
+        "-   a: 1\n    c:\n      d: 3\n"
+    );
 }
 
 #[test]

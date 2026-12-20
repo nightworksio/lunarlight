@@ -207,3 +207,11 @@ fn the_helpers_ask_for_at_least_one_character() {
     assert!(float("1.5"));
     assert!(!float(""));
 }
+
+#[test]
+fn a_float_s_whole_part_and_fraction_are_each_digits() {
+    // Rust would read neither as a number, but neither is a float to
+    // begin with.
+    assert!(!float("1x.5"));
+    assert!(!float("1.x"));
+}
