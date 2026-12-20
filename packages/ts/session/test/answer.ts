@@ -4,7 +4,7 @@
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, drawing, fields, list, number, text } from '../../tools/vectors.ts';
-import { type Carried, CrossSite, Limits, SessionId, SessionKey } from '../src/index.ts';
+import { type Carried, CrossSite, Form, Limits, SessionId, SessionKey } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
@@ -77,10 +77,7 @@ function site(input: Fields): unknown {
     let held;
     if (form !== undefined) {
         const { expected, presented } = fields(form, ['expected', 'presented']);
-        held = {
-            expected: new Secret(text(expected)),
-            presented: presented === null ? null : text(presented),
-        };
+        held = new Form(new Secret(text(expected)), presented === null ? null : text(presented));
     }
     return { sent: check.check(text(method), carried(site), carried(origin), held) };
 }

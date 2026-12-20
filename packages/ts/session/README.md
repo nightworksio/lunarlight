@@ -8,7 +8,7 @@ platform's random bytes, and needs nothing of Node's: it runs in a
 Worker as it does in Node.
 
 ```ts
-import { CrossSite, Limits, SessionId, SessionKey } from '@nightworksio/lunarlight-session';
+import { CrossSite, Form, Limits, SessionId, SessionKey } from '@nightworksio/lunarlight-session';
 
 // At sign-in: a new id for the cookie, and the key the store keeps it by.
 const id = SessionId.draw();
@@ -22,10 +22,12 @@ const standing = limits.standing(record.created, record.seen, nowInSeconds);
 
 // And before anything is changed: the browser says where it was sent from.
 const site = CrossSite.of(['https://notes.example']);
-site.check(request.method, headers.get('sec-fetch-site'), headers.get('origin'), {
-    expected: record.formToken,
-    presented: form.get('_csrf'),
-});
+site.check(
+    request.method,
+    headers.get('sec-fetch-site'),
+    headers.get('origin'),
+    new Form(record.formToken, form.get('_csrf')),
+);
 ```
 
 - A `SessionId` is 32 random bytes in base64url. It is a `Secret`:
@@ -48,5 +50,8 @@ site.check(request.method, headers.get('sec-fetch-site'), headers.get('origin'),
   session and not its form token as `form_token`. A header the platform
   gives as one text is passed as it is; where it may have been sent
   twice, its values are passed as a list.
+- A `Form` holds the session's token and the one a request carried back
+  as secrets: printing, inspecting and encoding one write their
+  redaction, so a form logged by mistake shows neither.
 - Each refusal is a `SessionError` whose `kind` is the same in every
   language, and which explains itself as a `Problem`.

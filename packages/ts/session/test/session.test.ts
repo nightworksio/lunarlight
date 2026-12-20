@@ -8,6 +8,7 @@ import { expect, test } from 'vitest';
 import {
     ABSOLUTE,
     CrossSite,
+    Form,
     IDLE,
     KEY_PREFIX,
     KINDS,
@@ -73,6 +74,7 @@ test('a session is touched about once a minute, idle when left, and expired firs
     ]);
     expect(() => limits.idle(1.5)).toThrow(RangeError);
     expect(() => limits.absolute(-1)).toThrow(RangeError);
+    expect(() => limits.idle(-1)).toThrow(RangeError);
     expect(() => limits.standing(SIGNED_IN, SIGNED_IN, Number.NaN)).toThrow(RangeError);
 });
 
@@ -88,8 +90,11 @@ test('the browser says where a request was sent from, and a form token decides t
     expect(site.sent('POST', [], [])).toBe('unsaid');
     expect(site.sent('POST', 'same-origin\u007f', null)).toBe('elsewhere');
     const expected = new Secret('form-token');
-    expect(site.check('POST', null, null, { expected, presented: 'form-token' })).toBe('unsaid');
-    expect(() => site.check('POST', null, null, { expected })).toThrow(
+    expect(site.check('POST', null, null, new Form(expected, 'form-token'))).toBe('unsaid');
+    expect(site.check('POST', null, null, new Form(expected, new Secret('form-token')))).toBe(
+        'unsaid',
+    );
+    expect(() => site.check('POST', null, null, new Form(expected))).toThrow(
         expect.objectContaining({ kind: 'form_token' }),
     );
     expect(() => site.check('POST', 'cross-site', null)).toThrow(
@@ -98,6 +103,16 @@ test('the browser says where a request was sent from, and a form token decides t
     expect(() => CrossSite.of(['notes.example'])).toThrow(
         expect.objectContaining({ kind: 'bad_origin' }),
     );
+});
+
+test('a form prints neither token', () => {
+    const expected = new Secret('form-token');
+    const carried = new Form(expected, 'form-tokem');
+    expect(JSON.stringify(carried)).toBe('{"expected":"[REDACTED]","presented":"[REDACTED]"}');
+    expect(inspect(carried)).not.toContain('form-tok');
+    expect(inspect(carried)).toContain('Form');
+    expect(JSON.stringify(new Form(expected))).toBe('{"expected":"[REDACTED]","presented":null}');
+    expect(JSON.stringify(new Form(expected, null))).toContain('"presented":null');
 });
 
 test('each kind explains itself as the crate does', () => {

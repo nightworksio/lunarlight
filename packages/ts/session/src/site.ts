@@ -3,7 +3,13 @@
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { originOf } from '@nightworksio/lunarlight-http';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import {
+    REDACTED,
+    Secret,
+    SecretText,
+    type SecretTextLike,
+    inspectedAs,
+} from '@nightworksio/lunarlight-secret';
 
 import { SessionError } from './error.ts';
 
@@ -39,19 +45,46 @@ function read(carried: Carried): { readonly absent: boolean; readonly text?: str
 }
 
 /**
- * The synchronizer token of the session a request carries, `expected`, and the one the request
- * carried back, in its form's field or its script's header, where it carried one.
+ * The synchronizer token of the session a request carries, and the one the request carried back, in
+ * its form's field or its script's header.
+ *
+ * What was carried back is the token itself where it holds, so it is held as a secret from here:
+ * printing, inspecting and encoding a form write the redaction of each, and whether the request
+ * carried one.
  */
-export interface Form {
-    readonly expected: Secret;
-    readonly presented?: string | null;
+export class Form {
+    readonly #expected: Secret;
+    readonly #presented: Secret | undefined;
+
+    /**
+     * The session's token `expected`, and the one the request carried, where it carried one: plain
+     * text as it was read, or a secret, which is taken as it is.
+     */
+    constructor(expected: Secret, presented?: SecretTextLike | null) {
+        this.#expected = expected;
+        this.#presented =
+            presented === undefined || presented === null
+                ? undefined
+                : new Secret(SecretText.of(presented).expose());
+    }
+
+    /** Whether the request carried back its session's token, compared whatever the first difference. */
+    holds(): boolean {
+        const presented = this.#presented;
+        return presented !== undefined && this.#expected.matches(utf8(presented.expose()));
+    }
+
+    /** The redaction of each token, and `null` where the request carried none. */
+    toJSON(): { expected: string; presented: string | null } {
+        return {
+            expected: this.#expected.redacted(),
+            presented: this.#presented === undefined ? null : REDACTED,
+        };
+    }
 }
 
-/** Whether the request carried back its session's token, compared whatever the first difference. */
-export function formHolds(form: Form): boolean {
-    const { expected, presented } = form;
-    return typeof presented === 'string' && expected.matches(utf8(presented));
-}
+// Node's inspector shows a form as the crate's `Debug` does: the redaction of each token.
+inspectedAs(Form, 'Form', (form) => form.toJSON());
 
 /** The check against requests sent by another site: the origins the application's pages are served from. */
 export class CrossSite {
@@ -116,7 +149,7 @@ export class CrossSite {
         if (sent === 'elsewhere') {
             throw new SessionError('cross_origin');
         }
-        if (sent === 'unsaid' && form !== undefined && !formHolds(form)) {
+        if (sent === 'unsaid' && form !== undefined && !form.holds()) {
             throw new SessionError('form_token');
         }
         return sent;
