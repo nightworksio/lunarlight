@@ -4,7 +4,7 @@
 
 // By their sources, as `engines.ts` takes bytes: Node runs a tool as it is written, and the tools
 // are no package that could find bytes or http by its name.
-import { fromHex } from '../bytes/src/index.ts';
+import { byUnits, fromHex } from '../bytes/src/index.ts';
 import { HeaderError } from '../http/src/index.ts';
 
 /** A vector, without its seams. */
@@ -233,10 +233,10 @@ export function received(text: string): Vector[] {
 export function sorted(value: unknown): string {
     return JSON.stringify(value, (_, held: unknown) =>
         typeof held === 'object' && held !== null && !Array.isArray(held)
-            ? // By the UTF-16 code units of each key, as a sort with no comparator orders texts.
+            ? // By the units of UTF-16 of each key.
               Object.fromEntries(
                   Object.keys(held)
-                      .sort()
+                      .sort(byUnits)
                       .map((key) => [key, (held as Fields)[key]]),
               )
             : held,
