@@ -106,6 +106,17 @@ class Verdict(Scratch):
         run = shards("verdict", "", str(self.root), cwd=self.root)
         self.assertEqual(run.returncode, 2)
 
+    def test_reports_are_read_below_the_working_directory_alone(self):
+        reported = self.reported(s0="success\n")
+        (self.root / "here").mkdir()
+        (self.root / "here/linked").symlink_to(reported, target_is_directory=True)
+        for given in ["../reported", str(reported), "linked", "linked/../../reported"]:
+            with self.subTest(given=given):
+                run = shards("verdict", "[0]", given, cwd=self.root / "here")
+                self.assertEqual(run.returncode, 2, run.stdout)
+                self.assertIn("is not below the working directory", run.stderr)
+        self.assertEqual(shards("verdict", "[0]", "reported", cwd=self.root).returncode, 0)
+
 
 class Workflow(unittest.TestCase):
     def test_each_shard_runs_the_commands_with_its_index_and_the_count(self):
@@ -130,7 +141,8 @@ class Workflow(unittest.TestCase):
         answer = job("mutants")
         self.assertIn("    needs: [kit, bases, mutants-shard]\n", answer)
         self.assertIn("    if: ${{ always() && contains(format(' {0} ', inputs.tiers), ' mutants ') }}\n", answer)
-        self.assertIn('kit-shards.py" verdict "$SHARDS"', answer)
+        self.assertIn('kit-shards.py" verdict "$SHARDS" mutants-shards\n', answer)
+        self.assertIn("        working-directory: ${{ runner.temp }}\n", answer)
         self.assertIn("          SHARDS: ${{ needs.bases.outputs.shards }}\n", answer)
         self.assertIn("          pattern: ${{ inputs.caller }}-mutants-shard-*\n", answer)
         self.assertIn("        if: ${{ inputs.continue-on-error && needs.mutants-shard.result != 'success' }}\n",

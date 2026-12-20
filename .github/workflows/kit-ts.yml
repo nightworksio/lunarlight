@@ -433,7 +433,9 @@ jobs:
         continue-on-error: true
         env:
           SHARDS: ${{ needs.bases.outputs.shards }}
-        run: python3 "${KIT}/.github/scripts/kit-shards.py" verdict "$SHARDS" "${RUNNER_TEMP}/mutants-shards"
+        # kit-shards.py reads the shards' files below the directory it runs in.
+        working-directory: ${{ runner.temp }}
+        run: python3 "${KIT}/.github/scripts/kit-shards.py" verdict "$SHARDS" mutants-shards
       - id: shards
         if: ${{ inputs.continue-on-error && needs.mutants-shard.result != 'success' }}
         continue-on-error: true

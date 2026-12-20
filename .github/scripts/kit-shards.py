@@ -15,8 +15,11 @@ A plan lists at least one shard, each once and below <shards>: a matrix
 of none fails the run before any job starts, and one past the count would
 mutate nothing. A shard that left no file, as one cancelled, timed out or
 failed before its verdict leaves none, failed: what it would have tested
-went untested. `verdict` exits 1 where a shard did not pass, and both exit
-2 when they are given what they cannot read."""
+went untested. <reported> is a directory below the working directory,
+where the job downloaded the shards' files: a path that leads out of it,
+by `..`, a symlink or from the root, is refused, so `verdict` reads no file
+it was not run beside. `verdict` exits 1 where a shard did not pass, and
+both exit 2 when they are given what they cannot read."""
 import json
 import os
 import pathlib
@@ -55,8 +58,18 @@ def plan(argv: list[str]) -> int:
     return 0
 
 
+def below_here(given: str) -> pathlib.Path:
+    """`given` as the path it names below the working directory, its
+    symlinks followed, or ValueError where that is not below it."""
+    here = os.path.realpath(os.getcwd())
+    found = os.path.realpath(os.path.join(here, given))
+    if os.path.commonpath([here, found]) != here:
+        raise ValueError(f"{given} is not below the working directory {here}")
+    return pathlib.Path(found)
+
+
 def verdict(argv: list[str]) -> int:
-    reported = pathlib.Path(argv[1])
+    reported = below_here(argv[1])
     failed = []
     for shard in indices(argv[0]):
         path = reported / str(shard)
