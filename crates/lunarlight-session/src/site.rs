@@ -114,11 +114,17 @@ impl<'a> Form<'a> {
 
     /// Whether the request carried back its session's token, compared
     /// whatever the first difference.
+    ///
+    /// An empty token is none: a session kept without one, or with one
+    /// read back as nothing, is held by no request, rather than by every
+    /// request that carries an empty field.
     #[must_use]
     pub fn holds(&self) -> bool {
-        self.presented.is_some_and(|presented| {
-            lunarlight_secret::same(self.expected.expose().as_bytes(), presented.as_bytes())
-        })
+        let expected = self.expected.expose();
+        !expected.is_empty()
+            && self.presented.is_some_and(|presented| {
+                lunarlight_secret::same(expected.as_bytes(), presented.as_bytes())
+            })
     }
 }
 

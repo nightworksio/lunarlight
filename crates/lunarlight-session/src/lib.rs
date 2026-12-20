@@ -92,7 +92,8 @@
 //! among them; a `Sec-Fetch-Site` with no `Origin` is another site's. A
 //! request that says neither is let through where it carries no session,
 //! and else where it carries back its session's form token, compared in
-//! constant time. A header sent twice, or whose value is not visible ASCII,
+//! constant time; an empty form token is none, and is carried back by no
+//! request. A header sent twice, or whose value is not visible ASCII,
 //! is none a browser sent.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]

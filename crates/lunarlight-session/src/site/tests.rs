@@ -96,6 +96,11 @@ fn a_request_that_says_neither_is_held_to_its_sessions_form_token() {
         let refused = check(Some(Form::new(&expected, presented))).unwrap_err();
         assert_eq!(refused.kind(), "form_token");
     }
+    let empty = Secret::new(String::new());
+    for presented in [None, Some("")] {
+        let refused = check(Some(Form::new(&empty, presented))).unwrap_err();
+        assert_eq!(refused.kind(), "form_token");
+    }
     let refused = site
         .check("DELETE", Carried::One("cross-site"), Carried::Absent, None)
         .unwrap_err();
