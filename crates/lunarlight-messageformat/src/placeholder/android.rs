@@ -1,11 +1,11 @@
 //! Android's string resources: the resource compiler's escapes and quotes,
-//! then Java's `Formatter`.
+//! where the text still has them, then Java's `Formatter`.
 
 use super::scan::{Found, Read, after, bounded, refused};
 use super::{MOST_PLACEHOLDERS, Placeholder, PlaceholderErrorKind, PlaceholderKind};
 
-/// A character of the string the resource compiler makes, and the bytes of
-/// the resource it is written with.
+/// A character of the string the resource compiler makes, and the bytes it
+/// is written with in the text that is read: the resource, or that string.
 #[derive(Debug, Clone, Copy)]
 struct Written {
     character: char,
@@ -89,10 +89,31 @@ fn hexadecimal(
     )
 }
 
+/// The characters of `text`, each written as itself.
+fn plain(text: &str) -> Vec<Written> {
+    text.char_indices()
+        .map(|(start, character)| Written {
+            character,
+            start,
+            end: after(start, character.len_utf8()),
+        })
+        .collect()
+}
+
 /// The placeholders of an Android string resource.
-pub(super) fn read(text: &str) -> Read<Vec<Placeholder>> {
+pub(super) fn resource(text: &str) -> Read<Vec<Placeholder>> {
     bounded(text)?;
-    let written = unescaped(text)?;
+    read(text, &unescaped(text)?)
+}
+
+/// The placeholders of the string the resource compiler makes of one.
+pub(super) fn compiled(text: &str) -> Read<Vec<Placeholder>> {
+    bounded(text)?;
+    read(text, &plain(text))
+}
+
+/// The placeholders of `text`, whose characters are `written`.
+fn read(text: &str, written: &[Written]) -> Read<Vec<Placeholder>> {
     let mut found = Found::default();
     // Java counts the arguments taken in order apart from those taken by
     // their place, from 1.
@@ -103,7 +124,7 @@ pub(super) fn read(text: &str) -> Read<Vec<Placeholder>> {
         .and_then(|rest| rest.iter().position(|next| next.character == '%'))
     {
         let start = after(at, offset);
-        at = match directive(text, &written, start, &mut next)? {
+        at = match directive(text, written, start, &mut next)? {
             Directive::Literal(end) => end,
             Directive::Found(placeholder, end) => {
                 found.push(placeholder)?;
@@ -253,7 +274,7 @@ fn directive(text: &str, written: &[Written], start: usize, next: &mut usize) ->
         *next = after(place, 1);
         PlaceholderKind::Next(place)
     };
-    // As the resource writes it, so that a placeholder read from its own
+    // As the text writes it, so that a placeholder read from its own
     // bytes, where a quote or a run of spaces is read another way, has the
     // same format.
     let format = bytes(format, end);
