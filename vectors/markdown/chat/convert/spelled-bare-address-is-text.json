@@ -1,0 +1,18 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/spelled-bare-address-is-text",
+  "input": {
+    "text": "See https://example.org/notes\n",
+    "profile": {
+      "escape": "neutral",
+      "links": "spelled",
+      "sigils": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "See https://example.org/notes",
+      "html": null
+    }
+  }
+}

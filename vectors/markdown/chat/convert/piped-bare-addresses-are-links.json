@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/piped-bare-addresses-are-links",
+  "input": {
+    "text": "**Full Changelog**: https://example.org/compare/v1...v2?a=1&b=2. (See www.example.org/x_y, or ask help@example.org.) `https://example.org/code`\n",
+    "profile": {
+      "escape": "entities",
+      "links": "piped",
+      "heading": {
+        "wrapped": "*"
+      },
+      "emphasis": "_",
+      "strong": "*",
+      "strike": "~",
+      "fences": "bare",
+      "bullet": "• ",
+      "sigils": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "*Full Changelog*: <https://example.org/compare/v1...v2?a=1&amp;b=2>. (See <http://www.example.org/x_y|www.example.org/x_y>, or ask <mailto:help@example.org|help@example.org>.) `https://example.org/code`",
+      "html": null
+    }
+  }
+}
