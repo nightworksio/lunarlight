@@ -666,6 +666,8 @@ the owner's choices, is in a file of its own part:
 
 - [P9.1 to P9.63](.docs/todo/features.md): new components and modules.
 - [P9.64 to P9.120](.docs/todo/adoption.md): what adoption needs.
+- [P9.130 to P9.156](.docs/todo/growth.md): what a self-hosted
+  application, its clients and its plugins need.
 
 ---
 

@@ -1,0 +1,113 @@
+# TODO: what the kit and the framework grow
+
+Work packages P9.130 to P9.156: what a self-hosted application, its
+clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
+the order, the rules and every other package. Each box lands whole, with
+its vectors, its twins and its docs, as a pull request of its own or a
+stack of them.
+
+## Clients written from a contract
+
+- [x] **P9.130 `codegen`: an integer as wide as its `format`.** (agent:
+      `lunarlight-extractor`, S) `uint32` is a `u32` in Rust, whose
+      `i64` holds no `uint64` past its half.
+- [ ] **P9.131 `codegen`: a name taken twice is refused.** (agent:
+      `lunarlight-extractor`, S) Two names a language writes alike are an
+      error that says both, rather than numbered, unless a caller asks
+      for numbers.
+- [ ] **P9.132 `codegen`: open unions.** (agent: `lunarlight-extractor`,
+      M) A union told apart by a tag, and a closed set of strings, each
+      with a place for a value the client was not generated with.
+- [ ] **P9.133 `codegen`: PHP as array shapes.** (agent:
+      `lunarlight-extractor`, M) A phpstan type for each type of the
+      model, for a client whose values are the arrays `json_decode`
+      gives.
+- [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
+      `lunarlight-extractor`, L) A schema made at run time; several
+      answers to an operation, and one written in place; a credential in
+      a header; an operation that streams events, or answers a file; a
+      parameter given more than once; and typed refusals. With it, a
+      client in each language is written from an `OpenAPI` document.
+
+## Files and processes
+
+- [ ] **P9.135 `files`: a directory's own work.** (agent:
+      `lunarlight-extractor`, L) Moving, asking whether a file is there,
+      making a directory, listing names and directories, the time a file
+      changed, creating one only where none is and holding it open, and
+      unpacking a tar archive beneath a root.
+- [ ] **P9.136 A lock across processes.** (agent: `lunarlight-extractor`,
+      M) A claim file that says who holds it, a claim whose process is
+      gone taken over, and a wait for a turn.
+- [ ] **P9.137 A service installed.** (agent: `lunarlight-extractor`, L)
+      A unit of systemd, an agent of launchd and a task of Windows' Task
+      Scheduler, written, installed, asked after and taken away.
+
+## Moth
+
+- [ ] **P9.138 `moth`: a refusal in the application's own envelope.**
+      (agent: `lunarlight-extractor`, M)
+- [ ] **P9.139 `moth`: a caller admitted before a route is looked for,
+      and a route of last resort.** (agent: `lunarlight-extractor`, M)
+- [ ] **P9.140 `moth-tokio`: TLS, several listeners, and bounds for a
+      peer.** (agent: `lunarlight-extractor`, L) With them, a deadline for
+      a request's headers and one for its body.
+- [ ] **P9.141 `moth-tokio`: a host without a database.** (agent:
+      `lunarlight-extractor`, M)
+- [ ] **P9.142 `moth`: an `Idempotency-Key` replayed.** (agent:
+      `lunarlight-extractor`, M)
+
+## Requests that go out
+
+- [ ] **P9.143 `egress`: a client that keeps cookies, a deadline over a
+      whole request, the refused ranges as a list, and a rule for a host
+      of one label.** (agent: `lunarlight-extractor`, M)
+- [ ] **P9.144 `egress-tokio`: a `CONNECT` proxy.** (agent:
+      `lunarlight-extractor`, L)
+
+## Problems, keys and proofs
+
+- [ ] **P9.145 `problem`: a state, several remedies, steps, and what a
+      code itself means.** (agent: `lunarlight-extractor`, L) With them,
+      a mark for a detail withheld, and a wire form an application
+      chooses.
+- [ ] **P9.146 `webauthn`: the FIDO Metadata Service, and roots for each
+      model.** (agent: `lunarlight-extractor`, L) With them, App Attest
+      without the caller's key id.
+- [ ] **P9.147 `crypto`: a leaf under a CA with name constraints, a
+      PKCS#12 bundle read, and the names of a certificate.** (agent:
+      `lunarlight-extractor`, L)
+- [ ] **P9.148 Sigstore, keyless.** (agent: `lunarlight-extractor`, L) A
+      signature of cosign's and a DSSE bundle checked by Fulcio's identity
+      and Rekor's signed entry timestamp.
+
+## Watching and telling
+
+- [ ] **P9.149 Prometheus.** (agent: `lunarlight-extractor`, XL) An
+      exposition read, and a PromQL engine that answers Prometheus' HTTP
+      API.
+- [ ] **P9.150 `chat`: ntfy's login and tags, a history read back, and
+      Apprise and a plain webhook as targets.** (agent:
+      `lunarlight-extractor`, M)
+- [ ] **P9.151 `redact`: a marker drawn from the value, one of the
+      caller's, and a scan for what leaked.** (agent:
+      `lunarlight-extractor`, M)
+
+## Small pieces
+
+- [ ] **P9.152 `http`: a host and an origin checked apart, and a query's
+      pairs as they were written.** (agent: `lunarlight-extractor`, S)
+- [ ] **P9.153 `shown` and text for a terminal.** (agent:
+      `lunarlight-extractor`, S) A byte that is no text shown as `\xx`, a
+      bounded cut, and lines wrapped to a width.
+- [ ] **P9.154 `yaml` and `config`.** (agent: `lunarlight-extractor`, M)
+      A sequence's item added and removed, and XML and JSON as formats of
+      a path.
+- [ ] **P9.155 `named`, `secret` and `testkit`.** (agent:
+      `lunarlight-extractor`, S) A budget that adds to a fewest, whether a
+      name says it holds a secret, and holders, a wait and a sweep for
+      tests.
+- [ ] **P9.156 `version`, and Python over it.** (agent:
+      `lunarlight-extractor`, M) Two builds of one release put in order,
+      and `oci`, `registry`, `version` and `forge` for a script in
+      Python.
