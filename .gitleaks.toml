@@ -101,6 +101,7 @@ description = "a PEM block around a key read from crypto's fixtures"
 condition = "AND"
 targetRules = ["private-key"]
 paths = [
+    '''^bindings/bridge/src/token/tests\.rs$''',
     '''^bindings/bridge/src/webhook/sign/tests\.rs$''',
     '''^bindings/bridge/tests/vectors/webhook\.rs$''',
     '''^fuzz/fuzz_targets/token_read\.rs$''',
