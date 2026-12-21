@@ -369,8 +369,9 @@ Each layer's components are described in a file of their own:
   `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [those that read the
-  web](.docs/spec/l2-web.md), and [those that read what people
-  write](.docs/spec/l2-text.md): `redact`, `webhook`, `statement`,
+  web](.docs/spec/l2-web.md), [those that read what people
+  write](.docs/spec/l2-text.md), and [those of
+  sign-in](.docs/spec/l2-signin.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
   `config`, `llm`, `llm-workers`, `llm-spin`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,

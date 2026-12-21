@@ -113,6 +113,7 @@ the step as eight big-endian bytes; the low four bits of the tag's last
 byte are an offset, the four bytes of the tag from it are read as a
 big-endian number with its top bit cleared, and the code is that number's
 remainder by ten to the power of the digits, written with leading zeros.
+
 A code is 6 digits unless a case names `digits`, from 6 to 8; any other
 count is `bad_digits`. The cases of `rfc-6238-…` are RFC 6238's appendix
 B for SHA-1, its secret the ASCII of `12345678901234567890`.

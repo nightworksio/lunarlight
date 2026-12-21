@@ -1,0 +1,244 @@
+# Lunarlight — specification, L2 engines of sign-in
+
+Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
+and says what a component of each may use. These are the engines a
+sign-in service is made of: short signed tokens and the codes of an
+authenticator app, cookie sessions, and passkeys; Lunarlight's wasm
+module built with `auth` answers all three (ADR-0015). The others are in
+[L2 engines](l2.md), [L2 engines that speak to services](l2-services.md),
+[L2 engines that read the web](l2-web.md) and
+[L2 engines that read what people write](l2-text.md).
+
+## L2 `lunarlight-token` (Rust + TS, wasm)
+
+- Short signed tokens for a purpose, with an expiry, for a magic link, an
+  invite or a consent value: `llt1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>`,
+  URL-safe ASCII, each part written one way, so a token has one spelling
+  and one hash. The first part starts with `llt` so that a secret scanner
+  finds a token: `redact` withholds one as the shape `lunarlight_token`,
+  the repository's gitleaks configuration finds one, and
+  `vectors/token/README.md` writes the pattern for any other scanner. A token names no algorithm: its key id names a key, and
+  the key says whether it is HMAC-SHA-256 or Ed25519. The signature is
+  made over a label of the form and the token up to its last `.`.
+- `Signing` is the one key new tokens are signed with, HMAC-SHA-256 by
+  default and Ed25519 as an option, through `crypto`'s `Signer`, with a
+  nonce of 16 bytes from `rand` and the second `clock` reads. `Keys` is
+  every key a token is read under, by its id, so a key is rotated by
+  signing with a new one while the old one still reads. A shared key
+  shorter than 32 bytes is refused.
+- `Keys::read` checks a token's form, its version, its key id, its
+  signature through `crypto`'s `Verifier`, its purpose and its times
+  against the clock with a stated leeway (a minute by default), in that
+  order, and believes nothing a token claims before its signature holds.
+  Each refusal is a `Kind`: malformed, unknown version, unknown key, bad
+  signature, wrong purpose, not yet valid, expired and already used.
+- A token used once is written to the caller's store under its hash with
+  one compare-and-set, never a read and then a write; `Spend` names the
+  key and how long it is kept, and `Claims::once` takes whether the write
+  was the first. Nothing here reads or writes a store.
+- A token is a `Secret` and never prints; it leaves through `expose`. Its
+  owner keeps it as `Hash`, `sha256:` and the 64 lowercase hex digits of
+  its SHA-256, compared in constant time. `Token::random` makes a token
+  of 32 random bytes alone. `crypto::jws` stays for interop and is not
+  this form. Errors explain themselves through `problem` behind a
+  feature. Vectors under `vectors/token/`.
+- `Totp` is TOTP (RFC 6238), the code an authenticator app shows: a
+  secret of 16 to 64 bytes, drawn as 20 and read and written in base32,
+  and the HMAC-SHA-1 of the 30-second step under it, truncated to 6
+  digits (8 at most) as RFC 4226 says. `Totp::check` holds a code of the
+  step now or one either side, and answers the step it holds at; the
+  caller hands back the last step it took, and a code at or before it
+  holds nothing, so each is taken once. The caller counts the wrong tries.
+- The TypeScript package makes and reads the same tokens with its own
+  code: HMAC-SHA-256 and Ed25519 through the `crypto-rustcrypto` package,
+  which asks WebCrypto, and the time from `clock`.
+
+## L2 `lunarlight-session` (Rust + TS, wasm)
+
+- A cookie session's core, with no store and no cookie, so every
+  language and framework that keeps a session answers alike; Moth's
+  `moth-auth` keeps its sessions and guards its forms through it.
+- `SessionId` is 32 random bytes from `rand` in base64url, drawn at every
+  sign-in and every change of a session's rights, a `Secret` that never
+  prints and leaves through `expose`. `SessionKey` is the SHA-256 of an
+  id through `crypto`'s `Digest`, `sha256:` and 64 lowercase hex digits,
+  compared in constant time: the store keeps a session under it, so a
+  copy of the store names no session a browser could present, and the key
+  of whatever a cookie presents is looked up, never begun.
+- `Limits` keeps a session `IDLE` (two hours) unused and `ABSOLUTE` (a
+  day) at all unless the caller says. `Limits::standing` judges a session
+  signed in to at one second and last used at another, in whole seconds:
+  expired from its absolute lifetime on, which is asked first, idle from
+  its idle time on, and else live, to be written as used again (`touch`)
+  every `TOUCH` (a minute), or half its idle time where that is less.
+  `Limits::left` is what the cookie's `Max-Age` says.
+- `CrossSite` holds the origins the application's pages are served from,
+  each read as `http`'s `origin_of` reads one. `CrossSite::sent` reads a
+  request's method, `Sec-Fetch-Site` and `Origin`: a safe method, a
+  `Sec-Fetch-Site` of `same-origin` or `none`, and an `Origin` of the
+  application's are its own; another `Origin`, and a `Sec-Fetch-Site`
+  with none, are another site's; and a request that says neither is
+  unsaid. `CrossSite::check` lets an unsaid request through where it
+  carries no session and else where it carries back its session's
+  `FormToken`, compared in constant time as a `Form`. A `FormToken` is
+  drawn as an id is and apart from it, names no session, and never
+  prints; an empty one is none, and is carried back by no request. A
+  `Form` prints the redaction of both tokens.
+- Errors are `Kind`s, `cross_origin` and `form_token` refusing a request
+  and the rest the caller's, and explain themselves through `problem`
+  behind a feature. Vectors under `vectors/session/`.
+- The TypeScript package answers the same with its own code: the id's
+  SHA-256 through the bytes package, the random bytes from the
+  platform's.
+
+## L2 `lunarlight-webauthn` (Rust + TS, wasm)
+
+- Passkeys on the server, sans I/O: Web Authentication Level 3's
+  registration and authentication checked by a relying party, in the order
+  of its sections 7.1 and 7.2, the first check that fails naming the
+  refusal. A refusal's kind is for the caller's logs; a person is shown one
+  refusal whatever the kind, since one that tells a wrong origin from a
+  wrong challenge from a wrong signature answers whoever probes it.
+- `RelyingParty` is built by `builder` or read from JSON by `from_json`,
+  and refused then where it could not hold: an id that is a domain in lower
+  case, a name, exact origins (`https://` and a host with a port only where
+  it is not 443, `http://` on `localhost` or a name under it, or an Android
+  app's `android:apk-key-hash:`), top origins, algorithms by their COSE
+  numbers (a public key's, not RSA over SHA-1; ES512 and Ed448 are not
+  read), formats (`compound` only beside another), each format's roots
+  (DER in base64 with padding, given once, only for a format that is
+  allowed and reads a chain itself), Google's status list of Android
+  attestation keys (`StatusList`, the JSON it serves at
+  `https://android.googleapis.com/attestation/status`, its entries named by
+  serial numbers in hexadecimal, read case-blind and with any leading
+  zeros, what else it holds passed over, and given only where
+  `android-key` is allowed), and a
+  challenge's lifetime of 30 seconds to 10 minutes. A format that vouches
+  by a chain alone (`tpm`, `android-key`, `fido-u2f`, `apple`) is refused
+  as `roots` with no roots unless `unrooted` is `allowed`. Its defaults:
+  the user verified, a passkey kept where it can be found, Ed25519, ES256,
+  ES384, RS256, PS256 and ML-DSA-44/65/87, `none` and `packed`
+  self-attestation, no roots and no status list, a chain that reaches
+  none refused, an
+  Android key only where the phone's secure hardware keeps it (`keystore`
+  `software` takes one in software too), no frame of another origin, a
+  counter that must go up where one counts (`unchecked` takes it and says
+  so), synced passkeys taken (`refused` takes only one bound to a device),
+  and five minutes.
+- `begin_registration` and `begin_authentication` draw a 32-byte challenge
+  through `rand`'s `Random` and write the options a browser's
+  `parseCreationOptionsFromJSON()` and `parseRequestOptionsFromJSON()`
+  read, with the `Ceremony` the caller keeps, as JSON, and drops once it is
+  answered; the options ask for the attestation `direct` where a chain is
+  checked, and `none` otherwise. `register` checks the ceremony, the
+  challenge's lifetime (a ceremony issued more than 60 seconds ahead of
+  the time it is checked at is refused as expired too), the
+  client data (type, challenge, origin, frame), the attestation object (a
+  CBOR map of `fmt`, `attStmt` and `authData` alone, `attStmt` a list
+  where the format is `compound`), the authenticator
+  data (its relying party, the user present and verified, the backup
+  flags, attested data and extensions only where the flags say, and
+  nothing after them), the id (at most 1023 bytes, the response's), the
+  key's algorithm and the key, and the attestation (section 8): `none`;
+  `packed`, self-attestation signed by the passkey under its own
+  algorithm, or by a certificate's key held to section 8.2.1 and naming
+  the authenticator data's AAGUID where it names one; `tpm`, its
+  `pubArea` the passkey's key and its `certInfo` naming that key and the
+  ceremony's hash, signed by a key certified as a TPM's (8.3.1), RSA over
+  SHA-1 taken there alone; `android-key`, its certificate the passkey's
+  key, describing a key generated to sign for this challenge and no app
+  but this relying party's, in the secure hardware unless `keystore` says
+  otherwise, its own dates set aside, and refused as `revoked` where the
+  status list names a certificate of its chain, revoked or suspended,
+  before the chain is checked to its roots; `fido-u2f`, a P-256 key's signature
+  over U2F's registration; `apple`, its certificate the passkey's key
+  naming the ceremony's nonce; and `compound` (8.9), 2 to 4 statements of
+  the other formats, each read and allowed before any is checked, every
+  one of which must hold, the record's `attestation` the most any of them
+  vouched for. Each chain is checked by `crypto`'s X.509
+  to that format's roots at the ceremony's moment; one that reaches none
+  is taken as `uncertified` only where `unrooted` is `allowed`.
+  `android-safetynet` is never read, and no revocation is looked up: the
+  status list is the caller's to fetch and hand over. It
+  answers a `CredentialRecord`, written as JSON in the order of its names,
+  the same in every language, whose `attestation` is `none`, `self`,
+  `certified` or `uncertified`. `authenticate` checks the ceremony, the passkey
+  allowed and the record's, the user handle, the client data, the
+  authenticator data, the signature over the data and the hash of the
+  client data, and the counter, and answers the record brought up to date.
+- `AppAttest` checks Apple's App Attest, which writes Web Authentication's
+  shapes for an app's key in an Apple device's Secure Enclave: built by
+  `builder` or read from JSON by `from_json`, it takes App IDs (a Team ID
+  of ten capital letters and digits, a dot and a bundle ID, at most 255
+  bytes, each once), environments (`production`, the default, and
+  `development`) and roots (Apple App Attestation Root CA by default,
+  `APP_ATTESTATION_ROOT`). `attest` reads the attestation object of the
+  format `apple-appattest` (`x5c` and `receipt` alone) and checks it in
+  the order of Apple's "Validating apps that connect to your server": the
+  chain to the roots at the moment given, the nonce of the authenticator
+  data and the client data's hash in the credential certificate, the key a
+  P-256 point whose SHA-256 is the key id the app named, the RP ID hash
+  that of an App ID taken, a counter of 0, the AAGUID an environment
+  taken, and the credential id the key id. It answers the `AppKey` the
+  caller keeps, written as JSON in the order of its names, the receipt,
+  and the two extensions App Attest writes without the flag that says
+  they follow, `apple_validation_category_01` and
+  `apple_bundle_version_01`, where they are written. `assert` reads an
+  assertion (`signature` and `authenticatorData` alone) and checks the
+  signature, ES256 over the nonce, the RP ID hash of the key's App ID,
+  still taken, the key's environment, still taken, and a counter that went
+  up, and answers the key brought up to date. The client data's hash is
+  taken as the app handed it over, and the challenge is the caller's to
+  draw and answer once; an app for macOS, named by a code-signing
+  requirement, is not read. Apple's sample attestation is among the
+  vectors. The TS package's `AppAttest` is built by `of` in place of
+  `builder`.
+- `AndroidAttest` checks Android's key attestation outside Web
+  Authentication, App Attest's counterpart for an app's key in an Android
+  phone's keystore: built by `builder` or read from JSON by `from_json`,
+  it takes apps (`AndroidApp`, a package name of two parts or more between
+  dots, each a letter then letters, digits and `_`, with the SHA-256 of
+  each certificate it is signed with, each once, the package once), the
+  least `SecurityLevel` taken (`software`, `trusted_environment`, the
+  default, or `strong_box`), whether a phone that is unlocked or did not
+  boot verified is trusted (`trust_unlocked_or_unverified_devices`, not by
+  default), roots (Google's, `ANDROID_ATTESTATION_ROOTS`, by default) and
+  Google's status list. `attest` takes the chain the
+  keystore answers, 1 to `MOST_CHAIN` certificates' DER, the key's own
+  first, the challenge and the moment, and checks, in that order: each
+  certificate read; the key's description, read as `android-key` reads
+  it, names the app at most once, names the challenge, lets no other app
+  use the key and says the keystore made it (`key_description`); the
+  lower of the levels it was attested and is kept at is the level taken or
+  above, and above software the secure hardware says it made the key
+  (`security_level`); where the level taken is above software and the
+  check does not trust an unlocked or unverified phone, the secure
+  hardware's root of trust (`rootOfTrust`, tag 704 of its own list) says
+  the bootloader is locked and the verified boot state is `Verified`
+  (`root_of_trust`), since the app is written by the operating system,
+  which on such a phone can name any; the app it names (`AttestationApplicationId`) has a
+  package taken and is signed by one certificate or more, each among that
+  app's (`android_app`); no certificate is on the status list
+  (`revoked`); and the chain reaches a root, the dates of the key's own
+  certificate set aside. It answers the key, the package and its version
+  code, and the level. What the description says of the patch levels is
+  not read. Google's sample chains are among the vectors. The
+  TS package's `AndroidAttest` is built by `of` in place of `builder`.
+- The kinds, in that order: `configuration`, `rp_id`, `app_id`,
+  `android_apps`, `origins`,
+  `top_origins`, `algorithms`, `formats`, `roots`, `status_list`,
+  `lifetime`, `user`,
+  `listed`, `random`, `record`, `app_key`, `response`, `ceremony`, `expired`,
+  `not_allowed`,
+  `user_handle`, `client_data`, `type`, `challenge`, `origin`,
+  `cross_origin`, `top_origin`, `attestation_object`, `assertion`,
+  `authenticator_data`, `rp_id_hash`, `user_present`, `user_verified`,
+  `backup_state`, `backup_eligible`, `id`, `algorithm`, `public_key`,
+  `unsupported_format`, `format_not_allowed`, `attestation_statement`,
+  `certificate`, `attestation_certificate`, `aaguid`, `environment`,
+  `attestation_algorithm`, `pub_area`, `attested_key`, `key_id`, `cert_info`,
+  `nonce`, `key_description`, `software`, `security_level`,
+  `root_of_trust`, `android_app`,
+  `attestation_signature`,
+  `revoked`, `chain`, `no_root`, `signature`, `counter`, `unverifiable`. With the `problem` feature an
+  error explains itself.

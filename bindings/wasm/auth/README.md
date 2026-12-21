@@ -1,11 +1,13 @@
 # @nightworksio/lunarlight-auth
 
 Sign-in, whole, in one package: passkeys, short signed tokens, one-time
-codes and TOTP (RFC 6238) codes of an authenticator app, sessions and the cross-site check, and the signing and checking of a
-request, each answered by Lunarlight's wasm module built with `auth`
-(ADR-0015). It holds the module and its glue, the packages of sign-in and
-everything they depend on, bundled, and their declarations, so it needs no
-Rust, no checkout of Lunarlight and no other package.
+codes and TOTP (RFC 6238) codes of an authenticator app, sessions and the
+cross-site check, and the signing and checking of a request, each
+answered by Lunarlight's wasm module built with `auth` (ADR-0015).
+
+It holds the module and its glue, the packages of sign-in and everything
+they depend on, bundled, and their declarations, so it needs no Rust, no
+checkout of Lunarlight and no other package.
 
 ```ts
 import { requireModule, session, token, webauthn, webhook } from '@nightworksio/lunarlight-auth';
