@@ -361,12 +361,13 @@ impl Planner {
             let found = self.collisions.len();
             let item = self.take(&format!("{} unrecognised", of.name), Some(doc));
             self.collisions.truncate(found);
-            if let Some(union) = self.items.get_mut(of.id) {
-                if let Body::Tagged { other, .. } = &mut union.body {
-                    *other = Some(item.clone());
-                } else if let Body::Untagged(options) = &mut union.body {
-                    options.push(Planned::Item(item.clone()));
-                }
+            let union = self.items.get_mut(of.id).map(|union| &mut union.body);
+            if let Some(Body::Tagged { other, .. }) = union {
+                *other = Some(item.clone());
+            } else if let Some(Body::Untagged(options)) =
+                self.items.get_mut(of.id).map(|union| &mut union.body)
+            {
+                options.push(Planned::Item(item.clone()));
             }
             self.set(&item, Body::Unrecognised { of, tag, known });
         }
