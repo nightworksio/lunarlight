@@ -87,7 +87,8 @@ mod component {
         // The host stops where it is asked to count at such a row, so the row is
         // refused before it is, and the store answers afterwards.
         let key = ["lunarlight-of-another".to_owned()];
-        Spin::open("default")?.set("lunarlight-of-another~", b"not a count")?;
+        let store = Spin::open("default")?;
+        store.set("lunarlight-of-another~", b"not a count")?;
         let mut another = Ok(());
         for _ in 0..2 {
             match kv.set_if(&key, b"made".to_vec(), None).await {
@@ -95,13 +96,25 @@ mod component {
                 other => another = Err(format!("a row of another was not refused: {other:?}")),
             }
         }
+        // The row is the store's to delete, and the store shows nothing of
+        // itself but its kind.
+        store.delete("lunarlight-of-another~")?;
+        let deleted = match store.get("lunarlight-of-another~")? {
+            None => Ok(()),
+            Some(_) => Err("a row deleted from the store is still there".to_owned()),
+        };
+        let shown = hosted::kind_alone(&store, "Spin");
         let not_given = match Spin::open("lunarlight-not-given") {
             Err(refused) if refused.failed() == FailedKind::Refused => Ok(()),
             other => Err(format!(
                 "a store the component is not given was not refused: {other:?}"
             )),
         };
-        Ok(hosted::said(suites.into_iter().chain([another, not_given])))
+        Ok(hosted::said(
+            suites
+                .into_iter()
+                .chain([another, not_given, deleted, shown]),
+        ))
     }
 
     /// How long a transaction waits for the others that `spin.mjs` sends at
@@ -121,7 +134,9 @@ mod component {
         }
         let not_given = SpinSql::new(SpinSqlite::new("lunarlight-not-given"), BUSY);
         let refused = refused(&not_given, "a database the component is not given").await;
-        sql_suites(&sql, [refused]).await
+        // The label names the application's database, and is not shown.
+        let shown = hosted::kind_alone(&SpinSqlite::new("default"), "SpinSqlite");
+        sql_suites(&sql, [refused, shown]).await
     }
 
     /// Of the Postgres server at the address the environment holds: without
