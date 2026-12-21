@@ -1,0 +1,273 @@
+{
+  "component": "facts",
+  "case": "blade/php-comments",
+  "input": {
+    "language": "blade",
+    "source": "@props([\n    'name', // the control's name\n    'size' => a(), # it's (\n    'type' => 'text', /* it's \"one) */\n])\n@foreach ($b /* as $c */ as $d)\n@media (#e's)\n<b>{{ f() }}</b>\n"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            141,
+            143,
+            6,
+            29
+          ],
+          "name": "d"
+        }
+      ],
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      13,
+                      19,
+                      2,
+                      5
+                    ],
+                    "value": {
+                      "at": [
+                        13,
+                        19,
+                        2,
+                        5
+                      ],
+                      "text": {
+                        "pieces": [
+                          "name"
+                        ],
+                        "quote": "single"
+                      }
+                    }
+                  },
+                  {
+                    "at": [
+                      47,
+                      60,
+                      3,
+                      5
+                    ],
+                    "key": {
+                      "at": [
+                        47,
+                        53,
+                        3,
+                        5
+                      ],
+                      "text": {
+                        "pieces": [
+                          "size"
+                        ],
+                        "quote": "single"
+                      }
+                    },
+                    "value": {
+                      "at": [
+                        57,
+                        60,
+                        3,
+                        15
+                      ],
+                      "is": "call"
+                    }
+                  },
+                  {
+                    "at": [
+                      75,
+                      91,
+                      4,
+                      5
+                    ],
+                    "key": {
+                      "at": [
+                        75,
+                        81,
+                        4,
+                        5
+                      ],
+                      "text": {
+                        "pieces": [
+                          "type"
+                        ],
+                        "quote": "single"
+                      }
+                    },
+                    "value": {
+                      "at": [
+                        85,
+                        91,
+                        4,
+                        15
+                      ],
+                      "text": {
+                        "pieces": [
+                          "text"
+                        ],
+                        "quote": "single"
+                      }
+                    }
+                  }
+                ],
+                "at": [
+                  7,
+                  111,
+                  1,
+                  8
+                ]
+              }
+            }
+          ],
+          "at": [
+            0,
+            112,
+            1,
+            1
+          ],
+          "kind": "directive",
+          "name": "props"
+        },
+        {
+          "at": [
+            57,
+            60,
+            3,
+            15
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  123,
+                  125,
+                  6,
+                  11
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            113,
+            144,
+            6,
+            1
+          ],
+          "kind": "directive",
+          "name": "foreach"
+        },
+        {
+          "at": [
+            165,
+            168,
+            8,
+            7
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            13,
+            19,
+            2,
+            5
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "name"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            47,
+            53,
+            3,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "size"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            75,
+            81,
+            4,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "type"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            85,
+            91,
+            4,
+            15
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "text"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            144,
+            162,
+            6,
+            32
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "\n@media (#e's)\n<b>"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            171,
+            176,
+            8,
+            13
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "</b>\n"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}
