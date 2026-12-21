@@ -17,7 +17,8 @@
 
 use std::ops::Range;
 
-use super::{Reader, Target, closing};
+use super::code::closing;
+use super::{Reader, Target};
 use crate::place::Place;
 use crate::{Argument, Call, CallKind, Kind, Position, Quote, Text, Value};
 
@@ -36,7 +37,7 @@ impl Reader<'_> {
             name: Some(name.to_owned()),
             on: None,
             arguments: Vec::new(),
-            at: self.lines.locate(at..named),
+            at: self.template.locate(at..named),
             within: None,
         });
         let call = self.facts.calls.len().saturating_sub(1);
@@ -62,7 +63,7 @@ impl Reader<'_> {
             self.give(call, argument.0);
         };
         if let Some(element) = self.facts.calls.get_mut(call) {
-            element.at = self.lines.locate(at..end);
+            element.at = self.template.locate(at..end);
         }
         self.resume(end)
     }
@@ -116,7 +117,7 @@ impl Reader<'_> {
             .unwrap_or_default()
             .to_owned();
         let open = at.saturating_add(6);
-        let close = closing(self.source.as_bytes(), open);
+        let close = closing(self.source, open);
         let (end, after) = match close {
             Some(close) => (close, close.saturating_add(1)),
             None => (
@@ -187,7 +188,7 @@ impl Reader<'_> {
         let value = match value {
             // Without a value, it says that something is so.
             None => Value {
-                at: self.lines.locate(named),
+                at: self.template.locate(named),
                 kind: Kind::Boolean(true),
             },
             Some((whole, inner)) => {
@@ -201,7 +202,7 @@ impl Reader<'_> {
                         _ => Quote::Bare,
                     };
                     let text = Text::of(written, quote);
-                    let at = self.lines.locate(whole);
+                    let at = self.template.locate(whole);
                     let index = self.next_index(call);
                     let place = Place::of(Position::Argument { call, index });
                     self.facts
@@ -238,7 +239,7 @@ impl Reader<'_> {
             };
             if !shown.is_empty() {
                 let written = self.source.get(shown.clone()).unwrap_or_default();
-                let at = self.lines.locate(shown);
+                let at = self.template.locate(shown);
                 let shown = Text::of(written, Quote::Bare);
                 self.facts
                     .strings
@@ -264,7 +265,7 @@ impl Reader<'_> {
             };
         }
         Value {
-            at: self.lines.locate(whole),
+            at: self.template.locate(whole),
             kind: Kind::Joined(parts),
         }
     }
@@ -283,7 +284,7 @@ impl Reader<'_> {
         let value = given.and_then(|given| given.into_iter().next());
         // The parser makes a call of whatever the marker is given.
         let unread = Value {
-            at: self.lines.locate(code),
+            at: self.template.locate(code),
             kind: Kind::Other,
         };
         value.map_or(unread, |given| given.value)

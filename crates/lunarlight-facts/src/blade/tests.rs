@@ -1,5 +1,7 @@
 //! What a template gives, construct by construct.
 
+mod comments;
+
 use super::*;
 use crate::{Kind, Literal, Value};
 
@@ -50,18 +52,6 @@ fn errors(source: &str) -> Vec<(&'static str, &str)> {
     let facts = read(source);
     let error = |error: &Error| (error.code, error.at.text(source).unwrap());
     facts.errors.iter().map(error).collect()
-}
-
-/// A reader of `source` that has read nothing of it.
-fn reader(source: &str) -> Reader<'_> {
-    Reader {
-        source,
-        lines: Lines::new(source),
-        facts: Facts::default(),
-        text: 0,
-        plain: 0,
-        missing: Vec::new(),
-    }
 }
 
 /// A directive named `name`, written as `at`.
@@ -173,7 +163,8 @@ fn what_is_escaped_ends_where_its_close_does() {
 
 #[test]
 fn an_escape_that_is_never_closed_is_searched_for_once() {
-    let mut escapes = reader("@{{ a @{!! b @{{ c");
+    let template = Template::of("@{{ a @{!! b @{{ c");
+    let mut escapes = Reader::of(&template);
     assert_eq!(escapes.escaped(0, "@{{", "}}"), 3);
     assert_eq!(escapes.escaped(6, "@{!!", "!!}"), 10);
     assert_eq!(escapes.missing, [("}}", 3), ("!!}", 10)]);
@@ -274,7 +265,8 @@ fn arguments_that_are_never_closed_run_to_the_end_of_a_known_directive() {
 #[test]
 fn a_part_whose_first_call_is_no_marker_gives_no_arguments() {
     let source = "f('a')";
-    let mut reader = reader(source);
+    let template = Template::of(source);
+    let mut reader = Reader::of(&template);
     reader.facts = read("@csrf");
     let target = Target {
         call: 0,
