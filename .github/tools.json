@@ -74,9 +74,9 @@
       "member": "cargo-mutants"
     },
     "cargo-hack": {
-      "version": "0.6.47",
+      "version": "0.6.48",
       "url": "https://github.com/taiki-e/cargo-hack/releases/download/v{version}/cargo-hack-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "945daf11612057cb33e855aaabc1ff45a7096e2f25789fe8cea1f50c5881855f",
+      "sha256": "45c033a88668a4ed9b38505c8ac13c60797d4db7a82a9eee240b4fb57c556eb9",
       "member": "cargo-hack"
     },
     "cargo-fuzz": {
