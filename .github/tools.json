@@ -205,9 +205,9 @@
       "why": "Exactly this one: its world, spin:cron@3.0.0, is the one lunarlight-moth-spin exports, and its tick is what the crate's example is served with. The release asset is the plugin's manifest, which pins the archive of each platform by its SHA-256, and `spin plugins install --file` installs from it."
     },
     "pnpm": {
-      "version": "12.27.0",
+      "version": "12.29.0",
       "url": "https://github.com/pnpm/pnpm/releases/download/v{version}/pnpm-linux-x64.tar.gz",
-      "sha256": "6b0aafd6ce9018203dc8121818f011f74a822dbc55c172f96061f67f9e0d2e0a",
+      "sha256": "a53b536f534d100d1b1d7e7409495910bd52b2014a73156ae1dd463db8b61eaf",
       "member": "pnpm",
       "whole": true,
       "why": "The version is the `packageManager` of packages/ts/package.json, and test_pins.py holds the two together. The command reads its dist/ directory from beside it."
