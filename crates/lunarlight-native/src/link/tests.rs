@@ -7,6 +7,7 @@ use std::time::Duration;
 use lunarlight_egress::{Outward, Policy, Proxy, Roots};
 use lunarlight_secret::SecretText;
 use rustls::ServerConfig;
+use rustls::crypto::aws_lc_rs::default_provider;
 use rustls::pki_types::PrivatePkcs8KeyDer;
 use tokio::io::AsyncReadExt as _;
 use tokio::net::{TcpListener, TcpStream};
@@ -28,7 +29,9 @@ async fn soon<T>(work: impl Future<Output = T>) -> T {
 /// TLS that shows `shown`'s certificate.
 fn acceptor(shown: &Made) -> TlsAcceptor {
     let key = PrivatePkcs8KeyDer::from(shown.key.clone()).into();
-    let config = ServerConfig::builder()
+    let config = ServerConfig::builder_with_provider(Arc::new(default_provider()))
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(vec![shown.der.clone()], key)
         .unwrap();
