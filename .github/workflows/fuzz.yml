@@ -1,7 +1,7 @@
 # Every fuzz target, for two minutes each, every night, dealt over four jobs.
 # A night starts from the inputs the nights before kept, so the nights add
-# up. A push to main runs the targets of what it changed for a minute each,
-# from the newest inputs a night kept. fuzz.sh builds once, fails a target
+# up. A pull request and a push to main run the targets of what they changed
+# for a minute each, from the newest inputs a night kept. fuzz.sh builds once, fails a target
 # that ran no input, and writes a table of what each ran to the job's
 # summary. `just fuzz-each` runs the same, and `just fuzz <target>` one
 # target for as long as it is left to run.
@@ -10,19 +10,22 @@ name: fuzz
 on:
   schedule:
     - cron: "47 3 * * *"
+  pull_request:
+    paths: &paths ["crates/**", "fuzz/**"]
   push:
     branches: [main]
-    paths: ["crates/**", "fuzz/**"]
+    paths: *paths
   workflow_dispatch:
 
 permissions:
   contents: read
 
 # A night started while another runs waits for it. A push's run is grouped
-# by itself, so it never waits for a night and never cancels one.
+# by itself, so it never waits for a night and never cancels one. A pull
+# request's newest run cancels the one before it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || 'nightly' }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || github.event.pull_request.number || 'nightly' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -31,7 +34,7 @@ env:
 jobs:
   fuzz:
     name: fuzz ${{ matrix.shard }}
-    if: ${{ github.event_name != 'push' }}
+    if: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -72,14 +75,15 @@ jobs:
           retention-days: 30
       - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
-  # The targets a push reaches (fuzz.sh names the rule), against the commit
-  # main was at before it, or its parent where that is not in the history,
-  # as after a forced push. A push that reaches none builds nothing. They
+  # The targets a change reaches (fuzz.sh names the rule), against a pull
+  # request's base or the commit main was at before a push, or the parent
+  # where that is not in the history, as after a forced push. A change that
+  # reaches none builds nothing. They
   # are built and run within 45 minutes, a minute each at most, so a batch
   # that reaches most of them ends inside the job's hour with the steps
   # around it; fuzz.sh names a target the time did not reach.
   changed:
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -89,16 +93,16 @@ jobs:
           persist-credentials: false
       - id: reached
         env:
-          BEFORE: ${{ github.event.before }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
           base="$BEFORE"
           if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-            echo "${base} is not a commit of this history, so the push is read against HEAD^."
+            echo "${base} is not a commit of this history, so the change is read against HEAD^."
             base="$(git rev-parse HEAD^)"
           fi
           targets="$(git diff --name-only "$base" HEAD | .github/scripts/fuzz.sh --changed)"
-          echo "The push reaches: ${targets:-no target}"
+          echo "The change reaches: ${targets:-no target}"
           echo "base=${base}" >> "$GITHUB_OUTPUT"
           echo "any=$([ -n "$targets" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
       - if: steps.reached.outputs.any == 'yes'

@@ -33,7 +33,8 @@
 #   a source of a target of its prefix (a module they share among them) or
 #   its dictionary, or the source of the crate its prefix names
 #   (lunarlight-<component>), or, where no crate has that name, of each crate
-#   its source names. A run that takes no target says so and passes.
+#   its source names; fuzz/Cargo.toml and fuzz/Cargo.lock reach every
+#   target. A run that takes no target says so and passes.
 #
 #   fuzz.sh --targets              every target, one to a line
 #   fuzz.sh --changed < paths      the targets the changed paths reach
@@ -77,6 +78,11 @@ crates() {
 changed() {
   local paths target prefix crate
   paths="$(cat)"
+  # What every target is built from: its manifest and its lockfile.
+  if grep -qxE 'fuzz/Cargo\.(toml|lock)' <<<"$paths"; then
+    targets
+    return
+  fi
   while IFS= read -r target; do
     prefix="${target%%_*}"
     if grep -qxF "fuzz/${prefix}.dict" <<<"$paths" || grep -q "^fuzz/fuzz_targets/${prefix}_" <<<"$paths"; then

@@ -254,12 +254,11 @@ def suites(reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) ->
         "auth": reach.all("ts") or "auth" in reach.ts,
         "wasmtime": wasmtime & reach.crates,
         "moth-hosts": hosts & reach.crates or under(reach, STANDALONE),
-        # The bindings' own code, which a component behind it changes
-        # nothing of: the unsafe calls Miri reads, and the build of each
-        # platform's file.
-        "miri": under(reach, "bindings/bridge/", "bindings/c/"),
-        "php-platforms": under(reach, *php, "bindings/bridge/"),
-        "wheels": under(reach, *python, "bindings/bridge/"),
+        # What main runs of a binding on every push, a pull request runs of
+        # each change to what it is built from, so none lands unread.
+        "miri": {"lunarlight-bridge", "lunarlight-c"} & reach.crates,
+        "php-platforms": carried(reach, root, php),
+        "wheels": carried(reach, root, python),
         "go": under(reach, "packages/go/", *answered(root, "packages/go")),
         # The extension answers every component's vectors.
         "php": carried(reach, root, php) or under(reach, "vectors/"),

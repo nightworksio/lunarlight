@@ -1,8 +1,8 @@
 """The targets fuzz.sh runs, and which of them a change reaches:
 python3 -m unittest discover .github/scripts
 
-Running them is fuzz.sh's own run, nightly in fuzz.yml and on a push for
-the targets of what it changed."""
+Running them is fuzz.sh's own run, nightly in fuzz.yml and on a pull
+request and a push for the targets of what it changed."""
 import pathlib
 import re
 import subprocess
@@ -51,6 +51,11 @@ class Changed(unittest.TestCase):
         self.assertIn("markdown_chunk", reached)
         self.assertNotIn("json_parse", reached)
         self.assertIn("mail_reply", fuzz("--changed", ["fuzz/mail.dict"]))
+
+    def test_the_manifest_and_the_lockfile_reach_every_target(self):
+        for path in ("fuzz/Cargo.toml", "fuzz/Cargo.lock"):
+            with self.subTest(path=path):
+                self.assertEqual(fuzz("--changed", [path]), fuzz("--targets"))
 
     def test_a_test_vector_or_another_crate_s_tests_reach_nothing(self):
         self.assertEqual(fuzz("--changed", ["crates/lunarlight-yaml/tests/vectors.rs", "vectors/yaml/a.json",

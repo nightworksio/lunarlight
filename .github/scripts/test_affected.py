@@ -100,7 +100,7 @@ class Suites(unittest.TestCase):
 
     def test_a_crate_reaches_the_suites_that_build_from_it(self):
         found = suites(["crates/lunarlight-glob/src/lib.rs"], "crate lunarlight-glob\nts glob\nvectors glob\n")
-        self.assertEqual(found, {"clippy", "rust", "coverage", "wasm", "vectors", "ts", "php"})
+        self.assertEqual(found, {"clippy", "rust", "coverage", "wasm", "vectors", "ts", "php", "php-platforms"})
 
     def test_a_host_s_adapter_reaches_its_backend_and_the_hosts(self):
         found = suites(["crates/lunarlight-moth-tokio/src/lib.rs"], "crate lunarlight-moth-tokio\n")
@@ -110,11 +110,12 @@ class Suites(unittest.TestCase):
         script = next(iter(sorted(ROOT.glob("crates/*/tests/wasmtime.mjs"))))
         self.assertIn("wasmtime", suites([], f"crate {script.parts[-3]}\n"))
 
-    def test_the_c_binding_reaches_miri_and_a_component_behind_it_does_not(self):
+    def test_a_binding_and_a_component_behind_it_reach_the_binding_s_every_suite(self):
         self.assertLessEqual({"miri", "c", "go", "vectors", "ts"}, suites(["bindings/c/src/lib.rs"]))
-        behind = suites(["crates/lunarlight-glob/src/lib.rs"], "crate lunarlight-glob\ncrate lunarlight-c\n")
-        self.assertIn("c", behind)
-        self.assertNotIn("miri", behind)
+        behind = ["crates/lunarlight-glob/src/lib.rs"]
+        self.assertLessEqual({"miri", "c"}, suites(behind, "crate lunarlight-glob\ncrate lunarlight-c\n"))
+        self.assertLessEqual({"miri", "php", "php-platforms", "python", "wheels"},
+                             suites(behind, "crate lunarlight-glob\ncrate lunarlight-bridge\n"))
 
     def test_the_bridge_reaches_every_binding_on_every_platform(self):
         self.assertLessEqual({"auth", "c", "go", "miri", "php", "php-platforms", "python", "wheels", "ts", "vectors"},
