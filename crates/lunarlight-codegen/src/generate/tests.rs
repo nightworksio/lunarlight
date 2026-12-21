@@ -567,7 +567,31 @@ fn planned(name: &str, body: plan::Body) -> plan::Item {
         stem: name.to_ascii_lowercase(),
         doc: None,
         body,
+        open: false,
     }
+}
+
+#[test]
+fn a_value_a_union_was_not_generated_with_is_any_in_rust() {
+    // Rust's enum has a variant for it, so no plan it makes holds the type.
+    let of = plan::Reference {
+        id: 0,
+        name: "Shape".to_owned(),
+        stem: "shape".to_owned(),
+    };
+    let plan = Plan {
+        collisions: Vec::new(),
+        items: vec![planned(
+            "Other",
+            plan::Body::Unrecognised {
+                of,
+                tag: None,
+                known: Vec::new(),
+            },
+        )],
+    };
+    let files = rust::files(&plan);
+    assert!(text(&files, "other.rs").contains("pub type Other = ::serde_json::Value;\n"));
 }
 
 /// The item at `id` of a plan built by hand, named `name`.

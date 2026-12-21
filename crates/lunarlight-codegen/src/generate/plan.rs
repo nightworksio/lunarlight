@@ -25,14 +25,17 @@
 //! would hide in its class, by the `_` a keyword is.
 //!
 //! What names nothing of the schema's is no collision: a variant of a Rust
-//! enum, which is named after its type, and the field of the generator's own
-//! that holds a struct's other members, which yields to every field.
+//! enum, which is named after its type, the field of the generator's own
+//! that holds a struct's other members, which yields to every field, and the
+//! type of a value a union was not generated with, which yields to every
+//! type.
 
 use std::collections::BTreeMap;
 
 use lunarlight_schema::{Constant, Definition, Model, Rest, Shape, Struct, Type};
 
 use super::collision::Collision;
+use super::open::{keys, opened};
 use super::width::Width;
 use crate::casing::Casing;
 use crate::language::Language;
@@ -56,6 +59,9 @@ pub(super) struct Item {
     pub(super) stem: String,
     pub(super) doc: Option<String>,
     pub(super) body: Body,
+    /// Whether it holds a value the schema does not say, as [`opened`] finds
+    /// where the generator is asked for open types.
+    pub(super) open: bool,
 }
 
 /// An item another refers to: its place among the plan's items, and the
@@ -83,13 +89,26 @@ pub(super) enum Body {
         fields: Fields,
     },
     /// One of several variants, by the value under `tag`.
-    Tagged { tag: String, variants: Vec<Choice> },
+    Tagged {
+        tag: String,
+        variants: Vec<Choice>,
+        /// The item of a value none of them is, where one is written.
+        other: Option<Reference>,
+    },
     /// One of several types.
     Untagged(Vec<Planned>),
     /// One of several strings.
     Words(Vec<Word>),
     /// Another type under this name.
     Alias(Planned),
+    /// A value the union `of` was not generated with: one whose `tag`,
+    /// where the union is a tagged one, or whose own key, holds none of
+    /// `known`. Rust writes it as a variant.
+    Unrecognised {
+        of: Reference,
+        tag: Option<String>,
+        known: Vec<String>,
+    },
 }
 
 /// A variant of a tagged union: its tag's value, its name, and the item of
@@ -162,8 +181,11 @@ impl Body {
                     ty.names(into);
                 }
             }
-            Self::Tagged { variants, .. } => {
+            Self::Tagged {
+                variants, other, ..
+            } => {
                 into.extend(variants.iter().map(|choice| &choice.item));
+                into.extend(other);
             }
             Self::Untagged(options) => {
                 for option in options {
@@ -171,7 +193,7 @@ impl Body {
                 }
             }
             Self::Alias(ty) => ty.names(into),
-            Self::Words(_) => {}
+            Self::Words(_) | Self::Unrecognised { .. } => {}
         }
     }
 }
@@ -200,8 +222,9 @@ impl Planned {
 
 impl Plan {
     /// The types of `model` to write in `language`, the document's type
-    /// named `root` where the model names it nothing.
-    pub(super) fn new(model: &Model, language: Language, root: &str) -> Self {
+    /// named `root` where the model names it nothing, each type `open` where
+    /// a value it does not say can be told apart.
+    pub(super) fn new(model: &Model, language: Language, root: &str, open: bool) -> Self {
         let mut planner = Planner {
             language,
             items: Vec::new(),
@@ -234,6 +257,9 @@ impl Plan {
                 other => planner.shape(&Shape::Alias(other.clone()), &item),
             };
             planner.set(&item, body);
+        }
+        if open {
+            planner.open();
         }
         Self {
             items: planner.items,
@@ -291,6 +317,61 @@ impl Planner {
         }
     }
 
+    /// Opens every item that can be, each union of them with a type of its
+    /// own for a value it does not say, but in Rust, whose enum has a
+    /// variant for one.
+    fn open(&mut self) {
+        let open = opened(&self.items);
+        for (item, open) in self.items.iter_mut().zip(open) {
+            item.open = open;
+        }
+        if self.language == Language::Rust {
+            return;
+        }
+        let mut unions = Vec::new();
+        for (id, item) in self.items.iter().enumerate() {
+            let (tag, known) = match &item.body {
+                Body::Tagged { tag, variants, .. } => {
+                    let known = variants.iter().map(|choice| choice.value.clone());
+                    (Some(tag.clone()), known.collect())
+                }
+                Body::Untagged(options) => match keys(&self.items, options) {
+                    Some(keys) => (None, keys.concat()),
+                    None => continue,
+                },
+                _ => continue,
+            };
+            let of = Reference {
+                id,
+                name: item.name.clone(),
+                stem: item.stem.clone(),
+            };
+            unions.push((of, item.open, tag, known));
+        }
+        for (of, open, tag, known) in unions {
+            if !open {
+                continue;
+            }
+            let doc = format!(
+                "A `{}` this type was not generated with, as it came.",
+                of.name
+            );
+            // The generator names it, so a type of the schema's that has the
+            // name is no collision with it.
+            let found = self.collisions.len();
+            let item = self.take(&format!("{} unrecognised", of.name), Some(doc));
+            self.collisions.truncate(found);
+            if let Some(union) = self.items.get_mut(of.id) {
+                if let Body::Tagged { other, .. } = &mut union.body {
+                    *other = Some(item.clone());
+                } else if let Body::Untagged(options) = &mut union.body {
+                    options.push(Planned::Item(item.clone()));
+                }
+            }
+            self.set(&item, Body::Unrecognised { of, tag, known });
+        }
+    }
+
     /// A new item named after `text`, with `doc`, which is any value until
     /// it is read.
     fn take(&mut self, text: &str, doc: Option<String>) -> Reference {
@@ -303,6 +384,7 @@ impl Planner {
             stem: stem.clone(),
             doc,
             body: Body::Alias(Planned::Any),
+            open: false,
         });
         Reference { id, name, stem }
     }
@@ -408,6 +490,7 @@ impl Planner {
                 Body::Tagged {
                     tag: tagged.tag.clone(),
                     variants,
+                    other: None,
                 }
             }
             Shape::Untagged(options) => {

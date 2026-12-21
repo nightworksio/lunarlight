@@ -25,8 +25,48 @@ pub(super) fn files(plan: &Plan) -> Vec<File> {
             written(plan, id, item),
         ));
     }
+    if branded(plan) {
+        files.push(File::new(format!("{UNRECOGNISED_STEM}.ts"), brand()));
+    }
     files.push(File::new("index.ts".to_owned(), index(plan)));
     files
+}
+
+/// The type of a string a type was not generated with.
+const UNRECOGNISED: &str = "_Unrecognised";
+
+/// The stem of its file.
+const UNRECOGNISED_STEM: &str = "_unrecognised";
+
+/// Whether a type of `plan` names [`UNRECOGNISED`].
+fn branded(plan: &Plan) -> bool {
+    plan.items.iter().any(brands)
+}
+
+/// Whether `item` names [`UNRECOGNISED`].
+const fn brands(item: &Item) -> bool {
+    match item.body {
+        Body::Words(_) => item.open,
+        Body::Unrecognised { .. } => true,
+        _ => false,
+    }
+}
+
+/// The file of [`UNRECOGNISED`]: an enum that is declared and never made, as
+/// TypeScript takes one to be a string and no literal. A comparison with a
+/// string a type names so leaves it out, which it does not for a `string`,
+/// whatever that is marked with, and the whole union is then not narrowed.
+fn brand() -> String {
+    let mut writer = Writer::new(Language::TypeScript);
+    writer.comment(HEADER);
+    writer.blank();
+    writer.doc("A string a type was not generated with, which no string it names is.");
+    writer.open(&format!("declare enum {UNRECOGNISED} {{"));
+    writer.line(&format!("Value = {},", literal(UNRECOGNISED_STEM)));
+    writer.close("}");
+    writer.blank();
+    writer.line(&format!("export type {{ {UNRECOGNISED} }};"));
+    writer.finish()
 }
 
 /// `index.ts`: every type, exported.
@@ -37,6 +77,12 @@ fn index(plan: &Plan) -> String {
     items.sort_by(|one, other| one.stem.cmp(&other.stem));
     // A plan holds a type at least, the document's own or a named one.
     writer.blank();
+    if branded(plan) {
+        writer.line(&format!(
+            "export type {{ {UNRECOGNISED} }} from {};",
+            literal(&format!("./{UNRECOGNISED_STEM}.js"))
+        ));
+    }
     for item in items {
         let from = literal(&format!("./{}.js", item.stem));
         writer.line(&format!("export type {{ {} }} from {from};", item.name));
@@ -57,11 +103,17 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
     named.retain(|other| other.id != id);
     named.sort_by(|one, other| one.stem.cmp(&other.stem));
     named.dedup_by_key(|other| other.id);
+    if brands(item) {
+        writer.line(&format!(
+            "import type {{ {UNRECOGNISED} }} from {};",
+            literal(&format!("./{UNRECOGNISED_STEM}.js"))
+        ));
+    }
     for other in &named {
         let from = literal(&format!("./{}.js", other.stem));
         writer.line(&format!("import type {{ {} }} from {from};", other.name));
     }
-    if !named.is_empty() {
+    if !named.is_empty() || brands(item) {
         writer.blank();
     }
     if let Some(doc) = &item.doc {
@@ -77,10 +129,14 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
         Body::Variant {
             tag, value, fields, ..
         } => interface(&mut writer, name, Some((tag, value)), fields),
-        Body::Tagged { variants, .. } => {
+        Body::Tagged {
+            variants, other, ..
+        } => {
             let options: Vec<&str> = variants
                 .iter()
-                .map(|choice| choice.item.name.as_str())
+                .map(|choice| &choice.item)
+                .chain(other)
+                .map(|item| item.name.as_str())
                 .collect();
             writer.line(&format!("export type {name} = {};", options.join(" | ")));
         }
@@ -89,11 +145,25 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
             writer.line(&format!("export type {name} = {};", options.join(" | ")));
         }
         Body::Words(words) => {
-            let values: Vec<String> = words.iter().map(|word| literal(&word.value)).collect();
+            let mut values: Vec<String> = words.iter().map(|word| literal(&word.value)).collect();
+            if item.open {
+                values.push(UNRECOGNISED.to_owned());
+            }
             writer.line(&format!("export type {name} = {};", values.join(" | ")));
         }
         Body::Alias(planned) => {
             writer.line(&format!("export type {name} = {};", ty(planned)));
+        }
+        Body::Unrecognised { tag: Some(tag), .. } => {
+            writer.open(&format!("export interface {name} {{"));
+            writer.line(&format!("{}: {UNRECOGNISED};", key(tag)));
+            writer.line("[key: string]: unknown;");
+            writer.close("}");
+        }
+        Body::Unrecognised { tag: None, .. } => {
+            writer.line(&format!(
+                "export type {name} = {UNRECOGNISED} | {{ [key: string]: unknown }};"
+            ));
         }
     }
     writer.finish()

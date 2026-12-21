@@ -9,6 +9,7 @@ use crate::language::Language;
 use crate::reserved::Place;
 
 mod collision;
+mod open;
 mod php;
 mod plan;
 mod python;
@@ -102,6 +103,7 @@ pub struct Generator {
     root: String,
     namespace: Vec<String>,
     numbered: bool,
+    open: bool,
 }
 
 impl Generator {
@@ -114,6 +116,7 @@ impl Generator {
             root: ROOT.to_owned(),
             namespace: vec![NAMESPACE.to_owned()],
             numbered: false,
+            open: false,
         }
     }
 
@@ -161,6 +164,34 @@ impl Generator {
         }
     }
 
+    /// This generator, writing types that hold what a later version of the
+    /// schema may say: a client of a service that is released apart from it
+    /// reads an answer that holds a new variant or a new member.
+    ///
+    /// - A closed set of strings holds any other string: a variant
+    ///   `Unrecognised` in Rust, `_Unrecognised` in TypeScript, which a
+    ///   comparison with a string of the set leaves out, and `string` or
+    ///   `str` beside it in PHP and Python.
+    /// - A tagged union holds a value of any other tag, whole: a variant
+    ///   `Unrecognised` in Rust, and a type of its own elsewhere, named after
+    ///   the union (`ShapeUnrecognised`). So does an untagged union whose
+    ///   every option has a key of its own, a string of a closed set or the
+    ///   one member of an object, as serde writes an enum nothing tags.
+    /// - A struct in Rust reads past a member it does not have, also where the
+    ///   schema says there is none.
+    ///
+    /// A value of a tag the union has is read as that variant or not at all,
+    /// so what is wrong with it is said: a type of its own carries what the
+    /// union names, in `#[_Known(…)]` in PHP and its field's metadata in
+    /// Python, for what reads it to go by. Any other untagged union is as it
+    /// is, and so is what its options hold where two of them are one kind of
+    /// JSON value: it is read by the first that takes a value, and an open
+    /// one would take what another is for.
+    #[must_use]
+    pub fn open(self) -> Self {
+        Self { open: true, ..self }
+    }
+
     /// The language it writes.
     #[must_use]
     pub const fn language(&self) -> Language {
@@ -175,7 +206,7 @@ impl Generator {
     /// with every such two, unless this generator is
     /// [`numbered`](Self::numbered).
     pub fn files(&self, model: &Model) -> Result<Vec<File>, Collided> {
-        let plan = Plan::new(model, self.language, &self.root);
+        let plan = Plan::new(model, self.language, &self.root, self.open);
         if !self.numbered && !plan.collisions.is_empty() {
             return Err(Collided::new(plan.collisions));
         }

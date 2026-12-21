@@ -15,7 +15,7 @@ stack of them.
       `lunarlight-extractor`, S) Two names a language writes alike are an
       error that says both, rather than numbered, unless a caller asks
       for numbers.
-- [ ] **P9.132 `codegen`: open unions.** (agent: `lunarlight-extractor`,
+- [x] **P9.132 `codegen`: open unions.** (agent: `lunarlight-extractor`,
       M) A union told apart by a tag, and a closed set of strings, each
       with a place for a value the client was not generated with.
 - [ ] **P9.133 `codegen`: PHP as array shapes.** (agent:

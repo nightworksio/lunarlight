@@ -31,18 +31,19 @@
 //!   `blank`, `indent` or `dedent`, with `null`. `expect` is
 //!   `{ "ok": { "text" } }`, what was written.
 //! - `generate/<language>/…`: `input` is `{ "language", "documents" }`,
-//!   with `entry`, `root`, `namespace` and `numbered`. `documents` is a list of
+//!   with `entry`, `root`, `namespace`, `numbered` and `open`. `documents` is a list of
 //!   `[name, text]` pairs, the schema's documents as `lunarlight-schema`'s
 //!   vectors give them, read from `entry`, or from the first where it is
 //!   left out; `root` and `namespace` are the generator's, its own where
-//!   they are left out, and `numbered` (`false` where it is left out) has it
-//!   number a name taken twice. `expect` is `{ "ok": { "files": [...] } }`, each
-//!   file `{ "path", "text" }`, in the order of their paths, each read
-//!   back by its language's grammar, or `{ "error": "collided" }` where
-//!   two names are written alike. `collisions` (`false` where it is left
-//!   out) asks for each of those in its place, as `{ "ok":
-//!   { "collisions": [...] } }`: `{ "name", "within", "first", "second" }`,
-//!   `within` and `first` null where there is none.
+//!   they are left out. `numbered` has it number a name taken twice, and
+//!   `open` write open types, each `false` where it is left out. `expect`
+//!   is `{ "ok": { "files": [...] } }`, each file `{ "path", "text" }`, in
+//!   the order of their paths, each read back by its language's grammar, or
+//!   `{ "error": "collided" }` where two names are written alike.
+//!   `collisions` (`false` where it is left out) asks for each of those in
+//!   its place, as `{ "ok": { "collisions": [...] } }`: `{ "name",
+//!   "within", "first", "second" }`, `within` and `first` null where there
+//!   is none.
 
 #[cfg(test)]
 mod runner {
@@ -120,6 +121,8 @@ mod runner {
         numbered: bool,
         #[serde(default)]
         collisions: bool,
+        #[serde(default)]
+        open: bool,
     }
 
     fn language(name: &str) -> Language {
@@ -211,6 +214,9 @@ mod runner {
         }
         if input.numbered {
             generator = generator.numbered();
+        }
+        if input.open {
+            generator = generator.open();
         }
         let kept = match generator.kept(&model, grammar(generator.language())) {
             Ok(kept) => kept,

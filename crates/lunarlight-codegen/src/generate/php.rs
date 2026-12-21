@@ -7,7 +7,8 @@
 //! names itself, which no PHP type can say, is `mixed` where it is reached
 //! again. A property named apart from the JSON carries the JSON's name in
 //! `#[_Json(…)]`, an attribute `_Json.php` declares, so that a reader or
-//! a writer of the JSON finds it by reflection.
+//! a writer of the JSON finds it by reflection, as it finds what an open
+//! union tells apart in `#[_Known(…)]`, which `_Known.php` declares.
 
 use lunarlight_schema::Constant;
 
@@ -30,9 +31,13 @@ const JSON: &str = "_Json";
 const JSON_TARGETS: &str =
     "#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]";
 
+/// The attribute that holds what a union tells apart, on the value it was
+/// not generated with.
+const KNOWN: &str = "_Known";
+
 /// The files of `plan`: one for each class, enum and interface,
-/// `_Unset.php` where a field may be left out, and `_Json.php` where one
-/// is named apart from the JSON.
+/// `_Unset.php` where a field may be left out, `_Json.php` where one is
+/// named apart from the JSON, and `_Known.php` where a union is open.
 pub(super) fn files(plan: &Plan, namespace: &str) -> Vec<File> {
     let writing = Php { plan, namespace };
     let mut files = Vec::with_capacity(plan.items.len().saturating_add(2));
@@ -58,6 +63,25 @@ pub(super) fn files(plan: &Plan, namespace: &str) -> Vec<File> {
         writer.close("}");
         writer.close("}");
         files.push(File::new(format!("{JSON}.php"), writer.finish()));
+    }
+    let open = |item: &Item| matches!(item.body, Body::Unrecognised { .. });
+    if plan.items.iter().any(open) {
+        let mut writer = writing.head();
+        writer.doc(
+            "What a union tells its values apart by, which this one has none of: `$tag`, or a key of its own.",
+        );
+        writer.line(JSON_TARGETS);
+        writer.line(&format!("final readonly class {KNOWN}"));
+        writer.open("{");
+        writer.doc("@param list<string> $values");
+        writer.open("public function __construct(");
+        writer.line("public array $values,");
+        writer.line("public ?string $tag = null,");
+        writer.dedent();
+        writer.open(") {");
+        writer.close("}");
+        writer.close("}");
+        files.push(File::new(format!("{KNOWN}.php"), writer.finish()));
     }
     if unset {
         let mut writer = writing.head();
@@ -149,6 +173,33 @@ impl Php<'_> {
                 for word in words {
                     writer.line(&format!("case {} = {};", word.name, literal(&word.value)));
                 }
+                writer.close("}");
+            }
+            Body::Unrecognised { of, tag, known } => {
+                let kind = if tag.is_some() {
+                    writer.line(&format!(
+                        "final readonly class {} implements {}",
+                        item.name, of.name
+                    ));
+                    ("array", "array<string, mixed>")
+                } else {
+                    writer.line(&format!("final readonly class {}", item.name));
+                    ("array|string", "array<string, mixed>|string")
+                };
+                writer.open("{");
+                writer.doc(&format!("@param {} $value", kind.1));
+                writer.open("public function __construct(");
+                let known: Vec<String> = known.iter().map(|value| literal(value)).collect();
+                let tag = tag.as_ref().map(|tag| format!(", {}", literal(tag)));
+                writer.line(&format!(
+                    "#[{KNOWN}([{}]{})]",
+                    known.join(", "),
+                    tag.unwrap_or_default()
+                ));
+                writer.line(&format!("public {} $value,", kind.0));
+                writer.dedent();
+                writer.open(") {");
+                writer.close("}");
                 writer.close("}");
             }
             Body::Untagged(_) | Body::Alias(_) => return None,
@@ -314,9 +365,15 @@ impl Php<'_> {
         seen: &mut Vec<usize>,
         part: fn(&Self, &Planned, &mut Vec<usize>) -> Vec<String>,
     ) -> Vec<String> {
-        let options: &[Planned] = match self.plan.item(item.id).map(|taken| &taken.body) {
+        let taken = self.plan.item(item.id);
+        let options: &[Planned] = match taken.map(|taken| &taken.body) {
             Some(Body::Alias(ty)) => std::slice::from_ref(ty),
             Some(Body::Untagged(options)) => options,
+            // A backed enum holds its own cases alone, so any other string is
+            // beside it.
+            Some(Body::Words(_)) if taken.is_some_and(|taken| taken.open) => {
+                return vec![item.name.clone(), "string".to_owned()];
+            }
             _ => return vec![item.name.clone()],
         };
         if seen.contains(&item.id) {

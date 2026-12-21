@@ -399,6 +399,19 @@ others are in [L1 values](l1.md).
 - A type named from a text whose first word
   starts with a digit (`2fa`) is named as a type (`Type2fa`), so that no
   type, module or file name starts with the `_` a digit is given.
+- `open` writes types that hold what a later version of the schema may
+  say, for a client released apart from its service. A closed set of
+  strings and a tagged union each hold a value they do not name: a variant
+  `Unrecognised` in Rust, `_Unrecognised` in TypeScript, which narrows away
+  from every string that is named, and beside them a type of its own
+  (`ShapeUnrecognised`), or `string` and `str` in PHP and Python.
+- An untagged union is opened alike where each option has a key of its own,
+  a string of a closed set or the one member of an object. Any other is
+  read by the first option that takes a value, so it stays closed, and so
+  does what its options hold where two of them are one kind of JSON value.
+  A value of a tag that is named is read as it or refused with the reason:
+  the type beside a union carries the tags it names, in `#[_Known(…)]` in
+  PHP and in the field's metadata in Python, for a reader to go by.
 - Rust is serde's: a struct for each object, `deny_unknown_fields` where
   it is closed and a flattened map where its other members are typed;
   `#[serde(tag = ...)]` for a tagged union, each variant a struct of its

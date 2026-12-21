@@ -33,7 +33,9 @@ They are written once here, for `Language::Rust`,
   `File` for each type: serde's structs and enums in Rust, interfaces
   in TypeScript, classes with phpstan's types in PHP and dataclasses in
   Python. A field that may be left out is told apart from one that may
-  be null in each. Two names a language writes alike are a `Collided`,
+  be null in each. `Generator::open` writes types that hold a value
+  the schema does not name yet, for a client released apart from its
+  service. Two names a language writes alike are a `Collided`,
   and `Generator::kept` keeps no file the language's own grammar does
   not read back.
 

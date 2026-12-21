@@ -1,0 +1,147 @@
+{
+  "$defs": {
+    "Colour": {
+      "enum": [
+        "red",
+        "green"
+      ]
+    },
+    "Shape": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "circle"
+            },
+            "radius": {
+              "type": "number"
+            },
+            "colour": {
+              "$ref": "#/$defs/Colour"
+            }
+          },
+          "required": [
+            "kind",
+            "radius"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "group"
+            },
+            "inside": {
+              "$ref": "#/$defs/Shape"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": {
+            "type": "integer"
+          }
+        }
+      ]
+    },
+    "Reach": {
+      "oneOf": [
+        {
+          "enum": [
+            "all",
+            "none"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "only": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Colour"
+              }
+            }
+          },
+          "required": [
+            "only"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Confused": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Left"
+        },
+        {
+          "$ref": "#/$defs/Right"
+        }
+      ]
+    },
+    "Left": {
+      "type": "object",
+      "properties": {
+        "side": {
+          "enum": [
+            "left"
+          ]
+        },
+        "tint": {
+          "$ref": "#/$defs/Tint"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Right": {
+      "type": "object",
+      "properties": {
+        "side": {
+          "enum": [
+            "right"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Tint": {
+      "enum": [
+        "dark",
+        "light"
+      ]
+    },
+    "Told": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/Held"
+        }
+      ]
+    },
+    "Held": {
+      "type": "object",
+      "properties": {
+        "colour": {
+          "$ref": "#/$defs/Colour"
+        },
+        "reach": {
+          "$ref": "#/$defs/Reach"
+        },
+        "shapes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Shape"
+          }
+        }
+      },
+      "required": [
+        "colour"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -17,7 +17,8 @@
 //! A description is written as prose, an example in it fenced as `text`, so
 //! that rustdoc never runs it as a test of the crate the types are in.
 
-use super::plan::{Body, Fields, Item, Members, Plan, Planned, Reference, Remaining};
+use super::open::keys;
+use super::plan::{Body, Choice, Fields, Item, Members, Plan, Planned, Reference, Remaining, Word};
 use super::{File, HEADER};
 use crate::casing::Casing;
 use crate::language::Language;
@@ -44,6 +45,97 @@ const DERIVE_WORDS: [&str; 8] = [
     "::std::hash::Hash",
     "::serde::Serialize",
     "::serde::Deserialize",
+];
+
+/// What an open closed set of strings derives: a string it was not generated
+/// with is no `Copy`.
+const DERIVE_OPEN_WORDS: [&str; 7] = [
+    "::std::fmt::Debug",
+    "::std::clone::Clone",
+    "::std::cmp::PartialEq",
+    "::std::cmp::Eq",
+    "::std::hash::Hash",
+    "::serde::Serialize",
+    "::serde::Deserialize",
+];
+
+/// What an open union derives, whose `Deserialize` is written out: one serde
+/// derives tries a variant of any value after the others, and so says of a
+/// known tag's value that nothing takes it, rather than what is wrong.
+const DERIVE_OPEN: [&str; 4] = [
+    "::std::fmt::Debug",
+    "::std::clone::Clone",
+    "::std::cmp::PartialEq",
+    "::serde::Serialize",
+];
+
+/// The doc of the variant of an open type that holds any other value.
+const UNRECOGNISED_DOC: &str = "A value this type was not generated with, as it came.";
+
+/// What the functions an open union is read with are said to do, and their
+/// lines, each beside its name. A function shares no namespace with a type's
+/// module, and no type is named in lower case, so none is hidden by one.
+const OPEN_FUNCTIONS: [(&str, &str, &[&str]); 4] = [
+    (
+        "tag_of",
+        "The string `value` holds under `tag`, which says which variant it is.",
+        &[
+            "fn tag_of<'a, E>(value: &'a ::serde_json::Value, tag: &'static str) -> ::std::result::Result<&'a str, E>",
+            "where",
+            "    E: ::serde::de::Error,",
+            "{",
+            "    match value.get(tag) {",
+            "        ::std::option::Option::Some(::serde_json::Value::String(found)) => ::std::result::Result::Ok(found),",
+            "        ::std::option::Option::Some(_) => ::std::result::Result::Err(E::custom(::std::format_args!(\"`{tag}` is not a string\"))),",
+            "        ::std::option::Option::None => ::std::result::Result::Err(E::missing_field(tag)),",
+            "    }",
+            "}",
+        ],
+    ),
+    (
+        "without_tag",
+        "`value` without the member `tag`, as a variant's fields are written.",
+        &[
+            "fn without_tag(mut value: ::serde_json::Value, tag: &str) -> ::serde_json::Value {",
+            "    if let ::std::option::Option::Some(members) = value.as_object_mut() {",
+            "        members.remove(tag);",
+            "    }",
+            "    value",
+            "}",
+        ],
+    ),
+    (
+        "key_of",
+        "What says which variant `value` is: itself where it is a string, or the
+name of its one member.",
+        &[
+            "fn key_of<E>(value: &::serde_json::Value) -> ::std::result::Result<&str, E>",
+            "where",
+            "    E: ::serde::de::Error,",
+            "{",
+            "    let key = match value {",
+            "        ::serde_json::Value::String(key) => ::std::option::Option::Some(key),",
+            "        ::serde_json::Value::Object(members) if members.len() == 1 => members.keys().next(),",
+            "        _ => ::std::option::Option::None,",
+            "    };",
+            "    key.map(::std::string::String::as_str)",
+            "        .ok_or_else(|| E::custom(\"neither a string nor an object of one member\"))",
+            "}",
+        ],
+    ),
+    (
+        "read_as",
+        "`value`, read as what its tag or its key says it is.",
+        &[
+            "fn read_as<T, E>(value: ::serde_json::Value) -> ::std::result::Result<T, E>",
+            "where",
+            "    T: ::serde::de::DeserializeOwned,",
+            "    E: ::serde::de::Error,",
+            "{",
+            "    ::serde_json::from_value(value).map_err(E::custom)",
+            "}",
+        ],
+    ),
 ];
 
 /// The attribute that leaves out a field that is `None`, and reads one that
@@ -117,10 +209,19 @@ impl Rust<'_> {
             ));
         }
         if some {
-            writer.blank();
-            writer.doc(SOME_DOC);
-            for line in SOME_FUNCTION {
-                writer.line(line);
+            function(&mut writer, SOME_DOC, &SOME_FUNCTION);
+        }
+        let mut wanted: Vec<&str> = Vec::new();
+        for item in items.iter().filter(|item| item.open) {
+            match item.body {
+                Body::Tagged { .. } => wanted.extend(["tag_of", "without_tag", "read_as"]),
+                Body::Untagged(_) => wanted.extend(["key_of", "read_as"]),
+                _ => {}
+            }
+        }
+        for (name, doc, lines) in OPEN_FUNCTIONS {
+            if wanted.contains(&name) {
+                function(&mut writer, doc, lines);
             }
         }
         writer.finish()
@@ -138,52 +239,13 @@ impl Rust<'_> {
         let mut some = false;
         match &item.body {
             Body::Struct(fields) | Body::Variant { fields, .. } => {
-                some = self.fields(&mut writer, id, &item.name, fields);
+                some = self.fields(&mut writer, id, item, fields);
             }
-            Body::Tagged { tag, variants } => {
-                derive(&mut writer, &DERIVE);
-                writer.line(&format!("#[serde(tag = {})]", literal(tag)));
-                writer.open(&format!("pub enum {} {{", item.name));
-                for choice in variants {
-                    let doc = self
-                        .plan
-                        .item(choice.item.id)
-                        .and_then(|item| item.doc.as_ref());
-                    if let Some(doc) = doc {
-                        writer.doc(&prose(doc));
-                    }
-                    let held = self.reference(&choice.item, Some(id));
-                    writer.line(&format!("#[serde(rename = {})]", literal(&choice.value)));
-                    writer.line(&format!("{}({held}),", choice.name));
-                }
-                writer.close("}");
+            Body::Tagged { tag, variants, .. } => {
+                self.tagged(&mut writer, id, item, tag, variants);
             }
-            Body::Untagged(options) => {
-                derive(&mut writer, &DERIVE);
-                writer.line("#[serde(untagged)]");
-                writer.open(&format!("pub enum {} {{", item.name));
-                let mut names = Members::new(Language::Rust, &[]);
-                for option in options {
-                    let words = variant(option);
-                    let taken = names.take_cased(&words, "value", Casing::Pascal, Place::Type);
-                    let name = taken.name;
-                    if matches!(option, Planned::Null) {
-                        writer.line(&format!("{name},"));
-                    } else {
-                        writer.line(&format!("{name}({}),", self.ty(option, Some(id))));
-                    }
-                }
-                writer.close("}");
-            }
-            Body::Words(words) => {
-                derive(&mut writer, &DERIVE_WORDS);
-                writer.open(&format!("pub enum {} {{", item.name));
-                for word in words {
-                    writer.line(&format!("#[serde(rename = {})]", literal(&word.value)));
-                    writer.line(&format!("{},", word.name));
-                }
-                writer.close("}");
-            }
+            Body::Untagged(options) => self.untagged(&mut writer, id, item, options),
+            Body::Words(words) => worded(&mut writer, item, words),
             Body::Alias(ty) if self.names_itself(id) => {
                 derive(&mut writer, &DERIVE);
                 writer.line("#[serde(transparent)]");
@@ -197,15 +259,109 @@ impl Rust<'_> {
                     self.ty(ty, Some(id))
                 ));
             }
+            // An enum has a variant for it, so no plan for Rust holds one, and
+            // one that did would be the value that variant holds.
+            Body::Unrecognised { .. } => {
+                writer.line(&format!("pub type {} = ::serde_json::Value;", item.name));
+            }
         }
         (writer.finish(), some)
     }
 
-    /// Writes the struct `name`, the item at `id`, of `fields`, and answers
+    /// Writes the enum of `item`, the one at `id`, of `variants`, which serde
+    /// tells apart by the member `tag`.
+    fn tagged(&self, writer: &mut Writer, id: usize, item: &Item, tag: &str, variants: &[Choice]) {
+        derive_open(writer, item.open, &DERIVE, &DERIVE_OPEN);
+        writer.line(&format!("#[serde(tag = {})]", literal(tag)));
+        writer.open(&format!("pub enum {} {{", item.name));
+        for choice in variants {
+            let doc = self
+                .plan
+                .item(choice.item.id)
+                .and_then(|item| item.doc.as_ref());
+            if let Some(doc) = doc {
+                writer.doc(&prose(doc));
+            }
+            let held = self.reference(&choice.item, Some(id));
+            writer.line(&format!("#[serde(rename = {})]", literal(&choice.value)));
+            writer.line(&format!("{}({held}),", choice.name));
+        }
+        if item.open {
+            let other = unrecognised(variants.iter().map(|choice| choice.name.as_str()));
+            writer.doc(UNRECOGNISED_DOC);
+            writer.line("#[serde(untagged)]");
+            writer.line(&format!("{other}(::serde_json::Value),"));
+            writer.close("}");
+            let tag = literal(tag);
+            let read: Vec<(String, String)> = variants
+                .iter()
+                .map(|choice| (literal(&choice.value), choice.name.clone()))
+                .collect();
+            reading(
+                writer,
+                &item.name,
+                &format!("tag_of::<D::Error>(&value, {tag})"),
+                &format!("super::without_tag(value, {tag})"),
+                &read,
+                &other,
+            );
+        } else {
+            writer.close("}");
+        }
+    }
+
+    /// Writes the enum of `item`, the one at `id`, of `options`, which serde
+    /// tries in order, or tells apart by their keys where it is open.
+    fn untagged(&self, writer: &mut Writer, id: usize, item: &Item, options: &[Planned]) {
+        derive_open(writer, item.open, &DERIVE, &DERIVE_OPEN);
+        writer.line("#[serde(untagged)]");
+        writer.open(&format!("pub enum {} {{", item.name));
+        let mut names = Members::new(Language::Rust, &[]);
+        let mut variants = Vec::with_capacity(options.len());
+        for option in options {
+            let words = variant(option);
+            let taken = names.take_cased(&words, "value", Casing::Pascal, Place::Type);
+            let name = taken.name;
+            if matches!(option, Planned::Null) {
+                writer.line(&format!("{name},"));
+            } else {
+                writer.line(&format!("{name}({}),", self.ty(option, Some(id))));
+            }
+            variants.push(name);
+        }
+        if item.open {
+            let other = unrecognised(variants.iter().map(String::as_str));
+            writer.doc(UNRECOGNISED_DOC);
+            writer.line(&format!("{other}(::serde_json::Value),"));
+            writer.close("}");
+            let keys = keys(&self.plan.items, options).unwrap_or_default();
+            let read: Vec<(String, String)> = keys
+                .iter()
+                .map(|keys| {
+                    let keys: Vec<String> = keys.iter().map(|key| literal(key)).collect();
+                    keys.join(" | ")
+                })
+                .zip(variants)
+                .collect();
+            reading(
+                writer,
+                &item.name,
+                "key_of::<D::Error>(&value)",
+                "value",
+                &read,
+                &other,
+            );
+        } else {
+            writer.close("}");
+        }
+    }
+
+    /// Writes the struct of `item`, the one at `id`, of `fields`, and answers
     /// whether a field is read with `_some`.
-    fn fields(&self, writer: &mut Writer, id: usize, name: &str, fields: &Fields) -> bool {
+    fn fields(&self, writer: &mut Writer, id: usize, item: &Item, fields: &Fields) -> bool {
+        let name = &item.name;
         derive(writer, &DERIVE);
-        if matches!(fields.rest, Remaining::Closed) {
+        if !item.open && matches!(fields.rest, Remaining::Closed) {
             writer.line("#[serde(deny_unknown_fields)]");
         }
         if fields.fields.is_empty() && !matches!(fields.rest, Remaining::Typed { .. }) {
@@ -377,7 +533,7 @@ fn held(body: &Body, into: &mut Vec<usize>) {
             }
         }
         Body::Alias(ty) => by_value(ty, into),
-        Body::Words(_) => {}
+        Body::Words(_) | Body::Unrecognised { .. } => {}
     }
 }
 
@@ -404,6 +560,92 @@ fn derive(writer: &mut Writer, traits: &[&str]) {
         writer.line(&format!("{name},"));
     }
     writer.close(")]");
+}
+
+/// Writes the enum of `item`, of `words`.
+fn worded(writer: &mut Writer, item: &Item, words: &[Word]) {
+    derive_open(writer, item.open, &DERIVE_WORDS, &DERIVE_OPEN_WORDS);
+    writer.open(&format!("pub enum {} {{", item.name));
+    for word in words {
+        writer.line(&format!("#[serde(rename = {})]", literal(&word.value)));
+        writer.line(&format!("{},", word.name));
+    }
+    if item.open {
+        let other = unrecognised(words.iter().map(|word| word.name.as_str()));
+        writer.doc(UNRECOGNISED_DOC);
+        writer.line("#[serde(untagged)]");
+        writer.line(&format!("{other}(::std::string::String),"));
+    }
+    writer.close("}");
+}
+
+/// Writes a `derive` of `closed`, or, where the enum is `open`, of `opened`,
+/// and that a match on it is to expect a variant it has not got: the next
+/// client may name what this one does not recognise.
+fn derive_open(writer: &mut Writer, open: bool, closed: &[&str], opened: &[&str]) {
+    if open {
+        derive(writer, opened);
+        writer.line("#[non_exhaustive]");
+    } else {
+        derive(writer, closed);
+    }
+}
+
+/// The name of the variant of any other value, free among `names`.
+fn unrecognised<'a>(names: impl Iterator<Item = &'a str>) -> String {
+    let mut taken = Members::new(Language::Rust, &[]);
+    for name in names {
+        taken.take_cased(name, "value", Casing::Pascal, Place::Type);
+    }
+    taken
+        .take_cased("unrecognised", "value", Casing::Pascal, Place::Type)
+        .name
+}
+
+/// Writes how the enum `name` is read: `asked`, a function of `mod.rs`,
+/// says which variant the value is, each of `variants` a pattern of what it
+/// says and the variant's name, `held` is the value as a variant holds it,
+/// and `other` is the variant of what none of them is.
+fn reading(
+    writer: &mut Writer,
+    name: &str,
+    asked: &str,
+    held: &str,
+    variants: &[(String, String)],
+    other: &str,
+) {
+    writer.blank();
+    writer.open(&format!(
+        "impl<'de> ::serde::Deserialize<'de> for {name} {{"
+    ));
+    writer.line("fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>");
+    writer.line("where");
+    writer.line("    D: ::serde::Deserializer<'de>,");
+    writer.open("{");
+    writer.line(
+        "let value = <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)?;",
+    );
+    writer.open(&format!("match super::{asked}? {{"));
+    for (pattern, variant) in variants {
+        writer.line(&format!(
+            "{pattern} => super::read_as({held}).map(Self::{variant}),"
+        ));
+    }
+    writer.line(&format!(
+        "_ => ::std::result::Result::Ok(Self::{other}(value)),"
+    ));
+    writer.close("}");
+    writer.close("}");
+    writer.close("}");
+}
+
+/// Writes a function of `mod.rs`, after a blank line, with its doc.
+fn function(writer: &mut Writer, doc: &str, lines: &[&str]) {
+    writer.blank();
+    writer.doc(doc);
+    for line in lines {
+        writer.line(line);
+    }
 }
 
 /// `ty`, or nothing.

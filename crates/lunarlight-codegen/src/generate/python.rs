@@ -106,10 +106,14 @@ fn written(id: usize, item: &Item) -> (String, bool) {
             dataclass = true;
             unset = class(&mut body, item, Some((member, tag, value)), fields);
         }
-        Body::Tagged { variants, .. } => {
+        Body::Tagged {
+            variants, other, ..
+        } => {
             let options: Vec<&str> = variants
                 .iter()
-                .map(|choice| choice.item.name.as_str())
+                .map(|choice| &choice.item)
+                .chain(other)
+                .map(|item| item.name.as_str())
                 .collect();
             body.line(&format!("type {name} = {}", options.join(" | ")));
             documented(&mut body, item);
@@ -121,8 +125,9 @@ fn written(id: usize, item: &Item) -> (String, bool) {
         }
         Body::Words(words) => {
             let values: Vec<String> = words.iter().map(|word| literal(&word.value)).collect();
+            let other = if item.open { " | str" } else { "" };
             body.line(&format!(
-                "type {name} = _typing.Literal[{}]",
+                "type {name} = _typing.Literal[{}]{other}",
                 values.join(", ")
             ));
             documented(&mut body, item);
@@ -130,6 +135,15 @@ fn written(id: usize, item: &Item) -> (String, bool) {
         Body::Alias(planned) => {
             body.line(&format!("type {name} = {}", ty(planned)));
             documented(&mut body, item);
+        }
+        Body::Unrecognised { tag, known, .. } => {
+            dataclass = true;
+            body.line("@_dataclasses.dataclass(kw_only=True)");
+            body.open(&format!("class {name}:"));
+            documented(&mut body, item);
+            body.blank();
+            body.line(&unrecognised(tag.as_deref(), known));
+            body.dedent();
         }
     }
     let body = body.finish();
@@ -249,6 +263,20 @@ fn class(
     }
     writer.dedent();
     unset
+}
+
+/// The field of a value whose `tag`, or whose own key where there is none,
+/// is none of `known`.
+fn unrecognised(tag: Option<&str>, known: &[String]) -> String {
+    let known: Vec<String> = known.iter().map(|value| literal(value)).collect();
+    let known = known.join(", ");
+    let (other, tag) = tag.map_or((" | str", String::new()), |tag| {
+        ("", format!(", \"tag\": {}", literal(tag)))
+    });
+    format!(
+        "value: dict[str, _typing.Any]{other} = \
+         _dataclasses.field(metadata={{\"known\": [{known}]{tag}}})"
+    )
 }
 
 /// The metadata of a field whose JSON name is `json`.
