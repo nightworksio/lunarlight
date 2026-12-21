@@ -256,10 +256,13 @@ impl FrontMatter {
     /// byte as it was.
     ///
     /// YAML is written as `lunarlight_yaml::edit::set` writes it: in the
-    /// value's own style where that style holds the new one, quoted where
-    /// it would read as another type, such as `12` or `true`, and over any
-    /// scalar `path` names, a value of no field such as one written as
-    /// nothing among them. It refuses a value reached through an anchor or
+    /// value's own style where that style holds the new one, a block after
+    /// `|` or `>` among them, quoted where it would read as another type,
+    /// such as `12` or `true`, and over any scalar `path` names, a value of
+    /// no field such as one written as nothing among them.
+    ///
+    /// With [`Options::yaml_quoting`] a text that YAML 1.1 reads as another
+    /// type, such as `no` or `2001-12-14`, is quoted too. YAML refuses a value reached through an anchor or
     /// an alias, which would change the others with it.
     ///
     /// TOML is written in the field's own style where that reads back as
@@ -312,8 +315,8 @@ impl FrontMatter {
             Error::new(kind, text, at)
         })?;
         // Every line `lunarlight-yaml` writes past the value's first is a
-        // literal block's, which starts with a space at least, and a text
-        // it writes otherwise is on one line, a line end in it escaped
+        // block's, which is empty or starts with a space, and a text it
+        // writes otherwise is on one line, a line end in it escaped
         // between double quotes. So it writes no fence, and the front
         // matter ends where it did.
         let before = text.get(..self.inner.start).unwrap_or_default();

@@ -18,7 +18,9 @@
 //!   with each field as `{ "path", "value", "at", "style" }`, `at` the byte
 //!   its value starts at.
 //! - `front/write/…`: `input` is `{ "text", "path", "value", "limits",
-//!   "yaml_tags" }`, and `expect` is `{ "ok": "<the text with the value
+//!   "yaml_tags", "yaml_quoting" }`, the last the name of the readers
+//!   YAML quotes a text for, `"core"` or `"yaml_1_1"`, and the first where
+//!   it is left out. `expect` is `{ "ok": "<the text with the value
 //!   written>" }`.
 //! - `chat/convert/…` and `chat/literal/…`: `input` is
 //!   `{ "text", "profile", "limits" }`, the Markdown, or the text shown as
@@ -143,6 +145,7 @@ mod runner {
         front_matter: bool,
         #[serde(default)]
         yaml_tags: bool,
+        yaml_quoting: Option<String>,
         limits: Option<Bounds>,
         path: Option<Vec<String>>,
         value: Option<String>,
@@ -432,7 +435,13 @@ mod runner {
 
         /// What a vector of `front/` reads its front matter with.
         fn reading(&self) -> Options {
-            let options = Options::new().limits(self.limits());
+            let quoting = self
+                .yaml_quoting
+                .as_deref()
+                .map_or_else(lunarlight_yaml::Quoting::default, |name| {
+                    lunarlight_yaml::Quoting::named(name).expect("it names readers")
+                });
+            let options = Options::new().limits(self.limits()).yaml_quoting(quoting);
             if self.yaml_tags {
                 options.yaml_tags()
             } else {
