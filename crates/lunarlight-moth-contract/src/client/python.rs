@@ -139,11 +139,11 @@ def _read(hint: object, value: object) -> _typing.Any:
         return float(value)
     if hint is str and isinstance(value, str):
         return value
-    if isinstance(hint, type) and _dataclasses.is_dataclass(hint) and isinstance(value, dict):
+@READ@    if isinstance(hint, type) and _dataclasses.is_dataclass(hint) and isinstance(value, dict):
         return _instance(hint, value)
     raise _Unfit
 
-def _instance(cls: type, value: dict[str, object]) -> object:
+@OTHER@def _instance(cls: type, value: dict[str, object]) -> object:
     """`value`, a JSON object, as the dataclass `cls`: each field by its
     name in the JSON, one left out as its default, which only a field that
     may be left out has, `_UNSET`, beside a variant's tag."""
@@ -169,7 +169,7 @@ def _instance(cls: type, value: dict[str, object]) -> object:
 def _written(value: object) -> object:
     """`value` as `json.dumps` writes it: a dataclass as its JSON's
     members, a field left out left out."""
-    if _dataclasses.is_dataclass(value) and not isinstance(value, type):
+@WRITTEN@    if _dataclasses.is_dataclass(value) and not isinstance(value, type):
         members: dict[str, object] = {}
         for field in _dataclasses.fields(value):
             member = getattr(value, field.name)
@@ -184,9 +184,56 @@ def _written(value: object) -> object:
         return {name: _written(member) for name, member in value.items()}
     return value"#;
 
+/// What the reader and the writer say of a value a union was not generated
+/// with, where the types are open: each a place in [`CLOSING`] and its text.
+const OPENED: [(&str, &str); 3] = [
+    (
+        "@READ@",
+        r"    if (known := _known(hint)) is not None:
+        return _other(hint, known, value)
+",
+    ),
+    (
+        "@OTHER@",
+        r#"def _known(cls: object) -> _typing.Mapping[str, _typing.Any] | None:
+    """What the dataclass `cls` of a value its union was not generated with
+    is told apart by: what the union names, under `"known"`, and the tag it
+    does under, where it has one. None for any other type."""
+    if not _dataclasses.is_dataclass(cls):
+        return None
+    for field in _dataclasses.fields(cls):
+        if "known" in field.metadata:
+            return field.metadata
+    return None
+
+def _other(cls: _typing.Any, known: _typing.Mapping[str, _typing.Any], value: object) -> object:
+    """`value`, whole, as `cls`, where it is one that the union of it does
+    not name, as `known` says: one it does name is of a variant of its own,
+    or of none."""
+    if "tag" in known:
+        said = value.get(known["tag"]) if isinstance(value, dict) else None
+    elif isinstance(value, dict) and len(value) == 1:
+        said = next(iter(value))
+    else:
+        said = value
+    if not isinstance(said, str) or said in known["known"]:
+        raise _Unfit
+    return cls(value=value)
+
+"#,
+    ),
+    (
+        "@WRITTEN@",
+        r"    if _known(type(value)) is not None:
+        return _written(_typing.cast(_typing.Any, value).value)
+",
+    ),
+];
+
 /// The files of the client of `calls`: `__init__.py` and `client.py`, and
-/// `types/__init__.py` where `untyped`, the contract naming no type.
-pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
+/// `types/__init__.py` where `untyped`, the contract naming no type. The types
+/// are `open` where a union holds a value it was not generated with.
+pub(super) fn files(calls: &[Call<'_>], untyped: bool, open: bool) -> Vec<Source> {
     let mut package = Writer::new(Language::Python);
     package.comment(HEADER);
     package.blank();
@@ -205,7 +252,13 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
     client.dedent();
     client.blank();
     client.blank();
-    client.line(CLOSING);
+    client.line(
+        &OPENED
+            .iter()
+            .fold(CLOSING.to_owned(), |closing, (at, opened)| {
+                closing.replace(at, if open { opened } else { "" })
+            }),
+    );
     let mut files = vec![
         Source {
             path: "__init__.py".to_owned(),

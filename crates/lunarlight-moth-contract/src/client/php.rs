@@ -180,7 +180,7 @@ const JSON_BODY: &str = r#"    ];
             }
             return [false, null];
         }
-        if (!class_exists($class) || !$value instanceof \stdClass) {
+@READ@        if (!class_exists($class) || !$value instanceof \stdClass) {
             return [false, null];
         }
         $members = get_object_vars($value);
@@ -216,7 +216,7 @@ const JSON_BODY: &str = r#"    ];
         return [true, new $class(...$arguments)];
     }
 
-    /**
+@OTHER@    /**
      * `value`, of `type`, as `json_encode` writes it: an object as one of
      * its JSON's members, a field left out left out.
      *
@@ -253,7 +253,7 @@ const JSON_BODY: &str = r#"    ];
         if (!is_object($value) || $value instanceof \UnitEnum || $value instanceof \stdClass) {
             return $value;
         }
-        $members = new \stdClass();
+@WRITTEN@        $members = new \stdClass();
         foreach (self::parameters($value::class) as [$parameter, $json, $parameterType]) {
             $member = $value->{$parameter->getName()};
             if ($member instanceof \UnitEnum && !$member instanceof \BackedEnum) {
@@ -466,12 +466,87 @@ const JSON_BODY: &str = r#"    ];
     }
 }"#;
 
+/// What the reader and the writer say of a value a union was not generated
+/// with, where the types are open: each a place in [`JSON_BODY`] and its
+/// text.
+const OPENED: [(&str, &str); 3] = [
+    (
+        "@READ@",
+        r"        $known = self::known($class);
+        if ($known !== null) {
+            return self::other($class, $known, $value);
+        }
+",
+    ),
+    (
+        "@WRITTEN@",
+        r"        if (self::known($value::class) !== null) {
+            return is_array($value->value) ? (object) $value->value : $value->value;
+        }
+",
+    ),
+    (
+        "@OTHER@",
+        r"    /**
+     * What the class `class` of a value its union was not generated with is
+     * told apart by, as `#[_Known]` gives it: what the union names, and the
+     * tag it does under where it has one. Null for any other class.
+     *
+     * @return array{list<string>, ?string}|null
+     */
+    private static function known(string $class): ?array
+    {
+        $constructor = class_exists($class) ? (new \ReflectionClass($class))->getConstructor() : null;
+        foreach ($constructor?->getParameters() ?? [] as $parameter) {
+            foreach ($parameter->getAttributes() as $attribute) {
+                if (str_ends_with($attribute->getName(), '\_Known')) {
+                    $arguments = $attribute->getArguments();
+                    return [$arguments[0], $arguments[1] ?? null];
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether `value` is one the union of `class` does not name, `known`
+     * says, and what it reads as: itself, whole. One it does name is of a
+     * variant of its own or of none.
+     *
+     * @param array{list<string>, ?string} $known
+     * @return array{bool, mixed}
+     */
+    private static function other(string $class, array $known, mixed $value): array
+    {
+        [$names, $tag] = $known;
+        $members = $value instanceof \stdClass ? get_object_vars($value) : null;
+        if ($tag !== null) {
+            $said = $members[$tag] ?? null;
+        } else {
+            $said = $members === null ? $value : (count($members) === 1 ? (string) array_key_first($members) : null);
+        }
+        if (!is_string($said) || in_array($said, $names, true)) {
+            return [false, null];
+        }
+        return [true, new $class(self::plain($value))];
+    }
+
+",
+    ),
+];
+
 /// `Json.php`'s doc.
 const JSON_DOC: &str = "The JSON of the types, read into them and written from them by their constructors: each parameter's type as phpstan reads it in the constructor's doc, or as PHP declares it where the doc says nothing, its name in the JSON as `#[_Json]` gives it, and a field left out as `_Unset`.\n\n@internal";
 
 /// The files of the client of `calls`, in `namespace`, whose types are
-/// `classes`, each by its whole name.
-pub(super) fn files(calls: &[Call<'_>], namespace: &str, classes: &[String]) -> Vec<Source> {
+/// `classes`, each by its whole name, and are `open` where a union holds a
+/// value it was not generated with.
+pub(super) fn files(
+    calls: &[Call<'_>],
+    namespace: &str,
+    classes: &[String],
+    open: bool,
+) -> Vec<Source> {
     let head = || {
         let mut writer = Writer::new(Language::Php);
         writer.line("<?php");
@@ -496,7 +571,13 @@ pub(super) fn files(calls: &[Call<'_>], namespace: &str, classes: &[String]) -> 
         json.line(&format!("{},", literal(Language::Php, class)));
     }
     json.dedent().dedent();
-    json.line(JSON_BODY);
+    json.line(
+        &OPENED
+            .iter()
+            .fold(JSON_BODY.to_owned(), |body, (at, opened)| {
+                body.replace(at, if open { opened } else { "" })
+            }),
+    );
     let mut client = head();
     client.doc("The service's operations, each sent through its transport.");
     client.line("final readonly class Client");

@@ -3,17 +3,17 @@
 // file of it, and runs the language's round trip in tests/clients/ over it. It prints
 // `it conforms` where each did as it should, and what went wrong where one did not.
 //
-// The arguments are the directory, `python`, `php` or `typescript`, and the client's
-// files as a JSON array of objects of a `path` and a `text`.
+// The arguments are the directory, `python`, `php` or `typescript`, the round trip's
+// name, and the client's files as a JSON array of objects of a `path` and a `text`.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const [, , directory, language, written] = process.argv;
+const [, , directory, language, name, written] = process.argv;
 const files = JSON.parse(written);
 
-// The program, how it compiles a file and runs the round trip, the round trip, and
-// where the files go: a Python client is a package, which the round trip imports by
+// The program, how it compiles a file and runs the round trip, how the round trip's
+// name ends, and where the files go: a Python client is a package, which the round trip imports by
 // its directory's name. Node strips a TypeScript file's types as it reads it, but
 // `node --check` of Node 24 reads a `.ts` file as JavaScript, so a TypeScript file is
 // compiled by stripping its types, which refuses a file that is not TypeScript.
@@ -26,25 +26,25 @@ const LANGUAGES = {
     program: "python3",
     compiles: (file) => ["-I", "-m", "py_compile", file],
     runs: (trip, home) => ["-I", trip, home],
-    trip: "round_trip.py",
+    ending: "py",
     within: "contract",
   },
   php: {
     program: "php",
     compiles: (file) => ["-l", file],
     runs: (trip, home) => [trip, home],
-    trip: "round_trip.php",
+    ending: "php",
     within: "",
   },
   typescript: {
     program: "node",
     compiles: (file) => ["--no-warnings", "-e", STRIPPED, file],
     runs: (trip, home) => [trip, home],
-    trip: "round_trip.mjs",
+    ending: "mjs",
     within: "",
   },
 };
-const { program, compiles, runs, trip, within } = LANGUAGES[language];
+const { program, compiles, runs, ending, within } = LANGUAGES[language];
 
 const failed = [];
 
@@ -70,7 +70,7 @@ try {
   for (const { path } of files) {
     run(compiles(join(root, path)));
   }
-  const said = run(runs(join(import.meta.dirname, "clients", trip), home)).trim();
+  const said = run(runs(join(import.meta.dirname, "clients", `${name}.${ending}`), home)).trim();
   if (said !== "it conforms" && failed.length === 0) {
     failed.push(`the round trip said ${JSON.stringify(said)}`);
   }

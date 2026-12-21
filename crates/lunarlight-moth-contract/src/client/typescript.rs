@@ -1,7 +1,7 @@
 //! A client in TypeScript: `client.ts`, the operations sent through
 //! `fetch`, beside the types.
 
-use lunarlight_codegen::{Casing, Language, Place, Writer};
+use lunarlight_codegen::{Casing, Language, Opened, Place, Writer};
 use lunarlight_json::{Indent, LineEnd, New};
 use lunarlight_schema::{Constant, Model, Rest, Shape, Struct, Type};
 
@@ -89,8 +89,8 @@ type _Type =
 /** What a type is made of: fields by name, a tagged union, one of several types, or another type. */
 type _Shape =
   | { fields: [string, _Type, boolean][]; rest?: _Type }
-  | { tag: string; variants: Record<string, _Shape> }
-  | { anyOf: _Type[] }
+  | { tag: string; variants: Record<string, _Shape>@OPEN@ }
+  | { anyOf: _Type[]@KNOWN@ }
   | { alias: _Type };"#;
 
 /// The functions that check an answer against the table of the contract's
@@ -179,10 +179,10 @@ function _fits(shape: _Shape, value: unknown, tag?: string): boolean {
       typeof chosen === "string" && Object.hasOwn(shape.variants, chosen)
         ? shape.variants[chosen]
         : undefined;
-    return variant !== undefined && _fits(variant, value, shape.tag);
+@TAGGED@
   }
   if ("anyOf" in shape) {
-    return shape.anyOf.some((type) => _holds(type, value));
+@UNTAGGED@
   }
   return _holds(shape.alias, value);
 }
@@ -205,6 +205,29 @@ async function _answered(answer: Response, name: string): Promise<unknown> {
   return value;
 }"#;
 
+/// What a shape and its check say of a union that is open, beside what they
+/// say where none is: each a place in [`SHAPES`] and [`CHECKS`], its text in
+/// a client whose types are closed, and in one whose types are open.
+const OPENED: [(&str, &str, &str); 4] = [
+    ("@OPEN@", "", "; open?: true"),
+    ("@KNOWN@", "", "; known?: string[]"),
+    (
+        "@TAGGED@",
+        "    return variant !== undefined && _fits(variant, value, shape.tag);",
+        r#"    return variant === undefined
+      ? shape.open === true && typeof chosen === "string"
+      : _fits(variant, value, shape.tag);"#,
+    ),
+    (
+        "@UNTAGGED@",
+        "    return shape.anyOf.some((type) => _holds(type, value));",
+        r#"    const members = _isObject(value) ? Object.keys(value) : [value];
+    const key = members.length === 1 ? members[0] : undefined;
+    const other = shape.known !== undefined && typeof key === "string" && !shape.known.includes(key);
+    return other || shape.anyOf.some((type) => _holds(type, value));"#,
+    ),
+];
+
 /// The function that writes a body.
 const WRITE: &str = r#"/**
  * `value` as JSON, refusing a number that is not finite, which JSON has no
@@ -221,8 +244,20 @@ function _json(value: unknown): string {
 
 /// The files of the client of `calls`, whose types `model` holds:
 /// `client.ts`, and `types/index.ts` where `untyped`, the contract naming
-/// no type.
-pub(super) fn files(calls: &[Call<'_>], model: Option<&Model>, untyped: bool) -> Vec<Source> {
+/// no type. `opened` is which of the types are open, where any may be.
+pub(super) fn files(
+    calls: &[Call<'_>],
+    model: Option<&Model>,
+    opened: Option<&Opened<'_>>,
+    untyped: bool,
+) -> Vec<Source> {
+    let said = |text: &str| {
+        OPENED
+            .iter()
+            .fold(text.to_owned(), |text, (at, closed, open)| {
+                text.replace(at, if opened.is_some() { open } else { closed })
+            })
+    };
     let mut client = Writer::new(Language::TypeScript);
     client.comment(HEADER);
     client.blank();
@@ -254,15 +289,15 @@ pub(super) fn files(calls: &[Call<'_>], model: Option<&Model>, untyped: bool) ->
         && calls.iter().any(|call| call.operation.answer.is_some())
     {
         client.blank();
-        client.line(SHAPES);
+        client.line(&said(SHAPES));
         client.blank();
         client.doc("Each type of the contract, by its name.");
         client.line(&format!(
             "const _TYPES: Record<string, _Shape> = {};",
-            table(model)
+            Table { opened }.of(model)
         ));
         client.blank();
-        client.line(CHECKS);
+        client.line(&said(CHECKS));
     }
     let mut files = vec![Source {
         path: "client.ts".to_owned(),
@@ -368,81 +403,110 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     writer.close("}");
 }
 
-/// The table of `model`'s types, each by its name, as `_holds` and
-/// `_fits` read it: TypeScript keeps no type when it runs, so the client
-/// carries what each is made of.
-fn table(model: &Model) -> String {
-    let types = model
-        .definitions()
-        .iter()
-        .map(|definition| (definition.name.as_str(), shape(&definition.shape)))
-        .collect();
-    New::Object(types).indented(Indent::Spaces(2), LineEnd::Lf)
+/// The table of a model's types, which says of each that is open what it
+/// holds beside what the model says.
+struct Table<'a> {
+    opened: Option<&'a Opened<'a>>,
 }
 
-/// `made` as the table writes it.
-///
-/// The model was read within the limits of a document's depth, so the
-/// calls are as deep as the limits let a schema be.
-fn shape(made: &Shape) -> New<'_> {
-    match made {
-        Shape::Struct(fields) => object(fields),
-        Shape::Tagged(tagged) => New::Object(vec![
-            ("tag", New::String(&tagged.tag)),
-            (
-                "variants",
-                New::Object(
-                    tagged
-                        .variants
-                        .iter()
-                        .map(|variant| (variant.value.as_str(), object(&variant.fields)))
-                        .collect(),
-                ),
+impl Table<'_> {
+    /// The table of `model`'s types, each by its name, as `_holds` and
+    /// `_fits` read it: TypeScript keeps no type when it runs, so the client
+    /// carries what each is made of.
+    fn of(&self, model: &Model) -> String {
+        let types = model
+            .definitions()
+            .iter()
+            .map(|definition| (definition.name.as_str(), self.shape(&definition.shape)))
+            .collect();
+        New::Object(types).indented(Indent::Spaces(2), LineEnd::Lf)
+    }
+
+    /// `made` as the table writes it.
+    ///
+    /// The model was read within the limits of a document's depth, so the
+    /// calls are as deep as the limits let a schema be.
+    fn shape<'s>(&'s self, made: &'s Shape) -> New<'s> {
+        let known = self.opened.and_then(|opened| opened.known(made));
+        match made {
+            Shape::Struct(fields) => self.object(fields),
+            Shape::Tagged(tagged) => {
+                let variants = tagged
+                    .variants
+                    .iter()
+                    .map(|variant| (variant.value.as_str(), self.object(&variant.fields)))
+                    .collect();
+                let mut members = vec![
+                    ("tag", New::String(&tagged.tag)),
+                    ("variants", New::Object(variants)),
+                ];
+                members.extend(known.map(|_| ("open", New::Bool(true))));
+                New::Object(members)
+            }
+            Shape::Untagged(types) => {
+                let options = types.iter().map(|ty| self.ty(ty)).collect();
+                let mut members = vec![("anyOf", New::Array(options))];
+                members.extend(known.map(|keys| {
+                    let keys = keys.iter().map(|key| New::String(key)).collect();
+                    ("known", New::Array(keys))
+                }));
+                New::Object(members)
+            }
+            Shape::Alias(aliased) => one("alias", self.ty(aliased)),
+        }
+    }
+
+    /// The fields of `fields`, each its name in the JSON, its type and
+    /// whether it is required, and the type of every other member where its
+    /// rest gives one.
+    fn object<'s>(&'s self, fields: &'s Struct) -> New<'s> {
+        let written = fields
+            .fields
+            .iter()
+            .map(|field| {
+                New::Array(vec![
+                    New::String(&field.name),
+                    self.ty(&field.ty),
+                    New::Bool(field.required),
+                ])
+            })
+            .collect();
+        let mut members = vec![("fields", New::Array(written))];
+        if let Rest::Typed(rest) = &fields.rest {
+            members.push(("rest", self.ty(rest)));
+        }
+        New::Object(members)
+    }
+
+    /// `written` as the table writes it, a closed set of strings that is
+    /// opened as any string.
+    fn ty<'s>(&'s self, written: &'s Type) -> New<'s> {
+        match written {
+            Type::Any => New::String("any"),
+            Type::Null => New::String("null"),
+            Type::Boolean => New::String("boolean"),
+            Type::Integer(_) => New::String("integer"),
+            Type::Number(_) => New::String("number"),
+            Type::String(_) => New::String("string"),
+            Type::Enum(values) if self.opened.is_some_and(|opened| opened.holds_any(written)) => {
+                let string = New::String("string");
+                if values.contains(&Constant::Null) {
+                    one("nullable", string)
+                } else {
+                    string
+                }
+            }
+            Type::Enum(values) => one("enum", New::Array(values.iter().map(constant).collect())),
+            Type::List(item) => one("list", self.ty(item)),
+            Type::Tuple(items) => one(
+                "tuple",
+                New::Array(items.iter().map(|item| self.ty(item)).collect()),
             ),
-        ]),
-        Shape::Untagged(types) => one("anyOf", New::Array(types.iter().map(ty).collect())),
-        Shape::Alias(aliased) => one("alias", ty(aliased)),
-    }
-}
-
-/// The fields of `fields`, each its name in the JSON, its type and
-/// whether it is required, and the type of every other member where its
-/// rest gives one.
-fn object(fields: &Struct) -> New<'_> {
-    let written = fields
-        .fields
-        .iter()
-        .map(|field| {
-            New::Array(vec![
-                New::String(&field.name),
-                ty(&field.ty),
-                New::Bool(field.required),
-            ])
-        })
-        .collect();
-    let mut members = vec![("fields", New::Array(written))];
-    if let Rest::Typed(rest) = &fields.rest {
-        members.push(("rest", ty(rest)));
-    }
-    New::Object(members)
-}
-
-/// `written` as the table writes it.
-fn ty(written: &Type) -> New<'_> {
-    match written {
-        Type::Any => New::String("any"),
-        Type::Null => New::String("null"),
-        Type::Boolean => New::String("boolean"),
-        Type::Integer(_) => New::String("integer"),
-        Type::Number(_) => New::String("number"),
-        Type::String(_) => New::String("string"),
-        Type::Enum(values) => one("enum", New::Array(values.iter().map(constant).collect())),
-        Type::List(item) => one("list", ty(item)),
-        Type::Tuple(items) => one("tuple", New::Array(items.iter().map(ty).collect())),
-        Type::Map(member) => one("map", ty(member)),
-        Type::Nullable(inner) => one("nullable", ty(inner)),
-        Type::Named(name) => one("ref", New::String(name)),
-        Type::Inline(inline) => one("shape", shape(inline)),
+            Type::Map(member) => one("map", self.ty(member)),
+            Type::Nullable(inner) => one("nullable", self.ty(inner)),
+            Type::Named(name) => one("ref", New::String(name)),
+            Type::Inline(inline) => one("shape", self.shape(inline)),
+        }
     }
 }
 

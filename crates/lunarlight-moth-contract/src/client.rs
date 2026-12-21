@@ -1,7 +1,7 @@
 //! A client of the contract in each language `lunarlight-codegen` writes:
 //! the types, by its generator, and the operations beside them.
 
-use lunarlight_codegen::{Casing, Generator, Language, Place, Quote, Style};
+use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Style};
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
@@ -67,6 +67,10 @@ pub struct Source {
 /// writes a text it holds as itself: every byte but a letter, a digit and
 /// `-._~` escaped.
 ///
+/// An answer that is not of its type is refused, which one that holds a
+/// variant or a word added since is too, unless the client is
+/// [`open`](Self::open).
+///
 /// ```
 /// use lunarlight_moth_contract::{Client, Contract, Language, Operation};
 ///
@@ -82,6 +86,7 @@ pub struct Client {
     language: Language,
     namespace: String,
     numbered: bool,
+    open: bool,
 }
 
 impl Client {
@@ -93,6 +98,7 @@ impl Client {
             language,
             namespace: NAMESPACE.to_owned(),
             numbered: false,
+            open: false,
         }
     }
 
@@ -116,6 +122,15 @@ impl Client {
             numbered: true,
             ..self
         }
+    }
+
+    /// This writer, for a client that is released apart from its service: it
+    /// takes an answer that holds a word or a variant the contract does not
+    /// name, as [`Generator::open`] writes the types for it, and still
+    /// refuses one of a variant it does name that is not made as it says.
+    #[must_use]
+    pub fn open(self) -> Self {
+        Self { open: true, ..self }
     }
 
     /// The files of the client of `contract`, in the order of their paths.
@@ -143,6 +158,9 @@ impl Client {
         if self.numbered {
             generator = generator.numbered();
         }
+        if self.open {
+            generator = generator.open();
+        }
         let generated = contract
             .model()
             .map_or_else(|| Ok(Vec::new()), |model| generator.files(model))
@@ -158,7 +176,9 @@ impl Client {
         let calls: Vec<Call<'_>> = contract.operations().iter().map(Call::new).collect();
         files.extend(match language {
             Language::TypeScript => {
-                typescript::files(&calls, contract.model(), generated.is_empty())
+                let model = contract.model();
+                let opened = model.filter(|_| self.open).map(Opened::of);
+                typescript::files(&calls, model, opened.as_ref(), generated.is_empty())
             }
             Language::Php => {
                 let classes: Vec<String> = generated
@@ -166,9 +186,9 @@ impl Client {
                     .filter_map(|file| file.path().strip_suffix(".php"))
                     .map(|class| format!("{types}\\{class}"))
                     .collect();
-                php::files(&calls, &self.namespace, &classes)
+                php::files(&calls, &self.namespace, &classes, self.open)
             }
-            Language::Python => python::files(&calls, generated.is_empty()),
+            Language::Python => python::files(&calls, generated.is_empty(), self.open),
             _ => rust::files(&calls, generated.is_empty()),
         });
         files.sort_by(|one, other| one.path.cmp(&other.path));

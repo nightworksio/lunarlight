@@ -953,6 +953,12 @@ A client in Rust, TypeScript, PHP and Python takes its types from
 `codegen` and sends each operation through a transport its caller hands
 in.
 
+A client refuses an answer that is not of its type. One released apart
+from its service is written `open`: it takes a word or a variant the
+contract does not name, whole, in the place `codegen`'s open types have
+for it, and still refuses a variant the contract does name that is not
+made as it says.
+
 ## Testing
 
 A test host runs the whole application in the test's own process, with

@@ -50,8 +50,10 @@
 //! Moth, an [`Error`] and a [`Breaking`] each explain themselves as a
 //! `lunarlight_problem::Problem`.
 //!
-//! Each client refuses an answer that is not of its type, alike but in
-//! two things:
+//! Each client refuses an answer that is not of its type, and
+//! [`Client::open`] writes one that takes a word or a variant the contract
+//! does not name yet, for a client released apart from its service. They
+//! are alike but in two things:
 //!
 //! - the client in TypeScript reads a number as JavaScript does, so it
 //!   cannot tell `1` from `1.0`, and takes an integer to be one no larger in

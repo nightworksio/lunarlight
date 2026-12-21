@@ -348,6 +348,106 @@ fn typescript_s_table_holds_each_kind_of_type() {
     assert_eq!(unread(Language::TypeScript, &files), Vec::<String>::new());
 }
 
+/// A canvas: a closed set of strings, with and without null, a tagged union
+/// and an untagged one whose options each have a key of their own.
+struct Canvas;
+
+impl Typed for Canvas {
+    const NAME: &str = "Canvas";
+    const SCHEMA: &str = r#"{
+        "type": "object",
+        "properties": {
+            "tone": {"enum": ["calm", "loud"]},
+            "mood": {"enum": ["glad", null]},
+            "shape": {"oneOf": [
+                {"type": "object", "properties": {"kind": {"const": "dot"}}, "required": ["kind"]},
+                {"type": "object", "properties": {"kind": {"const": "line"}}, "required": ["kind"]}
+            ]},
+            "reach": {"anyOf": [
+                {"enum": ["all"]},
+                {"type": "object", "properties": {"only": {"type": "string"}}, "required": ["only"]}
+            ]},
+            "rank": {"anyOf": [{"enum": ["first"]}, {"type": "string"}]}
+        }
+    }"#;
+}
+
+/// The contract of a canvas.
+fn canvas() -> Contract {
+    let shown = Operation::get("show canvas", "/canvas").answers::<Canvas>(200);
+    Contract::new().with(shown).unwrap()
+}
+
+#[test]
+fn an_open_client_s_table_says_which_types_hold_more_than_they_name() {
+    let table = |client: Client| {
+        let files = client.files(&canvas()).unwrap();
+        assert_eq!(unread(Language::TypeScript, &files), Vec::<String>::new());
+        let text: String = text(&files, "client.ts").split_whitespace().collect();
+        let start = text.find(r#"{"Canvas":"#).unwrap();
+        let end = start + text[start..].find("};").unwrap() + 1;
+        text[start..end].to_owned()
+    };
+    let shapes = r#""tag":"kind","variants":{"dot":{"fields":[]},"line":{"fields":[]}}"#;
+    let only = r#"{"shape":{"fields":[["only","string",true]]}}"#;
+    let rank = r#"["rank",{"shape":{"anyOf":[{"enum":["first"]},"string"]}},false]"#;
+    assert_eq!(
+        table(Client::new(Language::TypeScript)),
+        [
+            r#"{"Canvas":{"fields":[["tone",{"enum":["calm","loud"]},false],"#,
+            r#"["mood",{"enum":["glad",null]},false],["shape",{"shape":{"#,
+            shapes,
+            r#"}},false],["reach",{"shape":{"anyOf":[{"enum":["all"]},"#,
+            only,
+            "]}},false],",
+            rank,
+            "]}}"
+        ]
+        .concat()
+    );
+    assert_eq!(
+        table(Client::new(Language::TypeScript).open()),
+        [
+            r#"{"Canvas":{"fields":[["tone","string",false],"#,
+            r#"["mood",{"nullable":"string"},false],["shape",{"shape":{"#,
+            shapes,
+            r#","open":true}},false],["reach",{"shape":{"anyOf":[{"enum":["all"]},"#,
+            only,
+            r#"],"known":["all","only"]}},false],"#,
+            rank,
+            "]}}"
+        ]
+        .concat()
+    );
+}
+
+#[test]
+fn a_client_reads_what_its_contract_does_not_name_only_where_it_is_open() {
+    let readers = [
+        (Language::Php, "Json.php", "function known("),
+        (Language::Python, "client.py", "def _known("),
+        (
+            Language::TypeScript,
+            "client.ts",
+            "shape.known.includes(key)",
+        ),
+        (Language::Rust, "types/canvas_shape.rs", "Unrecognised("),
+    ];
+    for (language, path, reads) in readers {
+        for open in [false, true] {
+            let client = Client::new(language);
+            let client = if open { client.open() } else { client };
+            let files = client.files(&canvas()).unwrap();
+            assert_eq!(text(&files, path).contains(reads), open, "{path}");
+            let left = files.iter().find(|file| file.text.contains("@READ@"));
+            assert!(left.is_none(), "{left:?}");
+            if language != Language::Python {
+                assert_eq!(unread(language, &files), Vec::<String>::new());
+            }
+        }
+    }
+}
+
 /// A type two of whose fields are one name in every language but
 /// TypeScript, which writes a field by its own.
 struct Alike;

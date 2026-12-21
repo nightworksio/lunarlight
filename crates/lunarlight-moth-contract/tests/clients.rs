@@ -105,10 +105,44 @@ fn notes() -> Result<Contract, Error> {
     .try_fold(Contract::new(), Contract::with)
 }
 
-/// The files of the client in `language`, as the JSON array of their paths
+/// A canvas: a closed set of strings, a tagged union and a union whose
+/// options each have a key of their own, which an open client takes more of.
+struct Canvas;
+
+impl Typed for Canvas {
+    const NAME: &str = "Canvas";
+    const SCHEMA: &str = r##"{
+        "type": "object",
+        "properties": {
+            "tone": {"enum": ["calm", "loud"]},
+            "shapes": {"type": "array", "items": {"$ref": "#/$defs/Shape"}},
+            "reach": {"anyOf": [
+                {"enum": ["all", "none"]},
+                {"type": "object", "properties": {"only": {"type": "array", "items": {"type": "string"}}}, "required": ["only"]}
+            ]}
+        },
+        "required": ["tone", "shapes"]
+    }"##;
+
+    fn uses(types: &mut Types) {
+        types.add::<Shape>();
+    }
+}
+
+/// The contract the round trips of an open client call.
+fn canvases() -> Result<Contract, Error> {
+    [
+        Operation::get("show canvas", "/canvas").answers::<Canvas>(200),
+        Operation::put("hang canvas", "/canvas").body::<Canvas>(),
+    ]
+    .into_iter()
+    .try_fold(Contract::new(), Contract::with)
+}
+
+/// The files `client` writes of `contract`, as the JSON array of their paths
 /// and texts that `tests/clients.mjs` writes out.
-fn files(language: Language) -> Result<String, Error> {
-    let files = Client::new(language).files(&notes()?)?;
+fn files(client: &Client, contract: Result<Contract, Error>) -> Result<String, Error> {
+    let files = client.files(&contract?)?;
     let each = files.iter().map(|file| {
         New::Object(vec![
             ("path", New::String(&file.path)),
@@ -129,7 +163,25 @@ fn the_python_client_compiles_and_reads_and_writes_its_types() {
         "tests/clients.mjs",
         env!("CARGO_TARGET_TMPDIR"),
         "python",
-        files(Language::Python).unwrap()
+        "round_trip",
+        files(&Client::new(Language::Python), notes()).unwrap()
+    )
+    .unwrap();
+}
+
+#[test]
+#[ignore = "it needs node and python3"]
+#[expect(
+    clippy::disallowed_types,
+    reason = "node runs each client in its language's own program"
+)]
+fn the_python_client_with_open_types_takes_what_its_contract_does_not_name() {
+    lunarlight_testkit::conforms_in_node!(
+        "tests/clients.mjs",
+        env!("CARGO_TARGET_TMPDIR"),
+        "python",
+        "open",
+        files(&Client::new(Language::Python).open(), canvases()).unwrap()
     )
     .unwrap();
 }
@@ -145,7 +197,25 @@ fn the_php_client_compiles_and_reads_and_writes_its_types() {
         "tests/clients.mjs",
         env!("CARGO_TARGET_TMPDIR"),
         "php",
-        files(Language::Php).unwrap()
+        "round_trip",
+        files(&Client::new(Language::Php), notes()).unwrap()
+    )
+    .unwrap();
+}
+
+#[test]
+#[ignore = "it needs node and php 8.4"]
+#[expect(
+    clippy::disallowed_types,
+    reason = "node runs each client in its language's own program"
+)]
+fn the_php_client_with_open_types_takes_what_its_contract_does_not_name() {
+    lunarlight_testkit::conforms_in_node!(
+        "tests/clients.mjs",
+        env!("CARGO_TARGET_TMPDIR"),
+        "php",
+        "open",
+        files(&Client::new(Language::Php).open(), canvases()).unwrap()
     )
     .unwrap();
 }
@@ -161,7 +231,25 @@ fn the_typescript_client_compiles_and_reads_and_writes_its_types() {
         "tests/clients.mjs",
         env!("CARGO_TARGET_TMPDIR"),
         "typescript",
-        files(Language::TypeScript).unwrap()
+        "round_trip",
+        files(&Client::new(Language::TypeScript), notes()).unwrap()
+    )
+    .unwrap();
+}
+
+#[test]
+#[ignore = "it needs node 22.18 or later, which strips a TypeScript file's types"]
+#[expect(
+    clippy::disallowed_types,
+    reason = "node runs each client in its language's own program"
+)]
+fn the_typescript_client_with_open_types_takes_what_its_contract_does_not_name() {
+    lunarlight_testkit::conforms_in_node!(
+        "tests/clients.mjs",
+        env!("CARGO_TARGET_TMPDIR"),
+        "typescript",
+        "open",
+        files(&Client::new(Language::TypeScript).open(), canvases()).unwrap()
     )
     .unwrap();
 }
