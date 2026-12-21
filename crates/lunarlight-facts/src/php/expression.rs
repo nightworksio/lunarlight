@@ -5,7 +5,7 @@ use std::ops::ControlFlow;
 use php_ast::visitor::{walk_block, walk_expr};
 use php_ast::{
     Arg, ArgKind, ArrayElement, AssignExpr, AssignOp, Attribute, BinaryOp, Expr, ExprKind,
-    MatchExpr, Span, StringPart, UnaryPrefixOp,
+    MatchExpr, Span, UnaryPrefixOp,
 };
 
 use super::Reader;
@@ -146,16 +146,9 @@ impl Reader<'_> {
         if let Some(text) = self.text(expression) {
             self.literal(text, place, expression.span);
         }
+        // What is put into a string is read by the parser's own walk, in the
+        // last arm.
         match &expression.kind {
-            ExprKind::InterpolatedString(parts)
-            | ExprKind::Heredoc { parts, .. }
-            | ExprKind::ShellExec(parts) => {
-                for part in parts.iter() {
-                    if let StringPart::Expr(inserted) = part {
-                        self.expression(inserted, ANYWHERE);
-                    }
-                }
-            }
             ExprKind::Array(elements) => self.elements(elements),
             ExprKind::Assign(assign) => self.assignment(assign),
             ExprKind::Match(choice) => self.choice(choice, place),

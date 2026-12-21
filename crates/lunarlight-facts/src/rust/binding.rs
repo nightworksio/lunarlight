@@ -1,6 +1,8 @@
 //! The names Rust gives values: `let`, `=`, the patterns of both, and the
 //! variable of a `for` loop.
 
+use std::cmp::Ordering;
+
 use proc_macro2::Ident;
 use syn::punctuated::Punctuated;
 use syn::{Expr, Member, Pat, Token};
@@ -66,10 +68,10 @@ impl Reader<'_> {
     ) {
         let gap = elements.iter().position(rest);
         for (index, element) in elements.iter().enumerate() {
-            let step = match gap {
-                Some(gap) if index == gap => Step::Rest,
-                Some(gap) if index > gap => Step::Back(elements.len().saturating_sub(index)),
-                _ => Step::Index(index),
+            let step = match gap.map(|gap| index.cmp(&gap)) {
+                Some(Ordering::Equal) => Step::Rest,
+                Some(Ordering::Greater) => Step::Back(elements.len().saturating_sub(index)),
+                Some(Ordering::Less) | None => Step::Index(index),
             };
             path.push(step);
             self.pattern(element, path, value);

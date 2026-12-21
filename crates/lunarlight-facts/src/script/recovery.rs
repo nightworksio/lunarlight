@@ -86,7 +86,7 @@ fn parts(source: &str, bytes: &Range<usize>) -> Vec<Range<usize>> {
             && indent(line) == least
             && !code.starts_with(CLOSING)
             && !code.starts_with(['.', '<', '`']);
-        if begins && !decorated && at > start {
+        if begins && !decorated && !(start..at).is_empty() {
             parts.push(start..at);
             start = at;
         }
