@@ -81,12 +81,8 @@ pub(crate) fn chunk(
 
 /// The most a piece that is not cut further may be, as the profile's
 /// lengths measure it: what fits as the first part and as any later one.
-pub(crate) const fn narrowest(profile: &Profile) -> usize {
-    if profile.first < profile.rest {
-        profile.first
-    } else {
-        profile.rest
-    }
+pub(crate) fn narrowest(profile: &Profile) -> usize {
+    profile.first.min(profile.rest)
 }
 
 /// Whether `message` fits wherever it lands: as the first part and as any
@@ -441,9 +437,18 @@ fn cut(piece: &Piece, level: Level) -> Vec<Piece> {
     }
 }
 
-/// Where in `piece` a block may be cut from the next: between two blocks
-/// at the shallowest depth any two are at, after the steps that close the
-/// first and before those that open the second.
+/// Where in `piece` a block may be cut from the next: before each block
+/// or rule that comes after a step other than an opening one, at the
+/// shallowest depth any of them is at.
+///
+/// The steps of a flow are blocks, each with its inline steps in a block
+/// of its own, so a block or a rule that is not the first of its element
+/// comes right after a block's end or a rule: the place is after the
+/// steps that close the first and before those that open the second. One
+/// that is the first of its element comes right after the step that opens
+/// that element, and a cut there would leave the opening step with
+/// nothing in it, so it is no place: a list item of two paragraphs is cut
+/// between them, not between the item and its first.
 fn blocks(piece: &Piece) -> Vec<usize> {
     let mut depth = piece.before.len();
     let mut places: Vec<(usize, usize)> = Vec::new();
@@ -451,14 +456,9 @@ fn blocks(piece: &Piece) -> Vec<usize> {
     for (index, event) in piece.events.iter().enumerate() {
         let opens = matches!(event, Event::Start(_));
         let starts = matches!(event, Event::Start(tag) if block(tag)) || *event == Event::Rule;
-        if let Some(previous) = previous {
-            let ended =
-                matches!(previous, Event::End(end) if ends_block(*end)) || *previous == Event::Rule;
-            let after_open = matches!(previous, Event::Start(_));
-            let before_close = matches!(event, Event::End(_));
-            if (starts || ended) && !after_open && !before_close {
-                places.push((index, depth));
-            }
+        let after_open = previous.is_none_or(|previous| matches!(previous, Event::Start(_)));
+        if starts && !after_open {
+            places.push((index, depth));
         }
         if opens {
             depth = depth.saturating_add(1);
@@ -485,14 +485,6 @@ const fn block(tag: &Tag) -> bool {
             | Tag::List { .. }
             | Tag::Item(_)
             | Tag::Code(_)
-    )
-}
-
-/// Whether `end` closes a block.
-const fn ends_block(end: End) -> bool {
-    matches!(
-        end,
-        End::Paragraph | End::Heading | End::Quote | End::List | End::Item | End::Code
     )
 }
 
