@@ -3,6 +3,7 @@ use oxc_parser::{Parser, ParserReturn};
 use oxc_span::SourceType;
 
 use super::*;
+use crate::Typed;
 use crate::testing::notes;
 
 /// The files of the client of the contract of notes in `language`.
@@ -345,4 +346,33 @@ fn typescript_s_table_holds_each_kind_of_type() {
         )
     );
     assert_eq!(unread(Language::TypeScript, &files), Vec::<String>::new());
+}
+
+/// A type two of whose fields are one name in every language but
+/// TypeScript, which writes a field by its own.
+struct Alike;
+
+impl Typed for Alike {
+    const NAME: &str = "Alike";
+    const SCHEMA: &str = r#"{
+        "type": "object",
+        "properties": {"first-name": {"type": "string"}, "firstName": {"type": "string"}}
+    }"#;
+}
+
+#[test]
+fn two_names_written_alike_are_refused_and_numbered_where_asked() {
+    let contract = Contract::new()
+        .with(Operation::get("show person", "/person").answers::<Alike>(200))
+        .unwrap();
+    let refused = Client::new(Language::Rust).files(&contract).unwrap_err();
+    assert_eq!(refused.reason(), Kind::Collided);
+    assert_eq!(
+        refused.at(),
+        "in `Alike`, `first_name` names both `first-name` and `firstName`"
+    );
+    let numbered = Client::new(Language::Rust).numbered();
+    let files = numbered.files(&contract).unwrap();
+    assert!(files.iter().any(|file| file.text.contains("first_name_2")));
+    assert!(Client::new(Language::TypeScript).files(&contract).is_ok());
 }

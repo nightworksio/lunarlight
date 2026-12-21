@@ -81,6 +81,7 @@ pub struct Source {
 pub struct Client {
     language: Language,
     namespace: String,
+    numbered: bool,
 }
 
 impl Client {
@@ -91,6 +92,7 @@ impl Client {
         Self {
             language,
             namespace: NAMESPACE.to_owned(),
+            numbered: false,
         }
     }
 
@@ -104,12 +106,26 @@ impl Client {
         }
     }
 
+    /// This writer, numbering a name of a type, a field or a value that the
+    /// language writes as it writes another, as
+    /// [`Generator::numbered`] does, rather than refusing the contract: for
+    /// one a caller reads and cannot change.
+    #[must_use]
+    pub fn numbered(self) -> Self {
+        Self {
+            numbered: true,
+            ..self
+        }
+    }
+
     /// The files of the client of `contract`, in the order of their paths.
     ///
     /// # Errors
     ///
     /// [`Error`] of the kind [`Kind::Namespace`] where PHP is written and a
-    /// segment of the namespace is not written as PHP names a class.
+    /// segment of the namespace is not written as PHP names a class, and
+    /// [`Kind::Collided`] where two names of its types are written alike and
+    /// this writer is not [`numbered`](Self::numbered).
     pub fn files(&self, contract: &Contract) -> Result<Vec<Source>, Error> {
         let language = self.language;
         let namespaced = language == Language::Php;
@@ -123,9 +139,14 @@ impl Client {
             return Err(Error::new(Kind::Namespace, &self.namespace));
         }
         let types = format!("{}\\Types", self.namespace);
-        let generated = contract.model().map_or_else(Vec::new, |model| {
-            Generator::new(language).namespace(&types).files(model)
-        });
+        let mut generator = Generator::new(language).namespace(&types);
+        if self.numbered {
+            generator = generator.numbered();
+        }
+        let generated = contract
+            .model()
+            .map_or_else(|| Ok(Vec::new()), |model| generator.files(model))
+            .map_err(|collided| Error::new(Kind::Collided, &collided.to_string()))?;
         let directory = if namespaced { "Types" } else { "types" };
         let mut files: Vec<Source> = generated
             .iter()

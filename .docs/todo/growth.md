@@ -11,7 +11,7 @@ stack of them.
 - [x] **P9.130 `codegen`: an integer as wide as its `format`.** (agent:
       `lunarlight-extractor`, S) `uint32` is a `u32` in Rust, whose
       `i64` holds no `uint64` past its half.
-- [ ] **P9.131 `codegen`: a name taken twice is refused.** (agent:
+- [x] **P9.131 `codegen`: a name taken twice is refused.** (agent:
       `lunarlight-extractor`, S) Two names a language writes alike are an
       error that says both, rather than numbered, unless a caller asks
       for numbers.

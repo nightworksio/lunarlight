@@ -386,11 +386,17 @@ others are in [L1 values](l1.md).
   each opening with a comment that says it is generated. A named type keeps
   its name; the document's type takes the root's name (`Root` by default),
   and a type written in place takes one made from where it is (`PetOwner`,
-  `PetTagsItem`, `ShapeCircle`). A name taken in any case, or a file name
-  taken, takes the first number from 2 that frees it, the model's names
-  first; `mod.rs` and `index.ts` are no type's file, and every other name
-  the generator keeps for itself starts with `_` and a letter, which no
-  name made from words does. A type named from a text whose first word
+  `PetTagsItem`, `ShapeCircle`). `mod.rs` and `index.ts` are no type's
+  file, and every other name the generator keeps for itself starts with `_`
+  and a letter, which no name made from words does.
+- Two names of a schema that the language writes alike are a `Collided`,
+  which holds each `Collision`: two types' in any case, or a type's and a
+  file's the generator keeps; two fields' of one type; two values' of one
+  closed set, where the language names them. `numbered` gives the second
+  the first number from 2 that frees it instead, the model's names first,
+  for a schema a caller cannot change: which of two is numbered can change
+  as a third is added, and a client's code then names another type.
+- A type named from a text whose first word
   starts with a digit (`2fa`) is named as a type (`Type2fa`), so that no
   type, module or file name starts with the `_` a digit is given.
 - Rust is serde's: a struct for each object, `deny_unknown_fields` where
@@ -451,8 +457,9 @@ others are in [L1 values](l1.md).
   `Language` whose `files()` and `kept()` take the schema's documents and
   read them through `schema` inside the extension. `kept()` hands each
   `File` to a callable grammar, and a file it does not read back is an
-  `Unread`, which implements `Problem\Explain` where the build carries
-  `problem`. Documents that are not a schema are a `ValueError` that says
+  `Unread`; names written alike are a `Collided`, whose `collisions()` are
+  each a `Collision`, and both refusals implement `Problem\Explain` where
+  the build carries `problem`. Documents that are not a schema are a `ValueError` that says
   why and where, as `schema` does.
 
 ## L1 `lunarlight-schema` (Rust + TS)

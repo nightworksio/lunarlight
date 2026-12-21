@@ -165,7 +165,8 @@ impl Rust<'_> {
                 let mut names = Members::new(Language::Rust, &[]);
                 for option in options {
                     let words = variant(option);
-                    let name = names.take_cased(&words, "value", Casing::Pascal, Place::Type);
+                    let taken = names.take_cased(&words, "value", Casing::Pascal, Place::Type);
+                    let name = taken.name;
                     if matches!(option, Planned::Null) {
                         writer.line(&format!("{name},"));
                     } else {

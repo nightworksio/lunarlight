@@ -42,7 +42,9 @@
 //!   written against the first: a release's check.
 //! - [`Client`] writes a client of the contract in Rust, TypeScript, PHP
 //!   or Python: the types through `lunarlight-codegen`'s generator, and
-//!   the operations beside them, over a transport of the caller's.
+//!   the operations beside them, over a transport of the caller's. Two
+//!   names of a type that the language writes alike are refused, unless
+//!   [`Client::numbered`] asks for a number after the second.
 //!
 //! With the `problem` feature, on by default as it is in every crate of
 //! Moth, an [`Error`] and a [`Breaking`] each explain themselves as a

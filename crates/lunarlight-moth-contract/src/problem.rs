@@ -25,6 +25,11 @@ impl Explain for Error {
                 "No client is written.",
                 "Name the namespace by segments each written as PHP names a class.",
             ],
+            Kind::Collided => [
+                "Two names of a contract are written alike in a client.",
+                "No client is written.",
+                "Rename one of each two in its type's schema, or ask the client to number them.",
+            ],
             _ => [
                 "An operation could not be taken into the contract.",
                 "The application does not describe its routes as it was written to.",

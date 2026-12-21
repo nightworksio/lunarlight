@@ -13,20 +13,25 @@
 //! so is each variant of a tagged union, as a struct of its fields.
 //!
 //! A name is unique among the types, in any case, and so is the file each
-//! is written to: one that is taken takes the first number from 2 that
-//! makes it free, so the names of the model's own types, taken first,
-//! never yield to a name the generator makes. Each language keeps the
-//! names of its own files, `mod.rs` in Rust and `index.ts` in TypeScript,
+//! is written to: one that is taken is a [`Collision`], and takes the first
+//! number from 2 that makes it free, so the names of the model's own types,
+//! taken first, never yield to a name the generator makes. Each language
+//! keeps the names of its own files, `mod.rs` in Rust and `index.ts` in TypeScript,
 //! from the types; every other name the generator uses for itself starts
 //! with `_` before a letter, which no name made from words does. A field is
 //! named the same way among its struct's, and in Python it is kept clear of
 //! the built-in types the generator writes, which a field of the same name
-//! would hide in its class.
+//! would hide in its class, by the `_` a keyword is.
+//!
+//! What names nothing of the schema's is no collision: a variant of a Rust
+//! enum, which is named after its type, and the field of the generator's own
+//! that holds a struct's other members, which yields to every field.
 
 use std::collections::BTreeMap;
 
 use lunarlight_schema::{Constant, Definition, Model, Rest, Shape, Struct, Type};
 
+use super::collision::Collision;
 use super::width::Width;
 use crate::casing::Casing;
 use crate::language::Language;
@@ -39,6 +44,8 @@ const PYTHON_BUILT_INS: [&str; 7] = ["bool", "dict", "float", "int", "list", "st
 /// Every type to write, each by its place.
 pub(super) struct Plan {
     pub(super) items: Vec<Item>,
+    /// Each name that was taken when another wanted it, which has a number.
+    pub(super) collisions: Vec<Collision>,
 }
 
 /// A type to write: its name, the stem of the file it is written to, its
@@ -198,11 +205,8 @@ impl Plan {
             language,
             items: Vec::new(),
             names: Vec::new(),
-            stems: reserved_stems(language)
-                .iter()
-                .map(|stem| (*stem).to_owned())
-                .collect(),
             named: BTreeMap::new(),
+            collisions: Vec::new(),
         };
         let defined: Vec<(&Definition, Reference)> = model
             .definitions()
@@ -232,6 +236,7 @@ impl Plan {
         }
         Self {
             items: planner.items,
+            collisions: planner.collisions,
         }
     }
 
@@ -241,13 +246,13 @@ impl Plan {
     }
 }
 
-/// The stems of the files each language writes for itself, which no type's
+/// The stem of the file each language writes for itself, which no type's
 /// file may have.
-const fn reserved_stems(language: Language) -> &'static [&'static str] {
+const fn reserved_stem(language: Language) -> Option<&'static str> {
     match language {
-        Language::Rust => &["mod"],
-        Language::TypeScript => &["index"],
-        Language::Php | Language::Python => &[],
+        Language::Rust => Some("mod"),
+        Language::TypeScript => Some("index"),
+        Language::Php | Language::Python => None,
     }
 }
 
@@ -257,12 +262,12 @@ struct Planner {
     language: Language,
     /// Each item, any value until it is read.
     items: Vec<Item>,
-    /// Every name taken, in lower case.
-    names: Vec<String>,
-    /// Every stem taken, in lower case.
-    stems: Vec<String>,
+    /// Every name taken, in lower case, with what took it.
+    names: Vec<(String, String)>,
     /// The item of each of the model's names.
     named: BTreeMap<String, Reference>,
+    /// Each name that was taken when another wanted it.
+    collisions: Vec<Collision>,
 }
 
 impl Planner {
@@ -289,8 +294,8 @@ impl Planner {
     /// it is read.
     fn take(&mut self, text: &str, doc: Option<String>) -> Reference {
         let (name, stem) = self.free(text);
-        self.names.push(name.to_ascii_lowercase());
-        self.stems.push(stem.to_ascii_lowercase());
+        self.names
+            .push((name.to_ascii_lowercase(), text.to_owned()));
         let id = self.items.len();
         self.items.push(Item {
             name: name.clone(),
@@ -307,7 +312,7 @@ impl Planner {
     /// named as a type, so that no name starts with the `_` a digit is
     /// given: that name would be its file's stem too, and a Rust module or
     /// a Python field of the same name would hide it.
-    fn free(&self, text: &str) -> (String, String) {
+    fn free(&mut self, text: &str) -> (String, String) {
         let first = text.bytes().find(u8::is_ascii_alphanumeric);
         let lettered = if first.is_some_and(|byte| byte.is_ascii_alphabetic()) {
             text.to_owned()
@@ -320,22 +325,45 @@ impl Planner {
             let stem = stem(self.language, &name);
             (name, stem)
         };
+        // What has the name: the text that took it, or nothing where its
+        // file is the language's own. Another type's file is taken only
+        // where its name is: a stem is the words of its name.
         let taken = |(name, stem): &(String, String)| {
-            self.names.contains(&name.to_ascii_lowercase())
-                || self.stems.contains(&stem.to_ascii_lowercase())
+            if reserved_stem(self.language) == Some(stem.as_str()) {
+                return Some(None);
+            }
+            let name = name.to_ascii_lowercase();
+            let mut before = self.names.iter();
+            let (_, text) = before.find(|(other, _)| *other == name)?;
+            Some(Some(text.clone()))
         };
         let first = named(&lettered);
-        if !taken(&first) {
+        let Some(before) = taken(&first) else {
             return first;
+        };
+        // Each number makes a name of its own, so of one more than are taken,
+        // the language's own file among them, one is free.
+        let free = (2_usize..)
+            .take(self.names.len().saturating_add(2))
+            .map(|number| named(&format!("{lettered} {number}")))
+            .find(|next| taken(next).is_none());
+        let collision = Collision::new(first.0.clone(), None, before, text.to_owned());
+        self.collisions.push(collision);
+        free.unwrap_or(first)
+    }
+
+    /// The name of the field or the value `text` of the type `within`, taken
+    /// among `members`, which `taken` answers with what has it already.
+    fn member(&mut self, within: &str, text: &str, taken: Name) -> String {
+        if let Some((name, first)) = taken.wanted {
+            self.collisions.push(Collision::new(
+                name,
+                Some(within.to_owned()),
+                Some(first),
+                text.to_owned(),
+            ));
         }
-        let mut number: usize = 2;
-        loop {
-            let next = named(&format!("{lettered} {number}"));
-            if !taken(&next) {
-                return next;
-            }
-            number = number.saturating_add(1);
-        }
+        taken.name
     }
 
     /// What `shape`, the type of `item`, is.
@@ -356,7 +384,7 @@ impl Planner {
                     // is named alike in every language, Rust's enum holding
                     // the tag all the same.
                     let mut members = self.members();
-                    let member = members.take(&tagged.tag, "tag", Place::Member);
+                    let member = members.take(&tagged.tag, "tag", Place::Member).name;
                     let fields = self.fields(&variant.fields, &taken.name, members);
                     self.set(
                         &taken,
@@ -369,11 +397,10 @@ impl Planner {
                         },
                     );
                     let value = &variant.value;
-                    let variant_name =
-                        called.take_cased(value, "variant", Casing::Pascal, Place::Type);
+                    let called = called.take_cased(value, "variant", Casing::Pascal, Place::Type);
                     variants.push(Choice {
                         value: value.clone(),
-                        name: variant_name,
+                        name: called.name,
                         item: taken,
                     });
                 }
@@ -396,7 +423,7 @@ impl Planner {
                     _ => None,
                 };
                 match texts {
-                    Some(texts) => Body::Words(self.words(texts)),
+                    Some(texts) => Body::Words(self.words(texts, name)),
                     None => Body::Alias(self.planned(ty, name)),
                 }
             }
@@ -406,7 +433,7 @@ impl Planner {
     /// The names of one struct's members, in Python kept clear of the
     /// built-in types the generator refers to.
     fn members(&self) -> Members {
-        let reserved: &[&str] = if self.language == Language::Python {
+        let reserved: &'static [&'static str] = if self.language == Language::Python {
             &PYTHON_BUILT_INS
         } else {
             &[]
@@ -419,7 +446,8 @@ impl Planner {
     fn fields(&mut self, fields: &Struct, base: &str, mut members: Members) -> Fields {
         let mut written = Vec::with_capacity(fields.fields.len());
         for field in &fields.fields {
-            let name = members.take(&field.name, "field", Place::Member);
+            let taken = members.take(&field.name, "field", Place::Member);
+            let name = self.member(base, &field.name, taken);
             let ty = self.planned(&field.ty, &format!("{base} {}", field.name));
             written.push(Member {
                 json: field.name.clone(),
@@ -433,7 +461,7 @@ impl Planner {
             Rest::Closed => Remaining::Closed,
             Rest::Open => Remaining::Open,
             Rest::Typed(ty) => Remaining::Typed {
-                name: members.take("rest", "rest", Place::Member),
+                name: members.take("rest", "rest", Place::Member).name,
                 ty: self.planned(ty, &format!("{base} value")),
             },
         };
@@ -443,8 +471,10 @@ impl Planner {
         }
     }
 
-    /// The words of a closed set of `values`, each once, each named.
-    fn words(&self, values: Vec<String>) -> Vec<Word> {
+    /// The words of the closed set `within` of `values`, each once, each
+    /// named where the language names one, as TypeScript and Python do not.
+    fn words(&mut self, values: Vec<String>, within: &str) -> Vec<Word> {
+        let written = matches!(self.language, Language::Rust | Language::Php);
         let place = if self.language == Language::Php {
             Place::Member
         } else {
@@ -456,7 +486,9 @@ impl Planner {
             if words.iter().any(|word| word.value == value) {
                 continue;
             }
-            let name = names.take_cased(&value, "value", Casing::Pascal, place);
+            let mut taken = names.take_cased(&value, "value", Casing::Pascal, place);
+            taken.wanted = taken.wanted.filter(|_| written);
+            let name = self.member(within, &value, taken);
             words.push(Word { value, name });
         }
         words
@@ -527,7 +559,7 @@ impl Planner {
     /// An item of the strings `texts`, named after `base`.
     fn word_item(&mut self, texts: Vec<String>, base: &str) -> Planned {
         let item = self.take(base, None);
-        let words = self.words(texts);
+        let words = self.words(texts, &item.name);
         self.set(&item, Body::Words(words));
         Planned::Item(item)
     }
@@ -571,27 +603,43 @@ fn stem(language: Language, name: &str) -> String {
     }
 }
 
+/// A name as it is taken among a struct's members or an enum's variants.
+pub(super) struct Name {
+    /// The name, free.
+    pub(super) name: String,
+    /// The name that was wanted, and the text that has it, where it was
+    /// taken.
+    wanted: Option<(String, String)>,
+}
+
 /// The names of the members of one struct, or the variants of one enum, as
 /// they are taken.
 pub(super) struct Members {
     language: Language,
-    taken: Vec<String>,
+    /// The names none of them may be, which each is kept clear of by a `_`.
+    reserved: &'static [&'static str],
+    /// Each name taken, and the text that took it.
+    taken: Vec<(String, String)>,
 }
 
 impl Members {
     /// Members of `language`, none of which may be one of `reserved`.
-    pub(super) fn new(language: Language, reserved: &[&str]) -> Self {
+    pub(super) const fn new(language: Language, reserved: &'static [&'static str]) -> Self {
         Self {
             language,
-            taken: reserved.iter().map(|name| (*name).to_owned()).collect(),
+            reserved,
+            taken: Vec::new(),
         }
     }
 
     /// The name of a field `text` names, in the casing the language names
     /// a field in: the JSON's own in TypeScript, which any text can be.
-    pub(super) fn take(&mut self, text: &str, fallback: &str, place: Place) -> String {
+    pub(super) fn take(&mut self, text: &str, fallback: &str, place: Place) -> Name {
         match self.language {
-            Language::TypeScript => text.to_owned(),
+            Language::TypeScript => Name {
+                name: text.to_owned(),
+                wanted: None,
+            },
             Language::Rust | Language::Python => {
                 self.take_cased(text, fallback, Casing::Snake, place)
             }
@@ -608,21 +656,31 @@ impl Members {
         fallback: &str,
         casing: Casing,
         place: Place,
-    ) -> String {
-        let language = self.language;
-        let named = |text: &str| language.spelled(&casing.of(text), place);
+    ) -> Name {
+        let named = |text: &str| {
+            let name = self.language.spelled(&casing.of(text), place);
+            if self.reserved.contains(&name.as_str()) {
+                format!("{name}_")
+            } else {
+                name
+            }
+        };
+        let has = |name: &str| self.taken.iter().find(|(taken, _)| taken == name);
         let base = if casing.of(text).is_empty() {
             fallback
         } else {
             text
         };
-        let mut name = named(base);
-        let mut number: usize = 2;
-        while self.taken.contains(&name) {
-            name = named(&format!("{base} {number}"));
-            number = number.saturating_add(1);
-        }
-        self.taken.push(name.clone());
-        name
+        let first = named(base);
+        let wanted = has(&first).cloned();
+        // Each number makes a name of its own, so of one more than are taken
+        // one is free.
+        let name = std::iter::once(first.clone())
+            .chain((2_usize..).map(|number| named(&format!("{base} {number}"))))
+            .take(self.taken.len().saturating_add(1))
+            .find(|name| has(name).is_none())
+            .unwrap_or(first);
+        self.taken.push((name.clone(), text.to_owned()));
+        Name { name, wanted }
     }
 }

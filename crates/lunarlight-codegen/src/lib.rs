@@ -31,14 +31,16 @@
 //!   [`File`] for each type: serde's structs and enums in Rust, interfaces
 //!   in TypeScript, classes with phpstan's types in PHP and dataclasses in
 //!   Python. A field that may be left out is told apart from one that may
-//!   be null in each, and [`Generator::kept`] keeps no file the language's
-//!   own grammar does not read back.
+//!   be null in each. Two names a language writes alike are a [`Collided`],
+//!   and [`Generator::kept`] keeps no file the language's own grammar does
+//!   not read back.
 //!
 //! The answers are in `vectors/codegen/`, for every implementation that
 //! reads them, and the TypeScript package gives the same.
 //!
-//! With the `problem` feature, which is off by default, an [`Unread`]
-//! explains itself as a `lunarlight_problem::Problem`.
+//! With the `problem` feature, which is off by default, a [`Collided`], an
+//! [`Unread`] and an [`Unkept`] each explain themselves as a
+//! `lunarlight_problem::Problem`.
 //!
 //! ```
 //! use lunarlight_codegen::{Casing, Language, Place, Style, Writer};
@@ -83,7 +85,7 @@ mod tables;
 mod writer;
 
 pub use casing::{Casing, words};
-pub use generate::{File, Generator, Unread};
+pub use generate::{Collided, Collision, File, Generator, Unkept, Unread};
 pub use language::Language;
 pub use literal::{Quote, Style};
 pub use reserved::Place;

@@ -45,11 +45,14 @@ pub enum Kind {
     /// `TRACE`, or an answer is given with a status or to a method that
     /// carries none, `204`, `205` or `HEAD`.
     Body,
+    /// Two names of the contract's types are written alike by the language a
+    /// client is written in.
+    Collided,
 }
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -63,6 +66,7 @@ impl Kind {
         Self::Unread,
         Self::Namespace,
         Self::Body,
+        Self::Collided,
     ];
 
     /// The kind's name, in `snake_case`: what a caller logs and matches on.
@@ -82,6 +86,7 @@ impl Kind {
             Self::Unread => "unread",
             Self::Namespace => "namespace",
             Self::Body => "body",
+            Self::Collided => "collided",
         }
     }
 }
@@ -102,13 +107,15 @@ impl fmt::Display for Kind {
             Self::Unread => "the document is not one this contract writes",
             Self::Namespace => "the namespace is not written as PHP writes one",
             Self::Body => "the method or the status carries no body",
+            Self::Collided => "two names are written alike",
         })
     }
 }
 
 /// An operation that is not taken, a contract that is not read back, or a
 /// client that is not written, with where it is: an operation's or a
-/// type's name, a parameter's, or a place in a document. It names what the
+/// type's name, a parameter's, a place in a document, or each two names
+/// that a client would write alike. It names what the
 /// application wrote, and never a value a request carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
@@ -148,8 +155,9 @@ impl Error {
         self.reason
     }
 
-    /// Where: the name of the operation, the type or the parameter, or a
-    /// JSON Pointer into the document read.
+    /// Where: the name of the operation, the type or the parameter, a JSON
+    /// Pointer into the document read, or what `lunarlight-codegen` says of
+    /// each two names it writes alike.
     #[must_use]
     pub fn at(&self) -> &str {
         &self.at

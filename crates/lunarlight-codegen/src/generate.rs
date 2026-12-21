@@ -8,6 +8,7 @@ use crate::casing::Casing;
 use crate::language::Language;
 use crate::reserved::Place;
 
+mod collision;
 mod php;
 mod plan;
 mod python;
@@ -17,6 +18,7 @@ mod tests;
 mod typescript;
 mod width;
 
+pub use collision::{Collided, Collision};
 use plan::Plan;
 
 /// The comment each file opens with, so that a reader knows where a change
@@ -71,11 +73,15 @@ pub(crate) const NAMESPACE: &str = "Types";
 /// Each named type of the model is written under its name, and each type
 /// written in place under one made from where it is (`Pet`'s field
 /// `owner` is `PetOwner`), as is the document's type, under the root's
-/// name, where the model gives it none. A name taken in any case, or a
-/// file name, takes the first number from 2 that frees it, the model's own
-/// names first. Every other name the generator uses for itself starts with
-/// `_`, which no name made from a model's words does, or is a file of its
-/// own (`mod.rs`, `index.ts`) that no type's file is named as.
+/// name, where the model gives it none. Every other name the generator uses
+/// for itself starts with `_`, which no name made from a model's words does,
+/// or is a file of its own (`mod.rs`, `index.ts`) that no type's file is
+/// named as.
+///
+/// Two names of the schema that the language writes alike, two types' in any
+/// case, two fields' of one type or two values' of one closed set, are
+/// refused as [`Collided`], unless [`numbered`](Self::numbered) asks for a
+/// number after the second.
 ///
 /// ```
 /// use lunarlight_codegen::{Generator, Language};
@@ -84,17 +90,18 @@ pub(crate) const NAMESPACE: &str = "Types";
 /// let schema = Schema::read(
 ///     r#"{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}"#,
 /// )?;
-/// let files = Generator::new(Language::TypeScript).root("Pet").files(&schema.model()?);
+/// let files = Generator::new(Language::TypeScript).root("Pet").files(&schema.model()?)?;
 /// let paths: Vec<&str> = files.iter().map(|file| file.path()).collect();
 /// assert_eq!(paths, ["index.ts", "pet.ts"]);
 /// assert!(files[1].text().contains("export interface Pet {\n  name: string;\n}\n"));
-/// # Ok::<(), lunarlight_schema::Error>(())
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Generator {
     language: Language,
     root: String,
     namespace: Vec<String>,
+    numbered: bool,
 }
 
 impl Generator {
@@ -106,6 +113,7 @@ impl Generator {
             language,
             root: ROOT.to_owned(),
             namespace: vec![NAMESPACE.to_owned()],
+            numbered: false,
         }
     }
 
@@ -137,6 +145,22 @@ impl Generator {
         }
     }
 
+    /// This generator, numbering a name the language writes as it writes
+    /// another: the first number from 2 that frees it, the model's own names
+    /// first, so that `pet-owner` is `PetOwner` and `petOwner` is
+    /// `PetOwner2`.
+    ///
+    /// Which of the two has the number is by the order of their names, and
+    /// so can change as the schema gains a third: this is for a schema a
+    /// caller reads and cannot change.
+    #[must_use]
+    pub fn numbered(self) -> Self {
+        Self {
+            numbered: true,
+            ..self
+        }
+    }
+
     /// The language it writes.
     #[must_use]
     pub const fn language(&self) -> Language {
@@ -144,9 +168,17 @@ impl Generator {
     }
 
     /// The files of the types of `model`, in the order of their paths.
-    #[must_use]
-    pub fn files(&self, model: &Model) -> Vec<File> {
+    ///
+    /// # Errors
+    ///
+    /// [`Collided`] where the language writes two names of the model alike,
+    /// with every such two, unless this generator is
+    /// [`numbered`](Self::numbered).
+    pub fn files(&self, model: &Model) -> Result<Vec<File>, Collided> {
         let plan = Plan::new(model, self.language, &self.root);
+        if !self.numbered && !plan.collisions.is_empty() {
+            return Err(Collided::new(plan.collisions));
+        }
         let mut files = match self.language {
             Language::Rust => rust::files(&plan),
             Language::TypeScript => typescript::files(&plan),
@@ -154,7 +186,7 @@ impl Generator {
             Language::Python => python::files(&plan),
         };
         files.sort_by(|one, other| one.path.cmp(&other.path));
-        files
+        Ok(files)
     }
 
     /// The files of the types of `model`, each read back by `grammar`, the
@@ -163,14 +195,15 @@ impl Generator {
     ///
     /// # Errors
     ///
-    /// [`Unread`] for the first file `grammar` does not read, with what it
-    /// says of it.
+    /// [`Unkept::Collided`] as [`files`](Self::files) refuses a model, and
+    /// [`Unkept::Unread`] for the first file `grammar` does not read, with
+    /// what it says of it.
     pub fn kept(
         &self,
         model: &Model,
         mut grammar: impl FnMut(&File) -> Result<(), String>,
-    ) -> Result<Vec<File>, Unread> {
-        let files = self.files(model);
+    ) -> Result<Vec<File>, Unkept> {
+        let files = self.files(model)?;
         for file in &files {
             grammar(file).map_err(|reason| Unread::new(&file.path, &reason))?;
         }
@@ -202,6 +235,50 @@ impl File {
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
+    }
+}
+
+/// Why [`Generator::kept`] keeps no file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Unkept {
+    /// Two names of the schema are one in the language, so none is written.
+    Collided(Collided),
+    /// A file that was written is not read back.
+    Unread(Unread),
+}
+
+impl Unkept {
+    /// Its kind, `collided` or `unread`.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Collided(collided) => collided.kind(),
+            Self::Unread(unread) => unread.kind(),
+        }
+    }
+}
+
+impl fmt::Display for Unkept {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Collided(collided) => collided.fmt(formatter),
+            Self::Unread(unread) => unread.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for Unkept {}
+
+impl From<Collided> for Unkept {
+    fn from(collided: Collided) -> Self {
+        Self::Collided(collided)
+    }
+}
+
+impl From<Unread> for Unkept {
+    fn from(unread: Unread) -> Self {
+        Self::Unread(unread)
     }
 }
 

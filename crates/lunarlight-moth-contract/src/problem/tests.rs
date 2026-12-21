@@ -52,6 +52,22 @@ fn a_contract_not_read_back_and_a_namespace_refused_say_so() {
 }
 
 #[test]
+fn names_written_alike_say_how_to_part_them() {
+    let error = Error::new(Kind::Collided, "`AB` names both `a-b` and `a_b`");
+    let problem = error.explain(UNDESCRIBED);
+    assert_eq!(
+        problem.what(),
+        "Two names of a contract are written alike in a client."
+    );
+    assert_eq!(problem.means(), "No client is written.");
+    assert_eq!(
+        problem.todo(),
+        "Rename one of each two in its type's schema, or ask the client to number them."
+    );
+    assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+}
+
+#[test]
 fn a_breaking_contract_says_how_to_keep_its_clients() {
     let breaking = diff(&notes(), &Contract::new()).holds().unwrap_err();
     let problem = breaking.explain(UNDESCRIBED);

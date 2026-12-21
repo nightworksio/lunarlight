@@ -4,8 +4,8 @@
 //!
 //! A language is `rust`, `typescript`, `php` or `python`; a place `type`,
 //! `function`, `variable` or `member`; a casing `camel`, `kebab`,
-//! `pascal`, `screaming_snake` or `snake`. Every answer is `ok`: nothing
-//! here refuses an input.
+//! `pascal`, `screaming_snake` or `snake`. Every answer is `ok` but a
+//! generator's, which alone refuses an input.
 //!
 //! - `words/…`: `input` is `{ "text" }`, and `expect` is
 //!   `{ "ok": { "words": [...] } }`, the words as the text writes them.
@@ -31,18 +31,24 @@
 //!   `blank`, `indent` or `dedent`, with `null`. `expect` is
 //!   `{ "ok": { "text" } }`, what was written.
 //! - `generate/<language>/…`: `input` is `{ "language", "documents" }`,
-//!   with `entry`, `root` and `namespace`. `documents` is a list of
+//!   with `entry`, `root`, `namespace` and `numbered`. `documents` is a list of
 //!   `[name, text]` pairs, the schema's documents as `lunarlight-schema`'s
 //!   vectors give them, read from `entry`, or from the first where it is
 //!   left out; `root` and `namespace` are the generator's, its own where
-//!   they are left out. `expect` is `{ "ok": { "files": [...] } }`, each
+//!   they are left out, and `numbered` (`false` where it is left out) has it
+//!   number a name taken twice. `expect` is `{ "ok": { "files": [...] } }`, each
 //!   file `{ "path", "text" }`, in the order of their paths, each read
-//!   back by its language's grammar.
+//!   back by its language's grammar, or `{ "error": "collided" }` where
+//!   two names are written alike. `collisions` (`false` where it is left
+//!   out) asks for each of those in its place, as `{ "ok":
+//!   { "collisions": [...] } }`: `{ "name", "within", "first", "second" }`,
+//!   `within` and `first` null where there is none.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_codegen::{
-        Casing, File, Generator, Indent, Language, Place, Quote, Style, Writer, words,
+        Casing, Collided, File, Generator, Indent, Language, Place, Quote, Style, Unkept, Writer,
+        words,
     };
     use lunarlight_schema::{Limits, Schema};
     use lunarlight_testkit::vectors::Vector;
@@ -110,6 +116,10 @@ mod runner {
         root: Option<String>,
         #[serde(default)]
         namespace: Option<String>,
+        #[serde(default)]
+        numbered: bool,
+        #[serde(default)]
+        collisions: bool,
     }
 
     fn language(name: &str) -> Language {
@@ -199,14 +209,36 @@ mod runner {
         if let Some(namespace) = &input.namespace {
             generator = generator.namespace(namespace);
         }
-        let kept = generator
-            .kept(&model, grammar(generator.language()))
-            .unwrap();
+        if input.numbered {
+            generator = generator.numbered();
+        }
+        let kept = match generator.kept(&model, grammar(generator.language())) {
+            Ok(kept) => kept,
+            Err(Unkept::Collided(collided)) if input.collisions => return told(&collided),
+            Err(Unkept::Collided(collided)) => return json!({ "error": collided.kind() }),
+            Err(unread) => panic!("{unread}"),
+        };
         let files: Vec<Json> = kept
             .iter()
             .map(|file| json!({ "path": file.path(), "text": file.text() }))
             .collect();
-        json!({ "files": files })
+        json!({ "ok": { "files": files } })
+    }
+
+    fn told(collided: &Collided) -> Json {
+        let collisions: Vec<Json> = collided
+            .collisions()
+            .iter()
+            .map(|collision| {
+                json!({
+                    "name": collision.name(),
+                    "within": collision.within(),
+                    "first": collision.first(),
+                    "second": collision.second(),
+                })
+            })
+            .collect();
+        json!({ "ok": { "collisions": collisions } })
     }
 
     /// The grammar of `language`, which reads back every file written in it. Python's is its own
@@ -270,7 +302,7 @@ mod runner {
             }
             Some("literal") => literal(input),
             Some("writer") => written(input),
-            Some("generate") => generated(input),
+            Some("generate") => return generated(input),
             _ => panic!("{case}: no such kind of case"),
         };
         json!({ "ok": answer })

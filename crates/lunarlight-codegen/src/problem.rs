@@ -1,9 +1,8 @@
-//! A file a generator wrote that its language's grammar did not read back,
-//! explained.
+//! Why a generator keeps no file, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::Unread;
+use crate::{Collided, Unkept, Unread};
 
 /// A file the grammar did not read is the generator's fault, never the
 /// schema's: nothing was written, and the schema is what reproduces it.
@@ -17,6 +16,30 @@ impl Explain for Unread {
             "Report it with the schema the types were generated from: the generator wrote code its language does not read.",
         )
         .with_detail(&self.to_string())
+    }
+}
+
+/// Two names that are one are the schema's to part: nothing was written, and
+/// the detail says every two.
+impl Explain for Collided {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "Two names of a schema are written alike.",
+            "No file was written.",
+            "Rename one of each two in the schema, or ask the generator to number them.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// Each reason as it explains itself.
+impl Explain for Unkept {
+    fn explain(&self, code: Code) -> Problem {
+        match self {
+            Self::Collided(collided) => collided.explain(code),
+            Self::Unread(unread) => unread.explain(code),
+        }
     }
 }
 
@@ -36,10 +59,10 @@ mod tests {
     fn a_file_not_read_back_says_nothing_was_written_and_names_the_file() {
         let schema = r#"{"$defs": {"Pet": {"type": "object"}}}"#;
         let model = Schema::read(schema).unwrap().model().unwrap();
-        let unread = Generator::new(Language::Python)
+        let unkept = Generator::new(Language::Python)
             .kept(&model, |_| Err("unexpected indent".to_owned()))
             .unwrap_err();
-        let problem = unread.explain(UNWRITTEN);
+        let problem = unkept.explain(UNWRITTEN);
         assert_eq!(problem.code(), UNWRITTEN);
         assert_eq!(
             problem.what(),
@@ -52,7 +75,25 @@ mod tests {
         );
         assert_eq!(
             problem.detail(),
-            Some(format!("{} is not read back: unexpected indent", unread.path()).as_str())
+            Some("__init__.py is not read back: unexpected indent")
         );
+    }
+
+    #[test]
+    fn two_names_written_alike_say_which_and_how_to_part_them() {
+        let schema = r#"{"$defs": {"a-b": {"type": "object"}, "a_b": {"type": "object"}}}"#;
+        let model = Schema::read(schema).unwrap().model().unwrap();
+        let unkept = Generator::new(Language::Php)
+            .kept(&model, |_| Ok(()))
+            .unwrap_err();
+        let problem = unkept.explain(UNWRITTEN);
+        assert_eq!(problem.code(), UNWRITTEN);
+        assert_eq!(problem.what(), "Two names of a schema are written alike.");
+        assert_eq!(problem.means(), "No file was written.");
+        assert_eq!(
+            problem.todo(),
+            "Rename one of each two in the schema, or ask the generator to number them."
+        );
+        assert_eq!(problem.detail(), Some("`AB` names both `a-b` and `a_b`"));
     }
 }

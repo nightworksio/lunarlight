@@ -10,9 +10,21 @@ fn model(text: &str) -> Model {
     Schema::read(text).unwrap().model().unwrap()
 }
 
-/// The files `language` writes for the schema `text`.
+/// The files `language` writes for the schema `text`, each name taken twice
+/// numbered.
 fn files(language: Language, text: &str) -> Vec<File> {
-    Generator::new(language).files(&model(text))
+    let generator = Generator::new(language).numbered();
+    generator.files(&model(text)).unwrap()
+}
+
+/// Each collision of the names of `text` in `language`, as it says itself.
+fn collisions(language: Language, text: &str) -> Vec<String> {
+    let collided = Generator::new(language).files(&model(text)).unwrap_err();
+    collided
+        .collisions()
+        .iter()
+        .map(ToString::to_string)
+        .collect()
 }
 
 /// The text of the file at `path` among `files`.
@@ -124,7 +136,10 @@ const EVERY: &str = r##"{
 #[test]
 fn every_file_rust_writes_is_read_back_by_its_grammar() {
     let model = model(EVERY);
-    let kept = Generator::new(Language::Rust).kept(&model, rust).unwrap();
+    let kept = Generator::new(Language::Rust)
+        .numbered()
+        .kept(&model, rust)
+        .unwrap();
     assert!(paths(&kept).contains(&"mod.rs"));
 }
 
@@ -132,6 +147,7 @@ fn every_file_rust_writes_is_read_back_by_its_grammar() {
 fn every_file_typescript_writes_is_read_back_by_its_grammar() {
     let model = model(EVERY);
     let kept = Generator::new(Language::TypeScript)
+        .numbered()
         .kept(&model, typescript)
         .unwrap();
     assert!(paths(&kept).contains(&"index.ts"));
@@ -140,7 +156,9 @@ fn every_file_typescript_writes_is_read_back_by_its_grammar() {
 #[test]
 fn every_file_php_writes_is_read_back_by_its_grammar() {
     let model = model(EVERY);
-    let generator = Generator::new(Language::Php).namespace("acme\\pet store");
+    let generator = Generator::new(Language::Php)
+        .namespace("acme\\pet store")
+        .numbered();
     let kept = generator.kept(&model, php).unwrap();
     assert!(paths(&kept).contains(&"_Unset.php"));
     assert!(text(&kept, "Pet.php").contains("namespace Acme\\PetStore;\n"));
@@ -149,7 +167,8 @@ fn every_file_php_writes_is_read_back_by_its_grammar() {
 #[test]
 fn a_file_its_grammar_does_not_read_is_never_kept() {
     let model = model(EVERY);
-    let refused = Generator::new(Language::Python)
+    let unkept = Generator::new(Language::Python)
+        .numbered()
         .kept(&model, |file| {
             if file.path() == "pet.py" {
                 Err("no".to_owned())
@@ -158,10 +177,114 @@ fn a_file_its_grammar_does_not_read_is_never_kept() {
             }
         })
         .unwrap_err();
+    assert_eq!(unkept.kind(), "unread");
+    assert_eq!(unkept.to_string(), "pet.py is not read back: no");
+    let Unkept::Unread(refused) = unkept else {
+        panic!("a grammar refused it: {unkept}");
+    };
     assert_eq!(refused.path(), "pet.py");
     assert_eq!(refused.reason(), "no");
     assert_eq!(refused.to_string(), "pet.py is not read back: no");
     assert_eq!(refused.kind(), "unread");
+}
+
+#[test]
+fn names_a_language_writes_alike_are_refused_each_with_where_it_is() {
+    let schema = r#"{"$defs": {
+        "a-b": {"type": "object", "properties": {"first-name": {}, "firstName": {}, "+": {}, "-": {}}},
+        "a_b": {"enum": ["x y", "x-y"]},
+        "Pet": {"type": "object", "properties": {"owner": {"type": "object", "properties": {"id": {}}}}},
+        "petOwner": {"type": "string"}
+    }}"#;
+    let types = [
+        "`AB` names both `a-b` and `a_b`",
+        "`PetOwner` names both `petOwner` and `Pet owner`",
+    ];
+    assert_eq!(collisions(Language::TypeScript, schema), types);
+    assert_eq!(
+        collisions(Language::Python, schema),
+        [
+            types[0],
+            types[1],
+            "in `AB`, `first_name` names both `first-name` and `firstName`",
+            "in `AB`, `field` names both `+` and `-`",
+        ]
+    );
+    assert_eq!(
+        collisions(Language::Php, schema),
+        [
+            types[0],
+            types[1],
+            "in `AB`, `firstName` names both `first-name` and `firstName`",
+            "in `AB`, `field` names both `+` and `-`",
+            "in `AB2`, `XY` names both `x y` and `x-y`",
+        ]
+    );
+    assert_eq!(collisions(Language::Rust, schema).len(), 5);
+}
+
+#[test]
+fn a_name_whose_file_is_the_generator_s_own_collides_with_it() {
+    let schema = r#"{"$defs": {"Mod": {}, "index": {}}}"#;
+    let own = |name: &str, text: &str| {
+        format!("`{name}`, which names `{text}`, is written to a file the generator keeps")
+    };
+    assert_eq!(collisions(Language::Rust, schema), [own("Mod", "Mod")]);
+    assert_eq!(
+        collisions(Language::TypeScript, schema),
+        [own("Index", "index")]
+    );
+    let model = model(schema);
+    assert!(Generator::new(Language::Php).files(&model).is_ok());
+}
+
+#[test]
+fn what_collides_is_answered_in_parts_and_said_in_one_line() {
+    let schema = r#"{"$defs": {
+        "A": {"type": "object", "properties": {"b-c": {}, "b_c": {}}}, "Mod": {}, "a": {}
+    }}"#;
+    let collided = Generator::new(Language::Rust)
+        .files(&model(schema))
+        .unwrap_err();
+    assert_eq!(collided.kind(), "collided");
+    assert_eq!(
+        collided.to_string(),
+        "`Mod`, which names `Mod`, is written to a file the generator keeps; \
+         `A` names both `A` and `a`; in `A`, `b_c` names both `b-c` and `b_c`"
+    );
+    let parts: Vec<_> = collided
+        .collisions()
+        .iter()
+        .map(|one| (one.name(), one.within(), one.first(), one.second()))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ("Mod", None, None, "Mod"),
+            ("A", None, Some("A"), "a"),
+            ("b_c", Some("A"), Some("b-c"), "b_c"),
+        ]
+    );
+    let unkept = Generator::new(Language::Rust)
+        .kept(&model(schema), |_| Ok(()))
+        .unwrap_err();
+    assert_eq!(unkept.kind(), "collided");
+    assert_eq!(unkept.to_string(), collided.to_string());
+    assert_eq!(unkept, Unkept::from(collided));
+}
+
+#[test]
+fn a_name_of_the_generator_s_own_yields_and_is_no_collision() {
+    let schema = r#"{"$defs": {
+        "Held": {"type": "object", "properties": {"rest": {}, "list": {}}, "additionalProperties": {"type": "string"}},
+        "Many": {"oneOf": [{"type": "array", "items": {"type": "string"}}, {"type": "array", "items": {"type": "integer"}}]}
+    }}"#;
+    let model = model(schema);
+    let rust = Generator::new(Language::Rust).files(&model).unwrap();
+    assert!(text(&rust, "held.rs").contains("    pub rest_2: "));
+    assert!(text(&rust, "many.rs").contains("    List2("));
+    let python = Generator::new(Language::Python).files(&model).unwrap();
+    assert!(text(&python, "held.py").contains("    list_: "));
 }
 
 #[test]
@@ -203,7 +326,9 @@ fn a_type_written_in_place_is_named_by_where_it_is() {
     assert!(text(&rust, "root.rs").contains("pub struct Root {"));
     let named = Generator::new(Language::Rust)
         .root("pet list")
-        .files(&model(EVERY));
+        .numbered()
+        .files(&model(EVERY))
+        .unwrap();
     assert!(text(&named, "pet_list.rs").contains("pub struct PetList {"));
 }
 
@@ -282,7 +407,8 @@ fn typescript_writes_what_is_left_out_and_what_is_null() {
 fn python_keeps_its_names_clear_of_the_generator_s_and_its_built_ins() {
     let python = files(Language::Python, EVERY);
     let pet = text(&python, "pet.py");
-    let int = "    int_2: int | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"int\"})";
+    let int =
+        "    int_: int | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"int\"})";
     assert!(pet.contains(int));
     assert!(pet.contains("    tag: str | None\n"));
     assert!(pet.contains("    nickname: str | None | _Unset = _UNSET\n"));
@@ -349,9 +475,8 @@ fn a_document_of_definitions_alone_is_its_named_types() {
 #[test]
 fn a_namespace_of_no_words_is_the_default() {
     let generator = Generator::new(Language::Php).namespace("\\-\\");
-    let php = generator.files(&model(
-        r#"{"type": "object", "properties": {}, "additionalProperties": false}"#,
-    ));
+    let empty = model(r#"{"type": "object", "properties": {}, "additionalProperties": false}"#);
+    let php = generator.files(&empty).unwrap();
     assert!(text(&php, "Root.php").contains("namespace Types;\n"));
     assert_eq!(generator.language(), Language::Php);
 }
@@ -470,6 +595,7 @@ fn typescript_writes_an_alias_that_names_itself_bare_as_unknown() {
     // it is a model, so the plan TypeScript would be handed is built here.
     let nullable = plan::Planned::Nullable(Box::new(named(0, "A")));
     let plan = Plan {
+        collisions: Vec::new(),
         items: vec![
             planned("A", plan::Body::Alias(nullable)),
             planned(
@@ -509,6 +635,7 @@ fn rust_walks_a_cycle_of_aliases_an_alias_reaches_once() {
     // through it: Forest is an alias, and the two are newtypes.
     let list = plan::Planned::List(Box::new(named(1, "Tree")));
     let plan = Plan {
+        collisions: Vec::new(),
         items: vec![
             planned("Forest", plan::Body::Alias(named(1, "Tree"))),
             planned(
@@ -602,11 +729,13 @@ const EDGES: &str = r##"{
 #[test]
 fn every_file_of_the_edges_is_read_back_by_its_grammar() {
     let model = model(EDGES);
-    let kept = Generator::new(Language::Rust).kept(&model, rust);
+    let kept = Generator::new(Language::Rust).numbered().kept(&model, rust);
     assert!(kept.is_ok(), "{:?}", kept.err());
-    let kept = Generator::new(Language::TypeScript).kept(&model, typescript);
+    let kept = Generator::new(Language::TypeScript)
+        .numbered()
+        .kept(&model, typescript);
     assert!(kept.is_ok(), "{:?}", kept.err());
-    let kept = Generator::new(Language::Php).kept(&model, php);
+    let kept = Generator::new(Language::Php).numbered().kept(&model, php);
     assert!(kept.is_ok(), "{:?}", kept.err());
 }
 
