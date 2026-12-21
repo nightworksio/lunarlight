@@ -375,12 +375,12 @@ syn = { version = "3", default-features = false, features = ["full", "parsing", 
 # arena, its tree, the walk over it, the kinds of source, and the strings of
 # JavaScript, which may hold half of a surrogate pair. Without default
 # features, so it does not read inside a regular expression.
-oxc_allocator = "=0.162.0"
-oxc_ast = "=0.162.0"
-oxc_ast_visit = "=0.162.0"
-oxc_parser = { version = "=0.162.0", default-features = false }
-oxc_span = "=0.162.0"
-oxc_str = "=0.162.0"
+oxc_allocator = "=0.163.0"
+oxc_ast = "=0.163.0"
+oxc_ast_visit = "=0.163.0"
+oxc_parser = { version = "=0.163.0", default-features = false }
+oxc_span = "=0.163.0"
+oxc_str = "=0.163.0"
 # Numbers as they are written, for `lunarlight-messageformat`: plural rules and
 # rounding ask for the digits, and a float has others.
 fixed_decimal = { version = "0.7", default-features = false }
