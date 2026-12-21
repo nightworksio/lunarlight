@@ -178,9 +178,9 @@
       "member": "wasmtime-v{version}-x86_64-linux/wasmtime"
     },
     "deno": {
-      "version": "2.9.8",
+      "version": "2.9.9",
       "url": "https://github.com/denoland/deno/releases/download/v{version}/deno-x86_64-unknown-linux-gnu.zip",
-      "sha256": "e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609",
+      "sha256": "96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909",
       "member": "deno"
     },
     "viceroy": {
