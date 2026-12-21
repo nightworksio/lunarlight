@@ -4,6 +4,7 @@ show the collector's host alone, however the address carries a token."""
 from __future__ import annotations
 
 import pickle
+import re
 
 import pytest
 
@@ -17,7 +18,10 @@ HIDDEN = (TOKEN, "user", "pass", "4318", "/v1/traces")
 
 
 def shown(value: object) -> list[str]:
-    return [str(value), repr(value), f"{value}", f"{[value]}", f"{value!r:>80}"]
+    # A span shows its random ids, whose hex digits spell the port now and
+    # then, so they are left out of what is read.
+    texts = [str(value), repr(value), f"{value}", f"{[value]}", f"{value!r:>80}"]
+    return [re.sub(r"[0-9a-f]{16,}", "", text) for text in texts]
 
 
 def test_an_endpoint_and_its_export_show_the_host_alone() -> None:
