@@ -240,10 +240,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // which keep a stack of their own, and a number read as a span of time in decimal; its bytes
     // are read as text by `bytes`. Raised for editing as the crate edits: the style of a document
     // read as it is read, the six edits planned by path with their limits and their refusals, the
-    // changes they are made of, and a session of several, kept as pieces of the text it was given.
+    // changes they are made of, and a session of several. Raised for that session to read its text
+    // once, however many edits it makes: a tree of what it read, each part with its length and its
+    // lines, which an edit changes in place and which finds a place in it without a scan.
     // Raised for JSON-RPC: a call and a reply written in either version, and each envelope of a
     // request or an answer read strictly, with its flaw, where it is and the id a reply repeats.
-    json: 10_100,
+    json: 12_700,
     // A page's JSON-LD found through an HTML reader that follows the `xml` crate's, near 5,000
     // of it, the names HTML gives characters, near 13,000, its durations and its scripts; JSON,
     // UTF-8 and the units of time are `json`'s, `bytes`' and `units`'.

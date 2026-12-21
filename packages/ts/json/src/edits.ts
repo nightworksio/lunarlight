@@ -42,11 +42,11 @@ export class Edits {
      * or two insertions at one byte, are made in the order they are given.
      */
     replace(start: number, end: number, text: string): void {
-        const after = this.#replacements.findIndex(
-            ({ range }) => range[0] > start || (range[0] === start && range[1] > end),
+        // Most are given in order, so its place is looked for from the end.
+        const before = this.#replacements.findLastIndex(
+            ({ range }) => range[0] < start || (range[0] === start && range[1] <= end),
         );
-        const at = after < 0 ? this.#replacements.length : after;
-        this.#replacements.splice(at, 0, new Replacement([start, end], text));
+        this.#replacements.splice(before + 1, 0, new Replacement([start, end], text));
     }
 
     /** Adds every replacement of `other`, each where its range belongs. */

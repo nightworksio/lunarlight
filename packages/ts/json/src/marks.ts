@@ -1,5 +1,5 @@
-// What a document shows of how it writes its strings, gathered as it is read, for what an edit
-// adds to it.
+// What a text shows of how it writes its strings, gathered as it is read, for what an edit adds to
+// it.
 
 /**
  * `byte` where it is ASCII punctuation a string may hold as it is, and nothing otherwise: `"` and
@@ -14,37 +14,38 @@ export function punctuation(byte: number): number | undefined {
     return punctuated && byte !== 0x22 && byte !== 0x5c ? byte : undefined;
 }
 
-/** How a document writes its strings, as the Rust crate's reader gathers it. */
+/** The place of every character beyond ASCII among the counts of characters. */
+const WIDE = 0x80;
+
+/** Where the counts of the characters written as an escape begin, after those written as they are. */
+const ESCAPED = WIDE + 1;
+
+/** Where `/` written `\/` is counted, after both. */
+const SHORT_SLASH = 2 * ESCAPED;
+
+/** Where a hexadecimal digit of a `\u` escape that is a letter is counted, in either case. */
+const LETTER = SHORT_SLASH + 1;
+
+/** Where one that is a letter in lower case is counted. */
+const LOWER = LETTER + 1;
+
+/**
+ * How a text writes its strings, as the Rust crate gathers it: how often each way is seen, so that
+ * what a string shows is taken away with it when an edit takes it out.
+ */
 export class Marks {
-    /** A character beyond ASCII written as itself. */
-    wideRaw = false;
-    /** A character beyond ASCII written as an escape. */
-    wideEscaped = false;
-    /**
-     * The ASCII punctuation written as itself, a flag for each byte: the reader marks every byte of
-     * every string, so a mark is one store.
-     */
-    readonly written: Uint8Array = new Uint8Array(0x80);
-    /** The ASCII punctuation written as an escape, a flag for each byte. */
-    readonly escapes: Uint8Array = new Uint8Array(0x80);
-    /** `/` written `\/`. */
-    shortSlash = false;
-    /** A hexadecimal digit of a `\u` escape that is a letter, in either case. */
-    letter = false;
-    /** One that is a letter in lower case. */
-    lower = false;
+    /** How often each thing is seen, at its place. */
+    readonly #counts = new Uint32Array(LOWER + 1);
 
     /** A byte of a string written as it is: one past ASCII's last, `0x7f`, is of a wide character. */
     raw(byte: number): void {
-        this.wideRaw ||= byte > 0x7f;
-        add(this.written, byte);
+        this.#add(Math.min(byte, WIDE), 1);
     }
 
     /** A character of a string, by its code, written as an escape: `\/` when `short`. */
     escaped(code: number, short: boolean): void {
-        this.wideEscaped ||= code >= 0x80;
-        this.shortSlash ||= short;
-        add(this.escapes, code);
+        this.#add(ESCAPED + Math.min(code, WIDE), 1);
+        this.#add(SHORT_SLASH, Number(short));
     }
 
     /**
@@ -52,26 +53,47 @@ export class Marks {
      * one from `A` on is a letter, and one from `a` on a letter in lower case.
      */
     hex(digit: number): void {
-        this.letter ||= digit >= 0x41;
-        this.lower ||= digit >= 0x61;
+        this.#add(LETTER, Number(digit >= 0x41));
+        this.#add(LOWER, Number(digit >= 0x61));
     }
-}
 
-/** `code` into `flags`, where it is punctuation. */
-function add(flags: Uint8Array, code: number): void {
-    const punctuated = punctuation(code);
-    if (punctuated !== undefined) {
-        flags[punctuated] = 1;
+    /** What `other` shows, as many `times` as is said: once where it is put in, and `-1` where it is taken out. */
+    count(other: Marks, times: 1 | -1): void {
+        other.#counts.forEach((seen, at) => {
+            this.#add(at, times * seen);
+        });
     }
-}
 
-/** The punctuation `escapes` holds and `written` does not: what a document escapes and never writes as it is. */
-export function escapedOnly(marks: Marks): Set<number> {
-    const only = new Set<number>();
-    marks.escapes.forEach((escaped, byte) => {
-        if (escaped === 1 && marks.written[byte] === 0) {
-            only.add(byte);
-        }
-    });
-    return only;
+    /** Whether a character beyond ASCII is written as an escape, and none as it is. */
+    wide(): boolean {
+        return this.#only(WIDE);
+    }
+
+    /** The ASCII punctuation that is written as an escape and never as it is. */
+    escapedOnly(): Set<number> {
+        const ascii = Array.from({ length: WIDE }, (_, byte) => byte);
+        return new Set(ascii.filter((byte) => punctuation(byte) !== undefined && this.#only(byte)));
+    }
+
+    /** Whether `/` is written `\/` anywhere. */
+    shortSlash(): boolean {
+        return this.#seen(SHORT_SLASH);
+    }
+
+    /** Whether the digits of `\u` escapes have letters, all in upper case. */
+    upper(): boolean {
+        return this.#seen(LETTER) && !this.#seen(LOWER);
+    }
+
+    #only(character: number): boolean {
+        return this.#seen(ESCAPED + character) && !this.#seen(character);
+    }
+
+    #seen(at: number): boolean {
+        return this.#counts[at] !== 0;
+    }
+
+    #add(at: number, times: number): void {
+        this.#counts[at] = Number(this.#counts[at]) + times;
+    }
 }

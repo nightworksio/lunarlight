@@ -7,10 +7,9 @@
 // layout is used only where the file shows nothing. A value written on its own is written in one of
 // two styles: compact, or indented over lines.
 
-import { lossy, upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-bytes';
 
-import type { Source } from './document.ts';
-import { escapedOnly } from './marks.ts';
+import type { Marks } from './marks.ts';
 import { type Indent, type LineEnd, NewValue } from './new.ts';
 
 /**
@@ -47,6 +46,19 @@ export function line(space: string): string {
     }
     // Before the first character there is none, and so no `\r`.
     return space.slice(space[at - 1] === '\r' ? at - 1 : at);
+}
+
+/** What a text shows of what is between its values. */
+export interface Shown {
+    /** Whether a line in it ends with `\n`, `\r\n` among them, and whether one ends with `\r\n`. */
+    readonly newline: boolean;
+    readonly crlf: boolean;
+    /** The space before the first member or element of its own value. */
+    readonly space: string | undefined;
+    /** What is between its first key and the value of that, the colon included. */
+    readonly colon: string | undefined;
+    /** What follows its first comma between members or elements on one line. */
+    readonly comma: string | undefined;
 }
 
 /** What a {@link Style} is made of. */
@@ -105,45 +117,30 @@ export class Style {
     }
 
     /**
-     * The style of the document `source` holds, where `layout` says what it does not show.
-     *
-     * The layout is that of the first member or element of the document's own value, and the
-     * colon that of the first key in the document. A character is escaped where the document
-     * escapes it and never writes it as it is.
+     * The style of a text that shows `shown`, and `marks` of how it writes its strings, where
+     * `layout` says what it does not show. A character is escaped where the text escapes it and
+     * never writes it as it is.
      */
-    static of(source: Source, layout: Layout): Style {
-        const slice = (from: number, to: number): string => lossy(source.bytes.subarray(from, to));
-        const text = slice(0, source.bytes.length);
-        const [first] = source.root.children;
-        let lead =
-            text.includes('\r\n') || (!text.includes('\n') && layout.lineEnd === 'crlf')
-                ? '\r\n'
-                : '\n';
+    static of(shown: Shown, marks: Marks, layout: Layout): Style {
+        const crlf = shown.crlf || (!shown.newline && layout.lineEnd === 'crlf');
+        let lead = crlf ? '\r\n' : '\n';
         let indent = step(layout.indent ?? 2);
-        if (first !== undefined) {
-            const space = line(slice(first.gap, first.start()));
+        if (shown.space !== undefined) {
+            const space = line(shown.space);
             const at = space.lastIndexOf('\n') + 1;
             lead = space.slice(0, at);
             indent = space.slice(at);
         }
-        const keyed = source.values.find((node) => node.key !== undefined);
-        // A value whose gap follows a comma is no first member or element.
-        const spaced = source.values.find(
-            (node) =>
-                source.bytes[node.gap - 1] === 0x2c &&
-                !slice(node.gap, node.start()).includes('\n'),
-        );
-        const { marks } = source;
-        const escape = escapedOnly(marks);
+        const escape = marks.escapedOnly();
         return new Style({
             lead,
             indent,
-            colon: keyed?.key === undefined ? ': ' : slice(keyed.key.span[1], keyed.span[0]),
-            ...(spaced === undefined ? {} : { comma: slice(spaced.gap, spaced.start()) }),
-            wide: marks.wideEscaped && !marks.wideRaw,
+            colon: shown.colon ?? ': ',
+            ...(shown.comma === undefined ? {} : { comma: shown.comma }),
+            wide: marks.wide(),
             escape,
-            shortSlash: marks.shortSlash && escape.has(0x2f),
-            upper: marks.letter && !marks.lower,
+            shortSlash: marks.shortSlash() && escape.has(0x2f),
+            upper: marks.upper(),
             whole: true,
         });
     }
