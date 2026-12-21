@@ -11,10 +11,21 @@
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_yaml::edit::{Scalar, put, set};
-use lunarlight_yaml::{Limits, Node, Options, Value, read};
+use lunarlight_yaml::{Limits, Node, Options, Quoting, Value, read};
 
 /// Texts that each style writes in its own way, or not at all.
-const TEXTS: [&str; 8] = ["web", "", "true", "a: b", "it's", "x\ny", "- a", "\u{1}é😀"];
+const TEXTS: [&str; 10] = [
+    "web",
+    "",
+    "true",
+    "a: b",
+    "it's",
+    "x\ny",
+    "- a",
+    "\u{1}é😀",
+    "no",
+    "\n x\ty\n\nz\nw\n\n",
+];
 
 /// The most paths walked, so a document whose aliases multiply is not
 /// walked whole.
@@ -30,7 +41,8 @@ fuzz_target!(|data: &[u8]| {
     // Small bounds, so the fuzzer reaches them.
     let options = Options::new()
         .limits(Limits::default().bytes(4096).depth(16))
-        .values(1000);
+        .values(1000)
+        .quoting(Quoting::ALL[usize::from(op / 2) % 2]);
     let Ok(document) = read(text, &options) else {
         return;
     };
@@ -38,7 +50,7 @@ fuzz_target!(|data: &[u8]| {
     let Some((path, _)) = before.get(usize::from(which) % before.len().max(1)) else {
         return;
     };
-    let said = TEXTS[usize::from(choice) % TEXTS.len()];
+    let said = TEXTS[usize::from(choice / 4) % TEXTS.len()];
     let value = match choice % 4 {
         0 => Scalar::Null,
         1 => Scalar::Bool(choice % 8 == 1),
