@@ -74,10 +74,13 @@ class Workflows(unittest.TestCase):
         listed = re.search(r"(?ms)^crates=\((.*?)^\)", (HERE / "workerd.sh").read_text()).group(1)
         self.assertEqual(set(listed.split()), affected.CRATES["workerd"])
 
-    def test_only_a_pull_request_is_held_against_a_base(self):
-        for workflow in ("ci", "php", "python", "codeql"):
+    def test_a_pull_request_is_held_against_its_base_and_a_landed_push_against_itself(self):
+        landed = {"ci": "needs.bases.outputs.landed", "php": "steps.landed.outputs.commit",
+                  "python": "steps.landed.outputs.commit", "codeql": None}
+        for workflow, commit in landed.items():
+            base = "github.event.pull_request.base.sha" + (f" || {commit}" if commit else "")
             with self.subTest(workflow=workflow):
-                self.assertIn("          BASE: ${{ github.event.pull_request.base.sha }}\n"
+                self.assertIn(f"          BASE: ${{{{ {base} }}}}\n"
                               '        run: .github/scripts/affected.py run ${BASE:+"$BASE"}\n',
                               jobs(workflow)["reach"])
 

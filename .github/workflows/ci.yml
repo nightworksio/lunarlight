@@ -20,8 +20,10 @@
 # job. gitleaks is in security.yml and `just ci` runs it too.
 #
 # A pull request runs the suites whose answer its change can alter, over the
-# crates it reaches (the reach job, affected.py), and main's push runs them
-# all, so nothing lands unasked for long.
+# crates it reaches (the reach job, affected.py). Main's push runs them all,
+# but where it brings the very commit a pull request's run passed on, over a
+# main that passed, which is not asked again (landed.py), and the nightly run
+# takes everything, so nothing lands unasked for long.
 name: ci
 
 # A batch is pushed to main, and this runs on each push, as php.yml,
@@ -71,6 +73,7 @@ jobs:
       standalone: ${{ steps.bases.outputs.standalone }}
       commits: ${{ steps.bases.outputs.commits }}
       ts: ${{ steps.bases.outputs.ts }}
+      landed: ${{ steps.landed.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,6 +100,31 @@ jobs:
             if [ "$EVENT" = push ]; then base="$(ANSWERED="$answered" .github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
             echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
           done
+
+      # The pushed commit, where its pull request's run answered for it.
+      - id: landed
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: echo "commit=$(python3 .github/scripts/landed.py ci.yml)" >> "$GITHUB_OUTPUT"
+      # What landed.py reads once this commit has landed on main. GitHub can
+      # name a base older than the one it merged with, and then nothing is
+      # kept, as the change was not read from the tree the run checks.
+      - id: against
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          printf '%s\n' "$BASE" > "${RUNNER_TEMP}/checked-against"
+          if [ "$(git rev-parse HEAD^1)" = "$BASE" ]; then echo "base=${BASE}" >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ steps.against.outputs.base != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checked-against-${{ steps.against.outputs.base }}
+          path: ${{ runner.temp }}/checked-against
+          retention-days: 30
+          overwrite: true
 
   clippy:
     needs: reach
@@ -131,7 +159,8 @@ jobs:
   # the packages that job checks alone, and since a pull request's base, the
   # suites it runs, which every job below names in its `if`, and the crates
   # and the workspaces under standalone/ they take. A push, a nightly run and
-  # one started by hand run every suite over everything.
+  # one started by hand run every suite over everything, but a push whose
+  # commit its pull request's run answered for (bases) reaches none.
   reach:
     needs: bases
     runs-on: ubuntu-latest
@@ -157,7 +186,7 @@ jobs:
         run: .github/scripts/affected.py ts "$TS"
       - id: suites
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || needs.bases.outputs.landed }}
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
 
   # Every commit since the base builds, not only the last (commits.sh): a
@@ -175,7 +204,7 @@ jobs:
   # short is answered by the run it falls to.
   commits:
     needs: bases
-    if: ${{ needs.bases.outputs.commits != '' }}
+    if: ${{ needs.bases.outputs.commits != '' && needs.bases.outputs.landed == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:

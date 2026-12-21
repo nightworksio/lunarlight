@@ -43,6 +43,8 @@ WINDOWS = {
     "fuzz": datetime.timedelta(hours=26),
     "whole": datetime.timedelta(hours=26),
     "release": datetime.timedelta(hours=26),
+    "php": datetime.timedelta(hours=26),
+    "python": datetime.timedelta(hours=26),
     "pins": datetime.timedelta(days=8),
     "codeql": datetime.timedelta(days=8),
 }

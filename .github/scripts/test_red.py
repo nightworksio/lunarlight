@@ -74,6 +74,8 @@ def green() -> dict:
         "whole": [run(6, "schedule", "success", "2026-12-09T03:41:00Z")],
         "pins": [run(8, "schedule", "success", "2026-12-07T04:00:00Z")],
         "release": [run(18, "schedule", "success", "2026-12-09T04:53:00Z")],
+        "php": [run(20, "schedule", "success", "2026-12-09T02:43:00Z")],
+        "python": [run(21, "schedule", "success", "2026-12-09T02:53:00Z")],
         "codeql": [run(9, "push", "success", "2026-12-09T11:00:00Z"),
                    run(10, "schedule", "success", "2026-12-08T06:00:00Z")],
     }

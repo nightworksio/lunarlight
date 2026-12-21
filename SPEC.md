@@ -763,7 +763,9 @@ binding, package, vector and tool lives.
 - A batch is pushed to `main`, and the gate runs on each push: `ci`,
   `php`, `python`, `security`, and `kit` where the push changes its paths,
   each job held against the last commit of `main` where it passed, so what
-  one push leaves red is asked again of the next until a run passes. CodeQL,
+  one push leaves red is asked again of the next until a run passes. A
+  push that lands the very commit a pull request's run passed on, over a
+  `main` that passed, asks no suite again (`landed.py`). CodeQL,
   SonarCloud, the Scorecard and the fuzz targets a change reaches run on
   the same pushes, the nightly runs are on `main`, and Dependabot's
   updates are made against it. The `ci-red` issue lists each watched

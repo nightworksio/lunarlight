@@ -12,6 +12,11 @@ on:
   # A batch is pushed to main, and this runs on each push.
   push:
     branches: [main]
+  # Every suite, nightly, the mutants aside, which are whole.yml's: a pull
+  # request runs those its change reaches, and the push that lands it asks
+  # nothing again (landed.py).
+  schedule:
+    - cron: "43 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -30,10 +35,15 @@ env:
 
 jobs:
   # Whether a pull request reaches this workflow's suites (affected.py). A
-  # push and a run started by hand run every one of them.
+  # push runs every one of them, as a run started by hand and a night do, but
+  # where it brings the very commit a pull request's run passed on, over a
+  # main that passed: it reaches none (landed.py).
   reach:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
     outputs:
       suites: ${{ steps.reach.outputs.run-suites }}
     steps:
@@ -46,10 +56,33 @@ jobs:
         uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: test
+      - id: landed
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: echo "commit=$(python3 .github/scripts/landed.py php.yml)" >> "$GITHUB_OUTPUT"
       - id: reach
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.landed.outputs.commit }}
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
+      # What landed.py reads once this commit has landed on main. GitHub can
+      # name a base older than the one it merged with, and then nothing is
+      # kept, as the change was not read from the tree the run checks.
+      - id: against
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          printf '%s\n' "$BASE" > "${RUNNER_TEMP}/checked-against"
+          if [ "$(git rev-parse HEAD^1)" = "$BASE" ]; then echo "base=${BASE}" >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ steps.against.outputs.base != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checked-against-${{ steps.against.outputs.base }}
+          path: ${{ runner.temp }}/checked-against
+          retention-days: 30
+          overwrite: true
 
   # ext-lunarlight is a workspace of its own, which builds against a PHP with
   # php-config and against libclang, so no workspace of the crates reaches
@@ -216,7 +249,7 @@ jobs:
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
       caller: extension
-      tiers: coverage mutants
+      tiers: coverage ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'mutants' || '' }}
       working-directory: bindings/php
       cache: false
       php-tools: bindings/php/tests
