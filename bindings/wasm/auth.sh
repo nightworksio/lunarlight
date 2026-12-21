@@ -19,15 +19,15 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # A tag names the version it is of, after its `auth-v`: auth-v0.1.0 is 0.1.0.
-version=()
+tagged_version=()
 if [[ "${1:-}" == "--commit" ]]; then
   tagged="${2:?usage: auth.sh [--commit <tag>]}"
-  version=("${tagged#auth-v}")
+  tagged_version=("${tagged#auth-v}")
 fi
 
 built="$(bindings/wasm/build.sh auth)"
 out="target/lunarlight-auth"
-node packages/ts/tools/auth.ts "$built" "$out" ${version[@]+"${version[@]}"} >&2
+node packages/ts/tools/auth.ts "$built" "$out" ${tagged_version[@]+"${tagged_version[@]}"} >&2
 
 size="$(gzip -9 -c "${out}/engines_bg.wasm" | wc -c | tr -d ' ')"
 echo "wasm auth: ${size} bytes gzipped" >&2
