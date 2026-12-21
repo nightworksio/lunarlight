@@ -238,10 +238,14 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
     for named in &reading.keys {
         let key = named_jwk(secrets, named)?;
         let id = named.id.as_str();
+        // A JWK is a shared key, or has a public key: of a private one, its
+        // public half, which reads what the private one signed.
         keys = match (key.shared(), key.public()) {
             (Some(shared), _) => keys.hmac(id, shared.clone()),
-            (_, Some(public)) => keys.ed25519(id, public.clone()),
-            _ => return Err(unkeyed(id, "reads")),
+            (None, public) => {
+                let public = public.ok_or_else(|| unkeyed(id, "reads"))?;
+                keys.ed25519(id, public.clone())
+            }
         }
         .map_err(|error| Failure::of(&error))?;
     }
