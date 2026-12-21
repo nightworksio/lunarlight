@@ -121,7 +121,7 @@ cron() {
 }
 
 # The image of adapters.yml's spin job, which test_mutants_wasm.py holds this to.
-POSTGRES=postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+POSTGRES=postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
 server=""
 trap 'if [[ -n "$server" ]]; then docker stop "$server" >/dev/null || true; fi' EXIT
 
