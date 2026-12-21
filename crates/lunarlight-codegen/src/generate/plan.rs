@@ -8,9 +8,10 @@
 //! type and the field (`Pet` and `owner` make `PetOwner`), an item of a
 //! list by `Item`, a value of a map by `Value`, an element of a tuple by
 //! `Item` and its place from one, an option of a union by `Option` and
-//! its place from one, and a variant of a tagged union by its tag's value
-//! (`ShapeCircle`). A closed set of strings is a type of its own too, and
-//! so is each variant of a tagged union, as a struct of its fields.
+//! its place from one, a variant of a tagged union by its tag's value
+//! (`ShapeCircle`), and what a named type is where it is not null by
+//! `Value`. A closed set of strings is a type of its own too, and so is
+//! each variant of a tagged union, as a struct of its fields.
 //!
 //! A name is unique among the types, in any case, and so is the file each
 //! is written to: one that is taken is a [`Collision`], and takes the first
@@ -424,7 +425,7 @@ impl Planner {
                 };
                 match texts {
                     Some(texts) => Body::Words(self.words(texts, name)),
-                    None => Body::Alias(self.planned(ty, name)),
+                    None => Body::Alias(self.planned(ty, &within(ty, name))),
                 }
             }
         }
@@ -562,6 +563,21 @@ impl Planner {
         let words = self.words(texts, &item.name);
         self.set(&item, Body::Words(words));
         Planned::Item(item)
+    }
+}
+
+/// What a type written in place in `ty`, which has the name `name`, is named
+/// after: `name`, or what its value is where `ty` is that type or null, which
+/// are two types and cannot both have it.
+fn within(ty: &Type, name: &str) -> String {
+    let inner = match ty {
+        Type::Nullable(inner) => inner,
+        other => other,
+    };
+    if matches!(inner, Type::Enum(_) | Type::Inline(_)) {
+        format!("{name} value")
+    } else {
+        name.to_owned()
     }
 }
 
