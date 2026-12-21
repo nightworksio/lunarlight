@@ -523,6 +523,10 @@ jobs:
     if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # A mutant changes one function, which an incremental build compiles
+    # again alone; the rest of the kit builds whole, for what its caches keep.
+    env:
+      CARGO_INCREMENTAL: "1"
     strategy:
       fail-fast: false
       matrix:
