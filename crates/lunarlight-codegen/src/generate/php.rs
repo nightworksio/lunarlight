@@ -51,7 +51,7 @@ pub(super) fn files(plan: &Plan, namespace: &str) -> Vec<File> {
         }
     }
     if json {
-        let mut writer = writing.head();
+        let mut writer = head(namespace);
         writer.doc("The name a property has in the JSON, where it is named apart from it.");
         writer.line(JSON_TARGETS);
         writer.line(&format!("final readonly class {JSON}"));
@@ -66,7 +66,7 @@ pub(super) fn files(plan: &Plan, namespace: &str) -> Vec<File> {
     }
     let open = |item: &Item| matches!(item.body, Body::Unrecognised { .. });
     if plan.items.iter().any(open) {
-        let mut writer = writing.head();
+        let mut writer = head(namespace);
         writer.doc(
             "What a union tells its values apart by, which this one has none of: `$tag`, or a key of its own.",
         );
@@ -84,7 +84,7 @@ pub(super) fn files(plan: &Plan, namespace: &str) -> Vec<File> {
         files.push(File::new(format!("{KNOWN}.php"), writer.finish()));
     }
     if unset {
-        let mut writer = writing.head();
+        let mut writer = head(namespace);
         writer.doc("The value of a field that is left out, which no JSON value is.");
         writer.line("enum _Unset");
         writer.open("{");
@@ -93,6 +93,20 @@ pub(super) fn files(plan: &Plan, namespace: &str) -> Vec<File> {
         files.push(File::new("_Unset.php".to_owned(), writer.finish()));
     }
     files
+}
+
+/// A file's opening, up to its `namespace` and a line after it.
+pub(super) fn head(namespace: &str) -> Writer {
+    let mut writer = Writer::new(Language::Php);
+    writer.line("<?php");
+    writer.blank();
+    writer.comment(HEADER);
+    writer.blank();
+    writer.line("declare(strict_types=1);");
+    writer.blank();
+    writer.line(&format!("namespace {namespace};"));
+    writer.blank();
+    writer
 }
 
 /// A plan, written in PHP in a namespace.
@@ -121,25 +135,11 @@ struct Parameter {
 }
 
 impl Php<'_> {
-    /// A file's opening, up to its namespace and a line after it.
-    fn head(&self) -> Writer {
-        let mut writer = Writer::new(Language::Php);
-        writer.line("<?php");
-        writer.blank();
-        writer.comment(HEADER);
-        writer.blank();
-        writer.line("declare(strict_types=1);");
-        writer.blank();
-        writer.line(&format!("namespace {};", self.namespace));
-        writer.blank();
-        writer
-    }
-
     /// The file of `item`, and what it names beside its own types; nothing
     /// for an alias or an untagged union, which are written where they are
     /// named.
     fn item(&self, item: &Item) -> Option<(String, Wants)> {
-        let mut writer = self.head();
+        let mut writer = head(self.namespace);
         if let Some(doc) = &item.doc {
             writer.doc(doc);
         }
@@ -305,12 +305,6 @@ impl Php<'_> {
     /// it is reached again.
     fn native(&self, planned: &Planned, seen: &mut Vec<usize>) -> Vec<String> {
         match planned {
-            Planned::Any => vec!["mixed".to_owned()],
-            Planned::Null => vec!["null".to_owned()],
-            Planned::Boolean => vec!["bool".to_owned()],
-            Planned::Integer(_) => vec!["int".to_owned()],
-            Planned::Number => vec!["float".to_owned()],
-            Planned::String => vec!["string".to_owned()],
             Planned::Constants(values) => values.iter().map(kind).map(str::to_owned).collect(),
             Planned::List(_) | Planned::Tuple(_) | Planned::Map(_) => vec!["array".to_owned()],
             Planned::Nullable(inner) => {
@@ -319,41 +313,21 @@ impl Php<'_> {
                 parts
             }
             Planned::Item(item) => self.resolved(item, seen, Self::native),
+            Planned::Any
+            | Planned::Null
+            | Planned::Boolean
+            | Planned::Integer(_)
+            | Planned::Number
+            | Planned::String => self.phpstan(planned, seen),
         }
     }
 
     /// The types phpstan reads `planned` as, of a union; `seen` as
     /// [`Php::native`] keeps it.
     fn phpstan(&self, planned: &Planned, seen: &mut Vec<usize>) -> Vec<String> {
-        match planned {
-            Planned::Constants(values) => values.iter().map(constant).collect(),
-            Planned::List(item) => vec![format!("list<{}>", union(self.phpstan(item, seen)))],
-            Planned::Tuple(items) => {
-                let items: Vec<String> = items
-                    .iter()
-                    .map(|item| union(self.phpstan(item, seen)))
-                    .collect();
-                vec![format!("array{{{}}}", items.join(", "))]
-            }
-            Planned::Map(value) => {
-                vec![format!(
-                    "array<string, {}>",
-                    union(self.phpstan(value, seen))
-                )]
-            }
-            Planned::Nullable(inner) => {
-                let mut parts = self.phpstan(inner, seen);
-                parts.push("null".to_owned());
-                parts
-            }
-            Planned::Item(item) => self.resolved(item, seen, Self::phpstan),
-            Planned::Any
-            | Planned::Null
-            | Planned::Boolean
-            | Planned::Integer(_)
-            | Planned::Number
-            | Planned::String => self.native(planned, seen),
-        }
+        read(planned, "float", &mut |item| {
+            self.resolved(item, seen, Self::phpstan)
+        })
     }
 
     /// The types of `item`, of a union, each part as `part` writes it: its
@@ -389,6 +363,42 @@ impl Php<'_> {
     }
 }
 
+/// The types phpstan reads `planned` as, of a union: `number` for a number,
+/// and for a type written by its name what `named` says of it.
+pub(super) fn read(
+    planned: &Planned,
+    number: &str,
+    named: &mut dyn FnMut(&Reference) -> Vec<String>,
+) -> Vec<String> {
+    let one = match planned {
+        Planned::Any => "mixed".to_owned(),
+        Planned::Null => "null".to_owned(),
+        Planned::Boolean => "bool".to_owned(),
+        Planned::Integer(_) => "int".to_owned(),
+        Planned::Number => number.to_owned(),
+        Planned::String => "string".to_owned(),
+        Planned::Constants(values) => return values.iter().map(constant).collect(),
+        Planned::List(item) => format!("list<{}>", union(read(item, number, named))),
+        Planned::Tuple(items) => {
+            let items: Vec<String> = items
+                .iter()
+                .map(|item| union(read(item, number, named)))
+                .collect();
+            format!("array{{{}}}", items.join(", "))
+        }
+        Planned::Map(value) => {
+            format!("array<string, {}>", union(read(value, number, named)))
+        }
+        Planned::Nullable(inner) => {
+            let mut parts = read(inner, number, named);
+            parts.push("null".to_owned());
+            return parts;
+        }
+        Planned::Item(item) => return named(item),
+    };
+    vec![one]
+}
+
 /// Whether `one` and `other` say the same types, in any order.
 fn same(one: &[String], other: &[String]) -> bool {
     let mut one = parts(one.to_vec());
@@ -420,7 +430,7 @@ fn parts(written: Vec<String>) -> Vec<String> {
 }
 
 /// A union of `written`, as phpstan reads one.
-fn union(written: Vec<String>) -> String {
+pub(super) fn union(written: Vec<String>) -> String {
     parts(written).join("|")
 }
 
@@ -452,7 +462,7 @@ fn constant(value: &Constant) -> String {
         Constant::Bool(false) => "false".to_owned(),
         Constant::Number(written) if whole(written) => written.clone(),
         Constant::Number(_) => "float".to_owned(),
-        Constant::String(text) => literal(text),
+        Constant::String(text) => documented(text),
     }
 }
 
@@ -460,4 +470,19 @@ fn constant(value: &Constant) -> String {
 /// PSR-12's tools write one.
 fn literal(text: &str) -> String {
     Language::Php.literal(text, Style::default().prefer(Quote::Single))
+}
+
+/// `text` as a string literal of a type in a doc comment, which phpstan
+/// reads by rules of its own: it has no `\$`, and a `*/` would end the
+/// comment.
+pub(super) fn documented(text: &str) -> String {
+    let written = literal(text);
+    if !written.starts_with('\'') {
+        return written.replace("\\$", "$").replace("*/", "*\\x2F");
+    }
+    if !text.contains("*/") {
+        return written;
+    }
+    let text = text.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{}\"", text.replace("*/", "*\\x2F"))
 }
