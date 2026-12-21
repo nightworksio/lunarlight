@@ -11,6 +11,10 @@
 //! with the `component` feature on `wasm32-wasip2`, so each crate's
 //! component of the test answers alike.
 //!
+//! [`kind_alone`] says whether a handle on what a host holds, such as a
+//! binding, shows its kind and nothing more, as each adapter's handle
+//! should.
+//!
 //! [`Timers`] reads a Worker's count of the timers it set, and says what
 //! is wrong where a step set none or left one waiting, so that a Worker's
 //! test holds an adapter to leaving no timer behind.
@@ -93,6 +97,41 @@ pub fn said<E: fmt::Display>(ran: impl IntoIterator<Item = Result<(), E>>) -> St
     }
 }
 
+/// Whether `value`, a handle on what its host holds, such as a binding,
+/// shows its kind alone, `<kind> { .. }`: what it shows is all a log gets
+/// of it, and what the host holds is no part of that. A line that says
+/// what it shows instead where it does not, for [`said`] beside a suite's
+/// answer.
+///
+/// ```
+/// use lunarlight_testkit::hosted::kind_alone;
+///
+/// struct Bucket;
+/// impl std::fmt::Debug for Bucket {
+///     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+///         f.debug_struct("Bucket").finish_non_exhaustive()
+///     }
+/// }
+///
+/// assert_eq!(kind_alone(&Bucket, "Bucket"), Ok(()));
+/// assert_eq!(
+///     kind_alone(&Bucket, "Objects"),
+///     Err("Objects shows itself as Bucket { .. }".to_owned())
+/// );
+/// ```
+///
+/// # Errors
+///
+/// What `value` shows, where it is not its kind alone.
+pub fn kind_alone(value: &impl fmt::Debug, kind: &str) -> Result<(), String> {
+    let shown = format!("{value:?}");
+    if shown == format!("{kind} {{ .. }}") {
+        Ok(())
+    } else {
+        Err(format!("{kind} shows itself as {shown}"))
+    }
+}
+
 /// Whether the script that `ran` wrote [`CONFORMS`], and nothing else, to
 /// its standard output.
 ///
@@ -158,6 +197,34 @@ mod tests {
     use std::process::ExitStatus;
 
     use super::*;
+
+    /// A handle that shows what `shows` says, as its Debug.
+    struct Shows(&'static str);
+
+    impl fmt::Debug for Shows {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str(self.0)
+        }
+    }
+
+    #[test]
+    fn a_handle_shows_its_kind_alone_or_is_told_what_it_shows() {
+        assert_eq!(kind_alone(&Shows("D1 { .. }"), "D1"), Ok(()));
+        for shown in [
+            "D1",
+            "D1 {}",
+            "D1 { db: 1, .. }",
+            "D1 { .. } ",
+            "Kv { .. }",
+            "",
+        ] {
+            assert_eq!(
+                kind_alone(&Shows(shown), "D1"),
+                Err(format!("D1 shows itself as {shown}")),
+                "{shown:?}"
+            );
+        }
+    }
 
     fn wrote(stdout: &str, stderr: &str) -> Output {
         Output {
