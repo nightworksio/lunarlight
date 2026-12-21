@@ -1,0 +1,286 @@
+{
+  "component": "json",
+  "case": "session/runs/elements-of-an-array",
+  "input": {
+    "text": " \r[\n\n\t[\n ],\n\n\t{ \r},\n\n\t{\n  \"a\"\r\n:{},\n\n\t\"b\" : {  }\r\n  },\n\n\t{  } \r,\n\n\t-0 ,\n\n\t1.50\n\n\t]",
+    "indent": 1,
+    "line_end": "crlf",
+    "edits": [
+      {
+        "op": "remove",
+        "path": []
+      },
+      {
+        "key": "a",
+        "op": "insert",
+        "path": [
+          2,
+          "b"
+        ],
+        "value": {
+          "number": "1"
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          4
+        ]
+      },
+      {
+        "key": "z<",
+        "op": "insert",
+        "path": [
+          2,
+          "a"
+        ],
+        "value": {
+          "number": "1"
+        }
+      },
+      {
+        "key": "z<",
+        "op": "insert",
+        "path": [
+          3
+        ],
+        "value": {
+          "object": [
+            [
+              "b",
+              [
+                null
+              ]
+            ],
+            [
+              "a",
+              "/"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          3,
+          "z<",
+          "b",
+          0
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          2,
+          "a"
+        ],
+        "value": null
+      },
+      {
+        "op": "put",
+        "path": [
+          2,
+          "b",
+          "a"
+        ],
+        "value": {
+          "number": "-0"
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          1
+        ]
+      },
+      {
+        "op": "set",
+        "path": [
+          2,
+          "z<",
+          "b"
+        ],
+        "value": true
+      },
+      {
+        "key": "b",
+        "op": "insert",
+        "path": [
+          2,
+          "z<"
+        ],
+        "value": {
+          "number": "1.50"
+        }
+      },
+      {
+        "op": "remove",
+        "path": []
+      },
+      {
+        "op": "set",
+        "path": [
+          1,
+          "a"
+        ],
+        "value": {
+          "raw": "[[[[[[]]]]]]"
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          2,
+          "z<",
+          0
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          2,
+          "z<",
+          "b"
+        ]
+      },
+      {
+        "index": 2,
+        "key": "a",
+        "op": "insert_at",
+        "path": [
+          2
+        ],
+        "value": [
+          {
+            "object": []
+          },
+          {
+            "number": "2"
+          }
+        ]
+      },
+      {
+        "op": "set",
+        "path": [
+          2,
+          "z<",
+          "a"
+        ],
+        "value": {
+          "number": "1"
+        }
+      },
+      {
+        "op": "set",
+        "path": [
+          3
+        ],
+        "value": [
+          {
+            "object": []
+          },
+          {
+            "number": "2"
+          }
+        ]
+      },
+      {
+        "key": "é",
+        "op": "rename",
+        "path": [
+          1
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          1
+        ]
+      },
+      {
+        "index": 1,
+        "key": "z<",
+        "op": "insert_at",
+        "path": [
+          1,
+          "z<"
+        ],
+        "value": {
+          "object": []
+        }
+      },
+      {
+        "op": "set",
+        "path": [
+          1
+        ],
+        "value": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          10,
+          53,
+          ""
+        ],
+        [
+          57,
+          61,
+          "false"
+        ],
+        [
+          63,
+          70,
+          ""
+        ],
+        [
+          74,
+          78,
+          "[\n\t\t{},\n\t\t2\n\t]"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 2,
+          "edit": 0,
+          "error": "no_path",
+          "line": 2
+        },
+        {
+          "at": 78,
+          "edit": 10,
+          "error": "key_exists",
+          "line": 20
+        },
+        {
+          "at": 2,
+          "edit": 11,
+          "error": "no_path",
+          "line": 2
+        },
+        {
+          "at": 81,
+          "edit": 13,
+          "error": "mismatch",
+          "line": 19
+        },
+        {
+          "at": 70,
+          "edit": 15,
+          "error": "no_path",
+          "line": 17
+        },
+        {
+          "at": 14,
+          "edit": 18,
+          "error": "mismatch",
+          "line": 7
+        }
+      ],
+      "text": " \r[\n\n\t[\n ],\n\n\tfalse \r,\n\n\t[\n\t\t{},\n\t\t2\n\t]\n\n\t]"
+    }
+  }
+}

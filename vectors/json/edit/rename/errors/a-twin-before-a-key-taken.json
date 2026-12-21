@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "edit/rename/errors/a-twin-before-a-key-taken",
+  "input": {
+    "text": "{\"a\": 1, \"b\": 2, \"a\": 3}",
+    "op": "rename",
+    "path": [
+      "a"
+    ],
+    "key": "b"
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}

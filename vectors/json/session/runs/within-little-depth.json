@@ -1,0 +1,264 @@
+{
+  "component": "json",
+  "case": "session/runs/within-little-depth",
+  "input": {
+    "text": " \r[\n{ \r\"/x\" : [ \r{\n\"a\"\r\n:[]  }\n\n\t], \r\"z<\":\r\"a/b\" },\n-0,\n[],\n{ \r},\n\"\\u003c\",[ \r] ]\n\n\t",
+    "limits": {
+      "bytes": 124,
+      "depth": 6
+    },
+    "indent": "tab",
+    "line_end": "crlf",
+    "edits": [
+      {
+        "key": "e\"",
+        "op": "insert",
+        "path": [],
+        "value": false
+      },
+      {
+        "index": 3,
+        "key": "/x",
+        "op": "insert_at",
+        "path": [
+          1
+        ],
+        "value": null
+      },
+      {
+        "op": "put",
+        "path": [],
+        "value": {
+          "raw": "{\"a\" :[1 ,\r\n2 ]}"
+        }
+      },
+      {
+        "key": "/x",
+        "op": "insert",
+        "path": [
+          "a",
+          0
+        ],
+        "value": {
+          "object": []
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a",
+          1
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a",
+          0
+        ]
+      },
+      {
+        "op": "set",
+        "path": [
+          "a"
+        ],
+        "value": {
+          "object": [
+            [
+              "b",
+              [
+                null
+              ]
+            ],
+            [
+              "a",
+              "/"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "index": 1,
+        "key": "",
+        "op": "insert_at",
+        "path": [
+          "a"
+        ],
+        "value": {
+          "raw": "[[[[[[]]]]]]"
+        }
+      },
+      {
+        "key": "c",
+        "op": "rename",
+        "path": [
+          "a",
+          "a"
+        ]
+      },
+      {
+        "op": "put",
+        "path": [],
+        "value": [
+          {
+            "object": []
+          },
+          {
+            "number": "2"
+          }
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          1
+        ]
+      },
+      {
+        "key": "c",
+        "op": "insert",
+        "path": [],
+        "value": {
+          "object": []
+        }
+      },
+      {
+        "op": "set",
+        "path": [],
+        "value": ""
+      },
+      {
+        "op": "put",
+        "path": [],
+        "value": {
+          "raw": " 1"
+        }
+      },
+      {
+        "op": "put",
+        "path": [],
+        "value": {
+          "object": [
+            [
+              "b",
+              [
+                null
+              ]
+            ],
+            [
+              "a",
+              "/"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b"
+        ]
+      },
+      {
+        "op": "put",
+        "path": [],
+        "value": "é"
+      },
+      {
+        "op": "set",
+        "path": [],
+        "value": "é"
+      },
+      {
+        "key": "e\"",
+        "op": "rename",
+        "path": []
+      },
+      {
+        "key": "c",
+        "op": "insert",
+        "path": [],
+        "value": "é"
+      },
+      {
+        "key": "a",
+        "op": "rename",
+        "path": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          2,
+          81,
+          "\"é\""
+        ]
+      ],
+      "refused": [
+        {
+          "at": 2,
+          "edit": 0,
+          "error": "mismatch",
+          "line": 2
+        },
+        {
+          "at": 52,
+          "edit": 1,
+          "error": "mismatch",
+          "line": 12
+        },
+        {
+          "at": 9,
+          "edit": 3,
+          "error": "mismatch",
+          "line": 2
+        },
+        {
+          "at": 8,
+          "edit": 8,
+          "error": "too_deep",
+          "line": 2
+        },
+        {
+          "at": 2,
+          "edit": 12,
+          "error": "mismatch",
+          "line": 2
+        },
+        {
+          "at": 2,
+          "edit": 14,
+          "error": "spelling",
+          "line": 2
+        },
+        {
+          "at": 2,
+          "edit": 19,
+          "error": "no_path",
+          "line": 2
+        },
+        {
+          "at": 2,
+          "edit": 20,
+          "error": "mismatch",
+          "line": 2
+        },
+        {
+          "at": 2,
+          "edit": 21,
+          "error": "no_path",
+          "line": 2
+        }
+      ],
+      "text": " \r\"é\"\n\n\t"
+    }
+  }
+}

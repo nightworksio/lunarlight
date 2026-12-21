@@ -1,0 +1,228 @@
+{
+  "component": "json",
+  "case": "session/runs/keys-named-again",
+  "input": {
+    "text": " \r{\n  \"c\" : {\n\"a\"\r\n:{\r\"a\" : \"\\u00E9\",\n\n\t\"b\":{\r\n  \"c\": -0\n},\n\n\t\"c\":\"\\n<\" \r}\n  }\r\n  ,\n  \"z<\"\r\n:[\r[\n ]\n  ,\rnull,\r[\n ],\r[\"é\\/\", \r\"a/b\",\n{ \r},-0],\rtrue,\r[]\r],\n  \"a\" : [\"\\u00E9\"\n\n\t],\n\"b\" : null\n  }\r\n  ",
+    "limits": {
+      "bytes": 236,
+      "depth": 6
+    },
+    "indent": "tab",
+    "line_end": "crlf",
+    "edits": [
+      {
+        "op": "set",
+        "path": [
+          "z<"
+        ],
+        "value": "<\n\""
+      },
+      {
+        "op": "remove",
+        "path": [
+          "z<"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "c",
+          "a",
+          "c"
+        ]
+      },
+      {
+        "key": "b",
+        "op": "rename",
+        "path": [
+          "c",
+          "a",
+          "a"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a"
+        ]
+      },
+      {
+        "key": "z<",
+        "op": "insert",
+        "path": [
+          "c",
+          "a",
+          "b"
+        ],
+        "value": [
+          {
+            "object": []
+          },
+          {
+            "number": "2"
+          }
+        ]
+      },
+      {
+        "key": "b",
+        "op": "rename",
+        "path": [
+          "c",
+          "a",
+          "b",
+          "z<",
+          0
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "c",
+          "a",
+          "a"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "c",
+          "a",
+          "b",
+          "z<"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "c",
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      {
+        "key": "z<",
+        "op": "rename",
+        "path": [
+          "c"
+        ]
+      },
+      {
+        "index": 2,
+        "key": "é",
+        "op": "insert_at",
+        "path": [],
+        "value": null
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b"
+        ]
+      },
+      {
+        "index": 4,
+        "key": "/x",
+        "op": "insert_at",
+        "path": [
+          "z<",
+          "a",
+          "b"
+        ],
+        "value": true
+      },
+      {
+        "key": "e\"",
+        "op": "insert",
+        "path": [],
+        "value": "a/b"
+      },
+      {
+        "key": "d",
+        "op": "rename",
+        "path": [
+          "z<",
+          "a",
+          "b"
+        ]
+      },
+      {
+        "key": "",
+        "op": "insert",
+        "path": [],
+        "value": {
+          "number": "1.50"
+        }
+      },
+      {
+        "key": "c",
+        "op": "rename",
+        "path": [
+          "é"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          6,
+          6,
+          "\"\" : 1.50\r\n  ,\n\"e\\\"\" : \"a/b\"\r\n  ,\n"
+        ],
+        [
+          7,
+          8,
+          "z<"
+        ],
+        [
+          22,
+          40,
+          ""
+        ],
+        [
+          41,
+          42,
+          "d"
+        ],
+        [
+          45,
+          56,
+          ""
+        ],
+        [
+          58,
+          71,
+          ""
+        ],
+        [
+          82,
+          188,
+          ",\n\"c\" : null"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 40,
+          "edit": 3,
+          "error": "key_exists",
+          "line": 8
+        },
+        {
+          "at": 75,
+          "edit": 6,
+          "error": "mismatch",
+          "line": 11
+        },
+        {
+          "at": 27,
+          "edit": 13,
+          "error": "no_path",
+          "line": 6
+        }
+      ],
+      "text": " \r{\n  \"\" : 1.50\r\n  ,\n\"e\\\"\" : \"a/b\"\r\n  ,\n\"z<\" : {\n\"a\"\r\n:{\r\"d\":{\n} \r}\n  }\r\n  ,\n\"c\" : null\n  }\r\n  "
+    }
+  }
+}

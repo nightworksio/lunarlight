@@ -1,0 +1,35 @@
+{
+  "component": "json",
+  "case": "session/a-value-set-then-the-one-after-it-taken-out",
+  "input": {
+    "text": "[1,2,3]",
+    "edits": [
+      {
+        "op": "set",
+        "path": [
+          0
+        ],
+        "value": "x"
+      },
+      {
+        "op": "remove",
+        "path": [
+          1
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          4,
+          "\"x\""
+        ]
+      ],
+      "refused": [],
+      "text": "[\"x\",3]"
+    }
+  }
+}

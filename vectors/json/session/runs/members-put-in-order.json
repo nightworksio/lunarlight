@@ -1,0 +1,248 @@
+{
+  "component": "json",
+  "case": "session/runs/members-put-in-order",
+  "input": {
+    "text": "﻿{\n\"a\" : {},\n\"b\" : [\rnull,\r[\n ],\r\"\\u00E9\",\rnull\r],\r\n  \"c\"\r\n:true\r,  \"d\":\r[\"\\n<\"\n  ],\n\"d\":1.50  }  ",
+    "indent": 1,
+    "line_end": "lf",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "b",
+          2
+        ],
+        "value": "é"
+      },
+      {
+        "op": "remove",
+        "path": [
+          "d"
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "b",
+          3
+        ],
+        "value": {
+          "object": [
+            [
+              "b",
+              [
+                null
+              ]
+            ],
+            [
+              "a",
+              "/"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b",
+          0
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "b",
+          2,
+          "b"
+        ],
+        "value": {
+          "object": [
+            [
+              "b",
+              [
+                null
+              ]
+            ],
+            [
+              "a",
+              "/"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "put",
+        "path": [
+          "c"
+        ],
+        "value": {
+          "number": "1"
+        }
+      },
+      {
+        "key": "é",
+        "op": "rename",
+        "path": [
+          "b",
+          2,
+          "b",
+          0
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "b",
+          1
+        ],
+        "value": true
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b",
+          2,
+          "b"
+        ]
+      },
+      {
+        "op": "set",
+        "path": [
+          "b",
+          1
+        ],
+        "value": "x"
+      },
+      {
+        "key": "z<",
+        "op": "rename",
+        "path": [
+          "c"
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "b",
+          2,
+          "a"
+        ],
+        "value": {
+          "object": []
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b",
+          1
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "z<",
+          2
+        ]
+      },
+      {
+        "key": "b",
+        "op": "insert",
+        "path": [],
+        "value": true
+      },
+      {
+        "op": "remove",
+        "path": []
+      },
+      {
+        "op": "set",
+        "path": [],
+        "value": {
+          "object": []
+        }
+      },
+      {
+        "op": "put",
+        "path": [
+          "é"
+        ],
+        "value": false
+      },
+      {
+        "op": "remove",
+        "path": [
+          "é"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": []
+      },
+      {
+        "op": "remove",
+        "path": []
+      },
+      {
+        "op": "remove",
+        "path": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          3,
+          98,
+          "{\n}"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 46,
+          "edit": 6,
+          "error": "mismatch",
+          "line": 7
+        },
+        {
+          "at": 53,
+          "edit": 13,
+          "error": "mismatch",
+          "line": 9
+        },
+        {
+          "at": 15,
+          "edit": 14,
+          "error": "key_exists",
+          "line": 3
+        },
+        {
+          "at": 3,
+          "edit": 15,
+          "error": "no_path",
+          "line": 1
+        },
+        {
+          "at": 3,
+          "edit": 19,
+          "error": "no_path",
+          "line": 1
+        },
+        {
+          "at": 3,
+          "edit": 20,
+          "error": "no_path",
+          "line": 1
+        },
+        {
+          "at": 3,
+          "edit": 21,
+          "error": "no_path",
+          "line": 1
+        }
+      ],
+      "text": "﻿{\n}  "
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "json",
+  "case": "edit/insert_at/pretty-between-written-at-the-indent-of-the-one-after",
+  "input": {
+    "text": "{\n  \"a\": 1,\n    \"b\": 2\n}",
+    "op": "insert_at",
+    "path": [],
+    "key": "x",
+    "index": 1,
+    "value": {
+      "object": [
+        [
+          "y",
+          {
+            "number": "1"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          11,
+          11,
+          "\n    \"x\": {\n      \"y\": 1\n    },"
+        ]
+      ],
+      "text": "{\n  \"a\": 1,\n    \"x\": {\n      \"y\": 1\n    },\n    \"b\": 2\n}"
+    }
+  }
+}
