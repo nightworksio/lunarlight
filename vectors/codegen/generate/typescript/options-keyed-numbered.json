@@ -1,0 +1,40 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/options-keyed-numbered",
+  "input": {
+    "language": "typescript",
+    "numbered": true,
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Setting\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"integer\"}}, \"required\": [\"size\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"colour\": {\"type\": \"string\"}}, \"required\": [\"colour\"], \"additionalProperties\": false}]}, \"SettingSize\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Setting } from \"./setting.js\";\nexport type { SettingColour } from \"./setting-colour.js\";\nexport type { SettingSize } from \"./setting-size.js\";\nexport type { SettingSize2 } from \"./setting-size2.js\";\n"
+        },
+        {
+          "path": "setting-colour.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface SettingColour {\n  colour: string;\n}\n"
+        },
+        {
+          "path": "setting-size.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SettingSize = string;\n"
+        },
+        {
+          "path": "setting-size2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface SettingSize2 {\n  size: number;\n}\n"
+        },
+        {
+          "path": "setting.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SettingColour } from \"./setting-colour.js\";\nimport type { SettingSize2 } from \"./setting-size2.js\";\n\nexport type Setting = SettingSize2 | SettingColour;\n"
+        }
+      ]
+    }
+  }
+}

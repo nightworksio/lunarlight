@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "generate/php/options-keyed-collided",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Setting\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"integer\"}}, \"required\": [\"size\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"colour\": {\"type\": \"string\"}}, \"required\": [\"colour\"], \"additionalProperties\": false}]}, \"SettingSize\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "collided"
+  }
+}

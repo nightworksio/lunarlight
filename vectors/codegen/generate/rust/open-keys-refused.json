@@ -28,15 +28,15 @@
         },
         {
           "path": "mod.rs",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod loose;\nmod loose_option1;\nmod loose_option2;\nmod overlap;\nmod overlap_option1;\nmod overlap_option2;\nmod two;\nmod two_option1;\nmod two_option2;\nmod typed;\nmod typed_option1;\nmod typed_option2;\n\npub use self::loose::Loose;\npub use self::loose_option1::LooseOption1;\npub use self::loose_option2::LooseOption2;\npub use self::overlap::Overlap;\npub use self::overlap_option1::OverlapOption1;\npub use self::overlap_option2::OverlapOption2;\npub use self::two::Two;\npub use self::two_option1::TwoOption1;\npub use self::two_option2::TwoOption2;\npub use self::typed::Typed;\npub use self::typed_option1::TypedOption1;\npub use self::typed_option2::TypedOption2;\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod loose;\nmod loose_option1;\nmod loose_option2;\nmod overlap;\nmod overlap_b;\nmod overlap_option2;\nmod two;\nmod two_option1;\nmod two_option2;\nmod typed;\nmod typed_option1;\nmod typed_option2;\n\npub use self::loose::Loose;\npub use self::loose_option1::LooseOption1;\npub use self::loose_option2::LooseOption2;\npub use self::overlap::Overlap;\npub use self::overlap_b::OverlapB;\npub use self::overlap_option2::OverlapOption2;\npub use self::two::Two;\npub use self::two_option1::TwoOption1;\npub use self::two_option2::TwoOption2;\npub use self::typed::Typed;\npub use self::typed_option1::TypedOption1;\npub use self::typed_option2::TypedOption2;\n"
         },
         {
           "path": "overlap.rs",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Overlap {\n    OverlapOption1(super::OverlapOption1),\n    OverlapOption2(super::OverlapOption2),\n}\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Overlap {\n    OverlapB(super::OverlapB),\n    OverlapOption2(super::OverlapOption2),\n}\n"
         },
         {
-          "path": "overlap_option1.rs",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct OverlapOption1 {\n    pub b: ::std::string::String,\n}\n"
+          "path": "overlap_b.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct OverlapB {\n    pub b: ::std::string::String,\n}\n"
         },
         {
           "path": "overlap_option2.rs",

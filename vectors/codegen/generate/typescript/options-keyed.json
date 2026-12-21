@@ -1,0 +1,43 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/options-keyed",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Setting\": {\"description\": \"One setting, by the name of what it sets.\", \"oneOf\": [{\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"integer\"}}, \"required\": [\"size\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"font-family\": {\"type\": \"string\"}}, \"required\": [\"font-family\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"line-height\": {\"$ref\": \"#/$defs/Height\"}}, \"required\": [\"line-height\"], \"additionalProperties\": false}]}, \"Height\": {\"type\": \"object\", \"properties\": {\"lines\": {\"type\": \"number\"}}, \"required\": [\"lines\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "height.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Height {\n  lines: number;\n}\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Height } from \"./height.js\";\nexport type { Setting } from \"./setting.js\";\nexport type { SettingFontFamily } from \"./setting-font-family.js\";\nexport type { SettingLineHeight } from \"./setting-line-height.js\";\nexport type { SettingSize } from \"./setting-size.js\";\n"
+        },
+        {
+          "path": "setting-font-family.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface SettingFontFamily {\n  \"font-family\": string;\n}\n"
+        },
+        {
+          "path": "setting-line-height.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Height } from \"./height.js\";\n\nexport interface SettingLineHeight {\n  \"line-height\": Height;\n}\n"
+        },
+        {
+          "path": "setting-size.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface SettingSize {\n  size: number;\n}\n"
+        },
+        {
+          "path": "setting.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SettingFontFamily } from \"./setting-font-family.js\";\nimport type { SettingLineHeight } from \"./setting-line-height.js\";\nimport type { SettingSize } from \"./setting-size.js\";\n\n/** One setting, by the name of what it sets. */\nexport type Setting = SettingSize | SettingFontFamily | SettingLineHeight;\n"
+        }
+      ]
+    }
+  }
+}

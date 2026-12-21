@@ -16,7 +16,7 @@
       "files": [
         {
           "path": "index.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Kind } from \"./kind.js\";\nexport type { KindA } from \"./kind-a.js\";\nexport type { KindB } from \"./kind-b.js\";\nexport type { Leaf } from \"./leaf.js\";\nexport type { Node } from \"./node.js\";\nexport type { Pair } from \"./pair.js\";\nexport type { Reach } from \"./reach.js\";\nexport type { ReachOption1 } from \"./reach-option1.js\";\nexport type { ReachOption2 } from \"./reach-option2.js\";\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Kind } from \"./kind.js\";\nexport type { KindA } from \"./kind-a.js\";\nexport type { KindB } from \"./kind-b.js\";\nexport type { Leaf } from \"./leaf.js\";\nexport type { Node } from \"./node.js\";\nexport type { Pair } from \"./pair.js\";\nexport type { Reach } from \"./reach.js\";\nexport type { ReachOnly } from \"./reach-only.js\";\nexport type { ReachOption1 } from \"./reach-option1.js\";\n"
         },
         {
           "path": "kind-a.ts",
@@ -43,16 +43,16 @@
           "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Leaf } from \"./leaf.js\";\nimport type { Node } from \"./node.js\";\n\nexport type Pair = Node | Leaf;\n"
         },
         {
+          "path": "reach-only.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface ReachOnly {\n  only: string[];\n}\n"
+        },
+        {
           "path": "reach-option1.ts",
           "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type ReachOption1 = \"all\" | \"none\";\n"
         },
         {
-          "path": "reach-option2.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface ReachOption2 {\n  only: string[];\n}\n"
-        },
-        {
           "path": "reach.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { ReachOption1 } from \"./reach-option1.js\";\nimport type { ReachOption2 } from \"./reach-option2.js\";\n\nexport type Reach = ReachOption1 | ReachOption2;\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { ReachOnly } from \"./reach-only.js\";\nimport type { ReachOption1 } from \"./reach-option1.js\";\n\nexport type Reach = ReachOption1 | ReachOnly;\n"
         }
       ]
     }

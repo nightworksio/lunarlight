@@ -1,0 +1,35 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/options-keyed-repeated",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Size\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"integer\"}}, \"required\": [\"size\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"string\"}}, \"required\": [\"size\"], \"additionalProperties\": false}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Size } from \"./size.js\";\nexport type { SizeOption1 } from \"./size-option1.js\";\nexport type { SizeOption2 } from \"./size-option2.js\";\n"
+        },
+        {
+          "path": "size-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface SizeOption1 {\n  size: number;\n}\n"
+        },
+        {
+          "path": "size-option2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface SizeOption2 {\n  size: string;\n}\n"
+        },
+        {
+          "path": "size.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SizeOption1 } from \"./size-option1.js\";\nimport type { SizeOption2 } from \"./size-option2.js\";\n\nexport type Size = SizeOption1 | SizeOption2;\n"
+        }
+      ]
+    }
+  }
+}

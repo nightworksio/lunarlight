@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "generate/php/options-keyed-repeated",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Size\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"integer\"}}, \"required\": [\"size\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"string\"}}, \"required\": [\"size\"], \"additionalProperties\": false}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "SizeOption1.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class SizeOption1\n{\n    public function __construct(\n        public int $size,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "SizeOption2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class SizeOption2\n{\n    public function __construct(\n        public string $size,\n    ) {\n    }\n}\n"
+        }
+      ]
+    }
+  }
+}

@@ -56,8 +56,8 @@
           "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Sole\n{\n    public function __construct(\n        public string $c,\n    ) {\n    }\n}\n"
         },
         {
-          "path": "TwiceOption1.php",
-          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class TwiceOption1\n{\n    public function __construct(\n        public string $c,\n    ) {\n    }\n}\n"
+          "path": "TwiceC.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class TwiceC\n{\n    public function __construct(\n        public string $c,\n    ) {\n    }\n}\n"
         },
         {
           "path": "TwiceOption2.php",

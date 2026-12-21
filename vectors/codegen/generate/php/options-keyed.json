@@ -1,0 +1,39 @@
+{
+  "component": "codegen",
+  "case": "generate/php/options-keyed",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Setting\": {\"description\": \"One setting, by the name of what it sets.\", \"oneOf\": [{\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"integer\"}}, \"required\": [\"size\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"font-family\": {\"type\": \"string\"}}, \"required\": [\"font-family\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"line-height\": {\"$ref\": \"#/$defs/Height\"}}, \"required\": [\"line-height\"], \"additionalProperties\": false}]}, \"Height\": {\"type\": \"object\", \"properties\": {\"lines\": {\"type\": \"number\"}}, \"required\": [\"lines\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Height.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Height\n{\n    public function __construct(\n        public float $lines,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "SettingFontFamily.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class SettingFontFamily\n{\n    public function __construct(\n        #[_Json('font-family')]\n        public string $fontFamily,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "SettingLineHeight.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class SettingLineHeight\n{\n    public function __construct(\n        #[_Json('line-height')]\n        public Height $lineHeight,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "SettingSize.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class SettingSize\n{\n    public function __construct(\n        public int $size,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Json.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The name a property has in the JSON, where it is named apart from it. */\n#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\nfinal readonly class _Json\n{\n    public function __construct(\n        public string $name,\n    ) {\n    }\n}\n"
+        }
+      ]
+    }
+  }
+}

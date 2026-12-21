@@ -20,7 +20,7 @@
         },
         {
           "path": "index.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { _Unrecognised } from \"./_unrecognised.js\";\nexport type { Loose } from \"./loose.js\";\nexport type { LooseOption1 } from \"./loose-option1.js\";\nexport type { LooseOption2 } from \"./loose-option2.js\";\nexport type { Overlap } from \"./overlap.js\";\nexport type { OverlapOption1 } from \"./overlap-option1.js\";\nexport type { OverlapOption2 } from \"./overlap-option2.js\";\nexport type { Two } from \"./two.js\";\nexport type { TwoOption1 } from \"./two-option1.js\";\nexport type { TwoOption2 } from \"./two-option2.js\";\nexport type { Typed } from \"./typed.js\";\nexport type { TypedOption1 } from \"./typed-option1.js\";\nexport type { TypedOption2 } from \"./typed-option2.js\";\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { _Unrecognised } from \"./_unrecognised.js\";\nexport type { Loose } from \"./loose.js\";\nexport type { LooseOption1 } from \"./loose-option1.js\";\nexport type { LooseOption2 } from \"./loose-option2.js\";\nexport type { Overlap } from \"./overlap.js\";\nexport type { OverlapB } from \"./overlap-b.js\";\nexport type { OverlapOption2 } from \"./overlap-option2.js\";\nexport type { Two } from \"./two.js\";\nexport type { TwoOption1 } from \"./two-option1.js\";\nexport type { TwoOption2 } from \"./two-option2.js\";\nexport type { Typed } from \"./typed.js\";\nexport type { TypedOption1 } from \"./typed-option1.js\";\nexport type { TypedOption2 } from \"./typed-option2.js\";\n"
         },
         {
           "path": "loose-option1.ts",
@@ -35,8 +35,8 @@
           "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { LooseOption1 } from \"./loose-option1.js\";\nimport type { LooseOption2 } from \"./loose-option2.js\";\n\nexport type Loose = LooseOption1 | LooseOption2;\n"
         },
         {
-          "path": "overlap-option1.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface OverlapOption1 {\n  b: string;\n}\n"
+          "path": "overlap-b.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface OverlapB {\n  b: string;\n}\n"
         },
         {
           "path": "overlap-option2.ts",
@@ -44,7 +44,7 @@
         },
         {
           "path": "overlap.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { OverlapOption1 } from \"./overlap-option1.js\";\nimport type { OverlapOption2 } from \"./overlap-option2.js\";\n\nexport type Overlap = OverlapOption1 | OverlapOption2;\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { OverlapB } from \"./overlap-b.js\";\nimport type { OverlapOption2 } from \"./overlap-option2.js\";\n\nexport type Overlap = OverlapB | OverlapOption2;\n"
         },
         {
           "path": "two-option1.ts",

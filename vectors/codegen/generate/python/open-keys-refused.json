@@ -16,7 +16,7 @@
       "files": [
         {
           "path": "__init__.py",
-          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .loose import Loose as Loose\nfrom .loose_option1 import LooseOption1 as LooseOption1\nfrom .loose_option2 import LooseOption2 as LooseOption2\nfrom .overlap import Overlap as Overlap\nfrom .overlap_option1 import OverlapOption1 as OverlapOption1\nfrom .overlap_option2 import OverlapOption2 as OverlapOption2\nfrom .two import Two as Two\nfrom .two_option1 import TwoOption1 as TwoOption1\nfrom .two_option2 import TwoOption2 as TwoOption2\nfrom .typed import Typed as Typed\nfrom .typed_option1 import TypedOption1 as TypedOption1\nfrom .typed_option2 import TypedOption2 as TypedOption2\n"
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .loose import Loose as Loose\nfrom .loose_option1 import LooseOption1 as LooseOption1\nfrom .loose_option2 import LooseOption2 as LooseOption2\nfrom .overlap import Overlap as Overlap\nfrom .overlap_b import OverlapB as OverlapB\nfrom .overlap_option2 import OverlapOption2 as OverlapOption2\nfrom .two import Two as Two\nfrom .two_option1 import TwoOption1 as TwoOption1\nfrom .two_option2 import TwoOption2 as TwoOption2\nfrom .typed import Typed as Typed\nfrom .typed_option1 import TypedOption1 as TypedOption1\nfrom .typed_option2 import TypedOption2 as TypedOption2\n"
         },
         {
           "path": "_unset.py",
@@ -36,11 +36,11 @@
         },
         {
           "path": "overlap.py",
-          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .overlap_option1 import OverlapOption1\n    from .overlap_option2 import OverlapOption2\n\n\ntype Overlap = OverlapOption1 | OverlapOption2\n"
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .overlap_b import OverlapB\n    from .overlap_option2 import OverlapOption2\n\n\ntype Overlap = OverlapB | OverlapOption2\n"
         },
         {
-          "path": "overlap_option1.py",
-          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass OverlapOption1:\n    b: str\n"
+          "path": "overlap_b.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass OverlapB:\n    b: str\n"
         },
         {
           "path": "overlap_option2.py",

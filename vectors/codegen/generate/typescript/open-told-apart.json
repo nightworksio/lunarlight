@@ -33,7 +33,7 @@
         },
         {
           "path": "index.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { _Unrecognised } from \"./_unrecognised.js\";\nexport type { Aliased } from \"./aliased.js\";\nexport type { AliasedUnrecognised } from \"./aliased-unrecognised.js\";\nexport type { Free } from \"./free.js\";\nexport type { Inner } from \"./inner.js\";\nexport type { Kind } from \"./kind.js\";\nexport type { KindB } from \"./kind-b.js\";\nexport type { KindUnrecognised } from \"./kind-unrecognised.js\";\nexport type { KindUnrecognised2 } from \"./kind-unrecognised2.js\";\nexport type { KindUnrecognised3 } from \"./kind-unrecognised3.js\";\nexport type { Maybe } from \"./maybe.js\";\nexport type { MaybeOption1 } from \"./maybe-option1.js\";\nexport type { Numbers } from \"./numbers.js\";\nexport type { NumbersValue } from \"./numbers-value.js\";\nexport type { Outer } from \"./outer.js\";\nexport type { Same } from \"./same.js\";\nexport type { Set } from \"./set.js\";\nexport type { Shut } from \"./shut.js\";\nexport type { Sole } from \"./sole.js\";\nexport type { Twice } from \"./twice.js\";\nexport type { TwiceOption1 } from \"./twice-option1.js\";\nexport type { TwiceOption2 } from \"./twice-option2.js\";\nexport type { Words } from \"./words.js\";\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { _Unrecognised } from \"./_unrecognised.js\";\nexport type { Aliased } from \"./aliased.js\";\nexport type { AliasedUnrecognised } from \"./aliased-unrecognised.js\";\nexport type { Free } from \"./free.js\";\nexport type { Inner } from \"./inner.js\";\nexport type { Kind } from \"./kind.js\";\nexport type { KindB } from \"./kind-b.js\";\nexport type { KindUnrecognised } from \"./kind-unrecognised.js\";\nexport type { KindUnrecognised2 } from \"./kind-unrecognised2.js\";\nexport type { KindUnrecognised3 } from \"./kind-unrecognised3.js\";\nexport type { Maybe } from \"./maybe.js\";\nexport type { MaybeOption1 } from \"./maybe-option1.js\";\nexport type { Numbers } from \"./numbers.js\";\nexport type { NumbersValue } from \"./numbers-value.js\";\nexport type { Outer } from \"./outer.js\";\nexport type { Same } from \"./same.js\";\nexport type { Set } from \"./set.js\";\nexport type { Shut } from \"./shut.js\";\nexport type { Sole } from \"./sole.js\";\nexport type { Twice } from \"./twice.js\";\nexport type { TwiceC } from \"./twice-c.js\";\nexport type { TwiceOption2 } from \"./twice-option2.js\";\nexport type { Words } from \"./words.js\";\n"
         },
         {
           "path": "inner.ts",
@@ -96,8 +96,8 @@
           "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Sole {\n  c: string;\n}\n"
         },
         {
-          "path": "twice-option1.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface TwiceOption1 {\n  c: string;\n}\n"
+          "path": "twice-c.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface TwiceC {\n  c: string;\n}\n"
         },
         {
           "path": "twice-option2.ts",
@@ -105,7 +105,7 @@
         },
         {
           "path": "twice.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { TwiceOption1 } from \"./twice-option1.js\";\nimport type { TwiceOption2 } from \"./twice-option2.js\";\n\nexport type Twice = TwiceOption1 | TwiceOption2;\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { TwiceC } from \"./twice-c.js\";\nimport type { TwiceOption2 } from \"./twice-option2.js\";\n\nexport type Twice = TwiceC | TwiceOption2;\n"
         },
         {
           "path": "words.ts",

@@ -16,7 +16,7 @@
       "files": [
         {
           "path": "__init__.py",
-          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .colour import Colour as Colour\nfrom .confused import Confused as Confused\nfrom .held import Held as Held\nfrom .left import Left as Left\nfrom .left_side import LeftSide as LeftSide\nfrom .reach import Reach as Reach\nfrom .reach_option1 import ReachOption1 as ReachOption1\nfrom .reach_option2 import ReachOption2 as ReachOption2\nfrom .reach_unrecognised import ReachUnrecognised as ReachUnrecognised\nfrom .right import Right as Right\nfrom .right_side import RightSide as RightSide\nfrom .shape import Shape as Shape\nfrom .shape_circle import ShapeCircle as ShapeCircle\nfrom .shape_group import ShapeGroup as ShapeGroup\nfrom .shape_unrecognised import ShapeUnrecognised as ShapeUnrecognised\nfrom .tint import Tint as Tint\nfrom .told import Told as Told\n"
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .colour import Colour as Colour\nfrom .confused import Confused as Confused\nfrom .held import Held as Held\nfrom .left import Left as Left\nfrom .left_side import LeftSide as LeftSide\nfrom .reach import Reach as Reach\nfrom .reach_only import ReachOnly as ReachOnly\nfrom .reach_option1 import ReachOption1 as ReachOption1\nfrom .reach_unrecognised import ReachUnrecognised as ReachUnrecognised\nfrom .right import Right as Right\nfrom .right_side import RightSide as RightSide\nfrom .shape import Shape as Shape\nfrom .shape_circle import ShapeCircle as ShapeCircle\nfrom .shape_group import ShapeGroup as ShapeGroup\nfrom .shape_unrecognised import ShapeUnrecognised as ShapeUnrecognised\nfrom .tint import Tint as Tint\nfrom .told import Told as Told\n"
         },
         {
           "path": "_unset.py",
@@ -44,15 +44,15 @@
         },
         {
           "path": "reach.py",
-          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .reach_option1 import ReachOption1\n    from .reach_option2 import ReachOption2\n    from .reach_unrecognised import ReachUnrecognised\n\n\ntype Reach = ReachOption1 | ReachOption2 | ReachUnrecognised\n"
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .reach_only import ReachOnly\n    from .reach_option1 import ReachOption1\n    from .reach_unrecognised import ReachUnrecognised\n\n\ntype Reach = ReachOption1 | ReachOnly | ReachUnrecognised\n"
+        },
+        {
+          "path": "reach_only.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .colour import Colour\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass ReachOnly:\n    only: list[Colour]\n"
         },
         {
           "path": "reach_option1.py",
           "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype ReachOption1 = _typing.Literal[\"all\", \"none\"]\n"
-        },
-        {
-          "path": "reach_option2.py",
-          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .colour import Colour\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass ReachOption2:\n    only: list[Colour]\n"
         },
         {
           "path": "reach_unrecognised.py",

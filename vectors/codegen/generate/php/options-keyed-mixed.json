@@ -1,0 +1,35 @@
+{
+  "component": "codegen",
+  "case": "generate/php/options-keyed-mixed",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Shape\": {\"oneOf\": [{\"$ref\": \"#/$defs/Circle\"}, {\"type\": \"object\", \"properties\": {\"square\": {\"type\": \"number\"}}, \"required\": [\"square\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"rounded-square\": {\"type\": \"number\"}}, \"required\": [\"rounded-square\"], \"additionalProperties\": false}]}, \"Circle\": {\"type\": \"object\", \"properties\": {\"radius\": {\"type\": \"number\"}}, \"required\": [\"radius\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Circle.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Circle\n{\n    public function __construct(\n        public float $radius,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "ShapeRoundedSquare.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class ShapeRoundedSquare\n{\n    public function __construct(\n        #[_Json('rounded-square')]\n        public float $roundedSquare,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "ShapeSquare.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class ShapeSquare\n{\n    public function __construct(\n        public float $square,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Json.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The name a property has in the JSON, where it is named apart from it. */\n#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\nfinal readonly class _Json\n{\n    public function __construct(\n        public string $name,\n    ) {\n    }\n}\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/options-keyed-mixed",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Shape\": {\"oneOf\": [{\"$ref\": \"#/$defs/Circle\"}, {\"type\": \"object\", \"properties\": {\"square\": {\"type\": \"number\"}}, \"required\": [\"square\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"rounded-square\": {\"type\": \"number\"}}, \"required\": [\"rounded-square\"], \"additionalProperties\": false}]}, \"Circle\": {\"type\": \"object\", \"properties\": {\"radius\": {\"type\": \"number\"}}, \"required\": [\"radius\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "circle.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Circle {\n  radius: number;\n}\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Circle } from \"./circle.js\";\nexport type { Shape } from \"./shape.js\";\nexport type { ShapeRoundedSquare } from \"./shape-rounded-square.js\";\nexport type { ShapeSquare } from \"./shape-square.js\";\n"
+        },
+        {
+          "path": "shape-rounded-square.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface ShapeRoundedSquare {\n  \"rounded-square\": number;\n}\n"
+        },
+        {
+          "path": "shape-square.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface ShapeSquare {\n  square: number;\n}\n"
+        },
+        {
+          "path": "shape.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Circle } from \"./circle.js\";\nimport type { ShapeRoundedSquare } from \"./shape-rounded-square.js\";\nimport type { ShapeSquare } from \"./shape-square.js\";\n\nexport type Shape = Circle | ShapeSquare | ShapeRoundedSquare;\n"
+        }
+      ]
+    }
+  }
+}

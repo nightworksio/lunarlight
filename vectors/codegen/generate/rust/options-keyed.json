@@ -1,0 +1,43 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/options-keyed",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Setting\": {\"description\": \"One setting, by the name of what it sets.\", \"oneOf\": [{\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"integer\"}}, \"required\": [\"size\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"font-family\": {\"type\": \"string\"}}, \"required\": [\"font-family\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"line-height\": {\"$ref\": \"#/$defs/Height\"}}, \"required\": [\"line-height\"], \"additionalProperties\": false}]}, \"Height\": {\"type\": \"object\", \"properties\": {\"lines\": {\"type\": \"number\"}}, \"required\": [\"lines\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "height.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct Height {\n    pub lines: f64,\n}\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod height;\nmod setting;\nmod setting_font_family;\nmod setting_line_height;\nmod setting_size;\n\npub use self::height::Height;\npub use self::setting::Setting;\npub use self::setting_font_family::SettingFontFamily;\npub use self::setting_line_height::SettingLineHeight;\npub use self::setting_size::SettingSize;\n"
+        },
+        {
+          "path": "setting.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/// One setting, by the name of what it sets.\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Setting {\n    SettingSize(super::SettingSize),\n    SettingFontFamily(super::SettingFontFamily),\n    SettingLineHeight(super::SettingLineHeight),\n}\n"
+        },
+        {
+          "path": "setting_font_family.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct SettingFontFamily {\n    #[serde(rename = \"font-family\")]\n    pub font_family: ::std::string::String,\n}\n"
+        },
+        {
+          "path": "setting_line_height.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct SettingLineHeight {\n    #[serde(rename = \"line-height\")]\n    pub line_height: super::Height,\n}\n"
+        },
+        {
+          "path": "setting_size.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct SettingSize {\n    pub size: i64,\n}\n"
+        }
+      ]
+    }
+  }
+}

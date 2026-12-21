@@ -32,15 +32,15 @@
         },
         {
           "path": "Node.php",
-          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Node\n{\n    public function __construct(\n        public Node|_Unset $next = _Unset::Unset,\n        public ReachOption1|ReachOption2|_Unset $reach = _Unset::Unset,\n        public Kind|_Unset $kind = _Unset::Unset,\n    ) {\n    }\n}\n"
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Node\n{\n    public function __construct(\n        public Node|_Unset $next = _Unset::Unset,\n        public ReachOption1|ReachOnly|_Unset $reach = _Unset::Unset,\n        public Kind|_Unset $kind = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "ReachOnly.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class ReachOnly\n{\n    /** @param list<string> $only */\n    public function __construct(\n        public array $only,\n    ) {\n    }\n}\n"
         },
         {
           "path": "ReachOption1.php",
           "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum ReachOption1: string\n{\n    case All = 'all';\n    case None = 'none';\n}\n"
-        },
-        {
-          "path": "ReachOption2.php",
-          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class ReachOption2\n{\n    /** @param list<string> $only */\n    public function __construct(\n        public array $only,\n    ) {\n    }\n}\n"
         },
         {
           "path": "_Unset.php",

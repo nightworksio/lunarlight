@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/php/options-keyed-numbered",
+  "input": {
+    "language": "php",
+    "numbered": true,
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Setting\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"integer\"}}, \"required\": [\"size\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"colour\": {\"type\": \"string\"}}, \"required\": [\"colour\"], \"additionalProperties\": false}]}, \"SettingSize\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "SettingColour.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class SettingColour\n{\n    public function __construct(\n        public string $colour,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "SettingSize2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class SettingSize2\n{\n    public function __construct(\n        public int $size,\n    ) {\n    }\n}\n"
+        }
+      ]
+    }
+  }
+}

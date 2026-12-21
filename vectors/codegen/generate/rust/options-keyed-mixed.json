@@ -1,0 +1,39 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/options-keyed-mixed",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Shape\": {\"oneOf\": [{\"$ref\": \"#/$defs/Circle\"}, {\"type\": \"object\", \"properties\": {\"square\": {\"type\": \"number\"}}, \"required\": [\"square\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"rounded-square\": {\"type\": \"number\"}}, \"required\": [\"rounded-square\"], \"additionalProperties\": false}]}, \"Circle\": {\"type\": \"object\", \"properties\": {\"radius\": {\"type\": \"number\"}}, \"required\": [\"radius\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "circle.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct Circle {\n    pub radius: f64,\n}\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod circle;\nmod shape;\nmod shape_rounded_square;\nmod shape_square;\n\npub use self::circle::Circle;\npub use self::shape::Shape;\npub use self::shape_rounded_square::ShapeRoundedSquare;\npub use self::shape_square::ShapeSquare;\n"
+        },
+        {
+          "path": "shape.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Shape {\n    Circle(super::Circle),\n    ShapeSquare(super::ShapeSquare),\n    ShapeRoundedSquare(super::ShapeRoundedSquare),\n}\n"
+        },
+        {
+          "path": "shape_rounded_square.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct ShapeRoundedSquare {\n    #[serde(rename = \"rounded-square\")]\n    pub rounded_square: f64,\n}\n"
+        },
+        {
+          "path": "shape_square.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct ShapeSquare {\n    pub square: f64,\n}\n"
+        }
+      ]
+    }
+  }
+}
