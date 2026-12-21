@@ -87,6 +87,14 @@ async function unvectored() {
   const headers = signing.sign(JSON.stringify({ ...asked, key: { secret: 0 } }), new TextEncoder().encode(body), [key.secret]);
   if (headers !== JSON.stringify(signed.expect.ok)) failures.push(`a vector is signed with ${headers}`);
 
+  failures.push(...(await signIn()));
+  return failures;
+}
+
+/** What the build with `auth` answers to sign-in's vectors that no TS package asks it: the token hash and
+ * webauthn's configuration, record and ceremony, a line for each that is wrong. */
+async function signIn() {
+  const failures = [];
   const auth = await loaded("auth");
   const engines = {
     "token/hash": ({ token, ...written }) =>
