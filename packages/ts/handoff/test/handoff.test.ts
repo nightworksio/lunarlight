@@ -248,6 +248,7 @@ test('a module required and refused rejects, with why', async () => {
     const refused = held.require(made('1.0.1'));
     await expect(refused).rejects.toBeInstanceOf(ModuleRequired);
     await expect(held.require(undefined)).rejects.toMatchObject({
+        name: 'ModuleRequired',
         kind: 'module_required',
         engine: 'statement',
         message: 'the module is required for statement, and what was given is no module',
