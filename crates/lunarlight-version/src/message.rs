@@ -46,7 +46,9 @@
 //! (`Bump a and b`). Anything else is `None`, never an error. One package
 //! alone (`Bump a`), as Dependabot titles a group of one update, says less
 //! of whose subject it is than a list does, so it is read only where the
-//! text and the block both name it.
+//! text and the block both name it. After the packages the subject says
+//! only where they move, a directory or a group, and the number of a pull
+//! request: with anything else after them it is no subject of theirs.
 //!
 //! A title [`Bump::read`] reads is an update of its own, after the text's,
 //! unless the text says the same move: a title's major is not judged by a
@@ -67,8 +69,10 @@
 //! else that names its package, as it may move it in another directory.
 //! What cannot be kept, an entry or a sentence whose name is no package's,
 //! a second name in one entry, a name outside every entry or every block
-//! (after a blank, a comment, a tab or a lone `-` ends one early) and
-//! anything past [`MOST_UPDATES`], is counted in [`Bumps::left_out`], and
+//! (after a blank, a comment, a tab or a lone `-` ends one early), a
+//! package that only a line in no sentence's form names (a group's line
+//! and its table list each, by its link) and anything past
+//! [`MOST_UPDATES`], is counted in [`Bumps::left_out`], and
 //! [`Bumps::complete`] is false where anything is left out or the title,
 //! or a group's line of the body (`Bumps the x group with 2 updates`),
 //! declares more updates than there are packages kept, each name once
@@ -201,6 +205,9 @@ pub struct Bumps {
     /// name outside every entry or every block, and every entry, sentence
     /// or title past [`MOST_UPDATES`]. Each entry and each line counts
     /// once, so a package two of them name counts twice.
+    ///
+    /// A package only a line in no sentence's form names counts too, once
+    /// however many such lines name it.
     pub left_out: usize,
 }
 
@@ -230,6 +237,9 @@ struct Body<'m> {
     left_out: usize,
     /// The greatest number of updates a group's line says there are.
     declared: Option<u32>,
+    /// The packages the lines that are no sentence name, each as
+    /// [`folded`] writes it.
+    named: BTreeSet<String>,
 }
 
 /// The bumps of `rest`, the lines after the subject, each once, and the
@@ -241,8 +251,15 @@ fn body_of<'m, I: Iterator<Item = &'m str>>(mut rest: Peekable<I>) -> Body<'m> {
         entries: Vec::new(),
         left_out: 0,
         declared: None,
+        named: BTreeSet::new(),
     };
+    // Whether the line before is one of a `Bumps` sentence that goes on, as
+    // a message whose lines are wrapped writes it.
+    let mut goes_on = false;
     while let Some(line) = rest.next() {
+        let listed = named_by(line, goes_on);
+        goes_on = !line.trim_end().ends_with('.')
+            && (starts(line, "bumps ") || (goes_on && continues(line)));
         if line.trim_end() == "---"
             && rest
                 .next_if(|next| next.trim_end() == "updated-dependencies:")
@@ -256,7 +273,7 @@ fn body_of<'m, I: Iterator<Item = &'m str>>(mut rest: Peekable<I>) -> Body<'m> {
             Some(Said::Read(bump)) if !body.texts.contains(&bump) => {
                 capped(&mut body.texts, bump, &mut body.left_out);
             }
-            Some(Said::Unread(named)) => {
+            Some(Said::Unread(named)) if listed.len() < 2 => {
                 let package = named_package(named) && named.len() <= MOST_FIELD_BYTES;
                 if !package {
                     body.left_out = body.left_out.saturating_add(1);
@@ -268,11 +285,56 @@ fn body_of<'m, I: Iterator<Item = &'m str>>(mut rest: Peekable<I>) -> Body<'m> {
             // one early (a blank, a comment, a tab, a lone `-`), is a
             // package no entry holds.
             None if names_a_package(line) => body.left_out = body.left_out.saturating_add(1),
-            None => body.declared = body.declared.max(declared_by(line)),
+            None | Some(Said::Unread(_)) => {
+                body.declared = body.declared.max(declared_by(line));
+                body.named.extend(listed.into_iter().map(folded));
+            }
             Some(Said::Read(_)) => {}
         }
     }
     body
+}
+
+/// Whether `line` goes on with the sentence of the line before it: one that
+/// is not blank and opens no item of a list and no sentence of its own.
+fn continues(line: &str) -> bool {
+    !line.trim().is_empty() && !line.starts_with("- ") && !starts(line, "updates ")
+}
+
+/// The packages `line` names where it is no sentence of one update, so that
+/// one no sentence and no entry says is not passed over without a word: the
+/// links of a `Bumps` line, which a group's and that of packages updated
+/// together list, of a line such a one goes on in, where `goes_on`, and of
+/// `Updates the requirements on`; the first link of a table's row; and the
+/// name of a sentence its stop or its closing backtick is missing from.
+fn named_by(line: &str, goes_on: bool) -> Vec<&str> {
+    let links = || {
+        let mut parts: Vec<&str> = line.split("](").collect();
+        parts.pop();
+        parts
+            .into_iter()
+            .filter_map(|part| Some(part.rsplit_once('[')?.1))
+    };
+    if line.starts_with("| [") {
+        return links().take(1).collect();
+    }
+    let bumps = starts(line, "bumps ");
+    if bumps || (goes_on && continues(line)) || starts(line, "updates the requirements on ") {
+        let linked: Vec<&str> = links().collect();
+        if !linked.is_empty() || !bumps || starts(line, "bumps the ") {
+            return linked;
+        }
+    } else if !starts(line, "updates `") {
+        return Vec::new();
+    }
+    let mut words = line.split(' ').skip(1);
+    match (words.next(), words.next()) {
+        (Some(name), Some("from" | "to")) => {
+            let quoted = name.split('`').find(|part| !part.is_empty());
+            vec![quoted.unwrap_or(name)]
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// Puts `item` after `into` while it holds fewer than [`MOST_UPDATES`],
@@ -322,6 +384,7 @@ impl Bumps {
             mut entries,
             mut left_out,
             declared: counted,
+            named,
         } = body_of(lines.peekable());
         let (subject, group, declared) = match subject_of(subject, &texts, &unread, &entries)? {
             Subject::Single(bump) => (Some(bump), None, None),
@@ -370,6 +433,11 @@ impl Bumps {
             };
             capped(&mut updates, update, &mut left_out);
         }
+        let held: BTreeSet<String> = updates
+            .iter()
+            .map(|update| folded(&update.bump.package))
+            .collect();
+        left_out = left_out.saturating_add(named.difference(&held).count());
         // A message of which nothing is kept is none, whatever it leaves
         // out: a caller that lets through what it reads then lets nothing
         // through it could not read.
@@ -517,7 +585,14 @@ fn subject_of(
         let (group, declared) = group_of(rest.get("the ".len()..)?)?;
         return Some(Subject::Group(group.to_owned(), declared));
     }
-    let listed = find(rest, " in ").map_or(Some(rest), |at| rest.get(..at))?;
+    let rest = without_number(rest);
+    let (listed, tail) = match find(rest, " in ") {
+        Some(at) => rest.split_at_checked(at)?,
+        None => (rest, ""),
+    };
+    if !is_tail(tail) {
+        return None;
+    }
     let names: Vec<String> = listed
         .split(", ")
         .flat_map(|part| part.split(" and "))
@@ -525,7 +600,7 @@ fn subject_of(
         .collect();
     let in_text = |name: &String| texts.iter().any(|bump| &bump.package == name);
     let in_block = |name: &String| entries.iter().any(|entry| &entry.name == name);
-    let named = match names.as_slice() {
+    let agreed = match names.as_slice() {
         [one] => in_text(one) && in_block(one),
         several => several.iter().all(|name| in_text(name) || in_block(name)),
     };
@@ -537,32 +612,76 @@ fn subject_of(
         .chain(entries.iter().map(|entry| entry.name.as_str()))
         .chain(unread.iter().copied())
         .all(|package| names.iter().any(|name| name == package));
-    (named && everyone).then_some(Subject::List)
+    (agreed && everyone).then_some(Subject::List)
 }
 
-/// The group `rest` names, what follows `Bump the ` in a subject or
-/// `Bumps the ` in the body, and the number of updates it says the group
-/// holds. `None` where it names no group, or one of two words.
+/// `subject` without the ` (#12)` a forge puts after the title of a pull
+/// request it squashes into one commit.
+fn without_number(subject: &str) -> &str {
+    subject
+        .strip_suffix(')')
+        .and_then(|subject| subject.rsplit_once(" (#"))
+        .filter(|(_, number)| is_number(number))
+        .map_or(subject, |(subject, _)| subject)
+}
+
+/// Whether `text` is one or more digits.
+fn is_number(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+/// Whether `tail`, what a subject says after the packages it names, is
+/// nothing but where they move: ` in /web`, ` in the x group` with
+/// ` across 2 directories` after it or not, or the first and then the
+/// second. Any other may name a package, a version or a count, which would
+/// be passed over without a word.
+fn is_tail(tail: &str) -> bool {
+    let tail = tail.to_ascii_lowercase();
+    let words: Vec<&str> = tail.split(' ').skip(1).collect();
+    let after = match words.as_slice() {
+        ["in", directory, after @ ..] if directory.starts_with('/') => after,
+        words => words,
+    };
+    match after {
+        [] | ["in", "the", _, "group"] => true,
+        [
+            "in",
+            "the",
+            _,
+            "group",
+            "across",
+            count,
+            "directory" | "directories",
+        ] => is_number(count),
+        _ => false,
+    }
+}
+
+/// The group `rest`, what follows `Bump the ` in a subject, names, and the
+/// number of updates it says the group holds. `None` where it names no
+/// group, or one of two words.
 fn group_of(rest: &str) -> Option<(&str, Option<u32>)> {
     let group = rest.get(..find(rest, " group")?)?;
     if group.is_empty() || group.contains(' ') {
         return None;
     }
-    let declared = find(rest, " with ")
-        .and_then(|at| rest.get(at.checked_add(" with ".len())?..))
-        .and_then(|tail| tail.split(' ').next())
-        .and_then(counted);
-    Some((group, declared))
+    Some((group, count_of(rest)))
+}
+
+/// The number of updates `rest`, what follows a group's `the `, says the
+/// group holds.
+fn count_of(rest: &str) -> Option<u32> {
+    let at = find(rest, " with ")?.checked_add(" with ".len())?;
+    counted(rest.get(at..)?.split(' ').next()?)
 }
 
 /// The number of updates `line` of the body says a group holds, as
 /// `Bumps the x group with 2 updates: …` does, with the packages after it
-/// or the directory between.
+/// or the directory between, whatever the group is called.
 fn declared_by(line: &str) -> Option<u32> {
-    if !starts(line, "bumps the ") {
-        return None;
-    }
-    group_of(line.get("bumps the ".len()..)?)?.1
+    let rest = line.get("bumps the ".len()..)?;
+    find(rest, " group").filter(|_| starts(line, "bumps the "))?;
+    count_of(rest)
 }
 
 /// The count a group's title writes, `+` before it or not, held to
@@ -571,8 +690,7 @@ fn declared_by(line: &str) -> Option<u32> {
 /// than one that declares none.
 fn counted(count: &str) -> Option<u32> {
     let digits = count.strip_prefix('+').unwrap_or(count);
-    (!digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()))
-        .then(|| digits.parse().unwrap_or(u32::MAX))
+    is_number(digits).then(|| digits.parse().unwrap_or(u32::MAX))
 }
 
 /// What a line of the body says in the sentence of a single update or the

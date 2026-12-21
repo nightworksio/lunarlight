@@ -331,7 +331,8 @@ others are in [L1 values](l1.md).
   line that is none of its, which is read as text, and an indented list
   is read as entries. `Bumps::left_out` counts what names a package
   `updates` does not hold (no name, one that is no package's, a second
-  name in an entry, a name outside every entry or every block, any past
+  name in an entry, a name outside every entry or every block, one only a
+  group's line, its table or a sentence cut short names, any past
   `MOST_UPDATES`), and `Bumps::complete` is false where any is or
   `declared` is more than there are packages kept, each
   name once as Dependabot counts them, in any case and with `-`, `_` and

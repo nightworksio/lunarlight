@@ -336,10 +336,13 @@ fn a_group_s_line_of_the_body_declares_its_updates() {
         (Some(2), false)
     );
     assert_eq!(read("Bump a", &format!("{two}\n{one}")), (Some(2), false));
+    // Whatever the group is called, a count the title of a message would
+    // refuse it for is one all the same.
+    let big = "Bumps the big x group with 2 updates";
+    assert_eq!(read("Bump a", big), (Some(2), false));
     for none in [
-        "Bumps the  group with 2 updates",
-        "Bumps the big x group with 2 updates",
         "The x group with 2 updates",
+        "Bumps the x with 2 updates",
         "Bumps the x group",
     ] {
         assert_eq!(read("Bump a", none), (None, true), "{none}");
@@ -725,19 +728,25 @@ fn a_sentence_that_does_not_read_keeps_its_package_or_is_counted() {
     }
     let twice = "Bump the x group\n\nUpdates `a` from 1 to 2\nUpdates `b c` from 1 to 2\nUpdates `b c` from 1 to 2\n";
     assert_eq!(read(twice).left_out, 2);
-    // A line in neither form says nothing.
-    for line in [
-        "Updates `b from 1 to 2",
-        "Bumps b from 1 to 2",
-        "Bumps [b from 1 to 2.",
-        "Bumps the b group with 1 update.",
-        "Updates the requirements on [b](https://x) to permit the latest version.",
+    // A line in neither form counts the package it names, and says nothing
+    // where it names none.
+    for (line, left_out) in [
+        ("Updates `b from 1 to 2", 1),
+        ("Bumps b from 1 to 2", 1),
+        ("Bumps [b from 1 to 2.", 1),
+        (
+            "Updates the requirements on [b](https://x) to permit the latest version.",
+            1,
+        ),
+        ("Bumps the b group with 1 update.", 0),
+        ("Bumps along", 0),
+        ("Updates to [b](https://x)", 0),
     ] {
         let bumps = read(&format!(
             "Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\n{line}\n"
         ));
         assert_eq!(bumps.updates.len(), 1, "{line}");
-        assert_eq!(bumps.left_out, 0, "{line}");
+        assert_eq!(bumps.left_out, left_out, "{line}");
     }
 }
 
