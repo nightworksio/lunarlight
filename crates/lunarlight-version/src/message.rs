@@ -662,14 +662,11 @@ fn is_tail(tail: &str) -> bool {
 /// group, or one of two words.
 fn group_of(rest: &str) -> Option<(&str, Option<u32>)> {
     let group = rest.get(..find(rest, " group")?)?;
-    if group.is_empty() || group.contains(' ') {
-        return None;
-    }
-    Some((group, count_of(rest)))
+    (!group.contains(' ')).then(|| (group, count_of(rest)))
 }
 
-/// The number of updates `rest`, what follows a group's `the `, says the
-/// group holds.
+/// The number of updates `rest`, which names a group, says after its
+/// ` with ` that it holds.
 fn count_of(rest: &str) -> Option<u32> {
     let at = find(rest, " with ")?.checked_add(" with ".len())?;
     counted(rest.get(at..)?.split(' ').next()?)
@@ -677,11 +674,11 @@ fn count_of(rest: &str) -> Option<u32> {
 
 /// The number of updates `line` of the body says a group holds, as
 /// `Bumps the x group with 2 updates: …` does, with the packages after it
-/// or the directory between, whatever the group is called.
+/// or the directory between, whatever the group is called and where it has
+/// no name.
 fn declared_by(line: &str) -> Option<u32> {
-    let rest = line.get("bumps the ".len()..)?;
-    find(rest, " group").filter(|_| starts(line, "bumps the "))?;
-    count_of(rest)
+    find(line, " group").filter(|_| starts(line, "bumps the "))?;
+    count_of(line)
 }
 
 /// The count a group's title writes, `+` before it or not, held to
