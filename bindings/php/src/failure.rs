@@ -187,6 +187,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
 
 #[cfg(any(
     feature = "cbor",
+    feature = "codegen",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",

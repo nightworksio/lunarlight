@@ -204,6 +204,14 @@ final class NothingPrintsTest extends TestCase
                 static fn(): object => new Codegen\Generator(Codegen\Language::Php)->files(self::schema())[0],
                 self::SHOWN,
             ],
+            Codegen\Collided::class => [
+                static fn(): object => self::collided(),
+                self::SHOWN,
+            ],
+            Codegen\Collision::class => [
+                static fn(): object => self::collided()->collisions()[0],
+                self::SHOWN,
+            ],
             Codegen\Unread::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)
@@ -674,6 +682,18 @@ final class NothingPrintsTest extends TestCase
         $schema = ['type' => 'object', 'description' => self::SECRET, 'properties' => ['a' => ['type' => 'string']]];
 
         return ['' => json_encode([...$schema, 'required' => ['a']], JSON_THROW_ON_ERROR)];
+    }
+
+    /** The refusal of a schema that describes itself by a credential, two of whose names are one in PHP. */
+    private static function collided(): Codegen\Collided
+    {
+        $named = ['type' => 'object', 'description' => self::SECRET, 'properties' => ['a-b' => true, 'a_b' => true]];
+        try {
+            new Codegen\Generator(Codegen\Language::Php)->files(['' => json_encode($named, JSON_THROW_ON_ERROR)]);
+        } catch (Codegen\Collided $collided) {
+            return $collided;
+        }
+        self::fail('two names of one were written');
     }
 
     /** A problem code, as an application declares one. */

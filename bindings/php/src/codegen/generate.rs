@@ -1,18 +1,20 @@
 //! `Lunarlight\Codegen\Generator`, the `File`s it writes, and `Unread`, a
-//! file its language's grammar did not read back.
+//! file its language's grammar did not read back. What it refuses a schema
+//! for is `collided`'s.
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
+use lunarlight_codegen::Unkept;
 use lunarlight_schema::{Limits, Model, Schema};
 
-use super::Language;
+use super::{Collided, Language};
 use crate::asked::Asked;
 use crate::entries::runtime_exception;
 use crate::failure;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
-use crate::thrown::{Made, made_by_factories};
+use crate::thrown::made_by_factories;
 
 /// Writes the types of a schema in one language, a file for each type, as
 /// a client reads and writes the JSON the schema checks: serde's structs
@@ -64,6 +66,16 @@ impl Generator {
         }
     }
 
+    /// This generator, numbering a name its language writes as it writes
+    /// another, rather than refusing the schema: the first number from 2
+    /// that frees it, for a schema a caller reads and cannot change.
+    pub fn numbered(&self) -> Self {
+        Self {
+            language: self.language,
+            generator: self.generator.clone().numbered(),
+        }
+    }
+
     /// The files of the types of the schema `documents` hold, each a name
     /// and its text, read from the one `entry` names, or from the first,
     /// in the order of their paths. A name PHP keeps as an integer key is
@@ -72,8 +84,10 @@ impl Generator {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where the documents are not a schema, which says why
-    /// and where as the schema crate does, and a `TypeError` where a
+    /// A `Collided` where the language writes two names of the schema alike
+    /// and this generator does not number them, a `ValueError` where the
+    /// documents are not a schema, which says why and where as the schema
+    /// crate does, and a `TypeError` where a
     /// document's text is no string.
     #[php(sensitive(documents))]
     pub fn files(
@@ -82,7 +96,8 @@ impl Generator {
         entry: Option<&str>,
     ) -> Result<Vec<File>, PhpException> {
         let model = model(documents, entry)?;
-        Ok(self.generator.files(&model).iter().map(File::of).collect())
+        let files = self.generator.files(&model).map_err(Collided::thrown)?;
+        Ok(files.iter().map(File::of).collect())
     }
 
     /// The files of `files()`, each read back by `grammar`, the language's
@@ -112,8 +127,23 @@ impl Generator {
         });
         let kept = asked.answered(kept)?;
         kept.map(|files| files.iter().map(File::of).collect())
-            .map_err(Unread::thrown)
+            .map_err(unkept)
     }
+}
+
+/// Why no file is kept, to be thrown. A reason PHP has no class for is an
+/// `Error` that names it, which no build of the extension's own crate
+/// makes: it is made before it is known to be needed, as an arm for it
+/// would be code no refusal runs.
+fn unkept(unkept: Unkept) -> PhpException {
+    let mut thrown = failure::uncased(unkept.kind());
+    if let Unkept::Unread(unread) = &unkept {
+        thrown = super::thrown(unread.clone(), Unread);
+    }
+    if let Unkept::Collided(collided) = unkept {
+        thrown = Collided::thrown(collided);
+    }
+    thrown
 }
 
 /// What a grammar said of a file. Once anything failed as it was asked,
@@ -240,14 +270,6 @@ impl Unread {
     /// for, the same in every language whatever the grammar said.
     pub fn kind(&self) -> &'static str {
         self.0.kind()
-    }
-}
-
-impl Unread {
-    /// The crate's refusal, to be thrown.
-    fn thrown(refusal: lunarlight_codegen::Unread) -> PhpException {
-        let message = refusal.to_string();
-        Made::new(Self(refusal), message).thrown()
     }
 }
 

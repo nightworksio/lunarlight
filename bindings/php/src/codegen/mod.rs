@@ -18,18 +18,32 @@
 //! vectors read them, so PHP needs no schema of its own.
 
 mod casing;
+mod collided;
 mod generate;
 mod language;
 mod writer;
 
+use std::fmt::Display;
+
 use ext_php_rs::builders::ModuleBuilder;
+use ext_php_rs::class::RegisteredClass;
+use ext_php_rs::exception::PhpException;
 
 pub(crate) use casing::Casing;
+pub(crate) use collided::{Collided, Collision};
 pub(crate) use generate::{File, Generator, Unread};
 pub(crate) use language::{Language, Place, Quote, Style};
 pub(crate) use writer::{Indent, Writer};
 
 use crate::cases;
+use crate::thrown::Made;
+
+/// `refusal` held by the object `hold` makes of it, in its own words, to be
+/// thrown.
+fn thrown<E: Display, T: RegisteredClass>(refusal: E, hold: fn(E) -> T) -> PhpException {
+    let message = refusal.to_string();
+    Made::new(hold(refusal), message).thrown()
+}
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -40,6 +54,8 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Writer>()
         .class::<File>()
         .class::<Unread>()
+        .class::<Collision>()
+        .class::<Collided>()
         .class::<Generator>()
 }
 

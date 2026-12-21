@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Lunarlight\Codegen\Casing;
+use Lunarlight\Codegen\Collided;
+use Lunarlight\Codegen\Collision;
 use Lunarlight\Codegen\File;
 use Lunarlight\Codegen\Generator;
 use Lunarlight\Codegen\Indent;
@@ -21,8 +23,8 @@ use RuntimeException;
 /**
  * Every vector under `vectors/codegen/`, answered by the extension's classes as the crate's own
  * runner answers it. A case's kind is the directory its path begins with; the shapes are written at
- * the head of `crates/lunarlight-codegen/tests/vectors.rs`. Nothing there is refused, so every
- * answer is `ok`.
+ * the head of `crates/lunarlight-codegen/tests/vectors.rs`. Only a
+ * generator refuses an input, where two names are written alike, so every other answer is `ok`.
  *
  * A writer's steps are its calls, chained as a caller chains them. A generator's files are those
  * `Generator::kept()` keeps, each PHP file read back by PHP's own parser and the others by
@@ -38,6 +40,9 @@ final class CodegenVectorsTest extends VectorsTestCase
     protected function answer(Input $input): array
     {
         $case = (string) $this->dataName();
+        if (str_starts_with($case, 'generate/')) {
+            return self::generated($input, $case);
+        }
 
         return ['ok' => match (true) {
             str_starts_with($case, 'words/') => ['words' => Casing::words($input->text('text'))],
@@ -49,7 +54,6 @@ final class CodegenVectorsTest extends VectorsTestCase
             str_starts_with($case, 'identifier/') => self::identifier($input),
             str_starts_with($case, 'literal/') => self::literal($input),
             str_starts_with($case, 'writer/') => self::written($input),
-            str_starts_with($case, 'generate/') => self::generated($input, $case),
             default => throw new RuntimeException("no kind of case {$case}"),
         }];
     }
@@ -152,7 +156,11 @@ final class CodegenVectorsTest extends VectorsTestCase
         return ['text' => $writer->text()];
     }
 
-    /** @return array{files: list<array{path: string, text: string}>} */
+    /**
+     * The files kept, or each two names written alike where the generator refuses them.
+     *
+     * @return array<string, mixed>
+     */
     private static function generated(Input $input, string $case): array
     {
         $documents = [];
@@ -176,7 +184,28 @@ final class CodegenVectorsTest extends VectorsTestCase
         if ($namespace !== null) {
             $generator = $generator->namespace($namespace);
         }
-        $kept = $generator->kept($documents, self::grammar($generator->language), $entry);
+        $numbered = $input->any('numbered');
+        if (!\is_bool($numbered) && $numbered !== null) {
+            throw new RuntimeException('`numbered` is not a boolean');
+        }
+        if ($numbered === true) {
+            $generator = $generator->numbered();
+        }
+        try {
+            $kept = $generator->kept($documents, self::grammar($generator->language), $entry);
+        } catch (Collided $collided) {
+            if ($input->any('collisions') !== true) {
+                return ['error' => $collided->kind()];
+            }
+            $collisions = array_map(static fn(Collision $collision): array => [
+                'name' => $collision->name,
+                'within' => $collision->within,
+                'first' => $collision->first,
+                'second' => $collision->second,
+            ], $collided->collisions());
+
+            return ['ok' => ['collisions' => $collisions]];
+        }
         $files = array_map(
             static fn(File $file): array => ['path' => $file->path, 'text' => $file->text()],
             $kept,
@@ -189,7 +218,7 @@ final class CodegenVectorsTest extends VectorsTestCase
             throw new RuntimeException("{$case}: files() writes other files than kept() keeps");
         }
 
-        return ['files' => $files];
+        return ['ok' => ['files' => $files]];
     }
 
     /**

@@ -65,6 +65,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/cbor/mod.rs", 300),
     ("bindings/php/src/clock.rs", 250),
     ("bindings/php/src/codegen/casing.rs", 200),
+    ("bindings/php/src/codegen/collided.rs", 200),
     ("bindings/php/src/codegen/generate.rs", 350),
     ("bindings/php/src/codegen/language.rs", 450),
     ("bindings/php/src/codegen/mod.rs", 150),

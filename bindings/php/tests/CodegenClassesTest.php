@@ -9,6 +9,8 @@ use Closure;
 use Error;
 use LogicException;
 use Lunarlight\Codegen\Casing;
+use Lunarlight\Codegen\Collided;
+use Lunarlight\Codegen\Collision;
 use Lunarlight\Codegen\File;
 use Lunarlight\Codegen\Generator;
 use Lunarlight\Codegen\Indent;
@@ -43,6 +45,14 @@ final class CodegenClassesTest extends TestCase
 
     /** A document whose own type is an object, which every language writes a file of its own for. */
     private const string OBJECT = '{"type": "object", "properties": {"a": {"type": "string"}}, "required": ["a"]}';
+
+    /** A schema whose two types are one name in PHP, as are two fields of the first. */
+    private const string ALIKE = <<<'JSON'
+        {"$defs": {
+            "a-b": {"type": "object", "properties": {"c-d": {}, "c_d": {}}},
+            "a_b": {"type": "object", "properties": {"e": {}}}
+        }}
+        JSON;
 
     /**
      * The paths of the files a grammar was handed, in the order it was handed them.
@@ -266,6 +276,44 @@ final class CodegenClassesTest extends TestCase
         );
     }
 
+    public function testNamesWrittenAlikeAreRefusedUnlessTheyAreNumbered(): void
+    {
+        $generator = new Generator(Language::Php);
+        $documents = ['' => self::ALIKE];
+        $refused = self::thrown(static fn(): array => $generator->files($documents));
+
+        self::assertInstanceOf(Collided::class, $refused);
+        self::assertSame('collided', $refused->kind());
+        self::assertSame(
+            '`AB` names both `a-b` and `a_b`; in `AB`, `cD` names both `c-d` and `c_d`',
+            $refused->getMessage(),
+        );
+        self::assertSame(
+            [
+                ['name' => 'AB', 'within' => null, 'first' => 'a-b', 'second' => 'a_b'],
+                ['name' => 'cD', 'within' => 'AB', 'first' => 'c-d', 'second' => 'c_d'],
+            ],
+            array_map(get_object_vars(...), $refused->collisions()),
+        );
+        self::assertEquals($refused->collisions(), self::collisions($generator, $documents));
+        $numbered = $generator->numbered();
+        self::assertNotSame($generator, $numbered);
+        self::assertSame(['AB.php', 'AB2.php', '_Json.php', '_Unset.php'], self::paths($numbered->files($documents)));
+    }
+
+    public function testNamesWrittenAlikeExplainThemselvesAsTheCrateDoes(): void
+    {
+        $code = Code::declare('ACME_E0022', 500, 'Not generated', 'Rename it.', 'https://acme.example/errors');
+        $refused = self::thrown(static fn(): array => new Generator(Language::Php)->files(['' => self::ALIKE]));
+        self::assertInstanceOf(Explain::class, $refused);
+        $problem = $refused->explain($code);
+
+        self::assertSame(
+            ['ACME_E0022', 'Two names of a schema are written alike.', $refused->getMessage()],
+            [$problem->code->code, $problem->what, $problem->detail()],
+        );
+    }
+
     public function testAFileNotReadBackExplainsItselfAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0021', 500, 'Not generated', 'Report it.', 'https://acme.example/errors');
@@ -408,6 +456,10 @@ final class CodegenClassesTest extends TestCase
         $made = [
             File::class => new Generator(Language::Php)->files(['' => self::OBJECT])[0],
             Indent::class => Indent::tab(),
+            Collided::class => self::thrown(
+                static fn(): array => new Generator(Language::Php)->files(['' => self::ALIKE]),
+            ),
+            Collision::class => self::collisions(new Generator(Language::Php), ['' => self::ALIKE])[0],
             Unread::class => self::thrown(static fn(): array => new Generator(Language::Php)->kept(
                 ['' => self::OBJECT],
                 static fn(): string => 'no',
@@ -449,6 +501,23 @@ final class CodegenClassesTest extends TestCase
     private static function paths(array $files): array
     {
         return array_map(static fn(File $file): string => $file->path, $files);
+    }
+
+    /**
+     * The collisions `generator` refuses `documents` for.
+     *
+     * @param array<array-key, string> $documents
+     * @return non-empty-list<Collision>
+     */
+    private static function collisions(Generator $generator, array $documents): array
+    {
+        try {
+            $generator->files($documents);
+        } catch (Collided $refused) {
+            return $refused->collisions();
+        }
+
+        throw new RuntimeException('it was not refused');
     }
 
     /** What making an object of `class` from outside the extension throws, by its message. */

@@ -282,6 +282,57 @@ namespace Lunarlight\Codegen {
     }
 
     /**
+     * Two names a {@see Generator}'s language writes alike, so that the second has none of its own:
+     * `pet-owner` and `petOwner` are both `PetOwner` as a type. Each is said as the schema writes it,
+     * and a type written in place, which has no name there, by where it is: `Pet owner`.
+     */
+    final class Collision
+    {
+        /** The name both are written by. */
+        public readonly string $name;
+
+        /**
+         * The type both are in, by the name it is written by, where they are two of its fields or of
+         * its values, and null where they are types.
+         */
+        public readonly ?string $within;
+
+        /** The one that has the name, and null where the generator keeps it for a file of its own. */
+        public readonly ?string $first;
+
+        /** The one that has none. */
+        public readonly string $second;
+
+        private function __construct() {}
+    }
+
+    /**
+     * Every name of a schema that a {@see Generator}'s language writes as it writes another, for which
+     * it writes no file unless it is told to number them.
+     */
+    final class Collided extends RuntimeException implements Explain
+    {
+        private function __construct() {}
+
+        /**
+         * Each two names written alike, in the order they are found: the schema's own types, then what
+         * each holds.
+         *
+         * @return non-empty-list<Collision>
+         */
+        public function collisions(): array {}
+
+        /** Its kind, `collided`: the same in every language. */
+        public function kind(): string {}
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with its message as the detail.
+         */
+        public function explain(Code $code): Problem {}
+    }
+
+    /**
      * Writes the types of a JSON Schema in one language, a file for each type, as a client reads and
      * writes the JSON the schema checks: serde's structs and enums in Rust, interfaces in TypeScript,
      * final readonly classes with phpstan's types in PHP, and dataclasses in Python. A field that may
@@ -306,12 +357,20 @@ namespace Lunarlight\Codegen {
         public function namespace(string $namespace): self {}
 
         /**
+         * This generator, numbering a name its language writes as it writes another, rather than
+         * refusing the schema: the first number from 2 that frees it. Which of two has the number can
+         * change as the schema gains a third, so this is for a schema a caller reads and cannot change.
+         */
+        public function numbered(): self {}
+
+        /**
          * The files of the types of the schema `documents` hold, each its name and its text, read from
          * the one `entry` names, or from the first, in the order of their paths. A name PHP keeps as
          * an integer key is read as its digits.
          *
          * @param array<array-key, string> $documents
          * @return list<File>
+         * @throws Collided where two names are written alike and this generator does not number them
          * @throws ValueError where the documents are not a schema, or a text is not UTF-8
          * @throws TypeError where a document's text is no string
          */
@@ -325,6 +384,7 @@ namespace Lunarlight\Codegen {
          * @param array<array-key, string> $documents
          * @param callable(File): ?string $grammar
          * @return list<File>
+         * @throws Collided where two names are written alike and this generator does not number them
          * @throws Unread for the first file `grammar` does not read
          * @throws ValueError where the documents are not a schema, or a text is not UTF-8
          * @throws TypeError where a document's text is no string, `grammar` is no callable, or it
