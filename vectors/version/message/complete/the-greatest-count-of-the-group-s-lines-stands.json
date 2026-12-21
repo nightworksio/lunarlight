@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/complete/the-greatest-count-of-the-group-s-lines-stands",
+  "input": {
+    "message": "Bump the x group\n\nBumps the x group with 2 updates in the / directory: [a](https://x) and [b](https://x).\nBumps the x group with 1 update in the /web directory: [a](https://x).\n\nUpdates `a` from 1.0.0 to 1.1.0\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "1.1.0",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "both",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": false
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/complete/the-title-s-count-stands-over-a-smaller-line-s",
+  "input": {
+    "message": "Bump the x group with 3 updates\n\nBumps the x group with 1 update\n\nUpdates `a` from 1.0.0 to 1.1.0\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 3,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "1.1.0",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "both",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": false
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/single/a-subject-of-one-package-in-a-directory-and-a-group",
+  "input": {
+    "message": "build(deps-dev): Bump wrangler in /deploy/tools in the npm group\n\nBumps the npm group in /deploy/tools with 1 update: [wrangler](https://x).\n\n\nUpdates `wrangler` from 4.169.0 to 4.169.1\n\n---\nupdated-dependencies:\n- dependency-name: wrangler\n  dependency-version: 4.169.1\n  dependency-type: direct:development\n  update-type: version-update:semver-patch\n  dependency-group: npm\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": 1,
+      "updates": [
+        {
+          "package": "wrangler",
+          "from": "4.169.0",
+          "to": "4.169.1",
+          "dependency_type": "direct:development",
+          "update_type": "version-update:semver-patch",
+          "group": "npm",
+          "evidence": "both",
+          "semver_step": "patch"
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

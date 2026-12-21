@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "message/none/one-package-and-another-in-the-block",
+  "input": {
+    "message": "Bump a\n\nUpdates `a` from 1.0.0 to 1.1.0\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n- dependency-name: b\n  dependency-version: 1.1.0\n...\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

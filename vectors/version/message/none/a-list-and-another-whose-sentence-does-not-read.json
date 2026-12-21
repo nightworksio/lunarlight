@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "message/none/a-list-and-another-whose-sentence-does-not-read",
+  "input": {
+    "message": "Bump a and b\n\nUpdates `a` from 1.0.0 to 1.1.0\nUpdates `b` from 1 to 2\nUpdates `c` from x to y\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}
