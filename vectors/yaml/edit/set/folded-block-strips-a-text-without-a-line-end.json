@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-strips-a-text-without-a-line-end",
+  "input": {
+    "text": "title: >\n  one two\n  three\n",
+    "path": [
+      "title"
+    ],
+    "value": "een twee drie"
+  },
+  "expect": {
+    "ok": "title: >-\n  een twee drie\n"
+  }
+}

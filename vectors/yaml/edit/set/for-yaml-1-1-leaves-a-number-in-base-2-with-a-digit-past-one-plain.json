@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/for-yaml-1-1-leaves-a-number-in-base-2-with-a-digit-past-one-plain",
+  "input": {
+    "text": "a: b\n",
+    "path": [
+      "a"
+    ],
+    "value": "0b12",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: 0b12\n"
+  }
+}

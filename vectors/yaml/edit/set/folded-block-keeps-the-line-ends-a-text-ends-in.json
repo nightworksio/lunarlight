@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-keeps-the-line-ends-a-text-ends-in",
+  "input": {
+    "text": "a: >\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "y\n\n\n"
+  },
+  "expect": {
+    "ok": "a: >+\n  y\n\n\nb: 1\n"
+  }
+}

@@ -9,6 +9,6 @@
     "value": "\ty\n"
   },
   "expect": {
-    "ok": "a: |\n  \ty\n"
+    "ok": "a: |2\n  \ty\n"
   }
 }

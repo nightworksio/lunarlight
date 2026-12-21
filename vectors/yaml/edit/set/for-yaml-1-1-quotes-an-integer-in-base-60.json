@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/for-yaml-1-1-quotes-an-integer-in-base-60",
+  "input": {
+    "text": "a: b\n",
+    "path": [
+      "a"
+    ],
+    "value": "1:30",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: '1:30'\n"
+  }
+}

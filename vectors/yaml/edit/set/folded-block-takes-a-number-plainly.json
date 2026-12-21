@@ -1,14 +1,14 @@
 {
   "component": "yaml",
-  "case": "edit/set/folded-block-is-written-over-as-another-value",
+  "case": "edit/set/folded-block-takes-a-number-plainly",
   "input": {
     "text": "a: >\n  x\nb: 1\n",
     "path": [
       "a"
     ],
-    "value": "y"
+    "value": 7
   },
   "expect": {
-    "ok": "a: y\nb: 1\n"
+    "ok": "a: 7\nb: 1\n"
   }
 }

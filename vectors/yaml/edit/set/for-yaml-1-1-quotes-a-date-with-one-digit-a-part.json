@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/for-yaml-1-1-quotes-a-date-with-one-digit-a-part",
+  "input": {
+    "text": "a: b\n",
+    "path": [
+      "a"
+    ],
+    "value": "2001-1-2",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: '2001-1-2'\n"
+  }
+}

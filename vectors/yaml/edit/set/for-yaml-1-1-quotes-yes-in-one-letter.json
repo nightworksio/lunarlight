@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/for-yaml-1-1-quotes-yes-in-one-letter",
+  "input": {
+    "text": "a: b\n",
+    "path": [
+      "a"
+    ],
+    "value": "y",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: 'y'\n"
+  }
+}

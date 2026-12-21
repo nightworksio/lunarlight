@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/for-yaml-1-1-keeps-a-quoted-word-that-says-the-text-as-it-is-written",
+  "input": {
+    "text": "a: \"y\\x65s\"\n",
+    "path": [
+      "a"
+    ],
+    "value": "yes",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: \"y\\x65s\"\n"
+  }
+}

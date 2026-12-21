@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-says-its-indentation-before-a-tab",
+  "input": {
+    "text": "a: >\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "\n\tc\nd"
+  },
+  "expect": {
+    "ok": "a: >2-\n\n  \tc\n  d\nb: 1\n"
+  }
+}

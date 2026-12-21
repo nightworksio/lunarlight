@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-has-an-empty-line-more-between-two-lines",
+  "input": {
+    "text": "a: >\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "c\nd\n\ne\n"
+  },
+  "expect": {
+    "ok": "a: >\n  c\n\n  d\n\n\n  e\nb: 1\n"
+  }
+}

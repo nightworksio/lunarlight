@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-has-the-line-ends-around-a-line-that-starts-with-a-tab-as-they-are",
+  "input": {
+    "text": "a: >\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "c\n\td\n\ne"
+  },
+  "expect": {
+    "ok": "a: >-\n  c\n  \td\n\n  e\nb: 1\n"
+  }
+}

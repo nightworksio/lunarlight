@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/for-yaml-1-1-quotes-a-plain-word-that-is-set-to-itself",
+  "input": {
+    "text": "a: no # x\n",
+    "path": [
+      "a"
+    ],
+    "value": "no",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: 'no' # x\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-that-says-the-text-stays-as-it-is",
+  "input": {
+    "text": "a: >\n  one two\n  three\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "one two three\n"
+  },
+  "expect": {
+    "ok": "a: >\n  one two\n  three\nb: 1\n"
+  }
+}
