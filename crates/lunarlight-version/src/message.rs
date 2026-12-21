@@ -42,11 +42,15 @@
 //!
 //! The subject must be a dependency bot's too, so that a person's commit
 //! that happens to hold a line like these is none: a title [`Bump::read`]
-//! reads, a group's title, or a list of the packages the body names
-//! (`Bump a and b`). Anything else is `None`, never an error. A title
-//! [`Bump::read`] reads is an update of its own, after the text's, unless
-//! the text says the same move: a title's major is not judged by a body's
-//! patch of the same package, nor by another package alone.
+//! reads, a group's title, or the packages the body names and no other
+//! (`Bump a and b`). Anything else is `None`, never an error. One package
+//! alone (`Bump a`), as Dependabot titles a group of one update, says less
+//! of whose subject it is than a list does, so it is read only where the
+//! text and the block both name it.
+//!
+//! A title [`Bump::read`] reads is an update of its own, after the text's,
+//! unless the text says the same move: a title's major is not judged by a
+//! body's patch of the same package, nor by another package alone.
 //!
 //! A message is read only up to [`MOST_MESSAGE_BYTES`], and no more than
 //! [`MOST_UPDATES`] packages are kept.
@@ -65,9 +69,10 @@
 //! a second name in one entry, a name outside every entry or every block
 //! (after a blank, a comment, a tab or a lone `-` ends one early) and
 //! anything past [`MOST_UPDATES`], is counted in [`Bumps::left_out`], and
-//! [`Bumps::complete`] is false where anything is left out or the group's
-//! title declares more updates than there are packages kept, each name
-//! once however it is spelled. A caller that lets through what it judges
+//! [`Bumps::complete`] is false where anything is left out or the title,
+//! or a group's line of the body (`Bumps the x group with 2 updates`),
+//! declares more updates than there are packages kept, each name once
+//! however it is spelled. A caller that lets through what it judges
 //! asks [`Bumps::complete`] first.
 
 use std::collections::BTreeSet;
@@ -176,9 +181,12 @@ impl Update {
 pub struct Bumps {
     /// The group the subject names, `cargo` for `Bump the cargo group …`.
     pub group: Option<String>,
-    /// The number of updates the subject says there are, where it says,
-    /// held to `u32::MAX`: a message cut short, or past [`MOST_UPDATES`],
-    /// holds fewer, which [`Bumps::complete`] tells.
+    /// The number of updates the message says there are, held to
+    /// `u32::MAX`: the greatest of the subject's and of each line of the
+    /// body that counts a group's (`Bumps the x group with 2 updates`), a
+    /// directory at a time where it moves in more than one. `None` where
+    /// neither says. A message cut short, or past [`MOST_UPDATES`], holds
+    /// fewer, which [`Bumps::complete`] tells.
     pub declared: Option<u32>,
     /// The packages, in the order the text names them, then the title's
     /// where the text does not say it, those only the metadata block names,
@@ -220,6 +228,8 @@ struct Body<'m> {
     entries: Vec<Entry>,
     /// The sentences and entries that name a package neither holds.
     left_out: usize,
+    /// The greatest number of updates a group's line says there are.
+    declared: Option<u32>,
 }
 
 /// The bumps of `rest`, the lines after the subject, each once, and the
@@ -230,6 +240,7 @@ fn body_of<'m, I: Iterator<Item = &'m str>>(mut rest: Peekable<I>) -> Body<'m> {
         unread: Vec::new(),
         entries: Vec::new(),
         left_out: 0,
+        declared: None,
     };
     while let Some(line) = rest.next() {
         if line.trim_end() == "---"
@@ -257,7 +268,8 @@ fn body_of<'m, I: Iterator<Item = &'m str>>(mut rest: Peekable<I>) -> Body<'m> {
             // one early (a blank, a comment, a tab, a lone `-`), is a
             // package no entry holds.
             None if names_a_package(line) => body.left_out = body.left_out.saturating_add(1),
-            _ => {}
+            None => body.declared = body.declared.max(declared_by(line)),
+            Some(Said::Read(_)) => {}
         }
     }
     body
@@ -289,7 +301,7 @@ enum Subject {
     Single(Bump),
     /// `Bump the x group …`.
     Group(String, Option<u32>),
-    /// `Bump a, b and c`, the packages the body names.
+    /// `Bump a, b and c`, or `Bump a`, the packages the body names.
     List,
 }
 
@@ -309,8 +321,9 @@ impl Bumps {
             unread,
             mut entries,
             mut left_out,
+            declared: counted,
         } = body_of(lines.peekable());
-        let (subject, group, declared) = match subject_of(subject, &texts, &entries)? {
+        let (subject, group, declared) = match subject_of(subject, &texts, &unread, &entries)? {
             Subject::Single(bump) => (Some(bump), None, None),
             Subject::Group(group, declared) => (None, Some(group), declared),
             Subject::List => (None, None, None),
@@ -362,16 +375,16 @@ impl Bumps {
         // through it could not read.
         (!updates.is_empty()).then_some(Self {
             group,
-            declared,
+            declared: declared.max(counted),
             updates,
             left_out,
         })
     }
 
     /// Whether `updates` holds every package the message names: nothing is
-    /// [`left_out`](Self::left_out), and the group's title declares no more
-    /// updates than there are packages kept. Dependabot counts a group's
-    /// updates by the packages' names, each once however many directories
+    /// [`left_out`](Self::left_out), and the message
+    /// [`declared`](Self::declared) no more updates than there are packages
+    /// kept. Dependabot counts a group's updates by the packages' names, each once however many directories
     /// it moves in, so the count is held to the names, not to `updates`,
     /// where a package in two directories is two: a duplicate cannot stand
     /// in for a package that is missing. A name counts once however it is
@@ -482,7 +495,12 @@ fn merged(bump: Bump, entries: &mut [Entry]) -> Update {
 }
 
 /// What the subject is, where it is a bot's and the body agrees with it.
-fn subject_of(subject: &str, texts: &[Bump], entries: &[Entry]) -> Option<Subject> {
+fn subject_of(
+    subject: &str,
+    texts: &[Bump],
+    unread: &[&str],
+    entries: &[Entry],
+) -> Option<Subject> {
     if let Some(bump) = Bump::read(subject) {
         return Some(Subject::Single(bump));
     }
@@ -496,15 +514,7 @@ fn subject_of(subject: &str, texts: &[Bump], entries: &[Entry]) -> Option<Subjec
         .find(|verb| starts(form, verb))
         .and_then(|verb| form.get(verb.len()..))?;
     if starts(rest, "the ") {
-        let rest = rest.get("the ".len()..)?;
-        let group = rest.get(..find(rest, " group")?)?;
-        if group.is_empty() || group.contains(' ') {
-            return None;
-        }
-        let declared = find(rest, " with ")
-            .and_then(|at| rest.get(at.checked_add(" with ".len())?..))
-            .and_then(|tail| tail.split(' ').next())
-            .and_then(counted);
+        let (group, declared) = group_of(rest.get("the ".len()..)?)?;
         return Some(Subject::Group(group.to_owned(), declared));
     }
     let listed = find(rest, " in ").map_or(Some(rest), |at| rest.get(..at))?;
@@ -513,16 +523,46 @@ fn subject_of(subject: &str, texts: &[Bump], entries: &[Entry]) -> Option<Subjec
         .flat_map(|part| part.split(" and "))
         .map(str::to_owned)
         .collect();
-    let packages = |name: &String| {
-        texts.iter().any(|bump| &bump.package == name)
-            || entries.iter().any(|entry| &entry.name == name)
+    let in_text = |name: &String| texts.iter().any(|bump| &bump.package == name);
+    let in_block = |name: &String| entries.iter().any(|entry| &entry.name == name);
+    let named = match names.as_slice() {
+        [one] => in_text(one) && in_block(one),
+        several => several.iter().all(|name| in_text(name) || in_block(name)),
     };
+    // A sentence that does not read names its package all the same, so one
+    // the subject does not name is another package.
     let everyone = texts
         .iter()
-        .map(|bump| &bump.package)
-        .chain(entries.iter().map(|entry| &entry.name))
-        .all(|package| names.contains(package));
-    (names.len() > 1 && names.iter().all(packages) && everyone).then_some(Subject::List)
+        .map(|bump| bump.package.as_str())
+        .chain(entries.iter().map(|entry| entry.name.as_str()))
+        .chain(unread.iter().copied())
+        .all(|package| names.iter().any(|name| name == package));
+    (named && everyone).then_some(Subject::List)
+}
+
+/// The group `rest` names, what follows `Bump the ` in a subject or
+/// `Bumps the ` in the body, and the number of updates it says the group
+/// holds. `None` where it names no group, or one of two words.
+fn group_of(rest: &str) -> Option<(&str, Option<u32>)> {
+    let group = rest.get(..find(rest, " group")?)?;
+    if group.is_empty() || group.contains(' ') {
+        return None;
+    }
+    let declared = find(rest, " with ")
+        .and_then(|at| rest.get(at.checked_add(" with ".len())?..))
+        .and_then(|tail| tail.split(' ').next())
+        .and_then(counted);
+    Some((group, declared))
+}
+
+/// The number of updates `line` of the body says a group holds, as
+/// `Bumps the x group with 2 updates: …` does, with the packages after it
+/// or the directory between.
+fn declared_by(line: &str) -> Option<u32> {
+    if !starts(line, "bumps the ") {
+        return None;
+    }
+    group_of(line.get("bumps the ".len()..)?)?.1
 }
 
 /// The count a group's title writes, `+` before it or not, held to

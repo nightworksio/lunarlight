@@ -307,14 +307,18 @@ others are in [L1 values](l1.md).
   to b.`) and from the `updated-dependencies:` block Dependabot appends,
   whose `dependency-type`, `update-type` and `dependency-group` it keeps. The
   subject must be a bot's too: a title `Bump::read` reads, a group's title
-  (`Bump the x group … with N updates`, `declared` keeps N) or a list of
-  the packages the body names. Each update says its `Evidence`: the text
-  alone, where the block names no version of it (its other fields kept
-  where it names the package), the block alone (no version it goes from,
-  and none it goes to where the block says none that reads), both, or both
-  with different versions, where the text's stand. `Update::semver_step`
-  reads the block's `update-type` as `Step::Major`, `Minor` or `Patch`.
-  Every block a message holds is read, as the few lines Dependabot writes,
+  (`Bump the x group … with N updates`), or the packages the body names
+  and no other. One alone (`Bump x`, a group of one update) is read only
+  where the text and the block both name it. `declared` keeps the greatest
+  N of the title and of the body's `Bumps the x group with N updates`
+  lines.
+- Each update says its `Evidence`: the text alone, where the block names
+  no version of it (its other fields kept where it names the package), the
+  block alone (no version it goes from, and none it goes to where the
+  block says none that reads), both, or both with different versions,
+  where the text's stand. `Update::semver_step` reads the block's
+  `update-type` as `Step::Major`, `Minor` or `Patch`.
+- Every block a message holds is read, as the few lines Dependabot writes,
   never as YAML. A package name, from a title, the text or the block, is
   one word with no comma. A message past `MOST_MESSAGE_BYTES`, 262144, is
   `None`, as is any that is no bot's or of which nothing is kept; no more
@@ -328,8 +332,8 @@ others are in [L1 values](l1.md).
   is read as entries. `Bumps::left_out` counts what names a package
   `updates` does not hold (no name, one that is no package's, a second
   name in an entry, a name outside every entry or every block, any past
-  `MOST_UPDATES`), and `Bumps::complete` is false where any is or the
-  group's title declares more updates than there are packages kept, each
+  `MOST_UPDATES`), and `Bumps::complete` is false where any is or
+  `declared` is more than there are packages kept, each
   name once as Dependabot counts them, in any case and with `-`, `_` and
   `.` alike, its count held to `u32::MAX`. The TypeScript package carries
   `readBump`, `readBumps`, `bumpsComplete`, `semverStep`, `BumpPattern`

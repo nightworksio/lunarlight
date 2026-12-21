@@ -279,9 +279,71 @@ fn a_list_of_packages_is_a_subject_when_the_body_names_them() {
     // Every package the subject names is one the body names.
     let message = "Bump a, b and c\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n- dependency-name: c\n  dependency-version: 4\n";
     assert!(Bumps::read(message).is_none());
-    // One package is no list.
-    let message = "Bump serde\n\nUpdates `serde` from 1 to 2\n";
+    // A package whose sentence does not read is named all the same.
+    let message = "Bump a and b\n\nUpdates `a` from 1 to 2\nUpdates `b` from 1 to 2\nUpdates `c` from x to y\n";
     assert!(Bumps::read(message).is_none());
+}
+
+/// `Bump actions/setup-node`, as Dependabot titles a group of one update,
+/// is read where the text and the block name that package and no other.
+#[test]
+fn a_subject_of_one_package_is_read_where_the_text_and_the_block_name_it_alone() {
+    let text = "Updates `a` from 1.0.0 to 1.1.0\n";
+    let block = "\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n";
+    let bumps = read(&format!("build(deps): Bump a\n\n{text}{block}...\n"));
+    assert_eq!(packages(&bumps), [("a", Some("1.0.0"), "1.1.0", "both")]);
+    assert!(bumps.complete());
+    let other = "- dependency-name: b\n  dependency-version: 2\n";
+    for body in [
+        text.to_owned(),
+        block.to_owned(),
+        format!("{text}Updates `b` from 1 to 2\n{block}"),
+        format!("{text}Updates `b` from x to y\n{block}"),
+        format!("{text}{block}{other}"),
+        format!("Updates `a` from x to y\n{block}"),
+    ] {
+        let message = format!("Bump a\n\n{body}");
+        assert_eq!(Bumps::read(&message), None, "{body:?}");
+    }
+}
+
+/// The body's own count is held to as the title's is, so that a list cut
+/// short is not taken for the whole of it.
+#[test]
+fn a_group_s_line_of_the_body_declares_its_updates() {
+    let read = |subject: &str, line: &str| {
+        let message = format!(
+            "{subject}\n\n{line}\n\nUpdates `a` from 1 to 2\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n...\n"
+        );
+        let bumps = Bumps::read(&message).unwrap();
+        (bumps.declared, bumps.complete())
+    };
+    let one = "Bumps the x group with 1 update: [a](https://a.example).";
+    let two = "Bumps the x group in /web with 2 updates: [a](https://a.example) and b.";
+    assert_eq!(read("Bump a", one), (Some(1), true));
+    assert_eq!(read("Bump a", two), (Some(2), false));
+    assert_eq!(
+        read("Bump a from 1 to 2 in the x group", two),
+        (Some(2), false)
+    );
+    assert_eq!(read("Bump the x group", two), (Some(2), false));
+    assert_eq!(
+        read("Bump the x group with 3 updates", two),
+        (Some(3), false)
+    );
+    assert_eq!(
+        read("Bump the x group with 1 update", two),
+        (Some(2), false)
+    );
+    assert_eq!(read("Bump a", &format!("{two}\n{one}")), (Some(2), false));
+    for none in [
+        "Bumps the  group with 2 updates",
+        "Bumps the big x group with 2 updates",
+        "The x group with 2 updates",
+        "Bumps the x group",
+    ] {
+        assert_eq!(read("Bump a", none), (None, true), "{none}");
+    }
 }
 
 #[test]
