@@ -978,7 +978,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, contract-clients, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, scripts]
+    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, contract-clients, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, scripts, auth]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
