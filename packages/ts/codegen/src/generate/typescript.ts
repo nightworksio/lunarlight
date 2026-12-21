@@ -19,8 +19,38 @@ export function typescriptFiles(plan: Plan): File[] {
         path: `${item.stem}.ts`,
         text: written(item),
     }));
+    if (plan.items.some(brands)) {
+        files.push({ path: `${UNRECOGNISED_STEM}.ts`, text: brand() });
+    }
     files.push({ path: 'index.ts', text: index(plan) });
     return files;
+}
+
+/** The type of a string a type was not generated with, and the stem of its file. */
+const UNRECOGNISED = '_Unrecognised';
+const UNRECOGNISED_STEM = '_unrecognised';
+
+/** Whether `item` names `_Unrecognised`. */
+function brands({ body, open }: Item): boolean {
+    return body.kind === 'unrecognised' || (body.kind === 'words' && open === true);
+}
+
+/**
+ * The file of `_Unrecognised`: an enum that is declared and never made, as TypeScript takes one to
+ * be a string and no literal. A comparison with a string a type names so leaves it out, which it
+ * does not for a `string`, whatever that is marked with, and the whole union is then not narrowed.
+ */
+function brand(): string {
+    const writer = new Writer('typescript');
+    writer.comment(HEADER);
+    writer.blank();
+    writer.doc('A string a type was not generated with, which no string it names is.');
+    writer.open(`declare enum ${UNRECOGNISED} {`);
+    writer.line(`Value = ${quoted(UNRECOGNISED_STEM)},`);
+    writer.close('}');
+    writer.blank();
+    writer.line(`export type { ${UNRECOGNISED} };`);
+    return writer.text;
 }
 
 /** The module `item` is written in, as an import names it: by the file it is compiled to. */
@@ -34,6 +64,9 @@ function index(plan: Plan): string {
     writer.comment(HEADER);
     const items = [...plan.items].sort((one, other) => byBytes(one.stem, other.stem));
     writer.blank();
+    if (items.some(brands)) {
+        writer.line(`export type { ${UNRECOGNISED} } from "./${UNRECOGNISED_STEM}.js";`);
+    }
     for (const item of items) {
         writer.line(`export type { ${item.name} } from ${moduleOf(item)};`);
     }
@@ -52,10 +85,13 @@ function written(item: Item): string {
     const imported = [...new Set(named.filter((other) => other !== item))].sort((one, other) =>
         byBytes(one.stem, other.stem),
     );
+    if (brands(item)) {
+        writer.line(`import type { ${UNRECOGNISED} } from "./${UNRECOGNISED_STEM}.js";`);
+    }
     for (const other of imported) {
         writer.line(`import type { ${other.name} } from ${moduleOf(other)};`);
     }
-    if (imported.length > 0) {
+    if (imported.length > 0 || brands(item)) {
         writer.blank();
     }
     if (item.doc !== undefined) {
@@ -78,7 +114,10 @@ function written(item: Item): string {
             alias(
                 writer,
                 name,
-                body.variants.map((choice) => choice.item.name),
+                [
+                    ...body.variants.map((choice) => choice.item),
+                    ...(body.other === undefined ? [] : [body.other]),
+                ].map((one) => one.name),
             );
             break;
         case 'untagged':
@@ -89,14 +128,23 @@ function written(item: Item): string {
             );
             break;
         case 'words':
-            alias(
-                writer,
-                name,
-                body.words.map((word) => quoted(word.value)),
-            );
+            alias(writer, name, [
+                ...body.words.map((word) => quoted(word.value)),
+                ...(item.open === true ? [UNRECOGNISED] : []),
+            ]);
             break;
         case 'alias':
             writer.line(`export type ${name} = ${typed(body.type)};`);
+            break;
+        case 'unrecognised':
+            if (body.tag === undefined) {
+                alias(writer, name, [UNRECOGNISED, '{ [key: string]: unknown }']);
+            } else {
+                writer.open(`export interface ${name} {`);
+                writer.line(`${key(body.tag)}: ${UNRECOGNISED};`);
+                writer.line('[key: string]: unknown;');
+                writer.close('}');
+            }
             break;
     }
     return writer.text;

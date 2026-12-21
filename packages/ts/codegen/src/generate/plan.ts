@@ -13,13 +13,16 @@
 //
 // A name is unique among the types, in any case, and so is the file each is written to: one that is
 // taken is a `Collision`, and takes the first number from 2 that makes it free, so the names of the
-// model's own types, taken first, never yield to a name the generator makes. Each language keeps the names of its own
-// files, `mod.rs` in Rust and `index.ts` in TypeScript, from the types; every other name the
-// generator uses for itself starts with `_` before a letter, which no name made from words does. A
-// field is named the same way among its struct's, and in Python it is kept clear of the built-in
-// types the generator writes, which a field of the same name would hide in its class, by the `_` a
-// keyword is. A variant of a Rust enum, named after its type, and the field of the generator's own
-// that holds a struct's other members name nothing of the schema's, and are no collision.
+// model's own types, taken first, never yield to a name the generator makes. Each language keeps
+// the names of its own files, `mod.rs` in Rust and `index.ts` in TypeScript, from the types; every
+// other name the generator uses for itself starts with `_` before a letter, which no name made from
+// words does. A field is named the same way among its struct's, and in Python it is kept clear of
+// the built-in types the generator writes, which a field of the same name would hide in its class,
+// by the `_` a keyword is.
+//
+// What names nothing of the schema's is no collision: a variant of a Rust enum, named after its
+// type, the field of the generator's own that holds a struct's other members, and the type of a
+// value a union was not generated with, which yields to every type.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
 import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarlight-schema';
@@ -28,6 +31,7 @@ import { type Casing, cased } from '../casing.ts';
 import type { Language } from '../escape.ts';
 import { type Place, spelled } from '../reserved.ts';
 import type { Collision } from './collision.ts';
+import { keys, opened } from './open.ts';
 import { type Width, widthOf } from './width.ts';
 
 /** The built-in names a Python dataclass the generator writes refers to. */
@@ -39,6 +43,8 @@ export interface Item {
     readonly stem: string;
     readonly doc: string | undefined;
     readonly body: Body;
+    /** Whether it holds a value the schema does not say, as a generator is asked for open types. */
+    readonly open?: boolean;
 }
 
 /** What a type to write is. */
@@ -52,10 +58,26 @@ export type Body =
           readonly value: string;
           readonly fields: Fields;
       }
-    | { readonly kind: 'tagged'; readonly tag: string; readonly variants: readonly Choice[] }
+    | {
+          readonly kind: 'tagged';
+          readonly tag: string;
+          readonly variants: readonly Choice[];
+          /** The item of a value none of them is, where one is written. */
+          readonly other?: Item;
+      }
     | { readonly kind: 'untagged'; readonly options: readonly Planned[] }
     | { readonly kind: 'words'; readonly words: readonly Word[] }
-    | { readonly kind: 'alias'; readonly type: Planned };
+    | { readonly kind: 'alias'; readonly type: Planned }
+    /**
+     * A value `union` was not generated with: one whose `tag`, where the union is a tagged one, or
+     * whose own key, holds none of `known`.
+     */
+    | {
+          readonly kind: 'unrecognised';
+          readonly union: Item;
+          readonly tag: string | undefined;
+          readonly known: readonly string[];
+      };
 
 /** A variant of a tagged union: its tag's value, its name, and the item of its fields. */
 export interface Choice {
@@ -118,8 +140,11 @@ export class Plan {
         this.collisions = collisions;
     }
 
-    /** The types of `model` to write in `language`, the document's type named `root`. */
-    static of(model: Model, language: Language, root: string): Plan {
+    /**
+     * The types of `model` to write in `language`, the document's type named `root`, each type
+     * `open` where a value it does not say can be told apart.
+     */
+    static of(model: Model, language: Language, root: string, open = false): Plan {
         const planner = new Planner(language);
         const defined = model
             .definitions()
@@ -141,7 +166,26 @@ export class Plan {
                 entry.kind === 'inline' ? entry.shape : { kind: 'alias', type: entry };
             rooted.body = planner.shape(shape, rooted);
         }
+        if (open) {
+            planner.open();
+        }
         return new Plan(planner.items, planner.collisions);
+    }
+}
+
+/** What a union tells its values apart by, the values of its tag or its options' keys. */
+function toldApart(
+    body: Body,
+): { readonly tag: string | undefined; readonly known: readonly string[] } | undefined {
+    switch (body.kind) {
+        case 'tagged':
+            return { tag: body.tag, known: body.variants.map(({ value }) => value) };
+        case 'untagged': {
+            const known = keys(body.options)?.flat();
+            return known === undefined ? undefined : { tag: undefined, known };
+        }
+        default:
+            return undefined;
     }
 }
 
@@ -159,6 +203,9 @@ export function refers(body: Body, into: Item[]): void {
             break;
         case 'tagged':
             into.push(...body.variants.map((choice) => choice.item));
+            if (body.other !== undefined) {
+                into.push(body.other);
+            }
             break;
         case 'untagged':
             for (const option of body.options) {
@@ -168,7 +215,7 @@ export function refers(body: Body, into: Item[]): void {
         case 'alias':
             names(body.type, into);
             break;
-        // Words name no other type.
+        // Words name no other type, and a value no type was generated with is of none.
     }
 }
 
@@ -214,6 +261,7 @@ interface Taken {
     readonly stem: string;
     readonly doc: string | undefined;
     body: Body;
+    open: boolean;
 }
 
 /**
@@ -252,9 +300,43 @@ class Planner {
     take(text: string, doc: string | undefined): Taken {
         const [name, stem] = this.free(text);
         this.#names.set(lower(name), text);
-        const item: Taken = { name, stem, doc, body: { kind: 'alias', type: { kind: 'any' } } };
+        const body: Body = { kind: 'alias', type: { kind: 'any' } };
+        const item: Taken = { name, stem, doc, body, open: false };
         this.items.push(item);
         return item;
+    }
+
+    /**
+     * Opens every item that can be, each union of them with a type of its own for a value it does
+     * not say, but in Rust, whose enum has a variant for one.
+     */
+    open(): void {
+        const open = opened(this.items);
+        // An item is taken for each union opened, after the ones there are now.
+        const before = this.items.slice();
+        for (const item of before) {
+            item.open = open.has(item);
+            const { body } = item;
+            const told = toldApart(body);
+            if (told === undefined || !item.open || this.language === 'rust') {
+                continue;
+            }
+            // The generator names it, so a type of the schema's that has the name is no collision
+            // with it.
+            const found = this.collisions.length;
+            const other = this.take(
+                `${item.name} unrecognised`,
+                `A \`${item.name}\` this type was not generated with, as it came.`,
+            );
+            this.collisions.length = found;
+            if (body.kind === 'tagged') {
+                item.body = { ...body, other };
+            }
+            if (body.kind === 'untagged') {
+                item.body = { ...body, options: [...body.options, { kind: 'item', item: other }] };
+            }
+            other.body = { kind: 'unrecognised', union: item, ...told };
+        }
     }
 
     /**

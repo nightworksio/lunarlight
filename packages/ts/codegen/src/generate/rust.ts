@@ -14,6 +14,7 @@ import { literal } from '../literal.ts';
 import { unreserved } from '../reserved.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
+import { keys } from './open.ts';
 import {
     type Body,
     type Fields,
@@ -42,6 +43,86 @@ const DERIVE_WORDS = [
     '::std::hash::Hash',
     '::serde::Serialize',
     '::serde::Deserialize',
+];
+
+/** What an open closed set of strings derives: a string it was not generated with is no `Copy`. */
+const DERIVE_OPEN_WORDS = DERIVE_WORDS.filter((name) => name !== '::std::marker::Copy');
+
+/**
+ * What an open union derives, whose `Deserialize` is written out: one serde derives tries a variant
+ * of any value after the others, and so says of a known tag's value that nothing takes it, rather
+ * than what is wrong.
+ */
+const DERIVE_OPEN = DERIVE.filter((name) => name !== '::serde::Deserialize');
+
+/** The doc of the variant of an open type that holds any other value. */
+const UNRECOGNISED_DOC = 'A value this type was not generated with, as it came.';
+
+/**
+ * The functions an open union is read with: the name, the doc and the lines of each. A function
+ * shares no namespace with a type's module, and no type is named in lower case, so none is hidden.
+ */
+const OPEN_FUNCTIONS: readonly (readonly [string, string, readonly string[]])[] = [
+    [
+        'tag_of',
+        'The string `value` holds under `tag`, which says which variant it is.',
+        [
+            "fn tag_of<'a, E>(value: &'a ::serde_json::Value, tag: &'static str) -> ::std::result::Result<&'a str, E>",
+            'where',
+            '    E: ::serde::de::Error,',
+            '{',
+            '    match value.get(tag) {',
+            '        ::std::option::Option::Some(::serde_json::Value::String(found)) => ::std::result::Result::Ok(found),',
+            '        ::std::option::Option::Some(_) => ::std::result::Result::Err(E::custom(::std::format_args!("`{tag}` is not a string"))),',
+            '        ::std::option::Option::None => ::std::result::Result::Err(E::missing_field(tag)),',
+            '    }',
+            '}',
+        ],
+    ],
+    [
+        'without_tag',
+        "`value` without the member `tag`, as a variant's fields are written.",
+        [
+            'fn without_tag(mut value: ::serde_json::Value, tag: &str) -> ::serde_json::Value {',
+            '    if let ::std::option::Option::Some(members) = value.as_object_mut() {',
+            '        members.remove(tag);',
+            '    }',
+            '    value',
+            '}',
+        ],
+    ],
+    [
+        'key_of',
+        'What says which variant `value` is: itself where it is a string, or the\n' +
+            'name of its one member.',
+        [
+            'fn key_of<E>(value: &::serde_json::Value) -> ::std::result::Result<&str, E>',
+            'where',
+            '    E: ::serde::de::Error,',
+            '{',
+            '    let key = match value {',
+            '        ::serde_json::Value::String(key) => ::std::option::Option::Some(key),',
+            '        ::serde_json::Value::Object(members) if members.len() == 1 => members.keys().next(),',
+            '        _ => ::std::option::Option::None,',
+            '    };',
+            '    key.map(::std::string::String::as_str)',
+            '        .ok_or_else(|| E::custom("neither a string nor an object of one member"))',
+            '}',
+        ],
+    ],
+    [
+        'read_as',
+        '`value`, read as what its tag or its key says it is.',
+        [
+            'fn read_as<T, E>(value: ::serde_json::Value) -> ::std::result::Result<T, E>',
+            'where',
+            '    T: ::serde::de::DeserializeOwned,',
+            '    E: ::serde::de::Error,',
+            '{',
+            '    ::serde_json::from_value(value).map_err(E::custom)',
+            '}',
+        ],
+    ],
 ];
 
 const OPTIONAL = '#[serde(default, skip_serializing_if = "::std::option::Option::is_none")]';
@@ -89,13 +170,28 @@ function module(plan: Plan, some: boolean): string {
         writer.line(`pub use self::${moduleName(item.stem)}::${item.name};`);
     }
     if (some) {
-        writer.blank();
-        writer.doc(SOME_DOC);
-        for (const line of SOME_FUNCTION) {
-            writer.line(line);
+        functionOf(writer, SOME_DOC, SOME_FUNCTION);
+    }
+    const open = new Set(items.filter((item) => item.open === true).map((item) => item.body.kind));
+    const wanted = new Set([
+        ...(open.has('tagged') ? ['tag_of', 'without_tag', 'read_as'] : []),
+        ...(open.has('untagged') ? ['key_of', 'read_as'] : []),
+    ]);
+    for (const [name, doc, lines] of OPEN_FUNCTIONS) {
+        if (wanted.has(name)) {
+            functionOf(writer, doc, lines);
         }
     }
     return writer.text;
+}
+
+/** Writes a function of `mod.rs`, after a blank line, with its doc. */
+function functionOf(writer: Writer, doc: string, lines: readonly string[]): void {
+    writer.blank();
+    writer.doc(doc);
+    for (const line of lines) {
+        writer.line(line);
+    }
 }
 
 function written(item: Item): [string, boolean] {
@@ -119,11 +215,17 @@ function written(item: Item): [string, boolean] {
             untagged(writer, item, body);
             break;
         case 'words':
-            derive(writer, DERIVE_WORDS);
+            deriveOpen(writer, item, DERIVE_WORDS, DERIVE_OPEN_WORDS);
             writer.open(`pub enum ${item.name} {`);
             for (const word of body.words) {
                 writer.line(`#[serde(rename = ${quoted(word.value)})]`);
                 writer.line(`${word.name},`);
+            }
+            if (item.open === true) {
+                writer.doc(UNRECOGNISED_DOC);
+                writer.line('#[serde(untagged)]');
+                const other = unrecognised(body.words.map((word) => word.name));
+                writer.line(`${other}(::std::string::String),`);
             }
             writer.close('}');
             break;
@@ -145,7 +247,7 @@ function written(item: Item): [string, boolean] {
  * names, each variant holding the struct of its value.
  */
 function tagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'tagged' }>): void {
-    derive(writer, DERIVE);
+    deriveOpen(writer, item, DERIVE, DERIVE_OPEN);
     writer.line(`#[serde(tag = ${quoted(body.tag)})]`);
     writer.open(`pub enum ${item.name} {`);
     for (const choice of body.variants) {
@@ -155,7 +257,22 @@ function tagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'tagged'
         writer.line(`#[serde(rename = ${quoted(choice.value)})]`);
         writer.line(`${choice.name}(${reference(choice.item, item)}),`);
     }
+    if (item.open !== true) {
+        writer.close('}');
+        return;
+    }
+    const other = unrecognised(body.variants.map((choice) => choice.name));
+    writer.doc(UNRECOGNISED_DOC);
+    writer.line('#[serde(untagged)]');
+    writer.line(`${other}(::serde_json::Value),`);
     writer.close('}');
+    const tag = quoted(body.tag);
+    reading(writer, item.name, {
+        asked: `tag_of::<D::Error>(&value, ${tag})`,
+        held: `super::without_tag(value, ${tag})`,
+        variants: body.variants.map((choice) => [quoted(choice.value), choice.name]),
+        other,
+    });
 }
 
 /**
@@ -163,22 +280,38 @@ function tagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'tagged'
  * for its type, and `null` a variant that holds nothing.
  */
 function untagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'untagged' }>): void {
-    derive(writer, DERIVE);
+    deriveOpen(writer, item, DERIVE, DERIVE_OPEN);
     writer.line('#[serde(untagged)]');
     writer.open(`pub enum ${item.name} {`);
     const called = new Members('rust');
+    const variants: string[] = [];
     for (const option of body.options) {
         const { name } = called.takeCased(variant(option), 'pascal', 'type');
         writer.line(option.kind === 'null' ? `${name},` : `${name}(${typed(option, item)}),`);
+        variants.push(name);
     }
+    const every = item.open === true ? keys(body.options) : undefined;
+    if (every === undefined) {
+        writer.close('}');
+        return;
+    }
+    const other = unrecognised(variants);
+    writer.doc(UNRECOGNISED_DOC);
+    writer.line(`${other}(::serde_json::Value),`);
     writer.close('}');
+    reading(writer, item.name, {
+        asked: 'key_of::<D::Error>(&value)',
+        held: 'value',
+        variants: every.map((own, at) => [own.map(quoted).join(' | '), String(variants[at])]),
+        other,
+    });
 }
 
 /** Writes the struct `item` of `held`, and answers whether a field is read with `_some`. */
 function fields(writer: Writer, item: Item, held: Fields): boolean {
     const name = item.name;
     derive(writer, DERIVE);
-    if (held.rest.kind === 'closed') {
+    if (held.rest.kind === 'closed' && item.open !== true) {
         writer.line('#[serde(deny_unknown_fields)]');
     }
     if (held.fields.length === 0 && held.rest.kind !== 'typed') {
@@ -343,7 +476,7 @@ function held(body: Body, into: Item[]): void {
         case 'alias':
             byValue(body.type, into);
             break;
-        // Words hold no other type.
+        // Words hold no other type, and Rust writes a value it does not recognise as a variant.
     }
 }
 
@@ -363,6 +496,67 @@ function byValue(planned: Planned, into: Item[]): void {
             break;
         // Every other type holds no item, or holds it apart from the value, as a list or a map does.
     }
+}
+
+/**
+ * Writes a `derive` of `closed`, or, where the enum `item` is open, of `opened`, and that a match on
+ * it is to expect a variant it has not got: the next client may name what this one does not
+ * recognise.
+ */
+function deriveOpen(
+    writer: Writer,
+    item: Item,
+    closed: readonly string[],
+    opened: readonly string[],
+): void {
+    if (item.open === true) {
+        derive(writer, opened);
+        writer.line('#[non_exhaustive]');
+    } else {
+        derive(writer, closed);
+    }
+}
+
+/** The name of the variant of any other value, free among `names`. */
+function unrecognised(names: readonly string[]): string {
+    const taken = new Members('rust');
+    for (const name of names) {
+        taken.takeCased(name, 'pascal', 'type');
+    }
+    return taken.takeCased('unrecognised', 'pascal', 'type').name;
+}
+
+/** How an enum is read. */
+interface Reading {
+    /** The function of `mod.rs` that says which variant the value is. */
+    readonly asked: string;
+    /** The value as a variant holds it. */
+    readonly held: string;
+    /** Each variant: a pattern of what `asked` says, and its name. */
+    readonly variants: readonly (readonly [string, string])[];
+    /** The variant of what none of them is. */
+    readonly other: string;
+}
+
+/** Writes how the enum `name` is read. */
+function reading(writer: Writer, name: string, { asked, held, variants, other }: Reading): void {
+    writer.blank();
+    writer.open(`impl<'de> ::serde::Deserialize<'de> for ${name} {`);
+    writer.line('fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>');
+    writer.line('where');
+    writer.line("    D: ::serde::Deserializer<'de>,");
+    writer.open('{');
+    writer.line(
+        'let value = <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)?;',
+    );
+    writer.open(`match super::${asked}? {`);
+    for (const [pattern, variant] of variants) {
+        writer.line(`${pattern} => super::read_as(${held}).map(Self::${variant}),`);
+    }
+    writer.line(`_ => ::std::result::Result::Ok(Self::${other}(value)),`);
+    writer.close('}');
+    writer.close('}');
+    writer.close('}');
 }
 
 function derive(writer: Writer, traits: readonly string[]): void {

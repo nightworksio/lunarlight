@@ -90,7 +90,11 @@ function written(item: Item): [string, boolean] {
             unset = classOf(body, item, [shape.member, shape.tag, shape.value], shape.fields);
             break;
         case 'tagged': {
-            const options = shape.variants.map((choice) => choice.item.name);
+            const items = shape.variants.map((choice) => choice.item);
+            if (shape.other !== undefined) {
+                items.push(shape.other);
+            }
+            const options = items.map((one) => one.name);
             body.line(`type ${name} = ${options.join(' | ')}`);
             documented(body, item);
             break;
@@ -103,13 +107,22 @@ function written(item: Item): [string, boolean] {
         }
         case 'words': {
             const values = shape.words.map((word) => quoted(word.value));
-            body.line(`type ${name} = _typing.Literal[${values.join(', ')}]`);
+            const other = item.open === true ? ' | str' : '';
+            body.line(`type ${name} = _typing.Literal[${values.join(', ')}]${other}`);
             documented(body, item);
             break;
         }
         case 'alias':
             body.line(`type ${name} = ${typed(shape.type)}`);
             documented(body, item);
+            break;
+        case 'unrecognised':
+            dataclass = true;
+            body.line('@_dataclasses.dataclass(kw_only=True)');
+            body.open(`class ${name}:`);
+            documented(body, item);
+            body.blank();
+            body.line(unrecognised(shape.tag, shape.known));
             break;
     }
     const text = body.text;
@@ -223,6 +236,14 @@ function fieldLine(field: Member): string {
     }
     const left = `_dataclasses.field(default=_UNSET, metadata=${meta})`;
     return `${field.name}: ${said} | _Unset = ${renamed ? left : '_UNSET'}`;
+}
+
+/** The field of a value whose `tag`, or whose own key where that is not given, is none of `known`. */
+function unrecognised(tag: string | undefined, known: readonly string[]): string {
+    const [other, meta] = tag === undefined ? [' | str', ''] : ['', `, "tag": ${quoted(tag)}`];
+    const values = known.map((value) => quoted(value)).join(', ');
+    const field = `_dataclasses.field(metadata={"known": [${values}]${meta}})`;
+    return `value: dict[str, _typing.Any]${other} = ${field}`;
 }
 
 function metadata(json: string): string {

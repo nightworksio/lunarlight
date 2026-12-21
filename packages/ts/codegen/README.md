@@ -54,6 +54,11 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   `petOwner`) are a `Collided`, thrown with every such two. With
   `{ numbered: true }` the second takes the first number from 2 that frees
   it, for a schema you read and cannot change.
+- With `{ open: true }` the types hold what a later version of the schema may
+  say: a closed set of strings any other string, `_Unrecognised`, and a tagged
+  union a value of any other tag (`ShapeUnrecognised`). A comparison with a
+  string the type names narrows as it does in a closed one. An untagged union
+  is opened only where each option has a key of its own.
 
 ```ts
 import { Schema } from '@nightworksio/lunarlight-schema';

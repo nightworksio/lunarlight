@@ -32,6 +32,18 @@ export interface Options {
      * of two is numbered can change when a third is added.
      */
     readonly numbered?: boolean;
+    /**
+     * Whether the types hold what a later version of the schema may say, for a client of a service
+     * that is released apart from it. A closed set of strings holds any other string:
+     * `_Unrecognised` in TypeScript, which a comparison with one of the set leaves out, a variant
+     * `Unrecognised` in Rust, and `string` or `str` beside it in PHP and Python. A tagged union
+     * holds a value of any other tag, whole, in a type of its own named after it
+     * (`ShapeUnrecognised`), a variant in Rust, and so does an untagged union whose every option
+     * has a key of its own. Any other untagged union is read by the first option that takes a
+     * value, so it is as it is, and so is what its options hold where two of them are one kind of
+     * JSON value.
+     */
+    readonly open?: boolean;
 }
 
 /** A file that a language's grammar did not read back, and what it said of it. */
@@ -64,11 +76,13 @@ export class Generator {
     readonly #root: string;
     readonly #namespace: string;
     readonly #numbered: boolean;
+    readonly #open: boolean;
 
     constructor(language: Language, options: Options = {}) {
         this.language = language;
         this.#root = options.root ?? ROOT;
         this.#numbered = options.numbered ?? false;
+        this.#open = options.open ?? false;
         const segments = (options.namespace ?? '')
             .split('\\')
             .flatMap((segment) => identifier('php', segment, 'pascal', 'type') ?? []);
@@ -81,7 +95,7 @@ export class Generator {
      * @throws Collided where the language writes two names of the model alike, with every such two
      */
     files(model: Model): File[] {
-        const plan = Plan.of(model, this.language, this.#root);
+        const plan = Plan.of(model, this.language, this.#root, this.#open);
         if (!this.#numbered && plan.collisions.length > 0) {
             throw new Collided(plan.collisions);
         }

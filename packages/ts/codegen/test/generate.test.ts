@@ -135,6 +135,77 @@ function written(input: Fields): File[] {
     }
 }
 
+/** What TypeScript says of a program of `texts`, by their names, read under its strictest rules. */
+function diagnosed(texts: Readonly<Record<string, string>>): string[] {
+    const options: ts.CompilerOptions = {
+        strict: true,
+        exactOptionalPropertyTypes: true,
+        erasableSyntaxOnly: true,
+        isolatedModules: true,
+        noEmit: true,
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.NodeNext,
+    };
+    const host = ts.createCompilerHost(options);
+    const held = new Map(Object.entries(texts).map(([name, text]) => [`/types/${name}`, text]));
+    const own = {
+        // The compiler looks in no directory it is not told of.
+        directoryExists: () => true,
+        fileExists: (name: string) => held.has(name) || host.fileExists(name),
+        readFile: (name: string) => held.get(name) ?? host.readFile(name),
+        getSourceFile: (name: string, version: ts.ScriptTarget) => {
+            const text = held.get(name);
+            return text === undefined
+                ? host.getSourceFile(name, version)
+                : ts.createSourceFile(name, text, version);
+        },
+    };
+    const program = ts.createProgram([...held.keys()], options, { ...host, ...own });
+    return ts
+        .getPreEmitDiagnostics(program)
+        .map(({ messageText }) => ts.flattenDiagnosticMessageText(messageText, ' '));
+}
+
+test('a comparison narrows an open type to what it names, or to what it does not', () => {
+    const [vector] = cases().filter(({ path }) => path.endsWith('generate/typescript/open.json'));
+    const types = written(vector?.input ?? {}).map(({ path, text }) => [path, text] as const);
+    const use = `
+import type { Colour, Reach, Shape, ShapeCircle, ShapeGroup, _Unrecognised } from './index.js';
+type Same<A, B> =
+    (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const is = <T extends true>(): T | undefined => undefined;
+export function shape(one: Shape): string {
+    if (one.kind === 'circle') {
+        is<Same<typeof one, ShapeCircle>>();
+        return String(one.radius);
+    }
+    if (one.kind === 'group') {
+        is<Same<typeof one, ShapeGroup>>();
+        return 'group';
+    }
+    const kind: _Unrecognised = one.kind;
+    return kind + String(one['side']);
+}
+export function colour(one: Colour): string {
+    if (one === 'red' || one === 'green') {
+        is<Same<typeof one, 'red' | 'green'>>();
+        return one;
+    }
+    const other: _Unrecognised = one;
+    return other;
+}
+export function reach(one: Reach): boolean {
+    return typeof one === 'string' && one === 'all';
+}
+// @ts-expect-error a string the set does not name is not written by mistake
+export const written: Colour = 'blue';
+// @ts-expect-error nor compared with
+export const compared = (one: Colour): boolean => one === 'blue';
+`;
+    expect(types.length).toBeGreaterThan(10);
+    expect(diagnosed({ ...Object.fromEntries(types), 'use.ts': use })).toEqual([]);
+});
+
 describe.each(['typescript', 'php', 'python'] as const)('every file %s writes', (language) => {
     test('is read back by its grammar', () => {
         const kept = new Generator(language, { namespace: 'acme\\pet store', numbered: true }).kept(

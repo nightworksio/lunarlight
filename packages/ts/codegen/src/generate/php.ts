@@ -11,13 +11,24 @@ import type { Constant } from '@nightworksio/lunarlight-schema';
 import { literal } from '../literal.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
-import { type Fields, type Item, type Member, type Plan, type Planned, whole } from './plan.ts';
+import {
+    type Body,
+    type Fields,
+    type Item,
+    type Member,
+    type Plan,
+    type Planned,
+    whole,
+} from './plan.ts';
 
 const UNSET = '_Unset';
 const UNSET_CASE = '_Unset::Unset';
 
 /** The attribute that holds a property's name in the JSON. */
 const JSON_NAME = '_Json';
+
+/** The attribute that holds what a union tells apart, on the value it was not generated with. */
+const KNOWN = '_Known';
 
 /** Where `_Json` may stand: on a promoted parameter, and so on its property. */
 const JSON_TARGETS = String.raw`#[\Attribute(\Attribute::TARGET_PARAMETER | \Attribute::TARGET_PROPERTY)]`;
@@ -39,7 +50,8 @@ interface Parameter {
 
 /**
  * The files of `plan` in `namespace`: one for each class, enum and interface, `_Unset.php` where a
- * field may be left out, and `_Json.php` where one is named apart from the JSON.
+ * field may be left out, `_Json.php` where one is named apart from the JSON, and `_Known.php` where
+ * a union is open.
  */
 export function phpFiles(plan: Plan, namespace: string): File[] {
     const files: File[] = [];
@@ -66,6 +78,24 @@ export function phpFiles(plan: Plan, namespace: string): File[] {
         writer.close('}');
         writer.close('}');
         files.push({ path: `${JSON_NAME}.php`, text: writer.text });
+    }
+    if (plan.items.some((item) => item.body.kind === 'unrecognised')) {
+        const writer = head(namespace);
+        writer.doc(
+            'What a union tells its values apart by, which this one has none of: `$tag`, or a key of its own.',
+        );
+        writer.line(JSON_TARGETS);
+        writer.line(`final readonly class ${KNOWN}`);
+        writer.open('{');
+        writer.doc('@param list<string> $values');
+        writer.open('public function __construct(');
+        writer.line('public array $values,');
+        writer.line('public ?string $tag = null,');
+        writer.dedent();
+        writer.open(') {');
+        writer.close('}');
+        writer.close('}');
+        files.push({ path: `${KNOWN}.php`, text: writer.text });
     }
     if (unset) {
         const writer = head(namespace);
@@ -124,8 +154,36 @@ function itemOf(namespace: string, item: Item): [string, Wants] | undefined {
             }
             writer.close('}');
             break;
+        case 'unrecognised':
+            unrecognised(writer, item.name, body);
+            break;
     }
     return [writer.text, wants];
+}
+
+/**
+ * Writes the class `name` of a value a union was not generated with: its members, and where the
+ * union has no tag a string too.
+ */
+function unrecognised(
+    writer: Writer,
+    name: string,
+    { union, tag, known }: Extract<Body, { kind: 'unrecognised' }>,
+): void {
+    const [head, kind, said, meta] =
+        tag === undefined
+            ? ['', 'array|string', 'array<string, mixed>|string', '']
+            : [` implements ${union.name}`, 'array', 'array<string, mixed>', `, ${quoted(tag)}`];
+    writer.line(`final readonly class ${name}${head}`);
+    writer.open('{');
+    writer.doc(`@param ${said} $value`);
+    writer.open('public function __construct(');
+    writer.line(`#[${KNOWN}([${known.map((value) => quoted(value)).join(', ')}]${meta})]`);
+    writer.line(`public ${kind} $value,`);
+    writer.dedent();
+    writer.open(') {');
+    writer.close('}');
+    writer.close('}');
 }
 
 function classOf(
@@ -267,7 +325,8 @@ function resolved(
 ): string[] {
     const body = item.body;
     if (body.kind !== 'alias' && body.kind !== 'untagged') {
-        return [item.name];
+        // A backed enum holds its own cases alone, so any other string is beside it.
+        return body.kind === 'words' && item.open === true ? [item.name, 'string'] : [item.name];
     }
     const options = body.kind === 'alias' ? [body.type] : body.options;
     if (seen.includes(item)) {
