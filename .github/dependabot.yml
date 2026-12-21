@@ -8,36 +8,15 @@
 version: 2
 
 updates:
-  - package-ecosystem: cargo
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-    groups:
-      # The parser's crates hand each other their types, so they build only
-      # at one version, and each release of theirs, 0.x, counts as a major.
-      oxc:
-        patterns: ['oxc*']
-        update-types: ['major', 'minor', 'patch']
-      cargo:
-        patterns: ['*']
-        update-types: ['minor', 'patch']
-    commit-message:
-      prefix: build
-      include: scope
-
-  # The workspaces of their own, each with a lockfile no other entry reads:
-  # the fuzz targets, the Fastly adapters and Moth's Fastly host,
-  # ext-lunarlight and lunarlight-native. Each depends on crates of the main
-  # workspace by path, so an update here moves only what its own lockfile
-  # names.
-  # ext-lunarlight's lockfile agrees with the main one on the crates they
-  # share, and `lunarlight-arch` fails an update that parts them.
+  # The main workspace and the workspaces of their own: the fuzz targets, the
+  # Fastly adapters and Moth's Fastly host, ext-lunarlight and
+  # lunarlight-native, each with a lockfile no other reads. They are one
+  # entry because each of its own depends on crates of the main workspace by
+  # path, and so on the versions its manifest asks for: a crate moves in
+  # every workspace that names it in one pull request.
   - package-ecosystem: cargo
     directories:
+      - /
       - /fuzz
       - /standalone/lunarlight-egress-fastly
       - /standalone/lunarlight-moth-fastly
@@ -50,17 +29,45 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    ignore:
+      # tokio 1.55 builds on windows-link and windows-sys 0.101, and mio,
+      # socket2 and parking_lot on 0.2 and 0.61, so a graph with both holds
+      # two versions of each, which deny.toml refuses. It goes when those
+      # three take 0.101; 1.54 has fixes of its own until then.
+      - dependency-name: tokio
+        versions: ['>=1.55.0']
+      # The wasm-bindgen command writes glue for one version of the library,
+      # so .github/tools.json moves with Cargo.lock (test_pins.py holds the
+      # two together), and js-sys, web-sys and the rest ask for that version
+      # exactly. pins.yml names a newer one.
+      - dependency-name: wasm-bindgen*
+      - dependency-name: js-sys
+      - dependency-name: web-sys
     groups:
-      cargo-apart:
+      # The parser's crates hand each other their types, so they build only
+      # at one version, and each release of theirs, 0.x, counts as a major.
+      oxc:
+        patterns: ['oxc*']
+        update-types: ['major', 'minor', 'patch']
+      cargo:
         patterns: ['*']
         update-types: ['minor', 'patch']
+      # A major arrives on its own, in every workspace that names the crate.
+      cargo-major:
+        group-by: dependency-name
+        patterns: ['*']
+        update-types: ['major']
     commit-message:
       prefix: build
       include: scope
 
-  # The tools the extension's PHP tests are run, analysed and formatted with.
+  # The tools the extension's PHP tests are run, analysed and formatted with,
+  # and those of the kit's PHP project, which test_kit_projects.py holds to
+  # the same PHPUnit.
   - package-ecosystem: composer
-    directory: /bindings/php/tests
+    directories:
+      - /bindings/php/tests
+      - /examples/ci/php
     schedule:
       interval: weekly
       day: monday
@@ -133,9 +140,13 @@ updates:
       include: scope
 
   # The TypeScript packages and the tools they are checked with. pnpm holds
-  # back a release for the same seven days (pnpm-workspace.yaml).
+  # back a release for the same seven days (pnpm-workspace.yaml). The kit's
+  # TypeScript project is on the same tools, which test_kit_projects.py holds
+  # it to.
   - package-ecosystem: npm
-    directory: /packages/ts
+    directories:
+      - /packages/ts
+      - /examples/ci/ts
     schedule:
       interval: weekly
       day: monday
@@ -151,6 +162,10 @@ updates:
       include: scope
 
   # Miniflare, which the workerd job installs from this directory's lockfile.
+  # Miniflare 5 takes its options in another shape, which every script that
+  # starts it writes, so it is taken by hand. GitHub also refuses a pull
+  # request of Dependabot's that changes a file under .github for any
+  # ecosystem but github-actions, and the job of one fails.
   - package-ecosystem: npm
     directory: /.github/workerd
     schedule:
@@ -158,6 +173,9 @@ updates:
       day: monday
     cooldown:
       default-days: 7
+    ignore:
+      - dependency-name: miniflare
+        update-types: ['version-update:semver-major']
     commit-message:
       prefix: build
       include: scope
