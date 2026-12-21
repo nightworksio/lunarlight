@@ -232,6 +232,10 @@ final class HttpFieldsAnswersTest extends TestCase
         self::assertSame([-12.375, -12_375], [$decimal->value(), $decimal->thousandths()]);
         self::assertSame([42, null], [$integer->value(), $integer->thousandths()]);
         self::assertNull(Structured::item('?1')->bare->thousandths());
+        self::assertSame(
+            [['kind' => 'decimal'], ['kind' => 'integer']],
+            [$decimal->__debugInfo(), $integer->__debugInfo()],
+        );
     }
 
     public function testAStructuredFieldNotReadSaysTheByteWhereReadingStopped(): void
