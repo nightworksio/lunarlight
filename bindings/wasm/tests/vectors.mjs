@@ -3,9 +3,12 @@
 // that the suite conforms where every build passed. What vectors.sh says goes
 // to stderr, which the test shows where it failed.
 //
-// Then what no vector asks of the build with webhook-id-token: the names of
-// the vendors, which are the TypeScript package's, and a claim of an ID token
-// it checked, which is the token's own.
+// Then what no vector asks of a build: of the one with webhook-id-token, the
+// names of the vendors, which are the TypeScript package's, and what an ID
+// token it checked says, which is the token's own, and that a store that
+// forgets it is answered; of the one with redact, the engines it names and
+// each spelling of a value, which are the TypeScript package's; and of the
+// one with webhook-sign, the headers a signed vector expects.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -24,13 +27,18 @@ if (failed.length === 0) {
   process.exitCode = 1;
 }
 
-/** What the build with webhook-id-token answers that no vector asks, a line for each that is wrong. */
-async function unvectored() {
-  const failures = [];
-  // build.sh writes it below the target directory, read from the repository's root.
-  const built = join(resolve(root, process.env.CARGO_TARGET_DIR ?? "target"), "wasm-bindgen", "webhook-id-token");
+/** The glue of the build with `features`, which build.sh writes below the target directory. */
+async function loaded(features) {
+  const built = join(resolve(root, process.env.CARGO_TARGET_DIR ?? "target"), "wasm-bindgen", features);
   const glue = await import(pathToFileURL(join(built, "engines.js")).href);
   glue.initSync({ module: readFileSync(join(built, "engines_bg.wasm")) });
+  return glue;
+}
+
+/** What the builds answer that no vector asks, a line for each that is wrong. */
+async function unvectored() {
+  const failures = [];
+  const glue = await loaded("webhook-id-token");
 
   const catalogue = await import(pathToFileURL(join(root, "packages/ts/webhook/dist/catalogue.js")).href);
   const inOrder = (names) => JSON.stringify([...names].sort((one, other) => one.localeCompare(other)));
@@ -47,5 +55,33 @@ async function unvectored() {
   const checked = glue.checkIdToken(request, [token]);
   const claim = checked.claim("sub");
   if (claim !== payload.sub) failures.push(`the token's sub is ${JSON.stringify(claim)}, not ${payload.sub}`);
+  const said = checked.said();
+  const { issuer, subject, proven } = JSON.parse(said);
+  if (issuer !== payload.iss || subject !== payload.sub || proven?.id !== vector.expect.ok.id) {
+    failures.push(`the token says ${said}`);
+  }
+  // A store forgets a delivery with no answer of its own, and the release is done.
+  const forgotten = await glue.release(checked.verified(), { release: () => Promise.resolve(undefined) }).then(
+    () => "",
+    (error) => String(error),
+  );
+  if (forgotten !== "") failures.push(`a release a store answered was refused: ${forgotten}`);
+
+  const redacting = await loaded("redact");
+  const version = /^version = "([^"]+)"/m.exec(readFileSync(join(root, "Cargo.toml"), "utf8"))?.[1];
+  const versions = redacting.versions();
+  if (versions !== JSON.stringify({ redact: version })) failures.push(`the build with redact names ${versions}`);
+  const redact = await import(pathToFileURL(join(root, "packages/ts/redact/dist/index.js")).href);
+  for (const spelling of redact.SPELLINGS) {
+    const spelled = redacting.spelled(spelling, "a b/c");
+    const expected = redact.spelled("a b/c", spelling);
+    if (spelled !== expected) failures.push(`"a b/c" spelled ${spelling} is ${spelled}, not ${expected}`);
+  }
+
+  const signing = await loaded("webhook-sign");
+  const signed = JSON.parse(readFileSync(join(root, "vectors/webhook/sign/accepted.json"), "utf8"));
+  const { key, body, ...asked } = signed.input.sign;
+  const headers = signing.sign(JSON.stringify({ ...asked, key: { secret: 0 } }), new TextEncoder().encode(body), [key.secret]);
+  if (headers !== JSON.stringify(signed.expect.ok)) failures.push(`a vector is signed with ${headers}`);
   return failures;
 }
