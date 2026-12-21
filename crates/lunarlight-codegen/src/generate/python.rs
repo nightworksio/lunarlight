@@ -262,7 +262,7 @@ fn ty(planned: &Planned) -> String {
         Planned::Any => "_typing.Any".to_owned(),
         Planned::Null => "None".to_owned(),
         Planned::Boolean => "bool".to_owned(),
-        Planned::Integer => "int".to_owned(),
+        Planned::Integer(_) => "int".to_owned(),
         Planned::Number => "float".to_owned(),
         Planned::String => "str".to_owned(),
         Planned::Constants(values) => constants(values),

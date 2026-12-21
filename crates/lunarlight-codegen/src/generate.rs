@@ -15,6 +15,7 @@ mod rust;
 #[cfg(test)]
 mod tests;
 mod typescript;
+mod width;
 
 use plan::Plan;
 
@@ -40,8 +41,10 @@ pub(crate) const NAMESPACE: &str = "Types";
 ///   skipped where it is `None`; one that may be null is an `Option` that
 ///   must be there; one that may be either is an `Option` of an `Option`,
 ///   `None` where it is left out and `Some(None)` where it is null. A
-///   struct with `additionalProperties: false` refuses a member it does
-///   not name. Every path the generator writes is whole (`::std::…`,
+///   whole number is as wide as its `format` says, `u32` for `uint32`,
+///   and an `i64` where it says nothing of a width. A struct with
+///   `additionalProperties: false` refuses a member it does not name.
+///   Every path the generator writes is whole (`::std::…`,
 ///   `::serde::…`, `self::…`), so that no type of the model hides one, and
 ///   an example in a description is fenced as `text`, which rustdoc does
 ///   not run.

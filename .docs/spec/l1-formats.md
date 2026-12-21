@@ -407,6 +407,10 @@ others are in [L1 values](l1.md).
   never ambiguous beside it. A description is prose: an example fenced with
   no language, or as Rust, is fenced as `text`, and an indented block is
   fenced as `text`, so rustdoc never runs it as a test.
+- In Rust a whole number is as wide as its `format` says, `int8` to `int64`
+  and `uint8` to `uint64`, a machine's own `uint` in 64 bits, and `i64`
+  where it says nothing of a width. The other languages have one type of a
+  whole number, whatever its `format`.
 - TypeScript writes an interface for each object, a field that may be left
   out with `?` and one that may be null as `T | null`, quoted where its name
   is no identifier; a union of literals or of types for the rest, and an

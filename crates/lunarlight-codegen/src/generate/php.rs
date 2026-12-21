@@ -257,7 +257,7 @@ impl Php<'_> {
             Planned::Any => vec!["mixed".to_owned()],
             Planned::Null => vec!["null".to_owned()],
             Planned::Boolean => vec!["bool".to_owned()],
-            Planned::Integer => vec!["int".to_owned()],
+            Planned::Integer(_) => vec!["int".to_owned()],
             Planned::Number => vec!["float".to_owned()],
             Planned::String => vec!["string".to_owned()],
             Planned::Constants(values) => values.iter().map(kind).map(str::to_owned).collect(),
@@ -299,7 +299,7 @@ impl Php<'_> {
             Planned::Any
             | Planned::Null
             | Planned::Boolean
-            | Planned::Integer
+            | Planned::Integer(_)
             | Planned::Number
             | Planned::String => self.native(planned, seen),
         }

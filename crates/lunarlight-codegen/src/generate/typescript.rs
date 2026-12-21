@@ -193,7 +193,7 @@ fn ty(planned: &Planned) -> String {
         Planned::Any => "unknown".to_owned(),
         Planned::Null => "null".to_owned(),
         Planned::Boolean => "boolean".to_owned(),
-        Planned::Integer | Planned::Number => "number".to_owned(),
+        Planned::Integer(_) | Planned::Number => "number".to_owned(),
         Planned::String => "string".to_owned(),
         Planned::Constants(values) => {
             let values: Vec<String> = values.iter().map(constant).collect();

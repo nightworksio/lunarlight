@@ -27,6 +27,7 @@ use std::collections::BTreeMap;
 
 use lunarlight_schema::{Constant, Definition, Model, Rest, Shape, Struct, Type};
 
+use super::width::Width;
 use crate::casing::Casing;
 use crate::language::Language;
 use crate::reserved::Place;
@@ -128,7 +129,7 @@ pub(super) enum Planned {
     Any,
     Null,
     Boolean,
-    Integer,
+    Integer(Width),
     Number,
     String,
     /// One of these values, which no type of its own holds.
@@ -181,7 +182,7 @@ impl Planned {
             Self::Any
             | Self::Null
             | Self::Boolean
-            | Self::Integer
+            | Self::Integer(_)
             | Self::Number
             | Self::String
             | Self::Constants(_) => {}
@@ -468,8 +469,9 @@ impl Planner {
             Type::Any => Planned::Any,
             Type::Null => Planned::Null,
             Type::Boolean => Planned::Boolean,
-            // A format is a check of a value, and the type is the same.
-            Type::Integer(_) => Planned::Integer,
+            Type::Integer(format) => Planned::Integer(Width::of(format.as_deref())),
+            // Any other format is a check of a value, and the type is the
+            // same.
             Type::Number(_) => Planned::Number,
             Type::String(_) => Planned::String,
             Type::Enum(values) => self.constants(values, base),

@@ -478,7 +478,10 @@ fn typescript_writes_an_alias_that_names_itself_bare_as_unknown() {
             ),
             planned(
                 "C",
-                plan::Body::Untagged(vec![named(1, "B"), plan::Planned::Integer]),
+                plan::Body::Untagged(vec![
+                    named(1, "B"),
+                    plan::Planned::Integer(width::Width::of(None)),
+                ]),
             ),
             planned("D", plan::Body::Alias(named(4, "E"))),
             planned("E", plan::Body::Untagged(wide(5, "F"))),
