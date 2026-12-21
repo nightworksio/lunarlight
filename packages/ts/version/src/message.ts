@@ -349,15 +349,15 @@ function namedBy(line: string, goesOn: boolean): readonly string[] {
     } else if (!starts(line, 'updates `')) {
         return [];
     }
-    const [, name, move] = line.split(' ');
-    return name !== undefined && (move === 'from' || move === 'to')
-        ? [name.split('`').find((part) => part !== '') ?? name]
+    const words = line.split(' ');
+    return words[2] === 'from' || words[2] === 'to'
+        ? words.slice(1, 2).map((name) => name.split('`').find((part) => part !== '') ?? name)
         : [];
 }
 
 /** The greater of two counts, of which either may be none. */
 function greatest(one: number | undefined, two: number | undefined): number | undefined {
-    return one === undefined || (two !== undefined && two > one) ? two : one;
+    return one === undefined ? two : Math.max(one, two ?? one);
 }
 
 /**
