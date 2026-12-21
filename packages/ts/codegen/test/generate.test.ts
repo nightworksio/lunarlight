@@ -5,6 +5,7 @@ import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
 
 import type { Fields } from '../../tools/vectors.ts';
+import { kinds } from '../src/generate/open.ts';
 import { type Body, type Item, Plan, type Planned } from '../src/generate/plan.ts';
 import { prose } from '../src/generate/rust.ts';
 import { typescriptFiles } from '../src/generate/typescript.ts';
@@ -289,6 +290,21 @@ test('a type named as a reserved word is kept clear of it', () => {
     expect(find(php, 'List_.php')).toContain('final readonly class List_\n');
     expect(find(php, 'List_.php')).toContain('        public int|_Unset $unset = _Unset::Unset,\n');
     expect(php.map((file) => file.path)).not.toContain('Unset_.php');
+});
+
+test('each kind of JSON value a type may be is a bit of its own, and null is none', () => {
+    const each: [Planned, number][] = [
+        [{ kind: 'null' }, 0],
+        [{ kind: 'boolean' }, 1],
+        [{ kind: 'number' }, 2],
+        [{ kind: 'string' }, 4],
+        [{ kind: 'list', item: { kind: 'any' } }, 8],
+        [{ kind: 'map', value: { kind: 'any' } }, 16],
+        [{ kind: 'any' }, 31],
+    ];
+    for (const [planned, bits] of each) {
+        expect(kinds(planned), planned.kind).toBe(bits);
+    }
 });
 
 test('a type written in place is named by where it is', () => {

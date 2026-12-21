@@ -59,12 +59,12 @@ const DERIVE_OPEN = DERIVE.filter((name) => name !== '::serde::Deserialize');
 const UNRECOGNISED_DOC = 'A value this type was not generated with, as it came.';
 
 /**
- * The functions an open union is read with: the name, the doc and the lines of each. A function
- * shares no namespace with a type's module, and no type is named in lower case, so none is hidden.
+ * The functions an open union is read with: the doc and the lines of each, and the kinds of union
+ * that read with it. A function shares no namespace with a type's module, and no type is named in
+ * lower case, so none is hidden.
  */
-const OPEN_FUNCTIONS: readonly (readonly [string, string, readonly string[]])[] = [
+const OPEN_FUNCTIONS: readonly (readonly [string, readonly string[], readonly Body['kind'][]])[] = [
     [
-        'tag_of',
         'The string `value` holds under `tag`, which says which variant it is.',
         [
             "fn tag_of<'a, E>(value: &'a ::serde_json::Value, tag: &'static str) -> ::std::result::Result<&'a str, E>",
@@ -78,9 +78,9 @@ const OPEN_FUNCTIONS: readonly (readonly [string, string, readonly string[]])[] 
             '    }',
             '}',
         ],
+        ['tagged'],
     ],
     [
-        'without_tag',
         "`value` without the member `tag`, as a variant's fields are written.",
         [
             'fn without_tag(mut value: ::serde_json::Value, tag: &str) -> ::serde_json::Value {',
@@ -90,9 +90,9 @@ const OPEN_FUNCTIONS: readonly (readonly [string, string, readonly string[]])[] 
             '    value',
             '}',
         ],
+        ['tagged'],
     ],
     [
-        'key_of',
         'What says which variant `value` is: itself where it is a string, or the\n' +
             'name of its one member.',
         [
@@ -109,9 +109,9 @@ const OPEN_FUNCTIONS: readonly (readonly [string, string, readonly string[]])[] 
             '        .ok_or_else(|| E::custom("neither a string nor an object of one member"))',
             '}',
         ],
+        ['untagged'],
     ],
     [
-        'read_as',
         '`value`, read as what its tag or its key says it is.',
         [
             'fn read_as<T, E>(value: ::serde_json::Value) -> ::std::result::Result<T, E>',
@@ -122,6 +122,7 @@ const OPEN_FUNCTIONS: readonly (readonly [string, string, readonly string[]])[] 
             '    ::serde_json::from_value(value).map_err(E::custom)',
             '}',
         ],
+        ['tagged', 'untagged'],
     ],
 ];
 
@@ -173,12 +174,8 @@ function module(plan: Plan, some: boolean): string {
         functionOf(writer, SOME_DOC, SOME_FUNCTION);
     }
     const open = new Set(items.filter((item) => item.open === true).map((item) => item.body.kind));
-    const wanted = new Set([
-        ...(open.has('tagged') ? ['tag_of', 'without_tag', 'read_as'] : []),
-        ...(open.has('untagged') ? ['key_of', 'read_as'] : []),
-    ]);
-    for (const [name, doc, lines] of OPEN_FUNCTIONS) {
-        if (wanted.has(name)) {
+    for (const [doc, lines, by] of OPEN_FUNCTIONS) {
+        if (by.some((kind) => open.has(kind))) {
             functionOf(writer, doc, lines);
         }
     }

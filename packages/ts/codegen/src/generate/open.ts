@@ -48,19 +48,13 @@ function closedBy(options: readonly Planned[], closed: Set<Item>): void {
     }
 }
 
-/** Whether `item` says which value it holds, so that any other is told apart. */
+/**
+ * Whether `item` says which value it holds, so that any other is told apart: an untagged union only
+ * where its options are told apart by their keys. An alias is opened as what it names is, and
+ * nothing reads it of the alias itself.
+ */
 function opens({ body }: Item): boolean {
-    switch (body.kind) {
-        case 'struct':
-        case 'variant':
-        case 'tagged':
-        case 'words':
-            return true;
-        case 'untagged':
-            return keys(body.options) !== undefined;
-        default:
-            return false;
-    }
+    return body.kind !== 'untagged' || keys(body.options) !== undefined;
 }
 
 /** Adds `items` and every item they reach to `closed`. */
@@ -131,7 +125,7 @@ const EVERY = 31;
  * whichever option it is read as. A model holds no union that is one of its own options, so every
  * chain of them ends too.
  */
-function kinds(planned: Planned): number {
+export function kinds(planned: Planned): number {
     switch (planned.kind) {
         case 'any':
         case 'constants':

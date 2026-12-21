@@ -144,7 +144,7 @@ export class Plan {
      * The types of `model` to write in `language`, the document's type named `root`, each type
      * `open` where a value it does not say can be told apart.
      */
-    static of(model: Model, language: Language, root: string, open = false): Plan {
+    static of(model: Model, language: Language, root: string, open: boolean): Plan {
         const planner = new Planner(language);
         const defined = model
             .definitions()
@@ -312,15 +312,15 @@ class Planner {
      */
     open(): void {
         const open = opened(this.items);
-        // An item is taken for each union opened, after the ones there are now.
-        const before = this.items.slice();
-        for (const item of before) {
+        const unions = this.items.flatMap((item) => {
             item.open = open.has(item);
+            const told = toldApart(item.body);
+            return told === undefined || !item.open || this.language === 'rust'
+                ? []
+                : [{ item, told }];
+        });
+        for (const { item, told } of unions) {
             const { body } = item;
-            const told = toldApart(body);
-            if (told === undefined || !item.open || this.language === 'rust') {
-                continue;
-            }
             // The generator names it, so a type of the schema's that has the name is no collision
             // with it.
             const found = this.collisions.length;
