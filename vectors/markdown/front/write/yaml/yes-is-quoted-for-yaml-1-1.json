@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/yes-is-quoted-for-yaml-1-1",
+  "input": {
+    "text": "---\ntitle: Hello\ndate: x\n---\nText\n",
+    "path": [
+      "title"
+    ],
+    "value": "yes",
+    "yaml_quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "---\ntitle: 'yes'\ndate: x\n---\nText\n"
+  }
+}

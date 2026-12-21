@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/a-date-stays-plain-for-the-core-schema",
+  "input": {
+    "text": "---\ntitle: Hello\ndate: x\n---\nText\n",
+    "path": [
+      "date"
+    ],
+    "value": "2001-12-14",
+    "yaml_quoting": "core"
+  },
+  "expect": {
+    "ok": "---\ntitle: Hello\ndate: 2001-12-14\n---\nText\n"
+  }
+}
