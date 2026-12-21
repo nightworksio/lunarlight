@@ -125,7 +125,9 @@ describe('a relying party handed a module', () => {
         expect(await useWasm(module)).toBe(true);
         const party = RelyingParty.of(PARTY);
         const never = new Date(Number.NaN);
-        expect(() => party.beginAuthentication(never)).toThrow(RangeError);
+        expect(() => party.beginAuthentication(never)).toThrow(
+            new RangeError('Invalid Date is no moment a timestamp holds'),
+        );
         const ceremony = party.beginAuthentication(NOW).ceremony();
         const response = new AuthenticationResponse(
             Uint8Array.of(1),
@@ -186,6 +188,41 @@ describe('a relying party handed a module', () => {
             WebAuthnError,
         );
         expect(module.asked).toHaveLength(0);
+    });
+
+    test('hands over what the browser said of the passkey, and nothing where it said nothing', async () => {
+        const module = fake();
+        expect(await useWasm(module)).toBe(true);
+        for (const [path, extensions] of [
+            [
+                'registration/real/py_webauthn/android-key-pixel-8a.json',
+                { credProps: { rk: false } },
+            ],
+            ['registration/real/py_webauthn/tpm-ecc.json', {}],
+        ] as const) {
+            const { configuration, ceremony, response, now } = registration(path);
+            await RelyingParty.fromJson(configuration)
+                .register(ceremony, response, now)
+                .catch(() => undefined);
+            const { response: handed } = module.asked.at(-1) as { response: string };
+            const said = JSON.parse(handed) as { clientExtensionResults: unknown };
+            expect(said.clientExtensionResults).toEqual(extensions);
+        }
+        expect(module.asked).toHaveLength(2);
+    });
+
+    test('is not handed a module without any one of the functions it asks for', async () => {
+        for (const name of [
+            'webauthnBeginRegistration',
+            'webauthnBeginAuthentication',
+            'webauthnFinishRegistration',
+            'webauthnFinishAuthentication',
+        ]) {
+            expect(await useWasm({ ...fake(), [name]: undefined })).toBe(false);
+            expect(whyNot()).toBe(
+                `the module exports no ${name}: it is not started, or was built without webauthn`,
+            );
+        }
     });
 
     test('is not handed a module of another version, and says why', async () => {
