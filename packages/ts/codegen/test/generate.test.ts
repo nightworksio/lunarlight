@@ -308,7 +308,7 @@ test('typescript writes an alias that names itself bare as unknown', () => {
     const [a, b, c, d] = [item('A'), item('B'), item('C'), item('D')];
     a.body = { kind: 'alias', type: { kind: 'nullable', inner: named(a) } };
     b.body = { kind: 'untagged', options: [named(c), { kind: 'string' }] };
-    c.body = { kind: 'untagged', options: [named(b), { kind: 'integer' }] };
+    c.body = { kind: 'untagged', options: [named(b), { kind: 'integer', width: 'i64' }] };
     // An alias of a type that names itself, which reaches no further than that type.
     d.body = { kind: 'alias', type: named(b) };
     const typescript = typescriptFiles(new Plan([a, b, c, d]));

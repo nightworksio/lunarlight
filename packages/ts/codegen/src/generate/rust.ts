@@ -242,7 +242,7 @@ function typed(planned: Planned, owner: Item | undefined): string {
         case 'boolean':
             return 'bool';
         case 'integer':
-            return 'i64';
+            return planned.width;
         case 'number':
             return 'f64';
         case 'string':

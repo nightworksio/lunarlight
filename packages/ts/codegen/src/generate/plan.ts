@@ -25,6 +25,7 @@ import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarli
 import { type Casing, cased } from '../casing.ts';
 import type { Language } from '../escape.ts';
 import { type Place, spelled } from '../reserved.ts';
+import { type Width, widthOf } from './width.ts';
 
 /** The built-in names a Python dataclass the generator writes refers to. */
 const PYTHON_BUILT_INS = ['bool', 'dict', 'float', 'int', 'list', 'str', 'tuple'];
@@ -92,7 +93,7 @@ export type Planned =
     | { readonly kind: 'any' }
     | { readonly kind: 'null' }
     | { readonly kind: 'boolean' }
-    | { readonly kind: 'integer' }
+    | { readonly kind: 'integer'; readonly width: Width }
     | { readonly kind: 'number' }
     | { readonly kind: 'string' }
     | { readonly kind: 'constants'; readonly values: readonly Constant[] }
@@ -386,9 +387,9 @@ class Planner {
                 return { kind: 'null' };
             case 'boolean':
                 return { kind: 'boolean' };
-            // A format is a check of a value, and the type is the same.
             case 'integer':
-                return { kind: 'integer' };
+                return { kind: 'integer', width: widthOf(type.format) };
+            // Any other format is a check of a value, and the type is the same.
             case 'number':
                 return { kind: 'number' };
             case 'string':
