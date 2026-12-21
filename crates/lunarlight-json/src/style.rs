@@ -9,7 +9,9 @@
 //! written on its own is written in one of two styles: [`Style::compact`],
 //! or [`Style::indented`] over lines.
 
-use crate::document::{Slot, What};
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
 use crate::new::New;
 use crate::{Indent, LineEnd, Options};
 
@@ -83,21 +85,121 @@ impl Marks {
     }
 }
 
+/// One thing a string shows of how its document writes strings, as
+/// [`Marks`] has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Sign {
+    WideRaw,
+    WideEscaped,
+    Raw(u8),
+    Escaped(u8),
+    ShortSlash,
+    Upper,
+    Lower,
+}
+
+impl Marks {
+    /// Each thing they show.
+    fn signs(&self) -> impl Iterator<Item = Sign> {
+        let marks = *self;
+        let one = |shown: bool, sign| shown.then_some(sign);
+        let ascii = |set: u128| (0..=127_u8).filter(move |byte| set & punctuation(*byte) != 0);
+        [
+            one(marks.wide.raw, Sign::WideRaw),
+            one(marks.wide.escaped, Sign::WideEscaped),
+            one(marks.short_slash, Sign::ShortSlash),
+            one(marks.case.upper, Sign::Upper),
+            one(marks.case.lower, Sign::Lower),
+        ]
+        .into_iter()
+        .flatten()
+        .chain(ascii(marks.raw).map(Sign::Raw))
+        .chain(ascii(marks.escaped).map(Sign::Escaped))
+    }
+
+    /// Adds `sign` to what they show.
+    fn show(&mut self, sign: Sign) {
+        match sign {
+            Sign::WideRaw => self.wide.raw = true,
+            Sign::WideEscaped => self.wide.escaped = true,
+            Sign::Raw(byte) => self.raw |= punctuation(byte),
+            Sign::Escaped(byte) => self.escaped |= punctuation(byte),
+            Sign::ShortSlash => self.short_slash = true,
+            Sign::Upper => self.case.upper = true,
+            Sign::Lower => self.case.lower = true,
+        }
+    }
+}
+
+/// What the strings of a text that is edited show, each thing with how many
+/// strings show it, so that what the last of them showed goes with it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct Tally(BTreeMap<Sign, usize>);
+
+impl Tally {
+    /// Counts what one more string shows.
+    pub(crate) fn add(&mut self, marks: &Marks) {
+        for sign in marks.signs() {
+            let count = self.0.entry(sign).or_default();
+            *count = count.saturating_add(1);
+        }
+    }
+
+    /// Counts what one of the strings showed no more.
+    pub(crate) fn remove(&mut self, marks: &Marks) {
+        for sign in marks.signs() {
+            let count = self.0.remove(&sign).unwrap_or_default();
+            if let Some(rest) = count.checked_sub(1).filter(|rest| *rest > 0) {
+                self.0.insert(sign, rest);
+            }
+        }
+    }
+
+    /// What all of the strings show.
+    pub(crate) fn marks(&self) -> Marks {
+        let mut marks = Marks::default();
+        for sign in self.0.keys() {
+            marks.show(*sign);
+        }
+        marks
+    }
+}
+
+/// What a document shows of how it writes what is between its values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct Shown<'t> {
+    /// How its lines end: with `\r\n` where any does.
+    pub(crate) end: Option<LineEnd>,
+    /// The space before the first member or element of the document's own
+    /// value.
+    pub(crate) space: Option<&'t str>,
+    /// What is between the first key and its value, the colon included.
+    pub(crate) colon: Option<&'t str>,
+    /// What follows the first comma between members or elements that has
+    /// no line end after it.
+    pub(crate) comma: Option<&'t str>,
+}
+
 /// How a document writes what is between its values, and its strings.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Style {
-    /// What is before the members of the document's own value: a line's
-    /// end where they are on lines of their own, and nothing where the
-    /// document is one line.
-    pub(crate) lead: String,
-    /// What one object within another adds to that.
-    indent: String,
+///
+/// It borrows the document's spaces and reads a line of one only where it
+/// is asked for: a space may be as long as the text, and most edits write
+/// none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Style<'t> {
+    /// The space before the first member or element of the document's own
+    /// value, if it has one.
+    space: Option<&'t str>,
+    /// How a line ends where the document's own value has no member.
+    end: LineEnd,
+    /// What one object within another is indented with there.
+    indent: Indent,
     /// What is between a key and its value, the colon included.
-    pub(crate) colon: String,
+    pub(crate) colon: &'t str,
     /// What follows the first comma between members or elements on one
     /// line, for an object or array on one line that has no comma of its
     /// own to follow.
-    pub(crate) comma: Option<String>,
+    pub(crate) comma: Option<&'t str>,
     /// Whether a character beyond ASCII is escaped as `\u`, as some
     /// encoders do by default.
     wide: bool,
@@ -110,62 +212,21 @@ pub(crate) struct Style {
     upper: bool,
 }
 
-impl Style {
-    /// The style of a document of `text` read into `nodes`.
+impl<'t> Style<'t> {
+    /// The style of a document that shows `shown` and whose strings show
+    /// `marks`.
     ///
     /// The layout is that of the first member or element of the document's
     /// own value, and the colon that of the first key in the document. A
     /// character is escaped where the document escapes it and never writes
-    /// it as it is.
-    pub(crate) fn of(
-        text: &str,
-        nodes: &[Slot],
-        children: &[usize],
-        marks: &Marks,
-        options: &Options,
-    ) -> Self {
-        let end = if text.contains("\r\n") {
-            "\r\n"
-        } else if text.contains('\n') {
-            "\n"
-        } else {
-            options.line_end.text()
-        };
-        let first = nodes
-            .first()
-            .and_then(|root| match &root.what {
-                What::Object(range) | What::Array(range) => children.get(range.start),
-                _ => None,
-            })
-            .and_then(|first| nodes.get(*first));
-        let (lead, indent) = match first {
-            Some(first) => {
-                let space = line(text.get(first.gap..first.start()).unwrap_or_default());
-                match space.rfind('\n') {
-                    Some(at) => space.split_at(at.saturating_add(1)),
-                    None => ("", space),
-                }
-            }
-            None => (end, ""),
-        };
-        let indent = if first.is_some() {
-            indent.to_owned()
-        } else {
-            options.indent.text()
-        };
-        let colon = nodes.iter().find_map(|node| {
-            let key = node.key.as_ref()?;
-            text.get(key.span.end..node.span.start)
-        });
-        let comma = nodes.iter().find_map(|node| {
-            let space = text.get(node.gap..node.start())?;
-            (node.index > 0 && !space.contains('\n')).then(|| space.to_owned())
-        });
+    /// it as it is. What the document shows nothing of is as `options` say.
+    pub(crate) fn of(shown: Shown<'t>, marks: &Marks, options: &Options) -> Self {
         Self {
-            lead: lead.to_owned(),
-            indent,
-            colon: colon.unwrap_or(": ").to_owned(),
-            comma,
+            space: shown.space,
+            end: shown.end.unwrap_or(options.line_end),
+            indent: options.indent,
+            colon: shown.colon.unwrap_or(": "),
+            comma: shown.comma,
             wide: marks.wide.escaped && !marks.wide.raw,
             escape: marks.escaped & !marks.raw,
             short_slash: marks.short_slash,
@@ -178,16 +239,12 @@ impl Style {
     /// characters with lower-case hex, so that a string is written as
     /// [`quoted`](crate::quoted) writes it.
     pub(crate) fn compact() -> Self {
-        Self {
-            lead: String::new(),
-            indent: String::new(),
-            colon: ":".to_owned(),
-            comma: None,
-            wide: false,
-            escape: 0,
-            short_slash: false,
-            upper: false,
-        }
+        let shown = Shown {
+            space: Some(""),
+            colon: Some(":"),
+            ..Shown::default()
+        };
+        Self::of(shown, &Marks::default(), &Options::new())
     }
 
     /// The style of JSON laid out over lines, as most tools write a file and
@@ -197,30 +254,45 @@ impl Style {
     /// [`lead`](Self::lead) is what is before the members of the value
     /// written.
     pub(crate) fn indented(indent: Indent, line_end: LineEnd) -> Self {
-        Self {
-            lead: line_end.text().to_owned(),
-            indent: indent.text(),
-            colon: ": ".to_owned(),
-            ..Self::compact()
-        }
+        let options = Options::new().indent(indent).line_end(line_end);
+        Self::of(Shown::default(), &Marks::default(), &options)
+    }
+
+    /// What is before the members of the document's own value: a line's
+    /// end where they are on lines of their own, and nothing where the
+    /// document is one line.
+    pub(crate) fn lead(&self) -> &'t str {
+        self.space
+            .map_or(self.end.text(), |space| parts(line(space)).0)
+    }
+
+    /// What one object within another adds to that.
+    fn indent(&self) -> Cow<'t, str> {
+        self.space.map_or_else(
+            || Cow::Owned(self.indent.text()),
+            |space| Cow::Borrowed(parts(line(space)).1),
+        )
     }
 
     /// What is before the members of an object or array added where `lead`
     /// is before its own.
     pub(crate) fn inside(&self, lead: &str) -> String {
         if lead.contains('\n') {
-            lead.to_owned() + &self.indent
+            [lead, &self.indent()].concat()
         } else {
-            self.indent.clone()
+            self.indent().into_owned()
         }
     }
 
     /// What is before the `}` or `]` of such an object or array.
-    pub(crate) fn end<'s>(&'s self, lead: &'s str) -> &'s str {
+    pub(crate) fn end<'l>(&self, lead: &'l str) -> Cow<'l, str>
+    where
+        't: 'l,
+    {
         if lead.contains('\n') {
-            lead
+            Cow::Borrowed(lead)
         } else {
-            &self.indent
+            self.indent()
         }
     }
 
@@ -299,11 +371,11 @@ impl Style {
                 out.push_str(&inside);
                 if let Some(key) = key {
                     out.push_str(&self.quote(key));
-                    out.push_str(&self.colon);
+                    out.push_str(self.colon);
                 }
                 self.start(value, &inside, out, &mut open);
             } else {
-                out.push_str(self.end(&frame.lead));
+                out.push_str(&self.end(&frame.lead));
                 out.push(frame.close);
                 open.pop();
             }
@@ -350,12 +422,12 @@ impl Style {
             out.push('{');
             out.push_str(&inside);
             out.push_str(&self.quote(key));
-            out.push_str(&self.colon);
+            out.push_str(self.colon);
             leads.push(std::mem::replace(&mut lead, inside));
         }
         self.spell(value, &lead, out);
         for lead in leads.iter().rev() {
-            out.push_str(self.end(lead));
+            out.push_str(&self.end(lead));
             out.push('}');
         }
     }
@@ -377,6 +449,12 @@ struct Frame<'n, 'v> {
 enum Rest<'n, 'v> {
     Members(std::slice::Iter<'n, (&'v str, New<'v>)>),
     Items(std::slice::Iter<'n, New<'v>>),
+}
+
+/// `space`, whose only line end is its first, as that line end and what
+/// follows it.
+fn parts(space: &str) -> (&str, &str) {
+    space.split_at(space.rfind('\n').map_or(0, |at| at.saturating_add(1)))
 }
 
 /// The last line's end in `space` and what follows it, or all of `space`

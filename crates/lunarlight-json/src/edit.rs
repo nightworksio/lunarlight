@@ -4,14 +4,18 @@
 //! one's bytes and no others, a member that is added or taken out takes one
 //! comma and the space beside it, and a key that is renamed keeps its
 //! quotes. What is added is written in the document's own style, which
-//! [`Style`](crate::style::Style) reads from it. An edit that would make a
+//! [`Style`] reads from it. An edit that would make a
 //! text the document's limits refuse is refused instead, so every edit
 //! gives a text that reads again.
 
-use crate::document::{Document, Node, Slot, Step, Value};
+use std::borrow::Cow;
+use std::ops::Range;
+
+use crate::document::{Document, EMPTY, KeySlot, Slot, Step, Value, What};
 use crate::new::New;
-use crate::style::{Style, line};
-use crate::{Edits, Error, Kind, Limits, Options, parse};
+use crate::plan::{self, Change, Planned, Sort, Spot, Tree};
+use crate::style::Style;
+use crate::{Edits, Error, Kind, Limits};
 
 impl Document<'_> {
     /// Replaces the value `path` names with `value`, written as this
@@ -27,28 +31,7 @@ impl Document<'_> {
     /// [`Kind::TooLarge`] or [`Kind::TooDeep`] where the text would pass
     /// the document's limits.
     pub fn set(&self, path: &[Step<'_>], value: &New<'_>) -> Result<Edits, Error> {
-        let node = self.resolve(path)?;
-        let at = node.span().start;
-        self.check(value, node.depth(), at)?;
-        if same(node, value) {
-            return Ok(Edits::new());
-        }
-        let mut edits = Edits::new();
-        let span = node.span();
-        if let (Value::String(_), New::String(text)) = (node.value(), value) {
-            let mut inside = String::new();
-            self.style.escape(text, &mut inside);
-            edits.replace(
-                span.start.saturating_add(1)..span.end.saturating_sub(1),
-                inside,
-            );
-        } else {
-            let mut spelled = String::new();
-            self.style
-                .spell(value, &self.lead(node.slot()), &mut spelled);
-            edits.replace(span, spelled);
-        }
-        self.bounded(edits)
+        self.planned(plan::set(self, path, value))
     }
 
     /// Sets the value `path` names, as [`set`](Self::set) does, and adds
@@ -60,38 +43,7 @@ impl Document<'_> {
     /// As [`set`](Self::set). An index that is missing is [`Kind::NoPath`]:
     /// no element is added to an array.
     pub fn put(&self, path: &[Step<'_>], value: &New<'_>) -> Result<Edits, Error> {
-        let mut node = self.root();
-        for (taken, step) in path.iter().enumerate() {
-            match step_into(node, *step) {
-                Ok(next) => node = next,
-                Err(Kind::NoPath) => {
-                    let at = node.span().start;
-                    let Step::Key(key) = step else {
-                        return Err(self.error(Kind::NoPath, at));
-                    };
-                    let rest = path.get(taken.saturating_add(1)..).unwrap_or_default();
-                    let keys: Option<Vec<&str>> = rest
-                        .iter()
-                        .map(|step| match step {
-                            Step::Key(key) => Some(*key),
-                            Step::Index(_) => None,
-                        })
-                        .collect();
-                    let keys = keys.ok_or_else(|| self.error(Kind::NoPath, at))?;
-                    self.check(
-                        value,
-                        node.depth().saturating_add(1).saturating_add(keys.len()),
-                        at,
-                    )?;
-                    let place = ordered(node, key);
-                    return self.add(node, place, key, |style, lead, out| {
-                        style.chain(&keys, value, lead, out);
-                    });
-                }
-                Err(kind) => return Err(self.error(kind, node.span().start)),
-            }
-        }
-        self.set(path, value)
+        self.planned(plan::put(self, path, value))
     }
 
     /// Adds a member of `key` and `value` to the object `path` names, in
@@ -108,8 +60,7 @@ impl Document<'_> {
     /// object, [`Kind::KeyExists`] where the object has the key, and as
     /// [`set`](Self::set) for the value.
     pub fn insert(&self, path: &[Step<'_>], key: &str, value: &New<'_>) -> Result<Edits, Error> {
-        let object = self.object(path, key)?;
-        self.insert_into(object, ordered(object, key), key, value)
+        self.planned(plan::insert(self, path, key, value))
     }
 
     /// Adds a member as [`insert`](Self::insert) does, at `index` among the
@@ -127,11 +78,7 @@ impl Document<'_> {
         key: &str,
         value: &New<'_>,
     ) -> Result<Edits, Error> {
-        let object = self.object(path, key)?;
-        if index > self.children_of(object.slot()).len() {
-            return Err(self.error(Kind::NoPath, object.span().start));
-        }
-        self.insert_into(object, index, key, value)
+        self.planned(plan::insert_at(self, path, index, key, value))
     }
 
     /// Takes out the member or element `path` names, with one comma and the
@@ -144,36 +91,7 @@ impl Document<'_> {
     /// and [`Kind::NoPath`] for the empty path: the document's own value is
     /// no member or element.
     pub fn remove(&self, path: &[Step<'_>]) -> Result<Edits, Error> {
-        let node = self.resolve(path)?;
-        let Some(parent) = node.parent() else {
-            return Err(self.error(Kind::NoPath, node.span().start));
-        };
-        let name = node.key().map(|key| key.name());
-        let slots: Vec<&Slot> = parent.children().map(|child| child.slot()).collect();
-        let removed: Vec<bool> = parent
-            .children()
-            .map(|child| match name {
-                Some(name) => child.key().is_some_and(|key| key.name() == name),
-                None => child.index() == node.index(),
-            })
-            .collect();
-        let open = parent.span().start.saturating_add(1);
-        let mut edits = Edits::new();
-        // A run is of places among the children, each of which has a slot.
-        let ran = runs(&removed).into_iter().filter_map(|(first, last)| {
-            let after = slots.get(last.saturating_add(1));
-            Some((first, slots.get(first)?, slots.get(last)?, after))
-        });
-        for (first, from, to, after) in ran {
-            let range = match (first, after) {
-                (0, None) => open..to.span.end,
-                (0, Some(next)) => from.start()..next.start(),
-                (_, None) => from.gap.saturating_sub(1)..to.span.end,
-                (_, Some(next)) => from.gap.saturating_sub(1)..next.gap.saturating_sub(1),
-            };
-            edits.replace(range, "");
-        }
-        Ok(edits)
+        self.planned(plan::remove(self, path))
     }
 
     /// Gives the member `path` names the key `key`, written as this
@@ -186,260 +104,213 @@ impl Document<'_> {
     /// `key`, and [`Kind::DuplicateKey`] where another has the key it has:
     /// that one's value would be read in its place.
     pub fn rename(&self, path: &[Step<'_>], key: &str) -> Result<Edits, Error> {
-        let node = self.resolve(path)?;
-        let at = node.span().start;
-        let (Some(old), Some(parent)) = (node.key(), node.parent()) else {
-            let kind = if node.parent().is_some() {
-                Kind::Mismatch
-            } else {
-                Kind::NoPath
-            };
-            return Err(self.error(kind, at));
-        };
-        if old.name() == key {
-            return Ok(Edits::new());
-        }
-        // The parent of a member is an object, whose every child has a key.
-        let siblings = parent.children().filter(|sibling| *sibling != node);
-        for other in siblings.filter_map(|sibling| sibling.key()) {
-            if other.name() == key {
-                return Err(self.error(Kind::KeyExists, other.span().start));
-            }
-            if other.name() == old.name() {
-                return Err(self.error(Kind::DuplicateKey, other.span().start));
-            }
-        }
-        let span = old.span();
-        let mut inside = String::new();
-        self.style.escape(key, &mut inside);
+        self.planned(plan::rename(self, path, key))
+    }
+
+    /// The bytes `change` replaces, and with what.
+    fn planned(&self, change: Planned<Self>) -> Result<Edits, Error> {
         let mut edits = Edits::new();
-        edits.replace(
-            span.start.saturating_add(1)..span.end.saturating_sub(1),
-            inside,
-        );
-        self.bounded(edits)
-    }
-
-    /// The value `path` names.
-    fn resolve(&self, path: &[Step<'_>]) -> Result<Node<'_>, Error> {
-        path.iter().try_fold(self.root(), |node, step| {
-            step_into(node, *step).map_err(|kind| self.error(kind, node.span().start))
-        })
-    }
-
-    /// The object `path` names, which has no member of `key`.
-    fn object(&self, path: &[Step<'_>], key: &str) -> Result<Node<'_>, Error> {
-        let node = self.resolve(path)?;
-        let Value::Object(object) = node.value() else {
-            return Err(self.error(Kind::Mismatch, node.span().start));
-        };
-        if let Some(member) = object.get(key) {
-            let at = member
-                .key()
-                .map_or(member.span().start, |key| key.span().start);
-            return Err(self.error(Kind::KeyExists, at));
-        }
-        Ok(node)
-    }
-
-    /// Adds a member of `key` and `value` at `index` of `object`.
-    fn insert_into(
-        &self,
-        object: Node<'_>,
-        index: usize,
-        key: &str,
-        value: &New<'_>,
-    ) -> Result<Edits, Error> {
-        self.check(value, object.depth().saturating_add(1), object.span().start)?;
-        self.add(object, index, key, |style, lead, out| {
-            style.spell(value, lead, out);
-        })
-    }
-
-    /// Adds a member of `key` at `index` of `object`, whose value `write`
-    /// writes where the space before the member is the lead it is given.
-    fn add(
-        &self,
-        object: Node<'_>,
-        index: usize,
-        key: &str,
-        write: impl FnOnce(&Style, &str, &mut String),
-    ) -> Result<Edits, Error> {
-        let style = &self.style;
-        let member = |lead: &str| {
-            let mut member = style.quote(key);
-            member.push_str(&style.colon);
-            write(style, lead, &mut member);
-            member
-        };
-        let slots: Vec<&Slot> = object.children().map(|child| child.slot()).collect();
-        let span = object.span();
-        let mut edits = Edits::new();
-        let (Some(first), Some(last)) = (slots.first(), slots.last()) else {
-            let lead = self.lead(object.slot());
-            let inside = style.inside(&lead);
-            let text = inside.clone() + &member(&inside) + style.end(&lead);
-            edits.replace(
-                span.start.saturating_add(1)..span.end.saturating_sub(1),
-                text,
-            );
-            return self.bounded(edits);
-        };
-        let (after, before) = self.separator(&slots, index);
-        if index >= slots.len() {
-            let text = format!("{after},{before}{}", member(&before));
-            edits.replace(last.span.end..last.span.end, text);
-        } else if index == 0 {
-            let lead = line(self.slice(first.gap..first.start()));
-            let text = format!("{}{after},{before}", member(lead));
-            edits.replace(first.start()..first.start(), text);
-        } else if let Some(next) = slots.get(index) {
-            let text = format!("{before}{}{after},", member(&before));
-            edits.replace(next.gap..next.gap, text);
-        }
-        self.bounded(edits)
-    }
-
-    /// The space after and before the comma nearest `index` among `slots`,
-    /// each from its last line on. Where there is no comma, there is none
-    /// after, and the space before is that after the opening bracket, or,
-    /// where that is on one line, what follows the document's first comma
-    /// on one line.
-    fn separator(&self, slots: &[&Slot], index: usize) -> (String, String) {
-        let at = index.clamp(1, slots.len().saturating_sub(1).max(1));
-        if let (Some(previous), Some(next)) = (slots.get(at.saturating_sub(1)), slots.get(at)) {
-            let after = self.slice(previous.span.end..next.gap.saturating_sub(1));
-            let before = self.slice(next.gap..next.start());
-            (line(after).to_owned(), line(before).to_owned())
-        } else {
-            let before = slots
-                .first()
-                .map(|first| line(self.slice(first.gap..first.start())))
-                .unwrap_or_default();
-            let before = match &self.style.comma {
-                Some(comma) if !before.contains('\n') => comma.clone(),
-                _ => before.to_owned(),
-            };
-            (String::new(), before)
-        }
-    }
-
-    /// What is before the member or element whose value is at `slot`, from
-    /// its last line on. For the document's own value, which has none, the
-    /// document's line end, or nothing where it is one line.
-    fn lead(&self, slot: &Slot) -> String {
-        if slot.parent.is_none() {
-            return self.style.lead.clone();
-        }
-        line(self.slice(slot.gap..slot.start())).to_owned()
-    }
-
-    /// Refuses `value` where it is no JSON, or would nest deeper than the
-    /// limits allow with `around` arrays and objects around it.
-    ///
-    /// A raw value is read as a document of its own, with the room in depth
-    /// its place leaves, and must be one value with nothing around it, not
-    /// even space: what is added is laid out by this document, and a raw
-    /// value's inside is the only layout it keeps.
-    fn check(&self, value: &New<'_>, around: usize, at: usize) -> Result<(), Error> {
-        let measure = value.measure();
-        if !measure.spelled {
-            return Err(self.error(Kind::Spelling, at));
-        }
-        let limit = self.limits.most_depth();
-        if around.saturating_add(measure.depth) > limit {
-            return Err(self.error(Kind::TooDeep { limit }, at));
-        }
-        for (text, depth) in measure.raw {
-            // The check above holds `around + depth` within the limit,
-            // since a raw value is within `depth` of the arrays and objects
-            // the value has.
-            let room = limit.saturating_sub(around.saturating_add(depth));
-            let limits = Limits::default()
-                .bytes(self.limits.most_bytes())
-                .depth(room);
-            let kind = match parse(text, &Options::new().limits(limits)) {
-                Ok(read) if read.root().span() == (0..text.len()) => continue,
-                Ok(_) => Kind::Spelling,
-                Err(error) => match error.reason() {
-                    Kind::TooDeep { .. } => Kind::TooDeep { limit },
-                    Kind::TooLarge { limit } => Kind::TooLarge { limit },
-                    _ => Kind::Spelling,
-                },
-            };
-            return Err(self.error(kind, at));
-        }
-        Ok(())
-    }
-
-    /// `edits`, unless they make the text longer than the limits allow.
-    fn bounded(&self, edits: Edits) -> Result<Edits, Error> {
-        let limit = self.limits.most_bytes();
-        if edits.length_after(self.text.len()) > limit {
-            let at = edits
-                .replacements()
-                .first()
-                .map_or(0, |replacement| replacement.range().start);
-            return Err(self.error(Kind::TooLarge { limit }, at));
+        match change? {
+            Change::None => {}
+            Change::Value { at, mut text } => {
+                edits.replace(self.slot(at).span.clone(), std::mem::take(&mut *text));
+            }
+            Change::String { at, mut text } => {
+                edits.replace(inside(&self.slot(at).span), std::mem::take(&mut *text));
+            }
+            Change::Key { at, mut text, .. } => {
+                let key = self.slot(at).key.as_ref();
+                let span = key.map_or(0..0, |key| inside(&key.span));
+                edits.replace(span, std::mem::take(&mut *text));
+            }
+            Change::Fill {
+                object,
+                gap,
+                member,
+                after,
+            } => {
+                let mut text = gap;
+                member.onto(&mut text);
+                text.push_str(&after);
+                edits.replace(inside(&self.slot(object).span), text);
+            }
+            Change::Insert {
+                object,
+                index,
+                gap,
+                member,
+                after,
+            } => {
+                let mut text = String::new();
+                let children = self.children_of(self.slot(object));
+                let at = if let Some(next) = children.get(index) {
+                    let next = self.slot(*next);
+                    // The first keeps the space before it for the new one.
+                    if index == 0 {
+                        member.onto(&mut text);
+                        text.extend([after.as_str(), ",", gap.as_str()]);
+                        next.start()
+                    } else {
+                        text.push_str(&gap);
+                        member.onto(&mut text);
+                        text.extend([after.as_str(), ","]);
+                        next.gap
+                    }
+                } else {
+                    text.extend([after.as_str(), ",", gap.as_str()]);
+                    member.onto(&mut text);
+                    children.last().map_or(0, |last| self.slot(*last).span.end)
+                };
+                edits.replace(at..at, text);
+            }
+            Change::Remove { holder, children } => self.taken_out(holder, &children, &mut edits),
         }
         Ok(edits)
     }
 
-    fn error(&self, kind: Kind, at: usize) -> Error {
+    /// Takes `removed`, children of the value at `holder` in their order,
+    /// out of the text, each run of them that are next to each other at
+    /// once.
+    fn taken_out(&self, holder: usize, removed: &[usize], edits: &mut Edits) {
+        let holder = self.slot(holder);
+        let children = self.children_of(holder);
+        let beside = |one: &usize, next: &usize| {
+            self.slot(*one).index.saturating_add(1) == self.slot(*next).index
+        };
+        // A run has a first and a last, which may be the same.
+        let runs = removed.chunk_by(beside);
+        for (from, to) in runs.filter_map(|run| Some((*run.first()?, *run.last()?))) {
+            let (from, to) = (self.slot(from), self.slot(to));
+            let next = children.get(to.index.saturating_add(1));
+            let range = match (from.index, next.map(|next| self.slot(*next))) {
+                (0, None) => holder.span.start.saturating_add(1)..to.span.end,
+                (0, Some(next)) => from.start()..next.start(),
+                (_, None) => from.gap.saturating_sub(1)..to.span.end,
+                (_, Some(next)) => from.gap.saturating_sub(1)..next.gap.saturating_sub(1),
+            };
+            edits.replace(range, "");
+        }
+    }
+
+    /// The value at `at` of the list. Every place an edit is planned at is
+    /// one, so the `null` in no bytes stands for none.
+    fn slot(&self, at: usize) -> &Slot {
+        self.nodes.get(at).unwrap_or(&EMPTY)
+    }
+}
+
+/// The bytes of `span` within its first and last: what is between quotes or
+/// brackets.
+fn inside(span: &Range<usize>) -> Range<usize> {
+    span.start.saturating_add(1)..span.end.saturating_sub(1)
+}
+
+/// Each value by its place in the document's list.
+impl Tree for Document<'_> {
+    type At = usize;
+
+    fn root(&self) -> usize {
+        0
+    }
+
+    fn sort(&self, at: usize) -> Sort {
+        match self.slot(at).what {
+            What::Object(_) => Sort::Object,
+            What::Array(_) => Sort::Array,
+            What::String(_) => Sort::String,
+            What::Null | What::Bool(_) | What::Number => Sort::Word,
+        }
+    }
+
+    fn says(&self, at: usize, value: &New<'_>) -> bool {
+        match (self.node(at).map(|node| node.value()), value) {
+            (Some(Value::Null), New::Null) => true,
+            (Some(Value::Bool(old)), New::Bool(new)) => old == *new,
+            (Some(Value::Number(old)), New::Number(new))
+            | (Some(Value::String(old)), New::String(new)) => old == *new,
+            _ => false,
+        }
+    }
+
+    fn width(&self, at: usize) -> usize {
+        self.slot(at).span.len()
+    }
+
+    fn key_width(&self, at: usize) -> usize {
+        self.slot(at).key.as_ref().map_or(0, |key| key.span.len())
+    }
+
+    fn count(&self, at: usize) -> usize {
+        self.children_of(self.slot(at)).len()
+    }
+
+    fn child(&self, at: usize, index: usize) -> Option<usize> {
+        self.children_of(self.slot(at)).get(index).copied()
+    }
+
+    fn members(&self, at: usize, key: &str) -> Cow<'_, [usize]> {
+        let children = self.children_of(self.slot(at)).iter().copied();
+        let has = |child: &usize| self.name(*child) == Some(key);
+        Cow::Owned(children.filter(has).collect())
+    }
+
+    fn ordered(&self, at: usize, key: &str) -> usize {
+        let children = self.children_of(self.slot(at));
+        let keys: Vec<Option<&str>> = children.iter().map(|child| self.name(*child)).collect();
+        if keys.len() > 1 && keys.is_sorted() {
+            // A key the object has is refused before, so the search finds
+            // where it goes.
+            keys.binary_search(&Some(key)).unwrap_or_else(|at| at)
+        } else {
+            keys.len()
+        }
+    }
+
+    fn gap(&self, at: usize) -> &str {
+        let slot = self.slot(at);
+        self.slice(slot.gap..slot.start())
+    }
+
+    fn after(&self, at: usize) -> &str {
+        let slot = self.slot(at);
+        let holder = slot.parent.map_or(&EMPTY, |holder| self.slot(holder));
+        let next = self.children_of(holder).get(slot.index.saturating_add(1));
+        next.map_or("", |next| {
+            self.slice(slot.span.end..self.slot(*next).gap.saturating_sub(1))
+        })
+    }
+
+    fn style(&self) -> Style<'_> {
+        self.style
+    }
+
+    fn size(&self) -> usize {
+        self.text.len()
+    }
+
+    fn limits(&self) -> Limits {
+        self.limits
+    }
+
+    fn refuse(&self, kind: Kind, spot: Spot<usize>) -> Error {
+        let at = match spot {
+            Spot::Gap(at) => self.slot(at).gap,
+            Spot::Start(at) => self.slot(at).start(),
+            Spot::Key(at) => self.slot(at).start().saturating_add(1),
+            Spot::Value(at) => self.slot(at).span.start,
+            Spot::Inside(at) => self.slot(at).span.start.saturating_add(1),
+            Spot::End(at) => self.slot(at).span.end,
+        };
         Error::new(kind, self.text, at)
     }
 }
 
-/// The value one `step` into `node`, or what is wrong with the step.
-fn step_into<'a>(node: Node<'a>, step: Step<'_>) -> Result<Node<'a>, Kind> {
-    match (step, node.value()) {
-        (Step::Key(key), Value::Object(object)) => object.get(key).ok_or(Kind::NoPath),
-        (Step::Index(index), Value::Array(array)) => array.get(index).ok_or(Kind::NoPath),
-        _ => Err(Kind::Mismatch),
+impl Document<'_> {
+    /// What the key of the member at `at` says.
+    fn name(&self, at: usize) -> Option<&str> {
+        let KeySlot { name, .. } = self.slot(at).key.as_ref()?;
+        Some(self.string(*name))
     }
-}
-
-/// Where a member of `key` goes among those of `object`: where it belongs
-/// when there are more than one and their keys are in order, and otherwise
-/// after the last.
-fn ordered(object: Node<'_>, key: &str) -> usize {
-    let keys: Vec<&str> = object.children().map(|child| child.name()).collect();
-    if keys.len() > 1 && keys.is_sorted() {
-        // The key is none of theirs, so a search for it ends where it
-        // belongs among them.
-        match keys.binary_search(&key) {
-            Ok(at) | Err(at) => at,
-        }
-    } else {
-        keys.len()
-    }
-}
-
-/// Whether `node` already says what `value` says.
-fn same(node: Node<'_>, value: &New<'_>) -> bool {
-    match (node.value(), value) {
-        (Value::Null, New::Null) => true,
-        (Value::Bool(old), New::Bool(new)) => old == *new,
-        (Value::Number(old), New::Number(new)) | (Value::String(old), New::String(new)) => {
-            old == *new
-        }
-        _ => false,
-    }
-}
-
-/// Each run of `true` in `marks`, as its first and last index.
-fn runs(marks: &[bool]) -> Vec<(usize, usize)> {
-    let mut runs: Vec<(usize, usize)> = Vec::new();
-    for (index, marked) in marks.iter().enumerate() {
-        if !*marked {
-            continue;
-        }
-        match runs.last_mut() {
-            Some((_, last)) if last.saturating_add(1) == index => *last = index,
-            _ => runs.push((index, index)),
-        }
-    }
-    runs
 }
 
 #[cfg(test)]

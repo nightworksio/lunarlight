@@ -1,11 +1,11 @@
 use super::*;
 use crate::{Indent, LineEnd, parse};
 
-fn style(text: &str) -> Style {
+fn style(text: &str) -> Style<'_> {
     parse(text, &Options::new()).expect("it is JSON").style
 }
 
-fn spelled(style: &Style, value: &New<'_>, lead: &str) -> String {
+fn spelled(style: &Style<'_>, value: &New<'_>, lead: &str) -> String {
     let mut out = String::new();
     style.spell(value, lead, &mut out);
     out
@@ -28,11 +28,7 @@ fn the_layout_is_that_of_the_first_member_of_the_document_s_value() {
     ] {
         let style = style(text);
         assert_eq!(
-            (
-                style.lead.as_str(),
-                style.indent.as_str(),
-                style.colon.as_str()
-            ),
+            (style.lead(), style.indent().as_ref(), style.colon),
             (lead, indent, colon),
             "{text:?}"
         );
@@ -46,15 +42,12 @@ fn the_caller_s_layout_is_for_a_document_that_shows_none() {
         .line_end(LineEnd::CrLf);
     let style = |text| parse(text, &options).expect("it is JSON").style;
     let shown = style("{}");
-    assert_eq!(
-        (shown.lead.as_str(), shown.indent.as_str()),
-        ("\r\n", "    ")
-    );
+    assert_eq!((shown.lead(), shown.indent().as_ref()), ("\r\n", "    "));
     // A line end of the document's own wins.
     let shown = style("{}\n");
-    assert_eq!((shown.lead.as_str(), shown.indent.as_str()), ("\n", "    "));
+    assert_eq!((shown.lead(), shown.indent().as_ref()), ("\n", "    "));
     let shown = style("{\"a\":1}");
-    assert_eq!((shown.lead.as_str(), shown.indent.as_str()), ("", ""));
+    assert_eq!((shown.lead(), shown.indent().as_ref()), ("", ""));
 }
 
 #[test]
@@ -67,7 +60,7 @@ fn the_comma_is_what_follows_the_first_comma_on_one_line() {
         ("{\"a\": [1]}", None),
         ("{\"a\": 1,  \"b\": 2}", Some("  ")),
     ] {
-        assert_eq!(style(text).comma.as_deref(), comma, "{text:?}");
+        assert_eq!(style(text).comma, comma, "{text:?}");
     }
 }
 

@@ -88,19 +88,3 @@ fn a_replacement_shows_its_range_and_length_and_not_its_text() {
     assert_eq!(format!("{edits:?}"), "[1..2 => 6 bytes, 3..3 => 1 byte]");
     assert_eq!(edits.clone(), edits);
 }
-
-#[test]
-fn wiped_edits_hold_no_text_and_keep_their_places() {
-    let mut edits = Edits::new();
-    edits.replace(0..3, "hunter2");
-    edits.replace(4..4, "secret");
-    edits.wipe();
-    let texts: Vec<&str> = edits.replacements().iter().map(Replacement::text).collect();
-    assert_eq!(texts, ["", ""]);
-    let ranges: Vec<Range<usize>> = edits
-        .replacements()
-        .iter()
-        .map(Replacement::range)
-        .collect();
-    assert_eq!(ranges, [0..3, 4..4]);
-}
