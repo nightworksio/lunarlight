@@ -184,19 +184,14 @@ final class CodegenVectorsTest extends VectorsTestCase
         if ($namespace !== null) {
             $generator = $generator->namespace($namespace);
         }
-        $numbered = $input->any('numbered');
-        if (!\is_bool($numbered) && $numbered !== null) {
-            throw new RuntimeException('`numbered` is not a boolean');
-        }
-        if ($numbered === true) {
+        if (self::asked($input, 'numbered')) {
             $generator = $generator->numbered();
         }
-        $open = $input->any('open');
-        if (!\is_bool($open) && $open !== null) {
-            throw new RuntimeException('`open` is not a boolean');
-        }
-        if ($open === true) {
+        if (self::asked($input, 'open')) {
             $generator = $generator->open();
+        }
+        if (self::asked($input, 'shapes')) {
+            $generator = $generator->shapes();
         }
         try {
             $kept = $generator->kept($documents, self::grammar($generator->language), $entry);
@@ -249,5 +244,15 @@ final class CodegenVectorsTest extends VectorsTestCase
 
             return null;
         };
+    }
+
+    /** Whether `input` asks for `name`, which it does not where it leaves it out. */
+    private static function asked(Input $input, string $name): bool
+    {
+        $asked = $input->any($name) ?? false;
+        if (!\is_bool($asked)) {
+            throw new RuntimeException("`{$name}` is not a boolean");
+        }
+        return $asked;
     }
 }

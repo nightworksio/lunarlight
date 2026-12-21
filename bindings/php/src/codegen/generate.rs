@@ -85,6 +85,15 @@ impl Generator {
         }
     }
 
+    /// This generator, writing PHP as phpstan's types of the arrays
+    /// `json_decode` gives, as `lunarlight-codegen`'s `shapes` says it.
+    pub fn shapes(&self) -> Self {
+        Self {
+            language: self.language,
+            generator: self.generator.clone().shapes(),
+        }
+    }
+
     /// The files of the types of the schema `documents` hold, each a name
     /// and its text, read from the one `entry` names, or from the first,
     /// in the order of their paths. A name PHP keeps as an integer key is

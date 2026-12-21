@@ -375,6 +375,18 @@ namespace Lunarlight\Codegen {
         public function open(): self {}
 
         /**
+         * This generator, writing PHP as phpstan's types of the arrays `json_decode` makes of the JSON,
+         * for a client that hands those on and builds no object of them: one file, `Shapes.php`, whose
+         * interface carries a `@phpstan-type` for each type, for a class to take with
+         * `@phpstan-import-type`. An object is `array{…}` by the names the JSON has, without what the
+         * schema allows and does not name, a closed set of strings is a union of them, and a number is
+         * `float|int`. What an open type holds beside what it names is `_Unrecognised`, a string no
+         * value is, and types that name one another in a circle are `mixed` where it closes. The other
+         * languages write what they do without it.
+         */
+        public function shapes(): self {}
+
+        /**
          * The files of the types of the schema `documents` hold, each its name and its text, read from
          * the one `entry` names, or from the first, in the order of their paths. A name PHP keeps as
          * an integer key is read as its digits.

@@ -208,6 +208,12 @@ final class CodegenClassesTest extends TestCase
         $files = $named->files(['' => self::OBJECT]);
         self::assertSame(['Owner.php'], self::paths($files));
         self::assertStringContainsString('namespace Acme\\Pets;', $files[0]->text());
+
+        $shapes = $named->shapes();
+        self::assertNotSame($named, $shapes);
+        $files = $shapes->files(['' => self::OBJECT]);
+        self::assertSame(['Shapes.php'], self::paths($files));
+        self::assertStringContainsString("@phpstan-type Owner array{\n *     a: string,\n * }", $files[0]->text());
     }
 
     public function testAGeneratorReadsFromTheFirstDocumentOrTheOneItIsToldToStartAt(): void
