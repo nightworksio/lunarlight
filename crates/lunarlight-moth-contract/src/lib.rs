@@ -49,9 +49,13 @@
 //! `lunarlight_problem::Problem`.
 //!
 //! Each client refuses an answer that is not of its type, alike but in
-//! one thing: the client in TypeScript reads a number as JavaScript does,
-//! so it cannot tell `1` from `1.0`, and takes an integer to be one no
-//! larger in magnitude than `Number.MAX_SAFE_INTEGER`.
+//! two things:
+//!
+//! - the client in TypeScript reads a number as JavaScript does, so it
+//!   cannot tell `1` from `1.0`, and takes an integer to be one no larger in
+//!   magnitude than `Number.MAX_SAFE_INTEGER`;
+//! - the client in Rust holds an integer in the width its `format` names,
+//!   so it refuses one that does not fit, `-1` where it is a `uint32`.
 //!
 //! Moth is written in Rust alone, so the contract has no twin and no
 //! vectors: its tests are its own, and each client it writes in Rust,
