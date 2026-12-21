@@ -99,6 +99,7 @@ fn headings_stop_at_the_deepest_level_a_target_writes() {
     assert_eq!(body("## two", &backslash()), "## two");
     let none = Profile::new(Escape::Neutral, Links::Spelled).heading(Heading::Hashes(0));
     assert_eq!(body("# flat", &none), "flat");
+    assert_eq!(body("a\n\n# flat", &none), "a\n\nflat");
 }
 
 #[test]

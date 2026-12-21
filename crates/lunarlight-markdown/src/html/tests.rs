@@ -171,6 +171,8 @@ fn scripts_styles_comments_and_unknown_elements_leave_nothing_but_their_text() {
     assert_eq!(md("<img src=x alt=\"a picture\"> <img src=y>"), "a picture");
     assert_eq!(md("<table><tr><td>a</td><td>b</td></tr></table>"), "a b");
     assert_eq!(md("<head><title>t</title></head><p>body</p>"), "body");
+    // What a dropped element holds after an element of its own is dropped.
+    assert_eq!(md("<svg><g>a</g>hidden</svg>shown"), "shown");
 }
 
 #[test]
@@ -186,6 +188,8 @@ fn text_that_would_read_as_markup_is_escaped() {
         "\\- not a list\n\n\\+ nor this\n\n1\\. nor this\n\n12\\) nor this\n\n\\= nor this"
     );
     assert_eq!(md("<p>a - b 1. c</p>"), "a - b 1. c");
+    // A space after an element is no line's start.
+    assert_eq!(md("<p>a <i>b</i> - c</p>"), "a *b* - c");
     assert_eq!(
         md("<p>1234567890. ten digits</p>"),
         "1234567890. ten digits"

@@ -135,6 +135,41 @@ fn a_cut_may_fall_right_after_a_link() {
 }
 
 #[test]
+fn a_cut_may_fall_right_before_a_link() {
+    assert_eq!(
+        cut("ab[cd](https://x.example)", &room(plain(), 22, 22)),
+        ["ab", "cd (https://x.example)"]
+    );
+}
+
+#[test]
+fn an_empty_item_goes_with_the_item_after_it() {
+    assert_eq!(
+        cut("- aaaa\n-\n- bbbb", &room(plain(), 9, 9)),
+        ["- aaaa", "- \n- bbbb"]
+    );
+}
+
+#[test]
+fn inline_code_cut_in_two_is_code_on_both_sides() {
+    assert_eq!(
+        cut("`aaaa bbbb`", &room(backslash(), 8, 8)),
+        ["`aaaa `", "`bbbb`"]
+    );
+}
+
+#[test]
+fn text_after_a_code_block_is_trimmed_where_a_part_ends() {
+    assert_eq!(
+        cut(
+            "```\nc\n```\n\n**aaaa bbbb cccc dddd**",
+            &room(backslash(), 20, 20)
+        ),
+        ["```\nc\n```\n\n**aaaa**", "**bbbb cccc dddd**"]
+    );
+}
+
+#[test]
 fn the_end_of_a_mark_is_no_block_s_end() {
     assert_eq!(
         cut("**aaaa**bbbb cccc", &room(plain(), 8, 8)),
