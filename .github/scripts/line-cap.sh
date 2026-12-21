@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 cap=1000
-over=0
+files=()
 while IFS= read -r -d '' file; do
   case "$file" in
     *.lock | */package-lock.json | package-lock.json | */pnpm-lock.yaml) continue ;;
@@ -27,11 +27,17 @@ while IFS= read -r -d '' file; do
     *) ;;
   esac
   [[ -f "$file" ]] || continue
-  # macOS pads the count with spaces, and the arithmetic drops them.
-  lines=$(($(wc -l < "$file")))
-  if [[ "$lines" -gt "$cap" ]]; then
-    echo "::error file=${file}::${file} has ${lines} lines; the cap is ${cap}"
-    over=1
-  fi
+  # awk reads an argument like `a=b` as an assignment, and a path never so.
+  files+=("./$file")
 done < <(git ls-files -z)
-exit "$over"
+[[ "${#files[@]}" -gt 0 ]] || exit 0
+# One awk counts every file it is handed, since a process for each of some
+# thousands is minutes on a loaded machine. FNR ends at a file's own count.
+printf '%s\0' "${files[@]}" | xargs -0 awk -v cap="$cap" '
+  FNR == cap + 1 { over = 1; long[FILENAME] = 1 }
+  { count[FILENAME] = FNR }
+  END {
+    for (file in long)
+      printf "::error file=%s::%s has %d lines; the cap is %d\n", substr(file, 3), substr(file, 3), count[file], cap
+    exit over
+  }' || exit 1
