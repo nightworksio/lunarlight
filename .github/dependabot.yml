@@ -17,6 +17,11 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # The parser's crates hand each other their types, so they build only
+      # at one version, and each release of theirs, 0.x, counts as a major.
+      oxc:
+        patterns: ['oxc*']
+        update-types: ['major', 'minor', 'patch']
       cargo:
         patterns: ['*']
         update-types: ['minor', 'patch']
