@@ -1,0 +1,244 @@
+{
+  "component": "facts",
+  "case": "blade/comments",
+  "input": {
+    "language": "blade",
+    "source": "<p>{{-- it's {{ a() }} --}}</p>\n<x-field name=\"b\" {{-- the control's :id=\"c()\" > --}} :value=\"d()\" label=\"e {{-- \"f\" --}}\" />\n{{ g() {{-- h() }} --}} }}\n@if (i({{-- it's ) --}}'j{{-- k --}}l'))\n@verbatim{{-- m --}}@endverbatim\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "name",
+              "value": {
+                "at": [
+                  46,
+                  49,
+                  2,
+                  15
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "value",
+              "value": {
+                "at": [
+                  94,
+                  97,
+                  2,
+                  63
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "name": "label",
+              "value": {
+                "at": [
+                  105,
+                  122,
+                  2,
+                  74
+                ],
+                "text": {
+                  "pieces": [
+                    "e "
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            32,
+            125,
+            2,
+            1
+          ],
+          "kind": "element",
+          "name": "x-field"
+        },
+        {
+          "at": [
+            94,
+            97,
+            2,
+            63
+          ],
+          "kind": "function",
+          "name": "d"
+        },
+        {
+          "at": [
+            129,
+            132,
+            3,
+            4
+          ],
+          "kind": "function",
+          "name": "g"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  158,
+                  192,
+                  4,
+                  6
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            153,
+            193,
+            4,
+            1
+          ],
+          "kind": "directive",
+          "name": "if"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  176,
+                  191,
+                  4,
+                  24
+                ],
+                "text": {
+                  "pieces": [
+                    "jl"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            158,
+            192,
+            4,
+            6
+          ],
+          "kind": "function",
+          "name": "i"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            0,
+            3,
+            1,
+            1
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "<p>"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            27,
+            32,
+            1,
+            28
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "</p>\n"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            46,
+            49,
+            2,
+            15
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            105,
+            122,
+            2,
+            74
+          ],
+          "position": {
+            "call": 0,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "e "
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            176,
+            191,
+            4,
+            24
+          ],
+          "position": {
+            "call": 4,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "jl"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            203,
+            214,
+            5,
+            10
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "{{-- m --}}"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}
