@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/complete/a-line-whose-third-word-is-from-names-no-package",
+  "input": {
+    "message": "Bump a from 1 to 2\n\nMoved away from b\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

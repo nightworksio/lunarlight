@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/complete/a-group-with-no-name-in-the-body-declares-its-updates",
+  "input": {
+    "message": "Bump a from 1 to 2\n\nBumps the group with 2 updates\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": 2,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": false
+    }
+  }
+}

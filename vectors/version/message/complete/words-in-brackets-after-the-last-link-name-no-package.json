@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/complete/words-in-brackets-after-the-last-link-name-no-package",
+  "input": {
+    "message": "Bump the x group with 1 update\n\nBumps the x group with 1 update: [a](https://example.com/a) [skip ci].\n\nUpdates `a` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 1,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

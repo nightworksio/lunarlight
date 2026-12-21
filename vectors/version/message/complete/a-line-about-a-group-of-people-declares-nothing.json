@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/complete/a-line-about-a-group-of-people-declares-nothing",
+  "input": {
+    "message": "Bump a from 1 to 2\n\nOur working group with 9 members asked for it\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}
