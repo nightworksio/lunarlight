@@ -379,7 +379,7 @@ oxc_allocator = "=0.162.0"
 oxc_ast = "=0.162.0"
 oxc_ast_visit = "=0.162.0"
 oxc_parser = { version = "=0.162.0", default-features = false }
-oxc_span = "=0.162.0"
+oxc_span = "=0.163.0"
 oxc_str = "=0.162.0"
 # Numbers as they are written, for `lunarlight-messageformat`: plural rules and
 # rounding ask for the digits, and a float has others.
