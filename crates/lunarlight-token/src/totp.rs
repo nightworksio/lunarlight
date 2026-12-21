@@ -201,15 +201,15 @@ impl Totp {
         after: Option<u64>,
     ) -> Option<u64> {
         let now = Self::step_of(clock.now())?;
-        let fits =
-            presented.len() == self.digits && presented.bytes().all(|byte| byte.is_ascii_digit());
         let first = now.saturating_sub(TOTP_WINDOW);
         let last = now.saturating_add(TOTP_WINDOW);
         let mut held = None;
         for step in first..=last {
             let code = self.worked_out(step);
+            // A code is as many ASCII digits as the codes have, and `same`
+            // compares the lengths too, so what is not one is never the same.
             let same = lunarlight_secret::same(code.as_bytes(), presented.as_bytes());
-            if fits && same && after.is_none_or(|after| step > after) {
+            if same && after.is_none_or(|after| step > after) {
                 held = Some(step);
             }
         }
@@ -259,7 +259,8 @@ fn base32(bytes: &[u8]) -> String {
     let mut buffer: u16 = 0;
     let mut bits: u32 = 0;
     for byte in bytes {
-        buffer = buffer.wrapping_shl(8) | u16::from(*byte);
+        // The shift leaves the low bits zero, so the byte is added into them.
+        buffer = buffer.wrapping_shl(8).saturating_add(u16::from(*byte));
         bits = bits.saturating_add(8);
         while bits >= 5 {
             bits = bits.saturating_sub(5);
@@ -301,7 +302,10 @@ fn unbase32(text: &str) -> Option<Vec<u8>> {
     for byte in letters {
         let upper = byte.to_ascii_uppercase();
         let value = ALPHABET.iter().position(|letter| *letter == upper)?;
-        buffer = buffer.wrapping_shl(5) | u16::try_from(value).ok()?;
+        // The shift leaves the low bits zero, so the letter is added into them.
+        buffer = buffer
+            .wrapping_shl(5)
+            .saturating_add(u16::try_from(value).ok()?);
         bits = bits.saturating_add(5);
         if bits >= 8 {
             bits = bits.saturating_sub(8);

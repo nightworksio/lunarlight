@@ -121,6 +121,9 @@ fn a_secret_that_is_not_base32_of_its_bytes_is_refused() {
         "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJ1",
         "GEZDGNBVGY3TQOJQ=GEZDGNBVGY3TQOJQ",
         "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQG",
+        // Five bits past the last byte, each of them zero: a letter no
+        // spelling of the bytes has.
+        "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQA",
         "77777777777777777777777777",
         "GEZDGNBVGY3TQOJQGEZDGNBV",
     ] {
