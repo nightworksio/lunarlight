@@ -1,0 +1,10 @@
+{
+  "component": "token",
+  "case": "totp/base32/a-letter-too-many-of-no-bits",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQA"
+  },
+  "expect": {
+    "error": "bad_secret"
+  }
+}
