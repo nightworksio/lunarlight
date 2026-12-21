@@ -3,7 +3,8 @@
 # says: every mutant, or with a BASE, those of the lines changed since it in
 # what the configuration mutates, as mutants.sh takes the crates' and run.sh
 # the PHP packages'. CI gives a push the last commit where this job passed
-# (green-base.sh), and runs every mutant nightly. Where no line that can be
+# (green-base.sh), and runs every mutant over a week of nights (whole.py).
+# Where no line that can be
 # mutated changed, it says so and passes.
 #
 # Every mutant is more than one job can test, so CI runs it in shards:

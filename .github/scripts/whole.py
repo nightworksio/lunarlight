@@ -1,15 +1,16 @@
 """The night's share of whole.yml: python3 .github/scripts/whole.py <day>
 
-Every mutant of the workspace and of the extension is more jobs than the
-organisation's runners can hold at once and still take the pushes of the
+Every mutant of the workspace, of the extension and of the TypeScript
+packages is more jobs than the organisation's runners can hold at once and still take the pushes of the
 day, so each night of the week takes a seventh of them: the mutant shards
 whose index modulo 7 is the day of the week, Sunday 0 as cron counts.
 Seven nights cover every one exactly once.
 
-It writes `shards`, `total`, `wasm`, `wasm-total`, `extension` and
-`extension-total` to $GITHUB_OUTPUT, or prints them where there is none:
-the shard indices of `--shard <index>/<total>` of the workspace, of the
-glue .cargo/mutants-wasm.toml lists and of the extension."""
+It writes `shards`, `total`, `wasm`, `wasm-total`, `extension`,
+`extension-total`, `ts` and `ts-total` to $GITHUB_OUTPUT, or prints them
+where there is none: the shard indices of `--shard <index>/<total>` of the
+workspace, of the glue .cargo/mutants-wasm.toml lists and of the extension,
+and those ts-mutants.sh takes as SHARD of SHARDS."""
 import json
 import os
 import pathlib
@@ -36,6 +37,9 @@ EXTENSION_SHARDS = 70
 # through its vectors. About a day in all, so a shard a night ends in about
 # three and a half hours, within the six.
 WASM_SHARDS = 7
+# As many as ci.yml's `mutants-shards`, whose costliest one test_ts_shards.py
+# holds to what a shard tests in its time.
+TS_SHARDS = 48
 
 
 def tonight(day: int, jobs: list) -> list:
@@ -49,7 +53,8 @@ def plan(day: int) -> dict[str, object]:
     """The shards of `day`."""
     return {"shards": tonight(day, list(range(SHARDS))), "total": SHARDS,
             "wasm": tonight(day, list(range(WASM_SHARDS))), "wasm-total": WASM_SHARDS,
-            "extension": tonight(day, list(range(EXTENSION_SHARDS))), "extension-total": EXTENSION_SHARDS}
+            "extension": tonight(day, list(range(EXTENSION_SHARDS))), "extension-total": EXTENSION_SHARDS,
+            "ts": tonight(day, list(range(TS_SHARDS))), "ts-total": TS_SHARDS}
 
 
 def main(argv: list[str]) -> int:

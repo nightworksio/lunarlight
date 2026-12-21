@@ -1,14 +1,14 @@
-# Every mutant of the workspace and of ext-lunarlight, a seventh of them
-# each night, so a week covers them all. ci.yml mutates what each pull
-# request and each push brought to the workspace, and php.yml what they
-# brought to the extension; this run takes the rest, which no run of the
+# Every mutant of the workspace, of ext-lunarlight and of the TypeScript
+# packages, a seventh of them each night, so a week covers them all. ci.yml
+# mutates what each pull request and each push brought to the workspace and
+# the packages, and php.yml what they brought to the extension; this run takes the rest, which no run of the
 # gate can test within its time. `just mutants` runs the same.
 #
 # The organisation's plan runs 60 jobs at once across all its repositories.
 # The whole at once, 128 mutant shards of six hours, would hold every one
 # of them for a day and leave no runner to a push. So whole.py deals each
 # night the shards whose index modulo 7 is the day of the week, and
-# max-parallel keeps a night to 35 runners at most.
+# max-parallel keeps a night to 42 runners at most.
 name: whole
 # A night says which day's share it runs, so red.py and the release
 # train hold it to that day: one started by hand names it, and a scheduled
@@ -68,6 +68,8 @@ jobs:
       wasm-total: ${{ steps.plan.outputs.wasm-total }}
       extension: ${{ steps.plan.outputs.extension }}
       extension-total: ${{ steps.plan.outputs.extension-total }}
+      ts: ${{ steps.plan.outputs.ts }}
+      ts-total: ${{ steps.plan.outputs.ts-total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -214,6 +216,32 @@ jobs:
           shard: ${{ matrix.shard }}
           shards: ${{ needs.plan.outputs.extension-total }}
           minutes: 340
+
+  # Every mutant of the TypeScript packages, some 82,600, dealt over the
+  # shards ci.yml's `ts / mutants` cuts a change's into (ts-shards.py), six
+  # or seven a night, each an hour or so and under two. Stryker fails a
+  # shard with a mutant no test kills.
+  ts-whole:
+    name: ts whole ${{ matrix.shard }}
+    needs: plan
+    if: ${{ needs.plan.outputs.ts != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.ts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ needs.plan.outputs.ts-total }}
+        run: .github/scripts/ts-mutants.sh
 
   # What the night proved of the extension, kept for php.yml's pushes as
   # `proven` keeps the workspace's: the next push's ledger drops each of

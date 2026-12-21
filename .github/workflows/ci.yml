@@ -31,9 +31,9 @@ on:
   pull_request:
   push:
     branches: [main]
-  # The nightly run, and a run started by hand, hold the TypeScript mutants
-  # and the benchmarks. Every mutant of the workspace and of the extension
-  # is whole.yml's, a seventh of them each night.
+  # The nightly run, and a run started by hand, hold every suite and the
+  # benchmarks. Every mutant of the workspace, of the extension and of the
+  # TypeScript packages is whole.yml's, a seventh of them each night.
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
@@ -314,8 +314,8 @@ jobs:
   # `just ts` and `just ts workerd` run the same. The mutants tier is
   # Stryker, with the type checker on, over the lines changed since the last
   # commit where `ts / mutants` passed or a pull request's base
-  # (ts-mutants.sh), and on the nightly run and one started by hand over
-  # every package. Every package is some 82,600 mutants, which a runner
+  # (ts-mutants.sh); every package's are whole.yml's, a seventh a night, in
+  # the same shards. Every package is some 82,600 mutants, which a runner
   # tests at 7 to 51 minutes for each 1,000, as slow as the tests that
   # reach them, so they are cut into 48 shards of neighbouring files
   # (ts-shards.py) by what each package was measured to take, about 50
@@ -331,7 +331,7 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      tiers: test mutants
+      tiers: test ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'mutants' || '' }}
       node-directory: packages/ts
       # redact's suite builds the Rust probe it compares the crate with, into
       # the repository's target directory.

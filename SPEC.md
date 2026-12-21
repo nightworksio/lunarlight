@@ -777,8 +777,8 @@ binding, package, vector and tool lives.
   are.
 - Mutation testing: `cargo-mutants` over every crate, the architecture
   tooling included, with no surviving mutant. CI mutates what a pull
-  request changed against its base, and the whole workspace over a week
-  of nightly runs. A push's mutants converge: each push takes its own
+  request changed against its base, and the whole workspace, with every
+  mutant of the TypeScript packages, over a week of nightly runs. A push's mutants converge: each push takes its own
   change and what earlier pushes left unproven, up to what the shards
   test, and a carried mutant keeps the tier red until a run proves it.
   It is the one gate `just ci` leaves out, because it is too heavy to run

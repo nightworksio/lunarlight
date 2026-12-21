@@ -65,6 +65,16 @@ class Nights(unittest.TestCase):
         self.assertEqual(sorted(shards), list(range(whole.WASM_SHARDS)))
         self.assertEqual(whole.plan(4)["wasm-total"], whole.WASM_SHARDS)
 
+    def test_a_week_covers_every_shard_of_the_typescript_packages_exactly_once(self):
+        shards = [shard for day in range(7) for shard in whole.plan(day)["ts"]]
+        self.assertEqual(sorted(shards), list(range(whole.TS_SHARDS)))
+        self.assertEqual(whole.plan(4)["ts-total"], whole.TS_SHARDS)
+        # The shards a change's mutants are cut into, whose cost is measured.
+        ci = (whole.ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertEqual(re.findall(r"(?m)^      mutants-shards: (\d+)$", ci), [str(whole.TS_SHARDS)])
+        self.assertIn("          SHARDS: ${{ needs.plan.outputs.ts-total }}\n        run: .github/scripts/ts-mutants.sh\n",
+                      job("ts-whole"))
+
     def test_a_night_takes_the_indices_of_its_day(self):
         self.assertEqual(whole.plan(0)["shards"][:3], [0, 7, 14])
         self.assertEqual(whole.plan(6)["shards"][:3], [6, 13, 20])
@@ -82,6 +92,7 @@ class Nights(unittest.TestCase):
                 self.assertLessEqual(len(night["shards"]), parallel("mutants-whole"))
                 self.assertLessEqual(len(night["extension"]), parallel("extension-whole"))
                 self.assertLessEqual(len(night["wasm"]), parallel("wasm-whole"))
+                self.assertLessEqual(len(night["ts"]), parallel("ts-whole"))
 
 
 class Shards(unittest.TestCase):
@@ -131,7 +142,7 @@ class Main(unittest.TestCase):
                 code, printed, _ = self.run_main(["whole.py", "2"])
             written = dict(line.split("=", 1) for line in output.read_text().splitlines())
         self.assertEqual(code, 0)
-        self.assertEqual(sorted(written), ["extension", "extension-total", "shards", "total", "wasm", "wasm-total"])
+        self.assertEqual(sorted(written), ["extension", "extension-total", "shards", "total", "ts", "ts-total", "wasm", "wasm-total"])
         self.assertEqual(json.loads(written["wasm"]), [2])
         self.assertEqual(json.loads(written["extension"])[:2], [2, 9])
         self.assertEqual(json.loads(written["shards"])[:2], [2, 9])
