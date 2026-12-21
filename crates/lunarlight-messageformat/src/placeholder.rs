@@ -128,6 +128,9 @@ pub enum Style {
     Printf,
     /// Android's string resources: [`android`].
     Android,
+    /// Android's strings with the resource's own escapes already read:
+    /// [`android_text`].
+    AndroidText,
     /// Apple's `.strings` and `.stringsdict`: [`apple`].
     Apple,
     /// Python's `%` operator: [`python_percent`].
@@ -138,7 +141,7 @@ pub enum Style {
 
 impl Style {
     /// Every syntax.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Icu,
         Self::Mf2,
         Self::Laravel,
@@ -147,6 +150,7 @@ impl Style {
         Self::VueI18n,
         Self::Printf,
         Self::Android,
+        Self::AndroidText,
         Self::Apple,
         Self::PythonPercent,
         Self::PythonBrace,
@@ -164,6 +168,7 @@ impl Style {
             Self::VueI18n => "vue_i18n",
             Self::Printf => "printf",
             Self::Android => "android",
+            Self::AndroidText => "android_text",
             Self::Apple => "apple",
             Self::PythonPercent => "python_percent",
             Self::PythonBrace => "python_brace",
@@ -185,6 +190,7 @@ impl Style {
             Self::VueI18n => vue_i18n(text),
             Self::Printf => printf(text),
             Self::Android => android(text),
+            Self::AndroidText => android_text(text),
             Self::Apple => apple(text),
             Self::PythonPercent => python_percent(text),
             Self::PythonBrace => python_brace(text),
@@ -388,7 +394,9 @@ pub fn printf(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// that is not escaped is a quote and no character, and a run of white
 /// space outside quotes is one space, so that a `%` written as `%`
 /// starts a placeholder as it does on the device. A span holds what the
-/// placeholder is written with, escapes and quotes included.
+/// placeholder is written with, escapes and quotes included. A caller that
+/// has read the escapes asks [`android_text`], since reading them here
+/// would read each backslash twice.
 ///
 /// A placeholder is Java's `%`, an argument's place and `$`, flags of
 /// `-#+ 0,(`, a width, a precision of `.` and digits, and one of
@@ -410,7 +418,38 @@ pub fn printf(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// four hexadecimal digits of a character, and a string with more than one
 /// argument that does not place each.
 pub fn android(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    android::read(text)
+    android::resource(text)
+}
+
+/// The placeholders of an Android string whose resource is already read:
+/// the text `String.format` is given on the device.
+///
+/// The grammar is [`android`]'s, Java's `Formatter` with a place for each of
+/// several arguments, over a text that has no escapes and no quotes of its
+/// own. A `\` and a `"` are themselves, `\u0025` is six characters and no
+/// `%`, and every space of a run stands, so `C:\users %1$s` takes one
+/// argument.
+///
+/// A caller that reads the file itself, or keeps its messages un-escaped,
+/// asks this; the span and the format are the bytes of that text, and not
+/// of the file.
+///
+/// ```
+/// use lunarlight_messageformat::placeholder::{self, PlaceholderKind};
+///
+/// let found = placeholder::android_text(r"C:\users %1$s")?;
+/// assert_eq!(found[0].kind, PlaceholderKind::Positional(1));
+/// assert_eq!(found[0].span, 9..13);
+/// # Ok::<(), placeholder::PlaceholderError>(())
+/// ```
+///
+/// Reference: <https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Formatter.html#syntax>.
+///
+/// # Errors
+///
+/// What [`android`] refuses, but for an escape, of which this text has none.
+pub fn android_text(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    android::compiled(text)
 }
 
 /// The placeholders of an Apple `.strings` or `.stringsdict` message, as

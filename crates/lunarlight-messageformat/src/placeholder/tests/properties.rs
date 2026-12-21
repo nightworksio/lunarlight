@@ -7,7 +7,7 @@ use super::super::*;
 
 /// What a message of each syntax is made of: words, space, characters past
 /// ASCII, what its syntax gives a meaning, and its placeholders.
-const PIECES: [(Style, &[&str]); 11] = [
+const PIECES: [(Style, &[&str]); 12] = [
     (
         Style::Icu,
         &[
@@ -120,6 +120,13 @@ const PIECES: [(Style, &[&str]); 11] = [
         &[
             "word", " ", "%1$s", "%2$d", "%3$,.2f", "%%", "%n", "\\'", "\\\"", "\"", "\\u0025",
             "\\n", "  ", "%4$tY", "é",
+        ],
+    ),
+    (
+        Style::AndroidText,
+        &[
+            "word", " ", "%1$s", "%2$d", "%3$,.2f", "%%", "%n", "\\", "\"", "'", "\\u0025", "\n",
+            "  ", "%4$tY", "é",
         ],
     ),
     (
@@ -294,4 +301,48 @@ fn any_text_is_read_or_refused_at_a_place() {
             }
         }
     }
+}
+
+/// A resource whose escapes a caller has read says the same placeholders in
+/// the text that gives, as [`Style::Android`] says of the resource itself:
+/// only where each is written differs.
+#[test]
+fn android_reads_a_resource_as_the_text_it_makes() {
+    const PIECES: [(&str, &str); 14] = [
+        ("word ", "word "),
+        ("%1$s", "%1$s"),
+        ("%2$,.2f", "%2$,.2f"),
+        ("%d", "%d"),
+        ("%%", "%%"),
+        ("%n", "%n"),
+        ("%", "%"),
+        ("\\\\", "\\"),
+        ("\\\"", "\""),
+        ("\\'", "'"),
+        ("\\n", "\n"),
+        ("\\u0025", "%"),
+        ("\\u0031$", "1$"),
+        ("é", "é"),
+    ];
+    let says = |placeholders: Vec<Placeholder>| -> Vec<_> {
+        placeholders
+            .into_iter()
+            .map(|each| (each.kind, each.conversion))
+            .collect()
+    };
+    let mut seeded = Seeded::new(31);
+    let mut read = 0_usize;
+    for _ in 0..5000 {
+        let (mut resource, mut text) = (String::new(), String::new());
+        for _ in 0..seeded.below(8) {
+            let (escaped, plain) = PIECES[seeded.below(PIECES.len())];
+            resource.push_str(escaped);
+            text.push_str(plain);
+        }
+        let one = android(&resource).map(says).map_err(|error| error.kind());
+        let other = android_text(&text).map(says).map_err(|error| error.kind());
+        read += usize::from(one.as_ref().is_ok_and(|found| !found.is_empty()));
+        assert_eq!(one, other, "{resource:?} as {text:?}");
+    }
+    assert!(read > 500, "only {read} texts had placeholders");
 }

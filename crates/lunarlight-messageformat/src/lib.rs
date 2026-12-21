@@ -21,8 +21,9 @@
 //! - [`placeholder`] reads the placeholders of the other syntaxes catalogs
 //!   write messages in (Laravel, Mustache, i18next, vue-i18n, `printf`,
 //!   Android, Apple and Python's two), each with its bytes, and holds a
-//!   translation's to its source's. It is Rust alone: the PHP extension
-//!   and the TypeScript package do not carry it.
+//!   translation's to its source's. An Android string is read as its
+//!   resource writes it, or as the text its escapes give. It is Rust alone:
+//!   the PHP extension and the TypeScript package do not carry it.
 //!
 //! The PHP extension and the TypeScript package answer the same cases,
 //! in `vectors/messageformat/`.

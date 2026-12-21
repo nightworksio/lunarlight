@@ -1,5 +1,6 @@
 use super::*;
 
+mod android_text;
 mod compare;
 mod properties;
 
@@ -842,6 +843,7 @@ fn a_message_past_the_bounds_is_refused() {
         (Style::VueI18n, "{a}", "@:b"),
         (Style::Printf, "%1$s", "%2$d"),
         (Style::Android, "%1$s", "%2$d"),
+        (Style::AndroidText, "%1$s", "%2$d"),
         (Style::Apple, "%1$@", "%2$#@b@"),
         (Style::PythonPercent, "%(a)s", "%(b)d"),
         (Style::PythonBrace, "{a}", "{b}"),
