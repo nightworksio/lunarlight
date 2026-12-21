@@ -25,7 +25,7 @@ one set of Unicode's tables:
 - `punycode`, RFC 3492's encoding, and `nfc`, Normalization Form C,
   which both read.
 
-Every property is read at Unicode 16.0.0, from `data/idna.txt` and
+Every property is read at Unicode 17.0.0, from `data/idna.txt` and
 `data/uts46.txt`, which `data/regenerate.py` writes from the Unicode
 Character Database and UTS #46's mapping table of that version.
 

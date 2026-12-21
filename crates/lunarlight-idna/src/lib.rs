@@ -23,7 +23,7 @@
 //! - [`punycode`], RFC 3492's encoding, and [`nfc`], Normalization Form C,
 //!   which both read.
 //!
-//! Every property is read at Unicode 16.0.0, from `data/idna.txt` and
+//! Every property is read at Unicode 17.0.0, from `data/idna.txt` and
 //! `data/uts46.txt`, which `data/regenerate.py` writes from the Unicode
 //! Character Database and UTS #46's mapping table of that version.
 //!
@@ -48,4 +48,4 @@ pub use normal::{is_nfc, nfc};
 pub use uts46::{Error, MOST_LABEL_CHARACTERS, Options, to_ascii, to_unicode};
 
 /// The version of Unicode every table is read at.
-pub const UNICODE: &str = "16.0.0";
+pub const UNICODE: &str = "17.0.0";

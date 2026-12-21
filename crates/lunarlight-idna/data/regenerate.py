@@ -9,9 +9,9 @@ in Normalization Form C, and, in a name with a right-to-left label, each label h
 rule (RFC 5893). UTS #46 maps a name before it checks it, and takes a few more characters than
 IDNA2008 does. Each of those asks a property of Unicode's of a character, and this writes the
 ones the checks read, for the characters a label may hold under either, every one of them at
-Unicode 16.0.0:
+Unicode 17.0.0:
 
-- Python's `unicodedata`, which Python 3.14 holds at 16.0.0: the general category, the
+- Python's `unicodedata`, which Python 3.15 holds at 17.0.0: the general category, the
   bidirectional class, the canonical combining class, the decomposition, NFKC and case folding;
 - `ArabicShaping.txt` of the Unicode Character Database, in the directory `<ucd>`: the joining
   type, which Python does not have;
@@ -19,8 +19,8 @@ Unicode 16.0.0:
 - `IdnaMappingTable.txt` of UTS #46, in the same directory: what the mapping does to each
   character, and which it takes.
 
-The first two are at https://www.unicode.org/Public/16.0.0/ucd/, the third at
-https://www.unicode.org/Public/idna/16.0.0/. This refuses a Python or a file of another version,
+The first two are at https://www.unicode.org/Public/17.0.0/ucd/, the third at
+https://www.unicode.org/Public/17.0.0/idna/. This refuses a Python or a file of another version,
 so that the tables are never of two. For a newer Unicode, change UNICODE, run this with a Python
 of that version and that version's three files, and run the vectors. README.md says what the
 lines hold.
@@ -33,7 +33,7 @@ from pathlib import Path
 LAST = 0x10FFFF
 
 # The version of Unicode every property is read at.
-UNICODE = "16.0.0"
+UNICODE = "17.0.0"
 
 # RFC 5892, section 2.6: the characters whose property is set by hand.
 EXCEPTIONS_PVALID = {0x00DF, 0x03C2, 0x06FD, 0x06FE, 0x0F0B, 0x3007}
@@ -165,7 +165,7 @@ def points_of(written):
 def mapping(ucd):
     """What IdnaMappingTable.txt says of each character: its status and what it is mapped to.
 
-    The file names its version on a line of its own, `# Version: 16.0.0`, not on its first.
+    The file names its version on a line of its own, `# Version: 17.0.0`, not on its first.
     """
     lines = Path(ucd, "IdnaMappingTable.txt").read_text("utf-8").splitlines()
     if f"# Version: {UNICODE}" not in lines:

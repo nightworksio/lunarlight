@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-idna"
-description = "A domain name in any script as IDNA reads it: UTS 46's mapping and checks, IDNA2008's labels and Bidi rule, Punycode and NFC, at Unicode 16.0.0"
+description = "A domain name in any script as IDNA reads it: UTS 46's mapping and checks, IDNA2008's labels and Bidi rule, Punycode and NFC, at Unicode 17.0.0"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
