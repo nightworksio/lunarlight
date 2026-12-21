@@ -4,14 +4,17 @@
 //! a region put is found holding its body and taken out again, a file
 //! marked is the caller's until a byte of it changes, a TOML file read
 //! as the same text with a value put, inserted at an index, renamed and
-//! taken out as only that edit, and any byte of the text read as where a
-//! TOML reader refused it.
+//! taken out as only that edit, a PHP file read as the same text with a
+//! value put, inserted at an index, renamed and taken out, and any byte of
+//! the text read as where a TOML reader refused it.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_config::ini::Value;
-use lunarlight_config::{Dotenv, Error, Ini, Limits, Marker, Regions, Standing, Toml, toml};
+use lunarlight_config::{
+    Dotenv, Error, Ini, Limits, Marker, Php, Regions, Standing, Toml, php, toml,
+};
 
 /// Values that each writer writes in its own way, or not at all.
 const VALUES: [&str; 8] = [
@@ -58,7 +61,84 @@ fuzz_target!(|data: &[u8]| {
     assert_eq!(marker.check(&changed), Standing::Changed);
     refusal(text, which);
     toml_file(text, limits, which, value);
+    php_file(text, limits, which, value);
 });
+
+/// The paths of `value` and of every value within it that a key names.
+fn paths(value: &php::Value, within: &[String], into: &mut Vec<Vec<String>>) {
+    let php::Value::Array(entries) = value else {
+        return;
+    };
+    for (key, held) in entries {
+        let Some(key) = key else {
+            continue;
+        };
+        let mut path = within.to_vec();
+        path.push(key.clone());
+        paths(held, &path, into);
+        into.push(path);
+    }
+}
+
+/// A PHP file read as its text, and a value of it, or a new one, put,
+/// inserted at an index, renamed and taken out, each read back.
+fn php_file(text: &str, limits: Limits, which: u8, value: &str) {
+    let Ok(file) = Php::read(text, limits) else {
+        return;
+    };
+    assert_eq!(file.text(), text, "a file is read as the text it is");
+    let mut found = Vec::new();
+    if let Some(root) = file.get(&[] as &[&str]) {
+        paths(&root, &[], &mut found);
+    }
+    let path = found
+        .get(usize::from(which) % found.len().max(1))
+        .cloned()
+        .unwrap_or_else(|| vec!["new".to_owned()]);
+    let new = php::Value::Text(value.to_owned());
+    let mut put = file.clone();
+    if put.put(&path, &new).is_ok() {
+        assert_eq!(put.get(&path), Some(new.clone()), "a value put reads back");
+        assert_eq!(put.original(), text);
+    } else {
+        assert_eq!(put.text(), text, "a refused edit leaves the file");
+    }
+    let Some((_, within)) = path.split_last() else {
+        return;
+    };
+    let mut inserted = within.to_vec();
+    inserted.push("inserted by the fuzzer".to_owned());
+    let mut at = file.clone();
+    if at
+        .insert_at(
+            within,
+            usize::from(which) % 4,
+            "inserted by the fuzzer",
+            &new,
+        )
+        .is_ok()
+    {
+        assert_eq!(at.get(&inserted), Some(new), "a key inserted reads back");
+    } else {
+        assert_eq!(at.text(), text, "a refused insertion leaves the file");
+    }
+    let mut to = within.to_vec();
+    to.push("renamed by the fuzzer".to_owned());
+    let mut renamed = file.clone();
+    if renamed.rename(&path, "renamed by the fuzzer").is_ok() {
+        assert_eq!(
+            renamed.get(&to),
+            file.get(&path),
+            "a value renamed is under its key"
+        );
+    }
+    let mut taken = file;
+    if taken.remove(&path).is_ok() {
+        assert_ne!(taken.text(), text, "a value taken out is gone");
+    } else {
+        assert_eq!(taken.text(), text, "a refused removal leaves the file");
+    }
+}
 
 /// A TOML reader's refusal at a byte of `text`, as of a key that is
 /// missing: it is placed at that byte, and its path ends with that key.
