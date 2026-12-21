@@ -168,7 +168,7 @@ function untagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'untag
     writer.open(`pub enum ${item.name} {`);
     const called = new Members('rust');
     for (const option of body.options) {
-        const name = called.takeCased(variant(option), 'pascal', 'type');
+        const { name } = called.takeCased(variant(option), 'pascal', 'type');
         writer.line(option.kind === 'null' ? `${name},` : `${name}(${typed(option, item)}),`);
     }
     writer.close('}');

@@ -12,12 +12,14 @@
 // fields.
 //
 // A name is unique among the types, in any case, and so is the file each is written to: one that is
-// taken takes the first number from 2 that makes it free, so the names of the model's own types,
-// taken first, never yield to a name the generator makes. Each language keeps the names of its own
+// taken is a `Collision`, and takes the first number from 2 that makes it free, so the names of the
+// model's own types, taken first, never yield to a name the generator makes. Each language keeps the names of its own
 // files, `mod.rs` in Rust and `index.ts` in TypeScript, from the types; every other name the
 // generator uses for itself starts with `_` before a letter, which no name made from words does. A
 // field is named the same way among its struct's, and in Python it is kept clear of the built-in
-// types the generator writes, which a field of the same name would hide in its class.
+// types the generator writes, which a field of the same name would hide in its class, by the `_` a
+// keyword is. A variant of a Rust enum, named after its type, and the field of the generator's own
+// that holds a struct's other members name nothing of the schema's, and are no collision.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
 import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarlight-schema';
@@ -25,6 +27,7 @@ import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarli
 import { type Casing, cased } from '../casing.ts';
 import type { Language } from '../escape.ts';
 import { type Place, spelled } from '../reserved.ts';
+import type { Collision } from './collision.ts';
 import { type Width, widthOf } from './width.ts';
 
 /** The built-in names a Python dataclass the generator writes refers to. */
@@ -106,10 +109,13 @@ export type Planned =
 /** Every type to write, each by its place. */
 export class Plan {
     readonly items: readonly Item[];
+    /** Each name that was taken when another wanted it, which has a number. */
+    readonly collisions: readonly Collision[];
 
     /** The types `items` are, each by its place: as a planner makes them, or as a test builds them. */
-    constructor(items: readonly Item[]) {
+    constructor(items: readonly Item[], collisions: readonly Collision[] = []) {
         this.items = items;
+        this.collisions = collisions;
     }
 
     /** The types of `model` to write in `language`, the document's type named `root`. */
@@ -135,7 +141,7 @@ export class Plan {
                 entry.kind === 'inline' ? entry.shape : { kind: 'alias', type: entry };
             rooted.body = planner.shape(shape, rooted);
         }
-        return new Plan(planner.items);
+        return new Plan(planner.items, planner.collisions);
     }
 }
 
@@ -211,7 +217,8 @@ interface Taken {
 }
 
 /**
- * What makes a plan: the items so far, each name taken, in lower case, and each model name's item.
+ * What makes a plan: the items so far, each name that collided, each name taken, in lower case, with
+ * the text that took it, and each model name's item.
  *
  * A stem is the words of its name joined, and a name is free in any case only where its words are,
  * so a stem is free wherever its name is; the one stem left to keep clear is the language's own.
@@ -219,7 +226,8 @@ interface Taken {
 class Planner {
     readonly language: Language;
     readonly items: Taken[] = [];
-    readonly #names = new Set<string>();
+    readonly collisions: Collision[] = [];
+    readonly #names = new Map<string, string>();
     readonly #named = new Map<string, Taken>();
 
     constructor(language: Language) {
@@ -243,7 +251,7 @@ class Planner {
     /** A new item named after `text`, with `doc`, which is any value until it is read. */
     take(text: string, doc: string | undefined): Taken {
         const [name, stem] = this.free(text);
-        this.#names.add(lower(name));
+        this.#names.set(lower(name), text);
         const item: Taken = { name, stem, doc, body: { kind: 'alias', type: { kind: 'any' } } };
         this.items.push(item);
         return item;
@@ -268,12 +276,24 @@ class Planner {
         if (!taken(first)) {
             return first;
         }
+        const [name] = first;
+        const before = this.#names.get(lower(name));
+        this.collisions.push({ name, within: undefined, first: before, second: text });
         for (let number = 2; ; number++) {
             const next = named(`${lettered} ${String(number)}`);
             if (!taken(next)) {
                 return next;
             }
         }
+    }
+
+    /** The name `taken` for the field or the value `text` of the type `within`. */
+    member(within: string, text: string, taken: Name): string {
+        if (taken.wanted !== undefined) {
+            const [name, first] = taken.wanted;
+            this.collisions.push({ name, within, first, second: text });
+        }
+        return taken.name;
     }
 
     /** What `shape`, the type of `item`, is. */
@@ -290,7 +310,7 @@ class Planner {
                     // The field the tag is is named first, so that a field is named alike in
                     // every language, Rust's enum holding the tag all the same.
                     const members = this.members();
-                    const member = members.take(shape.tag, 'member', 'tag');
+                    const member = members.take(shape.tag, 'member', 'tag').name;
                     taken.body = {
                         kind: 'variant',
                         union: item,
@@ -301,7 +321,7 @@ class Planner {
                     };
                     variants.push({
                         value: variant.value,
-                        name: called.takeCased(variant.value, 'pascal', 'type', 'variant'),
+                        name: called.takeCased(variant.value, 'pascal', 'type', 'variant').name,
                         item: taken,
                     });
                 }
@@ -317,7 +337,7 @@ class Planner {
             case 'alias': {
                 const texts = shape.type.kind === 'enum' ? strings(shape.type.values) : undefined;
                 if (texts !== undefined) {
-                    return { kind: 'words', words: this.words(texts) };
+                    return { kind: 'words', words: this.words(texts, name) };
                 }
                 return { kind: 'alias', type: this.planned(shape.type, name) };
             }
@@ -334,7 +354,8 @@ class Planner {
     /** The fields of `fields`, named among `members`, the types in place in them after `base`. */
     fields(fields: Struct, base: string, members: Members): Fields {
         const written: Member[] = fields.fields.map((field) => {
-            const name = members.take(field.name, 'member', 'field');
+            const taken = members.take(field.name, 'member', 'field');
+            const name = this.member(base, field.name, taken);
             return {
                 json: field.name,
                 name,
@@ -354,7 +375,7 @@ class Planner {
             case 'open':
                 return { kind: 'open' };
             case 'typed': {
-                const name = members.take('rest', 'member');
+                const { name } = members.take('rest', 'member');
                 const type = this.planned(fields.rest.type, `${base} value`);
                 return { kind: 'typed', name, type };
             }
@@ -364,16 +385,20 @@ class Planner {
     /**
      * The words of a closed set of `values`, each once, each named as a case of an enum, a member:
      * in Pascal case no word another language keeps from a type is one it keeps from a member, so
-     * only PHP's names, kept from a type in any case, are named apart.
+     * only PHP's names, kept from a type in any case, are named apart. TypeScript and Python write
+     * no word by a name, so none of theirs collide.
      */
-    words(values: readonly string[]): Word[] {
+    words(values: readonly string[], within: string): Word[] {
+        const written = this.language === 'rust' || this.language === 'php';
         const called = new Members(this.language);
         const words: Word[] = [];
         for (const value of values) {
             if (words.some((word) => word.value === value)) {
                 continue;
             }
-            words.push({ value, name: called.takeCased(value, 'pascal', 'member', 'value') });
+            const taken = called.takeCased(value, 'pascal', 'member', 'value');
+            const name = written ? this.member(within, value, taken) : taken.name;
+            words.push({ value, name });
         }
         return words;
     }
@@ -439,7 +464,7 @@ class Planner {
     /** An item of the strings `texts`, named after `base`. */
     wordItem(texts: readonly string[], base: string): Planned {
         const item = this.take(base, undefined);
-        item.body = { kind: 'words', words: this.words(texts) };
+        item.body = { kind: 'words', words: this.words(texts, item.name) };
         return { kind: 'item', item };
     }
 }
@@ -483,26 +508,39 @@ function stemOf(language: Language, name: string): string {
     }
 }
 
+/** A name as it is taken among a struct's members or an enum's variants. */
+export interface Name {
+    /** The name, free. */
+    readonly name: string;
+    /** The name that was wanted and the text that has it, where it was taken. */
+    readonly wanted: readonly [string, string] | undefined;
+}
+
 /** The names of the members of one struct, or the variants of one enum, as they are taken. */
 export class Members {
     readonly #language: Language;
-    readonly #taken: Set<string>;
+    readonly #reserved: readonly string[];
+    readonly #taken = new Map<string, string>();
 
-    /** The names of a struct or an enum in `language`, none of which may be `reserved`. */
+    /** The names of a struct or an enum in `language`, each kept clear of `reserved` by a `_`. */
     constructor(language: Language, ...reserved: string[]) {
         this.#language = language;
-        this.#taken = new Set(reserved);
+        this.#reserved = reserved;
     }
 
     /**
-     * The name of a field `text` names, or `fallback` names where `text` holds no word. TypeScript
-     * writes a field by its JSON name, which any text can be, so the name it is given is never
-     * written there.
+     * The name of a field `text` names, or `fallback` names where `text` holds no word: in
+     * TypeScript the JSON's own, which any text can be.
      */
-    take(text: string, place: Place, fallback: string = text): string {
-        return this.#language === 'php'
-            ? this.takeCased(text, 'camel', 'variable', fallback)
-            : this.takeCased(text, 'snake', place, fallback);
+    take(text: string, place: Place, fallback: string = text): Name {
+        switch (this.#language) {
+            case 'typescript':
+                return { name: text, wanted: undefined };
+            case 'php':
+                return this.takeCased(text, 'camel', 'variable', fallback);
+            default:
+                return this.takeCased(text, 'snake', place, fallback);
+        }
     }
 
     /**
@@ -515,16 +553,21 @@ export class Members {
         casing: Exclude<Casing, 'kebab'>,
         place: Place,
         fallback: string = text,
-    ): string {
-        const named = (said: string): string => spelled(this.#language, cased(said, casing), place);
+    ): Name {
+        const named = (said: string): string => {
+            const name = spelled(this.#language, cased(said, casing), place);
+            return this.#reserved.includes(name) ? `${name}_` : name;
+        };
         const base = cased(text, casing) === '' ? fallback : text;
         let name = named(base);
+        const before = this.#taken.get(name);
+        const wanted = before === undefined ? undefined : ([name, before] as const);
         let number = 2;
         while (this.#taken.has(name)) {
             name = named(`${base} ${String(number)}`);
             number++;
         }
-        this.#taken.add(name);
-        return name;
+        this.#taken.set(name, text);
+        return { name, wanted };
     }
 }

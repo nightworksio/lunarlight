@@ -17,7 +17,14 @@
 
 export { CASINGS, type Casing, cased, words } from './casing.ts';
 export { HalfCharacter, type Language, LANGUAGES } from './escape.ts';
-export { type File, Generator, type Options, Unread } from './generate.ts';
+export {
+    Collided,
+    type Collision,
+    type File,
+    Generator,
+    type Options,
+    Unread,
+} from './generate.ts';
 export { literal, type Quote, type Style } from './literal.ts';
 export { identifier, isReserved, PLACES, type Place, reserved, unreserved } from './reserved.ts';
 export { type Indent, indentOf, Writer } from './writer.ts';

@@ -4,10 +4,12 @@ import { type Model, Schema } from '@nightworksio/lunarlight-schema';
 import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
 
+import type { Fields } from '../../tools/vectors.ts';
 import { type Body, type Item, Plan, type Planned } from '../src/generate/plan.ts';
 import { prose } from '../src/generate/rust.ts';
 import { typescriptFiles } from '../src/generate/typescript.ts';
 import {
+    Collided,
     type File,
     Generator,
     type Language,
@@ -112,7 +114,7 @@ function model(text: string): Model {
 }
 
 function files(language: Language, text: string, options: Options = {}): File[] {
-    return new Generator(language, options).files(model(text));
+    return new Generator(language, { numbered: true, ...options }).files(model(text));
 }
 
 function find(all: readonly File[], path: string): string {
@@ -123,9 +125,19 @@ function find(all: readonly File[], path: string): string {
     return file.text;
 }
 
+/** The files a vector's `input` answers, and none where it is refused. */
+function written(input: Fields): File[] {
+    try {
+        return (answer({ ...input, collisions: false }) as { files: File[] }).files;
+    } catch (error) {
+        expect(error).toBeInstanceOf(Collided);
+        return [];
+    }
+}
+
 describe.each(['typescript', 'php', 'python'] as const)('every file %s writes', (language) => {
     test('is read back by its grammar', () => {
-        const kept = new Generator(language, { namespace: 'acme\\pet store' }).kept(
+        const kept = new Generator(language, { namespace: 'acme\\pet store', numbered: true }).kept(
             model(EVERY),
             GRAMMARS[language],
         );
@@ -139,8 +151,7 @@ describe.each(['typescript', 'php', 'python'] as const)('every file %s writes', 
         );
         expect(generated.length).toBeGreaterThanOrEqual(3);
         for (const vector of generated) {
-            const answered = answer(vector.input) as { files: File[] };
-            for (const file of answered.files) {
+            for (const file of written(vector.input)) {
                 expect(GRAMMARS[language](file), `${vector.path}: ${file.path}`).toBeUndefined();
             }
         }
@@ -152,8 +163,34 @@ test.each(LANGUAGES)('the files %s writes are in the order of their paths', (lan
     expect(paths).toEqual([...paths].sort((one, other) => (one < other ? -1 : 1)));
 });
 
+test('two names written alike are refused, each two with the type they are in', () => {
+    const schema = `{"$defs": {
+        "A": {"type": "object", "properties": {"b-c": {}, "b_c": {}}}, "Mod": {}, "a": {}
+    }}`;
+    expect(() => new Generator('rust').files(model(schema))).toThrow(
+        new Collided([
+            { name: 'Mod', within: undefined, first: undefined, second: 'Mod' },
+            { name: 'A', within: undefined, first: 'A', second: 'a' },
+            { name: 'b_c', within: 'A', first: 'b-c', second: 'b_c' },
+        ]),
+    );
+    const collided = new Collided([
+        { name: 'Mod', within: undefined, first: undefined, second: 'Mod' },
+        { name: 'A', within: undefined, first: 'A', second: 'a' },
+        { name: 'b_c', within: 'A', first: 'b-c', second: 'b_c' },
+    ]);
+    expect(collided).toMatchObject({ name: 'Collided', kind: 'collided' });
+    expect(collided.message).toBe(
+        '`Mod`, which names `Mod`, is written to a file the generator keeps; `A` names both `A` and `a`; ' +
+            'in `A`, `b_c` names both `b-c` and `b_c`',
+    );
+    expect(() => new Generator('php', { numbered: false }).kept(model(schema), () => 'no')).toThrow(
+        Collided,
+    );
+});
+
 test('a file its grammar does not read is never kept', () => {
-    const generator = new Generator('python');
+    const generator = new Generator('python', { numbered: true });
     const refused = (() => {
         try {
             generator.kept(model(EVERY), (file) => (file.path === 'pet.py' ? 'no' : undefined));
@@ -233,7 +270,7 @@ test('python keeps its names clear of the generator’s and its built-ins', () =
     const python = files('python', EVERY);
     const pet = find(python, 'pet.py');
     expect(pet).toContain(
-        '    int_2: int | _Unset = _dataclasses.field(default=_UNSET, metadata={"json": "int"})\n',
+        '    int_: int | _Unset = _dataclasses.field(default=_UNSET, metadata={"json": "int"})\n',
     );
     expect(pet).toContain(
         '    score: _typing.Literal[1, "x", True] | float | None | _Unset = _UNSET\n',

@@ -6,9 +6,13 @@ import { expect, test } from 'vitest';
 import { prose } from '../src/generate/rust.ts';
 import { Generator, type Language } from '../src/index.ts';
 
-/** The texts `language` writes of `schema`, each by its path, without the header of each. */
+/**
+ * The texts `language` writes of `schema`, each by its path, without the header of each. A name taken
+ * twice is numbered.
+ */
 function written(language: Language, schema: object): Record<string, string> {
-    const files = new Generator(language).files(Schema.read(JSON.stringify(schema)).model());
+    const generator = new Generator(language, { numbered: true });
+    const files = generator.files(Schema.read(JSON.stringify(schema)).model());
     return Object.fromEntries(
         files.map((file) => [file.path, file.text.slice(file.text.indexOf('\n\n') + 2)]),
     );
@@ -231,7 +235,7 @@ test('Python keeps a field clear of each built-in type it writes, and the others
     const python = Object.values(written('python', schema)).join('');
     for (const name of builtIns) {
         expect(python).toContain(
-            `    ${name}_2: ${any} = _dataclasses.field(default=_UNSET, metadata={"json": "${name}"})\n`,
+            `    ${name}_: ${any} = _dataclasses.field(default=_UNSET, metadata={"json": "${name}"})\n`,
         );
     }
     const rust = Object.values(written('rust', schema)).join('');

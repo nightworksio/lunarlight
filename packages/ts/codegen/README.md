@@ -47,10 +47,13 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   in PHP (in the namespace given, `Types` by default) and dataclasses in
   Python. A field that may be left out is told apart from one that may be
   null in each. A type written in place is named by where it is
-  (`PetOwner`), the document's by the root given (`Root` by default), and a
-  name taken takes the first number from 2 that frees it. `kept` hands every
-  file to the language's grammar and throws an `Unread` for the first it does
-  not read.
+  (`PetOwner`), the document's by the root given (`Root` by default). `kept`
+  hands every file to the language's grammar and throws an `Unread` for the
+  first it does not read.
+- Two names of a schema that the language writes alike (`pet-owner` and
+  `petOwner`) are a `Collided`, thrown with every such two. With
+  `{ numbered: true }` the second takes the first number from 2 that frees
+  it, for a schema you read and cannot change.
 
 ```ts
 import { Schema } from '@nightworksio/lunarlight-schema';

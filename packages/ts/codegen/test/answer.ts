@@ -9,6 +9,7 @@ import {
     CASINGS,
     type Casing,
     cased,
+    Collided,
     Generator,
     identifier,
     isReserved,
@@ -77,19 +78,43 @@ export function answer(input: Fields): unknown {
         case 'writer':
             return { text: written(fields(rest, ['language', 'indent', 'steps'])) };
         case 'generate':
-            return {
-                files: generated(
-                    fields(rest, ['language', 'documents', 'entry', 'root', 'namespace']),
-                ),
-            };
+            return told(
+                fields(rest, [
+                    'language',
+                    'documents',
+                    'entry',
+                    'root',
+                    'namespace',
+                    'numbered',
+                    'collisions',
+                ]),
+            );
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
 }
 
+/** The files of `input`, or the names of it that are written alike where it asks for those. */
+function told({ collisions, ...input }: Fields): unknown {
+    try {
+        return { files: generated(input) };
+    } catch (error) {
+        if (collisions !== true || !(error instanceof Collided)) {
+            throw error;
+        }
+        const each = error.collisions.map(({ name, within, first, second }) => ({
+            name,
+            within: within ?? null,
+            first: first ?? null,
+            second,
+        }));
+        return { collisions: each };
+    }
+}
+
 /** The files a generator writes for the schema `input` names. */
 function generated(input: Fields): unknown[] {
-    const { language: spoken, documents, entry, root, namespace } = input;
+    const { language: spoken, documents, entry, root, namespace, numbered } = input;
     const given = list(documents).map((pair): readonly [string, string] => {
         const [name, said] = list(pair);
         return [text(name), text(said)];
@@ -99,6 +124,7 @@ function generated(input: Fields): unknown[] {
     const generator = new Generator(language(spoken), {
         ...(named === undefined ? {} : { root: named }),
         ...(spaced === undefined ? {} : { namespace: spaced }),
+        ...(numbered === undefined ? {} : { numbered: numbered === true }),
     });
     return generator.files(model).map((file) => ({ path: file.path, text: file.text }));
 }

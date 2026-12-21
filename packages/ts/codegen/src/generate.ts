@@ -5,6 +5,7 @@ import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Model } from '@nightworksio/lunarlight-schema';
 
 import type { Language } from './escape.ts';
+import { Collided } from './generate/collision.ts';
 import { type File, NAMESPACE, ROOT } from './generate/file.ts';
 import { phpFiles } from './generate/php.ts';
 import { Plan } from './generate/plan.ts';
@@ -13,6 +14,7 @@ import { rustFiles } from './generate/rust.ts';
 import { typescriptFiles } from './generate/typescript.ts';
 import { identifier } from './reserved.ts';
 
+export { Collided, type Collision } from './generate/collision.ts';
 export type { File } from './generate/file.ts';
 
 /** What a generator is asked for beside its language. */
@@ -24,6 +26,12 @@ export interface Options {
      * class's name is; `Types` where none holds a word.
      */
     readonly namespace?: string;
+    /**
+     * Whether a name the language writes as it writes another takes the first number from 2 that
+     * frees it, rather than being refused: for a schema a caller reads and cannot change, as which
+     * of two is numbered can change when a third is added.
+     */
+    readonly numbered?: boolean;
 }
 
 /** A file that a language's grammar did not read back, and what it said of it. */
@@ -43,7 +51,9 @@ export class Unread extends Error {
  * Writes the types of a schema's {@link Model} in one language, a file for each type, as a client
  * reads and writes the JSON the schema checks: serde's structs and enums in Rust, interfaces in
  * TypeScript, final readonly classes with phpstan's types in PHP, and dataclasses in Python. A
- * field that may be left out is told apart from one that may be null in each.
+ * field that may be left out is told apart from one that may be null in each. Two names of the
+ * schema that the language writes alike are refused as {@link Collided}, unless it is asked to
+ * number them.
  *
  * ```ts
  * const files = new Generator('typescript', { root: 'Pet' }).files(Schema.read(text).model());
@@ -53,19 +63,28 @@ export class Generator {
     readonly language: Language;
     readonly #root: string;
     readonly #namespace: string;
+    readonly #numbered: boolean;
 
     constructor(language: Language, options: Options = {}) {
         this.language = language;
         this.#root = options.root ?? ROOT;
+        this.#numbered = options.numbered ?? false;
         const segments = (options.namespace ?? '')
             .split('\\')
             .flatMap((segment) => identifier('php', segment, 'pascal', 'type') ?? []);
         this.#namespace = segments.length === 0 ? NAMESPACE : segments.join('\\');
     }
 
-    /** The files of the types of `model`, in the order of their paths. */
+    /**
+     * The files of the types of `model`, in the order of their paths.
+     *
+     * @throws Collided where the language writes two names of the model alike, with every such two
+     */
     files(model: Model): File[] {
         const plan = Plan.of(model, this.language, this.#root);
+        if (!this.#numbered && plan.collisions.length > 0) {
+            throw new Collided(plan.collisions);
+        }
         return this.#written(plan).sort((one, other) => byBytes(one.path, other.path));
     }
 
@@ -86,6 +105,7 @@ export class Generator {
      * The files of the types of `model`, each read back by `grammar`, the language's own, before
      * any is kept: `grammar` answers what it says of a file it does not read, or `undefined`.
      *
+     * @throws Collided as {@link files} does
      * @throws Unread for the first file `grammar` does not read
      */
     kept(model: Model, grammar: (file: File) => string | undefined): File[] {
