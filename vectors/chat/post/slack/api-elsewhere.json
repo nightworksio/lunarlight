@@ -42,7 +42,8 @@
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
-                  "text": "x"
+                  "text": "x",
+                  "verbatim": true
                 }
               }
             ],

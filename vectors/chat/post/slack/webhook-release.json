@@ -37,6 +37,7 @@
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
+                  "verbatim": true,
                   "text": "*Added*\n\n• the gate"
                 }
               },
@@ -44,6 +45,7 @@
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
+                  "verbatim": true,
                   "text": "<https://example.org/widget/releases/tag/v0.1.0>"
                 }
               }

@@ -29,7 +29,8 @@
               {
                 "text": {
                   "text": "The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it.",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               }

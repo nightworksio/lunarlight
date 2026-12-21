@@ -22,7 +22,7 @@
             "Content-Type: application/json; charset=utf-8"
           ],
           "body": {
-            "text": "&lt;!channel&gt; @​here &amp; &lt;@​U123&gt;\n\nHi @​here, &lt;!channel&gt; &amp; &lt;@​U0123ABCD&gt; #​general",
+            "text": "&lt;!channel&gt; @here &amp; &lt;@U123&gt;\n\nHi @here, &lt;!channel&gt; &amp; &lt;@U0123ABCD&gt; #general",
             "blocks": [
               {
                 "type": "header",
@@ -36,7 +36,8 @@
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
-                  "text": "Hi @​here, &lt;!channel&gt; &amp; &lt;@​U0123ABCD&gt; #​general"
+                  "verbatim": true,
+                  "text": "Hi @here, &lt;!channel&gt; &amp; &lt;@U0123ABCD&gt; #general"
                 }
               }
             ],

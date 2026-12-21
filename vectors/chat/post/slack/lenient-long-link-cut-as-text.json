@@ -33,7 +33,8 @@
               {
                 "text": {
                   "text": "The gate held every change https://ci.example.com/builds/2026/12/15/the-gate-hel",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               }
@@ -55,7 +56,8 @@
               {
                 "text": {
                   "text": "d-every-change-it-was-given-and-no-other.",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               }

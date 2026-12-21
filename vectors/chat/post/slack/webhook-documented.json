@@ -36,6 +36,7 @@
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
+                  "verbatim": true,
                   "text": "Danny Torrence left a 1 star review for your property.\n\n> Doors had too many axe holes, guest in room 237 was far too rowdy, whole place felt stuck in the 1920s."
                 }
               }

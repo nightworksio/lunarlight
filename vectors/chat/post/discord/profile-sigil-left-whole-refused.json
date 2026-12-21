@@ -1,10 +1,10 @@
 {
   "component": "chat",
-  "case": "post/slack/profile-sigil-left-whole-refused",
+  "case": "post/discord/profile-sigil-left-whole-refused",
   "input": {
     "target": {
-      "vendor": "slack",
-      "webhook": "https://hooks.slack.com/services/T/B/made-up"
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
     },
     "post": {
       "title": "Notes",

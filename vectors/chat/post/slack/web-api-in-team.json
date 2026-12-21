@@ -48,7 +48,8 @@
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
-                  "text": "First part."
+                  "text": "First part.",
+                  "verbatim": true
                 }
               }
             ],
@@ -80,7 +81,8 @@
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
-                  "text": "Second part."
+                  "text": "Second part.",
+                  "verbatim": true
                 }
               }
             ],

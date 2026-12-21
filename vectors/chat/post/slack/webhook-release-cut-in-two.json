@@ -41,14 +41,16 @@
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
-                  "text": "*Added*"
+                  "text": "*Added*",
+                  "verbatim": true
                 }
               },
               {
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
-                  "text": "<https://example.org/widget/releases/tag/v0.1.0>"
+                  "text": "<https://example.org/widget/releases/tag/v0.1.0>",
+                  "verbatim": true
                 }
               }
             ],
@@ -70,7 +72,8 @@
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
-                  "text": "• the gate"
+                  "text": "• the gate",
+                  "verbatim": true
                 }
               }
             ],

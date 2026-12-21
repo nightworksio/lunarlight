@@ -32,7 +32,8 @@
               {
                 "text": {
                   "text": "The gate holds every change to its tests, and it says which…",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               }

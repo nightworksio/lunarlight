@@ -56,21 +56,24 @@
               {
                 "text": {
                   "text": "It is out.",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               },
               {
                 "text": {
                   "text": "<https://example.org/releases/2.0>",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               },
               {
                 "text": {
                   "text": "<@U0123ABCD>",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               },

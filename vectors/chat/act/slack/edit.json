@@ -39,6 +39,7 @@
             "type": "section",
             "text": {
               "type": "mrkdwn",
+              "verbatim": true,
               "text": "Now ready"
             }
           }

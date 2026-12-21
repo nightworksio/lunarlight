@@ -42,27 +42,30 @@
               },
               {
                 "text": {
-                  "text": "Ready for review, @​here.",
-                  "type": "mrkdwn"
+                  "text": "Ready for review, @here.",
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               },
               {
                 "text": {
                   "text": "<@U0123ABCD> <@W0456EFGH> <!subteam^S0789IJKL>",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               },
               {
                 "text": {
-                  "text": "Answer with `/ack 12`, or see <https://ci.example/run/1|the run>. @​here",
-                  "type": "mrkdwn"
+                  "text": "Answer with `/ack 12`, or see <https://ci.example/run/1|the run>. @here",
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               }
             ],
-            "text": "Release 2.0\n\nReady for review, @​here.\n\n<@U0123ABCD> <@W0456EFGH> <!subteam^S0789IJKL>\n\nAnswer with `/ack 12`, or see <https://ci.example/run/1|the run>. @​here",
+            "text": "Release 2.0\n\nReady for review, @here.\n\n<@U0123ABCD> <@W0456EFGH> <!subteam^S0789IJKL>\n\nAnswer with `/ack 12`, or see <https://ci.example/run/1|the run>. @here",
             "unfurl_links": false,
             "unfurl_media": false
           },

@@ -36,7 +36,8 @@
               {
                 "text": {
                   "text": "* one\n* ✅ done\n* ⬜ to do\n\n----\n\nend",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               }

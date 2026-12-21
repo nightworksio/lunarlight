@@ -41,20 +41,22 @@
               },
               {
                 "text": {
-                  "text": "Ready for review, @​here.",
-                  "type": "mrkdwn"
+                  "text": "Ready for review, @here.",
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               },
               {
                 "text": {
                   "text": "<@U0123ABCD> <@W0456EFGH> <!subteam^S0789IJKL>",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               }
             ],
-            "text": "Release 2.0\n\nReady for review, @​here.\n\n<@U0123ABCD> <@W0456EFGH> <!subteam^S0789IJKL>",
+            "text": "Release 2.0\n\nReady for review, @here.\n\n<@U0123ABCD> <@W0456EFGH> <!subteam^S0789IJKL>",
             "unfurl_links": false,
             "unfurl_media": false
           },

@@ -1,0 +1,33 @@
+{
+  "component": "chat",
+  "case": "call/slack/note-that-names-everyone",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "message": "1503435956.000247",
+    "markdown": "Hi @here, <!channel> & <@U0123ABCD> #general",
+    "noting": "in_thread"
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "channel": "C0123456789",
+        "text": "Hi @here, &lt;!channel&gt; &amp; &lt;@U0123ABCD&gt; #general",
+        "thread_ts": "1503435956.000247",
+        "unfurl_links": false,
+        "unfurl_media": false
+      },
+      "headers": [
+        "Authorization: Bearer xoxb-test-token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://slack.com/api/chat.postMessage"
+    }
+  }
+}

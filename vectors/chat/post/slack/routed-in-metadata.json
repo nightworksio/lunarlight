@@ -32,7 +32,8 @@
               {
                 "text": {
                   "text": "Now ready",
-                  "type": "mrkdwn"
+                  "type": "mrkdwn",
+                  "verbatim": true
                 },
                 "type": "section"
               }
