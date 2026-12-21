@@ -1,0 +1,24 @@
+{
+  "component": "codegen",
+  "case": "generate/php/shapes-in-a-circle",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"type\": \"object\", \"properties\": {\"b\": {\"$ref\": \"#/$defs/B\"}, \"d\": {\"$ref\": \"#/$defs/D\"}, \"self\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/A\"}}}, \"required\": []}, \"B\": {\"type\": \"object\", \"properties\": {\"c\": {\"$ref\": \"#/$defs/C\"}}, \"required\": []}, \"C\": {\"type\": \"object\", \"properties\": {\"a\": {\"$ref\": \"#/$defs/A\"}, \"b\": {\"anyOf\": [{\"$ref\": \"#/$defs/B\"}, {\"type\": \"null\"}]}, \"d\": {\"$ref\": \"#/$defs/D\"}}, \"required\": []}, \"D\": {\"type\": \"object\", \"properties\": {\"e\": {\"$ref\": \"#/$defs/E\"}}, \"required\": []}, \"E\": {\"type\": \"object\", \"properties\": {\"f\": {\"type\": \"string\"}}, \"required\": []}, \"Tree\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"leaf\"}}, \"required\": [\"kind\"]}, {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"node\"}, \"under\": {\"type\": \"object\", \"additionalProperties\": {\"$ref\": \"#/$defs/Tree\"}}}, \"required\": [\"kind\"]}]}}}"
+      ]
+    ],
+    "shapes": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Shapes.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/**\n * The types, each as the array `json_decode` makes of its JSON: `@phpstan-import-type` takes one from here.\n *\n * @phpstan-type A array{\n *     b?: B,\n *     d?: D,\n *     self?: list<mixed>,\n * }\n *\n * @phpstan-type B array{\n *     c?: C,\n * }\n *\n * @phpstan-type C array{\n *     a?: mixed,\n *     b?: mixed,\n *     d?: D,\n * }\n *\n * @phpstan-type D array{\n *     e?: E,\n * }\n *\n * @phpstan-type E array{\n *     f?: string,\n * }\n *\n * @phpstan-type Tree TreeLeaf|TreeNode\n *\n * @phpstan-type TreeLeaf array{\n *     kind: 'leaf',\n * }\n *\n * @phpstan-type TreeNode array{\n *     kind: 'node',\n *     under?: array<string, mixed>,\n * }\n */\ninterface Shapes\n{\n}\n"
+        }
+      ]
+    }
+  }
+}

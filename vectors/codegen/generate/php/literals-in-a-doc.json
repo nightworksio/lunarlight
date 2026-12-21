@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "generate/php/literals-in-a-doc",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"end\": {\"enum\": [\"a*/b $c\", 1]}, \"both\": {\"enum\": [\"\\\\ \\\"it's\\\" */ 'x'\", 2]}, \"plain\": {\"enum\": [\"it's $5\", 2]}, \"break\": {\"enum\": [\"\\\"$1\\\"\\n*/ \\\\$\", 2]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Root.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Root\n{\n    /**\n     * @param \"a*\\x2Fb $c\"|1|_Unset $end\n     * @param \"\\\\ \\\"it's\\\" *\\x2F 'x'\"|2|_Unset $both\n     * @param 'it\\'s $5'|2|_Unset $plain\n     * @param \"\\\"$1\\\"\\n*\\x2F \\\\$\"|2|_Unset $break\n     */\n    public function __construct(\n        public string|int|_Unset $end = _Unset::Unset,\n        public string|int|_Unset $both = _Unset::Unset,\n        public string|int|_Unset $plain = _Unset::Unset,\n        public string|int|_Unset $break = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

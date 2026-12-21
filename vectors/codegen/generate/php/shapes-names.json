@@ -1,0 +1,24 @@
+{
+  "component": "codegen",
+  "case": "generate/php/shapes-names",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"pet\": {\"type\": \"object\", \"properties\": {\"first-name\": {\"type\": \"string\"}, \"firstName\": {\"type\": \"string\"}, \"1\": {\"type\": \"string\"}, \"-1\": {\"type\": \"string\"}, \"01\": {\"type\": \"string\"}, \"-0\": {\"type\": \"string\"}, \"9223372036854775807\": {\"type\": \"string\"}, \"9223372036854775808\": {\"type\": \"string\"}, \"-9223372036854775808\": {\"type\": \"string\"}, \"123456789012345678901\": {\"type\": \"string\"}, \"_id\": {\"type\": \"string\"}, \"a1\": {\"type\": \"string\"}, \"1a\": {\"type\": \"string\"}, \"\\u00e9\": {\"type\": \"string\"}, \"\": {\"type\": \"string\"}, \"it's $5 */\": {\"type\": \"string\"}, \"line\\nbreak\": {\"type\": \"string\"}}, \"required\": []}, \"word\": {\"enum\": [\"x y\", \"x-y\", \"it's\", \"a \\\\ b\", \"$1 */\", \"tab\\t\\\"$x\\\"\"]}, \"boolean\": {\"type\": \"string\"}, \"double\": {\"type\": \"string\"}, \"integer\": {\"type\": \"string\"}, \"number\": {\"type\": \"string\"}, \"noreturn\": {\"type\": \"string\"}, \"numeric\": {\"type\": \"string\"}, \"resource\": {\"type\": \"string\"}, \"scalar\": {\"type\": \"string\"}, \"shapes\": {\"type\": \"string\"}, \"class\": {\"type\": \"string\"}, \"string\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "shapes": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Shapes.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/**\n * The types, each as the array `json_decode` makes of its JSON: `@phpstan-import-type` takes one from here.\n *\n * @phpstan-type Boolean_ string\n *\n * @phpstan-type Class_ string\n *\n * @phpstan-type Double_ string\n *\n * @phpstan-type Integer_ string\n *\n * @phpstan-type Noreturn_ string\n *\n * @phpstan-type Number_ string\n *\n * @phpstan-type Numeric_ string\n *\n * @phpstan-type Pet array{\n *     'first-name'?: string,\n *     firstName?: string,\n *     1?: string,\n *     -1?: string,\n *     '01'?: string,\n *     '-0'?: string,\n *     9223372036854775807?: string,\n *     '9223372036854775808'?: string,\n *     -9223372036854775808?: string,\n *     '123456789012345678901'?: string,\n *     _id?: string,\n *     a1?: string,\n *     '1a'?: string,\n *     'é'?: string,\n *     ''?: string,\n *     \"it's $5 *\\x2F\"?: string,\n *     \"line\\nbreak\"?: string,\n * }\n *\n * @phpstan-type Resource_ string\n *\n * @phpstan-type Scalar_ string\n *\n * @phpstan-type Shapes_ string\n *\n * @phpstan-type String_ string\n *\n * @phpstan-type Word 'x y'|'x-y'|\"it's\"|'a \\\\ b'|\"$1 *\\x2F\"|\"tab\\t\\\"$x\\\"\"\n */\ninterface Shapes\n{\n}\n"
+        }
+      ]
+    }
+  }
+}

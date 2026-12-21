@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "generate/php/shapes-named-alike-told",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"pet-owner\": {\"type\": \"string\"}, \"petOwner\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "shapes": true,
+    "collisions": true
+  },
+  "expect": {
+    "ok": {
+      "collisions": [
+        {
+          "name": "PetOwner",
+          "within": null,
+          "first": "pet-owner",
+          "second": "petOwner"
+        }
+      ]
+    }
+  }
+}

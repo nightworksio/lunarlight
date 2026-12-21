@@ -1,0 +1,17 @@
+{
+  "component": "codegen",
+  "case": "generate/php/shapes-named-alike",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"pet-owner\": {\"type\": \"string\"}, \"petOwner\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "shapes": true
+  },
+  "expect": {
+    "error": "collided"
+  }
+}

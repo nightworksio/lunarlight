@@ -1,0 +1,25 @@
+{
+  "component": "codegen",
+  "case": "generate/php/shapes-open-words",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Level\": {\"enum\": [\"low\", \"high\"]}}}"
+      ]
+    ],
+    "shapes": true,
+    "open": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Shapes.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/**\n * The types, each as the array `json_decode` makes of its JSON: `@phpstan-import-type` takes one from here.\n *\n * @phpstan-type Level 'low'|'high'|_Unrecognised\n *\n * A string these types were not generated with. No value is this one: it stands for any that no type\n * names, so that a comparison with one that is named leaves it out.\n *\n * @phpstan-type _Unrecognised '_unrecognised'\n */\ninterface Shapes\n{\n}\n"
+        }
+      ]
+    }
+  }
+}
