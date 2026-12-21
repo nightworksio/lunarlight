@@ -7,35 +7,38 @@ use std::sync::{Mutex, PoisonError};
 use lunarlight_rand::{Random, RandomError};
 
 /// The bytes the host handed, each drawn once, in order.
-pub(crate) struct Handed(Mutex<Vec<u8>>);
+///
+/// They are read where the host keeps them and copied nowhere but into
+/// what draws them, so no copy is left here to wipe: the host's own is the
+/// host's, which wipes it once the call is answered.
+pub(crate) struct Handed<'h> {
+    handed: &'h [u8],
+    /// How many of them were drawn.
+    drawn: Mutex<usize>,
+}
 
-impl Handed {
+impl<'h> Handed<'h> {
     /// The bytes `random` holds, to be drawn in order.
-    pub(crate) fn new(random: &[u8]) -> Self {
-        Self(Mutex::new(random.to_vec()))
+    pub(crate) const fn new(random: &'h [u8]) -> Self {
+        Self {
+            handed: random,
+            drawn: Mutex::new(0),
+        }
     }
 }
 
-impl Random for Handed {
+impl Random for Handed<'_> {
     fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
-        let mut handed = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if handed.len() < bytes.len() {
+        let mut drawn = self.drawn.lock().unwrap_or_else(PoisonError::into_inner);
+        let left = self.handed.get(*drawn..).unwrap_or_default();
+        let Some((part, _)) = left.split_at_checked(bytes.len()) else {
             return Err(RandomError::Unavailable {
                 detail: "the host handed too few random bytes".to_owned(),
             });
-        }
-        let drawn: Vec<u8> = handed.drain(..bytes.len()).collect();
-        bytes.copy_from_slice(&drawn);
+        };
+        bytes.copy_from_slice(part);
+        *drawn = drawn.saturating_add(part.len());
         Ok(())
-    }
-}
-
-impl Drop for Handed {
-    /// The bytes no engine drew are wiped: what was left of a nonce's or a
-    /// code's may be the next one's.
-    fn drop(&mut self) {
-        let handed = self.0.get_mut().unwrap_or_else(PoisonError::into_inner);
-        handed.fill(0);
     }
 }
 
@@ -52,5 +55,10 @@ mod tests {
         handed.fill(&mut two).unwrap();
         assert_eq!(two, [3, 4]);
         assert!(handed.fill(&mut two).is_err());
+        let mut one = [0; 1];
+        handed.fill(&mut one).unwrap();
+        assert_eq!(one, [5]);
+        assert!(handed.fill(&mut one).is_err());
+        handed.fill(&mut []).unwrap();
     }
 }
