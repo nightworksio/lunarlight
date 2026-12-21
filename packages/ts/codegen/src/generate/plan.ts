@@ -7,9 +7,9 @@
 // made from where it is. A struct a field holds in place is named by its type and the field (`Pet`
 // and `owner` make `PetOwner`), an item of a list by `Item`, a value of a map by `Value`, an
 // element of a tuple by `Item` and its place from one, an option of a union by `Option` and its
-// place from one, and a variant of a tagged union by its tag's value (`ShapeCircle`). A closed set
-// of strings is a type of its own too, and so is each variant of a tagged union, as a struct of its
-// fields.
+// place from one, a variant of a tagged union by its tag's value (`ShapeCircle`), and what a named
+// type is where it is not null by `Value`. A closed set of strings is a type of its own too, and so
+// is each variant of a tagged union, as a struct of its fields.
 //
 // A name is unique among the types, in any case, and so is the file each is written to: one that is
 // taken is a `Collision`, and takes the first number from 2 that makes it free, so the names of the
@@ -339,7 +339,7 @@ class Planner {
                 if (texts !== undefined) {
                     return { kind: 'words', words: this.words(texts, name) };
                 }
-                return { kind: 'alias', type: this.planned(shape.type, name) };
+                return { kind: 'alias', type: this.planned(shape.type, within(shape.type, name)) };
             }
         }
     }
@@ -467,6 +467,15 @@ class Planner {
         item.body = { kind: 'words', words: this.words(texts, item.name) };
         return { kind: 'item', item };
     }
+}
+
+/**
+ * What a type written in place in `type`, which has the name `name`, is named after: `name`, or what
+ * its value is where `type` is that type or null, which are two types and cannot both have it.
+ */
+function within(type: Type, name: string): string {
+    const inner = type.kind === 'nullable' ? type.inner : type;
+    return inner.kind === 'enum' || inner.kind === 'inline' ? `${name} value` : name;
 }
 
 /** The strings of `values`, where there is at least one and they are all strings. */
