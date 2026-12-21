@@ -24,6 +24,11 @@ const REFUSED = [
   { tone: "calm", shapes: [], reach: [3] },
 ];
 const answers = [...TAKEN, ...REFUSED].map((answer) => [200, JSON.stringify(answer)]);
+answers.push(
+  [200, '{"width": 2, "ink": "red"}'],
+  [200, '{"gap": 3}'],
+  [200, '{"width": 2}'],
+);
 const sent = [];
 async function fetch(_input, init) {
   sent.push(init.body);
@@ -40,6 +45,9 @@ for (const taken of TAKEN) {
 for (const refused of REFUSED) {
   await assert.rejects(client.showCanvas(), (error) => error instanceof ClientError, JSON.stringify(refused));
 }
+assert.deepEqual(await client.showMark(), { width: 2, ink: "red" });
+assert.deepEqual(await client.showMark(), { gap: 3 });
+await assert.rejects(client.showMark(), ClientError);
 for (const [at, canvas] of canvases.entries()) {
   await client.hangCanvas(canvas);
   assert.deepEqual(JSON.parse(sent.at(-1)), TAKEN[at]);

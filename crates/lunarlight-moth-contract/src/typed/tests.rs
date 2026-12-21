@@ -40,3 +40,78 @@ fn a_type_that_uses_none_adds_itself_alone() {
         [("Note".to_owned(), OtherNote::SCHEMA.to_owned())]
     );
 }
+
+/// Each type `types` holds, by its name and its schema.
+fn held(types: &Types) -> Vec<(&str, &str)> {
+    let held = types.held.iter();
+    held.map(|(name, schema)| (name.as_str(), schema.as_str()))
+        .collect()
+}
+
+#[test]
+fn a_schema_s_own_definitions_are_types_beside_it() {
+    let mut types = Types::default();
+    types.insert(
+        "Tree",
+        r##"{
+            "type": "object",
+            "properties": {"under": {"$ref": "#"}, "leaf": {"$ref": "#/$defs/Leaf"}, "$defs": {}},
+            "default": {"$ref": "#"},
+            "$defs": {"Leaf": {"type": "object", "properties": {"of": {"$ref": "#"}}}}
+        }"##,
+    );
+    assert_eq!(
+        held(&types),
+        [
+            (
+                "Tree",
+                r##"{"type":"object","properties":{"under":{"$ref":"#/$defs/Tree"},"leaf":{"$ref":"#/$defs/Leaf"},"$defs":{}},"default":{"$ref":"#"}}"##
+            ),
+            (
+                "Leaf",
+                r##"{"type":"object","properties":{"of":{"$ref":"#/$defs/Tree"}}}"##
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_schema_that_names_itself_and_defines_nothing_is_moved_too() {
+    let mut types = Types::default();
+    types.insert("Tree", r##"{"items": {"$ref": "#"}}"##);
+    assert_eq!(
+        held(&types),
+        [("Tree", r##"{"items":{"$ref":"#/$defs/Tree"}}"##)]
+    );
+}
+
+#[test]
+fn a_schema_with_nothing_to_move_is_as_it_is_written_and_so_is_one_that_is_none() {
+    let mut types = Types::default();
+    types.insert("Note", " {\"type\": \"object\"} ");
+    types.insert("Broken", "{");
+    assert_eq!(
+        held(&types),
+        [("Note", " {\"type\": \"object\"} "), ("Broken", "{")]
+    );
+}
+
+#[test]
+fn a_type_described_uses_what_another_holds() {
+    let owner = Described::of::<Owner>();
+    assert_eq!(owner.name(), "Owner");
+    let other = Described::new("Note", OtherNote::SCHEMA);
+    let both = Described::new("Both", "{}").using(&owner).using(&other);
+    assert_eq!(both.name(), "Both");
+    let names: Vec<&str> = held(&both.types)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(names, ["Both", "Owner", "Note"]);
+    // A type another holds twice under one name is not made whole by a third.
+    let again = Described::new("Again", "{}").using(&both);
+    assert_eq!(
+        [both.types.doubled, again.types.doubled],
+        [["Note"], ["Note"]]
+    );
+}

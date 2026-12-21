@@ -26,6 +26,8 @@ REFUSED = [
     {"tone": "calm", "shapes": [], "reach": [3]},
 ]
 
+MARKS = [{"width": 2, "ink": "red"}, {"gap": 3}, {"width": 2}]
+
 
 class Fake:
     """A transport that keeps what it is sent and answers in turn."""
@@ -40,7 +42,7 @@ class Fake:
 
 
 fake = Fake(
-    [(200, json.dumps(answer).encode()) for answer in TAKEN + REFUSED] + [(204, b"")] * len(TAKEN)
+    [(200, json.dumps(answer).encode()) for answer in TAKEN + REFUSED + MARKS] + [(204, b"")] * len(TAKEN)
 )
 client = Client(fake)
 
@@ -60,6 +62,15 @@ for refused in REFUSED:
         pass
     else:
         raise AssertionError(f"{refused} was taken")
+
+assert client.show_mark() == types.Stroke(width=2, ink="red")
+assert client.show_mark() == types.Dash(gap=3)
+try:
+    client.show_mark()
+except ClientError:
+    pass
+else:
+    raise AssertionError("a mark that is neither was taken")
 
 for canvas, taken in zip(canvases, TAKEN):
     client.hang_canvas(body=canvas)

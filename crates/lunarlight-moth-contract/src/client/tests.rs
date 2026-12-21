@@ -3,8 +3,9 @@ use oxc_parser::{Parser, ParserReturn};
 use oxc_span::SourceType;
 
 use super::*;
+use crate::Described;
 use crate::Typed;
-use crate::testing::notes;
+use crate::testing::{Note, Shape, notes};
 
 /// The files of the client of the contract of notes in `language`.
 fn written(language: Language) -> Vec<Source> {
@@ -225,8 +226,9 @@ fn php_sends_each_operation_through_the_caller_s_transport() {
     assert!(client.contains(
         "    public function writeNote(string $draft, \\Acme\\Notes\\Types\\NewNote $body): \\Acme\\Notes\\Types\\Note"
     ));
-    assert!(client.contains(r"$_body = Json::write('Acme\\Notes\\Types\\NewNote', $body);"));
-    assert!(client.contains(r"$_read = Json::read('Acme\\Notes\\Types\\Note', $_answer);"));
+    assert!(client.contains(r"$_body = Json::write('\\Acme\\Notes\\Types\\NewNote', $body);"));
+    assert!(client.contains(r"$_read = Json::read('\\Acme\\Notes\\Types\\Note', $_answer);"));
+    assert!(client.contains(r"if (!($_read instanceof \Acme\Notes\Types\Note)) {"));
     assert!(client.contains("    public function forgetNote(string $id): void\n"));
     let json = text(&files, "Json.php");
     assert!(
@@ -475,4 +477,33 @@ fn two_names_written_alike_are_refused_and_numbered_where_asked() {
     let files = numbered.files(&contract).unwrap();
     assert!(files.iter().any(|file| file.text.contains("first_name_2")));
     assert!(Client::new(Language::TypeScript).files(&contract).is_ok());
+}
+
+#[test]
+fn php_reads_and_writes_one_of_a_few_objects_as_each_class() {
+    let either = Described::new(
+        "Either",
+        r##"{"anyOf": [{"$ref": "#/$defs/Note"}, {"$ref": "#/$defs/Pair"}], "$defs": {"Pair": {"anyOf": [{"$ref": "#/$defs/Shape"}, {"$ref": "#/$defs/Note"}]}}}"##,
+    )
+    .using(&Described::of::<Note>())
+    .using(&Described::of::<Shape>());
+    let swap = Operation::post("swap", "/swap")
+        .body_with(&either)
+        .answers_with(200, &either);
+    let contract = Contract::new().with(swap).unwrap();
+    let files = Client::new(Language::Php).files(&contract).unwrap();
+    assert_eq!(unread(Language::Php, &files), Vec::<String>::new());
+    let client = text(&files, "Client.php");
+    let classes = r"\Contract\Types\Note|\Contract\Types\Shape";
+    assert!(
+        client.contains(&format!("public function swap({classes} $body): {classes}")),
+        "{client}"
+    );
+    assert!(client.contains(&format!(
+        "$_body = Json::write('{}', $body);",
+        classes.replace('\\', "\\\\")
+    )));
+    assert!(client.contains(
+        r"if (!($_read instanceof \Contract\Types\Note || $_read instanceof \Contract\Types\Shape)) {"
+    ));
 }

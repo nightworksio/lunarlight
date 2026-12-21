@@ -1,0 +1,58 @@
+# Lunarlight — specification, Moth's contract
+
+Part of [Moth's specification](moth.md), which says what an application
+is made of; this part says the contract of its routes, and what is
+written from it.
+
+`moth-contract` reads each route's request and response types as a
+contract in the JSON Schema subset `schema` reads (P9.74), and writes from
+it an OpenAPI 3.1 document, a diff against the contract last released that
+fails a change that would break a client, and a client in Rust,
+TypeScript, PHP and Python through `codegen`'s emitters (P9.93).
+
+A type a route reads or answers with implements `Typed`: its name, its
+JSON Schema in `schema`'s subset, and the types it names. The core keeps
+no word of a handler's types, so an application describes each route a
+client calls with `describe`, after it adds the route, and an operation
+that names no route of the application is refused.
+
+An application that derives its schemas from its types when it runs
+describes each as a `Described`, its name and schema, and the types the
+schema holds in `$defs` are types of the contract beside it, with `#`
+naming the type itself. A type an OpenAPI document writes in place is
+read under a name made from its operation, `ShowNoteAnswer`.
+
+The contract is one document of those types, which `schema` reads into
+its model. It holds to these rules:
+
+- A type's name is a type's name in all four languages, and a body or an
+  answer is an object or one of a few named ones, so that a client names
+  each type it sends and a body can gain a field without breaking one.
+- An operation answers with one success status, and a client takes any
+  status from 200 to 299 as one.
+- Two names whose words, each in lower case, join to one text are one
+  name, as camel case and PHP's methods read them.
+- A route's parameters keep one set of names across its operations, as
+  OpenAPI holds each path once.
+- No body is read by `GET`, `HEAD` or `TRACE`, nor answered to `HEAD` or
+  with `204` or `205`, which carry none.
+
+The contract is written as an OpenAPI 3.1 document of paths, JSON bodies,
+the one success status, an RFC 9457 problem as every other answer, and
+the types as its components. It reads back the documents it writes, so
+the contract released is kept as that file.
+
+`diff` fails a change that breaks a client: an operation removed, a body
+newly read or of another type, an answer gone or of another type, a query
+newly required, or a change of a type that breaks a client writing it
+in a body or reading it in an answer.
+
+A client in Rust, TypeScript, PHP and Python takes its types from
+`codegen` and sends each operation through a transport its caller hands
+in.
+
+A client refuses an answer that is not of its type. One released apart
+from its service is written `open`: it takes a word or a variant the
+contract does not name, whole, in the place `codegen`'s open types have
+for it, and still refuses a variant the contract does name that is not
+made as it says.

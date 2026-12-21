@@ -4,7 +4,7 @@
 use lunarlight_codegen::words;
 use lunarlight_http::PathTemplate;
 
-use crate::typed::{Typed, Types};
+use crate::typed::{Described, Typed, Types};
 
 /// A method an operation is called with: each one `OpenAPI` names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -215,17 +215,31 @@ impl Operation {
     /// The operation, reading a JSON body of `T`, which every request
     /// sends.
     #[must_use]
-    pub fn body<T: Typed + ?Sized>(mut self) -> Self {
-        self.types.add::<T>();
-        self.body = Some(T::NAME.to_owned());
+    pub fn body<T: Typed + ?Sized>(self) -> Self {
+        self.body_with(&Described::of::<T>())
+    }
+
+    /// The operation, reading a JSON body of `described`, whose schema is
+    /// made when the program runs, which every request sends.
+    #[must_use]
+    pub fn body_with(mut self, described: &Described) -> Self {
+        self.types.extend(&described.types);
+        self.body = Some(described.name.clone());
         self
     }
 
     /// The operation, answering `status` with a JSON body of `T`.
     #[must_use]
-    pub fn answers<T: Typed + ?Sized>(mut self, status: u16) -> Self {
-        self.types.add::<T>();
-        self.answer = Some(T::NAME.to_owned());
+    pub fn answers<T: Typed + ?Sized>(self, status: u16) -> Self {
+        self.answers_with(status, &Described::of::<T>())
+    }
+
+    /// The operation, answering `status` with a JSON body of `described`,
+    /// whose schema is made when the program runs.
+    #[must_use]
+    pub fn answers_with(mut self, status: u16, described: &Described) -> Self {
+        self.types.extend(&described.types);
+        self.answer = Some(described.name.clone());
         self.status = status;
         self
     }

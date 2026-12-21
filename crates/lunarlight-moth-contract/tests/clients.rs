@@ -9,7 +9,9 @@ use std::convert::Infallible;
 use std::sync::{Mutex, PoisonError};
 
 use lunarlight_json::New;
-use lunarlight_moth_contract::{Client, Contract, Error, Language, Operation, Typed, Types};
+use lunarlight_moth_contract::{
+    Client, Contract, Described, Error, Language, Operation, Typed, Types,
+};
 use lunarlight_testkit::answered;
 
 use self::contract::client::{self as rust, Answer, Request, Transport};
@@ -131,9 +133,19 @@ impl Typed for Canvas {
 
 /// The contract the round trips of an open client call.
 fn canvases() -> Result<Contract, Error> {
+    // An answer of one of two objects no member tells apart, whose schema is
+    // made as the test runs.
+    let mark = Described::new(
+        "Mark",
+        r##"{
+            "anyOf": [{"$ref": "#/$defs/Dash"}, {"$ref": "#/$defs/Stroke"}],
+            "$defs": {"Dash": {"type": "object", "properties": {"gap": {"type": "integer"}}, "required": ["gap"]}, "Stroke": {"type": "object", "properties": {"width": {"type": "integer"}, "ink": {"type": "string"}}, "required": ["width", "ink"]}}
+        }"##,
+    );
     [
         Operation::get("show canvas", "/canvas").answers::<Canvas>(200),
         Operation::put("hang canvas", "/canvas").body::<Canvas>(),
+        Operation::get("show mark", "/mark").answers_with(200, &mark),
     ]
     .into_iter()
     .try_fold(Contract::new(), Contract::with)

@@ -3,7 +3,10 @@
 
 use lunarlight_codegen::{Casing, Language, Place, Writer};
 
+use lunarlight_schema::Model;
+
 use super::{Call, HEADER, Piece, Source, literal, named};
+use crate::contract::objects;
 
 /// `Transport.php`, after its namespace.
 const TRANSPORT: &str = r"/** What sends a request to the service and receives its answer: the caller's HTTP client. */
@@ -48,29 +51,32 @@ const JSON_OPENING: &str = r"final class Json
 const JSON_BODY: &str = r#"    ];
 
     /**
-     * The value `json` reads as, of the class or interface `type`, or null
-     * where it is not one.
+     * The value `json` reads as, of `type`, a class or an interface or a
+     * union of them as phpstan writes one, or null where it is none.
      */
     public static function read(string $type, string $json): ?object
     {
+        $at = 0;
         try {
             $value = json_decode($json, false, 512, \JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
             return null;
         }
-        [$fits, $read] = self::value(['class', $type], $value);
+        [$fits, $read] = self::value(self::union($type, $at, ''), $value);
         return $fits && is_object($read) ? $read : null;
     }
 
     /**
-     * `value`, of the class or interface `type`, as JSON.
+     * `value`, of `type`, a class or an interface or a union of them, as
+     * JSON.
      *
      * @throws \JsonException
      */
     public static function write(string $type, object $value): string
     {
+        $at = 0;
         $flags = \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_PRESERVE_ZERO_FRACTION;
-        return json_encode(self::out(['class', $type], $value), $flags);
+        return json_encode(self::out(self::union($type, $at, ''), $value), $flags);
     }
 
     /**
@@ -546,6 +552,7 @@ pub(super) fn files(
     namespace: &str,
     classes: &[String],
     open: bool,
+    model: Option<&Model>,
 ) -> Vec<Source> {
     let head = || {
         let mut writer = Writer::new(Language::Php);
@@ -589,7 +596,7 @@ pub(super) fn files(
     client.close("}");
     for call in calls {
         client.blank();
-        operation(&mut client, call, namespace);
+        operation(&mut client, call, namespace, model);
     }
     client.close("}");
     [
@@ -611,10 +618,17 @@ fn variable(name: &str) -> String {
     named(Language::Php, name, Casing::Camel, Place::Variable)
 }
 
-/// Writes the method of `call`, whose types are in `namespace`'s `Types`.
-fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str) {
+/// Writes the method of `call`, whose types are in `namespace`'s `Types`, as
+/// `model` has them.
+fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Option<&Model>) {
     let operation = call.operation;
-    let class = |name: &str| format!("{namespace}\\Types\\{name}");
+    // A body or an answer is of an object or of one of a few, each a class.
+    let class = |name: &str| {
+        let named = model.and_then(|model| objects(model, name));
+        let classes = named.unwrap_or_else(|| vec![name]).into_iter();
+        let classes = classes.map(|name| format!("\\{namespace}\\Types\\{name}"));
+        classes.collect::<Vec<String>>().join("|")
+    };
     let doc = operation.doc.as_deref().map_or_else(
         || "@throws ClientError".to_owned(),
         |doc| format!("{doc}\n\n@throws ClientError"),
@@ -627,17 +641,17 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str) {
         .map(|name| format!("string ${}", variable(name)))
         .collect();
     if let Some(body) = &operation.body {
-        parameters.push(format!("\\{} $body", class(body)));
+        parameters.push(format!("{} $body", class(body)));
     }
     parameters.extend(
         call.optional
             .iter()
             .map(|name| format!("?string ${} = null", variable(name))),
     );
-    let answer = operation.answer.as_ref().map_or_else(
-        || "void".to_owned(),
-        |answer| format!("\\{}", class(answer)),
-    );
+    let answer = operation
+        .answer
+        .as_ref()
+        .map_or_else(|| "void".to_owned(), |answer| class(answer));
     let name = named(Language::Php, &operation.name, Casing::Camel, Place::Member);
     writer.line(&format!(
         "public function {name}({}): {answer}",
@@ -687,7 +701,12 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str) {
             "$_read = Json::read({}, $_answer);",
             literal(Language::Php, &class(answer))
         ));
-        writer.open(&format!("if (!$_read instanceof \\{}) {{", class(answer)));
+        let each = class(answer);
+        let each = each
+            .split('|')
+            .map(|class| format!("$_read instanceof {class}"));
+        let read = each.collect::<Vec<String>>().join(" || ");
+        writer.open(&format!("if (!({read})) {{"));
         writer.line("throw new ClientError($_status, $_answer, 'the answer is not of its type');");
         writer.close("}");
         writer.line("return $_read;");

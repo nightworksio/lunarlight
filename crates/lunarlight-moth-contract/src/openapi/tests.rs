@@ -291,7 +291,7 @@ fn a_parameter_of_a_header_or_a_path_that_may_be_left_out_is_unread() {
 }
 
 #[test]
-fn a_body_not_required_of_another_media_or_written_in_place_is_unread() {
+fn a_body_not_required_or_of_another_media_is_unread() {
     let at = "/paths/~1notes/post/requestBody";
     let document = changed(
         r#""required": true,
@@ -314,14 +314,6 @@ fn a_body_not_required_of_another_media_or_written_in_place_is_unread() {
     );
     let document = changed(
         r##""$ref": "#/components/schemas/NewNote""##,
-        r#""type": "object""#,
-    );
-    assert_eq!(
-        unread(&document),
-        (Kind::Unread, format!("{at}/content/application~1json"))
-    );
-    let document = changed(
-        r##""$ref": "#/components/schemas/NewNote""##,
         r##""$ref": "#/$defs/NewNote""##,
     );
     assert_eq!(
@@ -334,7 +326,15 @@ fn a_body_not_required_of_another_media_or_written_in_place_is_unread() {
     );
     assert_eq!(
         unread(&document),
-        (Kind::Unread, format!("{at}/content/application~1json"))
+        (Kind::Schema, "WriteNoteBody".to_owned())
+    );
+    let document = changed(
+        r##""$ref": "#/components/schemas/NewNote""##,
+        r#""$ref": 1"#,
+    );
+    assert_eq!(
+        unread(&document),
+        (Kind::Schema, "WriteNoteBody".to_owned())
     );
     let document = changed(
         r##""content": {
@@ -402,4 +402,48 @@ fn a_schema_s_null_boolean_and_number_are_written_and_read_as_they_are() {
     assert!(document.contains(level), "{document}");
     let read = Contract::read(&document).unwrap();
     assert_eq!(read.openapi("Things", "1"), document);
+}
+
+#[test]
+fn a_type_written_in_place_is_named_after_its_operation() {
+    let document = changed(
+        r##""$ref": "#/components/schemas/NewNote""##,
+        r##""type": "object", "properties": {"note": {"$ref": "#/components/schemas/Note"}, "of": {"const": {"$ref": "#/components/schemas/Note"}}}"##,
+    );
+    let refused = unread(&document);
+    assert_eq!(refused, (Kind::Schema, "WriteNoteBody".to_owned()));
+    let document = changed(
+        r##""$ref": "#/components/schemas/NewNote""##,
+        r##""type": "object", "properties": {"note": {"$ref": "#/components/schemas/Note"}}"##,
+    )
+    .replacen(
+        r##""schema": {
+                  "$ref": "#/components/schemas/Note"
+                }"##,
+        r##""schema": {"oneOf": [{"$ref": "#/components/schemas/Note"}, {"$ref": "#/components/schemas/Shape"}]}"##,
+        1,
+    );
+    let contract = Contract::read(&document).unwrap();
+    let named: Vec<(&str, Option<&str>, Option<&str>)> = contract
+        .operations()
+        .iter()
+        .map(|operation| (operation.name(), operation.body_type(), operation.answer()))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            ("showNote", None, Some("ShowNoteAnswer")),
+            ("forgetNote", None, None),
+            ("writeNote", Some("WriteNoteBody"), Some("Note")),
+            ("draw", Some("Shape"), None),
+        ]
+    );
+    let body = contract.types().find(|(name, _)| *name == "WriteNoteBody");
+    assert_eq!(
+        body.map(|(_, schema)| schema),
+        Some(r##"{"type":"object","properties":{"note":{"$ref":"#/$defs/Note"}}}"##)
+    );
+    // Written again, each is a component of its own name, and reads back so.
+    let again = contract.openapi("Notes", "1.0.0");
+    assert_eq!(Contract::read(&again).unwrap(), contract);
 }

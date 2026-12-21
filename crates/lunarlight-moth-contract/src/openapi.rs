@@ -30,7 +30,7 @@ use lunarlight_json::{Document, Indent, LineEnd, New, Node, Options, Value, pars
 
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
-use crate::keyword::identifiers;
+use crate::moved::{moved, tree};
 use crate::operation::{Method, Operation, Query};
 use crate::typed::Types;
 
@@ -72,7 +72,7 @@ impl Contract {
             .collect();
         let moved: Vec<BTreeMap<usize, String>> = documents
             .iter()
-            .map(|(_, document)| moving(document, DEFS, COMPONENTS))
+            .map(|(_, document)| moving(document.root(), DEFS, COMPONENTS))
             .collect();
         let schemas = documents
             .iter()
@@ -139,9 +139,10 @@ impl Contract {
 
     /// The contract an `OpenAPI` document written by
     /// [`openapi`](Self::openapi) holds: its operations, in the order of
-    /// their paths and of their methods under each, and its types. What
-    /// the document or an operation holds beside the parts written is
-    /// passed over.
+    /// their paths and of their methods under each, and its types. A body or
+    /// an answer whose type is written in place has a type named after the
+    /// operation, `ShowNoteBody` or `ShowNoteAnswer`. What the document or an
+    /// operation holds beside the parts written is passed over.
     ///
     /// # Errors
     ///
@@ -149,8 +150,8 @@ impl Contract {
     /// JSON with each key once, is not of `OpenAPI` 3.1, has a path that
     /// holds more than its operations, or an operation in other parts than
     /// the ones written: a body or an answer
-    /// of another media type or of a type written in place, a parameter of
-    /// a header or a cookie, or more than one success. The operations and
+    /// of another media type, a parameter of a header or a cookie, or more
+    /// than one success. The operations and
     /// types read are then taken as [`Contract::with`] takes them, with its
     /// errors.
     pub fn read(openapi: &str) -> Result<Self, Error> {
@@ -167,8 +168,8 @@ impl Contract {
             .and_then(|components| components.get("schemas".into()))
         {
             for schema in object(schemas)? {
-                let moved = moving_from(schema, COMPONENTS, DEFS);
-                types.put(schema.name(), tree(schema, &moved).compact());
+                let moved = moving(schema, COMPONENTS, DEFS);
+                types.insert(schema.name(), &tree(schema, &moved).compact());
             }
         }
         let mut contract = Self::new().taking(&types)?;
@@ -300,48 +301,12 @@ fn problem() -> New<'static> {
     ])
 }
 
-/// Each `$ref` of `document` that starts with `from`, by where it starts,
-/// starting with `to` instead.
-fn moving(document: &Document<'_>, from: &str, to: &str) -> BTreeMap<usize, String> {
-    moving_from(document.root(), from, to)
-}
-
 /// Each `$ref` of the schema `node` that starts with `from`, by where it
-/// starts, starting with `to` instead. A value the schema holds as data,
-/// an example or a default, is left as it is written.
-fn moving_from(node: Node<'_>, from: &str, to: &str) -> BTreeMap<usize, String> {
-    let mut moved = BTreeMap::new();
-    for node in identifiers(node) {
-        if node.name() == "$ref"
-            && let Some(rest) = node.as_str().and_then(|place| place.strip_prefix(from))
-        {
-            moved.insert(node.span().start, format!("{to}{rest}"));
-        }
-    }
-    moved
-}
-
-/// `node` as a value to write, each string that starts where `moved` holds
-/// one written as `moved` says.
-///
-/// The value was read within the limits of a document's depth, so the
-/// calls are as deep as the limits let a document be.
-fn tree<'a>(node: Node<'a>, moved: &'a BTreeMap<usize, String>) -> New<'a> {
-    match node.value() {
-        Value::Null => New::Null,
-        Value::Bool(value) => New::Bool(value),
-        Value::Number(written) => New::Number(written),
-        Value::String(text) => {
-            New::String(moved.get(&node.span().start).map_or(text, String::as_str))
-        }
-        Value::Array(array) => New::Array(array.items().map(|item| tree(item, moved)).collect()),
-        Value::Object(object) => New::Object(
-            object
-                .members()
-                .map(|member| (member.name(), tree(member, moved)))
-                .collect(),
-        ),
-    }
+/// starts, starting with `to` instead.
+fn moving(node: Node<'_>, from: &str, to: &str) -> BTreeMap<usize, String> {
+    moved(node, |place| {
+        place.strip_prefix(from).map(|rest| format!("{to}{rest}"))
+    })
 }
 
 /// The members of `node`, which is an object.
@@ -383,7 +348,12 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
         }
     }
     if let Some(body) = item.get("requestBody".into()) {
-        operation.body = Some(named(body, true)?);
+        operation.body = Some(named(
+            body,
+            true,
+            &mut operation.types,
+            &format!("{name} body"),
+        )?);
     }
     let responses = item.get("responses".into()).ok_or_else(|| unread(item))?;
     let mut answered = false;
@@ -400,7 +370,8 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
         answered = true;
         operation.status = status;
         if response.get("content".into()).is_some() {
-            operation.answer = Some(named(response, false)?);
+            let base = format!("{name} answer");
+            operation.answer = Some(named(response, false, &mut operation.types, &base)?);
         }
     }
     if !answered {
@@ -409,10 +380,11 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
     Ok(operation)
 }
 
-/// The name of the type the body of `node` names, of `application/json`
-/// and through a `$ref` to a component alone; where `required`, the body
-/// must say it is.
-fn named(node: Node<'_>, required: bool) -> Result<String, Error> {
+/// The name of the type of the body of `node`, of `application/json`; where
+/// `required`, the body must say it is. A type that is a `$ref` to a
+/// component is that one, and one written in place is added to `types`,
+/// named after `base`.
+fn named(node: Node<'_>, required: bool, types: &mut Types, base: &str) -> Result<String, Error> {
     if required
         && !matches!(
             node.get("required".into()).map(|it| it.value()),
@@ -426,21 +398,24 @@ fn named(node: Node<'_>, required: bool) -> Result<String, Error> {
     let [json] = only.as_slice() else {
         return Err(unread(content));
     };
-    let place = json
+    let schema = json
         .get("schema".into())
-        .and_then(|schema| {
-            let members = object(schema).ok()?;
-            let [reference] = members.as_slice() else {
-                return None;
-            };
-            (reference.name() == "$ref")
-                .then(|| reference.as_str())
-                .flatten()
-        })
         .filter(|_| json.name() == JSON)
-        .and_then(|place| place.strip_prefix(COMPONENTS))
         .ok_or_else(|| unread(*json))?;
-    Ok(place.to_owned())
+    let members = object(schema)?;
+    if let [reference] = members.as_slice()
+        && reference.name() == "$ref"
+        && let Some(place) = reference.as_str()
+    {
+        return place
+            .strip_prefix(COMPONENTS)
+            .map(str::to_owned)
+            .ok_or_else(|| unread(*json));
+    }
+    let name = Casing::Pascal.of(base);
+    let moved = moving(schema, COMPONENTS, DEFS);
+    types.insert(&name, &tree(schema, &moved).compact());
+    Ok(name)
 }
 
 #[cfg(test)]

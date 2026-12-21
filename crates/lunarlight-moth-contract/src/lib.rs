@@ -21,6 +21,12 @@
 //! and template, the parameters of its query, the type of its body, and its
 //! status and type of success.
 //!
+//! An application whose schemas are made when it runs, derived from its
+//! types, describes each as a [`Described`] instead: the types a schema
+//! holds in its `$defs` are types of the contract beside it. A body or an
+//! answer may be one of a few named objects as well as one, which a client
+//! reads as whichever it is.
+//!
 //! [`AppContract::describe`] holds the description to a route the
 //! application has, and keeps it in the application's [`Contract`].
 //!
@@ -112,6 +118,7 @@ mod contract;
 mod diff;
 mod error;
 mod keyword;
+mod moved;
 mod openapi;
 mod operation;
 #[cfg(feature = "problem")]
@@ -132,4 +139,4 @@ pub use lunarlight_codegen::Language;
 /// [`Change::Type`] holds.
 pub use lunarlight_schema::What;
 pub use operation::{Method, Operation, Query};
-pub use typed::{Typed, Types};
+pub use typed::{Described, Typed, Types};

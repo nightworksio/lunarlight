@@ -34,8 +34,8 @@ pub enum Kind {
     Reference,
     /// A type's schema is not one `lunarlight-schema` reads into types.
     Schema,
-    /// A body or an answer is of a type that is not an object, a struct or
-    /// a tagged union: one that can gain a field without breaking a client.
+    /// A body or an answer is of a type that is not an object, or one of a
+    /// few named objects: one that can gain a field without breaking a client.
     Shape,
     /// A document is not an `OpenAPI` document this crate writes.
     Unread,

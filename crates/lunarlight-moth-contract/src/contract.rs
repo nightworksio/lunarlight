@@ -4,7 +4,7 @@
 use lunarlight_codegen::{Casing, Language, Place};
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{New, Options, parse};
-use lunarlight_schema::{Model, Schema, Shape};
+use lunarlight_schema::{Model, Schema, Shape, Type};
 
 use crate::error::{Error, Kind};
 use crate::keyword::identifiers;
@@ -62,21 +62,15 @@ impl Contract {
     /// [`Kind::Reference`] where a schema names what is not a type of the
     /// contract; [`Kind::Schema`] where `lunarlight-schema` does not read
     /// one as types; [`Kind::Shape`] where its body or its answer is not
-    /// an object; and [`Kind::Body`] where it reads a body with `GET`,
+    /// an object, or one of a few named; and [`Kind::Body`] where it reads a body with `GET`,
     /// `HEAD` or `TRACE`, or answers with one to `HEAD` or with `204` or
     /// `205`.
     pub fn with(self, operation: Operation) -> Result<Self, Error> {
         let mut contract = self.taking(&operation.types)?;
         let path = contract.check(&operation)?;
         for name in operation.body.iter().chain(&operation.answer) {
-            let object = contract
-                .model
-                .as_ref()
-                .and_then(|model| model.definition(name))
-                .is_some_and(|definition| {
-                    matches!(definition.shape, Shape::Struct(_) | Shape::Tagged(_))
-                });
-            if !object {
+            let model = contract.model.as_ref();
+            if model.is_none_or(|model| objects(model, name).is_none()) {
                 return Err(Error::new(Kind::Shape, name));
             }
         }
@@ -222,6 +216,37 @@ fn taken(name: &str, schema: &str) -> Result<(), Error> {
         return Err(Error::new(Kind::Reference, name));
     }
     Ok(())
+}
+
+/// The types that are objects, structs or tagged unions, that a value of the
+/// type `name` is one of, each once: `name` itself where it is one, and none
+/// where a value of it may be something else. A union of objects names each,
+/// as every client writes one written in place by a name of its own.
+pub(crate) fn objects<'m>(model: &'m Model, name: &'m str) -> Option<Vec<&'m str>> {
+    let mut found = Vec::new();
+    let mut seen: Vec<&str> = Vec::new();
+    let mut open = vec![name];
+    while let Some(name) = open.pop() {
+        if seen.contains(&name) {
+            continue;
+        }
+        seen.push(name);
+        let options = match &model.definition(name)?.shape {
+            Shape::Struct(_) | Shape::Tagged(_) => {
+                found.push(name);
+                continue;
+            }
+            Shape::Untagged(options) => options.as_slice(),
+            Shape::Alias(ty) => std::slice::from_ref(ty),
+        };
+        for option in options.iter().rev() {
+            let Type::Named(name) = option else {
+                return None;
+            };
+            open.push(name);
+        }
+    }
+    Some(found)
 }
 
 /// The model of `types`, each under its name in the `$defs` of one

@@ -186,7 +186,13 @@ impl Client {
                     .filter_map(|file| file.path().strip_suffix(".php"))
                     .map(|class| format!("{types}\\{class}"))
                     .collect();
-                php::files(&calls, &self.namespace, &classes, self.open)
+                php::files(
+                    &calls,
+                    &self.namespace,
+                    &classes,
+                    self.open,
+                    contract.model(),
+                )
             }
             Language::Python => python::files(&calls, generated.is_empty(), self.open),
             _ => rust::files(&calls, generated.is_empty()),

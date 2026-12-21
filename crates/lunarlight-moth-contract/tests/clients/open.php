@@ -12,8 +12,10 @@ use Contract\Types\CanvasReachOption1;
 use Contract\Types\CanvasReachOption2;
 use Contract\Types\CanvasReachUnrecognised;
 use Contract\Types\CanvasTone;
+use Contract\Types\Dash;
 use Contract\Types\ShapeCircle;
 use Contract\Types\ShapeUnrecognised;
+use Contract\Types\Stroke;
 
 $directory = $argv[1];
 spl_autoload_register(static function (string $class) use ($directory): void {
@@ -64,7 +66,12 @@ $refused = [
     '{"tone":"calm","shapes":[],"reach":3}',
     '{"tone":"calm","shapes":[],"reach":[3]}',
 ];
-$fake = new Fake(array_map(static fn (string $body): array => [200, $body], [...$taken, ...$refused]));
+$marks = [
+    '{"width":2,"ink":"red"}',
+    '{"gap":3}',
+    '{"width":2}',
+];
+$fake = new Fake(array_map(static fn (string $body): array => [200, $body], [...$taken, ...$refused, ...$marks]));
 $client = new Client($fake);
 
 $canvases = array_map(static fn (string $body): object => $client->showCanvas(), $taken);
@@ -87,6 +94,16 @@ foreach ($refused as $body) {
         continue;
     }
     throw new RuntimeException("{$body} was taken");
+}
+
+$stroke = $client->showMark();
+holds($stroke instanceof Stroke && $stroke->width === 2 && $stroke->ink === 'red', $stroke);
+$dash = $client->showMark();
+holds($dash instanceof Dash && $dash->gap === 3, $dash);
+try {
+    $client->showMark();
+    throw new RuntimeException('a mark that is neither was taken');
+} catch (ClientError) {
 }
 
 foreach ($canvases as $at => $canvas) {

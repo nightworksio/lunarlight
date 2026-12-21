@@ -1,6 +1,6 @@
 use super::*;
 use crate::testing::{NewNote, Note, Notes, Shape, notes};
-use crate::typed::Typed;
+use crate::typed::{Described, Typed};
 
 /// The kind and place of the error `operation` is refused with by the
 /// contract of notes.
@@ -349,4 +349,61 @@ fn a_place_is_named_by_the_type_it_is_within() {
     assert_eq!(named("/$defs/Note"), "Note");
     assert_eq!(named(""), "");
     assert_eq!(named("/other"), "/other");
+}
+
+/// The contract of one operation that answers `Answer` of `schema`, beside a
+/// type of each kind for it to name.
+fn answering(schema: &str) -> Result<Contract, Error> {
+    let answer = Described::new("Answer", schema)
+        .using(&Described::of::<Note>())
+        .using(&Described::of::<Shape>())
+        .using(&Described::of::<Notes>())
+        .using(&Described::new(
+            "Either",
+            r##"{"anyOf": [{"$ref": "#/$defs/Note"}, {"$ref": "#/$defs/Shape"}]}"##,
+        ));
+    Contract::new().with(Operation::get("show", "/shown").answers_with(200, &answer))
+}
+
+#[test]
+fn an_answer_of_one_of_a_few_objects_is_taken() {
+    for schema in [
+        r##"{"$ref": "#/$defs/Note"}"##,
+        r##"{"$ref": "#/$defs/Either", "description": "Either."}"##,
+        r##"{"anyOf": [{"$ref": "#/$defs/Either"}, {"$ref": "#/$defs/Note"}]}"##,
+    ] {
+        let contract = answering(schema).unwrap();
+        assert_eq!(contract.operations()[0].answer(), Some("Answer"));
+    }
+}
+
+#[test]
+fn an_answer_that_may_be_no_object_is_refused() {
+    for schema in [
+        r##"{"$ref": "#/$defs/Notes"}"##,
+        r##"{"anyOf": [{"$ref": "#/$defs/Note"}, {"$ref": "#/$defs/Notes"}]}"##,
+        r##"{"anyOf": [{"$ref": "#/$defs/Note"}, {"type": "null"}]}"##,
+        r##"{"anyOf": [{"$ref": "#/$defs/Either"}, {"type": "string"}]}"##,
+        r#"{"type": "string"}"#,
+        r##"{"anyOf": [{"$ref": "#/$defs/Note"}, {"type": "object", "properties": {"at": {"type": "integer"}}}]}"##,
+    ] {
+        let error = answering(schema).unwrap_err();
+        assert_eq!((error.reason(), error.at()), (Kind::Shape, "Answer"));
+    }
+}
+
+#[test]
+fn a_body_whose_schema_is_made_as_the_program_runs_is_read() {
+    let body = Described::new(
+        "Draft",
+        r##"{"type": "object", "properties": {"by": {"$ref": "#/$defs/Author"}}, "$defs": {"Author": {"type": "object", "properties": {"id": {"type": "string"}}}}}"##,
+    );
+    let draft = Operation::post("draft", "/drafts").body_with(&body);
+    let contract = Contract::new().with(draft).unwrap();
+    let names: Vec<&str> = contract.types().map(|(name, _)| name).collect();
+    assert_eq!(names, ["Author", "Draft"]);
+    assert_eq!(contract.operations()[0].body_type(), Some("Draft"));
+    let broken = Operation::post("draft", "/drafts").body_with(&Described::new("Draft", "{"));
+    let error = Contract::new().with(broken).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::Schema, "Draft"));
 }

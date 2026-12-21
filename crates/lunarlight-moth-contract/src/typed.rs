@@ -1,6 +1,11 @@
 //! A type of the application's that a route reads or answers with, and the
 //! JSON Schema that says what its values are.
 
+use lunarlight_json::{New, Options, parse};
+
+use crate::contract::DEFS;
+use crate::moved::{moved, tree};
+
 /// A type a route reads from a request's body or answers with, as the
 /// contract names it and each client writes it.
 ///
@@ -64,19 +69,148 @@ impl Types {
     /// Adds `T`, and the types it uses. A type added already is passed
     /// over, so that two types that name each other are added once.
     pub fn add<T: Typed + ?Sized>(&mut self) {
-        if let Some((_, schema)) = self.held.iter().find(|(name, _)| name == T::NAME) {
-            if schema != T::SCHEMA && !self.doubled.iter().any(|name| name == T::NAME) {
-                self.doubled.push(T::NAME.to_owned());
-            }
-        } else {
-            self.held.push((T::NAME.to_owned(), T::SCHEMA.to_owned()));
+        if self.hold(T::NAME, T::SCHEMA) {
             T::uses(self);
         }
     }
 
-    /// Adds the type `name` of `schema`, as a contract read back holds it.
-    pub(crate) fn put(&mut self, name: &str, schema: String) {
-        self.held.push((name.to_owned(), schema));
+    /// Adds the type `name` of `schema`, a JSON Schema made when the program
+    /// runs, as a crate that derives one from a type makes it.
+    ///
+    /// The types it holds in `$defs` are each a type of the contract, under
+    /// its name there, and a `$ref` of `#`, the whole document, names the type
+    /// itself.
+    pub fn insert(&mut self, name: &str, schema: &str) {
+        for (name, schema) in parts(name, schema) {
+            self.hold(&name, &schema);
+        }
+    }
+
+    /// Holds the type `name` of `schema`, and answers whether it is new.
+    fn hold(&mut self, name: &str, schema: &str) -> bool {
+        let held = self.held.iter().find(|(held, _)| held == name);
+        let Some((_, held)) = held else {
+            self.held.push((name.to_owned(), schema.to_owned()));
+            return true;
+        };
+        if held != schema && !self.doubled.iter().any(|doubled| doubled == name) {
+            self.doubled.push(name.to_owned());
+        }
+        false
+    }
+
+    /// Adds each type of `other`.
+    pub(crate) fn extend(&mut self, other: &Self) {
+        for (name, schema) in &other.held {
+            self.hold(name, schema);
+        }
+        self.doubled.extend(other.doubled.iter().cloned());
+    }
+}
+
+/// The type `name` of `schema`, and each type `schema` holds in `$defs`, by
+/// its name and its schema. A schema that holds none is as it is written, as
+/// is one that is no JSON, which the contract refuses.
+fn parts(name: &str, schema: &str) -> Vec<(String, String)> {
+    let whole = || vec![(name.to_owned(), schema.to_owned())];
+    let Ok(document) = parse(schema, &Options::new()) else {
+        return whole();
+    };
+    let root = document.root();
+    let itself = moved(root, |place| {
+        (place == "#").then(|| format!("{DEFS}{name}"))
+    });
+    let defined = root.get("$defs".into());
+    if defined.is_none() && itself.is_empty() {
+        return whole();
+    }
+    let members = root.children().filter(|member| member.name() != "$defs");
+    let members = members.map(|member| (member.name(), tree(member, &itself)));
+    let mut parts = vec![(name.to_owned(), New::Object(members.collect()).compact())];
+    if let Some(defined) = defined {
+        parts.extend(
+            defined
+                .children()
+                .map(|part| (part.name().to_owned(), tree(part, &itself).compact())),
+        );
+    }
+    parts
+}
+
+/// A type of the contract whose schema is made when the program runs: its
+/// name, its schema and each type that names.
+///
+/// [`Typed`] says a type's schema as a constant. An application whose
+/// schemas are derived from its types has each as a value instead, and
+/// describes its operations with
+/// [`Operation::body_with`](crate::Operation::body_with) and
+/// [`Operation::answers_with`](crate::Operation::answers_with).
+///
+/// ```
+/// use lunarlight_moth_contract::{Contract, Described, Operation};
+///
+/// // As a schema derived from a type is written, the types it names in it.
+/// let schema = r##"{
+///     "$schema": "https://json-schema.org/draft/2020-12/schema",
+///     "title": "Note",
+///     "type": "object",
+///     "properties": {"owner": {"$ref": "#/$defs/Owner"}},
+///     "$defs": {"Owner": {"type": "object", "properties": {"id": {"type": "string"}}}}
+/// }"##;
+/// let note = Described::new("Note", schema);
+/// let gone = Described::new("Gone", r#"{"type": "object", "properties": {"at": {"type": "integer"}}, "required": ["at"]}"#);
+/// let either = Described::new("Either", r##"{"oneOf": [{"$ref": "#/$defs/Note"}, {"$ref": "#/$defs/Gone"}]}"##)
+///     .using(&note)
+///     .using(&gone);
+///
+/// let contract = Contract::new()
+///     .with(Operation::get("show note", "/notes/{id}").answers_with(200, &either))?;
+/// let names: Vec<&str> = contract.types().map(|(name, _)| name).collect();
+/// assert_eq!(names, ["Either", "Gone", "Note", "Owner"]);
+/// # Ok::<(), lunarlight_moth_contract::Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Described {
+    pub(crate) name: String,
+    pub(crate) types: Types,
+}
+
+impl Described {
+    /// The type `name` of `schema`, and each type the schema holds in its
+    /// `$defs`, as [`Types::insert`] adds them. A contract refuses a schema
+    /// that is none where it takes the operation.
+    #[must_use]
+    pub fn new(name: &str, schema: &str) -> Self {
+        let mut types = Types::default();
+        types.insert(name, schema);
+        Self {
+            name: name.to_owned(),
+            types,
+        }
+    }
+
+    /// `T`, with each type it uses.
+    #[must_use]
+    pub fn of<T: Typed + ?Sized>() -> Self {
+        let mut types = Types::default();
+        types.add::<T>();
+        Self {
+            name: T::NAME.to_owned(),
+            types,
+        }
+    }
+
+    /// This type, whose schema names `other`, or a type `other` names.
+    #[must_use]
+    pub fn using(mut self, other: &Self) -> Self {
+        self.types.extend(&other.types);
+        self
+    }
+
+    /// Its name in the contract.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
     }
 }
 
