@@ -130,11 +130,12 @@ await requireWasm(import('@nightworksio/lunarlight-wasm'));
 
 From then on every `RelyingParty` begins and checks its passkey ceremonies
 through the module: `beginRegistration`, `beginAuthentication`, `register` and
-`authenticate`, with the same arguments, answers and refusals. The relying
-party's configuration, the ceremony, the records and the browser's response
-cross as the JSON the crate reads and writes; the challenge is drawn here,
-from the caller's random or the host's, and handed beside them. The module
-checks every signature with the crate's own verifier, so a check given a
+`authenticate`, with the same arguments, answers and refusals.
+
+The relying party's configuration, the ceremony, the records and the browser's
+response cross as the JSON the crate reads and writes; the challenge is drawn
+here, from the caller's random or the host's, and handed beside them. The
+module checks every signature with the crate's own verifier, so a check given a
 verifier of the caller's own is the package's own code's. Apple's App Attest
 and Android's key attestation stay with the package's own code.
 

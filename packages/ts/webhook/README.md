@@ -228,11 +228,12 @@ without the module.
 module from then on, for as long as the package is loaded, so the package's
 own code never answers in its place. It rejects with a `ModuleRequired` where
 the verifier is refused, and every later call that finds no verifier in use
-throws one. Checking an ID token and signing are required too; where the
-module leaves one out it is not refused for that, and the calls of that part
-throw a `ModuleRequired` instead of answering with the package's own code.
-Its `kind` is `module_required`, and its message says why no module is in
-use.
+throws one.
+
+Checking an ID token and signing are required too; where the module leaves
+one out it is not refused for that, and the calls of that part throw a
+`ModuleRequired` instead of answering with the package's own code. Its `kind`
+is `module_required`, and its message says why no module is in use.
 
 A time is one the Rust crate's clock names, from the year -9999 to the year
 9999, with or without the module: a time a clock tells outside them, or one

@@ -20,10 +20,12 @@ Each is cheap. Together they decide who is let in.
 [ADR-0003](0003-one-answer-in-three-languages.md) holds every
 implementation to the same vectors, but a vector holds only what it
 names. Where two implementations can answer in production, a difference no
-vector holds yet shows on one host and not on the next. For a redactor
-that is a leaked line; for sign-in it is a door that opens on one host
-and not on another. The owner asked for one answer in production, the
-Rust one, for every piece of sign-in, and for a way to be sure of it.
+vector holds yet shows on one host and not on the next.
+
+For a redactor that is a leaked line; for sign-in it is a door that opens
+on one host and not on another. The owner asked for one answer in
+production, the Rust one, for every piece of sign-in, and for a way to be
+sure of it.
 
 ## Decision
 

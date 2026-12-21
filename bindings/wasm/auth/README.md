@@ -37,6 +37,7 @@ const party = webauthn.RelyingParty.of({ id: 'example.org', name: 'Example', ori
 `SHA256SUMS` holds the SHA-256 of every file the package ships, as
 `sha256sum -c` reads it. `bindings/wasm/auth.sh` builds the package, and
 with `--commit <tag>` commits it, alone, as a commit of its own and tags it.
+
 `bindings/wasm/auth-publish.sh` publishes such a tag's package, its bytes
 as the tag holds them, to GitHub Packages at that exact version
 (`auth-publish.yml` runs it with an attestation of the tarball). It is
