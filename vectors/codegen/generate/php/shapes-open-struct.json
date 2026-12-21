@@ -1,0 +1,25 @@
+{
+  "component": "codegen",
+  "case": "generate/php/shapes-open-struct",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pet\": {\"type\": \"object\", \"properties\": {\"name\": {\"type\": \"string\"}}, \"required\": [\"name\"]}}}"
+      ]
+    ],
+    "shapes": true,
+    "open": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Shapes.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/**\n * The types, each as the array `json_decode` makes of its JSON: `@phpstan-import-type` takes one from here.\n *\n * @phpstan-type Pet array{\n *     name: string,\n * }\n */\ninterface Shapes\n{\n}\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "codegen",
+  "case": "generate/php/shapes-open-tagged",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pet\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"cat\"}, \"lives\": {\"type\": \"integer\"}}, \"required\": [\"kind\", \"lives\"]}, {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"dog\"}}, \"required\": [\"kind\"]}]}}}"
+      ]
+    ],
+    "shapes": true,
+    "open": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Shapes.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/**\n * The types, each as the array `json_decode` makes of its JSON: `@phpstan-import-type` takes one from here.\n *\n * @phpstan-type Pet PetCat|PetDog|PetUnrecognised\n *\n * @phpstan-type PetCat array{\n *     kind: 'cat',\n *     lives: int,\n * }\n *\n * @phpstan-type PetDog array{\n *     kind: 'dog',\n * }\n *\n * A `Pet` this type was not generated with, as it came.\n *\n * @phpstan-type PetUnrecognised array{\n *     kind: _Unrecognised,\n *     ...<string, mixed>,\n * }\n *\n * A string these types were not generated with. No value is this one: it stands for any that no type\n * names, so that a comparison with one that is named leaves it out.\n *\n * @phpstan-type _Unrecognised '_unrecognised'\n */\ninterface Shapes\n{\n}\n"
+        }
+      ]
+    }
+  }
+}
