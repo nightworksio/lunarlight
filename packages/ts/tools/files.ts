@@ -1,19 +1,13 @@
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { type Vector, vector } from './vectors.ts';
 
+import { repository } from './repository.ts';
+
+export { repository };
+
 const here = join(import.meta.dirname, '..');
-
-/** The directory of the repository: the one above that holds the vectors. */
-export const repository: string = above(here);
-
-function above(directory: string): string {
-    // Not a fixed number of steps up, because the mutants run in a copy that is further down.
-    return existsSync(join(directory, 'vectors/README.md'))
-        ? directory
-        : above(join(directory, '..'));
-}
 
 /** Every package, by its component. */
 export const components: readonly string[] = globSync('*/package.json', { cwd: here })

@@ -19,7 +19,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { build } from 'esbuild';
 
-import { repository } from './files.ts';
+import { byUnits } from '../bytes/src/index.ts';
+import { repository } from './repository.ts';
 
 const [given, written, version] = process.argv.slice(2);
 if (given === undefined || written === undefined) {
@@ -134,7 +135,7 @@ writeFileSync(
 cpSync(join(source, 'README.md'), join(out, 'README.md'));
 const sums = walk(out)
     .map((file) => relative(out, file).split(sep).join('/'))
-    .sort()
+    .sort(byUnits)
     .map((file) => `${sha256(join(out, file))}  ${file}`);
 writeFileSync(join(out, 'SHA256SUMS'), `${sums.join('\n')}\n`);
 
