@@ -64,7 +64,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   feature: PHP, TypeScript/JavaScript and Rust. Blade templates are behind a
   feature too: a scanner of the crate's own finds their directives, echoes,
   components and text, and the PHP parser reads the PHP in them, with every
-  fact at its place in the template.
+  fact at its place in the template. A comment of Blade's gives nothing
+  wherever it stands, and what PHP's own tokens say is a string or a comment
+  ends no arguments.
 - One model for every language: calls with their callee, arguments and
   location; declarations, a function's with its parameters; attributes and
   decorators; string literals with their syntactic position; returns and
