@@ -72,8 +72,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // from a schema's model: the plan that names every type, and the writer of each language, near
     // 4,500 of it; the model is `schema`'s. Raised for open types, which types can hold a value
     // the schema does not say yet and the type of one in each language, near 2,300 of it; and for
-    // phpstan's types of the arrays json_decode gives in PHP, near 900.
-    codegen: 14_700,
+    // phpstan's types of the arrays json_decode gives in PHP, near 900; and for options named by
+    // their one member, near 100.
+    codegen: 14_850,
     // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
     // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
     // read through the XML reader and written with its escapes. UTF-8, the XML reader and a
