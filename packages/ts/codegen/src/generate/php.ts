@@ -109,7 +109,8 @@ export function phpFiles(plan: Plan, namespace: string): File[] {
     return files;
 }
 
-function head(namespace: string): Writer {
+/** A file's opening, up to its `namespace` and a line after it. */
+export function head(namespace: string): Writer {
     const writer = new Writer('php');
     writer.line('<?php');
     writer.blank();
@@ -267,18 +268,6 @@ function parameter(field: Member): Parameter {
 /** The types PHP itself says `planned` is, of a union; `seen` holds the aliases being written. */
 function nativeOf(planned: Planned, seen: Item[]): string[] {
     switch (planned.kind) {
-        case 'any':
-            return ['mixed'];
-        case 'null':
-            return ['null'];
-        case 'boolean':
-            return ['bool'];
-        case 'integer':
-            return ['int'];
-        case 'number':
-            return ['float'];
-        case 'string':
-            return ['string'];
         case 'constants':
             return planned.values.map(kindOf);
         case 'list':
@@ -289,28 +278,47 @@ function nativeOf(planned: Planned, seen: Item[]): string[] {
             return [...nativeOf(planned.inner, seen), 'null'];
         case 'item':
             return resolved(planned.item, seen, nativeOf);
+        default:
+            return phpstan(planned, seen);
     }
 }
 
 /** The types phpstan reads `planned` as, of a union. */
 function phpstan(planned: Planned, seen: Item[]): string[] {
+    return read(planned, 'float', (item) => resolved(item, seen, phpstan));
+}
+
+/**
+ * The types phpstan reads `planned` as, of a union: `number` for a number, and for a type written by
+ * its name what `named` says of it.
+ */
+export function read(planned: Planned, number: string, named: (item: Item) => string[]): string[] {
+    const one = (part: Planned): string => union(read(part, number, named));
     switch (planned.kind) {
+        case 'any':
+            return ['mixed'];
+        case 'null':
+            return ['null'];
+        case 'boolean':
+            return ['bool'];
+        case 'integer':
+            return ['int'];
+        case 'number':
+            return [number];
+        case 'string':
+            return ['string'];
         case 'constants':
             return planned.values.map(constant);
         case 'list':
-            return [`list<${union(phpstan(planned.item, seen))}>`];
-        case 'tuple': {
-            const items = planned.items.map((item) => union(phpstan(item, seen)));
-            return [`array{${items.join(', ')}}`];
-        }
+            return [`list<${one(planned.item)}>`];
+        case 'tuple':
+            return [`array{${planned.items.map(one).join(', ')}}`];
         case 'map':
-            return [`array<string, ${union(phpstan(planned.value, seen))}>`];
+            return [`array<string, ${one(planned.value)}>`];
         case 'nullable':
-            return [...phpstan(planned.inner, seen), 'null'];
+            return [...read(planned.inner, number, named), 'null'];
         case 'item':
-            return resolved(planned.item, seen, phpstan);
-        default:
-            return nativeOf(planned, seen);
+            return named(planned.item);
     }
 }
 
@@ -355,7 +363,7 @@ function parts(written: readonly string[]): string[] {
     return kept;
 }
 
-function union(written: readonly string[]): string {
+export function union(written: readonly string[]): string {
     return parts(written).join('|');
 }
 
@@ -389,11 +397,27 @@ function constant(value: Constant): string {
         case 'number':
             return whole(value.written) ? value.written : 'float';
         case 'string':
-            return quoted(value.text);
+            return documented(value.text);
     }
 }
 
 /** `text` as a PHP string literal, in single quotes where it can be. */
 function quoted(text: string): string {
     return literal('php', text, { quote: 'single' });
+}
+
+/**
+ * `text` as a string literal of a type in a doc comment, which phpstan reads by rules of its own: it
+ * has no `\$`, and a `*\/` would end the comment.
+ */
+export function documented(text: string): string {
+    const written = quoted(text);
+    if (!written.startsWith("'")) {
+        return written.replaceAll(String.raw`\$`, '$').replaceAll('*/', String.raw`*\x2F`);
+    }
+    if (!text.includes('*/')) {
+        return written;
+    }
+    const escaped = text.replaceAll('\\', String.raw`\\`).replaceAll('"', String.raw`\"`);
+    return `"${escaped.replaceAll('*/', String.raw`*\x2F`)}"`;
 }

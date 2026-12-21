@@ -32,10 +32,19 @@ import type { Language } from '../escape.ts';
 import { type Place, spelled } from '../reserved.ts';
 import type { Collision } from './collision.ts';
 import { keys, opened } from './open.ts';
+import { unreserved } from './shapes.ts';
 import { type Width, widthOf } from './width.ts';
 
 /** The built-in names a Python dataclass the generator writes refers to. */
 const PYTHON_BUILT_INS = ['bool', 'dict', 'float', 'int', 'list', 'str', 'tuple'];
+
+/** How the types are asked to be written. */
+export interface Asked {
+    /** Each open where a value the schema does not say can be told apart. */
+    readonly open: boolean;
+    /** As phpstan's types of the arrays `json_decode` gives. */
+    readonly shapes: boolean;
+}
 
 /** A type to write: its name, the stem of the file it is written to, its doc and what it is. */
 export interface Item {
@@ -141,11 +150,11 @@ export class Plan {
     }
 
     /**
-     * The types of `model` to write in `language`, the document's type named `root`, each type
-     * `open` where a value it does not say can be told apart.
+     * The types of `model` to write in `language`, the document's type named `root`, as they are
+     * `asked`.
      */
-    static of(model: Model, language: Language, root: string, open: boolean): Plan {
-        const planner = new Planner(language);
+    static of(model: Model, language: Language, root: string, asked: Asked): Plan {
+        const planner = new Planner(language, asked.shapes);
         const defined = model
             .definitions()
             .map(
@@ -166,10 +175,15 @@ export class Plan {
                 entry.kind === 'inline' ? entry.shape : { kind: 'alias', type: entry };
             rooted.body = planner.shape(shape, rooted);
         }
-        if (open) {
+        if (asked.open) {
             planner.open();
         }
-        return new Plan(planner.items, planner.collisions);
+        // A shape writes a field and a word as the JSON does, by no name.
+        const { collisions } = planner;
+        const named = asked.shapes
+            ? collisions.filter(({ within }) => within === undefined)
+            : collisions;
+        return new Plan(planner.items, named);
     }
 }
 
@@ -275,11 +289,14 @@ class Planner {
     readonly language: Language;
     readonly items: Taken[] = [];
     readonly collisions: Collision[] = [];
+    /** Whether a name is one of phpstan's types and not a class. */
+    readonly #shapes: boolean;
     readonly #names = new Map<string, string>();
     readonly #named = new Map<string, Taken>();
 
-    constructor(language: Language) {
+    constructor(language: Language, shapes: boolean) {
         this.language = language;
+        this.#shapes = shapes;
     }
 
     /**
@@ -349,7 +366,8 @@ class Planner {
     free(text: string): [string, string] {
         const lettered = /^[^A-Za-z0-9]*[A-Za-z]/u.test(text) ? text : `type ${text}`;
         const named = (said: string): [string, string] => {
-            const name = spelled(this.language, cased(said, 'pascal'), 'type');
+            const written = spelled(this.language, cased(said, 'pascal'), 'type');
+            const name = this.#shapes ? unreserved(written) : written;
             return [name, stemOf(this.language, name)];
         };
         const taken = ([name, stem]: [string, string]): boolean =>

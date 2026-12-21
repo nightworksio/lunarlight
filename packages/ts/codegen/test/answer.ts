@@ -88,6 +88,7 @@ export function answer(input: Fields): unknown {
                     'numbered',
                     'collisions',
                     'open',
+                    'shapes',
                 ]),
             );
         default:
@@ -115,7 +116,7 @@ function told({ collisions, ...input }: Fields): unknown {
 
 /** The files a generator writes for the schema `input` names. */
 function generated(input: Fields): unknown[] {
-    const { language: spoken, documents, entry, root, namespace, numbered, open } = input;
+    const { language: spoken, documents, entry, root, namespace, numbered, open, shapes } = input;
     const given = list(documents).map((pair): readonly [string, string] => {
         const [name, said] = list(pair);
         return [text(name), text(said)];
@@ -127,6 +128,7 @@ function generated(input: Fields): unknown[] {
         ...(spaced === undefined ? {} : { namespace: spaced }),
         ...(numbered === undefined ? {} : { numbered: numbered === true }),
         ...(open === undefined ? {} : { open: open === true }),
+        ...(shapes === undefined ? {} : { shapes: shapes === true }),
     });
     return generator.files(model).map((file) => ({ path: file.path, text: file.text }));
 }

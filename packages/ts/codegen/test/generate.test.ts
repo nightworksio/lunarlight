@@ -207,6 +207,12 @@ export const compared = (one: Colour): boolean => one === 'blue';
     expect(diagnosed({ ...Object.fromEntries(types), 'use.ts': use })).toEqual([]);
 });
 
+test.each(['rust', 'typescript', 'python'] as const)('%s has no shapes of its own', (language) => {
+    const plain = new Generator(language, { numbered: true }).files(model(EVERY));
+    const shapes = new Generator(language, { numbered: true, shapes: true });
+    expect(shapes.files(model(EVERY))).toEqual(plain);
+});
+
 describe.each(['typescript', 'php', 'python'] as const)('every file %s writes', (language) => {
     test('is read back by its grammar', () => {
         const kept = new Generator(language, { namespace: 'acme\\pet store', numbered: true }).kept(

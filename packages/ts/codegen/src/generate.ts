@@ -11,6 +11,7 @@ import { phpFiles } from './generate/php.ts';
 import { Plan } from './generate/plan.ts';
 import { pythonFiles } from './generate/python.ts';
 import { rustFiles } from './generate/rust.ts';
+import { shapesFiles } from './generate/shapes.ts';
 import { typescriptFiles } from './generate/typescript.ts';
 import { identifier } from './reserved.ts';
 
@@ -44,6 +45,17 @@ export interface Options {
      * JSON value.
      */
     readonly open?: boolean;
+    /**
+     * Whether PHP is written as phpstan's types of the arrays `json_decode` makes of the JSON, for a
+     * client that hands those on and builds no object of them: one file, `Shapes.php`, whose
+     * interface carries a `@phpstan-type` for each type, for a class to take with
+     * `@phpstan-import-type`. An object is `array{…}` by the names the JSON has, without what the
+     * schema allows and does not name, a closed set of strings is a union of them, and a number is
+     * `float|int`. What an open type holds beside what it names is `_Unrecognised`, a string no
+     * value is, and types that name one another in a circle are `mixed` where it closes. The other
+     * languages write what they do without it.
+     */
+    readonly shapes?: boolean;
 }
 
 /** A file that a language's grammar did not read back, and what it said of it. */
@@ -77,12 +89,14 @@ export class Generator {
     readonly #namespace: string;
     readonly #numbered: boolean;
     readonly #open: boolean;
+    readonly #shapes: boolean;
 
     constructor(language: Language, options: Options = {}) {
         this.language = language;
         this.#root = options.root ?? ROOT;
         this.#numbered = options.numbered ?? false;
         this.#open = options.open ?? false;
+        this.#shapes = language === 'php' && (options.shapes ?? false);
         const segments = (options.namespace ?? '')
             .split('\\')
             .flatMap((segment) => identifier('php', segment, 'pascal', 'type') ?? []);
@@ -95,7 +109,8 @@ export class Generator {
      * @throws Collided where the language writes two names of the model alike, with every such two
      */
     files(model: Model): File[] {
-        const plan = Plan.of(model, this.language, this.#root, this.#open);
+        const asked = { open: this.#open, shapes: this.#shapes };
+        const plan = Plan.of(model, this.language, this.#root, asked);
         if (!this.#numbered && plan.collisions.length > 0) {
             throw new Collided(plan.collisions);
         }
@@ -109,7 +124,9 @@ export class Generator {
             case 'typescript':
                 return typescriptFiles(plan);
             case 'php':
-                return phpFiles(plan, this.#namespace);
+                return this.#shapes
+                    ? shapesFiles(plan, this.#namespace)
+                    : phpFiles(plan, this.#namespace);
             case 'python':
                 return pythonFiles(plan);
         }

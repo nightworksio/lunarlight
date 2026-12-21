@@ -223,7 +223,7 @@ export class Writer {
  * The lines of `text`, each without its end: `\n`, `\r\n` or `\r`. An end at the end of the text
  * ends its last line and starts no other, and a text with nothing in it is one empty line.
  */
-function lines(text: string): Lines {
+export function lines(text: string): Lines {
     // Split parts any text into one piece at least.
     return text.replace(/(?:\r\n|\r|\n)$/, '').split(/\r\n|\r|\n/) as Lines;
 }

@@ -59,6 +59,9 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   union a value of any other tag (`ShapeUnrecognised`). A comparison with a
   string the type names narrows as it does in a closed one. An untagged union
   is opened only where each option has a key of its own.
+- With `{ shapes: true }` PHP is one file, `Shapes.php`, whose interface
+  carries a `@phpstan-type` for each type, as the array `json_decode` makes of
+  its JSON, for a client that builds no object.
 
 ```ts
 import { Schema } from '@nightworksio/lunarlight-schema';
