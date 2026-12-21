@@ -19,8 +19,9 @@ use Throwable;
 final class Printing
 {
     /**
-     * That no printing shows any of `held` of what `made` makes, which is of `class`; or, where `made`
-     * is null, that every public method of `class` is static, so that no object of it is made.
+     * That no printing shows any of `held` of what `made` makes, which is of `class`, and that a
+     * dump the class writes itself says something of it; or, where `made` is null, that every
+     * public method of `class` is static, so that no object of it is made.
      *
      * @param (Closure(): object)|null $made
      */
@@ -44,6 +45,10 @@ final class Printing
             ini_set('zend.exception_ignore_args', (string) $previous);
         }
         Assert::assertSame($class, $holder::class);
+        // An empty dump shows no credential either, and tells whoever reads it nothing.
+        if (method_exists($holder, '__debugInfo')) {
+            Assert::assertNotSame([], $holder->__debugInfo(), $class);
+        }
         foreach (self::printed($holder) as $printer => $printed) {
             foreach ($held as $each) {
                 Assert::assertStringNotContainsString($each, $printed, $printer);
