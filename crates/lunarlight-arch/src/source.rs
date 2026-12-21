@@ -14,7 +14,9 @@
 //! - no type that derives `Debug` or `Serialize` over a field or a variant
 //!   named like a credential, unless what it holds is a `Secret`, a
 //!   `SecretText` or a type built over one of them, such as `http`'s
-//!   `Credential`, or it is a variant that holds nothing.
+//!   `Credential`, or it is a variant that holds nothing, or a value too
+//!   plain to be a credential under a name that says so: a `bool`, or a
+//!   count such as `max_tokens: u32` (the `plain` module draws that line).
 //!
 //! What each rule cannot see is written on the function that holds it.
 
@@ -665,7 +667,8 @@ impl Scanner<'_> {
     /// A variant named like a credential says what it carries, so what it
     /// carries is held in a redacting type: `Token(Secret<String>)`, not
     /// `Token(String)`. One that carries nothing, as the name of a kind of
-    /// credential does, has nothing to print.
+    /// credential does, has nothing to print, and one that carries a count
+    /// of them, `Tokens(u32)`, prints a count.
     fn variant(&mut self, tokens: &[TokenTree]) {
         let start = after_prelude(tokens, 0);
         let (Some(name @ TokenTree::Ident(_)), Some(TokenTree::Group(carried))) =
@@ -681,7 +684,11 @@ impl Scanner<'_> {
         // A field that was just named is the same credential.
         let named = self.scan.findings.len() > before;
         let variant = name.to_string();
-        if credential(&variant) && !named && !holds_secret(&carried_tokens, true) {
+        if credential(&variant)
+            && !named
+            && !holds_secret(&carried_tokens, true)
+            && !plain::holds_none(&variant, &carried_tokens)
+        {
             self.find(
                 line(name),
                 Rule::Leak,
@@ -703,7 +710,7 @@ impl Scanner<'_> {
             let end = type_end(tokens, at + 2);
             let field = tree.to_string();
             let kept = tokens.get(at + 2..end).unwrap_or_default();
-            if credential(&field) && !holds_secret(kept, true) {
+            if credential(&field) && !holds_secret(kept, true) && !plain::holds_none(&field, kept) {
                 self.find(
                     line(tree),
                     Rule::Leak,
@@ -893,17 +900,7 @@ fn type_end(tokens: &[TokenTree], from: usize) -> usize {
 /// Whether the name of a field or of a variant says it may hold a
 /// credential: `api_key` and `ApiKey` alike, and not `token_type`.
 pub(crate) fn credential(name: &str) -> bool {
-    let words = words(name.trim_start_matches("r#"));
-    let about = about(CREDENTIALS);
-    listed(CREDENTIALS).iter().any(|entry| {
-        (0..words.len()).any(|at| {
-            let run = words.get(at..at.saturating_add(entry.len()));
-            run.is_some_and(|run| run.iter().map(String::as_str).eq(entry.iter().copied()))
-                && !words
-                    .get(at.saturating_add(entry.len()))
-                    .is_some_and(|after| about.contains(&after.as_str()))
-        })
-    })
+    !plain::credentials(name).is_empty()
 }
 
 /// What a list of words such as [`CREDENTIALS`] lists: each line's
@@ -968,6 +965,8 @@ fn holds_secret(kept: &[TokenTree], built: bool) -> bool {
         TokenTree::Punct(_) | TokenTree::Literal(_) => false,
     })
 }
+
+mod plain;
 
 #[cfg(test)]
 mod tests;

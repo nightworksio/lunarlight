@@ -546,3 +546,49 @@ fn every_credential_word_is_one_a_name_is_cut_into() {
     unique.dedup();
     assert_eq!(unique.len(), entries.len(), "a line is listed twice");
 }
+
+#[test]
+fn a_bool_holds_no_credential_under_any_name() {
+    let text = "#[derive(Debug)]\nstruct Sent {\n    token: bool,\n    secret: Option<bool>,\n    api_key: u128,\n}\n";
+    assert_eq!(rules(text), [(5, Rule::Leak)]);
+    let carried =
+        "#[derive(Debug)]\nenum Sent {\n    Token(bool),\n    Password(Option<bool>),\n}\n";
+    assert_eq!(rules(carried), []);
+}
+
+#[test]
+fn a_number_that_counts_or_measures_credentials_holds_none() {
+    let counts = "#[derive(Debug, Clone, Copy)]\nenum PerRequest {\n    Tokens(u32),\n    Chars(u32),\n}\n#[derive(Serialize)]\nstruct Limits {\n    max_tokens: Option<u32>,\n    token_count: usize,\n    key_len: u8,\n    api_key_len: u16,\n    SecretSize: f64,\n    cookie_max_age: i64,\n    r#tokens: u64,\n    access_token_ttl: i32,\n}\n";
+    assert_eq!(rules(counts), []);
+}
+
+#[test]
+fn a_number_that_may_be_the_credential_itself_is_refused() {
+    let text = "#[derive(Debug)]\nstruct Held {\n    token: u64,\n    secret: Option<u32>,\n    max_token: u32,\n    token_count_token: u32,\n    tokens: u128,\n    token_count: Option<i128>,\n    password: f64,\n}\n#[derive(Debug)]\nenum Sent {\n    Token(u64),\n    BearerToken(Option<u32>),\n}\n";
+    assert_eq!(
+        rules(text),
+        [
+            (3, Rule::Leak),
+            (4, Rule::Leak),
+            (5, Rule::Leak),
+            (6, Rule::Leak),
+            (7, Rule::Leak),
+            (8, Rule::Leak),
+            (9, Rule::Leak),
+            (13, Rule::Leak),
+            (14, Rule::Leak),
+        ]
+    );
+}
+
+#[test]
+fn bytes_and_a_type_not_read_whole_are_refused_as_a_credential() {
+    let text = "#[derive(Debug)]\nstruct Held {\n    tokens: [u8; 32],\n    api_key_len: Vec<u8>,\n    token_count: &'static [u8],\n    max_tokens: core::primitive::u32,\n    token_bits: Option<Option<u8>>,\n    secret_size: (u8, u8),\n    token_ttl: Result<u8>,\n    cookies: Option<u8, u8>,\n}\n#[derive(Debug)]\nenum Sent {\n    Tokens(u32, u32),\n    Secrets(\"u32\"),\n}\n";
+    assert_eq!(
+        rules(text),
+        (3..=10)
+            .chain([14, 15])
+            .map(|line| (line, Rule::Leak))
+            .collect::<Vec<_>>()
+    );
+}
