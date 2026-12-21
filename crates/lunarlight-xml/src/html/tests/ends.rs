@@ -414,6 +414,67 @@ fn the_head_ends_where_the_body_begins() {
     );
 }
 
+/// A reference gives the tree the characters it says, as WHATWG's tokenizer
+/// emits them, so a reference to space is space in a `head` and a
+/// `colgroup`, and before the document type, as the space written as it is.
+#[test]
+fn a_reference_to_space_is_space_where_text_ends_an_element() {
+    assert_eq!(
+        steps("<head>&#xa\r10F"),
+        ["<<head>", "t\n\n", ">@11", "t10F", "eof"]
+    );
+    assert_eq!(
+        steps("<head>\r\n\r\n10F"),
+        ["<<head>", "t\n\n", ">@10", "t10F", "eof"]
+    );
+    assert_eq!(
+        steps("<head>&#9;&#10;&#12;&#13;&#32;&Tab;&NewLine;x"),
+        ["<<head>", "t\t\n\x0c\r \t\n", ">@44", "tx", "eof"]
+    );
+    assert_eq!(
+        steps("<head> &amp;x"),
+        ["<<head>", "t ", ">@7", "t&x", "eof"]
+    );
+    assert_eq!(
+        steps("<head>&nbsp;x"),
+        ["<<head>", ">@6", "t\u{a0}x", "eof"]
+    );
+    assert_eq!(
+        steps("<table><colgroup>&#32;x</table>"),
+        [
+            "<<table>",
+            "<<colgroup>",
+            "t ",
+            ">@22",
+            "tx",
+            "></table>",
+            "eof"
+        ]
+    );
+    let spaced = "&#32;<!DOCTYPE html><p>a<table>";
+    assert_eq!(outer_of(spaced, "p", 0), "<p>a");
+    // The fuzz target `xml_parse` found it: `&#xa`, without its `;`, read
+    // as text that ends the `head`, where the line ends that `Escape`
+    // writes in its place stay in it.
+    let found = "\"><>r:\rfa>><<head>&#xa\r10F&l`";
+    let options = Options::new(2)
+        .text(8)
+        .doctype(crate::Doctype::Named)
+        .entities(crate::Entities::Kept)
+        .html();
+    assert_eq!(
+        steps_within(found, options),
+        [
+            "t\"><>r:\nfa>><",
+            "<<head>",
+            "t\n\n",
+            ">@23",
+            "t10F&l`",
+            "eof"
+        ]
+    );
+}
+
 #[test]
 fn ruby_annotations_end_at_the_next() {
     let text = "<ruby>a<rb>b<rt>c<rp>(<rt>d</ruby>";

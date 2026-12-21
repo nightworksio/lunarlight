@@ -8,7 +8,7 @@
 use std::collections::VecDeque;
 use std::ops::Range;
 
-use crate::decode::{Mode, html, literal};
+use crate::decode::{Chars, Mode, html, literal};
 use crate::error::{Error, Kind};
 use crate::html::lex::{self, Tag, Token, is_space};
 use crate::html::names::{self, Name, Raw, Space};
@@ -178,12 +178,12 @@ impl<'t> Html<'t> {
         Ok(())
     }
 
-    /// Text between tags. Where it is more than space, it ends a `head` or a
-    /// `colgroup` it is in, at its first character that is not space: the
+    /// Text between tags. Where it says more than space, it ends a `head` or
+    /// a `colgroup` it is in, at its first character that is not space: the
     /// space before that stays in the element, and is given first.
     fn text(&mut self, mut range: Range<usize>) -> Result<(), Error> {
         let raw = self.text.get(range.clone()).unwrap_or_default();
-        if let Some(written) = raw.bytes().position(|byte| !is_space(byte)) {
+        if let Some(written) = first_said(raw) {
             self.quirks.get_or_insert(true);
             if self.ends_at_text() {
                 if written > 0 {
@@ -326,4 +326,16 @@ impl<'t> Html<'t> {
             self.queue.push_back(Event::End(tag.unwrap_or(at..at)));
         }
     }
+}
+
+/// Where in `raw`, text of HTML, the first character it says that is not
+/// space is written. A reference counts as what it says, since WHATWG's
+/// tokenizer gives the tree the characters a reference says and not how it
+/// is written: `&#10;` and `&Tab;` are space as a line feed and a tab
+/// written as they are, and `&nbsp;` is not. No name says space and then
+/// something else, so a reference is never cut in two.
+fn first_said(raw: &str) -> Option<usize> {
+    Chars::new(raw, 0, Mode::Html)
+        .find(|(_, said)| !u8::try_from(*said).is_ok_and(is_space))
+        .map(|(written, _)| written.start)
 }
