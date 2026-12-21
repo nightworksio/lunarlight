@@ -31,14 +31,13 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        # The password guards a server that lives for this job and holds
-        # nothing: it is the one the crate's own documentation uses. The
-        # server asks for it by SCRAM, so the adapter proves a password to a
-        # real Postgres here, which a server that trusts every login would
-        # never ask it to.
+        # The server lives for this job and holds nothing, so what it asks a
+        # login to prove is the run's own number. It asks by SCRAM, so the
+        # adapter proves a password to a real Postgres here, which a server
+        # that trusts every login would never ask it to.
         image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
         env:
-          POSTGRES_PASSWORD: lunarlight
+          POSTGRES_PASSWORD: ${{ github.run_id }}
         ports:
           - 5432:5432
         options: >-
@@ -46,9 +45,10 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      LUNARLIGHT_TEST_POSTGRES: postgres://postgres:lunarlight@localhost/postgres?sslmode=disable
     steps:
+      - run: |
+          login="postgres:${GITHUB_RUN_ID}"
+          echo "LUNARLIGHT_TEST_POSTGRES=postgres://${login}@localhost/postgres?sslmode=disable" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
