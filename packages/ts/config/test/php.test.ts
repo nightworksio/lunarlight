@@ -1,0 +1,374 @@
+// A PHP file that returns an array, as the Rust crate's `Php` reads and edits one. Each case here is
+// one of the crate's own tests; what every language answers alike is in the vectors.
+import { inspect } from 'node:util';
+
+import { describe, expect, test } from 'vitest';
+
+import {
+    ConfigError,
+    get,
+    Limits,
+    Php,
+    PHP_MOST_DEPTH,
+    type PhpReason,
+    PhpValue,
+    set,
+} from '../src/index.ts';
+import { changed, quoted, said } from '../src/php-literal.ts';
+import { tables } from '../../tools/files.ts';
+
+const text = (value: string): PhpValue => PhpValue.text(value);
+const array = (...entries: [string | undefined, PhpValue][]): PhpValue => PhpValue.array(entries);
+
+const CONFIG = [
+    '<?php',
+    '',
+    'use App\\Support\\Str;',
+    '',
+    'return [',
+    '',
+    '    /*',
+    '    |----',
+    '    | Name',
+    '    |----',
+    '    */',
+    '',
+    "    'name' => env('APP_NAME', 'Shop'),",
+    '',
+    "    'env'      => 'production',",
+    "    'debug'    => (bool) env('APP_DEBUG', false),",
+    '    \'url\'      => "http://localhost",',
+    '',
+    "    'providers' => [",
+    '        App\\Providers\\AppServiceProvider::class,',
+    '    ],',
+    '',
+    '    // The locale.',
+    "    'locale' => 'en',",
+    '',
+    '];',
+    '',
+].join('\n');
+
+/** What `edit` of `text` is refused for: its kind, its byte and its path, the file as it was. */
+function refusal(
+    text: string,
+    edit: (file: Php) => void,
+): [string, number | undefined, readonly string[] | undefined] {
+    const file = Php.read(text);
+    try {
+        edit(file);
+    } catch (error) {
+        expect(file.text).toBe(text);
+        if (error instanceof ConfigError) {
+            return [error.kind, error.at, error.path];
+        }
+        throw error;
+    }
+    throw new Error('the edit was made');
+}
+
+describe('a PHP file', () => {
+    test('of settings is edited as its author writes it', () => {
+        const file = Php.read(CONFIG);
+        expect(file.get(['env'])?.equals(text('production'))).toBe(true);
+        expect(file.get(['name'])?.kind).toBe('expression');
+        expect(file.get(['providers'])?.equals(array(['0', PhpValue.expression()]))).toBe(true);
+        file.set(['env'], text('local'));
+        file.insertAt([], 2, 'timezone', text('UTC'));
+        file.insert([], 'cipher', text('AES-256-CBC'));
+        file.put(['mail', 'from', 'address'], text('a@b'));
+        file.remove(['locale']);
+        file.rename(['url'], 'app_url');
+        file.insert(['providers'], '1', text('x'));
+        expect(file.text).toBe(
+            CONFIG.replace("'production',", "'local',\n    'timezone' => 'UTC',")
+                .replace("'url'      ", "'app_url'  ")
+                .replace('::class,\n', "::class,\n        'x',\n")
+                .replace(
+                    "\n    // The locale.\n    'locale' => 'en',\n",
+                    "\n    'cipher' => 'AES-256-CBC',\n    'mail' => [\n        'from' => [\n            'address' => 'a@b',\n        ],\n    ],\n",
+                ),
+        );
+        expect(file.original).toBe(CONFIG);
+    });
+
+    test('shows nothing it holds', () => {
+        const file = Php.read("<?php return ['secret' => 'hunter2', 'list' => [], 'call' => f()];");
+        for (const shown of [inspect(file), inspect(file.get([])), JSON.stringify(file.get([]))]) {
+            expect(shown).not.toContain('hunter2');
+        }
+        expect(['secret', 'list', 'call'].map((key) => file.get([key])?.kind)).toEqual([
+            'text',
+            'array',
+            'expression',
+        ]);
+    });
+
+    test('is refused for each reason with a name, and says what is wrong', () => {
+        const reasons: [string, PhpReason][] = [
+            ['<?php return [;', 'php'],
+            [`<?php return ${'['.repeat(PHP_MOST_DEPTH + 1)}`, 'php_too_deep'],
+            ['<?php return 1;', 'php_no_array'],
+        ];
+        const said = reasons.map(([written]) => {
+            try {
+                Php.read(written);
+            } catch (error) {
+                return error instanceof ConfigError
+                    ? [error.kind, error.reason, error.message]
+                    : [];
+            }
+            return [];
+        });
+        expect(said).toEqual([
+            ['php', 'php', 'line 1, column 15: the file is not PHP as it is read here'],
+            ['php_too_deep', 'php', 'line 1, column 94: arrays are nested too deep'],
+            ['php_no_array', 'php', 'line 1, column 14: the file returns no array written in it'],
+        ]);
+        expect(tables('config')['PHP']).toEqual({ depth: PHP_MOST_DEPTH });
+    });
+
+    test('is read within its lines', () => {
+        expect(() => Php.read('<?php\nreturn [];\n', new Limits().lines(1))).toThrow(
+            expect.objectContaining({ kind: 'too_many_lines' }),
+        );
+    });
+
+    test("a refusal of the file's own array names no path, and one of a key names its path", () => {
+        const file = "<?php return ['a' => 'b'];";
+        const own = refusal(file, (php) => {
+            php.set([], array());
+        });
+        const key = refusal(file, (php) => {
+            php.set(['x'], text('y'));
+        });
+        expect([own, key]).toEqual([
+            ['no_path', 13, undefined],
+            ['no_path', 13, ['x']],
+        ]);
+    });
+
+    test('an edit makes too large is refused about the path', () => {
+        const file = Php.read("<?php return ['a' => 'b'];", new Limits().bytes(30));
+        expect(() => {
+            file.set(['a'], text('a long text'));
+        }).toThrow(expect.objectContaining({ kind: 'too_large', path: ['a'] }));
+        expect(file.text).toBe("<?php return ['a' => 'b'];");
+    });
+
+    test('refuses to write an expression, and writes nothing', () => {
+        const value = array(['x', PhpValue.expression()]);
+        expect(
+            refusal("<?php return ['a' => 'b'];", (file) => {
+                file.put(['c'], value);
+            }),
+        ).toEqual(['php_expression', undefined, ['c']]);
+        let message = '';
+        try {
+            Php.read('<?php return [];').put(['k'], value);
+        } catch (error) {
+            message = error instanceof Error ? error.message : '';
+        }
+        expect(message).toBe('an expression is kept, and never written');
+    });
+
+    test('writes an element with no key with none', () => {
+        const file = Php.read('<?php return [];');
+        file.insert([], 'a', array([undefined, text('x')], ['k', text('y')]));
+        expect(file.text).toBe("<?php return ['a' => ['x', 'k' => 'y']];");
+        expect(file.get(['a'])?.equals(array(['0', text('x')], ['k', text('y')]))).toBe(true);
+    });
+
+    test('edits the last of a key written twice', () => {
+        const file = Php.read("<?php return ['a' => 'x', 'b' => 'y', 'a' => 'z'];");
+        file.set(['a'], text('w'));
+        expect(file.text).toBe("<?php return ['a' => 'x', 'b' => 'y', 'a' => 'w'];");
+        file.rename(['a'], 'c');
+        expect(file.text).toBe("<?php return ['a' => 'x', 'b' => 'y', 'c' => 'w'];");
+        expect(file.get(['a'])?.said()).toBe('x');
+    });
+
+    test('steps past a spread, which nothing names', () => {
+        const file = Php.read("<?php return [...$more, 'a' => 'b'];");
+        file.set(['a'], text('c'));
+        file.remove(['a']);
+        expect(file.text).toBe('<?php return [...$more];');
+        expect(
+            refusal(file.text, (php) => {
+                php.rename(['0'], 'x');
+            })[0],
+        ).toBe('no_path');
+    });
+
+    test('is reached by a path as the other formats are', () => {
+        const written = "<?php return ['' => ['a' => 'b'], 'c' => [], 'd' => f()];";
+        expect(get('php', written, ['', 'a'])).toBe('b');
+        expect(get('php', written, ['c'])).toBeUndefined();
+        expect(get('php', written, ['d'])).toBeUndefined();
+        expect(set('php', written, ['', 'e', 'f'], 'g')).toBe(
+            "<?php return ['' => ['a' => 'b', 'e' => ['f' => 'g']], 'c' => [], 'd' => f()];",
+        );
+    });
+});
+
+describe('a value of a PHP file', () => {
+    test('is one of three kinds, each with what it holds', () => {
+        const list = array(['0', text('a')], [undefined, PhpValue.expression()]);
+        expect([text('a').said(), list.said(), PhpValue.expression().said()]).toEqual([
+            'a',
+            undefined,
+            undefined,
+        ]);
+        expect([text('a').entries(), PhpValue.expression().entries()]).toEqual([[], []]);
+        expect(list.entries().map(([key, value]) => [key, value.kind])).toEqual([
+            ['0', 'text'],
+            [undefined, 'expression'],
+        ]);
+    });
+
+    test('is equal to one of its kind that holds the same', () => {
+        const one = array(['a', text('x')], ['b', array()]);
+        expect(one.equals(array(['a', text('x')], ['b', array()]))).toBe(true);
+        expect(one.equals(array(['a', text('x')]))).toBe(false);
+        expect(one.equals(array(['a', text('x')], ['c', array()]))).toBe(false);
+        expect(one.equals(array(['a', text('y')], ['b', array()]))).toBe(false);
+        expect(text('').equals(array())).toBe(false);
+        expect(text('a').equals(text('b'))).toBe(false);
+        expect(PhpValue.expression().equals(PhpValue.expression())).toBe(true);
+    });
+});
+
+/** A small, fixed source of numbers, so that a failure is found again. */
+function random(seed: number): (bound: number) => number {
+    let state = BigInt(seed);
+    const mask = (1n << 64n) - 1n;
+    return (bound) => {
+        state ^= (state << 13n) & mask;
+        state ^= state >> 7n;
+        state ^= (state << 17n) & mask;
+        return Number(state % BigInt(bound));
+    };
+}
+
+/** What can be written between quotes, each escape PHP has among them. */
+const WRITTEN = [
+    'a',
+    'Z',
+    '_',
+    ' ',
+    '$',
+    '{',
+    '}',
+    'é',
+    '\u{1f600}',
+    '\\\\',
+    '\\$',
+    '\\"',
+    "\\'",
+    '\\n',
+    '\\t',
+    '\\r',
+    '\\v',
+    '\\e',
+    '\\f',
+    '\\q',
+    '\\x41',
+    '\\x4',
+    '\\xg',
+    '\\101',
+    '\\0',
+    '\\400',
+    '\\7',
+    '\\u{e9}',
+    '\\u{1F600}',
+    '\\u{}',
+    '\\u{d800}',
+    '\\u{110000}',
+    '\\u',
+    '\\u{41',
+    '\\xff',
+    "'",
+    '"',
+    '\\',
+    '$a',
+    '${',
+    '{$',
+    '$1',
+    '\t',
+    '\n',
+];
+
+/** What a text may say. */
+const SAID = [
+    'a',
+    '_',
+    ' ',
+    '$',
+    '{',
+    '}',
+    'é',
+    '\\',
+    '"',
+    "'",
+    '\n',
+    '\r',
+    '\t',
+    '\u{7}',
+    '\u{1b}',
+    '1',
+    'x',
+    'q',
+    '$a',
+    '{$',
+];
+
+describe('a PHP string', () => {
+    test('changed says the new text and nothing else', () => {
+        const roll = random(0x0dd_ba11);
+        const pick = (from: readonly string[]): string =>
+            Array.from({ length: roll(9) }, () => from[roll(from.length)]).join('');
+        let tried = 0;
+        while (tried < 5000) {
+            const mark = roll(2) === 0 ? "'" : '"';
+            const written = `${mark}${pick(WRITTEN)}${mark}`;
+            if (said(written) === undefined) {
+                continue;
+            }
+            tried += 1;
+            const fresh = pick(SAID);
+            const made = changed(written, fresh);
+            expect(said(made ?? ''), `${written} to ${JSON.stringify(fresh)}`).toEqual({
+                quote: mark,
+                said: fresh,
+            });
+        }
+    });
+
+    test('changed keeps its start and its end', () => {
+        expect(changed('"a\\tb\\tc"', 'a\tb\td')).toBe('"a\\tb\\td"');
+        expect(changed("'it\\'s'", "it's")).toBe("'it\\'s'");
+        expect(changed("b'x'", 'y')).toBe("b'y'");
+        expect(changed('"\\x41\\x42"', 'AxB')).toBe('"\\x41x\\x42"');
+        // A `$` kept beside a letter written again would be read with it.
+        expect(changed('"$"', '$a')).toBe('"\\$a"');
+        expect(changed('"a"', 'a\u{7}')).toBe('"a\\u{7}"');
+        expect(changed('a', 'b')).toBeUndefined();
+        // What is written again would be part of a character that is kept.
+        expect(changed('"\\xc3\\xa9"', 'è')).toBeUndefined();
+    });
+
+    test('says nothing where it is no string closed by its quote', () => {
+        // A quote alone opens what nothing closes.
+        expect(said("'")).toBeUndefined();
+        expect(said('b"')).toBeUndefined();
+        // A backslash before the last quote escapes it.
+        expect(said("'a\\'")).toBeUndefined();
+        expect(said('"a\\"')).toBeUndefined();
+    });
+
+    test('is written in its quotes with their escapes', () => {
+        expect(quoted("it's \\ $a", "'")).toBe("'it\\'s \\\\ $a'");
+        expect(quoted('"$a"\n\r\t\u{0}', '"')).toBe('"\\"\\$a\\"\\n\\r\\t\\u{0}"');
+    });
+});

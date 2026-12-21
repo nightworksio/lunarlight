@@ -12,8 +12,11 @@
  *   file's table with its own characters, a
  *   {@link TomlValue} of the types every language reads alike, a whole table among them, with
  *   every other character as it was.
+ * - {@link Php} reads a PHP file that returns an array, as a framework's settings and translations
+ *   are written, each value a {@link PhpValue}: a text, an array, or an expression it keeps and
+ *   never writes; and edits it as {@link Toml} is edited, with every other character as it was.
  * - {@link get} and {@link set} reach a value by a dotted path, which {@link dotted} reads, in a
- *   YAML, an INI, a `.env` or a TOML file alike.
+ *   YAML, an INI, a `.env`, a TOML or a PHP file alike.
  * - {@link Regions} are blocks of another program's file the caller writes and owns.
  * - {@link Marker} is the first line of a file the caller writes whole, with the SHA-256 of the rest.
  * - `ConfigError.toml` reads a TOML reader's refusal of a program's own settings into the line, the
@@ -32,6 +35,9 @@ export { type IniKind, IniValue } from './qt.ts';
 export { BYTES, LINES, Limits } from './limits.ts';
 export { Marker, Standing } from './marker.ts';
 export { dotted, type Format, get, set } from './path.ts';
+export { Php } from './php.ts';
+export { MOST_DEPTH as PHP_MOST_DEPTH, type PhpReason } from './php-scan.ts';
+export { type PhpKind, PhpValue } from './php-value.ts';
 export { Regions } from './regions.ts';
 export type { TomlReason } from './toml.ts';
 export { MOST_DEPTH as TOML_MOST_DEPTH } from './toml-document.ts';

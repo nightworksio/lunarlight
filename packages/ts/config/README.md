@@ -12,6 +12,8 @@ import {
     dotted,
     get,
     Marker,
+    Php,
+    PhpValue,
     Regions,
     set,
     Toml,
@@ -27,6 +29,10 @@ const manifest = Toml.read('[package]\nversion = "1.0.0" # bumped by CI\n');
 manifest.set(['package', 'version'], TomlValue.text('1.1.0'));
 manifest.put(['tool', 'app', 'strict'], TomlValue.bool(true));
 manifest.text; // '[package]\nversion = "1.1.0" # bumped by CI\n\n[tool.app]\nstrict = true\n'
+
+const lang = Php.read("<?php\n\nreturn [\n    'welcome' => 'Hello',\n];\n");
+lang.insert([], 'bye', PhpValue.text('Goodbye'));
+lang.text; // "<?php\n\nreturn [\n    'welcome' => 'Hello',\n    'bye' => 'Goodbye',\n];\n"
 
 get('ini', '[Preferences]\nWebUI\\Port=8080\n', dotted('Preferences.WebUI.Port')); // '8080'
 set('yaml', 'service:\n  port: 80 # inside\n', ['service', 'port'], '8080');
@@ -73,13 +79,21 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   an entry of an inline table, or under a header of its own within the same
   item of every array of tables on its way. Arrays and inline tables nest
   at most `TOML_MOST_DEPTH` deep.
+- `Php` reads a PHP file that returns an array, as an application's
+  settings and translations are written, and never runs it. A value is a
+  `PhpValue`: a string's text, an array of them, or any other expression,
+  kept as written, which can be stepped past, taken out or written over and
+  is never read as text. A string written over keeps its quotes and the
+  escapes that did not change; aligned `=>` stay aligned.
 
-Each of the three is edited with the edits of the json package's
+Each of the four is edited with the edits of the json package's
 `Session`, which mean what they mean there:
 
 - `set` a value the file has, `put` one with what is missing on the way
   added, `insert` a key the file or its table lacks, `remove` and `rename`;
-- in TOML, `insertAt` an index among a table's members, `push` an item onto
+- in TOML and PHP, `insertAt` an index among a table's or an array's
+  members;
+- in TOML, `push` an item onto
   an array or an array of tables, `clear` a table so that it is filled again
   in its place, `splice` in another file's table or item of an array of
   tables with its own bytes, as a preset is taken over, and `comment` what a
@@ -87,10 +101,11 @@ Each of the three is edited with the edits of the json package's
 
 A key that is missing is refused as `no_path`, a step into a value of another
 kind as `mismatch`, and a key added that is there as `key_exists`. Every other
-character stays as it was.
+character stays as it was. A PHP value that holds an expression is refused
+as `php_expression`.
 
 - `get` and `set` reach a value by a dotted path, which `dotted` reads, in
-  YAML, INI, `.env` or TOML alike, and in YAML and TOML a value keeps its
+  YAML, INI, `.env`, TOML or PHP alike, and in YAML and TOML a value keeps its
   kind where the new text is of it.
 - `Regions` are blocks of another program's file the caller writes and owns,
   found only where both marks are intact.
@@ -110,7 +125,9 @@ character stays as it was.
   earlier setting leaves open or an INI line left open would take a new
   key, the yaml package's own kind, or for a TOML reader's refusal the
   `TomlReason` its message says, `toml` and `duplicate_key` among them for a
-  file `Toml` refuses. It says the byte of UTF-8, `at`, the
+  file `Toml` refuses, or the `PhpReason` of a file `Php` refuses, `php`,
+  `php_too_deep` past `PHP_MOST_DEPTH` and `php_no_array`, whose `reason`
+  is `php`. It says the byte of UTF-8, `at`, the
   `line` and the `column`, in characters on the lines the format reads, where
   the file is the reason, and the `path` of the setting it is about where it
   is about one, as `get` reaches it; and never quotes the file, that path

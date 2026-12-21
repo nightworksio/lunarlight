@@ -62,7 +62,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // table written in braces wherever it goes, its own kind of value with its equality and writer;
     // a comment written above the line that names a path, with the walk that refuses one within
     // braces; and whether headers write a table, which tells an array of tables from an array.
-    config: 16_900,
+    // Raised near 6,700 for a PHP file that returns an array, edited in place: its own reader of
+    // PHP's strings, heredocs, comments, brackets and integer keys in every base, the edits of
+    // json's session with each string's quotes and escapes kept, and the layout a person writes,
+    // aligned `=>` and trailing commas among it.
+    config: 23_600,
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s. Raised for the generator of a client's types
     // from a schema's model: the plan that names every type, and the writer of each language, near

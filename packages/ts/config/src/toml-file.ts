@@ -5,15 +5,10 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
-import { indentAt, lineEnd, linesOf, taken } from './lines.ts';
+import { bytesBefore, indentAt, lineEnd, linesOf, taken } from './lines.ts';
 import { read, Refusal, type Walk } from './toml-document.ts';
 import { dottedKey, TomlValue } from './toml-value.ts';
 import type { Document } from './toml-walk.ts';
-
-/** How many bytes of UTF-8 the first `at` UTF-16 units of `text` are. */
-function bytes(text: string, at: number): number {
-    return utf8(text.slice(0, at)).length;
-}
 
 /**
  * A TOML file: its text, and the tables, keys and values in it, edited one edit after another,
@@ -89,7 +84,7 @@ export class Toml {
             return new Toml(text, read(text), limits);
         } catch (error) {
             throw error instanceof Refusal
-                ? ConfigError.tomlRead(text, bytes(text, error.at), error.reason)
+                ? ConfigError.tomlRead(text, bytesBefore(text, error.at), error.reason)
                 : error;
         }
     }
@@ -711,7 +706,7 @@ export class Toml {
         path: readonly string[],
     ) {
         const { at } = this.#document.node(index);
-        const place = placed(utf8(this.#text), bytes(this.#text, at));
+        const place = placed(utf8(this.#text), bytesBefore(this.#text, at));
         if (reason === 'duplicate_key') {
             return ConfigError.tomlEdit(reason, place, path);
         }

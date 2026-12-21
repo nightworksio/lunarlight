@@ -46,6 +46,11 @@ export function linesOf(text: string, limits: Limits): Line[] {
     return lines;
 }
 
+/** How many bytes of UTF-8 the first `at` UTF-16 units of `text` are. */
+export function bytesBefore(text: string, at: number): number {
+    return utf8(text.slice(0, at)).length;
+}
+
 /** The line end of the text's first line, `\r\n` or `\n`, or `\n` for a text of one line. */
 export function lineEnd(text: string): string {
     // Before no `\n`, and before one that starts the text, is no character.

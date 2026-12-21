@@ -3,6 +3,8 @@
 
 import { LEAST_I64, MOST_I64, upperHex } from '@nightworksio/lunarlight-bytes';
 
+import { pairs } from './pairs.ts';
+
 /** The kinds of a {@link TomlValue}, by the names every language gives them. */
 export type TomlKind = 'text' | 'integer' | 'bool' | 'list' | 'table' | 'inline';
 
@@ -117,7 +119,7 @@ export class TomlValue {
 
     /** The keys of a table or an inline one, each with its value, in their order; none for any other value. */
     entries(): [string, TomlValue][] {
-        return this.#entries.map(([key, value]) => [key, value]);
+        return pairs(this.#entries);
     }
 
     /**

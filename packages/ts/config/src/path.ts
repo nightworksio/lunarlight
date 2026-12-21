@@ -8,13 +8,15 @@ import { Dotenv } from './dotenv.ts';
 import { ConfigError } from './error.ts';
 import { Ini } from './ini.ts';
 import { Limits } from './limits.ts';
+import { Php } from './php.ts';
+import { PhpValue } from './php-value.ts';
 import { IniValue } from './qt.ts';
 import { Toml } from './toml-file.ts';
 import { TomlValue } from './toml-value.ts';
 import { bare } from './toml-walk.ts';
 
 /** The format of a file a value is reached in by a path, by the name every language gives it. */
-export type Format = 'yaml' | 'ini' | 'dotenv' | 'toml';
+export type Format = 'yaml' | 'ini' | 'dotenv' | 'toml' | 'php';
 
 /**
  * The steps of the dotted path `path`: parted at each `.`, where `\.` is a `.` within a step and
@@ -50,16 +52,17 @@ export function dotted(path: string): string[] {
  * The value at `path` of `text`, a file in `format`, as text: a string as it reads; in YAML and
  * TOML an integer in decimal and a boolean as `true` or `false`; in an INI file a byte array that is
  * UTF-8 as its text. Nothing where the file holds no such value, or a null, a float, a sequence or
- * a mapping there, in TOML an array, a table, a date or a time, or in an INI file a list, a
- * geometry, no value or a binary stream. In YAML each step is a key of a mapping, or the index of
+ * a mapping there, in TOML an array, a table, a date or a time, in an INI file a list, a geometry,
+ * no value or a binary stream, or in PHP an array or an expression. In YAML each step is a key of a mapping, or the index of
  * an item of a sequence. In an INI file the first step is the section and the rest is the key,
  * joined by `/` as Qt names a group within a group; a path of one step is a key in no section,
  * which Qt writes under `[General]`. In a `.env` file the one step is the key. In TOML each step is
  * a key of a table, or the index of an item of an array or of an array of tables, as {@link Toml}
  * follows one, and TOML's empty key `""` is a step like any other, so that the path of an error
- * about a setting is one `get` reaches it by.
+ * about a setting is one `get` reaches it by. In PHP each step is a key of an array, as
+ * {@link Php} follows one, and `''` is a key like any other too.
  *
- * @throws {ConfigError} `path` for a path with an empty step, but in TOML, or a number of steps the
+ * @throws {ConfigError} `path` for a path with an empty step, but in TOML and PHP, or a number of steps the
  * format has no place for; whatever the format's reader refuses the file for
  */
 export function get(
@@ -92,6 +95,8 @@ function got(
             return gotToml(text, path, limits);
         case 'yaml':
             return gotYaml(text, path, limits);
+        case 'php':
+            return Php.read(text, limits).get(path)?.said();
     }
 }
 
@@ -141,7 +146,7 @@ function gotYaml(text: string, path: readonly string[], limits: Limits): string 
  * and `value`, read plainly, is one too, it is written as one; anything else is written as text,
  * and the keys on the way a block mapping does not have are added. In TOML a value keeps its kind
  * the same way, `value` read as a bare value of TOML is, and is set as {@link Toml.put} sets it, the
- * keys on the way added.
+ * keys on the way added. In PHP it is written as text, as {@link Php.put} writes it.
  *
  * @throws {ConfigError} as {@link get}, and whatever the format's writer refuses the value for
  */
@@ -204,6 +209,11 @@ function written(
         file.put(section, key, IniValue.text(value));
         return file.text;
     }
+    if (format === 'php') {
+        const file = Php.read(text, limits);
+        file.put(path, PhpValue.text(value));
+        return file.text;
+    }
     if (format === 'toml') {
         const file = Toml.read(text, limits);
         const fresh = bare(value);
@@ -262,7 +272,7 @@ function at(node: Node, path: readonly string[]): Node | undefined {
 
 /** Refuses a path with an empty step, but in TOML, which reads the empty key `""` as any other. */
 function checked(format: Format, path: readonly string[]): void {
-    if (format !== 'toml' && path.includes('')) {
+    if (format !== 'toml' && format !== 'php' && path.includes('')) {
         throw new ConfigError('path');
     }
 }

@@ -22,6 +22,8 @@ import {
     IniValue,
     Limits,
     Marker,
+    Php,
+    PhpValue,
     Regions,
     set,
     Toml,
@@ -81,6 +83,8 @@ function answered(input: Fields): unknown {
             return ours(how, rest);
         case 'toml':
             return toml(how, rest, limits);
+        case 'php':
+            return php(how, rest, limits);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -424,5 +428,77 @@ function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
             ? undefined
             : { start: number(bytes['start']), end: number(bytes['end']) },
         text(message),
+    );
+}
+
+function php(how: string | undefined, input: Fields, limits: Limits): unknown {
+    const {
+        text: written,
+        path: steps,
+        key,
+        typed,
+        index,
+    } = fields(input, ['text', 'path', 'key', 'typed', 'index']);
+    const file = Php.read(text(written), limits);
+    const path = list(steps).map(text);
+    switch (how) {
+        case 'get': {
+            const value = file.get(path);
+            return value === undefined ? null : phpShown(value);
+        }
+        case 'set':
+            file.set(path, phpTyped(typed));
+            break;
+        case 'put':
+            file.put(path, phpTyped(typed));
+            break;
+        case 'insert':
+            file.insert(path, text(key), phpTyped(typed));
+            break;
+        case 'insert_at':
+            file.insertAt(path, number(index), text(key), phpTyped(typed));
+            break;
+        case 'remove':
+            file.remove(path);
+            break;
+        case 'rename':
+            file.rename(path, text(key));
+            break;
+        default:
+            throw new TypeError(`no kind of PHP case ${String(how)}`);
+    }
+    return file.text;
+}
+
+/** A PHP value, as a vector writes one. */
+function phpShown(value: PhpValue): unknown {
+    switch (value.kind) {
+        case 'text':
+            return { text: value.said() };
+        case 'array':
+            return {
+                array: value
+                    .entries()
+                    .map(([key, held]) => ({ key: key ?? null, value: phpShown(held) })),
+            };
+        default:
+            return { expression: true };
+    }
+}
+
+/** The PHP value a vector writes. */
+function phpTyped(json: unknown): PhpValue {
+    const { text: said, array } = fields(json, ['text', 'array', 'expression']);
+    if (said !== undefined) {
+        return PhpValue.text(text(said));
+    }
+    if (array === undefined) {
+        return PhpValue.expression();
+    }
+    return PhpValue.array(
+        list(array).map((entry) => {
+            const { key, value } = fields(entry, ['key', 'value']);
+            return [key === null ? undefined : text(key), phpTyped(value)] as const;
+        }),
     );
 }

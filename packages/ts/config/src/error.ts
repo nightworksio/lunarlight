@@ -3,6 +3,8 @@
 import { numbered, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
+import type { PhpReason } from './php-scan.ts';
+
 import {
     missingKey,
     TOML_FIXES,
@@ -22,7 +24,8 @@ import {
  * says, or for a TOML file `Toml` refuses as a TOML reader would. In a TOML file, at the first byte
  * that names what is in the way, `no_path` is a path that names no value, `mismatch` one that steps
  * into a value of another kind or sets an item of an array of tables, and `key_exists` a key added
- * to a table that has it.
+ * to a table that has it; the same three in a PHP file, and `php` for a PHP file `Php` refuses, or a
+ * value it refuses to write, whose own kind is its `PhpReason`.
  */
 export type Reason =
     | 'too_large'
@@ -38,14 +41,15 @@ export type Reason =
     | 'nested'
     | 'unclosed'
     | 'yaml'
-    | 'toml';
+    | 'toml'
+    | 'php';
 
 /**
  * What each reason means, with the limit it went past where it has one. A refusal of the YAML or of
  * a TOML reader says what its own reason means.
  */
 const SAYS: Readonly<
-    Record<Exclude<Reason, 'yaml' | 'toml'>, (limit: number | undefined) => string>
+    Record<Exclude<Reason, 'yaml' | 'toml' | 'php'>, (limit: number | undefined) => string>
 > = {
     too_large: (limit) => `the file is longer than ${numbered(Number(limit), 'byte', 'bytes')}`,
     too_many_lines: (limit) => `the file has more than ${numbered(Number(limit), 'line', 'lines')}`,
@@ -113,7 +117,7 @@ export class ConfigError extends Error {
 
     /** @internal `says` is what a refusal of the YAML or of a TOML reader means, which the others hold. */
     constructor(reason: Reason, place?: Place, path?: readonly string[], says?: string) {
-        const said = says ?? SAYS[reason as Exclude<Reason, 'yaml' | 'toml'>](place?.limit);
+        const said = says ?? SAYS[reason as Exclude<Reason, 'yaml' | 'toml' | 'php'>](place?.limit);
         super(place === undefined ? said : `line ${place.line}, column ${place.column}: ${said}`);
         this.reason = reason;
         this.kind = reason;
@@ -207,6 +211,16 @@ export class ConfigError extends Error {
     }
 
     /**
+     * @internal The refusal of a PHP file, or of a value to write into one, for `kind`, at `place`
+     * where the file is the reason, about the setting at `path` where it is about one.
+     */
+    static php(kind: PhpReason, place?: Place, path?: readonly string[]): ConfigError {
+        const refused = new ConfigError('php', place, path, PHP_SAYS[kind]);
+        Object.defineProperty(refused, 'kind', { value: kind });
+        return refused;
+    }
+
+    /**
      * The message with the key path of the setting it is about, for a caller that shows it to the
      * file's author: `line 3, column 5, setting server.port: …`, or `setting server.port: …` where no
      * place in the file is the reason. The path is written as `dotted` reads it back, a `.` or a `\`
@@ -251,6 +265,14 @@ function told(kind: TomlReason, place: Place | undefined, steps: readonly string
     Object.defineProperties(refused, { kind: { value: kind }, fix: { value: TOML_FIXES[kind] } });
     return refused;
 }
+
+/** What each refusal of a PHP file says, as the Rust crate's `php::Reason` says it. */
+const PHP_SAYS: Readonly<Record<PhpReason, string>> = {
+    php: 'the file is not PHP as it is read here',
+    php_too_deep: 'arrays are nested too deep',
+    php_no_array: 'the file returns no array written in it',
+    php_expression: 'an expression is kept, and never written',
+};
 
 /** What a refusal of the YAML says, without the line the yaml package's message starts with. */
 function yamlSays(error: YamlError): string {
