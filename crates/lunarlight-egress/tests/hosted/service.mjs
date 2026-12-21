@@ -63,6 +63,25 @@ const paths = {
     }, 25);
     response.on("close", () => clearInterval(drip));
   },
+  // A body taken half a mebibyte at a time, a twentieth of a second apart: longer in all than a
+  // writer that waits a little for room waits, where the body is larger than what the connection
+  // holds, and never near that long between two. The answer comes as it is taken, a byte for each
+  // half mebibyte, so that a reader waits no longer between two parts either, and ends with the
+  // length taken.
+  sipping(request, response) {
+    let length = 0;
+    let taken = 0;
+    response.writeHead(200);
+    request.on("data", (part) => {
+      length += part.length;
+      taken += part.length;
+      if (taken < 524_288) return;
+      for (; taken >= 524_288; taken -= 524_288) response.write("a");
+      request.pause();
+      setTimeout(() => request.resume(), 50);
+    });
+    request.on("end", () => response.end(` ${length}`));
+  },
   broken: (request) => request.socket.destroy(),
 };
 
