@@ -1,0 +1,15 @@
+{
+  "component": "xml",
+  "case": "html/tree/head-ended-by-a-reference-to-text",
+  "input": {
+    "text": "<head> &amp;x"
+  },
+  "expect": {
+    "ok": [
+      "<head",
+      "t ",
+      ">",
+      "t&x"
+    ]
+  }
+}

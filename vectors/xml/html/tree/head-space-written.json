@@ -1,0 +1,15 @@
+{
+  "component": "xml",
+  "case": "html/tree/head-space-written",
+  "input": {
+    "text": "<head>\r\n\r\n10F"
+  },
+  "expect": {
+    "ok": [
+      "<head",
+      "t\n\n",
+      ">",
+      "t10F"
+    ]
+  }
+}

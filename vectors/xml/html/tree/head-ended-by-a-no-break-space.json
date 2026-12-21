@@ -1,0 +1,14 @@
+{
+  "component": "xml",
+  "case": "html/tree/head-ended-by-a-no-break-space",
+  "input": {
+    "text": "<head>&nbsp;x"
+  },
+  "expect": {
+    "ok": [
+      "<head",
+      ">",
+      "t x"
+    ]
+  }
+}

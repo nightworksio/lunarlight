@@ -1,0 +1,16 @@
+{
+  "component": "xml",
+  "case": "html/tree/head-space-by-reference-without-semicolon",
+  "input": {
+    "text": "\"><>r:\rfa>><<head>&#xa\r10F&l`"
+  },
+  "expect": {
+    "ok": [
+      "t\"><>r:\nfa>><",
+      "<head",
+      "t\n\n",
+      ">",
+      "t10F&l`"
+    ]
+  }
+}

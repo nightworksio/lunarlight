@@ -76,7 +76,8 @@ others are in [L1 values](l1.md).
 - Rust only, as `facts` is. PHP and TypeScript have XML and HTML readers
   of their own, and the engines that read XML hold their answers in their
   own vectors. `vectors/xml/` holds what `HtmlEscape` writes, so a writer
-  of HTML in any language can be held to the same answers.
+  of HTML in any language can be held to the same answers, and the tree a
+  few documents of HTML read as, where a reader is easily wrong.
 
 ## L1 `lunarlight-json` (Rust + TS, ext)
 
