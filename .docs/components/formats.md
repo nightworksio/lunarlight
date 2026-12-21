@@ -11,7 +11,7 @@ never what.
 | [`yaml`](#yaml) | YAML read with spans and edited in place, alias bombs refused | yes | yes | yes |
 | [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | |
 | [`csv`](#csv) | CSV read and written, with the spreadsheet guard | yes | yes | yes |
-| [`config`](#config) | `.env`, INI and TOML edited in place, regions of others' files | yes | | yes |
+| [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, regions of others' files | yes | | yes |
 | [`gitconfig`](#gitconfig) | git's config read as git reads it | yes | | |
 | [`schema`](#schema) | JSON Schema 2020-12 checks and a model of its types | yes | | yes |
 | [`codegen`](#codegen) | names, literals and code written for each language | yes | yes | yes |
@@ -145,8 +145,8 @@ See the [crate README](../../crates/lunarlight-csv/README.md),
 
 ## `config`
 
-`.env` as Compose reads it, INI as Qt's settings do, and TOML, each
-edited in place; a dotted path into any of them, YAML included; and
+`.env` as Compose reads it, INI as Qt's settings do, TOML, and a PHP
+file that returns an array, each edited in place; a dotted path into any of them, YAML included; and
 `Regions`, the blocks of another program's file that are yours.
 
 <!-- from: crates/lunarlight-config/src/lib.rs -->
