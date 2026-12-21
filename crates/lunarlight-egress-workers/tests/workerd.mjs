@@ -35,13 +35,20 @@ const PATIENCE = 10_000;
 const STUCK = 3 * PATIENCE;
 
 // The Worker's `chunky` is `connect` with a chunk of nothing handed out before each chunk the socket
-// reads.
+// reads. Its `fetch` throws for the one URL whose path is `/quoted`, and quotes it as it does: what
+// the platform says of a URL it cannot reach differs from one version of it to the next.
 const WORKER = `
 import { connect } from "cloudflare:sockets";
 import { timers } from "./timers.mjs";
 import { conformance, initSync } from "./suite.js";
 import module from "./suite_bg.wasm";
 initSync({ module });
+const reached = globalThis.fetch;
+globalThis.fetch = async (asked, options) => {
+  const url = asked.url ?? String(asked);
+  if (new URL(url).pathname === "/quoted") throw new Error("no way to " + url);
+  return reached(asked, options);
+};
 function chunky(address, options) {
   const socket = connect(address, options);
   const nothingFirst = new TransformStream({

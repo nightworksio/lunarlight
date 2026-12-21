@@ -12,7 +12,7 @@ mod worker {
     use std::fmt::Write as _;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use js_sys::{Function, Object, Promise, Reflect};
+    use js_sys::{Error, Function, Object, Promise, Reflect};
     use lunarlight_egress::{Egress, NoResolver, Outward, Policy, Unkept};
     use lunarlight_egress_workers::{Workers, client};
     use lunarlight_port::poll_once;
@@ -40,6 +40,9 @@ mod worker {
 
     /// The script of a server that hears nothing until the stream ends.
     const ENDS: &str = r#"{"kind":"stream","tls":false,"script":[["ends"]]}"#;
+
+    /// The WebSocket the harness's `fetch` throws for, quoting its URL.
+    const QUOTED: &str = "wss://localhost/quoted?token=s%33cret";
 
     /// How long a case waits, once its server sent its last bytes and is
     /// done, for them to reach the Worker: a second, ten times the pause
@@ -253,6 +256,54 @@ mod worker {
                 failures.push(format!("a dial held to addresses was refused as {error}"));
             }
             Err(_) => {}
+        }
+    }
+
+    /// What a dial says where the platform throws as it is asked to
+    /// connect: the platform's own words, or the adapter's where it has
+    /// none. A line for each that is not as it should be.
+    async fn thrown(port: u16, failures: &mut Vec<String>) {
+        let unsaid = "it may not be connected to";
+        for (thrown, expected) in [
+            (
+                Error::new("the platform's words").into(),
+                "the platform's words",
+            ),
+            (Error::new("").into(), unsaid),
+            (JsValue::UNDEFINED, unsaid),
+        ] {
+            let throws = Closure::<dyn Fn() -> Result<JsValue, JsValue>>::new(move || {
+                Err::<JsValue, JsValue>(JsValue::clone(&thrown))
+            });
+            let connect = throws.as_ref().unchecked_ref::<Function>().clone();
+            let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+            let (Ok(workers), Ok(dial)) = (client(policy, connect), Dial::plain(HOST, port)) else {
+                failures.push("no client is made of a `connect` that throws".to_owned());
+                continue;
+            };
+            match workers.dial(dial).await {
+                Err(error) if error.reason() == expected => {}
+                Err(error) => failures.push(format!(
+                    "a `connect` that threw {expected:?} said {:?}",
+                    error.reason()
+                )),
+                Ok(_) => failures.push("a `connect` that throws connected".to_owned()),
+            }
+        }
+    }
+
+    /// What a WebSocket says where the platform's words quote the URL it
+    /// was asked for, as the harness's `fetch` of [`QUOTED`] does: the
+    /// words, without the URL, which may hold a secret. A line where it
+    /// says anything else.
+    async fn quoted(workers: &Egress<Workers, NoResolver>, failures: &mut Vec<String>) {
+        match workers.open(Handshake::new(QUOTED.to_owned())).await {
+            Err(error) if error.reason() == "no way to the URL" => {}
+            Err(error) => failures.push(format!(
+                "a WebSocket whose URL the platform quoted said {:?}",
+                error.reason()
+            )),
+            Ok(_) => failures.push("a WebSocket opened where the platform threw".to_owned()),
         }
     }
 
@@ -530,6 +581,8 @@ mod worker {
         };
         let mut failures = Vec::new();
         refusals(&connect, spare.port(), &mut failures).await;
+        thrown(spare.port(), &mut failures).await;
+        quoted(&workers, &mut failures).await;
         let peer = Peer {
             workers,
             control,
