@@ -25,7 +25,7 @@ wasm = __import__("mutants-wasm")
 UNKNOWN = '#[cfg(all(target_family = "wasm", target_os = "unknown"))]'
 WASIP2 = '#[cfg(all(target_os = "wasi", target_env = "p2"))]'
 ALONE = {UNKNOWN, WASIP2}
-# The image of the Postgres server of ci.yml's spin job.
+# The image of the Postgres server of adapters.yml's spin job.
 IMAGE = re.compile(r"postgres:[^\s@]+@sha256:[0-9a-f]{64}")
 MODULE = re.compile(r"^\s*(?:pub(?:\([a-z]+\))? )?mod ([a-z_0-9]+);$")
 # What a call of the fake cargo writes, an argument to a field.
@@ -104,8 +104,8 @@ class EachFileIsMutatedByOneRun(unittest.TestCase):
                                     f"{package} holds no ignored test")
 
     def test_the_postgres_mutants_sh_starts_is_the_spin_job_s(self):
-        ci = (ROOT / ".github/workflows/ci.yml").read_text()
-        job = ci[ci.index("\n  spin:\n"):]
+        adapters = (ROOT / ".github/workflows/adapters.yml").read_text()
+        job = adapters[adapters.index("\n  spin:\n"):]
         job = job[:job.index("\n\n  # ")]
         self.assertEqual(IMAGE.findall((HERE / "mutants.sh").read_text()), IMAGE.findall(job))
         self.assertEqual(len(IMAGE.findall(job)), 1)

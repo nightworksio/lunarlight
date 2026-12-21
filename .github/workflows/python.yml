@@ -35,9 +35,33 @@ env:
   UV_PYTHON: "3.13"
 
 jobs:
+  # Whether a pull request reaches this workflow's suites (affected.py). A
+  # push and a run started by hand run every one of them.
+  reach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      suites: ${{ steps.reach.outputs.run-suites }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - if: ${{ github.event_name == 'pull_request' }}
+        uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: test
+      - id: reach
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: .github/scripts/affected.py run ${BASE:+"$BASE"}
+
   # The extension's workspace and the packages' gates, in python.sh: fmt,
   # clippy, deny, the vectors through every package and the lint.
   python:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'python') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -62,6 +86,8 @@ jobs:
   # a build takes alone builds clean by itself. It builds the extension once
   # for each feature, so it is a job of its own.
   python-features:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'python') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -89,6 +115,8 @@ jobs:
   # with the packages, and their tests run with it: the vectors of every
   # component through the wheel a user installs.
   wheels:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'wheels') }}
     name: wheel ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60

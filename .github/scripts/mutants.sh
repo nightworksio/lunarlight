@@ -37,7 +37,7 @@
 # (install-tool.sh), the wasm-bindgen of the version in Cargo.lock
 # (wasm-bindgen.sh) and the TypeScript packages' dependencies. Spin's are
 # tested over the Postgres server LUNARLIGHT_TEST_POSTGRES names, or one
-# started in Docker from the image ci.yml's spin job runs, for the run
+# started in Docker from the image adapters.yml's spin job runs, for the run
 # alone. `--host` and `--wasm` take one of the two alone, as whole.yml
 # deals each over shards of its own. Every run is made, and the first that
 # fails is the answer. A run whose unmutated tree fails its tests is named,
@@ -120,7 +120,7 @@ cron() {
   spin plugins install --file "${HOME}/.cargo/bin/spin-trigger-cron" --yes >&2
 }
 
-# The image of ci.yml's spin job, which test_mutants_wasm.py holds this to.
+# The image of adapters.yml's spin job, which test_mutants_wasm.py holds this to.
 POSTGRES=postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
 server=""
 trap 'if [[ -n "$server" ]]; then docker stop "$server" >/dev/null || true; fi' EXIT

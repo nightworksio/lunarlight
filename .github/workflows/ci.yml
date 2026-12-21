@@ -18,6 +18,10 @@
 # and the jobs that need a tool or a backend `just ci` does not ask a
 # machine to have. Each of those has a recipe of its own, named beside its
 # job. gitleaks is in security.yml and `just ci` runs it too.
+#
+# A pull request runs the suites whose answer its change can alter, over the
+# crates it reaches (the reach job, affected.py), and main's push runs them
+# all, so nothing lands unasked for long.
 name: ci
 
 # A batch is pushed to main, and this runs on each push, as php.yml,
@@ -95,8 +99,13 @@ jobs:
           done
 
   clippy:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'clippy') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # What a pull request reaches, or nothing for the whole workspace.
+      PACKAGES: ${{ needs.reach.outputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,11 +114,11 @@ jobs:
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       # A crate builds without its optional features, and the code behind
       # them is held to the same lints.
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: .github/scripts/over.sh cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: .github/scripts/over.sh cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       # markdown reads HTML without its parser, the build its `html` feature
       # promises, so its tests build that way too. alone.sh builds no test.
-      - run: cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked -- -D warnings
+      - run: .github/scripts/over.sh --if lunarlight-markdown cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked -- -D warnings
       # Every fuzz target builds, on the host and the stable toolchain, so a
       # change to a crate's API that breaks one fails the push it is in, and
       # not the night or main's run of fuzz.yml after it. It builds into the
@@ -118,11 +127,11 @@ jobs:
       - &save
         uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
-  # What changed since the TypeScript job's base reaches (`lunarlight-arch
-  # affected`, affected.sh), which that job checks alone; everything on a
-  # nightly run, and where a change reaches every check. It names the
-  # workspaces under standalone/ too, as lunarlight-arch's table lists
-  # them, which the jobs of their gates take one each.
+  # What the change reaches (affected.py): since the TypeScript job's base,
+  # the packages that job checks alone, and since a pull request's base, the
+  # suites it runs, which every job below names in its `if`, and the crates
+  # and the workspaces under standalone/ they take. A push, a nightly run and
+  # one started by hand run every suite over everything.
   reach:
     needs: bases
     runs-on: ubuntu-latest
@@ -130,7 +139,10 @@ jobs:
     outputs:
       ts-everything: ${{ steps.reach.outputs.ts-everything }}
       ts: ${{ steps.reach.outputs.ts-ts }}
-      standalone: ${{ steps.standalone.outputs.standalone }}
+      suites: ${{ steps.suites.outputs.run-suites }}
+      packages: ${{ steps.suites.outputs.run-packages }}
+      changed: ${{ steps.suites.outputs.run-changed }}
+      standalone: ${{ steps.suites.outputs.run-standalone }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,13 +155,11 @@ jobs:
       - id: reach
         env:
           TS: ${{ needs.bases.outputs.ts }}
-        run: .github/scripts/affected.sh ts "$TS"
-      - id: standalone
-        run: |
-          set -euo pipefail
-          listed="$(cargo run --quiet --locked -p lunarlight-arch -- standalone | jq -Rnc '[inputs | select(length > 0)]')"
-          echo "The workspaces under standalone/: ${listed}"
-          echo "standalone=${listed}" >> "$GITHUB_OUTPUT"
+        run: .github/scripts/affected.py ts "$TS"
+      - id: suites
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: .github/scripts/affected.py run ${BASE:+"$BASE"}
 
   # Every commit since the base builds, not only the last (commits.sh): a
   # push of a batch is checked commit by commit, and a commit that changed
@@ -205,12 +215,23 @@ jobs:
   # nothing here: whole.yml mutates the workspace, and its night's proofs
   # come off what is carried.
   rust:
+    needs: reach
     permissions:
       contents: read
       actions: read
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      tiers: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'smoke test coverage supply-chain mutants vectors' || 'smoke test coverage supply-chain vectors' }}
+      tiers: >-
+        smoke supply-chain
+        ${{ contains(fromJSON(needs.reach.outputs.suites), 'rust') && 'test' || '' }}
+        ${{ contains(fromJSON(needs.reach.outputs.suites), 'coverage') && 'coverage' || '' }}
+        ${{ contains(fromJSON(needs.reach.outputs.suites), 'vectors') && 'vectors' || '' }}
+        ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && contains(fromJSON(needs.reach.outputs.suites), 'rust') && 'mutants' || '' }}
+      # The crates a pull request reaches, and those it changes, whose own
+      # lines and suites the floor is read from; nothing for the workspace.
+      variables: |
+        PACKAGES=${{ needs.reach.outputs.packages }}
+        CHANGED=${{ needs.reach.outputs.changed }}
       node-directory: packages/ts
       # typos.toml turns hidden files on, so `.docs` and `.github` are read.
       smoke: cargo fmt --all --check
@@ -219,24 +240,24 @@ jobs:
       # vector format (AGENTS.md, rules 1 to 5).
       test-tools: cargo-nextest
       test: |
-        cargo nextest run --workspace --all-features --locked --profile ci
+        .github/scripts/over.sh cargo nextest run --workspace --all-features --locked --profile ci
         # nextest runs no doctest, and a `compile_fail` one is a rule only the compiler holds.
-        cargo test --doc --workspace --all-features --locked
+        .github/scripts/over.sh cargo test --doc --workspace --all-features --locked
         # The architecture tests again by name, so a filter that ever left them out of the suite fails here.
         cargo nextest run --all-features --locked --profile ci -p lunarlight-arch --test arch
         # ext-lunarlight turns serde_json's `preserve_order` on in a build that takes it with the crates, and
         # with it the order of every map they write, so the crates whose bytes a map's order could change
         # run their suites with it on too.
-        cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
+        .github/scripts/over.sh --if lunarlight-activitypub cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
         # markdown reads HTML without its parser, the build its `html` feature promises, so its suite runs that way too.
-        cargo nextest run --locked --profile ci -p lunarlight-markdown --no-default-features --features html --all-targets
+        .github/scripts/over.sh --if lunarlight-markdown cargo nextest run --locked --profile ci -p lunarlight-markdown --no-default-features --features html --all-targets
       # Every line of the workspace, the architecture tooling and its binary
       # included. Nothing is excluded: a crate that is a stub has no line to
       # miss. A line counts as run when any instance of its function runs it.
       # The script names each line no instance runs when the floor is not
       # met, and leaves the whole report in coverage.txt.
       coverage-tools: cargo-nextest cargo-llvm-cov
-      coverage: .github/scripts/coverage.sh
+      coverage: PACKAGES="$CHANGED" .github/scripts/over.sh .github/scripts/coverage.sh --workspace
       coverage-report: coverage.txt
       # Licences, bans and sources, and the advisories and yanked crates of
       # every lockfile git tracks, each read by its own tool (advisories.sh),
@@ -278,221 +299,13 @@ jobs:
         if [ "$EVENT" = pull_request ]; then .github/scripts/vectors-touched.sh "$(git merge-base "$BASE" HEAD)"; fi
         if [ "$EVENT" = push ]; then .github/scripts/vectors-touched.sh "${BASE:?no push passed rust / vectors, so the vectors rule has nothing to compare with}"; fi
 
-  # The adapters whose backend is a server or a runtime run their suites
-  # against the real one, in tests that are ignored unless asked for.
-  # `just postgres`, `just dynamodb`, `just workerd`, `just wasmtime`, `just
-  # spin` and `just deno-kv` run the same tests locally.
-  postgres:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    services:
-      postgres:
-        # The password guards a server that lives for this job and holds
-        # nothing: it is the one the crate's own documentation uses. The
-        # server asks for it by SCRAM, so the adapter proves a password to a
-        # real Postgres here, which a server that trusts every login would
-        # never ask it to.
-        image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
-        env:
-          POSTGRES_PASSWORD: lunarlight
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      LUNARLIGHT_TEST_POSTGRES: postgres://postgres:lunarlight@localhost/postgres?sslmode=disable
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      # The native host's test of the shared suite of every host has node
-      # serve the application and ask it.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: test
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: cargo nextest run --locked -p lunarlight-store-postgres -p lunarlight-moth-tokio --run-ignored only
-
-  # workerd.sh names the crates, installs Miniflare from the lockfile in
-  # .github/workerd, and builds the wasm-bindgen of the version in
-  # Cargo.lock. The cache of `rust / vectors`, which it restores, keeps that
-  # build, and Cargo.lock is in its key, so a new version of the library is a
-  # new build of the command.
-  workerd:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: vectors
-          bin: "true"
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: .github/scripts/workerd.sh --install
-
-  # DynamoDB Local, Amazon's own build of the service for tests, keeps its
-  # tables in memory for the life of this job. The adapter signs its requests
-  # with credentials the server takes without checking them. Moth's Lambda
-  # host runs the shared suite of every host here, as a function in
-  # Lambda's runtime interface emulator that keeps its rate limit there.
-  dynamodb:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    services:
-      dynamodb:
-        image: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
-        ports:
-          - 8000:8000
-    env:
-      LUNARLIGHT_TEST_DYNAMODB: localhost:8000
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: test
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: .github/scripts/install-tool.sh aws-lambda-rie
-      # The image has no command to ask it whether it is ready, so the port
-      # is asked instead.
-      - run: timeout 60 bash -c 'until (exec 3<>/dev/tcp/localhost/8000) 2>/dev/null; do sleep 1; done'
-      - run: cargo nextest run --locked -p lunarlight-store-dynamodb -p lunarlight-moth-lambda --run-ignored only
-
-  # The suite of each adapter for Spin built into a component, served by
-  # wasmtime through the interfaces that Spin hosts too. wasmtime.sh finds
-  # the crates by their tests/wasmtime.mjs.
-  wasmtime:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: wasm
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: .github/scripts/install-tool.sh wasmtime
-      - run: .github/scripts/wasmtime.sh
-
-  # lunarlight-store-spin's suite built into a component and served by Spin
-  # itself (its tests/spin.mjs): wasmtime hosts a key-value store without
-  # the swap the adapter's conditional writes are made of. Its SQL suites
-  # over Postgres run against a server of the job's own, as `postgres`'s do.
-  # lunarlight-moth-spin's example application, served by two instances of
-  # Spin at once with Spin's cron trigger, over Spin's SQLite and over the
-  # same server (its tests/spin.mjs). lunarlight-llm-spin's checks, served by
-  # Spin with its models sent to a server of the test's own (its
-  # tests/spin.mjs).
-  spin:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      postgres:
-        # The server trusts every login, so the job holds no password: it
-        # lives for this job, holds nothing, and listens on the runner's
-        # loopback alone. What a password proves is `postgres`'s to test.
-        image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 127.0.0.1:5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      LUNARLIGHT_TEST_POSTGRES: postgres://postgres@localhost/postgres?sslmode=disable
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: wasm
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: .github/scripts/install-tool.sh spin
-      - run: .github/scripts/install-tool.sh spin-trigger-cron
-      - run: spin plugins install --file "${HOME}/.cargo/bin/spin-trigger-cron" --yes
-      - run: cargo nextest run --locked -p lunarlight-store-spin --run-ignored only
-      - run: cargo nextest run --locked -p lunarlight-moth-spin --run-ignored only
-      - run: cargo nextest run --locked -p lunarlight-llm-spin --run-ignored only
-
-  # lunarlight-store-deno-kv's suite built for wasm32-unknown-unknown, bound
-  # by wasm-bindgen and run in Deno over a store in memory (its
-  # tests/deno.mjs), with the wasm-bindgen of the cache of `rust / vectors`.
-  deno-kv:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: vectors
-          bin: "true"
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: .github/scripts/install-tool.sh deno
-      - run: .github/scripts/wasm-bindgen.sh --install
-      - run: cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
-
-  # The clients lunarlight-moth-contract writes in Python, PHP and
-  # TypeScript, each compiled and run over its round trip by its language's
-  # own program, which node drives (its tests/clients.mjs): the runner's
-  # Python, the PHP of the php action, and node, which strips TypeScript's
-  # types. `just contract-clients` runs the same.
-  contract-clients:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: test
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: cargo nextest run --locked -p lunarlight-moth-contract --run-ignored only
+  # The adapters against their real backends and runtimes, and the clients a
+  # contract makes (adapters.yml), each where the change reaches it.
+  adapters:
+    needs: reach
+    uses: ./.github/workflows/adapters.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      suites: ${{ needs.reach.outputs.suites }}
 
   # The TypeScript packages through the kit (kit-ts.yml), called as any
   # project calls it. The test tier runs the types, what each package would
@@ -513,6 +326,7 @@ jobs:
   # it. `just ts mutants` runs the whole.
   ts:
     needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'ts') }}
     permissions:
       contents: read
       actions: read
@@ -546,6 +360,8 @@ jobs:
   # there. tools/temporal.ts runs every test file that names it, and fails
   # where any of their tests is skipped. `just ts temporal` runs the same.
   temporal:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'ts') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -568,6 +384,7 @@ jobs:
   # same.
   standalone:
     needs: reach
+    if: ${{ needs.reach.outputs.standalone != '[]' }}
     name: standalone ${{ matrix.workspace }}
     strategy:
       fail-fast: false
@@ -605,6 +422,7 @@ jobs:
   # since they all last passed mutates nothing of it.
   standalone-mutants:
     needs: [bases, reach]
+    if: ${{ needs.reach.outputs.standalone != '[]' }}
     name: standalone-mutants ${{ matrix.workspace }}
     strategy:
       fail-fast: false
@@ -658,9 +476,13 @@ jobs:
   # an error: a link that leads nowhere or a doc that does not render is a
   # doc that misleads. `just docs` runs the same.
   docs:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'rust') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      # What a pull request reaches, or nothing for the whole workspace.
+      PACKAGES: ${{ needs.reach.outputs.packages }}
       RUSTDOCFLAGS: -D warnings
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -668,7 +490,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - run: cargo doc --workspace --no-deps --all-features --locked
+      - run: .github/scripts/over.sh cargo doc --workspace --no-deps --all-features --locked
       - *save
 
   # The benchmarks that hold a bound, nightly and when started by hand: a
@@ -692,9 +514,13 @@ jobs:
   # RUSTUP_TOOLCHAIN takes precedence over rust-toolchain.toml, which would
   # otherwise hand this job the pinned toolchain.
   msrv:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'rust') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      # What a pull request reaches, or nothing for the whole workspace.
+      PACKAGES: ${{ needs.reach.outputs.packages }}
       RUSTUP_TOOLCHAIN: "1.98"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -712,14 +538,16 @@ jobs:
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           also: Cargo.toml
-      - run: cargo check --workspace --all-targets --locked
-      - run: cargo test --workspace --all-features --locked
+      - run: .github/scripts/over.sh cargo check --workspace --all-targets --locked
+      - run: .github/scripts/over.sh cargo test --workspace --all-features --locked
       - *save
 
   # Every core crate builds for wasm32-unknown-unknown and wasm32-wasip2,
   # without a warning (SPEC 2.1, principle 2). The script asks
   # `lunarlight-arch` which crates are core.
   wasm:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'wasm') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -737,6 +565,8 @@ jobs:
   # kept as the run's artifact. `bindings/wasm/auth.sh --commit <tag>` tags
   # the same build, locally, for a service to install from.
   auth:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'auth') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -764,6 +594,8 @@ jobs:
   # them. The script asks `lunarlight-arch` for each host and its target.
   # `just moth-hosts` runs the same.
   moth-hosts:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'moth-hosts') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -780,6 +612,8 @@ jobs:
   # wasm32-unknown-unknown that imports nothing (c.sh). `just c` runs these
   # and Miri, which the job below runs.
   c:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'c') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -797,6 +631,8 @@ jobs:
   # The tests of the C ABI under Miri, on the nightly of the day, which finds
   # undefined behaviour in what its unsafe blocks read and free (c.sh).
   miri:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'miri') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -813,6 +649,8 @@ jobs:
   # nothing prints a secret, and a build for every GOOS and GOARCH with cgo
   # off (go.sh), on the Go packages/go/go.mod pins. `just go` runs the same.
   go:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'go') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -840,13 +678,20 @@ jobs:
   # Each build is clippy's, with every warning an error. `just alone` runs
   # the same.
   alone:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'rust') }}
     name: alone on ${{ matrix.on }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        "on": [host, wasm32-unknown-unknown, wasm32-wasip2]
+        # The wasm32 targets are the core crates', so a pull request that
+        # reaches none of those is checked on the host alone.
+        "on": ${{ fromJSON(contains(fromJSON(needs.reach.outputs.suites), 'wasm') && '["host", "wasm32-unknown-unknown", "wasm32-wasip2"]' || '["host"]') }}
+    env:
+      # What a pull request reaches, or nothing for the whole workspace.
+      PACKAGES: ${{ needs.reach.outputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -858,7 +703,9 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-hack
       - env:
           PLACE: ${{ matrix.on }}
-        run: .github/scripts/alone.sh --on "$PLACE"
+        run: |
+          read -r -a crates <<<"$PACKAGES"
+          .github/scripts/alone.sh --on "$PLACE" ${crates[@]+"${crates[@]}"}
       - *save
 
   # No crate of any workspace names a dependency it does not use: cargo
@@ -978,7 +825,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, contract-clients, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, scripts, auth]
+    needs: [bases, clippy, reach, commits, rust, adapters, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, scripts, auth]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -29,6 +29,28 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  # Whether a pull request reaches this workflow's suites (affected.py). A
+  # push and a run started by hand run every one of them.
+  reach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      suites: ${{ steps.reach.outputs.run-suites }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - if: ${{ github.event_name == 'pull_request' }}
+        uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: test
+      - id: reach
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: .github/scripts/affected.py run ${BASE:+"$BASE"}
+
   # ext-lunarlight is a workspace of its own, which builds against a PHP with
   # php-config and against libclang, so no workspace of the crates reaches
   # it. php-ext.sh runs each gate from inside it: formatting, clippy, bans,
@@ -36,6 +58,8 @@ jobs:
   # which answers the vectors of each component it carries. `just php-ext`
   # runs the same.
   php-ext:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'php') }}
     name: php-ext ${{ matrix.php }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -70,6 +94,8 @@ jobs:
   # the job on Linux alone runs them. Its cache is a kind of its own, so no
   # Linux job restores what macOS built.
   php-ext-macos:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'php-platforms') }}
     name: php-ext ${{ matrix.php }} macos
     runs-on: macos-latest
     timeout-minutes: 45
@@ -103,6 +129,8 @@ jobs:
   # and the bans read the same sources, so the NTS job alone runs them. Its
   # cache is a kind of its own, php-ext-zts-<php>.
   php-ext-zts:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'php-platforms') }}
     name: php-ext ${{ matrix.php }} zts
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -141,6 +169,8 @@ jobs:
   # part builds clean by itself. Its lints do not change with the PHP, so it
   # runs on the oldest one.
   php-ext-features:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'php') }}
     name: php-ext features
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -178,6 +208,8 @@ jobs:
   # since the kit's caches are those of the main workspace's lockfile.
   # `just php-ext coverage` runs the coverage tier.
   extension:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'php') }}
     permissions:
       contents: read
       actions: read

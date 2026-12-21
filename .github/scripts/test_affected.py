@@ -1,34 +1,263 @@
-"""The step outputs affected.sh writes of what a change reaches:
+"""What affected.py says a change reaches, and that the workflows' jobs ask it:
 python3 -m unittest discover .github/scripts"""
+import importlib.util
+import json
+import os
 import pathlib
+import re
 import subprocess
+import sys
+import tempfile
 import unittest
 
-SCRIPT = pathlib.Path(__file__).resolve().parent / "affected.sh"
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+spec = importlib.util.spec_from_file_location("affected", HERE / "affected.py")
+affected = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(affected)
+
+GATED = ("ci", "adapters", "php", "python")
+# The jobs of ci.yml that run whatever a change reaches: they read the whole
+# tree in a minute, or say what the others follow.
+ALWAYS = {"bases", "reach", "commits", "rust", "bench", "unused", "links", "markdown", "lines", "signed-off",
+          "scripts", "report", "adapters"}
+CORE = {"lunarlight-glob"}
+HOSTS = {"lunarlight-moth-tokio", "lunarlight-moth-fastly"}
 
 
-def outputs(reach: str) -> dict[str, str]:
-    run = subprocess.run(["bash", str(SCRIPT), "--outputs", "v"], input=reach, capture_output=True, text=True,
-                         check=True)
-    return dict(line.split("=", 1) for line in run.stdout.splitlines())
+def jobs(workflow: str) -> dict[str, str]:
+    text = (ROOT / f".github/workflows/{workflow}.yml").read_text().split("\njobs:\n", 1)[1]
+    return dict(re.findall(r"(?m)^  ([\w-]+):\n((?:    .*\n|\n)*)", text))
+
+
+def reach(paths: list[str], answer: str = "", lock=frozenset(), manifest=frozenset(), asked: list | None = None):
+    def ask(known: list[str]) -> str:
+        if asked is not None:
+            asked.extend(known)
+        return answer
+    return affected.reached(paths, set(lock), None if manifest is None else set(manifest), ask, ROOT)
+
+
+def suites(paths: list[str], answer: str = "", **more) -> set[str]:
+    return set(affected.suites(reach(paths, answer, **more), ROOT, HOSTS, CORE))
+
+
+class Workflows(unittest.TestCase):
+    def test_every_job_but_those_listed_names_a_suite(self):
+        named = set()
+        for workflow in GATED:
+            for name, body in jobs(workflow).items():
+                with self.subTest(workflow=workflow, job=name):
+                    asked = re.search(r"^    if: \$\{\{ contains\(fromJSON\((inputs|needs\.reach\.outputs)\.suites\), "
+                                      r"'([\w-]+)'\) \}\}$", body, re.M)
+                    if name in ALWAYS:
+                        self.assertIsNone(asked)
+                    elif name.startswith("standalone"):
+                        self.assertIn("    if: ${{ needs.reach.outputs.standalone != '[]' }}\n", body)
+                    else:
+                        self.assertIsNotNone(asked)
+                        self.assertEqual(asked.group(1) == "inputs", workflow == "adapters")
+                    if asked is not None and workflow != "adapters":
+                        self.assertRegex(body, r"(?m)^    needs: (reach|\[.*\breach\b.*\])$")
+        for workflow in GATED:
+            text = (ROOT / f".github/workflows/{workflow}.yml").read_text()
+            named |= set(re.findall(r"\.suites\), '([\w-]+)'", text))
+        self.assertEqual(named, set(affected.SUITES))
+
+    def test_a_suite_s_crates_are_those_its_job_runs(self):
+        self.assertIn("      suites: ${{ needs.reach.outputs.suites }}\n", jobs("ci")["adapters"])
+        self.assertEqual(affected.WORKFLOWS["adapters"], set(jobs("adapters")))
+        adapters = jobs("adapters")
+        for suite in ("postgres", "dynamodb", "spin", "deno-kv", "contract-clients"):
+            with self.subTest(suite=suite):
+                self.assertEqual(set(re.findall(r"-p (lunarlight-[\w-]+)", adapters[suite])), affected.CRATES[suite])
+        listed = re.search(r"(?ms)^crates=\((.*?)^\)", (HERE / "workerd.sh").read_text()).group(1)
+        self.assertEqual(set(listed.split()), affected.CRATES["workerd"])
+
+    def test_only_a_pull_request_is_held_against_a_base(self):
+        for workflow in ("ci", "php", "python", "codeql"):
+            with self.subTest(workflow=workflow):
+                self.assertIn("          BASE: ${{ github.event.pull_request.base.sha }}\n"
+                              '        run: .github/scripts/affected.py run ${BASE:+"$BASE"}\n',
+                              jobs(workflow)["reach"])
+
+    def test_the_kit_s_tiers_of_the_workspace_are_named_by_a_suite_each(self):
+        body = jobs("ci")["rust"]
+        for tier, suite in {"test": "rust", "coverage": "coverage", "vectors": "vectors", "mutants": "rust"}.items():
+            with self.subTest(tier=tier):
+                self.assertRegex(body, rf"suites\), '{suite}'\) && '{tier}' \|\| ''")
+        self.assertIn("        smoke supply-chain\n", body)
+
+
+class Suites(unittest.TestCase):
+    def test_a_file_every_check_reads_reaches_every_suite(self):
+        self.assertEqual(suites([".cargo/config.toml"], "everything\n"), set(affected.SUITES))
+        self.assertEqual(suites(["Cargo.toml"], manifest=None), set(affected.SUITES))
+
+    def test_prose_reaches_none(self):
+        self.assertEqual(suites(["README.md"]), set())
+        self.assertEqual(suites([".github/dependabot.yml", ".github/scripts/test_affected.py"]), set())
+
+    def test_a_crate_reaches_the_suites_that_build_from_it(self):
+        found = suites(["crates/lunarlight-glob/src/lib.rs"], "crate lunarlight-glob\nts glob\nvectors glob\n")
+        self.assertEqual(found, {"clippy", "rust", "coverage", "wasm", "vectors", "ts", "php"})
+
+    def test_a_host_s_adapter_reaches_its_backend_and_the_hosts(self):
+        found = suites(["crates/lunarlight-moth-tokio/src/lib.rs"], "crate lunarlight-moth-tokio\n")
+        self.assertEqual(found, {"clippy", "rust", "coverage", "postgres", "moth-hosts"})
+
+    def test_a_crate_run_under_wasmtime_reaches_that_suite(self):
+        script = next(iter(sorted(ROOT.glob("crates/*/tests/wasmtime.mjs"))))
+        self.assertIn("wasmtime", suites([], f"crate {script.parts[-3]}\n"))
+
+    def test_the_c_binding_reaches_miri_and_a_component_behind_it_does_not(self):
+        self.assertLessEqual({"miri", "c", "go", "vectors", "ts"}, suites(["bindings/c/src/lib.rs"]))
+        behind = suites(["crates/lunarlight-glob/src/lib.rs"], "crate lunarlight-glob\ncrate lunarlight-c\n")
+        self.assertIn("c", behind)
+        self.assertNotIn("miri", behind)
+
+    def test_the_bridge_reaches_every_binding_on_every_platform(self):
+        self.assertLessEqual({"auth", "c", "go", "miri", "php", "php-platforms", "python", "wheels", "ts", "vectors"},
+                             suites(["bindings/bridge/src/lib.rs"]))
+
+    def test_a_workspace_of_its_own_reaches_its_own_suites_and_the_rules(self):
+        rules = {"clippy", "rust"}
+        self.assertEqual(suites(["bindings/php/src/lib.rs"]), rules | {"php", "php-platforms"})
+        self.assertEqual(suites(["packages/python/uv.lock"]), rules | {"python", "wheels"})
+        self.assertEqual(suites(["packages/go/doc.go"]), rules | {"go"})
+        self.assertEqual(suites(["standalone/lunarlight-moth-fastly/src/lib.rs"]), rules | {"moth-hosts"})
+        self.assertEqual(suites(["fuzz/Cargo.lock"]), rules)
+
+    def test_a_vector_reaches_every_language_that_answers_it(self):
+        found = suites(["vectors/glob/a.json"], "crate lunarlight-glob\nts glob\nvectors glob\n")
+        self.assertLessEqual({"vectors", "ts", "php", "python", "go"}, found)
+
+    def test_a_package_s_budget_reaches_the_ts_job_and_no_package(self):
+        found = reach(["packages/ts/tools/sizes.ts"])
+        self.assertFalse(found.all("ts"))
+        self.assertEqual(suites(["packages/ts/tools/sizes.ts"]), {"clippy", "rust", "ts"})
+
+    def test_the_packages_tools_and_configs_reach_every_package(self):
+        for path in ("packages/ts/tools/vectors.ts", "packages/ts/pnpm-lock.yaml"):
+            with self.subTest(path=path):
+                found = reach([path])
+                self.assertTrue(found.all("ts") and found.all("vectors"))
+                self.assertFalse(found.all())
+
+    def test_a_workflow_reaches_its_own_suites_and_the_gate_every_one(self):
+        self.assertEqual(suites([".github/workflows/php.yml"]), {"clippy", "rust", "php", "php-platforms"})
+        for path in (".github/workflows/ci.yml", ".github/workflows/kit-rust.yml", ".github/scripts/wasm.sh"):
+            asked: list[str] = []
+            reach([path], asked=asked)
+            self.assertEqual(asked, [path], "lunarlight-arch answers it, with everything")
+
+
+class Changes(unittest.TestCase):
+    LOCK = {"package": [
+        {"name": "lunarlight-a", "version": "0.0.0", "dependencies": ["outer 1.0.0"]},
+        {"name": "lunarlight-b", "version": "0.0.0", "dependencies": ["lunarlight-a"]},
+        {"name": "lunarlight-c", "version": "0.0.0"},
+        {"name": "outer", "version": "1.0.0", "source": "registry", "dependencies": ["inner"]},
+        {"name": "inner", "version": "1.0.0", "source": "registry"},
+    ]}
+
+    def lock(self, name: str, **change) -> dict:
+        return {"package": [{**each, **change} if each["name"] == name else each for each in self.LOCK["package"]]}
+
+    def test_a_package_from_outside_changes_the_crates_that_build_from_it(self):
+        self.assertEqual(affected.lock_changed(self.LOCK, self.lock("inner", version="1.0.1")), {"lunarlight-a"})
+        self.assertEqual(affected.lock_changed(self.LOCK, self.LOCK), set())
+
+    def test_a_crate_s_own_entry_changes_it_alone(self):
+        self.assertEqual(affected.lock_changed(self.LOCK, self.lock("lunarlight-c", dependencies=["inner"])),
+                         {"lunarlight-c"})
+
+    def test_a_dependency_of_the_workspace_changes_the_crates_that_take_it(self):
+        crates = {
+            "lunarlight-a": {"dependencies": {"outer": {"workspace": True}}},
+            "lunarlight-b": {"target": {"cfg(unix)": {"dev-dependencies": {"outer": {"workspace": True}}}}},
+            "lunarlight-c": {"dependencies": {"outer": "1"}},
+        }
+        old = {"workspace": {"members": ["crates/*"], "dependencies": {"outer": "1", "inner": "1"}}}
+        new = {"workspace": {"members": ["crates/*"], "dependencies": {"outer": "2", "inner": "1"}}}
+        self.assertEqual(affected.manifest_changed(old, new, crates), {"lunarlight-a", "lunarlight-b"})
+        for other in ({**new, "profile": {"dev": {}}}, {"workspace": {**new["workspace"], "members": []}}):
+            self.assertIsNone(affected.manifest_changed(old, other, crates))
+
+    def test_the_lockfile_and_the_manifest_are_asked_as_the_crates_they_change(self):
+        asked: list[str] = []
+        found = reach(["Cargo.lock", "Cargo.toml"], lock={"lunarlight-glob"}, manifest={"lunarlight-url"},
+                      asked=asked)
+        self.assertEqual(asked, ["crates/lunarlight-glob/Cargo.toml", "crates/lunarlight-url/Cargo.toml"])
+        self.assertEqual(found.changed, {"lunarlight-glob", "lunarlight-url"})
+        self.assertTrue(reach(["Cargo.lock"], lock={"lunarlight-wasm"}).all("ts"))
+
+    def test_the_crate_of_a_changed_vector_is_changed_where_it_exists(self):
+        self.assertEqual(reach(["vectors/glob/a.json", "crates/lunarlight-gone/src/lib.rs"]).changed,
+                         {"lunarlight-glob"})
 
 
 class Outputs(unittest.TestCase):
-    def test_a_reach_is_written_a_list_to_each_kind(self):
-        self.assertEqual(outputs("crate lunarlight-glob\nts glob\nts x\nvectors glob\n"), {
-            "v-everything": "false", "v-ts": "glob x", "v-vectors": "glob"})
+    def test_everything_names_no_part(self):
+        found = affected.outputs("ts", affected.Reach(everything={"all"}), ROOT, set(), set())
+        self.assertEqual((found["everything"], found["packages"], found["changed"]), ("true", "", ""))
+        self.assertEqual(json.loads(found["suites"]), affected.SUITES)
+        self.assertEqual(json.loads(found["languages"]), sorted(affected.LANGUAGES))
+        self.assertEqual(json.loads(found["standalone"]),
+                         sorted(path.parent.name for path in ROOT.glob("standalone/*/Cargo.toml")))
 
-    def test_everything_is_said_so_and_names_nothing(self):
-        self.assertEqual(outputs("everything\n"), {
-            "v-everything": "true", "v-ts": "", "v-vectors": ""})
+    def test_a_part_is_named_and_each_kind_says_whether_it_is_whole(self):
+        found = reach(["bindings/c/a.rs"], "crate lunarlight-glob\nts glob\nvectors glob\n")
+        self.assertEqual(affected.outputs("ts", found, ROOT, set(), set())["everything"], "true")
+        said = affected.outputs("run", found, ROOT, set(), set())
+        self.assertEqual((said["everything"], said["ts"], said["vectors"], said["changed"]),
+                         ("false", "glob", "glob", "lunarlight-c"))
+        self.assertEqual(said["packages"], "lunarlight-arch lunarlight-c lunarlight-glob")
 
-    def test_a_change_that_reaches_nothing_names_nothing(self):
-        self.assertEqual(outputs(""), {"v-everything": "false", "v-ts": "", "v-vectors": ""})
+    def test_a_workspace_is_reached_by_its_files_and_by_what_it_takes(self):
+        found = affected.standalone(reach(["standalone/lunarlight-egress-fastly/src/lib.rs"]), ROOT)
+        self.assertEqual(found, ["lunarlight-egress-fastly", "lunarlight-moth-fastly"])
+        self.assertEqual(affected.standalone(reach(["standalone/lunarlight-moth-fastly/a"]), ROOT),
+                         ["lunarlight-moth-fastly"])
+        self.assertIn("lunarlight-store-fastly-kv", affected.standalone(reach([], "crate lunarlight-store\n"), ROOT))
+        self.assertEqual(len(affected.standalone(reach(["standalone/rules.rs"]), ROOT)), 3)
+        self.assertEqual(affected.standalone(reach(["README.md"]), ROOT), [])
 
-    def test_with_no_base_everything_is_reached(self):
-        run = subprocess.run(["bash", str(SCRIPT), "v"], capture_output=True, text=True, check=True,
-                             env={"PATH": "/usr/bin:/bin"})
-        self.assertIn("v-everything=true", run.stdout)
+    def test_codeql_reads_the_languages_of_the_changed_files(self):
+        self.assertEqual(affected.languages(reach(["crates/lunarlight-glob/src/lib.rs"])), ["rust"])
+        self.assertEqual(affected.languages(reach(["packages/ts/glob/src/index.ts", "packages/a.yml"])),
+                         ["javascript-typescript"])
+        self.assertEqual(affected.languages(reach([".github/actions/php/action.yml"])), ["actions"])
+        self.assertEqual(affected.languages(reach([".github/codeql/codeql-config.yml"])), sorted(affected.LANGUAGES))
+        self.assertEqual(affected.languages(reach(["README.md"])), [])
+
+    def test_with_no_base_everything_is_written_and_nothing_is_built(self):
+        with tempfile.NamedTemporaryFile("r") as file:
+            subprocess.run([sys.executable, str(HERE / "affected.py"), "v"], capture_output=True, check=True,
+                           env={"PATH": "/usr/bin:/bin", "GITHUB_OUTPUT": file.name})
+            self.assertIn("v-everything=true\n", file.read())
+
+
+class Over(unittest.TestCase):
+    def over(self, packages: str | None, *arguments: str) -> subprocess.CompletedProcess:
+        env = {"PATH": os.environ["PATH"], **({} if packages is None else {"PACKAGES": packages})}
+        return subprocess.run([str(HERE / "over.sh"), *arguments], capture_output=True, text=True, env=env, check=False)
+
+    def test_the_crates_stand_in_place_of_the_workspace(self):
+        self.assertEqual(self.over("a b", "echo", "x", "--workspace", "-- y").stdout, "x -p a -p b -- y\n")
+
+    def test_with_no_crates_the_command_is_run_as_written(self):
+        for packages in (None, ""):
+            self.assertEqual(self.over(packages, "echo", "--workspace").stdout, "--workspace\n")
+            self.assertEqual(self.over(packages, "--if", "a", "echo", "ran").stdout, "ran\n")
+
+    def test_a_command_of_one_crate_is_run_where_it_is_reached(self):
+        self.assertEqual(self.over("a b", "--if", "b", "echo", "ran").stdout, "ran\n")
+        self.assertEqual(self.over("a bc", "--if", "b", "echo", "ran").stdout, "over: the change does not reach b\n")
+
+    def test_the_command_s_failure_is_its_own_and_no_command_is_refused(self):
+        self.assertEqual(self.over("a", "false").returncode, 1)
+        self.assertEqual(self.over("a").returncode, 2)
 
 
 if __name__ == "__main__":

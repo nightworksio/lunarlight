@@ -1,0 +1,245 @@
+# The jobs of ci.yml that test an adapter against its real backend or
+# runtime, Postgres, DynamoDB, workerd, wasmtime, Spin and Deno, and a
+# contract's clients in their languages. ci.yml calls it, so they are jobs of
+# its run and of its report, with the suites the change reaches
+# (affected.py), one of which each job names in its `if`.
+name: adapters
+
+on:
+  workflow_call:
+    inputs:
+      suites:
+        description: A JSON list of the suites that run
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  # The adapters whose backend is a server or a runtime run their suites
+  # against the real one, in tests that are ignored unless asked for.
+  # `just postgres`, `just dynamodb`, `just workerd`, `just wasmtime`, `just
+  # spin` and `just deno-kv` run the same tests locally.
+  postgres:
+    if: ${{ contains(fromJSON(inputs.suites), 'postgres') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        # The password guards a server that lives for this job and holds
+        # nothing: it is the one the crate's own documentation uses. The
+        # server asks for it by SCRAM, so the adapter proves a password to a
+        # real Postgres here, which a server that trusts every login would
+        # never ask it to.
+        image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+        env:
+          POSTGRES_PASSWORD: lunarlight
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      LUNARLIGHT_TEST_POSTGRES: postgres://postgres:lunarlight@localhost/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      # The native host's test of the shared suite of every host has node
+      # serve the application and ask it.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: test
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: cargo nextest run --locked -p lunarlight-store-postgres -p lunarlight-moth-tokio --run-ignored only
+
+  # workerd.sh names the crates, installs Miniflare from the lockfile in
+  # .github/workerd, and builds the wasm-bindgen of the version in
+  # Cargo.lock. The cache of `rust / vectors`, which it restores, keeps that
+  # build, and Cargo.lock is in its key, so a new version of the library is a
+  # new build of the command.
+  workerd:
+    if: ${{ contains(fromJSON(inputs.suites), 'workerd') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: vectors
+          bin: "true"
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/workerd.sh --install
+
+  # DynamoDB Local, Amazon's own build of the service for tests, keeps its
+  # tables in memory for the life of this job. The adapter signs its requests
+  # with credentials the server takes without checking them. Moth's Lambda
+  # host runs the shared suite of every host here, as a function in
+  # Lambda's runtime interface emulator that keeps its rate limit there.
+  dynamodb:
+    if: ${{ contains(fromJSON(inputs.suites), 'dynamodb') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+        ports:
+          - 8000:8000
+    env:
+      LUNARLIGHT_TEST_DYNAMODB: localhost:8000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: test
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh aws-lambda-rie
+      # The image has no command to ask it whether it is ready, so the port
+      # is asked instead.
+      - run: timeout 60 bash -c 'until (exec 3<>/dev/tcp/localhost/8000) 2>/dev/null; do sleep 1; done'
+      - run: cargo nextest run --locked -p lunarlight-store-dynamodb -p lunarlight-moth-lambda --run-ignored only
+
+  # The suite of each adapter for Spin built into a component, served by
+  # wasmtime through the interfaces that Spin hosts too. wasmtime.sh finds
+  # the crates by their tests/wasmtime.mjs.
+  wasmtime:
+    if: ${{ contains(fromJSON(inputs.suites), 'wasmtime') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: wasm
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh wasmtime
+      - run: .github/scripts/wasmtime.sh
+
+  # lunarlight-store-spin's suite built into a component and served by Spin
+  # itself (its tests/spin.mjs): wasmtime hosts a key-value store without
+  # the swap the adapter's conditional writes are made of. Its SQL suites
+  # over Postgres run against a server of the job's own, as `postgres`'s do.
+  # lunarlight-moth-spin's example application, served by two instances of
+  # Spin at once with Spin's cron trigger, over Spin's SQLite and over the
+  # same server (its tests/spin.mjs). lunarlight-llm-spin's checks, served by
+  # Spin with its models sent to a server of the test's own (its
+  # tests/spin.mjs).
+  spin:
+    if: ${{ contains(fromJSON(inputs.suites), 'spin') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        # The server trusts every login, so the job holds no password: it
+        # lives for this job, holds nothing, and listens on the runner's
+        # loopback alone. What a password proves is `postgres`'s to test.
+        image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      LUNARLIGHT_TEST_POSTGRES: postgres://postgres@localhost/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: wasm
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh spin
+      - run: .github/scripts/install-tool.sh spin-trigger-cron
+      - run: spin plugins install --file "${HOME}/.cargo/bin/spin-trigger-cron" --yes
+      - run: cargo nextest run --locked -p lunarlight-store-spin --run-ignored only
+      - run: cargo nextest run --locked -p lunarlight-moth-spin --run-ignored only
+      - run: cargo nextest run --locked -p lunarlight-llm-spin --run-ignored only
+
+  # lunarlight-store-deno-kv's suite built for wasm32-unknown-unknown, bound
+  # by wasm-bindgen and run in Deno over a store in memory (its
+  # tests/deno.mjs), with the wasm-bindgen of the cache of `rust / vectors`.
+  deno-kv:
+    if: ${{ contains(fromJSON(inputs.suites), 'deno-kv') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: vectors
+          bin: "true"
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh deno
+      - run: .github/scripts/wasm-bindgen.sh --install
+      - run: cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
+
+  # The clients lunarlight-moth-contract writes in Python, PHP and
+  # TypeScript, each compiled and run over its round trip by its language's
+  # own program, which node drives (its tests/clients.mjs): the runner's
+  # Python, the PHP of the php action, and node, which strips TypeScript's
+  # types. `just contract-clients` runs the same.
+  contract-clients:
+    if: ${{ contains(fromJSON(inputs.suites), 'contract-clients') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: test
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: cargo nextest run --locked -p lunarlight-moth-contract --run-ignored only
