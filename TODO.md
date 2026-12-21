@@ -36,20 +36,10 @@ repository (AGENTS.md).
 
 ## Handoff — 2026-12-21
 
-Origin's main is `9160b800b`, and local main matches it. Every box of the
-2026-12-19 handoff is done, and so are the CI fixes for the TOTP, auth,
-webauthn and bridge work. No worktree, branch or agent of this work is
-left open.
-
-Its push CI was running at handoff; its parent `e25eae2fd` was green but
-for one Sonar finding, which `9160b800b` fixes. If a job is red, fix it as
-commits of their own, run the pre-push checks below, and push.
-
-The sweeps were started by hand on `7266ef51a` and were still running:
-`whole.yml` with `day` 0 to 6 (runs 50797442266 to 50797472589). The full
-`fuzz.yml` run there is green. Fix what the sweeps find, then start
-`ci.yml`, `fuzz.yml` and `whole.yml` day 0 to 6 again on the last sha.
-Green means all of them green on that one sha.
+The sweeps by hand on `7266ef51a` found single mutants, each killed by a
+commit of its own on main. Start `ci.yml`, `fuzz.yml` and `whole.yml` day
+0 to 6 again on the last sha. Green means all of them green on that one
+sha.
 
 Pre-push checks: review the batch and fix every finding, then
 `just ci`, vectors-touched and `commits.sh` against origin/main, gitleaks
@@ -63,14 +53,10 @@ is right as written is approved there or marked Accepted in SonarCloud,
 with its reason. CodeQL alerts 114–118 are false positives (owner,
 2026-12-19).
 
-- [ ] The markdown mutant at `crates/lunarlight-markdown/src/chunk.rs:395`
-      ("delete field events" in `unlinked`) timed out when tried by hand;
-      kill it with a test that ends, or bound the loop it leaves open.
-
 Consumer owes waiting (P8 ranks them):
 
-- Owes 47–52 are built and on origin. Once the sweeps are green on one
-  sha, send the consumer that sha with the API names:
+- Owes 47–54 are built. Once the sweeps are green on one sha, send the
+  consumer that sha with the API names:
   - 47: `NodeInfo::to_json_sorted_with`, TS `toJsonSorted`.
   - 48: `lunarlight_idna::host::is_host_name`, re-exported by mail; it
     refuses a bare dotted IPv4.
@@ -80,6 +66,10 @@ Consumer owes waiting (P8 ranks them):
   - 51: `Update::semver_step()`, TS `semverStep`.
   - 52: the field `Bumps::left_out` and `Bumps::complete()`, TS `leftOut` and
     `bumpsComplete`.
+  - 53: `Bumps::read` reads a subject of one package (`Bump x`), and
+    `Bumps::declared` counts a group's line of the body.
+  - 54: a Slack section is sent `verbatim`, and `Vendor::Slack.profile()`
+    breaks no sigil.
 
 The owner's setup for the release train is under Release 0.1.0 below.
 It needs the rulesets, a GitHub App with `TRAIN_APP_ID` and
