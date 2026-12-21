@@ -51,7 +51,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   Laravel, Mustache, i18next, vue-i18n, printf, Android, Apple and both
   Python syntaxes, each with its bytes, kind, format and conversion,
   refusing an unterminated or unknown one at its place, and `compare`
-  holds a translation's to its source's; it is Rust alone.
+  holds a translation's to its source's; it is Rust alone. `android` reads
+  a string resource with its escapes and quotes, and `android_text` the text
+  they give, for a caller that has read them.
 - In PHP the extension's classes answer as the crate does. A TypeScript
   package answers the same; the module does not carry it, so in TypeScript
   the package is the engine on its own.
