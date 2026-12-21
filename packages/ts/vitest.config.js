@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 // The packages a run is limited to, space separated, which CI names for what a push reaches
-// (.github/scripts/affected.sh): their tests, and their source held to the floor. Without it, every
+// (.github/scripts/affected.py): their tests, and their source held to the floor. Without it, every
 // package and the tools.
 const only = process.env.LUNARLIGHT_PACKAGES?.split(' ').filter((name) => name !== '');
 
