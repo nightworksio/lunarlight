@@ -75,6 +75,9 @@ final class TraceClassesTest extends TestCase
         $held = [$endpoint, $export, $tracer, $span, $export->url(), ...array_merge(...$export->headers())];
         foreach ($held as $value) {
             foreach (self::shown($value) as $text) {
+                // A span shows its random ids, whose hex digits spell the
+                // port now and then, so they are left out of what is read.
+                $text = (string) preg_replace('/[0-9a-f]{16,}/', '', $text);
                 foreach ([self::TOKEN, 'user', 'pass', '4318', '/v1/traces'] as $hidden) {
                     self::assertStringNotContainsString($hidden, $text);
                 }
