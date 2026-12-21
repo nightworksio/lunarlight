@@ -70,7 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     # rust:1, by the digest both wrappers name (test_check_wrappers.py).
     container:
-      image: rust:1@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2
+      image: rust:1@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
