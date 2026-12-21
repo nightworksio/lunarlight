@@ -34,74 +34,52 @@ repository (AGENTS.md).
 
 ---
 
-## Handoff — 2026-12-19
+## Handoff — 2026-12-21
 
-Origin's main is `89ad66fe3`. Its push CI was red; the fixes are signed
-commits on local main, not pushed. Push them only after the boxes below
-are done, `just ci` passes and the pre-push checks pass: vectors-touched
-from a worktree, gitleaks over the range, and no CI run in progress.
+Origin's main is `9160b800b`, and local main matches it. Every box of the
+2026-12-19 handoff is done, and so are the CI fixes for the TOTP, auth,
+webauthn and bridge work. No worktree, branch or agent of this work is
+left open.
 
-Once push CI is green on the pushed sha, start the sweeps by hand on that
-sha: `ci.yml`, `fuzz.yml`, and `whole.yml` with `day` 0 to 6. Green means
-all of them green on the one sha.
+Its push CI was running at handoff; its parent `e25eae2fd` was green but
+for one Sonar finding, which `9160b800b` fixes. If a job is red, fix it as
+commits of their own, run the pre-push checks below, and push.
 
-CodeQL alerts 114–118 are dismissed as false positives (owner,
-2026-12-19), so CodeQL gates nothing here.
+The sweeps were started by hand on `7266ef51a` and were still running:
+`whole.yml` with `day` 0 to 6 (runs 50797442266 to 50797472589). The full
+`fuzz.yml` run there is green. Fix what the sweeps find, then start
+`ci.yml`, `fuzz.yml` and `whole.yml` day 0 to 6 again on the last sha.
+Green means all of them green on that one sha.
 
-A batch review of the unpushed commits found these; fix each before the
-push:
+Pre-push checks: review the batch and fix every finding, then
+`just ci`, vectors-touched and `commits.sh` against origin/main, gitleaks
+over the range, the PHP width check where PHP changed, and no CI run in
+progress. Build only in Lunarlight's own targets, and nothing below
+12 GiB free.
 
-- [ ] Line cap: `packages/ts/mail/src/vendors/api.ts` is 1001 lines; move
-      the Resend read-back into its own module under `vendors/`.
-- [ ] vectors-touched fails on egress and http (`Request.connect` and the
-      `HostName` refactor change no answer): add vectors, or rewrite the
-      two unpushed commits with `Vectors: unchanged (<crate>), <why>`.
-- [ ] The markdown table guard (`crates/lunarlight-markdown/src/guard/table.rs`)
-      refuses more than the panic it guards. It must track fences, need a
-      header line with the same cell count, and end the table on any line
-      that opens another block. Inputs it wrongly refuses:
-      `"x\n\n-|\n> <"`, `"a|b\n-|\n> <"`, a fenced table then `> <`,
-      `"a\n-|\n# h\n> <"`. The guard is the whole answer to the `markdown`
-      crate's faults: `to_mdast("a\n-|\n><", gfm)` panics at
-      to_mdast.rs:1817, and `to_html_with_options("a|b\n-|-\n  - [^x]: \t<",
-      gfm)` overflows at util/skip.rs:59.
-- [ ] `lunarlight_egress_tokio::Blocking` refuses calls inside
-      `spawn_blocking` or under `Handle::enter()`, where `block_on` works;
-      run it on a scoped thread when a handle is present.
-- [ ] Shared `vectors/idna/host/` that Rust idna and TS bytes both read
-      (their grammar is held equal only by hand-written tests today).
-- [ ] Clippy `-D warnings` fails on `FakeTimer::clock`, which nothing
-      uses (`crates/lunarlight-testkit/src/time.rs:110`).
-- [ ] `cargo mutants` on `crates/lunarlight-crypto/src/x509/made.rs`
-      found every mutant unviable (a scratch-build fault); run it again
-      until it tests them.
-- [ ] `lunarlight_idna::host::Fault` lost `#[non_exhaustive]`; restore it,
-      or list it in arch's `CLOSED` with the reason.
-- [ ] `Request.connect`: egress's `allowed` takes the smaller of the
-      caller's and what is left; egress-reqwest caps it at the policy's;
-      `lunarlight-trace-grpc/src/client.rs:148` honours it.
-- [ ] The union `string | Secret | SecretText` is written out in TS
-      socket (as `Given`), doctor (`finding.ts:109`, `:237`), secret
-      (`text.ts:31`) and trace (`export.ts:142`); give it one alias in the
-      secret package and use it in each.
-- [ ] `bindings/php/src/socket/frames.rs:194`, the tail after the bounded
-      loop, can never run; drop it, or show it uncovered by design.
+Sonar: our check fails where SonarCloud's quality gate fails, and an
+approval in `.github/sonar-baseline.json` names its files. A finding that
+is right as written is approved there or marked Accepted in SonarCloud,
+with its reason. CodeQL alerts 114–118 are false positives (owner,
+2026-12-19).
+
+- [ ] The markdown mutant at `crates/lunarlight-markdown/src/chunk.rs:395`
+      ("delete field events" in `unlinked`) timed out when tried by hand;
+      kill it with a test that ends, or bound the loop it leaves open.
 
 Consumer owes waiting (P8 ranks them):
 
-- Owes 43–49 are built: 43–46 are on origin, 47–49 on local main. Send
-  the consumer the green sha with the API names:
+- Owes 47–52 are built and on origin. Once the sweeps are green on one
+  sha, send the consumer that sha with the API names:
   - 47: `NodeInfo::to_json_sorted_with`, TS `toJsonSorted`.
   - 48: `lunarlight_idna::host::is_host_name`, re-exported by mail; it
     refuses a bare dotted IPv4.
   - 49: Resend `Api::message_id_request` and `Api::read_message_id`.
-- [ ] Owe 50: cut a chat `Post` with a caller-given
-      `lunarlight_markdown::chat::Profile`, through
-      `Target::cut_with(&Post, &chat::Profile) -> Result<Thread, Error>`
-      or a profile setter on `Target`. The vendor's `Limits` and
-      `MOST_PARTS` still apply, and escaping and link style stay the
-      vendor's, or are checked against them. The consumer passes its
-      configured bullet, task marks and rule today. TS twin and vectors.
+  - 50: `Target::cut_with` with `Kind::BadProfile`, and
+    `Profile::held_to`; `[x]` and `[ ]` as task marks are refused.
+  - 51: `Update::semver_step()`, TS `semverStep`.
+  - 52: the field `Bumps::left_out` and `Bumps::complete()`, TS `leftOut` and
+    `bumpsComplete`.
 
 The owner's setup for the release train is under Release 0.1.0 below.
 It needs the rulesets, a GitHub App with `TRAIN_APP_ID` and
