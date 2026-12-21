@@ -1,0 +1,23 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/android-text",
+  "input": {
+    "style": "android_text",
+    "placeholder_compare": {
+      "%1$s in C:\\users": [
+        "In C:\\users: %1$s",
+        "In C:\\users: %1$d"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "%1$s in C:\\users": {
+        "In C:\\users: %1$s": [],
+        "In C:\\users: %1$d": [
+          ["other_conversion", "positional", 1, 13, 17]
+        ]
+      }
+    }
+  }
+}

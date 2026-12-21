@@ -1,0 +1,59 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/android-text",
+  "input": {
+    "style": "android_text",
+    "placeholders": [
+      "",
+      "C:\\users %1$s",
+      "%1$s \"said\" 'so'\n%2$d",
+      "\\u0025s",
+      "trailing \\",
+      "é  \t%,.2f %%%n",
+      "%  d",
+      "%1$tY %1$Tz",
+      "%\"s\"",
+      "%\\u0031$s",
+      "%\ns",
+      "%s and %d",
+      "%s %<s",
+      "%0$s",
+      "%1025$s",
+      "%tq",
+      "%1$"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "C:\\users %1$s": [
+        [9, 13, "positional", 1, "s", "s"]
+      ],
+      "%1$s \"said\" 'so'\n%2$d": [
+        [0, 4, "positional", 1, "s", "s"],
+        [17, 21, "positional", 2, "d", "d"]
+      ],
+      "\\u0025s": [],
+      "trailing \\": [],
+      "é  \t%,.2f %%%n": [
+        [5, 10, "next", 1, ",.2f", "f"]
+      ],
+      "%  d": [
+        [0, 4, "next", 1, "  d", "d"]
+      ],
+      "%1$tY %1$Tz": [
+        [0, 5, "positional", 1, "tY", "t"],
+        [6, 11, "positional", 1, "Tz", "t"]
+      ],
+      "%\"s\"": {"error": ["unknown_conversion", 0, 2]},
+      "%\\u0031$s": {"error": ["unknown_conversion", 0, 2]},
+      "%\ns": {"error": ["unknown_conversion", 0, 2]},
+      "%s and %d": {"error": ["not_positional", 0, 2]},
+      "%s %<s": {"error": ["not_positional", 3, 5]},
+      "%0$s": {"error": ["bad_position", 0, 3]},
+      "%1025$s": {"error": ["too_large", 0, 6]},
+      "%tq": {"error": ["unknown_conversion", 0, 3]},
+      "%1$": {"error": ["unterminated", 0, 3]}
+    }
+  }
+}
