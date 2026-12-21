@@ -7,10 +7,13 @@
 // names of the vendors, which are the TypeScript package's, and what an ID
 // token it checked says, which is the token's own, and that a store that
 // forgets it is answered; of the one with redact, the engines it names and
-// each spelling of a value, which are the TypeScript package's; and of the
-// one with webhook-sign, the headers a signed vector expects.
+// each spelling of a value, which are the TypeScript package's; of the one
+// with webhook-sign, the headers a signed vector expects; and of the one
+// with auth, what the TypeScript packages answer with their own code: a
+// token's hash, and a relying party's configuration, a record and a
+// ceremony, each as its vectors expect.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -83,5 +86,42 @@ async function unvectored() {
   const { key, body, ...asked } = signed.input.sign;
   const headers = signing.sign(JSON.stringify({ ...asked, key: { secret: 0 } }), new TextEncoder().encode(body), [key.secret]);
   if (headers !== JSON.stringify(signed.expect.ok)) failures.push(`a vector is signed with ${headers}`);
+
+  const auth = await loaded("auth");
+  const engines = {
+    "token/hash": ({ token, ...written }) =>
+      JSON.parse(auth.tokenHash(JSON.stringify({ ...written, token: { secret: 0 } }), [token])),
+    "webauthn/configuration": ({ configuration }) => auth.webauthnConfiguration(configuration) ?? true,
+    "webauthn/record": ({ record }) => auth.webauthnRecord(record),
+    "webauthn/ceremony": ({ ceremony }) => auth.webauthnCeremony(ceremony),
+  };
+  for (const [directory, ask] of Object.entries(engines)) {
+    const vectors = vectorsIn(directory);
+    if (vectors.length === 0) failures.push(`vectors/${directory} holds no vector`);
+    for (const { case: named, input, expect } of vectors) {
+      const answered = outcome(() => ask(input));
+      if (JSON.stringify(answered) !== JSON.stringify(expect)) {
+        failures.push(`${named} is answered ${JSON.stringify(answered)}, not ${JSON.stringify(expect)}`);
+      }
+    }
+  }
   return failures;
+}
+
+/** Every vector below `vectors/<directory>`, as it is written. */
+function vectorsIn(directory) {
+  const below = join(root, "vectors", directory);
+  return readdirSync(below, { recursive: true })
+    .filter((path) => path.endsWith(".json"))
+    .sort()
+    .map((path) => JSON.parse(readFileSync(join(below, path), "utf8")));
+}
+
+/** What `call` answers as a vector expects it: what it gives, or the kind of what it throws. */
+function outcome(call) {
+  try {
+    return { ok: call() };
+  } catch (error) {
+    return { error: error.kind };
+  }
 }
