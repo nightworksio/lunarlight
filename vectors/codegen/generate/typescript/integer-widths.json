@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/integer-widths",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"int8\": {\"type\": \"integer\", \"format\": \"int8\"}, \"int16\": {\"type\": \"integer\", \"format\": \"int16\"}, \"int32\": {\"type\": \"integer\", \"format\": \"int32\"}, \"int64\": {\"type\": \"integer\", \"format\": \"int64\"}, \"int\": {\"type\": \"integer\", \"format\": \"int\"}, \"uint8\": {\"type\": \"integer\", \"format\": \"uint8\"}, \"uint16\": {\"type\": \"integer\", \"format\": \"uint16\"}, \"uint32\": {\"type\": \"integer\", \"format\": \"uint32\"}, \"uint64\": {\"type\": \"integer\", \"format\": \"uint64\"}, \"uint\": {\"type\": \"integer\", \"format\": \"uint\"}, \"uint128\": {\"type\": \"integer\", \"format\": \"uint128\"}, \"other\": {\"type\": \"integer\", \"format\": \"other\"}, \"plain\": {\"type\": \"integer\"}, \"some\": {\"type\": [\"integer\", \"null\"], \"format\": \"uint16\"}, \"many\": {\"type\": \"array\", \"items\": {\"type\": \"integer\", \"format\": \"uint64\"}}, \"real\": {\"type\": \"number\", \"format\": \"float\"}}, \"required\": [\"int8\", \"int16\", \"int32\", \"int64\", \"int\", \"uint8\", \"uint16\", \"uint32\", \"uint64\", \"uint\", \"uint128\", \"other\", \"plain\", \"many\", \"real\"]}"
+      ]
+    ],
+    "root": "Widths"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Widths } from \"./widths.js\";\n"
+        },
+        {
+          "path": "widths.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Widths {\n  int8: number;\n  int16: number;\n  int32: number;\n  int64: number;\n  int: number;\n  uint8: number;\n  uint16: number;\n  uint32: number;\n  uint64: number;\n  uint: number;\n  uint128: number;\n  other: number;\n  plain: number;\n  some?: number | null;\n  many: number[];\n  real: number;\n}\n"
+        }
+      ]
+    }
+  }
+}

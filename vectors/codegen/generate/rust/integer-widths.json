@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/integer-widths",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"int8\": {\"type\": \"integer\", \"format\": \"int8\"}, \"int16\": {\"type\": \"integer\", \"format\": \"int16\"}, \"int32\": {\"type\": \"integer\", \"format\": \"int32\"}, \"int64\": {\"type\": \"integer\", \"format\": \"int64\"}, \"int\": {\"type\": \"integer\", \"format\": \"int\"}, \"uint8\": {\"type\": \"integer\", \"format\": \"uint8\"}, \"uint16\": {\"type\": \"integer\", \"format\": \"uint16\"}, \"uint32\": {\"type\": \"integer\", \"format\": \"uint32\"}, \"uint64\": {\"type\": \"integer\", \"format\": \"uint64\"}, \"uint\": {\"type\": \"integer\", \"format\": \"uint\"}, \"uint128\": {\"type\": \"integer\", \"format\": \"uint128\"}, \"other\": {\"type\": \"integer\", \"format\": \"other\"}, \"plain\": {\"type\": \"integer\"}, \"some\": {\"type\": [\"integer\", \"null\"], \"format\": \"uint16\"}, \"many\": {\"type\": \"array\", \"items\": {\"type\": \"integer\", \"format\": \"uint64\"}}, \"real\": {\"type\": \"number\", \"format\": \"float\"}}, \"required\": [\"int8\", \"int16\", \"int32\", \"int64\", \"int\", \"uint8\", \"uint16\", \"uint32\", \"uint64\", \"uint\", \"uint128\", \"other\", \"plain\", \"many\", \"real\"]}"
+      ]
+    ],
+    "root": "Widths"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod widths;\n\npub use self::widths::Widths;\n\n/// Reads a field that may be left out and may be null: `None` where it is\n/// left out, as its default says, and `Some(None)` where it is null.\nfn _some<'de, D, T>(deserializer: D) -> ::std::result::Result<::std::option::Option<T>, D::Error>\nwhere\n    D: ::serde::Deserializer<'de>,\n    T: ::serde::Deserialize<'de>,\n{\n    <T as ::serde::Deserialize<'de>>::deserialize(deserializer).map(::std::option::Option::Some)\n}\n"
+        },
+        {
+          "path": "widths.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct Widths {\n    pub int8: i8,\n    pub int16: i16,\n    pub int32: i32,\n    pub int64: i64,\n    pub int: i64,\n    pub uint8: u8,\n    pub uint16: u16,\n    pub uint32: u32,\n    pub uint64: u64,\n    pub uint: u64,\n    pub uint128: i64,\n    pub other: i64,\n    pub plain: i64,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    #[serde(deserialize_with = \"super::_some\")]\n    pub some: ::std::option::Option<::std::option::Option<u16>>,\n    pub many: ::std::vec::Vec<u64>,\n    pub real: f64,\n}\n"
+        }
+      ]
+    }
+  }
+}
