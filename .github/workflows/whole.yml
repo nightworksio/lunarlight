@@ -50,7 +50,11 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: "0"
+  # A mutant changes one function of a crate, and an incremental build
+  # compiles again only what that changes: an extension mutant builds in
+  # about seven seconds where a whole build of its crate takes some twenty
+  # or more. The incremental data stays on the runner and is never cached.
+  CARGO_INCREMENTAL: "1"
   # Each mutant links what it is tested in again, and no test reads the
   # debug information, which is much of what is written and linked.
   CARGO_PROFILE_DEV_DEBUG: "0"
@@ -80,10 +84,10 @@ jobs:
           DAY: ${{ inputs.day || fromJSON('{"41 3 * * 0":"0","41 3 * * 1":"1","41 3 * * 2":"2","41 3 * * 3":"3","41 3 * * 4":"4","41 3 * * 5":"5","41 3 * * 6":"6"}')[github.event.schedule] }}
         run: python3 .github/scripts/whole.py "${DAY:-$(date -u +%w)}"
 
-  # Every mutant of the workspace, about seventeen thousand. One takes a
-  # minute or two to build and test, so they are dealt over 128 shards of
-  # about 135 each, a shard given nearly the six hours a hosted job may run.
-  # A night has eighteen or nineteen of them, all at once. A shard is
+  # Every mutant of the workspace, about 47,500. One takes some thirteen
+  # seconds to build and test, so they are dealt over 64 shards of about
+  # 740 each, a shard some two and a half of the six hours a hosted job may
+  # run. A night has nine or ten of them, all at once. A shard is
   # the mutants action, and any missed mutant fails it. The glue
   # .cargo/mutants-wasm.toml lists is wasm-whole's, so these leave it out.
   mutants-whole:
@@ -182,9 +186,9 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Every mutant of ext-lunarlight, about five thousand, each the library
+  # Every mutant of ext-lunarlight, about 5,500, each the library
   # built again and the PHP suite run with it (bindings/php/tests/suite.rs),
-  # so about 45 seconds each. They are dealt over seventy shards, ten a
+  # so about seventeen seconds each. They are dealt over 28 shards, four a
   # night (whole.py). A shard is the mutants action run in bindings/php,
   # with the PHP the suite starts, which the bound of memory on each test
   # holds as well (bounded.sh), and any missed mutant fails it.

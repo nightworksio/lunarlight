@@ -18,18 +18,19 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DAYS = 7
-# About seventeen thousand mutants over 128 shards is about 135 a shard,
-# which a shard tests in nearly the six hours a hosted job may run.
-SHARDS = 128
-# About five thousand mutants of the extension, some 4,500 of them viable:
-# each the library built again and the PHP suite run with it, about 45
-# seconds on a hosted runner, and the rest refused by the compiler in about
-# ten. That is about 58 hours, so each of 70 shards, ten a night, ends in
-# about an hour, its setup and its unmutated baseline of some eight minutes
-# included, as a shard of the workspace does: the seven shares started at
-# once end together, none waiting on a few long shards. As the extension
-# grows, so does this, by sevens.
-EXTENSION_SHARDS = 70
+# About 47,500 mutants, some thirteen seconds each built incrementally and
+# tested: 64 shards of about 740 end in about two and a half hours. Each
+# shard repeats its setup and its unmutated baseline, some eight minutes,
+# so more and shorter shards cost more runner time for no other gain.
+SHARDS = 64
+# About 5,500 mutants of the extension, some four in five of them viable:
+# each the library built again incrementally, about seven seconds, and the
+# PHP suite run with it, about ten, and the rest refused by the compiler.
+# That is about 24 hours, so each of 28 shards, four a night, ends in about
+# an hour, its setup and its unmutated baseline of some eight minutes
+# included: the seven shares started at once end together, none waiting on
+# a few long shards. As the extension grows, so does this, by sevens.
+EXTENSION_SHARDS = 28
 # About six hundred mutants of the glue built for a wasm target alone, each
 # the crate built for its target again and tested in its host: some seconds
 # each in Node, a minute or two inside workerd, Deno, wasmtime or Spin, and
