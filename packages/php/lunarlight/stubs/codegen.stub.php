@@ -364,6 +364,17 @@ namespace Lunarlight\Codegen {
         public function numbered(): self {}
 
         /**
+         * This generator, writing types that hold what a later version of the schema may say, for a
+         * client of a service that is released apart from it. In PHP a closed set of strings holds any
+         * other string beside its enum (`Colour|string`), and a tagged union a value of any other tag,
+         * whole, in a class of its own (`ShapeUnrecognised`), as does an untagged union whose every
+         * option has a key of its own: a string of a closed set, or the one member of an object. Any
+         * other untagged union is as it is, and so is what its options hold where two of them are one
+         * kind of JSON value: it is read by the first that takes a value.
+         */
+        public function open(): self {}
+
+        /**
          * The files of the types of the schema `documents` hold, each its name and its text, read from
          * the one `entry` names, or from the first, in the order of their paths. A name PHP keeps as
          * an integer key is read as its digits.

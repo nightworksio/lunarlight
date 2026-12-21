@@ -191,6 +191,13 @@ final class CodegenVectorsTest extends VectorsTestCase
         if ($numbered === true) {
             $generator = $generator->numbered();
         }
+        $open = $input->any('open');
+        if (!\is_bool($open) && $open !== null) {
+            throw new RuntimeException('`open` is not a boolean');
+        }
+        if ($open === true) {
+            $generator = $generator->open();
+        }
         try {
             $kept = $generator->kept($documents, self::grammar($generator->language), $entry);
         } catch (Collided $collided) {

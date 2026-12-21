@@ -76,6 +76,15 @@ impl Generator {
         }
     }
 
+    /// This generator, writing types that hold what a later version of the
+    /// schema may say, as `lunarlight-codegen`'s `open` says it.
+    pub fn open(&self) -> Self {
+        Self {
+            language: self.language,
+            generator: self.generator.clone().open(),
+        }
+    }
+
     /// The files of the types of the schema `documents` hold, each a name
     /// and its text, read from the one `entry` names, or from the first,
     /// in the order of their paths. A name PHP keeps as an integer key is
