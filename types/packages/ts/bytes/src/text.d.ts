@@ -1,0 +1,152 @@
+/**
+ * Bytes in memory of their own, which is what WebCrypto takes: never memory another thread can
+ * change.
+ */
+export type Bytes = Uint8Array<ArrayBuffer>;
+/**
+ * The runtime's decoder of `encoding`, as WHATWG names it, that refuses what is not text in it and
+ * keeps a byte order mark in front as the character it is, or nothing where the runtime has none,
+ * so that a package walks the bytes itself there.
+ */
+export declare function decoderOf(encoding: string): TextDecoder | undefined;
+/** `text` as UTF-8. Half a character is written as U+FFFD, which is what a string of Rust holds. */
+export declare function utf8(text: string): Bytes;
+/** The code points of `text`, half a character as its own code unit. */
+export declare function points(text: string): number[];
+/** How many bytes of UTF-8 `text` is, half a character as the three of U+FFFD. */
+export declare function byteLength(text: string): number;
+/**
+ * Whether `text` is longer than `most` bytes of UTF-8. Each UTF-16 code unit is at least one byte,
+ * so no more than its first `most + 1` units are encoded: a reader holds a stranger's text to its
+ * bound before it spends more than the bound on it.
+ */
+export declare function longerThan(text: string, most: number): boolean;
+/**
+ * `text` as its UTF-8 reads: each half of a character, which no UTF-8 can hold, as U+FFFD, as Rust
+ * holds a string and every implementation here reads a text.
+ */
+export declare function wellFormed(text: string): string;
+/**
+ * `text` without the runs at either end of the code units `characters` holds, each read one at a
+ * time: `trimmed(text, ' \t')` takes the spaces and tabs off a header's value. Every package trims
+ * through here, as a pattern anchored at the end would read a long run again from each of its
+ * characters.
+ */
+export declare function trimmed(text: string, characters: string): string;
+/**
+ * `text` without the run at its end of the code units `characters` holds, read one at a time from
+ * the end: `trimmedEnd(text, '0')` takes the zeros off, and `trimmedEnd(text, '\r\n')` every line
+ * end.
+ */
+export declare function trimmedEnd(text: string, characters: string): string;
+/**
+ * What stands before and after the first `separator` in `text`, or nothing where it holds none, as
+ * Rust's `split_once` cuts a text.
+ */
+export declare function cut(text: string, separator: string): [string, string] | undefined;
+/** Whether `character` is Unicode's white space, as Rust's `char::is_whitespace` says. */
+export declare function isWhite(character: string): boolean;
+/**
+ * Whether `code`, a byte of UTF-8 or a code unit of UTF-16, is an ASCII digit, as Rust's
+ * `u8::is_ascii_digit` says: none past the text is one.
+ */
+export declare function isDigit(code: number | undefined): code is number;
+/**
+ * Whether `code`, a code point, is a control character, Unicode's `Cc`, as Rust's
+ * `char::is_control` says: C0, from U+0000 to U+001F, DEL, and C1, from U+0080 to U+009F. Every one
+ * of them is a code unit of its own, and so is a byte of its own below U+0080, so a code unit and a
+ * byte of ASCII are asked the same way.
+ */
+export declare function isControl(code: number): boolean;
+/** Whether `text` holds a control character, as {@link isControl} tells one. */
+export declare function holdsControl(text: string): boolean;
+/** `text` without Unicode's white space at its end, as Rust's `trim_end`. */
+export declare function trimmedWhiteEnd(text: string): string;
+/** `text` without Unicode's white space at its start, as Rust's `trim_start`. */
+export declare function trimmedWhiteStart(text: string): string;
+/** `text` without Unicode's white space at either end, as Rust's `trim`. */
+export declare function trimmedWhite(text: string): string;
+/**
+ * The bytes of UTF-8 of the character whose code point is `point`: one below 0x80, two below
+ * 0x800, three below 0x10000 and four above. A half of a pair, which no UTF-8 holds, counts the
+ * three bytes of the U+FFFD it is written as.
+ */
+export declare function widthOf(point: number): number;
+/**
+ * `text` without ASCII white space at either end, as Rust's `trim_ascii`: space, tab, line feed,
+ * form feed and return. It keeps a vertical tab and every space past ASCII that
+ * `String.prototype.trim` would take off.
+ */
+export declare function trimmedAscii(text: string): string;
+/**
+ * At most the first `most` characters of `text`, each a code point as Rust counts one, read no
+ * further than they go.
+ */
+export declare function first(text: string, most: number): string;
+/** The text `bytes` are, or nothing where they are no UTF-8. */
+export declare function textOf(bytes: Uint8Array): string | undefined;
+/** The text `bytes` are, with U+FFFD for what is no UTF-8, as Rust's lossy reading has it. */
+export declare function lossy(bytes: Uint8Array): string;
+/**
+ * How many bytes at the start of `bytes` are UTF-8: where the first piece that is none starts, as
+ * Rust's `Utf8Error::valid_up_to` counts them, or all of them where every one is. A lossy reading
+ * gives each piece that is none one U+FFFD, so the first character it reads that is not the bytes
+ * it stands at is where that piece starts.
+ */
+export declare function validUpTo(bytes: Uint8Array): number;
+/** `parts` one after another, as one run of bytes. */
+export declare function joined(parts: readonly Uint8Array[]): Bytes;
+/**
+ * The order of `one` and `other` by their bytes, a shorter before a longer it begins: below zero
+ * where `one` comes first, zero where they are the same, above zero where `other` does. For text
+ * written as UTF-8 it is the order of the characters, and for CBOR the order of map keys.
+ */
+export declare function bytewise(one: Uint8Array, other: Uint8Array): number;
+/**
+ * The order of the texts `one` and `other` by their bytes of UTF-8, which is the order of their code
+ * points and the order every language sorts names in: below zero where `one` comes first, zero
+ * where they are the same, above zero where `other` does. The order of UTF-16's code units puts a
+ * character past U+FFFF, written as a pair of surrogates, before U+E000, so the first unit that
+ * differs is moved to where its code points are. It allocates nothing, so a sort calls it freely.
+ */
+export declare function byBytes(one: string, other: string): number;
+/**
+ * The order of the texts `one` and `other` by their units of UTF-16, which is the order `<` puts
+ * them in and the one RFC 8785 sorts an object's members by: below zero where `one` comes first,
+ * zero where they are the same, above zero where `other` does. It is {@link byBytes}'s order until
+ * a character past U+FFFF, which it puts before U+E000. A sort is given it, never left to its own
+ * order, so that the order it relies on is written where it is used.
+ */
+export declare function byUnits(one: string, other: string): number;
+/** Whether `one` and `other` hold the same bytes. Not for a secret: it stops where they differ. */
+export declare function same(one: Uint8Array, other: Uint8Array): boolean;
+/**
+ * `text` with each ASCII capital as its small letter, and every other character as it is: the
+ * Kelvin sign is no `k`.
+ */
+export declare function lower(text: string): string;
+/** `text` with each ASCII small letter as its capital, and every other character as it is. */
+export declare function upper(text: string): string;
+/**
+ * `value` in hexadecimal with capitals, `width` digits at least, as a percent-encoding, a
+ * Q-encoding and an escape write a byte or a character's code.
+ */
+export declare function upperHex(value: number, width: number): string;
+/**
+ * Whether `one` and `other` are the same text, whatever the case of their ASCII letters alone, as
+ * a header's name, an HTML name and a calendar's name are compared: the Kelvin sign is no `k`.
+ */
+export declare function sameAscii(one: string, other: string): boolean;
+/**
+ * `text` quoted as the Rust engines quote a text in a message, which is as Rust's `{:?}` writes a
+ * string: half a character is U+FFFD, a quote and a backslash are escaped with a backslash, a
+ * tab, a line feed, a carriage return and U+0000 are `\t`, `\n`, `\r` and `\0`, and every other
+ * character that is a control, a format character, private, unassigned, a separator of lines or
+ * paragraphs, a space other than U+0020, or one that extends the grapheme before it is its escape,
+ * such as `\u{1}`. A message of a package says what it refuses in the words every language says it
+ * in.
+ *
+ * It is not `shown` of `@nightworksio/lunarlight-shown`, which writes a value for a log or a
+ * terminal as Rust's `escape_default` does, unquoted and by other rules.
+ */
+export declare function debugQuoted(text: string): string;
