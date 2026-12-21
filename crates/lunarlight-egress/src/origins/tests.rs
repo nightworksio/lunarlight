@@ -90,6 +90,9 @@ fn an_entry_that_is_not_an_origin_on_its_own_is_refused_by_its_place() {
         "https://cdn.example/*",
         "https://cdn.example\\x",
         "https://cdn.example:99999",
+        // A bracket that no address opens closes none: the host ends at
+        // the port's colon, and the port is no number.
+        "https://cdn.example:1]",
         "https:cdn.example",
         "https:/cdn.example",
         " https://cdn.example",
