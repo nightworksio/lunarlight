@@ -153,7 +153,7 @@ export class Totp {
         if (now === undefined) {
             return undefined;
         }
-        const fits = presented.length === this.#digits && /^[0-9]*$/u.test(presented);
+        const fits = presented.length === this.#digits && /^\d*$/u.test(presented);
         const typed = utf8(presented);
         let held: number | undefined;
         for (let step = Math.max(0, now - TOTP_WINDOW); step <= now + TOTP_WINDOW; step++) {
@@ -176,7 +176,7 @@ export class Totp {
         const tag = await hmac(this.#secret, 'SHA-1', counter);
         // The low four bits of the last byte say where the four bytes read start.
         const offset = (tag.at(-1) ?? 0) & 0x0f;
-        const number = new DataView(tag.buffer, tag.byteOffset).getUint32(offset) & 0x7fff_ffff;
+        const number = new DataView(tag.buffer, tag.byteOffset).getUint32(offset) & 0x7f_ff_ff_ff;
         tag.fill(0);
         return String(number % 10 ** this.#digits).padStart(this.#digits, '0');
     }
