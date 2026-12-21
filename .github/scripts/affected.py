@@ -35,6 +35,9 @@ import tomllib
 from dataclasses import dataclass, field
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+LOCK = "Cargo.lock"
+MANIFEST = "Cargo.toml"
+STANDALONE = "standalone/"
 
 # The crates whose tests a job runs against a backend or a runtime of its
 # own, by the suite. test_affected.py holds each to the job.
@@ -60,7 +63,7 @@ SUITES = sorted(FOLLOWING | set(CRATES))
 LANGUAGES = {
     "actions": (".yml", ".yaml"),
     "javascript-typescript": (".ts", ".js", ".mjs", ".cjs"),
-    "rust": (".rs", "Cargo.toml", "Cargo.lock"),
+    "rust": (".rs", MANIFEST, LOCK),
 }
 
 # The crates of the workspace that are no directory of crates/.
@@ -69,7 +72,7 @@ BINDINGS = {"bridge", "c", "wasm"}
 # of their own and the packages of the other languages. Their own suites
 # read them, and so do the architecture rules, the tests of RULES.
 APART = ("bindings/php/", "bindings/python/", "packages/php/", "packages/python/", "packages/go/", "fuzz/",
-         "standalone/")
+         STANDALONE)
 RULES = "lunarlight-arch"
 # A workflow no suite but its own is run by. ci.yml and the kit's are every
 # suite's.
@@ -78,7 +81,7 @@ WORKFLOWS = {
     "php": {"php", "php-platforms"},
     "python": {"python", "wheels"},
 }
-SHARED_WORKFLOW = re.compile(r"\.github/workflows/(ci|kit.*)\.yml")
+OWN_WORKFLOW = re.compile(r"\.github/workflows/(?!ci\.yml|kit)[\w-]+\.yml")
 
 
 @dataclass
@@ -157,56 +160,58 @@ def directory(crate: str) -> str:
     return f"bindings/{short}" if short in BINDINGS else f"crates/{crate}"
 
 
+def asked_as(paths: list[str], lock: set[str], manifest: set[str]) -> list[str]:
+    """`paths`, with the lockfile and the root manifest as the manifests of
+    the crates whose change theirs is."""
+    stands = {LOCK: lock, MANIFEST: manifest}
+    return [each for path in paths
+            for each in ([f"{directory(crate)}/{MANIFEST}" for crate in sorted(stands[path])]
+                         if path in stands else [path])]
+
+
+def binding_changed(reach: Reach, name: str) -> None:
+    """A binding carries every component, so what answers through it is asked
+    again of every component."""
+    crate = f"lunarlight-{name}"
+    reach.changed.add(crate)
+    reach.crates |= {crate, RULES}
+    if name == "bridge":
+        reach.crates |= {f"lunarlight-{each}" for each in BINDINGS}
+    reach.everything |= {"ts", "vectors"}
+
+
+def placed(reach: Reach, path: str) -> bool:
+    """Whether what `path` reaches is known here, and written to `reach`;
+    `lunarlight-arch affected` is asked of any other."""
+    if path.startswith(".github/scripts/test_") or path == ".github/dependabot.yml":
+        return True
+    if (binding := re.match(r"bindings/([^/]+)/", path)) and binding.group(1) in BINDINGS:
+        binding_changed(reach, binding.group(1))
+        return True
+    if re.fullmatch(r"packages/ts/(tools/.*|[^/]+)", path):
+        # The budget of a package's size is read by the ts job alone, which
+        # reads every one whatever it tests.
+        if path != "packages/ts/tools/sizes.ts":
+            reach.everything |= {"ts", "vectors"}
+    elif not path.startswith(APART) and not OWN_WORKFLOW.fullmatch(path):
+        return False
+    reach.crates.add(RULES)
+    return True
+
+
 def reached(paths: list[str], lock: set[str], manifest: set[str] | None, ask, root: pathlib.Path) -> Reach:
     """What the changed `paths` reach, where the lockfile's change is that of
-    the crates `lock` and the root manifest's that of `manifest`. `ask`
-    answers paths as `lunarlight-arch affected` does."""
-    reach = Reach(paths=paths)
-    asked: list[str] = []
-    for path in paths:
-        if path == "Cargo.lock":
-            asked += [f"{directory(crate)}/Cargo.toml" for crate in sorted(lock)]
-        elif path == "Cargo.toml":
-            if manifest is None:
-                reach.everything.add("all")
-            else:
-                asked += [f"{directory(crate)}/Cargo.toml" for crate in sorted(manifest)]
-        else:
-            asked.append(path)
-    known: list[str] = []
-    for path in asked:
-        binding = re.match(r"bindings/([^/]+)/", path)
-        if path.startswith(APART):
-            reach.crates.add(RULES)
-        elif binding and binding.group(1) in BINDINGS:
-            # A binding carries every component, so what answers through it
-            # is asked again of every component.
-            crate = f"lunarlight-{binding.group(1)}"
-            reach.changed.add(crate)
-            reach.crates |= {crate, RULES}
-            if crate == "lunarlight-bridge":
-                reach.crates |= {f"lunarlight-{name}" for name in BINDINGS}
-            reach.everything |= {"ts", "vectors"}
-        elif path.startswith("packages/ts/tools/") or re.fullmatch(r"packages/ts/[^/]+", path):
-            # The budget of a package's size is read by the ts job alone,
-            # which reads every one whatever it tests.
-            if path != "packages/ts/tools/sizes.ts":
-                reach.everything |= {"ts", "vectors"}
-            reach.crates.add(RULES)
-        elif path.startswith(".github/scripts/test_") or path == ".github/dependabot.yml":
-            continue
-        elif re.fullmatch(r"\.github/workflows/[\w-]+\.yml", path) and not SHARED_WORKFLOW.fullmatch(path):
-            reach.crates.add(RULES)
-        else:
-            known.append(path)
-            if owner := re.match(r"crates/([^/]+)/|vectors/([^/]+)/", path):
-                reach.changed.add(owner.group(1) or f"lunarlight-{owner.group(2)}")
+    the crates `lock` and the root manifest's that of `manifest`, or of
+    everything where that is None. `ask` answers paths as `lunarlight-arch
+    affected` does."""
+    reach = Reach(paths=paths, everything={"all"} if manifest is None else set())
+    known = [path for path in asked_as(paths, lock, manifest or set()) if not placed(reach, path)]
+    for owner in filter(None, (re.match(r"crates/([^/]+)/|vectors/([^/]+)/", path) for path in known)):
+        reach.changed.add(owner.group(1) or f"lunarlight-{owner.group(2)}")
+    kinds = {"crate": reach.crates, "ts": reach.ts, "vectors": reach.vectors, "everything": reach.everything}
     for line in ask(known).splitlines():
         kind, _, name = line.partition(" ")
-        if kind == "everything":
-            reach.everything.add("all")
-        else:
-            {"crate": reach.crates, "ts": reach.ts, "vectors": reach.vectors}[kind].add(name)
+        kinds[kind].add(name or "all")
     reach.changed = {crate for crate in reach.changed if (root / directory(crate)).is_dir()}
     return reach
 
@@ -215,58 +220,63 @@ def read(path: pathlib.Path) -> dict:
     return tomllib.loads(path.read_text())
 
 
+def under(reach: Reach, *prefixes: str) -> bool:
+    return any(path.startswith(prefixes) for path in reach.paths)
+
+
+def answered(root: pathlib.Path, packages: str) -> tuple[str, ...]:
+    """The vectors of the components that have a directory of `packages`, the
+    packages of one language, which are those its tests answer."""
+    return tuple(f"vectors/{path.name}/" for path in (root / packages).iterdir() if path.is_dir())
+
+
+def carried(reach: Reach, root: pathlib.Path, prefixes: tuple[str, str]) -> bool:
+    """Whether the change reaches what a binding of its own workspace, the
+    first of `prefixes`, carries: its files, its packages' or a crate it is
+    built from."""
+    return under(reach, *prefixes) or bool(needs(read(root / prefixes[0] / MANIFEST)) & reach.crates)
+
+
 def suites(reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) -> list[str]:
     """The suites whose answer the change can alter. `hosts` are Moth's host
     crates and `core` the core crates, as lunarlight-arch's table has them."""
     if reach.all():
         return SUITES
-
-    def under(*prefixes: str) -> bool:
-        return any(path.startswith(prefixes) for path in reach.paths)
-
-    found = {suite for suite, crates in CRATES.items() if crates & reach.crates}
-    if reach.crates:
-        found |= {"clippy", "rust"}
-    if core & reach.crates:
-        found.add("wasm")
-    if reach.changed:
-        found.add("coverage")
-    if reach.vectors or reach.all("vectors"):
-        found.add("vectors")
-    if reach.ts or reach.all("ts") or under("packages/ts/"):
-        found.add("ts")
-    if reach.all("ts") or "auth" in reach.ts:
-        found.add("auth")
-    if {script.parts[-3] for script in root.glob("crates/*/tests/wasmtime.mjs")} & reach.crates:
-        found.add("wasmtime")
-    if hosts & reach.crates or under("standalone/"):
-        found.add("moth-hosts")
-    # The bindings' own code, which a component behind it changes nothing of:
-    # the unsafe calls Miri reads, and the build of each platform's file.
-    if under("bindings/bridge/", "bindings/c/"):
-        found.add("miri")
-    if under("packages/go/", "vectors/"):
-        found.add("go")
-    for suite, platforms, prefixes in (
-        ("php", "php-platforms", ("bindings/php/", "packages/php/")),
-        ("python", "wheels", ("bindings/python/", "packages/python/")),
-    ):
-        if under(*prefixes, "vectors/") or needs(read(root / prefixes[0] / "Cargo.toml")) & reach.crates:
-            found.add(suite)
-        if under(*prefixes, "bindings/bridge/"):
-            found.add(platforms)
-    for workflow, ran in WORKFLOWS.items():
-        if f".github/workflows/{workflow}.yml" in reach.paths:
-            found |= ran
-    return sorted(found)
+    php, python = ("bindings/php/", "packages/php/"), ("bindings/python/", "packages/python/")
+    wasmtime = {script.parts[-3] for script in root.glob("crates/*/tests/wasmtime.mjs")}
+    holds = {
+        "clippy": reach.crates,
+        "rust": reach.crates,
+        "wasm": core & reach.crates,
+        "coverage": reach.changed,
+        "vectors": reach.vectors or reach.all("vectors"),
+        "ts": reach.ts or reach.all("ts") or under(reach, "packages/ts/"),
+        "auth": reach.all("ts") or "auth" in reach.ts,
+        "wasmtime": wasmtime & reach.crates,
+        "moth-hosts": hosts & reach.crates or under(reach, STANDALONE),
+        # The bindings' own code, which a component behind it changes
+        # nothing of: the unsafe calls Miri reads, and the build of each
+        # platform's file.
+        "miri": under(reach, "bindings/bridge/", "bindings/c/"),
+        "php-platforms": under(reach, *php, "bindings/bridge/"),
+        "wheels": under(reach, *python, "bindings/bridge/"),
+        "go": under(reach, "packages/go/", *answered(root, "packages/go")),
+        # The extension answers every component's vectors.
+        "php": carried(reach, root, php) or under(reach, "vectors/"),
+        "python": carried(reach, root, python) or under(reach, *answered(root, "packages/python")),
+    }
+    found = {suite for suite, held in holds.items() if held}
+    found |= {suite for suite, crates in CRATES.items() if crates & reach.crates}
+    own = (ran for workflow, ran in WORKFLOWS.items() if f".github/workflows/{workflow}.yml" in reach.paths)
+    return sorted(found.union(*own))
 
 
 def standalone(reach: Reach, root: pathlib.Path) -> list[str]:
     """The workspaces under standalone/ whose gates the change can alter."""
-    manifests = {path.parent.name: needs(read(path)) for path in sorted(root.glob("standalone/*/Cargo.toml"))}
+    manifests = {path.parent.name: needs(read(path)) for path in sorted(root.glob(f"{STANDALONE}*/{MANIFEST}"))}
     if reach.all() or any(re.fullmatch(r"standalone/[^/]+", path) for path in reach.paths):
         return sorted(manifests)
-    chosen = {path.split("/")[1] for path in reach.paths if path.startswith("standalone/")} & manifests.keys()
+    chosen = {path.split("/")[1] for path in reach.paths if path.startswith(STANDALONE)} & manifests.keys()
     while more := {name for name, takes in manifests.items() if takes & (reach.crates | chosen)} - chosen:
         chosen |= more
     return sorted(chosen)
@@ -313,12 +323,12 @@ def since(base: str) -> Reach:
 
     lock: set[str] = set()
     manifest: set[str] | None = set()
-    if "Cargo.lock" in paths:
-        lock = lock_changed(before("Cargo.lock"), read(ROOT / "Cargo.lock"))
-    if "Cargo.toml" in paths:
-        found = [*ROOT.glob("crates/*/Cargo.toml"), *(ROOT / "bindings" / name / "Cargo.toml" for name in BINDINGS)]
+    if LOCK in paths:
+        lock = lock_changed(before(LOCK), read(ROOT / LOCK))
+    if MANIFEST in paths:
+        found = [*ROOT.glob(f"crates/*/{MANIFEST}"), *(ROOT / "bindings" / name / MANIFEST for name in BINDINGS)]
         crates = {each["package"]["name"]: each for each in map(read, found)}
-        manifest = manifest_changed(before("Cargo.toml"), read(ROOT / "Cargo.toml"), crates)
+        manifest = manifest_changed(before(MANIFEST), read(ROOT / MANIFEST), crates)
     return reached(paths, lock, manifest, lambda known: arch("affected", given="\n".join(known)), ROOT)
 
 

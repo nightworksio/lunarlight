@@ -129,8 +129,22 @@ class Suites(unittest.TestCase):
         self.assertEqual(suites(["fuzz/Cargo.lock"]), rules)
 
     def test_a_vector_reaches_every_language_that_answers_it(self):
-        found = suites(["vectors/glob/a.json"], "crate lunarlight-glob\nts glob\nvectors glob\n")
+        found = suites(["vectors/locale/a.json"], "crate lunarlight-locale\nts locale\nvectors locale\n")
         self.assertLessEqual({"vectors", "ts", "php", "python", "go"}, found)
+        found = suites(["vectors/codegen/a.json"], "crate lunarlight-codegen\nvectors codegen\n")
+        self.assertIn("php", found)
+        self.assertFalse({"go", "python"} & found, "neither has a package of it")
+
+    def test_every_component_go_and_python_read_vectors_of_has_a_directory(self):
+        for packages, reading in (("packages/go", r'\bvectors\.(?:Read|Files)\(t, "([a-z]+)"'),
+                                  ("packages/python", r'\b(?:files|read|shared)\("([a-z]+)"')):
+            files = [path for path in (ROOT / packages).rglob("*") if path.suffix in (".go", ".py") and
+                     not {".venv", "node_modules"} & set(path.parts)]
+            read = {f"vectors/{name}/" for path in files for name in re.findall(reading, path.read_text())
+                    if (ROOT / "vectors" / name).is_dir()}
+            with self.subTest(packages=packages):
+                self.assertTrue(read)
+                self.assertLessEqual(read, set(affected.answered(ROOT, packages)))
 
     def test_a_package_s_budget_reaches_the_ts_job_and_no_package(self):
         found = reach(["packages/ts/tools/sizes.ts"])
