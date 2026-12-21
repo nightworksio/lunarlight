@@ -488,8 +488,15 @@ fn a_profile_that_does_not_keep_what_the_vendor_s_keeps_is_refused() {
         &Profile::new(Escape::Neutral, Links::Spelled).mentions(&[crate::vendor::MATRIX_TO]),
     );
     // A sigil left whole, or a mention's link kept as a link.
-    refused(&slack(), &Vendor::Slack.profile().sigils(&['@']));
+    refused(
+        &crate::testing::discord(),
+        &Vendor::Discord.profile().sigils(&['@']),
+    );
     refused(&matrix(), &Vendor::Matrix.profile().mentions(&[]));
+    // Slack's own breaks none, and a caller's that breaks none is held to it.
+    let none = Profile::new(Escape::Entities, Links::Piped).sigils(&[]);
+    let thread = slack().cut_with(&post("t", "@here #1"), &none).unwrap();
+    assert_eq!(thread.text(0), Some("@here #1"));
     // More sigils broken, and more links kept as text, are the caller's.
     let more = ['@', '\u{FF20}', '\u{FE6B}', '#', '!'];
     assert!(

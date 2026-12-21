@@ -24,7 +24,7 @@ use crate::target::{DISCORD_API, Target, Way};
 use crate::vendor::{
     MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS, Vendor,
 };
-use crate::write::{CARD_VERSION, block, card, matrix_notice, matrix_reply};
+use crate::write::{CARD_VERSION, block, card, matrix_notice, matrix_reply, section};
 
 /// The most messages an answer is cut into: the five a Slack response URL
 /// takes in its thirty minutes
@@ -210,17 +210,8 @@ impl Target {
                 // Blocks are shown in place of the text, which stays as
                 // what a notification shows.
                 if let Some(actions) = button::slack(carried.buttons) {
-                    let section = New::Object(vec![
-                        ("type", New::String("section")),
-                        (
-                            "text",
-                            New::Object(vec![
-                                ("type", New::String("mrkdwn")),
-                                ("text", New::String(part.body())),
-                            ]),
-                        ),
-                    ]);
-                    members.push(("blocks", New::Array(vec![section, actions])));
+                    let blocks = vec![section(part.body()), actions];
+                    members.push(("blocks", New::Array(blocks)));
                 }
                 let body = New::Object(members).compact();
                 let request = Request::new(Method::Post, led(url.expose(), RESPONSE_URL));

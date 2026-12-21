@@ -123,7 +123,8 @@ Whatever the Markdown says, nothing posted mentions anyone the post does
 not name: the title and the text are written inert, as
 `lunarlight_markdown::chat` writes them, and each mention the post names
 is written by this crate alone, in the vendor's own form. Discord and
-Matrix are told to ping exactly those, and no one else.
+Matrix are told to ping exactly those, and no one else, and Slack to
+read no plain name in the text (`verbatim`).
 
 A webhook's URL and every token is a `Secret`,
 which no `Debug` shows; a request carries it, and its `Debug` and

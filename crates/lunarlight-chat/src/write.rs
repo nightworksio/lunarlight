@@ -291,8 +291,11 @@ fn joined(first: bool, title: &str, text: &str, link: Option<&str>, between: &st
         .join(between)
 }
 
-/// A Slack section of `mrkdwn` text.
-fn section(text: &str) -> New<'_> {
+/// A Slack section of `mrkdwn` text, `verbatim`, so that Slack reads the
+/// markup and the mentions written into it and turns no plain `@here` or
+/// `#general` of the text into a mention, nor a bare address into a link
+/// (<https://docs.slack.dev/reference/block-kit/composition-objects/text-object>).
+pub(crate) fn section(text: &str) -> New<'_> {
     New::Object(vec![
         ("type", New::String("section")),
         (
@@ -300,6 +303,7 @@ fn section(text: &str) -> New<'_> {
             New::Object(vec![
                 ("type", New::String("mrkdwn")),
                 ("text", New::String(text)),
+                ("verbatim", New::Bool(true)),
             ]),
         ),
     ])

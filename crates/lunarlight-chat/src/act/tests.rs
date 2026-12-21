@@ -70,7 +70,7 @@ fn a_slack_message_is_edited_deleted_pinned_and_unpinned_by_its_channel_and_ts()
             "text": "Release 2\n\nNow _ready_.",
             "blocks": [
                 { "type": "header", "text": { "type": "plain_text", "text": "Release 2", "emoji": true } },
-                { "type": "section", "text": { "type": "mrkdwn", "text": "Now _ready_." } },
+                { "type": "section", "text": { "type": "mrkdwn", "verbatim": true, "text": "Now _ready_." } },
             ],
         })
     );

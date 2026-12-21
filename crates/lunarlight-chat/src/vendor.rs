@@ -139,7 +139,12 @@ impl Vendor {
     /// it, with no length of its own: the lengths are the target's.
     ///
     /// - Slack's `mrkdwn`: `&`, `<` and `>` as entities, a link as
-    ///   `<url|text>`, a heading in strong text, `• ` before an item.
+    ///   `<url|text>`, a heading in strong text, `• ` before an item. It
+    ///   breaks no sigil: Slack's mentions are written in angle brackets,
+    ///   which are escaped, a section is sent `verbatim`, and Slack reads
+    ///   no plain name in a message's `text` that does not ask it to with
+    ///   `link_names`
+    ///   (<https://docs.slack.dev/messaging/formatting-message-text>).
     /// - Discord's Markdown: punctuation behind backslashes, a link's
     ///   target after its text, headings of up to three `#`, code fenced
     ///   with its language.
@@ -160,9 +165,10 @@ impl Vendor {
     ///   headings of up to three `#`, code fenced with its language.
     ///
     /// Every sigil, `@` and `#` among them, is broken from what follows on
-    /// each of them, so that no text names a person or a channel. Each is a
-    /// constant, so a caller that writes for one vendor in a way of its own
-    /// starts from it: `const MINE: Profile = Vendor::Teams.profile()`.
+    /// each of them but Slack, so that no text names a person or a channel.
+    /// Each is a constant, so a caller that writes for one vendor in a way
+    /// of its own starts from it:
+    /// `const MINE: Profile = Vendor::Teams.profile()`.
     #[must_use]
     pub const fn profile(self) -> Profile<'static> {
         match self {
@@ -172,7 +178,8 @@ impl Vendor {
                 .strong("*")
                 .strike("~")
                 .fences(Fences::Bare)
-                .bullet("\u{2022} "),
+                .bullet("\u{2022} ")
+                .sigils(&[]),
             Self::Discord => Profile::new(Escape::Backslash, Links::Bracketed)
                 .heading(Heading::Hashes(3))
                 .emphasis("*")

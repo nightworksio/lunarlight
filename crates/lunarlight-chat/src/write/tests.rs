@@ -52,15 +52,15 @@ fn a_slack_message_is_blocks_with_the_text_a_notification_shows() {
                 "text": "Release 2.0\n\nFirst _part_.\n\n<https://example.org/r?a=1>",
                 "blocks": [
                     { "type": "header", "text": { "type": "plain_text", "text": "Release 2.0", "emoji": true } },
-                    { "type": "section", "text": { "type": "mrkdwn", "text": "First _part_." } },
-                    { "type": "section", "text": { "type": "mrkdwn", "text": "<https://example.org/r?a=1>" } },
+                    { "type": "section", "text": { "type": "mrkdwn", "verbatim": true, "text": "First _part_." } },
+                    { "type": "section", "text": { "type": "mrkdwn", "verbatim": true, "text": "<https://example.org/r?a=1>" } },
                 ],
                 "unfurl_links": false,
                 "unfurl_media": false,
             }),
             json!({
                 "text": "Second part.",
-                "blocks": [{ "type": "section", "text": { "type": "mrkdwn", "text": "Second part." } }],
+                "blocks": [{ "type": "section", "text": { "type": "mrkdwn", "verbatim": true, "text": "Second part." } }],
                 "unfurl_links": false,
                 "unfurl_media": false,
             }),
@@ -260,7 +260,7 @@ fn a_slack_message_mentions_in_a_section_of_its_own() {
     );
     assert_eq!(
         body["text"],
-        "t\n\nHi @\u{200B}everyone\n\n<@U0123ABCD> <!subteam^S0456EFGH>"
+        "t\n\nHi @everyone\n\n<@U0123ABCD> <!subteam^S0456EFGH>"
     );
 }
 
