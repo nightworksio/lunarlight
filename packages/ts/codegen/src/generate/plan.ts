@@ -8,7 +8,10 @@
 // and `owner` make `PetOwner`), an item of a list by `Item`, a value of a map by `Value`, an
 // element of a tuple by `Item` and its place from one, an option of a union by `Option` and its
 // place from one, a variant of a tagged union by its tag's value (`ShapeCircle`), and what a named
-// type is where it is not null by `Value`. A closed set of strings is a type of its own too, and so
+// type is where it is not null by `Value`. A union whose options written in place are each an
+// object of one member that is always there, no two of one member, as serde writes an enum tagged
+// by its variants' names, names each of those by its member instead (`Answer` and
+// `indexer-protocol` make `AnswerIndexerProtocol`). A closed set of strings is a type of its own too, and so
 // is each variant of a tagged union, as a struct of its fields.
 //
 // A name is unique among the types, in any case, and so is the file each is written to: one that is
@@ -427,13 +430,20 @@ class Planner {
                 }
                 return { kind: 'tagged', tag: shape.tag, variants };
             }
-            case 'untagged':
+            case 'untagged': {
+                const keys = keyed(shape.options);
                 return {
                     kind: 'untagged',
-                    options: shape.options.map((option, at) =>
-                        this.planned(option, `${name} option ${String(at + 1)}`),
-                    ),
+                    options: shape.options.map((option, at) => {
+                        const key = keys?.[at];
+                        const base =
+                            key === undefined
+                                ? `${name} option ${String(at + 1)}`
+                                : `${name} ${key}`;
+                        return this.planned(option, base);
+                    }),
                 };
+            }
             case 'alias': {
                 const texts = shape.type.kind === 'enum' ? strings(shape.type.values) : undefined;
                 if (texts !== undefined) {
@@ -567,6 +577,36 @@ class Planner {
         item.body = { kind: 'words', words: this.words(texts, item.name) };
         return { kind: 'item', item };
     }
+}
+
+/**
+ * The member each of a union's `options` written in place is known by, `undefined` for one that is
+ * not written in place: the one member of an object that is always there, as serde writes an enum
+ * tagged by the names of its variants. `undefined` where an option written in place is anything
+ * else, or two are known by one member.
+ */
+export function keyed(options: readonly Type[]): (string | undefined)[] | undefined {
+    const keys: (string | undefined)[] = [];
+    for (const option of options) {
+        if (option.kind === 'nullable' && option.inner.kind === 'inline') {
+            return undefined;
+        }
+        if (option.kind !== 'inline') {
+            keys.push(undefined);
+            continue;
+        }
+        const shape = option.shape;
+        const [field, ...others] = shape.kind === 'struct' ? shape.fields : [];
+        const told = shape.kind === 'struct' && shape.rest.kind !== 'typed';
+        if (!told || field === undefined || others.length > 0 || !field.required) {
+            return undefined;
+        }
+        if (keys.includes(field.name)) {
+            return undefined;
+        }
+        keys.push(field.name);
+    }
+    return keys;
 }
 
 /**

@@ -1,12 +1,12 @@
 import { spawnSync } from 'node:child_process';
 
-import { type Model, Schema } from '@nightworksio/lunarlight-schema';
+import { type Model, Schema, type Type } from '@nightworksio/lunarlight-schema';
 import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
 
 import type { Fields } from '../../tools/vectors.ts';
 import { kinds } from '../src/generate/open.ts';
-import { type Body, type Item, Plan, type Planned } from '../src/generate/plan.ts';
+import { type Body, type Item, keyed, Plan, type Planned } from '../src/generate/plan.ts';
 import { prose } from '../src/generate/rust.ts';
 import { typescriptFiles } from '../src/generate/typescript.ts';
 import {
@@ -315,6 +315,46 @@ test('each kind of JSON value a type may be is a bit of its own, and null is non
     for (const [planned, bits] of each) {
         expect(kinds(planned), planned.kind).toBe(bits);
     }
+});
+
+test('only options in place that are each an object of one member are known by it', () => {
+    const object = (fields: [string, boolean][], rest: 'closed' | 'open' | 'typed'): Type => ({
+        kind: 'inline',
+        shape: {
+            kind: 'struct',
+            fields: fields.map(([name, required]) => ({
+                name,
+                type: { kind: 'string', format: undefined },
+                required,
+                doc: undefined,
+            })),
+            rest: rest === 'typed' ? { kind: 'typed', type: { kind: 'any' } } : { kind: rest },
+        },
+    });
+    const named: Type = { kind: 'named', name: 'Note' };
+    const one = object([['a', true]], 'closed');
+    const other = object([['b', true]], 'open');
+    expect(keyed([named, one, other])).toEqual([undefined, 'a', 'b']);
+    // Each but the last is refused for itself, so none has a member named as the one beside it.
+    const refused: Type[] = [
+        object([['c', false]], 'closed'),
+        object(
+            [
+                ['c', true],
+                ['d', true],
+            ],
+            'closed',
+        ),
+        object([['c', true]], 'typed'),
+        { kind: 'inline', shape: { kind: 'alias', type: { kind: 'any' } } },
+        { kind: 'nullable', inner: other },
+        one,
+    ];
+    for (const option of refused) {
+        expect(keyed([one, option])).toBeUndefined();
+    }
+    // A type that may be null beside one written in place is no option of its own written in place.
+    expect(keyed([{ kind: 'nullable', inner: named }, other])).toEqual([undefined, 'b']);
 });
 
 test('a type written in place is named by where it is', () => {
