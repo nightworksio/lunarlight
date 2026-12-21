@@ -1,0 +1,76 @@
+{
+  "component": "codegen",
+  "case": "generate/python/open-keys-refused",
+  "input": {
+    "language": "python",
+    "open": true,
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Overlap\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}, {\"enum\": [\"b\", \"c\"]}]}, \"Typed\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}}, \"required\": [\"x\"], \"additionalProperties\": {\"type\": \"integer\"}}]}, \"Two\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}, \"y\": {\"type\": \"string\"}}, \"required\": [\"x\"]}]}, \"Loose\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}}}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .loose import Loose as Loose\nfrom .loose_option1 import LooseOption1 as LooseOption1\nfrom .loose_option2 import LooseOption2 as LooseOption2\nfrom .overlap import Overlap as Overlap\nfrom .overlap_option1 import OverlapOption1 as OverlapOption1\nfrom .overlap_option2 import OverlapOption2 as OverlapOption2\nfrom .two import Two as Two\nfrom .two_option1 import TwoOption1 as TwoOption1\nfrom .two_option2 import TwoOption2 as TwoOption2\nfrom .typed import Typed as Typed\nfrom .typed_option1 import TypedOption1 as TypedOption1\nfrom .typed_option2 import TypedOption2 as TypedOption2\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "loose.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .loose_option1 import LooseOption1\n    from .loose_option2 import LooseOption2\n\n\ntype Loose = LooseOption1 | LooseOption2\n"
+        },
+        {
+          "path": "loose_option1.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype LooseOption1 = _typing.Literal[\"a\"] | str\n"
+        },
+        {
+          "path": "loose_option2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\nfrom ._unset import _UNSET, _Unset\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass LooseOption2:\n    x: str | _Unset = _UNSET\n"
+        },
+        {
+          "path": "overlap.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .overlap_option1 import OverlapOption1\n    from .overlap_option2 import OverlapOption2\n\n\ntype Overlap = OverlapOption1 | OverlapOption2\n"
+        },
+        {
+          "path": "overlap_option1.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass OverlapOption1:\n    b: str\n"
+        },
+        {
+          "path": "overlap_option2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype OverlapOption2 = _typing.Literal[\"b\", \"c\"] | str\n"
+        },
+        {
+          "path": "two.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .two_option1 import TwoOption1\n    from .two_option2 import TwoOption2\n\n\ntype Two = TwoOption1 | TwoOption2\n"
+        },
+        {
+          "path": "two_option1.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype TwoOption1 = _typing.Literal[\"a\"] | str\n"
+        },
+        {
+          "path": "two_option2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\nfrom ._unset import _UNSET, _Unset\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass TwoOption2:\n    x: str\n    y: str | _Unset = _UNSET\n"
+        },
+        {
+          "path": "typed.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .typed_option1 import TypedOption1\n    from .typed_option2 import TypedOption2\n\n\ntype Typed = TypedOption1 | TypedOption2\n"
+        },
+        {
+          "path": "typed_option1.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype TypedOption1 = _typing.Literal[\"a\"] | str\n"
+        },
+        {
+          "path": "typed_option2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass TypedOption2:\n    x: str\n    rest: dict[str, int] = _dataclasses.field(default_factory=dict, metadata={\"rest\": True})\n"
+        }
+      ]
+    }
+  }
+}

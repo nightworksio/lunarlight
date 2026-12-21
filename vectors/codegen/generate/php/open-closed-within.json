@@ -1,0 +1,52 @@
+{
+  "component": "codegen",
+  "case": "generate/php/open-closed-within",
+  "input": {
+    "language": "php",
+    "open": true,
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pair\": {\"anyOf\": [{\"$ref\": \"#/$defs/Node\"}, {\"$ref\": \"#/$defs/Leaf\"}]}, \"Node\": {\"type\": \"object\", \"properties\": {\"next\": {\"$ref\": \"#/$defs/Node\"}, \"reach\": {\"$ref\": \"#/$defs/Reach\"}, \"kind\": {\"$ref\": \"#/$defs/Kind\"}}}, \"Leaf\": {\"type\": \"object\", \"properties\": {\"leaf\": {\"type\": \"string\"}}, \"required\": [\"leaf\"]}, \"Reach\": {\"anyOf\": [{\"enum\": [\"all\", \"none\"]}, {\"type\": \"object\", \"properties\": {\"only\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}, \"required\": [\"only\"]}]}, \"Kind\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"a\"}}, \"required\": [\"t\"]}, {\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"b\"}}, \"required\": [\"t\"]}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Kind.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\ninterface Kind\n{\n}\n"
+        },
+        {
+          "path": "KindA.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class KindA implements Kind\n{\n    /** @param 'a' $t */\n    public function __construct(\n        public string $t = 'a',\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "KindB.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class KindB implements Kind\n{\n    /** @param 'b' $t */\n    public function __construct(\n        public string $t = 'b',\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "Leaf.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Leaf\n{\n    public function __construct(\n        public string $leaf,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "Node.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Node\n{\n    public function __construct(\n        public Node|_Unset $next = _Unset::Unset,\n        public ReachOption1|ReachOption2|_Unset $reach = _Unset::Unset,\n        public Kind|_Unset $kind = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "ReachOption1.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum ReachOption1: string\n{\n    case All = 'all';\n    case None = 'none';\n}\n"
+        },
+        {
+          "path": "ReachOption2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class ReachOption2\n{\n    /** @param list<string> $only */\n    public function __construct(\n        public array $only,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

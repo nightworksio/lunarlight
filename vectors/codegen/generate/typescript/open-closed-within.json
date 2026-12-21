@@ -1,0 +1,60 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/open-closed-within",
+  "input": {
+    "language": "typescript",
+    "open": true,
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pair\": {\"anyOf\": [{\"$ref\": \"#/$defs/Node\"}, {\"$ref\": \"#/$defs/Leaf\"}]}, \"Node\": {\"type\": \"object\", \"properties\": {\"next\": {\"$ref\": \"#/$defs/Node\"}, \"reach\": {\"$ref\": \"#/$defs/Reach\"}, \"kind\": {\"$ref\": \"#/$defs/Kind\"}}}, \"Leaf\": {\"type\": \"object\", \"properties\": {\"leaf\": {\"type\": \"string\"}}, \"required\": [\"leaf\"]}, \"Reach\": {\"anyOf\": [{\"enum\": [\"all\", \"none\"]}, {\"type\": \"object\", \"properties\": {\"only\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}, \"required\": [\"only\"]}]}, \"Kind\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"a\"}}, \"required\": [\"t\"]}, {\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"b\"}}, \"required\": [\"t\"]}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Kind } from \"./kind.js\";\nexport type { KindA } from \"./kind-a.js\";\nexport type { KindB } from \"./kind-b.js\";\nexport type { Leaf } from \"./leaf.js\";\nexport type { Node } from \"./node.js\";\nexport type { Pair } from \"./pair.js\";\nexport type { Reach } from \"./reach.js\";\nexport type { ReachOption1 } from \"./reach-option1.js\";\nexport type { ReachOption2 } from \"./reach-option2.js\";\n"
+        },
+        {
+          "path": "kind-a.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface KindA {\n  t: \"a\";\n}\n"
+        },
+        {
+          "path": "kind-b.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface KindB {\n  t: \"b\";\n}\n"
+        },
+        {
+          "path": "kind.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { KindA } from \"./kind-a.js\";\nimport type { KindB } from \"./kind-b.js\";\n\nexport type Kind = KindA | KindB;\n"
+        },
+        {
+          "path": "leaf.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Leaf {\n  leaf: string;\n}\n"
+        },
+        {
+          "path": "node.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Kind } from \"./kind.js\";\nimport type { Reach } from \"./reach.js\";\n\nexport interface Node {\n  next?: Node;\n  reach?: Reach;\n  kind?: Kind;\n}\n"
+        },
+        {
+          "path": "pair.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Leaf } from \"./leaf.js\";\nimport type { Node } from \"./node.js\";\n\nexport type Pair = Node | Leaf;\n"
+        },
+        {
+          "path": "reach-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type ReachOption1 = \"all\" | \"none\";\n"
+        },
+        {
+          "path": "reach-option2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface ReachOption2 {\n  only: string[];\n}\n"
+        },
+        {
+          "path": "reach.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { ReachOption1 } from \"./reach-option1.js\";\nimport type { ReachOption2 } from \"./reach-option2.js\";\n\nexport type Reach = ReachOption1 | ReachOption2;\n"
+        }
+      ]
+    }
+  }
+}

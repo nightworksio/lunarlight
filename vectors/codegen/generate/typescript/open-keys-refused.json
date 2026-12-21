@@ -1,0 +1,76 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/open-keys-refused",
+  "input": {
+    "language": "typescript",
+    "open": true,
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Overlap\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}, {\"enum\": [\"b\", \"c\"]}]}, \"Typed\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}}, \"required\": [\"x\"], \"additionalProperties\": {\"type\": \"integer\"}}]}, \"Two\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}, \"y\": {\"type\": \"string\"}}, \"required\": [\"x\"]}]}, \"Loose\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}}}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "_unrecognised.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/** A string a type was not generated with, which no string it names is. */\ndeclare enum _Unrecognised {\n  Value = \"_unrecognised\",\n}\n\nexport type { _Unrecognised };\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { _Unrecognised } from \"./_unrecognised.js\";\nexport type { Loose } from \"./loose.js\";\nexport type { LooseOption1 } from \"./loose-option1.js\";\nexport type { LooseOption2 } from \"./loose-option2.js\";\nexport type { Overlap } from \"./overlap.js\";\nexport type { OverlapOption1 } from \"./overlap-option1.js\";\nexport type { OverlapOption2 } from \"./overlap-option2.js\";\nexport type { Two } from \"./two.js\";\nexport type { TwoOption1 } from \"./two-option1.js\";\nexport type { TwoOption2 } from \"./two-option2.js\";\nexport type { Typed } from \"./typed.js\";\nexport type { TypedOption1 } from \"./typed-option1.js\";\nexport type { TypedOption2 } from \"./typed-option2.js\";\n"
+        },
+        {
+          "path": "loose-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type LooseOption1 = \"a\" | _Unrecognised;\n"
+        },
+        {
+          "path": "loose-option2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface LooseOption2 {\n  x?: string;\n}\n"
+        },
+        {
+          "path": "loose.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { LooseOption1 } from \"./loose-option1.js\";\nimport type { LooseOption2 } from \"./loose-option2.js\";\n\nexport type Loose = LooseOption1 | LooseOption2;\n"
+        },
+        {
+          "path": "overlap-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface OverlapOption1 {\n  b: string;\n}\n"
+        },
+        {
+          "path": "overlap-option2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type OverlapOption2 = \"b\" | \"c\" | _Unrecognised;\n"
+        },
+        {
+          "path": "overlap.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { OverlapOption1 } from \"./overlap-option1.js\";\nimport type { OverlapOption2 } from \"./overlap-option2.js\";\n\nexport type Overlap = OverlapOption1 | OverlapOption2;\n"
+        },
+        {
+          "path": "two-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type TwoOption1 = \"a\" | _Unrecognised;\n"
+        },
+        {
+          "path": "two-option2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface TwoOption2 {\n  x: string;\n  y?: string;\n}\n"
+        },
+        {
+          "path": "two.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { TwoOption1 } from \"./two-option1.js\";\nimport type { TwoOption2 } from \"./two-option2.js\";\n\nexport type Two = TwoOption1 | TwoOption2;\n"
+        },
+        {
+          "path": "typed-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type TypedOption1 = \"a\" | _Unrecognised;\n"
+        },
+        {
+          "path": "typed-option2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface TypedOption2 {\n  x: string;\n  [key: string]: number | string;\n}\n"
+        },
+        {
+          "path": "typed.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { TypedOption1 } from \"./typed-option1.js\";\nimport type { TypedOption2 } from \"./typed-option2.js\";\n\nexport type Typed = TypedOption1 | TypedOption2;\n"
+        }
+      ]
+    }
+  }
+}

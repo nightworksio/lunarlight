@@ -1,0 +1,72 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/open-keys-refused",
+  "input": {
+    "language": "rust",
+    "open": true,
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Overlap\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}, {\"enum\": [\"b\", \"c\"]}]}, \"Typed\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}}, \"required\": [\"x\"], \"additionalProperties\": {\"type\": \"integer\"}}]}, \"Two\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}, \"y\": {\"type\": \"string\"}}, \"required\": [\"x\"]}]}, \"Loose\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}}}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "loose.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Loose {\n    LooseOption1(super::LooseOption1),\n    LooseOption2(super::LooseOption2),\n}\n"
+        },
+        {
+          "path": "loose_option1.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[non_exhaustive]\npub enum LooseOption1 {\n    #[serde(rename = \"a\")]\n    A,\n    /// A value this type was not generated with, as it came.\n    #[serde(untagged)]\n    Unrecognised(::std::string::String),\n}\n"
+        },
+        {
+          "path": "loose_option2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct LooseOption2 {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub x: ::std::option::Option<::std::string::String>,\n}\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod loose;\nmod loose_option1;\nmod loose_option2;\nmod overlap;\nmod overlap_option1;\nmod overlap_option2;\nmod two;\nmod two_option1;\nmod two_option2;\nmod typed;\nmod typed_option1;\nmod typed_option2;\n\npub use self::loose::Loose;\npub use self::loose_option1::LooseOption1;\npub use self::loose_option2::LooseOption2;\npub use self::overlap::Overlap;\npub use self::overlap_option1::OverlapOption1;\npub use self::overlap_option2::OverlapOption2;\npub use self::two::Two;\npub use self::two_option1::TwoOption1;\npub use self::two_option2::TwoOption2;\npub use self::typed::Typed;\npub use self::typed_option1::TypedOption1;\npub use self::typed_option2::TypedOption2;\n"
+        },
+        {
+          "path": "overlap.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Overlap {\n    OverlapOption1(super::OverlapOption1),\n    OverlapOption2(super::OverlapOption2),\n}\n"
+        },
+        {
+          "path": "overlap_option1.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct OverlapOption1 {\n    pub b: ::std::string::String,\n}\n"
+        },
+        {
+          "path": "overlap_option2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[non_exhaustive]\npub enum OverlapOption2 {\n    #[serde(rename = \"b\")]\n    B,\n    #[serde(rename = \"c\")]\n    C,\n    /// A value this type was not generated with, as it came.\n    #[serde(untagged)]\n    Unrecognised(::std::string::String),\n}\n"
+        },
+        {
+          "path": "two.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Two {\n    TwoOption1(super::TwoOption1),\n    TwoOption2(super::TwoOption2),\n}\n"
+        },
+        {
+          "path": "two_option1.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[non_exhaustive]\npub enum TwoOption1 {\n    #[serde(rename = \"a\")]\n    A,\n    /// A value this type was not generated with, as it came.\n    #[serde(untagged)]\n    Unrecognised(::std::string::String),\n}\n"
+        },
+        {
+          "path": "two_option2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct TwoOption2 {\n    pub x: ::std::string::String,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub y: ::std::option::Option<::std::string::String>,\n}\n"
+        },
+        {
+          "path": "typed.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Typed {\n    TypedOption1(super::TypedOption1),\n    TypedOption2(super::TypedOption2),\n}\n"
+        },
+        {
+          "path": "typed_option1.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[non_exhaustive]\npub enum TypedOption1 {\n    #[serde(rename = \"a\")]\n    A,\n    /// A value this type was not generated with, as it came.\n    #[serde(untagged)]\n    Unrecognised(::std::string::String),\n}\n"
+        },
+        {
+          "path": "typed_option2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct TypedOption2 {\n    pub x: ::std::string::String,\n    #[serde(flatten)]\n    pub rest: ::std::collections::BTreeMap<::std::string::String, i64>,\n}\n"
+        }
+      ]
+    }
+  }
+}

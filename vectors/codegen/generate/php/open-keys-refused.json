@@ -1,0 +1,56 @@
+{
+  "component": "codegen",
+  "case": "generate/php/open-keys-refused",
+  "input": {
+    "language": "php",
+    "open": true,
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Overlap\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}, {\"enum\": [\"b\", \"c\"]}]}, \"Typed\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}}, \"required\": [\"x\"], \"additionalProperties\": {\"type\": \"integer\"}}]}, \"Two\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}, \"y\": {\"type\": \"string\"}}, \"required\": [\"x\"]}]}, \"Loose\": {\"anyOf\": [{\"enum\": [\"a\"]}, {\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"string\"}}}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "LooseOption1.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum LooseOption1: string\n{\n    case A = 'a';\n}\n"
+        },
+        {
+          "path": "LooseOption2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class LooseOption2\n{\n    public function __construct(\n        public string|_Unset $x = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "OverlapOption1.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class OverlapOption1\n{\n    public function __construct(\n        public string $b,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "OverlapOption2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum OverlapOption2: string\n{\n    case B = 'b';\n    case C = 'c';\n}\n"
+        },
+        {
+          "path": "TwoOption1.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum TwoOption1: string\n{\n    case A = 'a';\n}\n"
+        },
+        {
+          "path": "TwoOption2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class TwoOption2\n{\n    public function __construct(\n        public string $x,\n        public string|_Unset $y = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "TypedOption1.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum TypedOption1: string\n{\n    case A = 'a';\n}\n"
+        },
+        {
+          "path": "TypedOption2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class TypedOption2\n{\n    /** @param array<string, int> $rest */\n    public function __construct(\n        public string $x,\n        public array $rest = [],\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

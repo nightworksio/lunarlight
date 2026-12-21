@@ -1,0 +1,36 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/open-untagged-alone",
+  "input": {
+    "language": "rust",
+    "open": true,
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Reach\": {\"anyOf\": [{\"enum\": [\"all\", \"none\"]}, {\"type\": \"object\", \"properties\": {\"only\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}, \"required\": [\"only\"]}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod reach;\nmod reach_option1;\nmod reach_option2;\n\npub use self::reach::Reach;\npub use self::reach_option1::ReachOption1;\npub use self::reach_option2::ReachOption2;\n\n/// What says which variant `value` is: itself where it is a string, or the\n/// name of its one member.\nfn key_of<E>(value: &::serde_json::Value) -> ::std::result::Result<&str, E>\nwhere\n    E: ::serde::de::Error,\n{\n    let key = match value {\n        ::serde_json::Value::String(key) => ::std::option::Option::Some(key),\n        ::serde_json::Value::Object(members) if members.len() == 1 => members.keys().next(),\n        _ => ::std::option::Option::None,\n    };\n    key.map(::std::string::String::as_str)\n        .ok_or_else(|| E::custom(\"neither a string nor an object of one member\"))\n}\n\n/// `value`, read as what its tag or its key says it is.\nfn read_as<T, E>(value: ::serde_json::Value) -> ::std::result::Result<T, E>\nwhere\n    T: ::serde::de::DeserializeOwned,\n    E: ::serde::de::Error,\n{\n    ::serde_json::from_value(value).map_err(E::custom)\n}\n"
+        },
+        {
+          "path": "reach.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n)]\n#[non_exhaustive]\n#[serde(untagged)]\npub enum Reach {\n    ReachOption1(super::ReachOption1),\n    ReachOption2(super::ReachOption2),\n    /// A value this type was not generated with, as it came.\n    Unrecognised(::serde_json::Value),\n}\n\nimpl<'de> ::serde::Deserialize<'de> for Reach {\n    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>\n    where\n        D: ::serde::Deserializer<'de>,\n    {\n        let value = <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)?;\n        match super::key_of::<D::Error>(&value)? {\n            \"all\" | \"none\" => super::read_as(value).map(Self::ReachOption1),\n            \"only\" => super::read_as(value).map(Self::ReachOption2),\n            _ => ::std::result::Result::Ok(Self::Unrecognised(value)),\n        }\n    }\n}\n"
+        },
+        {
+          "path": "reach_option1.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum ReachOption1 {\n    #[serde(rename = \"all\")]\n    All,\n    #[serde(rename = \"none\")]\n    None,\n}\n"
+        },
+        {
+          "path": "reach_option2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct ReachOption2 {\n    pub only: ::std::vec::Vec<::std::string::String>,\n}\n"
+        }
+      ]
+    }
+  }
+}
