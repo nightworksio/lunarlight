@@ -50,6 +50,7 @@ fn what_lies_side_by_side_may_go_on_for_ever() {
         "a‹ as b›",
         "a‹ + b›",
         "a‹ && b›",
+        "class A { #a; b() { this‹.#a› } }",
         "a‹ ?? b›",
         "a = `‹${b}›`",
         "‹a, ›b",
@@ -475,6 +476,45 @@ fn what_is_joined_and_what_may_be_there_is_given_in_its_order() {
     let values = given(source);
     let and = values.get(4).unwrap();
     assert_eq!(and.kind, crate::Kind::Other);
+}
+
+#[test]
+fn the_left_of_an_and_is_there_for_nothing_and_its_right_is_a_part() {
+    let facts = read("f('y' && 'x');", Dialect::TypeScript);
+    let strings: Vec<_> = (facts.strings.iter())
+        .map(|one| (one.text.value(), one.position, one.partial))
+        .collect();
+    let argument = crate::Position::Argument { call: 0, index: 0 };
+    assert_eq!(
+        strings,
+        [
+            (Some("y"), crate::Position::Other, false),
+            (Some("x"), argument, true)
+        ]
+    );
+}
+
+#[test]
+fn an_error_is_followed_eight_parts_in_and_no_further() {
+    // Each line opens what nothing closes and is indented one more, so each
+    // part is one line in from the last, and the function is read only
+    // where it is few enough lines in.
+    let source = |lines: usize| {
+        let mut source = String::new();
+        for at in 0..lines {
+            source.push_str(&" ".repeat(at));
+            source.push_str("a(\n");
+        }
+        source.push_str(&" ".repeat(lines));
+        source.push_str("function x() {}\n");
+        source
+    };
+    let declared = |lines: usize| {
+        let facts = read(&source(lines), Dialect::TypeScript);
+        (facts.declarations.iter()).any(|one| one.name.as_deref() == Some("x"))
+    };
+    assert!(declared(8));
+    assert!(!declared(9));
 }
 
 #[test]

@@ -163,6 +163,9 @@ fn a_step_down_weighs_what_it_takes_of_the_stack() {
         ("a = b", 10),
         ("|a| b", 19),
         ("a | b", 3),
+        // A bar after an operand is no closure's, and a comma after it ends
+        // the expression.
+        ("a | b, -c", 17),
         ("'a: loop {}", 20),
         // A word that another expression follows.
         ("return a", 17),
@@ -251,6 +254,8 @@ fn what_may_be_there_is_a_choice() {
         shapes("f(if a { format!(\"x{}\", b) } else { \"c\" });"),
         ["?[+[x, b], \"c\"]"]
     );
+    // Only a sum is joined.
+    assert_eq!(shapes("f(a - b);"), ["a - b"]);
     let (_, values) = given("f(if a { b } else {}, match a {});");
     let kinds: Vec<_> = values.into_iter().map(|value| value.kind).collect();
     assert_eq!(kinds.last(), Some(&crate::Kind::Other));
@@ -372,4 +377,14 @@ fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
         };
     }
     assert_eq!(depth, crate::MOST_DEPTH);
+}
+
+#[test]
+fn a_negative_number_is_a_number_and_nothing_else_signed_is() {
+    let (_, values) = given("f(-1, -a, !1);");
+    let kinds: Vec<_> = values.into_iter().map(|value| value.kind).collect();
+    assert_eq!(
+        kinds,
+        [crate::Kind::Number, crate::Kind::Other, crate::Kind::Other]
+    );
 }
