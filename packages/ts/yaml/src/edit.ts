@@ -8,14 +8,14 @@
 
 import { utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
 
-import { literal } from './block.ts';
+import { block } from './block.ts';
 import { YamlError, type Reason } from './error.ts';
 import { utf8Length } from './input.ts';
 import { type Event, Parser } from './parser.ts';
 import { BLANKS, own } from './properties.ts';
-import { Options, read } from './read.ts';
+import { Options, type Quoting, read } from './read.ts';
 import { plain } from './scalar.ts';
-import { key, type Scalar, scalar } from './spell.ts';
+import { isText, key, type Scalar, scalar } from './spell.ts';
 import type { ScalarStyle, Span } from './tokens.ts';
 
 export type { Scalar } from './spell.ts';
@@ -29,13 +29,15 @@ const STEP = 2;
  * A step names a key of a mapping, or, where the value is a sequence, the item at an index written
  * in decimal digits, from 0, without a leading zero. The empty path names the document's own
  * value. Text keeps the style of the value it replaces where that style holds it, and is quoted
- * wherever a reader would take it for anything else. A value that already says what the new one
- * says is left as it is. A text written over a literal block is a literal block where one can hold
- * it there: its lines at the column the old ones stood at, the comment after its `|` kept, and the
- * chomping indicator the one that says how the text ends; where none can, it is written as a text
- * over any other scalar is, in double quotes where it holds a line end. A folded block, after `>`,
- * is written over as any other scalar is: it joins its lines with spaces, so a text in it would
- * need each of its line ends written twice.
+ * wherever a reader that the options' {@link Quoting} names would take it for anything else. A
+ * value that already says what the new one says is left as it is.
+ *
+ * A text written over a block, after `|` or `>`, is a block of the same mark where one can hold it
+ * there: its lines at the column the old ones stood at, the comment after its mark kept, and the
+ * chomping indicator the one that says how the text ends. A folded block, after `>`, joins its lines
+ * with spaces, so each line of the text is one line of it, with an empty line more where it would
+ * join two. Where no block can hold the text, it is written as a text over any other scalar is, in
+ * double quotes where it holds a line end.
  *
  * @throws {YamlError} whatever {@link read} refuses the text for; `no_path` where a key or an index
  * on the path is not there, `mismatch` where the path steps into a scalar or names an item by what
@@ -82,9 +84,9 @@ function edit(
         read(text, options);
         const found = new Walker(chars, path).walk();
         if (found.scalar) {
-            written = replaced(chars, found, value);
+            written = replaced(chars, found, value, options.quoting());
         } else if (adds && found.place) {
-            written = added(chars, found, path.slice(found.depth), value);
+            written = added(chars, found, path.slice(found.depth), value, options.quoting());
         } else {
             throw refusal(adds && found.mapping ? 'flow' : 'no_path', chars, found.start);
         }
@@ -93,7 +95,7 @@ function edit(
             throw error;
         }
         const empty = { column: 0, step: STEP, end: chars.length };
-        written = added(chars, empty, path, value);
+        written = added(chars, empty, path, value, options.quoting());
     }
     read(written, options);
     return written;
@@ -461,19 +463,20 @@ function replaced(
     chars: readonly string[],
     target: Found & { scalar: true },
     value: Scalar,
+    quoting: Quoting,
 ): string {
-    if (says(target, value)) {
+    if (says(target, value, quoting)) {
         return chars.join('');
     }
-    // A literal block takes a text as a block where one can hold it.
-    const block =
-        target.style === 'literal' && typeof value === 'string'
-            ? literal(chars, own(chars, target.start), target.holder, value, lineEnd(chars))
+    // A block takes a text as a block where one can hold it.
+    const written =
+        (target.style === 'literal' || target.style === 'folded') && typeof value === 'string'
+            ? block(chars, own(chars, target.start), target.holder, value, lineEnd(chars))
             : undefined;
-    if (block !== undefined) {
-        return [...chars.slice(0, target.start), block[1], ...chars.slice(block[0])].join('');
+    if (written !== undefined) {
+        return [...chars.slice(0, target.start), written[1], ...chars.slice(written[0])].join('');
     }
-    let spelled = scalar(value, target.style, target.flow);
+    let spelled = scalar(value, target.style, target.flow, quoting);
     let [start, end] = [target.start, target.end];
     if (target.text === '' && target.style === 'plain' && !target.tagged) {
         // The parser places a value of a mapping written as nothing at its key's `:`, white space
@@ -532,14 +535,14 @@ function afterDash(chars: readonly string[], start: number): number {
     return line + onLine.slice(0, hash).lastIndexOf('-') + 1;
 }
 
-/** Whether the target already says what `value` says. */
-function says(target: Found & { scalar: true }, value: Scalar): boolean {
+/** Whether the target already says what `value` says, a text to the readers `quoting` names. */
+function says(target: Found & { scalar: true }, value: Scalar, quoting: Quoting): boolean {
     if (target.tagged) {
         // A tag says something of the value the new one does not.
         return false;
     }
     const held = target.style === 'plain' ? plain(target.text) : target.text;
-    return held === value || (held === undefined && target.text === value);
+    return held === value || (target.text === value && isText(target.text, quoting));
 }
 
 /**
@@ -557,6 +560,7 @@ function added(
     place: Place,
     path: readonly string[],
     value: Scalar,
+    quoting: Quoting,
 ): string {
     const end = lineEnd(chars);
     let at = afterLine(chars, place.end);
@@ -573,9 +577,9 @@ function added(
         }
     }
     path.forEach((name, number) => {
-        lines += `${' '.repeat(place.column + number * place.step)}${key(name)}:`;
+        lines += `${' '.repeat(place.column + number * place.step)}${key(name, quoting)}:`;
         if (number === path.length - 1) {
-            lines += ` ${scalar(value, undefined, false)}`;
+            lines += ` ${scalar(value, undefined, false, quoting)}`;
         }
         lines += end;
     });

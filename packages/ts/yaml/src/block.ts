@@ -1,12 +1,20 @@
-// Text written over a literal block as a literal block, where one can hold it, as the Rust crate's
+// Text written over a block as a block of the same mark, where one can hold it, as the Rust crate's
 // edit writes it.
 //
-// An author who wrote a value as a block, a `|` and its lines below it, chose to read it as lines,
-// so a new text is written the same way: at the column the block's lines stood at, with its line
-// ends, and with the comment after its `|` where it has one. The chomping indicator is the one that
-// says how the new text ends: `-` for no line end, none for one, `+` for more. The indentation
-// indicator the block was written with is kept, and one is written where the text's first line
-// that holds anything starts with a space, which would otherwise be read as indentation.
+// An author who wrote a value as a block, a `|` or a `>` and its lines below it, chose to read it as
+// lines, so a new text is written the same way: at the column the block's lines stood at, with its
+// line ends, and with the comment after its mark where it has one.
+//
+// The chomping indicator is the one that says how the new text ends: `-` for no line end, none for
+// one, `+` for more. The indentation indicator the block was written with is kept. One is written
+// where the text's first line that holds anything starts with a space, which would otherwise be read
+// as indentation, or with a tab, which some readers refuse where they look for the indentation
+// themselves.
+//
+// A folded block, after `>`, reads the end of one line before another as a space, and each empty
+// line between the two as a line end. So a line end between two lines is written as one more than
+// the text has. Beside a line that starts with a space or a tab, and before the first line that
+// holds anything, a folded block keeps each line end as it is, and so does this writer.
 //
 // A block cannot hold every text. A carriage return in it would read back as a line feed, and a
 // character that does not stand as itself cannot be written at all. Nor is a block written where
@@ -24,15 +32,15 @@ import { stands } from './spell.ts';
 /** How far a block of no lines writes its lines past what holds it. */
 const STEP = 2;
 
-/** What may follow a block's `|`: its chomping indicator and its indentation indicator. */
+/** What may follow a block's mark: its chomping indicator and its indentation indicator. */
 const INDICATORS = '+-123456789';
 
 /**
  * Where the characters from the target's start to its block's last line end, and the block that
  * takes their place, or nothing where a block cannot hold `value` there. `mark` is where the
- * block's `|` is, `holder` the column of what holds it, and `ending` the text's line end.
+ * block's `|` or `>` is, `holder` the column of what holds it, and `ending` the text's line end.
  */
-export function literal(
+export function block(
     chars: readonly string[],
     mark: number,
     holder: number | undefined,
@@ -55,9 +63,10 @@ export function literal(
     const body = trimmedEnd(value, '\n');
     const breaks = value.length - body.length;
     const lines = body === '' ? [] : body.split('\n');
-    // A first line that starts with a space would be read as indentation, so the block says its
+    const folded = chars[mark] === '>';
+    // A first line that starts with white space could be read as indentation, so the block says its
     // indentation: one written with an indicator says it already, and it is the same.
-    if (lines.find((each) => each !== '')?.startsWith(' ') === true) {
+    if (/^\n*[ \t]/u.test(body)) {
         indent = column - holder;
         if (indent > 9) {
             return undefined;
@@ -67,8 +76,8 @@ export function literal(
         return undefined;
     }
     const kept = chomping(breaks, lines.length);
-    let written = `|${indent ?? ''}${kept}${chars.slice(header, line).join('')}`;
-    written += indented(lines, column, ending);
+    let written = `${folded ? '>' : '|'}${indent ?? ''}${kept}${chars.slice(header, line).join('')}`;
+    written += indented(folded ? unfolded(lines) : lines, column, ending);
     // The line end after the block's last line is the text's own, and is the text's last break; a
     // block of no lines has none of its own. At the end of the text, a reader counts the line end
     // the block's last line does not have, but not an empty line after it: the line end that would
@@ -78,8 +87,26 @@ export function literal(
     return [end, written];
 }
 
+/** The lines a folded block reads `lines` from: an empty line more between two that it would join. */
+function unfolded(lines: readonly string[]): string[] {
+    const written: string[] = [];
+    // Whether the last line that holds anything is one a block joins.
+    let joins = false;
+    for (const line of lines) {
+        if (line !== '') {
+            const folds = !/^[ \t]/u.test(line);
+            if (joins && folds) {
+                written.push('');
+            }
+            joins = folds;
+        }
+        written.push(line);
+    }
+    return written;
+}
+
 /**
- * Where the header after the block's `|` at `mark` ends: past two indicators at most, which the
+ * Where the header after the block's mark at `mark` ends: past two indicators at most, which the
  * reader checked.
  */
 function headerEnd(chars: readonly string[], mark: number): number {

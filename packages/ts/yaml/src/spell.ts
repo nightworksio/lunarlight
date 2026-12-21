@@ -4,12 +4,16 @@
 // A value is written in the style the value it replaces was written in where that style can hold
 // it. Text is written plainly only where the core schema reads it back as the same text and no
 // reader could take it for anything else; in single quotes where it holds no line break and
-// nothing that does not print; and in double quotes, which hold anything, otherwise. The rules are
-// a little stricter than YAML's own, so that a reader of YAML 1.1, which breaks lines at more
-// characters, reads the same text.
+// nothing that does not print; and in double quotes, which hold anything, otherwise.
+//
+// The rules are a little stricter than YAML's own, so that a reader of YAML 1.1, which breaks lines
+// at more characters, reads the same lines. What it reads as a type of its own, such as `no`, is
+// quoted for it where the caller asks, with the quoting `yaml_1_1`.
 
+import type { Quoting } from './read.ts';
 import { plain } from './scalar.ts';
 import type { ScalarStyle } from './tokens.ts';
+import { typed } from './yaml11.ts';
 
 /** A value written at a path: `null`, a boolean, an integer as a `bigint`, or text. */
 export type Scalar = null | boolean | bigint | string;
@@ -47,9 +51,14 @@ const ESCAPES: Readonly<Record<string, string>> = {
 /**
  * `value` as it is written where a scalar written in `old` stood, or under a new key where there
  * was none. `flow` says the scalar stands inside a flow collection, where `,`, `[`, `]`, `{` and
- * `}` end a plain one.
+ * `}` end a plain one, and `quoting` which readers a text is quoted for.
  */
-export function scalar(value: Scalar, old: ScalarStyle | undefined, flow: boolean): string {
+export function scalar(
+    value: Scalar,
+    old: ScalarStyle | undefined,
+    flow: boolean,
+    quoting: Quoting,
+): string {
     if (typeof value !== 'string') {
         // `null`, `true`, `false` or the integer's digits, as the core schema reads them back.
         return String(value);
@@ -60,29 +69,40 @@ export function scalar(value: Scalar, old: ScalarStyle | undefined, flow: boolea
     if (old === 'single' && STANDS.test(value)) {
         return single(value);
     }
-    if (plainFits(value, flow)) {
+    if (plainFits(value, flow, quoting)) {
         return value;
     }
     return STANDS.test(value) ? single(value) : double(value);
 }
 
-/** `name` as a key of a block mapping is written: plainly where it reads back as itself. */
-export function key(name: string): string {
-    if (name !== '<<' && plainFits(name, false)) {
+/**
+ * `name` as a key of a block mapping is written: plainly where it reads back as itself, to the
+ * readers `quoting` names.
+ */
+export function key(name: string, quoting: Quoting): string {
+    if (name !== '<<' && plainFits(name, false, quoting)) {
         return name;
     }
     return STANDS.test(name) ? single(name) : double(name);
 }
 
 /**
- * Whether `text` can be written plainly: the core schema reads it as text; it starts with no
+ * Whether the plain scalar `text` is text to the readers `quoting` names, and no null, boolean,
+ * number or any other type of theirs.
+ */
+export function isText(text: string, quoting: Quoting): boolean {
+    return plain(text) === undefined && (quoting === 'core' || !typed(text));
+}
+
+/**
+ * Whether `text` can be written plainly: the readers `quoting` names read it as text; it starts with no
  * indicator and no space, ends with no space and no `:`, holds no tab, no `: `, no ` #` and nothing
  * that does not stand as itself, and is no document marker. Inside a flow collection it holds none
  * of `,[]{}:` either.
  */
-function plainFits(text: string, flow: boolean): boolean {
+function plainFits(text: string, flow: boolean, quoting: Quoting): boolean {
     return (
-        plain(text) === undefined &&
+        isText(text, quoting) &&
         !INDICATORS.includes(text.charAt(0)) &&
         !text.endsWith(' ') &&
         !text.endsWith(':') &&
