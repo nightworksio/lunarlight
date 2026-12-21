@@ -129,10 +129,12 @@ mod tests {
 
     use super::*;
 
-    /// A connection beneath TLS that counts how often it is flushed.
+    /// A connection beneath TLS that counts how often it is flushed and
+    /// shut down.
     struct Counted {
         inner: DuplexStream,
         flushed: Arc<AtomicUsize>,
+        shut: Arc<AtomicUsize>,
     }
 
     impl AsyncRead for Counted {
@@ -163,12 +165,13 @@ mod tests {
             mut self: Pin<&mut Self>,
             context: &mut Context<'_>,
         ) -> Poll<io::Result<()>> {
+            self.shut.fetch_add(1, Ordering::SeqCst);
             Pin::new(&mut self.inner).poll_shutdown(context)
         }
     }
 
     #[tokio::test]
-    async fn a_flush_of_the_encrypted_connection_flushes_the_one_beneath() {
+    async fn a_flush_and_a_shutdown_of_the_encrypted_connection_reach_the_one_beneath() {
         let made = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
         let key = PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
@@ -191,9 +194,11 @@ mod tests {
         };
         let (near, far) = tokio::io::duplex(1 << 16);
         let flushed = Arc::new(AtomicUsize::new(0));
+        let shut = Arc::new(AtomicUsize::new(0));
         let counted = Counted {
             inner: near,
             flushed: Arc::clone(&flushed),
+            shut: Arc::clone(&shut),
         };
         let acceptor = TlsAcceptor::from(Arc::new(served));
         let (encrypted, accepted) = tokio::join!(handshake.connect(counted), acceptor.accept(far));
@@ -205,6 +210,11 @@ mod tests {
         let mut heard = [0; 5];
         accepted.read_exact(&mut heard).await.unwrap();
         assert_eq!(&heard, b"hello");
+        encrypted.shutdown().await.unwrap();
+        assert!(shut.load(Ordering::SeqCst) > 0);
+        let mut rest = Vec::new();
+        accepted.read_to_end(&mut rest).await.unwrap();
+        assert_eq!(rest, b"");
     }
 
     #[test]
