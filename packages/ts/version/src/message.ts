@@ -285,26 +285,26 @@ function bodyOf(lines: readonly string[]): Body {
             continue;
         }
         const said = sentence(line);
-        // A block's name outside every block, after a line that ended one early (a blank, a
-        // comment, a tab, a lone `-`), is a package no entry holds.
-        if (said === undefined && namesAPackage(line)) {
-            leftOut += 1;
-            continue;
-        }
-        if (said === undefined || (said.kind === 'unread' && names.length > 1)) {
-            declared = greatest(declared, declaredBy(line));
-            for (const name of names) {
-                named.add(folded(name));
+        if (said?.kind === 'read') {
+            const { bump } = said;
+            if (!texts.some((text) => sameBump(text, bump))) {
+                leftOut += kept(texts, bump);
             }
             continue;
         }
-        if (said.kind === 'unread') {
+        if (said !== undefined && names.length < 2) {
             leftOut += unreadKept(said.named, unread);
             continue;
         }
-        const { bump } = said;
-        if (!texts.some((text) => sameBump(text, bump))) {
-            leftOut += kept(texts, bump);
+        // A block's name outside every block, after a line that ended one early (a blank, a
+        // comment, a tab, a lone `-`), is a package no entry holds.
+        if (namesAPackage(line)) {
+            leftOut += 1;
+            continue;
+        }
+        declared = greatest(declared, declaredBy(line));
+        for (const name of names) {
+            named.add(folded(name));
         }
     }
     return { texts, unread, entries, leftOut, declared, named };
@@ -376,12 +376,11 @@ function greatest(one: number | undefined, two: number | undefined): number | un
 /**
  * The number of updates `line` of the body says a group holds, as `Bumps the x group with 2
  * updates: …` does, with the packages after it or the directory between, whatever the group is
- * called.
+ * called and where it has no name.
  */
 function declaredBy(line: string): number | undefined {
-    const rest = line.slice('bumps the '.length);
-    return starts(line, 'bumps the ') && find(rest, ' group') !== undefined
-        ? countOf(rest)
+    return starts(line, 'bumps the ') && find(line, ' group') !== undefined
+        ? countOf(line)
         : undefined;
 }
 
@@ -503,10 +502,11 @@ function subjectOf(
     const inBlock = entries.map((entry) => entry.name);
     // One package alone, as Dependabot titles a group of one update, says less of whose subject it
     // is than a list does, so the text and the block both name it.
-    const agreed =
+    const agreed = names.every((name) =>
         names.length === 1
-            ? names.every((name) => inText.includes(name) && inBlock.includes(name))
-            : names.every((name) => inText.includes(name) || inBlock.includes(name));
+            ? inText.includes(name) && inBlock.includes(name)
+            : inText.includes(name) || inBlock.includes(name),
+    );
     // A sentence that does not read names its package all the same, so one the subject does not
     // name is another package.
     const everyone = [...inText, ...inBlock, ...unread].every((name) => names.includes(name));
@@ -523,13 +523,10 @@ function groupOf(rest: string): Group | undefined {
         return undefined;
     }
     const group = rest.slice(0, end);
-    if (group === '' || group.includes(' ')) {
-        return undefined;
-    }
-    return { kind: 'group', group, declared: countOf(rest) };
+    return group.includes(' ') ? undefined : { kind: 'group', group, declared: countOf(rest) };
 }
 
-/** The number of updates `rest`, what follows a group's `the `, says the group holds. */
+/** The number of updates `rest`, which names a group, says after its ` with ` that it holds. */
 function countOf(rest: string): number | undefined {
     const withAt = find(rest, ' with ');
     const count =
