@@ -1,0 +1,48 @@
+{
+  "component": "codegen",
+  "case": "generate/python/names-numbered",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"pet-owner\": {\"type\": \"object\", \"properties\": {\"first-name\": {\"type\": \"string\"}, \"firstName\": {\"type\": \"string\"}, \"+\": {\"type\": \"integer\"}, \"-\": {\"type\": \"integer\"}}}, \"Pet\": {\"type\": \"object\", \"properties\": {\"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}}}}, \"Mod\": {\"enum\": [\"x y\", \"x-y\"]}, \"Index\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .index import Index as Index\nfrom .mod import Mod as Mod\nfrom .pet import Pet as Pet\nfrom .pet_owner import PetOwner as PetOwner\nfrom .pet_owner2 import PetOwner2 as PetOwner2\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "index.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype Index = str\n"
+        },
+        {
+          "path": "mod.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype Mod = _typing.Literal[\"x y\", \"x-y\"]\n"
+        },
+        {
+          "path": "pet.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .pet_owner2 import PetOwner2\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Pet:\n    owner: PetOwner2 | _Unset = _UNSET\n"
+        },
+        {
+          "path": "pet_owner.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\nfrom ._unset import _UNSET, _Unset\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass PetOwner:\n    first_name: str | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"first-name\"})\n    first_name_2: str | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"firstName\"})\n    field: int | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"+\"})\n    field_2: int | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"-\"})\n"
+        },
+        {
+          "path": "pet_owner2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\nfrom ._unset import _UNSET, _Unset\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass PetOwner2:\n    id: str | _Unset = _UNSET\n"
+        }
+      ]
+    }
+  }
+}

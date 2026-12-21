@@ -1,0 +1,44 @@
+{
+  "component": "codegen",
+  "case": "generate/php/names-numbered",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"pet-owner\": {\"type\": \"object\", \"properties\": {\"first-name\": {\"type\": \"string\"}, \"firstName\": {\"type\": \"string\"}, \"+\": {\"type\": \"integer\"}, \"-\": {\"type\": \"integer\"}}}, \"Pet\": {\"type\": \"object\", \"properties\": {\"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}}}}, \"Mod\": {\"enum\": [\"x y\", \"x-y\"]}, \"Index\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Mod.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum Mod: string\n{\n    case XY = 'x y';\n    case XY2 = 'x-y';\n}\n"
+        },
+        {
+          "path": "Pet.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Pet\n{\n    public function __construct(\n        public PetOwner2|_Unset $owner = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "PetOwner.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class PetOwner\n{\n    public function __construct(\n        #[_Json('first-name')]\n        public string|_Unset $firstName = _Unset::Unset,\n        #[_Json('firstName')]\n        public string|_Unset $firstName2 = _Unset::Unset,\n        #[_Json('+')]\n        public int|_Unset $field = _Unset::Unset,\n        #[_Json('-')]\n        public int|_Unset $field2 = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "PetOwner2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class PetOwner2\n{\n    public function __construct(\n        public string|_Unset $id = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Json.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The name a property has in the JSON, where it is named apart from it. */\n#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\nfinal readonly class _Json\n{\n    public function __construct(\n        public string $name,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

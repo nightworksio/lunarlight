@@ -1,0 +1,32 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/names-written-alike-told",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"pet-owner\": {\"type\": \"object\", \"properties\": {\"first-name\": {\"type\": \"string\"}, \"firstName\": {\"type\": \"string\"}, \"+\": {\"type\": \"integer\"}, \"-\": {\"type\": \"integer\"}}}, \"Pet\": {\"type\": \"object\", \"properties\": {\"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}}}}, \"Mod\": {\"enum\": [\"x y\", \"x-y\"]}, \"Index\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "collisions": true
+  },
+  "expect": {
+    "ok": {
+      "collisions": [
+        {
+          "name": "Index",
+          "within": null,
+          "first": null,
+          "second": "Index"
+        },
+        {
+          "name": "PetOwner",
+          "within": null,
+          "first": "pet-owner",
+          "second": "Pet owner"
+        }
+      ]
+    }
+  }
+}

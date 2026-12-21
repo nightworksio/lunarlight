@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/names-written-alike",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"pet-owner\": {\"type\": \"object\", \"properties\": {\"first-name\": {\"type\": \"string\"}, \"firstName\": {\"type\": \"string\"}, \"+\": {\"type\": \"integer\"}, \"-\": {\"type\": \"integer\"}}}, \"Pet\": {\"type\": \"object\", \"properties\": {\"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}}}}, \"Mod\": {\"enum\": [\"x y\", \"x-y\"]}, \"Index\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "collided"
+  }
+}

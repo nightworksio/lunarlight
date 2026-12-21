@@ -1,0 +1,44 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/names-numbered",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"pet-owner\": {\"type\": \"object\", \"properties\": {\"first-name\": {\"type\": \"string\"}, \"firstName\": {\"type\": \"string\"}, \"+\": {\"type\": \"integer\"}, \"-\": {\"type\": \"integer\"}}}, \"Pet\": {\"type\": \"object\", \"properties\": {\"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}}}}, \"Mod\": {\"enum\": [\"x y\", \"x-y\"]}, \"Index\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type Index = ::std::string::String;\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod index;\nmod mod2;\nmod pet;\nmod pet_owner;\nmod pet_owner2;\n\npub use self::index::Index;\npub use self::mod2::Mod2;\npub use self::pet::Pet;\npub use self::pet_owner::PetOwner;\npub use self::pet_owner2::PetOwner2;\n"
+        },
+        {
+          "path": "mod2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum Mod2 {\n    #[serde(rename = \"x y\")]\n    XY,\n    #[serde(rename = \"x-y\")]\n    XY2,\n}\n"
+        },
+        {
+          "path": "pet.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct Pet {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub owner: ::std::option::Option<super::PetOwner2>,\n}\n"
+        },
+        {
+          "path": "pet_owner.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct PetOwner {\n    #[serde(rename = \"first-name\")]\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub first_name: ::std::option::Option<::std::string::String>,\n    #[serde(rename = \"firstName\")]\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub first_name_2: ::std::option::Option<::std::string::String>,\n    #[serde(rename = \"+\")]\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub field: ::std::option::Option<i64>,\n    #[serde(rename = \"-\")]\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub field_2: ::std::option::Option<i64>,\n}\n"
+        },
+        {
+          "path": "pet_owner2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct PetOwner2 {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub id: ::std::option::Option<::std::string::String>,\n}\n"
+        }
+      ]
+    }
+  }
+}

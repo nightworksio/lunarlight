@@ -1,0 +1,38 @@
+{
+  "component": "codegen",
+  "case": "generate/python/names-written-alike-told",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"pet-owner\": {\"type\": \"object\", \"properties\": {\"first-name\": {\"type\": \"string\"}, \"firstName\": {\"type\": \"string\"}, \"+\": {\"type\": \"integer\"}, \"-\": {\"type\": \"integer\"}}}, \"Pet\": {\"type\": \"object\", \"properties\": {\"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}}}}, \"Mod\": {\"enum\": [\"x y\", \"x-y\"]}, \"Index\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "collisions": true
+  },
+  "expect": {
+    "ok": {
+      "collisions": [
+        {
+          "name": "PetOwner",
+          "within": null,
+          "first": "pet-owner",
+          "second": "Pet owner"
+        },
+        {
+          "name": "first_name",
+          "within": "PetOwner",
+          "first": "first-name",
+          "second": "firstName"
+        },
+        {
+          "name": "field",
+          "within": "PetOwner",
+          "first": "+",
+          "second": "-"
+        }
+      ]
+    }
+  }
+}

@@ -27,7 +27,7 @@
         },
         {
           "path": "mod.py",
-          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .index import Index\n    from .tree import Tree\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Mod:\n    type: str\n    str_2: str | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"str\"})\n    id: Index | _Unset = _UNSET\n    tree: Tree\n"
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .index import Index\n    from .tree import Tree\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Mod:\n    type: str\n    str_: str | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"str\"})\n    id: Index | _Unset = _UNSET\n    tree: Tree\n"
         },
         {
           "path": "tree.py",

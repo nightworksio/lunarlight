@@ -8,7 +8,8 @@
         "",
         "{\"$defs\": {\"Mod\": {\"type\": \"object\", \"properties\": {\"type\": {\"type\": \"string\"}, \"str\": {\"type\": \"string\"}, \"id\": {\"$ref\": \"#/$defs/Index\"}, \"tree\": {\"$ref\": \"#/$defs/Tree\"}}, \"required\": [\"type\", \"tree\"]}, \"Index\": {\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}, \"Tree\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Tree\"}}}}"
       ]
-    ]
+    ],
+    "numbered": true
   },
   "expect": {
     "ok": {
