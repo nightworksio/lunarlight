@@ -141,7 +141,6 @@ jobs:
       ts: ${{ steps.reach.outputs.ts-ts }}
       suites: ${{ steps.suites.outputs.run-suites }}
       packages: ${{ steps.suites.outputs.run-packages }}
-      changed: ${{ steps.suites.outputs.run-changed }}
       standalone: ${{ steps.suites.outputs.run-standalone }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -227,11 +226,9 @@ jobs:
         ${{ contains(fromJSON(needs.reach.outputs.suites), 'coverage') && 'coverage' || '' }}
         ${{ contains(fromJSON(needs.reach.outputs.suites), 'vectors') && 'vectors' || '' }}
         ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && contains(fromJSON(needs.reach.outputs.suites), 'rust') && 'mutants' || '' }}
-      # The crates a pull request reaches, and those it changes, whose own
-      # lines and suites the floor is read from; nothing for the workspace.
+      # The crates a pull request reaches; nothing for the workspace.
       variables: |
         PACKAGES=${{ needs.reach.outputs.packages }}
-        CHANGED=${{ needs.reach.outputs.changed }}
       node-directory: packages/ts
       # typos.toml turns hidden files on, so `.docs` and `.github` are read.
       smoke: cargo fmt --all --check
@@ -255,9 +252,11 @@ jobs:
       # included. Nothing is excluded: a crate that is a stub has no line to
       # miss. A line counts as run when any instance of its function runs it.
       # The script names each line no instance runs when the floor is not
-      # met, and leaves the whole report in coverage.txt.
+      # met, and leaves the whole report in coverage.txt. A pull request is
+      # held to it over every crate its change reaches, as a crate built on
+      # the changed one can lose a line of its own.
       coverage-tools: cargo-nextest cargo-llvm-cov
-      coverage: PACKAGES="$CHANGED" .github/scripts/over.sh .github/scripts/coverage.sh --workspace
+      coverage: .github/scripts/over.sh .github/scripts/coverage.sh --workspace
       coverage-report: coverage.txt
       # Licences, bans and sources, and the advisories and yanked crates of
       # every lockfile git tracks, each read by its own tool (advisories.sh),

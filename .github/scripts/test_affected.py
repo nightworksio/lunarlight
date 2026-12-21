@@ -215,7 +215,7 @@ class Changes(unittest.TestCase):
 class Outputs(unittest.TestCase):
     def test_everything_names_no_part(self):
         found = affected.outputs("ts", affected.Reach(everything={"all"}), ROOT, set(), set())
-        self.assertEqual((found["everything"], found["packages"], found["changed"]), ("true", "", ""))
+        self.assertEqual((found["everything"], found["packages"]), ("true", ""))
         self.assertEqual(json.loads(found["suites"]), affected.SUITES)
         self.assertEqual(json.loads(found["languages"]), sorted(affected.LANGUAGES))
         self.assertEqual(json.loads(found["standalone"]),
@@ -225,8 +225,7 @@ class Outputs(unittest.TestCase):
         found = reach(["bindings/c/a.rs"], "crate lunarlight-glob\nts glob\nvectors glob\n")
         self.assertEqual(affected.outputs("ts", found, ROOT, set(), set())["everything"], "true")
         said = affected.outputs("run", found, ROOT, set(), set())
-        self.assertEqual((said["everything"], said["ts"], said["vectors"], said["changed"]),
-                         ("false", "glob", "glob", "lunarlight-c"))
+        self.assertEqual((said["everything"], said["ts"], said["vectors"]), ("false", "glob", "glob"))
         self.assertEqual(said["packages"], "lunarlight-arch lunarlight-c lunarlight-glob")
 
     def test_a_workspace_is_reached_by_its_files_and_by_what_it_takes(self):

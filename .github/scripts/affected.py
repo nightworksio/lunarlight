@@ -22,7 +22,6 @@ The outputs, each after `<name>-`:
     ts, vectors  the components reached, space separated
     suites       a JSON list of the suites
     packages     the crates reached, space separated, or nothing for all
-    changed      the crates whose own files changed, or nothing for all
     standalone   a JSON list of the workspaces under standalone/
     languages    a JSON list of the languages CodeQL reads"""
 import json
@@ -299,7 +298,6 @@ def outputs(name: str, reach: Reach, root: pathlib.Path, hosts: set[str], core: 
         "vectors": "" if whole else " ".join(sorted(reach.vectors)),
         "suites": json.dumps(suites(reach, root, hosts, core)),
         "packages": "" if whole else " ".join(sorted(reach.crates)),
-        "changed": "" if whole else " ".join(sorted(reach.changed)),
         "standalone": json.dumps(standalone(reach, root)),
         "languages": json.dumps(languages(reach)),
     }
