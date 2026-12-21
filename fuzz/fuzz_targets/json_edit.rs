@@ -2,8 +2,9 @@
 //! the same limits, and that says what the edit asked for. The byte order
 //! mark, the space and every value the edit did not touch are as they were,
 //! because an edit is a list of ranges and nothing outside them changes.
-//! A session makes the same edit and two more on what it left, and its
-//! changes, made to the text it was given, give the text it ends with.
+//! A session makes the same edit and more on what it left, each as a
+//! document read from the text it left plans it, and its changes, made to
+//! the text it was given, give the text it ends with.
 
 #![no_main]
 
@@ -85,9 +86,38 @@ fuzz_target!(|data: &[u8]| {
         written,
         "a session makes the edit a document plans"
     );
-    // Whether these are refused or made, the changes stay those of the text.
-    let _refused = session.put(&longer, &New::String(said));
-    let _refused = session.remove(&path);
+    // Whether each is refused or made, it is as it is on the text read again.
+    let mut now = written.clone();
+    for next in 0..6_u8 {
+        let document = parse(&now, &options).expect("what an edit gives reads again");
+        let index = usize::from(which.rotate_left(u32::from(next))) % 4;
+        let key = TEXTS[index];
+        let (planned, made) = match op.wrapping_add(next.wrapping_mul(which | 1)) % 6 {
+            0 => (
+                document.put(&longer, &New::String(said)),
+                session.put(&longer, &New::String(said)),
+            ),
+            1 => (
+                document.insert(&[], key, &object),
+                session.insert(&[], key, &object),
+            ),
+            2 => (
+                document.insert_at(&path, index, key, &New::Null),
+                session.insert_at(&path, index, key, &New::Null),
+            ),
+            3 => (document.rename(&path, key), session.rename(&path, key)),
+            4 => (
+                document.set(&path, &New::String(key)),
+                session.set(&path, &New::String(key)),
+            ),
+            _ => (document.remove(&path), session.remove(&path)),
+        };
+        assert_eq!(made.err(), planned.as_ref().err().copied());
+        if let Ok(planned) = planned {
+            now = planned.apply(&now).expect("planned edits fit their text");
+        }
+        assert_eq!(session.text(), now);
+    }
     let replayed = session
         .edits()
         .apply(text)
