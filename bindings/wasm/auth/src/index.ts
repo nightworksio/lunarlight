@@ -2,19 +2,18 @@
 // under its own name, the packages their values are made of, and the requirement that every one of
 // them hands its work to the module.
 
-import * as bytes from "@nightworksio/lunarlight-bytes";
-import * as clock from "@nightworksio/lunarlight-clock";
-import * as crypto from "@nightworksio/lunarlight-crypto";
-import { ModuleRequired } from "@nightworksio/lunarlight-handoff";
-import * as secret from "@nightworksio/lunarlight-secret";
 import * as session from "@nightworksio/lunarlight-session";
 import * as token from "@nightworksio/lunarlight-token";
 import * as webauthn from "@nightworksio/lunarlight-webauthn";
 import * as webhook from "@nightworksio/lunarlight-webhook";
 
-export { ModuleRequired, session, token, webauthn, webhook };
+export { ModuleRequired } from "@nightworksio/lunarlight-handoff";
+export { session, token, webauthn, webhook };
 // What a key, a secret, a clock and random bytes are made of, which the packages of sign-in take.
-export { bytes, clock, crypto, secret };
+export * as bytes from "@nightworksio/lunarlight-bytes";
+export * as clock from "@nightworksio/lunarlight-clock";
+export * as crypto from "@nightworksio/lunarlight-crypto";
+export * as secret from "@nightworksio/lunarlight-secret";
 
 /** The engines of sign-in, each of which the module carries in a build with `auth`. */
 export const ENGINES: readonly string[] = [

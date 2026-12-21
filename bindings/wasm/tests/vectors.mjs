@@ -63,7 +63,7 @@ async function unvectored() {
   // A store forgets a delivery with no answer of its own, and the release is done.
   const forgotten = await glue.release(checked.verified(), { release: () => Promise.resolve(undefined) }).then(
     () => "",
-    (error) => String(error),
+    String,
   );
   if (forgotten !== "") failures.push(`a release a store answered was refused: ${forgotten}`);
 
