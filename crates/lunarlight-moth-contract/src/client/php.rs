@@ -163,7 +163,7 @@ const JSON_BODY: &str = r#"    ];
     private static function instance(string $class, mixed $value): array
     {
         if (enum_exists($class)) {
-            if (!is_subclass_of($class, \BackedEnum::class) || !(is_string($value) || is_int($value))) {
+            if (!is_subclass_of($class, \BackedEnum::class) || !is_string($value)) {
                 return [false, null];
             }
             $case = $class::tryFrom($value);
