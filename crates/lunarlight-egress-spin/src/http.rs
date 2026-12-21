@@ -73,6 +73,11 @@ impl Failed {
     fn refused(why: impl fmt::Display) -> Self {
         Self(UnansweredKind::Refused, why.to_string())
     }
+
+    /// Timed out, for the reason the policy gives.
+    fn timed_out(why: &str) -> Self {
+        Self(UnansweredKind::TimedOut, why.to_owned())
+    }
 }
 
 impl From<ErrorCode> for Failed {
@@ -110,14 +115,12 @@ impl Deadline {
         waited.extend(&self.total);
         let ready = poll(&waited);
         if ready.contains(&2) {
-            let why = Policy::TOTAL_PASSED.to_owned();
-            return Err(Failed(UnansweredKind::TimedOut, why));
+            return Err(Failed::timed_out(Policy::TOTAL_PASSED));
         }
         // A poll ends once one of them is ready, so where neither the moment
         // nor the idle has passed, it is `awaited` that is.
         if ready.contains(&1) {
-            let why = Policy::IDLE_PASSED.to_owned();
-            return Err(Failed(UnansweredKind::TimedOut, why));
+            return Err(Failed::timed_out(Policy::IDLE_PASSED));
         }
         Ok(())
     }
@@ -190,6 +193,14 @@ fn write(body: OutgoingBody, mut bytes: &[u8], deadline: &Deadline) -> Result<()
     // says it is ready and has no room is waited on no longer than that.
     let mut quiet = deadline.quiet();
     while !bytes.is_empty() {
+        // The moment and the idle end the loop by themselves too, so that
+        // it goes on past neither where a wait comes back before its time.
+        if deadline.total.as_ref().is_some_and(Pollable::ready) {
+            return Err(Failed::timed_out(Policy::TOTAL_PASSED));
+        }
+        if quiet.ready() {
+            return Err(Failed::timed_out(Policy::IDLE_PASSED));
+        }
         deadline.wait_within(&ready, &quiet)?;
         let Ok(room) = stream.check_write() else {
             return Ok(());
@@ -251,6 +262,14 @@ fn body(
     // is ready and hands over nothing is waited on no longer than that.
     let mut quiet = deadline.quiet();
     loop {
+        // The moment and the idle end the loop by themselves too, as they
+        // end the one that writes.
+        if deadline.total.as_ref().is_some_and(Pollable::ready) {
+            return Err(Failed::timed_out(Policy::TOTAL_PASSED));
+        }
+        if quiet.ready() {
+            return Err(Failed::timed_out(Policy::IDLE_PASSED));
+        }
         deadline.wait_within(&ready, &quiet)?;
         match stream.read(PART) {
             Ok(part) => {
