@@ -1,5 +1,5 @@
 """Fails while CodeQL holds an open alert in shipped code on this run's ref:
-python3 .github/scripts/codeql.py   (codeql.yml's report job runs it)
+python3 .github/scripts/codeql.py   (codeql.yml's alerts job runs it)
 
 Shipped code is what .github/codeql/codeql-config.yml does not leave out.
 CodeQL reads none of what it leaves out, and an alert found there before it
