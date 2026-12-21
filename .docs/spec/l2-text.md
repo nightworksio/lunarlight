@@ -111,6 +111,8 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   takes it, a merge key, a key written twice or one that is no scalar, and
   a value reached through an anchor or an alias; a value the core schema
   reads as no text, such as `12` or one written as nothing, is no field.
+  `Options::yaml_quoting` says which readers a text set in YAML is quoted
+  for, those of YAML 1.1 where a site's generator reads it.
   TOML is written in the field's own style, and a value that cannot be
   written so that it reads back as itself is refused.
 - `chat` writes Markdown in the markup a chat target reads, which its
